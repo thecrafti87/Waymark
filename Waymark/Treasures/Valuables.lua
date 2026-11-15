@@ -1,0 +1,101 @@
+local ADDON, ns = ...
+
+-- Regel "Wertvolles": ungebundene Gegenstände, die sich zu verkaufen lohnen.
+-- Preis: Auctionator, wenn geladen, sonst der Händlerpreis. Mehrere Stapel desselben Gegenstands werden zusammengefasst.
+-- Graue Gegenstände werden zu einem einzigen Fund "Plunder verkaufen" gebündelt.
+-- Angelegte Gegenstände (stehen nicht in Taschen) und Gegenstände, die "Bessere Ausrüstung" meldet, fehlen hier.
+
+local Compat = ns.Compat
+local L = ns.L
+local Treasures = ns.Treasures
+
+local RULE = "valuables"
+local QUEST_CLASS = Compat.num(Compat.resolve("Enum.ItemClass.Questitem")) or 12
+
+local function run(ctx)
+  local me = ctx.me
+  if not me then
+    return {}, { unavailable = "reasonNoData" }
+  end
+  local minValue = ctx.settings.minValue or 10000
+  local groups, order = {}, {}
+  local junk = { total = 0, count = 0 }
+  local auctionFailed = false
+  ctx.eachItem(me, function(item, where)
+    -- Annahme, im Spiel prüfen: Post-Anhänge sind handelbar, also nicht seelengebunden (bound ist dort unbekannt)
+    -- Nur sicher Ungebundenes (bound == false); bei Post-Anhängen ist bound unbekannt (nil), sie sind aber handelbar
+    local unbound = item.bound == false or (where.container == "mail" and item.bound ~= true)
+    if not unbound or item.startsQuest or item.isQuestItem or ctx.shared.upgrades[item.id] then
+      return
+    end
+    local details = Compat.itemDetails(item.id)
+    if not details or details.classID == QUEST_CLASS then
+      return
+    end
+    local count = item.count or 1
+    if details.quality == 0 then
+      local value = (details.sellPrice or 0) * count
+      if value > 0 then
+        junk.total = junk.total + value
+        junk.count = junk.count + count
+        junk.first = junk.first or { item = item, where = where }
+      end
+      return
+    end
+    local group = groups[item.id]
+    if not group then
+      group = { details = details, count = 0, items = 0, first = { item = item, where = where } }
+      groups[item.id] = group
+      order[#order + 1] = item.id
+    end
+    group.count = group.count + count
+    group.items = group.items + 1
+  end)
+
+  local finds = {}
+  for _, id in ipairs(order) do
+    local group = groups[id]
+    local price, why = Compat.auctionPrice(id)
+    local auction = price ~= nil
+    if why == "error" then
+      auctionFailed = true
+    end
+    price = price or group.details.sellPrice or 0
+    local total = price * group.count
+    if total >= minValue and total > 0 then
+      local key = auction and "valReasonAuction" or "valReasonVendor"
+      local score = 30 + math.min(30, math.floor(total / minValue * 5))
+      finds[#finds + 1] = Treasures.newFind(RULE, id, group.first.item.link, group.first.where, {
+        title = group.details.name,
+        tooltipLink = group.first.item.link, -- derselbe Gegenstand, auch bei mehreren Stapeln
+        score = score,
+        reason = string.format(L[key], ns.formatMoney(total), group.count),
+      })
+    end
+  end
+  if junk.total > 0 then
+    local item, where = junk.first.item, junk.first.where
+    finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
+      key = "junk",
+      title = string.format(L.junkTitle, ns.formatMoney(junk.total)),
+      reason = string.format(L.junkReason, junk.count),
+      score = 25,
+      canShow = false, -- der Titel ist kein Gegenstandsname, also gibt es keine Suche
+    })
+  end
+  local note
+  if not Compat.isAddOnLoaded("Auctionator") then
+    note = "hintNoAuctionator"
+  elseif auctionFailed then
+    note = "hintAuctionatorFailed"
+  end
+  return finds, { note = note }
+end
+
+Treasures.register({
+  id = RULE,
+  order = 50,
+  titleKey = "ruleValuablesTitle",
+  explainKey = "ruleValuablesExplain",
+  run = run,
+})

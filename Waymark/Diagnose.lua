@@ -1,0 +1,287 @@
+local ADDON, ns = ...
+
+-- Diagnose: stellt fest, welche Schnittstellen des Spiels es wirklich gibt.
+-- Ergebnis je Punkt: status = "open" (vorhanden), "missing" (fehlt), "secret" (Wert ist geheim)
+-- oder "unknown" (konnte nicht geprüft werden, z. B. weil die Bank zu ist), dazu ein kurzer Text.
+-- Die Zeilen stehen danach in WaymarkDB.diagnose und werden im Chat zusammengefasst.
+
+local L = ns.L
+local Compat = ns.Compat
+
+local Diagnose = {}
+ns.Diagnose = Diagnose
+
+local MAX_KEYS = 40
+local MAX_DETAIL = 200
+
+local lines
+
+local function cut(text)
+  text = tostring(text)
+  if string.len(text) > MAX_DETAIL then
+    return string.sub(text, 1, MAX_DETAIL) .. "..."
+  end
+  return text
+end
+
+local function add(id, status, detail)
+  lines[#lines + 1] = { id = id, status = status, detail = cut(detail or "") }
+end
+
+-- Gibt es etwas unter diesem Pfad (Funktion oder Tabelle)?
+local function addPath(id, path)
+  local kind = Compat.typeOf(path)
+  if kind == "nil" then
+    add(id, "missing", "nil")
+  else
+    add(id, "open", kind)
+  end
+end
+
+-- Liest einen Wert geschützt; geheime Werte ergeben "secret"
+local function probe(id, fn, ...)
+  local ok, value = pcall(fn, ...)
+  if not ok then
+    add(id, "missing", value)
+  elseif Compat.isSecret(value) then
+    add(id, "secret", "secret")
+  elseif value == nil then
+    add(id, "missing", "nil")
+  else
+    add(id, "open", tostring(value))
+  end
+end
+
+-- Namen der obersten Schlüssel einer Tabelle, höchstens MAX_KEYS, keine Inhalte
+local function topKeys(tbl)
+  local names = {}
+  local ok = pcall(function()
+    for key in pairs(tbl) do
+      if type(key) == "string" then
+        names[#names + 1] = key
+      end
+    end
+  end)
+  if not ok then
+    return "?"
+  end
+  table.sort(names)
+  local shown = {}
+  for i = 1, math.min(#names, MAX_KEYS) do
+    shown[i] = names[i]
+  end
+  local text = table.concat(shown, ", ")
+  if #names > MAX_KEYS then
+    text = text .. ", ..."
+  end
+  return text
+end
+
+---------------------------------------------------------------------------
+-- Prüfschritte
+---------------------------------------------------------------------------
+
+local function stepApis()
+  for _, entry in ipairs(Compat.apiList) do
+    if entry.single then
+      addPath("api:" .. entry[1], entry.single)
+    else
+      addPath("api:" .. entry[1] .. ":modern", entry.modern)
+      addPath("api:" .. entry[1] .. ":alt", entry.alt)
+    end
+  end
+end
+
+local function stepBank()
+  local open = ns.Snapshot and ns.Snapshot.state.bankOpen
+  if not open then
+    add("bank", "unknown", L.diagBankClosed)
+    return
+  end
+  for _, bag in ipairs(Compat.bankBags()) do
+    probe("bank:" .. bag, Compat.numSlots, bag)
+  end
+end
+
+local function stepGame()
+  addPath("api:GetSavedInstanceInfo", "GetSavedInstanceInfo")
+  addPath("api:C_RaidLocks", "C_RaidLocks")
+  addPath("api:ToggleLegacySystemUI", "ToggleLegacySystemUI")
+  addPath("api:C_Secrets", "C_Secrets")
+  probe("value:WOW_PROJECT_ID", function()
+    return _G.WOW_PROJECT_ID
+  end)
+end
+
+-- Alle Globalen, die mit C_Legacy oder C_Camp beginnen: nur Namen, keine Inhalte
+local function stepLegacy()
+  local names = {}
+  for key in pairs(_G) do
+    if type(key) == "string" and (string.find(key, "^C_Legacy") or string.find(key, "^C_Camp")) then
+      names[#names + 1] = key
+    end
+  end
+  table.sort(names)
+  if #names == 0 then
+    add("global:C_Legacy*/C_Camp*", "missing", "nil")
+    return
+  end
+  for _, name in ipairs(names) do
+    local value = _G[name]
+    if type(value) == "table" then
+      add("global:" .. name, "open", topKeys(value))
+    else
+      add("global:" .. name, "open", type(value))
+    end
+  end
+end
+
+local function stepBuild()
+  local ok, version, build, buildDate, interface = Compat.try("GetBuildInfo")
+  if not ok then
+    add("build", "missing", L.diagNoBuildInfo)
+    return
+  end
+  version, build, interface = Compat.str(version), Compat.str(build), Compat.num(interface)
+  if not version then
+    add("build", "secret", "secret")
+    return
+  end
+  local text = version .. " (" .. (build or "?") .. "), Interface " .. tostring(interface or "?")
+  add("build", "open", text)
+  Diagnose.build = text
+  Diagnose.interface = interface
+end
+
+local function stepAddons()
+  local function addon(name, check)
+    if not Compat.isAddOnLoaded(name) then
+      add("addon:" .. name, "missing", L.diagAddonNotLoaded)
+      return
+    end
+    local detail = check()
+    if detail then
+      add("addon:" .. name, "open", detail)
+    else
+      add("addon:" .. name, "missing", L.diagAddonNoGlobal)
+    end
+  end
+  local function globalTable(path)
+    local value = Compat.resolve(path)
+    if type(value) == "table" then
+      return topKeys(value)
+    end
+    return nil
+  end
+  addon("RXPGuides", function()
+    local a, b = globalTable("RXPGuides"), globalTable("RXPCData")
+    if a and b then
+      return "RXPGuides: " .. a .. " | RXPCData: " .. b
+    end
+    return nil
+  end)
+  addon("Questie", function()
+    local a = globalTable("QuestieLoader")
+    if a then
+      return "QuestieLoader: " .. a
+    end
+    return nil
+  end)
+  addon("Auctionator", function()
+    if Compat.has("Auctionator.API.v1.GetAuctionPriceByItemID") then
+      return "Auctionator.API.v1.GetAuctionPriceByItemID"
+    end
+    return nil
+  end)
+end
+
+local function stepEvents()
+  local status = ns.Snapshot and ns.Snapshot.eventStatus or {}
+  local names = {}
+  for name in pairs(status) do
+    names[#names + 1] = name
+  end
+  table.sort(names)
+  for _, name in ipairs(names) do
+    add("event:" .. name, status[name] and "open" or "missing", status[name] and "registered" or "unknown event")
+  end
+end
+
+local function stepErrors()
+  local labels = {}
+  for label in pairs(ns.lastErrors) do
+    labels[#labels + 1] = label
+  end
+  table.sort(labels)
+  for _, label in ipairs(labels) do
+    local info = ns.lastErrors[label]
+    add("error:" .. label, "missing", type(info) == "table" and info.message or info)
+  end
+end
+
+local STEPS = {
+  { "apis", stepApis },
+  { "bank", stepBank },
+  { "game", stepGame },
+  { "legacy", stepLegacy },
+  { "build", stepBuild },
+  { "addons", stepAddons },
+  { "events", stepEvents },
+  { "errors", stepErrors },
+}
+
+---------------------------------------------------------------------------
+-- Ablauf
+---------------------------------------------------------------------------
+
+-- Führt die Diagnose aus, speichert sie und zeigt eine Zusammenfassung. Im Kampf: nur ein Hinweis.
+function Diagnose.run()
+  if ns.inCombat() then
+    ns.print(L.diagInCombat)
+    return nil
+  end
+  lines = {}
+  Diagnose.build, Diagnose.interface = nil, nil
+  for _, step in ipairs(STEPS) do
+    ns.safe("diagnose:" .. step[1], step[2])
+  end
+  local counts = { open = 0, missing = 0, secret = 0, unknown = 0 }
+  for _, line in ipairs(lines) do
+    counts[line.status] = (counts[line.status] or 0) + 1
+  end
+  -- Die gemerkten Fehler (Label, Meldung, Zeit), höchstens 20
+  local errors = {}
+  local labels = {}
+  for label in pairs(ns.lastErrors) do
+    labels[#labels + 1] = label
+  end
+  table.sort(labels)
+  for i = 1, math.min(#labels, 20) do
+    local info = ns.lastErrors[labels[i]]
+    errors[#errors + 1] = {
+      label = labels[i],
+      message = cut(type(info) == "table" and info.message or info),
+      time = type(info) == "table" and info.time or 0,
+    }
+  end
+  if ns.db then
+    ns.db.diagnose = {
+      errors = errors,
+      time = (type(time) == "function") and time() or 0,
+      build = Diagnose.build,
+      interface = Diagnose.interface,
+      lines = lines,
+    }
+  end
+  local text = string.format(L.diagSummary, counts.open, counts.missing)
+  if counts.secret > 0 then
+    text = text .. " " .. string.format(L.diagSecretNote, counts.secret)
+  end
+  if counts.unknown > 0 then
+    text = text .. " " .. string.format(L.diagUnknownNote, counts.unknown)
+  end
+  ns.print(text .. " " .. L.diagSaved)
+  local result = lines
+  lines = nil
+  return result
+end

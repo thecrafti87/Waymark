@@ -21,6 +21,14 @@ Der Plan und alle Entscheidungen stehen im Obsidian-Vault:
 - **Die Oberfläche erklärt sich selbst.** Jede Funktion mit einem Satz „wofür ist das“, leere Zustände nennen den nächsten Schritt.
 - **Ungeprüftes kennzeichnen.** Was nur außerhalb des Spiels geprüft ist, wird so benannt.
 
+## Wer was macht (Vorgabe von Benni, 15.11.2026)
+
+- **Fable plant:** Aufbau, Aufträge an die anderen Modelle, Entscheidungen.
+- **Sonnet programmiert:** Subagent mit `model: "sonnet"`.
+- **Opus prüft:** Subagent mit `model: "opus"`, liest den Code selbst und lässt `npm run check` laufen.
+- **Haiku macht den Rest:** Changelog, Vault-Notizen, Aufräumen. Subagent mit `model: "haiku"`.
+- Das `model`-Feld immer ausdrücklich setzen.
+
 ## Wo was liegt
 
 - Mac: `~/ClaudeCode/Projekte/Waymark`

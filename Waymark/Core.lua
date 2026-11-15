@@ -1,0 +1,452 @@
+local ADDON, ns = ...
+
+-- Core: Start, gespeicherte Daten, Kampf-Schutz, Slash-Befehle und kleine Helfer für alle anderen Dateien.
+
+local L = ns.L
+local Compat = ns.Compat
+
+ns.version = "0.1.0"
+ns.schema = 1
+
+-- Die einzige Globale des Addons (für Diagnose und Probelauf)
+_G.Waymark = ns
+
+ns.lastErrors = {}
+ns.errorCount = 0
+
+local PREFIX = "|cff4fc3f7Waymark|r: "
+
+---------------------------------------------------------------------------
+-- Ausgabe
+---------------------------------------------------------------------------
+
+-- Eine Zeile im Chat. Texte kommen immer aus Locale.lua.
+function ns.print(text)
+  if type(print) ~= "function" then
+    return
+  end
+  pcall(print, PREFIX .. tostring(text))
+end
+
+---------------------------------------------------------------------------
+-- Geschützt ausführen
+---------------------------------------------------------------------------
+
+local reported = {}
+
+local function errorHandler(err)
+  local trace = ""
+  if type(debugstack) == "function" then
+    local ok, text = pcall(debugstack, 2, 6, 0)
+    if ok and type(text) == "string" then
+      trace = text
+    end
+  end
+  return { message = tostring(err), trace = trace, time = (type(time) == "function") and time() or 0 }
+end
+
+-- Führt fn(...) geschützt aus. Liefert true + Ergebnis oder false + Fehlertext.
+-- Der Fehler landet in ns.lastErrors[label]; nach außen dringt nichts.
+function ns.safe(label, fn, ...)
+  if type(fn) ~= "function" then
+    return false, "no function"
+  end
+  local count = select("#", ...)
+  local args = { ... }
+  local ok, result = xpcall(function()
+    return fn(unpack(args, 1, count))
+  end, errorHandler)
+  if ok then
+    return true, result
+  end
+  local info = type(result) == "table" and result or { message = tostring(result), trace = "" }
+  ns.lastErrors[label] = info
+  ns.errorCount = ns.errorCount + 1
+  if not reported[label] then
+    reported[label] = true
+    -- Im Chat ohne interne Namen; das Label steht nur in ns.lastErrors und in der Diagnose
+    ns.print(L.partFailed)
+  end
+  return false, info.message
+end
+
+-- Geldbetrag in Kupfer als Text: "12 G 34 S 56 K" (de) bzw. "12g 34s 56c" (en); Nullteile vorn entfallen
+function ns.formatMoney(copper)
+  copper = math.floor(tonumber(copper) or 0)
+  if copper < 0 then
+    copper = 0
+  end
+  local gold = math.floor(copper / 10000)
+  local silver = math.floor((copper % 10000) / 100)
+  local rest = copper % 100
+  local parts = {}
+  if gold > 0 then
+    parts[#parts + 1] = string.format(L.moneyGold, gold)
+  end
+  if silver > 0 or (gold > 0 and rest > 0) then
+    parts[#parts + 1] = string.format(L.moneySilver, silver)
+  end
+  if rest > 0 or #parts == 0 then
+    parts[#parts + 1] = string.format(L.moneyCopper, rest)
+  end
+  return table.concat(parts, " ")
+end
+
+---------------------------------------------------------------------------
+-- Zeitgeber
+---------------------------------------------------------------------------
+
+local waiting = {}
+local timerFrame
+
+local function onTimerUpdate()
+  local now = GetTime()
+  -- Rückwärts durchlaufen und Fertiges gleich entfernen: keine neuen Tabellen je Bild
+  for i = #waiting, 1, -1 do
+    local entry = waiting[i]
+    if entry and entry.due <= now then
+      table.remove(waiting, i)
+      ns.safe("timer", entry.fn)
+    end
+  end
+  if #waiting == 0 and timerFrame then
+    timerFrame:Hide()
+  end
+end
+
+-- Führt fn nach "seconds" Sekunden aus. Nimmt C_Timer.After, sonst einen OnUpdate-Zähler.
+-- Liefert true, wenn etwas vorgemerkt wurde.
+function ns.after(seconds, fn)
+  if Compat.has("C_Timer.After") then
+    local ok = pcall(C_Timer.After, seconds, function()
+      ns.safe("timer", fn)
+    end)
+    if ok then
+      return true
+    end
+  end
+  if not Compat.has("CreateFrame") or not Compat.has("GetTime") then
+    return false
+  end
+  if not timerFrame then
+    local ok, frame = pcall(CreateFrame, "Frame")
+    if not ok or type(frame) ~= "table" then
+      return false
+    end
+    timerFrame = frame
+    timerFrame:SetScript("OnUpdate", onTimerUpdate)
+  end
+  waiting[#waiting + 1] = { due = GetTime() + seconds, fn = fn }
+  timerFrame:Show()
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Kampf
+---------------------------------------------------------------------------
+
+local combatFlag = false
+local combatQueue = {}
+
+-- Wahr, solange der Spieler im Kampf ist. Im Kampf liest Waymark nichts.
+function ns.inCombat()
+  if combatFlag then
+    return true
+  end
+  if Compat.has("InCombatLockdown") then
+    local ok, locked = pcall(InCombatLockdown)
+    if ok and locked then
+      return true
+    end
+  end
+  return false
+end
+
+-- Führt fn sofort aus, wenn kein Kampf ist, sonst gleich nach Kampfende (einmal, auch bei mehrfachem Vormerken).
+function ns.afterCombat(fn)
+  if type(fn) ~= "function" then
+    return
+  end
+  if not ns.inCombat() then
+    ns.safe("afterCombat", fn)
+    return
+  end
+  for _, queued in ipairs(combatQueue) do
+    if queued == fn then
+      return
+    end
+  end
+  combatQueue[#combatQueue + 1] = fn
+end
+
+-- Hält die Kampfsperre des Spiels noch an?
+local function lockdownActive()
+  if Compat.has("InCombatLockdown") then
+    local ok, locked = pcall(InCombatLockdown)
+    return (ok and locked) and true or false
+  end
+  return false
+end
+
+local function runCombatQueue()
+  local queue = combatQueue
+  combatQueue = {}
+  for _, fn in ipairs(queue) do
+    ns.safe("afterCombat", fn)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Einhängepunkte für andere Dateien ("init", "combatStart", "combatEnd")
+---------------------------------------------------------------------------
+
+local hooks = {}
+
+function ns.addHook(name, fn)
+  hooks[name] = hooks[name] or {}
+  table.insert(hooks[name], fn)
+end
+
+local function runHooks(name, ...)
+  for _, fn in ipairs(hooks[name] or {}) do
+    ns.safe("hook:" .. name, fn, ...)
+  end
+end
+
+-- Locale.lua ruft das bei jedem Sprachwechsel auf: Hooks "language" verwerfen Zwischenspeicher, beschriften Fenster neu
+function ns.languageChanged()
+  runHooks("language")
+end
+
+---------------------------------------------------------------------------
+-- Charakter
+---------------------------------------------------------------------------
+
+-- "Name-Realm" des aktuellen Charakters oder nil
+function ns.charKey()
+  local ok, name = Compat.try("UnitName", "player")
+  name = ok and Compat.str(name) or nil
+  if not name then
+    return nil
+  end
+  local okRealm, realm = Compat.try("GetRealmName")
+  realm = okRealm and Compat.str(realm) or nil
+  return name .. "-" .. (realm or "Unknown")
+end
+
+---------------------------------------------------------------------------
+-- Gespeicherte Daten
+---------------------------------------------------------------------------
+
+local function copyTable(source)
+  local out = {}
+  for key, value in pairs(source) do
+    if type(value) == "table" then
+      out[key] = copyTable(value)
+    else
+      out[key] = value
+    end
+  end
+  return out
+end
+
+local function defaults()
+  return {
+    schema = ns.schema,
+    settings = { language = "auto", minValue = 10000, greeted = false, minimap = { angle = 200, hide = false } },
+    chars = {},
+    ignored = {},
+  }
+end
+
+-- Ergänzt nur, was fehlt. Vorhandene Daten bleiben unberührt.
+local function fillMissing(target, source)
+  for key, value in pairs(source) do
+    if target[key] == nil then
+      if type(value) == "table" then
+        target[key] = copyTable(value)
+      else
+        target[key] = value
+      end
+    elseif type(value) == "table" and type(target[key]) == "table" then
+      fillMissing(target[key], value)
+    end
+  end
+end
+
+function ns.initDB()
+  local db = _G.WaymarkDB
+  if type(db) ~= "table" then
+    db = {}
+    _G.WaymarkDB = db
+  end
+  if type(db.schema) == "number" and db.schema > ns.schema then
+    -- Daten einer neueren Fassung: nichts anfassen, nur im Speicher weiterarbeiten
+    ns.dbReadOnly = true
+    ns.db = defaults()
+    return
+  end
+  ns.dbReadOnly = false
+  fillMissing(db, defaults())
+  ns.db = db
+end
+
+---------------------------------------------------------------------------
+-- Slash-Befehle
+---------------------------------------------------------------------------
+
+local function slashTaken(command)
+  if type(hash_SlashCmdList) == "table" and hash_SlashCmdList[string.upper(command)] then
+    return true
+  end
+  for key, value in pairs(_G) do
+    if type(key) == "string" and string.find(key, "^SLASH_") and type(value) == "string"
+      and string.lower(value) == command then
+      return true
+    end
+  end
+  return false
+end
+
+local function showHelp()
+  ns.print(L.helpTitle)
+  ns.print(L.helpOpen)
+  ns.print(L.helpDiagnose)
+  ns.print(L.helpHelp)
+end
+
+function ns.handleSlash(message)
+  local word = string.lower(string.match(tostring(message or ""), "^%s*(%S*)") or "")
+  if word == "" then
+    ns.Hub.toggle()
+  elseif word == "diagnose" then
+    ns.Diagnose.run()
+  elseif word == "hilfe" or word == "help" then
+    showHelp()
+  else
+    showHelp()
+  end
+end
+
+local function registerSlash()
+  if type(SlashCmdList) ~= "table" then
+    return
+  end
+  _G.SLASH_WAYMARK1 = "/waymark"
+  -- Annahme, im Spiel prüfen: "/wm" gehört vielleicht schon einem anderen Addon, dann lassen wir es
+  if not slashTaken("/wm") then
+    _G.SLASH_WAYMARK2 = "/wm"
+  end
+  SlashCmdList["WAYMARK"] = function(message)
+    ns.safe("slash", ns.handleSlash, message)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Ereignisse
+---------------------------------------------------------------------------
+
+local greeted = false
+local itemInfoWaiting = false
+
+-- Ein Gegenstand wurde nachgeliefert: höchstens einmal je Sekunde neu auswerten
+local function onItemInfoReceived()
+  if not Compat.pendingDetails or itemInfoWaiting then
+    return
+  end
+  itemInfoWaiting = true
+  local scheduled = ns.after(1, function()
+    itemInfoWaiting = false
+    Compat.pendingDetails = false
+    if ns.Treasures then
+      ns.Treasures.invalidate()
+    end
+  end)
+  if not scheduled then
+    itemInfoWaiting = false
+  end
+end
+
+local handlers = {}
+
+function handlers.ADDON_LOADED(name)
+  if name ~= ADDON then
+    return
+  end
+  ns.initDB()
+  ns.setLanguage(ns.db.settings.language)
+  registerSlash()
+  runHooks("init")
+end
+
+function handlers.PLAYER_ENTERING_WORLD()
+  if greeted then
+    return
+  end
+  greeted = true
+  -- Die Begrüßung kommt nur beim allerersten Start, danach bleibt Waymark still
+  if ns.db and not ns.db.settings.greeted then
+    ns.print(string.format(L.greeting, ns.version))
+    ns.db.settings.greeted = true
+  end
+  if ns.dbReadOnly then
+    ns.print(L.dbTooNew)
+  end
+end
+
+function handlers.PLAYER_REGEN_DISABLED()
+  combatFlag = true
+  runHooks("combatStart")
+end
+
+-- Kampfende: Hängt die Sperre des Spiels noch (InCombatLockdown), warten wir, bis sie fällt,
+-- sonst bliebe Vorgemerktes liegen.
+local draining = false
+
+local function drainAfterCombat()
+  if combatFlag then
+    draining = false -- schon wieder im Kampf, das nächste Kampfende holt nach
+    return
+  end
+  if lockdownActive() then
+    if ns.after(0.5, drainAfterCombat) then
+      return
+    end
+  end
+  draining = false
+  runCombatQueue()
+  runHooks("combatEnd")
+end
+
+function handlers.PLAYER_REGEN_ENABLED()
+  combatFlag = false
+  if not draining then
+    draining = true
+    drainAfterCombat()
+  end
+end
+
+handlers.GET_ITEM_INFO_RECEIVED = onItemInfoReceived
+
+local function startEvents()
+  if not Compat.has("CreateFrame") then
+    return
+  end
+  local ok, frame = pcall(CreateFrame, "Frame")
+  if not ok or type(frame) ~= "table" then
+    return
+  end
+  ns.coreFrame = frame
+  frame:SetScript("OnEvent", function(_, event, ...)
+    local handler = handlers[event]
+    if handler then
+      ns.safe("event:" .. event, handler, ...)
+    end
+  end)
+  -- Annahme, im Spiel prüfen: nicht jedes Ereignis gibt es in Forever, ein Fehlschlag ist hier kein Problem
+  for event in pairs(handlers) do
+    pcall(frame.RegisterEvent, frame, event)
+  end
+end
+
+startEvents()

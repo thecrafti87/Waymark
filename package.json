@@ -1,0 +1,17 @@
+{
+  "name": "waymark-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Entwicklungswerkzeuge für das WoW-Addon Waymark (kommen nie ins Paket)",
+  "scripts": {
+    "check": "node tools/check-lua51.mjs && node tools/check-locale.mjs && node tools/smoke.mjs",
+    "smoke": "node tools/smoke.mjs",
+    "check:lua51": "node tools/check-lua51.mjs",
+    "check:locale": "node tools/check-locale.mjs",
+    "package": "node tools/package.mjs"
+  },
+  "devDependencies": {
+    "fengari": "^0.1.4"
+  }
+}

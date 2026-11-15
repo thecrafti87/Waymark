@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: Waymark
+## Notes: Finds treasures you already own: items in your bags, bank and mail that you are not using yet.
+## Notes-deDE: Findet Schätze, die du schon besitzt: Dinge in Taschen, Bank und Post, die du noch nicht nutzt.
+## Version: 0.1.0
+## Author: BeZi-Film
+## X-License: All Rights Reserved
+## SavedVariables: WaymarkDB
+## OptionalDeps: RXPGuides, Questie, Auctionator
+
+Locale.lua
+Compat.lua
+Core.lua
+Diagnose.lua
+Snapshot.lua
+Treasures\Engine.lua
+Treasures\GearUpgrade.lua
+Treasures\QuestStarter.lua
+Treasures\Recipes.lua
+Treasures\Materials.lua
+Treasures\Valuables.lua
+Hub.lua

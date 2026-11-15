@@ -1,0 +1,593 @@
+local ADDON, ns = ...
+
+-- Snapshot: hält den "Bestand" des aktuellen Charakters aktuell (Ausrüstung, Taschen, Bank, Post, Berufe, Ruf).
+-- Jeder Abschnitt wird einzeln und geschützt gelesen und setzt seine Zeit in seen.<abschnitt>.
+-- Im Kampf wird nichts gelesen: Ereignisse werden nur vorgemerkt und nach Kampfende nachgeholt.
+
+local Compat = ns.Compat
+
+local Snapshot = {}
+ns.Snapshot = Snapshot
+
+-- Ist die Bank / der Briefkasten gerade offen? Gelesen wird nur dann.
+Snapshot.state = { bankOpen = false, mailOpen = false }
+local state = Snapshot.state
+
+-- Welche Ereignisse sich anmelden ließen (für die Diagnose)
+Snapshot.eventStatus = {}
+
+local DEBOUNCE_SECONDS = 0.5
+local MAX_RECIPES = 600
+local MAX_MAIL = 100
+
+local function now()
+  return (type(time) == "function") and time() or 0
+end
+
+-- Der Datensatz des aktuellen Charakters (wird bei Bedarf angelegt)
+local function myRecord()
+  local key = ns.charKey()
+  if not key or not ns.db then
+    return nil
+  end
+  local rec = ns.db.chars[key]
+  if not rec then
+    rec = {}
+    ns.db.chars[key] = rec
+  end
+  rec.seen = rec.seen or {}
+  return rec
+end
+
+---------------------------------------------------------------------------
+-- Abschnitte lesen. Jede Funktion liefert true, wenn sie etwas gelesen hat.
+---------------------------------------------------------------------------
+
+local readers = {}
+
+function readers.basics(rec)
+  local ok, name = Compat.try("UnitName", "player")
+  rec.name = ok and Compat.str(name) or rec.name
+  local okRealm, realm = Compat.try("GetRealmName")
+  rec.realm = okRealm and Compat.str(realm) or rec.realm
+  local okClass, _, token = Compat.try("UnitClass", "player")
+  rec.class = okClass and Compat.str(token) or rec.class
+  local okLevel, level = Compat.try("UnitLevel", "player")
+  rec.level = okLevel and Compat.num(level) or rec.level
+  local okFaction, faction = Compat.try("UnitFactionGroup", "player")
+  rec.faction = okFaction and Compat.str(faction) or rec.faction
+  local okMoney, money = Compat.try("GetMoney")
+  rec.money = okMoney and Compat.num(money) or rec.money
+  return true
+end
+
+function readers.equipped(rec)
+  if not Compat.has("GetInventoryItemLink") and not Compat.has("GetInventoryItemID") then
+    return false
+  end
+  local result = {}
+  for slot = 1, 19 do
+    local okLink, link = Compat.try("GetInventoryItemLink", "player", slot)
+    link = okLink and Compat.str(link) or nil
+    local okID, id = Compat.try("GetInventoryItemID", "player", slot)
+    id = okID and Compat.num(id) or nil
+    id = id or Compat.idFromLink(link)
+    if id then
+      result[slot] = { id = id, link = link }
+    end
+  end
+  rec.equipped = result
+  rec.seen.equipped = now()
+  return true
+end
+
+-- Liest eine Liste von Behältern. Liefert nil, wenn die Schnittstelle gar nichts hergibt.
+local function scanBags(bagList)
+  local items = {}
+  local available = false
+  for _, bag in ipairs(bagList) do
+    local slots = Compat.numSlots(bag)
+    if slots then
+      available = true
+      for slot = 1, slots do
+        local info = Compat.itemInfo(bag, slot)
+        if info then
+          local entry = {
+            id = info.id,
+            link = info.link,
+            count = info.count or 1,
+            bag = bag,
+            slot = slot,
+            bound = info.bound,
+          }
+          -- Annahme, im Spiel prüfen: questID ohne isActive heißt "startet eine noch nicht angenommene Quest"
+          local quest = Compat.questInfo(bag, slot)
+          if quest and quest.isQuestItem == true then
+            entry.isQuestItem = true
+          end
+          if quest and quest.questID and quest.questID > 0 and quest.isActive == false then
+            entry.startsQuest = quest.questID
+          end
+          items[#items + 1] = entry
+        end
+      end
+    end
+  end
+  if not available then
+    return nil
+  end
+  return items
+end
+
+function readers.bags(rec)
+  local list = {}
+  for bag = 0, Compat.globalNumber("NUM_BAG_SLOTS", 4) do
+    list[#list + 1] = bag
+  end
+  local items = scanBags(list)
+  if not items then
+    return false
+  end
+  rec.bags = items
+  rec.seen.bags = now()
+  return true
+end
+
+function readers.bank(rec)
+  if not state.bankOpen then
+    return false
+  end
+  local items = scanBags(Compat.bankBags())
+  if not items then
+    return false
+  end
+  rec.bank = items
+  rec.seen.bank = now()
+  return true
+end
+
+function readers.mail(rec)
+  if not state.mailOpen then
+    return false
+  end
+  local ok, count = Compat.try("GetInboxNumItems")
+  if not ok then
+    return false
+  end
+  count = math.min(Compat.num(count) or 0, MAX_MAIL)
+  local maxAttachments = Compat.globalNumber("ATTACHMENTS_MAX_RECEIVE", 16)
+  local items = {}
+  for mailIndex = 1, count do
+    local header = Compat.pack(Compat.try("GetInboxHeaderInfo", mailIndex))
+    local hasItem = header[9]
+    local skip = false
+    if not Compat.isSecret(hasItem) then
+      skip = (hasItem == false) or (type(hasItem) == "number" and hasItem <= 0)
+    end
+    if not skip then
+      for attachment = 1, maxAttachments do
+        local okItem, _, itemID, _, itemCount = Compat.try("GetInboxItem", mailIndex, attachment)
+        local okLink, link = Compat.try("GetInboxItemLink", mailIndex, attachment)
+        link = okLink and Compat.str(link) or nil
+        local id = okItem and Compat.num(itemID) or nil
+        id = id or Compat.idFromLink(link)
+        if id then
+          items[#items + 1] = {
+            id = id,
+            link = link,
+            count = okItem and Compat.num(itemCount) or 1,
+            mailIndex = mailIndex,
+          }
+        end
+      end
+    end
+  end
+  rec.mail = items
+  rec.seen.mail = now()
+  return true
+end
+
+function readers.professions(rec)
+  local list = Compat.professions()
+  if not list then
+    return false
+  end
+  -- Eine leere Liste (z. B. zugeklappter Abschnitt im Fertigkeitenfenster) überschreibt nie eine vorhandene
+  if #list == 0 and type(rec.professions) == "table" and #rec.professions > 0 then
+    return false
+  end
+  rec.professions = list
+  rec.seen.professions = now()
+  return true
+end
+
+function readers.reputations(rec)
+  local list = Compat.reputations()
+  if not list then
+    return false
+  end
+  if #list == 0 and type(rec.reputations) == "table" and #rec.reputations > 0 then
+    return false
+  end
+  rec.reputations = list
+  rec.seen.reputations = now()
+  return true
+end
+
+-- Rezepte eines Berufsfensters: Schwierigkeit einheitlich "orange", "yellow", "green", "gray"
+-- Annahme, im Spiel prüfen: relativeDifficulty 0 = optimal, 1 = mittel, 2 = leicht, 3 = trivial
+local DIFFICULTY_MODERN = { [0] = "orange", [1] = "yellow", [2] = "green", [3] = "gray" }
+local DIFFICULTY_ALT = { optimal = "orange", medium = "yellow", easy = "green", trivial = "gray" }
+
+-- Verlinkte Berufsfenster (von einem anderen Spieler) und Gilden-Berufsfenster zeigen nicht unsere Rezepte
+-- Annahme, im Spiel prüfen: diese vier Funktionen gibt es (sonst gilt das Fenster als eigenes)
+local function tradeSkillForeign()
+  for _, path in ipairs({ "C_TradeSkillUI.IsTradeSkillLinked", "C_TradeSkillUI.IsTradeSkillGuild", "IsTradeSkillLinked", "IsTradeSkillGuild" }) do
+    local ok, value = Compat.try(path)
+    if ok and Compat.flag(value) == true then
+      return true
+    end
+  end
+  return false
+end
+
+-- Name des Berufs im offenen Fenster oder nil (dann wird nichts gemerkt)
+local function professionName()
+  local ok, info = Compat.try("C_TradeSkillUI.GetBaseProfessionInfo")
+  if ok and type(info) == "table" and not Compat.isSecret(info) then
+    local name = Compat.str(info.professionName)
+    if name and name ~= "" then
+      return name
+    end
+  end
+  local okLine, line = Compat.try("GetTradeSkillLine")
+  local name = okLine and Compat.str(line) or nil
+  if name and name ~= "" then
+    return name
+  end
+  return nil
+end
+
+-- Liefert Liste, unvollständig (true, wenn ein Rezept wegen unlesbarer Zutat fehlt)
+local function readRecipesModern()
+  if not (Compat.has("C_TradeSkillUI.GetAllRecipeIDs") and Compat.has("C_TradeSkillUI.GetRecipeInfo")) then
+    return nil
+  end
+  local ok, ids = Compat.try("C_TradeSkillUI.GetAllRecipeIDs")
+  if not ok or type(ids) ~= "table" or Compat.isSecret(ids) then
+    return nil
+  end
+  local out, incomplete = {}, false
+  for i = 1, math.min(#ids, MAX_RECIPES) do
+    local recipeID = Compat.num(ids[i])
+    local okInfo, info = Compat.try("C_TradeSkillUI.GetRecipeInfo", recipeID)
+    if recipeID and okInfo and type(info) == "table" and not Compat.isSecret(info) then
+      local name = Compat.str(info.name)
+      local difficulty = DIFFICULTY_MODERN[Compat.num(info.relativeDifficulty)]
+      if name and info.learned ~= false and difficulty and difficulty ~= "gray" then
+        local entry = { name = name, difficulty = difficulty, reagents = {} }
+        local complete = false
+        local okSchema, schematic = Compat.try("C_TradeSkillUI.GetRecipeSchematic", recipeID, false)
+        if okSchema and type(schematic) == "table" and not Compat.isSecret(schematic)
+          and type(schematic.reagentSlotSchematics) == "table" then
+          complete = true
+          for _, slotInfo in ipairs(schematic.reagentSlotSchematics) do
+            -- Annahme, im Spiel prüfen: reagentType 1 = feste Zutat, alles andere sind Zusatzplätze
+            local reagentType = type(slotInfo) == "table" and Compat.num(slotInfo.reagentType) or nil
+            if type(slotInfo) == "table" and (reagentType == nil or reagentType == 1) then
+              local first = type(slotInfo.reagents) == "table" and slotInfo.reagents[1] or nil
+              local itemID = type(first) == "table" and Compat.num(first.itemID) or nil
+              local needed = Compat.num(slotInfo.quantityRequired)
+              if itemID and needed then
+                entry.reagents[#entry.reagents + 1] = { id = itemID, count = needed }
+              else
+                complete = false -- unlesbare Zutat: das Rezept würde sonst fälschlich als herstellbar gelten
+              end
+            end
+          end
+        end
+        if complete then
+          out[#out + 1] = entry
+        else
+          incomplete = true
+        end
+      end
+    end
+  end
+  return out, incomplete
+end
+
+local function readRecipesAlt()
+  if not (Compat.has("GetNumTradeSkills") and Compat.has("GetTradeSkillInfo")) then
+    return nil
+  end
+  local ok, count = Compat.try("GetNumTradeSkills")
+  count = ok and Compat.num(count) or nil
+  if not count then
+    return nil
+  end
+  local out, incomplete = {}, false
+  for i = 1, math.min(count, MAX_RECIPES) do
+    local info = Compat.pack(Compat.try("GetTradeSkillInfo", i))
+    local name = info[1] and Compat.str(info[2]) or nil
+    local difficulty = DIFFICULTY_ALT[Compat.str(info[3]) or ""]
+    if name and difficulty and difficulty ~= "gray" then
+      local entry = { name = name, difficulty = difficulty, reagents = {} }
+      local okNum, reagentCount = Compat.try("GetTradeSkillNumReagents", i)
+      reagentCount = okNum and Compat.num(reagentCount) or nil
+      local complete = reagentCount ~= nil
+      for j = 1, reagentCount or 0 do
+        local okInfo, _, _, needed = Compat.try("GetTradeSkillReagentInfo", i, j)
+        local okLink, link = Compat.try("GetTradeSkillReagentItemLink", i, j)
+        local itemID = okLink and Compat.idFromLink(link) or nil
+        needed = okInfo and Compat.num(needed) or nil
+        if itemID and needed then
+          entry.reagents[#entry.reagents + 1] = { id = itemID, count = needed }
+        else
+          complete = false
+        end
+      end
+      if complete then
+        out[#out + 1] = entry
+      else
+        incomplete = true
+      end
+    end
+  end
+  return out, incomplete
+end
+
+-- Der Rang, den der Beruf beim Merken hatte (aus den schon gelesenen Berufen), damit Veraltetes auffällt
+local function professionRank(rec, name)
+  for _, profession in ipairs(rec.professions or {}) do
+    if profession.name == name then
+      return profession.rank
+    end
+  end
+  return nil
+end
+
+local recipeRetries = 0
+
+-- Gemerkt wird als recipesSeen[Beruf] = { rank = Rang beim Merken, list = { Rezepte } }
+function readers.recipes(rec)
+  if tradeSkillForeign() then
+    return false
+  end
+  local name = professionName()
+  if not name then
+    return false -- ohne Berufsnamen nichts speichern
+  end
+  local recipes, incomplete = readRecipesModern()
+  if not recipes or #recipes == 0 then
+    local alt, altIncomplete = readRecipesAlt()
+    if alt and (#alt > 0 or not recipes) then
+      recipes, incomplete = alt, altIncomplete
+    end
+  end
+  -- Unlesbare Zutaten: nach kurzer Zeit noch einmal lesen (höchstens dreimal je Fenster)
+  if incomplete and recipeRetries < 3 then
+    recipeRetries = recipeRetries + 1
+    ns.after(2, function()
+      Snapshot.request("recipes")
+    end)
+  end
+  -- Ein leeres Ergebnis (z. B. Fenster schon zu) überschreibt nichts
+  if not recipes or #recipes == 0 then
+    return false
+  end
+  rec.recipesSeen = rec.recipesSeen or {}
+  rec.recipesSeen[name] = { rank = professionRank(rec, name), list = recipes }
+  rec.seen.recipes = now()
+  return true
+end
+
+-- Altlasten: Rezepte, die früher ohne Berufsnamen unter "?" gemerkt wurden, fliegen raus
+ns.addHook("init", function()
+  for _, rec in pairs(ns.db.chars) do
+    if type(rec) == "table" and type(rec.recipesSeen) == "table" then
+      rec.recipesSeen["?"] = nil
+    end
+  end
+end)
+
+---------------------------------------------------------------------------
+-- Vormerken und Ausführen (entprellt, nie im Kampf)
+---------------------------------------------------------------------------
+
+local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "recipes" }
+local dirty = {}
+local timerWaiting = false
+
+-- Liest alles, was vorgemerkt ist. Im Kampf wird auf Kampfende gewartet.
+function Snapshot.flush()
+  if ns.inCombat() then
+    ns.afterCombat(Snapshot.flush)
+    return
+  end
+  local rec = myRecord()
+  if not rec then
+    dirty = {}
+    return
+  end
+  local changed = false
+  for _, name in ipairs(ORDER) do
+    if dirty[name] then
+      dirty[name] = nil
+      local ok, done = ns.safe("snapshot:" .. name, readers[name], rec)
+      if ok and done then
+        changed = true
+      end
+    end
+  end
+  if changed and ns.Treasures then
+    ns.Treasures.invalidate()
+  end
+end
+
+-- Merkt Abschnitte zum Lesen vor. Das Lesen selbst folgt nach 0,5 Sekunden (alles Vorgemerkte auf einmal).
+function Snapshot.request(...)
+  for i = 1, select("#", ...) do
+    dirty[select(i, ...)] = true
+  end
+  if ns.inCombat() then
+    ns.afterCombat(Snapshot.flush)
+    return
+  end
+  if timerWaiting then
+    return
+  end
+  timerWaiting = true
+  local scheduled = ns.after(DEBOUNCE_SECONDS, function()
+    timerWaiting = false
+    Snapshot.flush()
+  end)
+  if not scheduled then
+    timerWaiting = false
+    Snapshot.flush()
+  end
+end
+
+---------------------------------------------------------------------------
+-- Ereignisse
+---------------------------------------------------------------------------
+
+local handlers = {}
+
+local function bankOpened()
+  state.bankOpen = true
+  Snapshot.request("bank")
+end
+
+local function bankClosed()
+  state.bankOpen = false
+end
+
+local function mailOpened()
+  state.mailOpen = true
+  Snapshot.request("mail")
+end
+
+local function mailClosed()
+  state.mailOpen = false
+end
+
+function handlers.PLAYER_ENTERING_WORLD()
+  Snapshot.request("basics", "equipped", "bags", "professions", "reputations")
+end
+
+function handlers.BAG_UPDATE_DELAYED()
+  Snapshot.request("bags")
+  if state.bankOpen then
+    Snapshot.request("bank")
+  end
+end
+
+function handlers.PLAYER_EQUIPMENT_CHANGED()
+  Snapshot.request("equipped")
+end
+
+function handlers.PLAYER_MONEY()
+  Snapshot.request("basics")
+end
+
+function handlers.PLAYER_LEVEL_UP()
+  Snapshot.request("basics")
+end
+
+handlers.BANKFRAME_OPENED = bankOpened
+handlers.BANKFRAME_CLOSED = bankClosed
+
+function handlers.PLAYERBANKSLOTS_CHANGED()
+  if state.bankOpen then
+    Snapshot.request("bank")
+  end
+end
+
+handlers.MAIL_SHOW = mailOpened
+handlers.MAIL_CLOSED = mailClosed
+
+function handlers.MAIL_INBOX_UPDATE()
+  if state.mailOpen then
+    Snapshot.request("mail")
+  end
+end
+
+-- Eine Quest wurde angenommen oder abgegeben: Quest-Starter neu prüfen
+function handlers.QUEST_ACCEPTED()
+  Snapshot.request("bags")
+end
+
+function handlers.QUEST_TURNED_IN()
+  Snapshot.request("bags")
+end
+
+function handlers.SKILL_LINES_CHANGED()
+  Snapshot.request("professions")
+end
+
+function handlers.UPDATE_FACTION()
+  Snapshot.request("reputations")
+end
+
+function handlers.TRADE_SKILL_SHOW()
+  recipeRetries = 0
+  Snapshot.request("professions", "recipes")
+end
+
+function handlers.TRADE_SKILL_LIST_UPDATE()
+  Snapshot.request("recipes")
+end
+
+-- Annahme, im Spiel prüfen: Bank und Briefkasten melden sich vielleicht über diese neuere Schnittstelle
+function handlers.PLAYER_INTERACTION_MANAGER_FRAME_SHOW(kind)
+  local types = Compat.resolve("Enum.PlayerInteractionType")
+  if type(types) ~= "table" or Compat.isSecret(kind) then
+    return
+  end
+  if kind == types.Banker then
+    bankOpened()
+  elseif kind == types.MailInfo then
+    mailOpened()
+  end
+end
+
+function handlers.PLAYER_INTERACTION_MANAGER_FRAME_HIDE(kind)
+  local types = Compat.resolve("Enum.PlayerInteractionType")
+  if type(types) ~= "table" or Compat.isSecret(kind) then
+    return
+  end
+  if kind == types.Banker then
+    bankClosed()
+  elseif kind == types.MailInfo then
+    mailClosed()
+  end
+end
+
+local function startEvents()
+  if not Compat.has("CreateFrame") then
+    return
+  end
+  local ok, frame = pcall(CreateFrame, "Frame")
+  if not ok or type(frame) ~= "table" then
+    return
+  end
+  Snapshot.frame = frame
+  frame:SetScript("OnEvent", function(_, event, ...)
+    local handler = handlers[event]
+    if handler then
+      ns.safe("event:" .. event, handler, ...)
+    end
+  end)
+  -- Annahme, im Spiel prüfen: nicht jedes dieser Ereignisse gibt es in Forever
+  local names = {}
+  for event in pairs(handlers) do
+    names[#names + 1] = event
+  end
+  table.sort(names)
+  for _, event in ipairs(names) do
+    Snapshot.eventStatus[event] = pcall(frame.RegisterEvent, frame, event) and true or false
+  end
+end
+
+startEvents()
