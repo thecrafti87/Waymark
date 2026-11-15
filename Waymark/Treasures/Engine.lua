@@ -184,6 +184,9 @@ local function buildContext()
   return ctx
 end
 
+-- Für Zusätze außerhalb der Fundliste (Tooltip): derselbe Kontext, den die Regeln bekommen
+Treasures.context = buildContext
+
 local function better(a, b)
   if a.score ~= b.score then
     return a.score > b.score

@@ -32,6 +32,13 @@ M.secretHits = 0 -- zählt jede unerlaubte Operation mit einem geheimen Wert
 M.luaErrors = {} -- Fehler, die aus Ereignis-Behandlern, Zeitgebern oder Slash-Befehlen nach außen drangen
 M.violations = {} -- z. B. Bank gelesen, obwohl sie zu ist
 M.frames = {}
+M.clickDepth = 0 -- > 0, solange ein OnClick-Behandler (oder ein von ihm vorgemerkter Zeitgeber) läuft
+M.changes = {} -- jeder verändernde Aufruf: { name, click, combat }
+M.changeCount = {} -- je Name gezählt
+M.forbidden = {} -- Aufrufe, die nie vorkommen dürfen (SendMail, DeleteCursorItem ...)
+M.forbiddenCount = {}
+M.sold = {} -- tatsächlich verkaufte Gegenstände { id, count, quality }
+M.bought = {} -- gekaufte { id, count }
 M.timers = {}
 M.timerSeq = 0
 M.clockMs = 0
@@ -41,6 +48,8 @@ M.missing = {} -- [id] = true: Gegenstand "noch nicht geladen"
 M.loaded = {} -- geladene Addons
 M.activeQuests = {}
 M.completedQuests = {}
+M.loadedQuests = {}
+M.requestedCount = {}
 M.questTitles = {}
 M.ns = {} -- gemeinsame Tabelle ns für alle Addon-Dateien
 M.itemSearch = nil
@@ -395,7 +404,13 @@ local ALLOWED = {
   ScrollFrame = union(FRAME, list([[SetScrollChild GetScrollChild SetVerticalScroll GetVerticalScroll
     GetVerticalScrollRange SetHorizontalScroll GetHorizontalScroll UpdateScrollChildRect]])),
   GameTooltip = union(FRAME, list([[SetOwner GetOwner ClearLines AddLine AddDoubleLine SetHyperlink SetBagItem SetText
-    NumLines SetPadding IsOwned FadeOut SetUnit SetInventoryItem]])),
+    NumLines SetPadding IsOwned FadeOut SetUnit SetInventoryItem GetItem]])),
+  CheckButton = union(FRAME, list([[SetText GetText SetNormalFontObject SetHighlightFontObject SetDisabledFontObject
+    SetFontString GetFontString RegisterForClicks Click SetNormalTexture SetPushedTexture SetHighlightTexture
+    SetDisabledTexture GetNormalTexture GetPushedTexture GetHighlightTexture GetDisabledTexture Enable Disable
+    IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetChecked GetChecked
+    SetCheckedTexture GetCheckedTexture SetDisabledCheckedTexture]])),
+  EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HighlightText SetCursorPosition SetAutoFocus]])),
   AnimationGroup = {},
 }
 
@@ -467,7 +482,24 @@ end
 function frameMethods:UnregisterEvent(event) self._events[event] = nil end
 function frameMethods:UnregisterAllEvents() self._events = {} end
 function frameMethods:IsEventRegistered(event) return self._events[event] == true end
-function frameMethods:SetScript(name, fn) self._scripts[name] = fn end
+-- OnClick-Behandler laufen mit gesetztem Klick-Merker. Das ist unabhängig von Waymarks eigener Klick-Hülle:
+-- so erkennt der Probelauf verändernde Aufrufe, die nicht aus einem Klick stammen.
+local function clickWrap(fn)
+  return function(...)
+    M.clickDepth = M.clickDepth + 1
+    local ok, err = realPcall(fn, ...)
+    M.clickDepth = M.clickDepth - 1
+    if not ok then error(err, 0) end
+  end
+end
+
+function frameMethods:SetScript(name, fn)
+  if name == "OnClick" and type(fn) == "function" then
+    self._scripts[name] = clickWrap(fn)
+  else
+    self._scripts[name] = fn
+  end
+end
 function frameMethods:GetScript(name) return self._scripts[name] end
 
 function frameMethods:HookScript(name, fn)
@@ -478,9 +510,21 @@ function frameMethods:HookScript(name, fn)
   end
 end
 
+-- Einfaches Modell: ein als Überlagerung gebautes Feld (Strata DIALOG) muss EnableMouse(true) erhalten haben,
+-- sobald es gezeigt wird, sonst gehen Klicks hindurch.
+local function checkOverlay(frame)
+  if frame._strata == "DIALOG" and frame._shown and not frame._mouse then
+    M.violations[#M.violations + 1] = "Überlagerung ohne EnableMouse(true) gezeigt: " .. tostring(frame._name or frame._type)
+  end
+end
+
+function frameMethods:EnableMouse(flag) self._mouse = flag and true or false end
+function frameMethods:SetFrameStrata(strata) self._strata = strata end
+
 function frameMethods:Show()
-  if not self._shown then
+  if not self._shown or self._strata == "DIALOG" then
     self._shown = true
+    checkOverlay(self)
     local handler = self._scripts.OnShow
     if handler then handler(self) end
   end
@@ -514,6 +558,10 @@ function frameMethods:GetValue() return self._value or 0 end
 function frameMethods:SetTexture(tex) self._texture = tex end
 function frameMethods:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } end
 function frameMethods:SetEnabled(flag) self._enabled = flag end
+function frameMethods:SetChecked(flag) self._checked = flag and true or false end
+function frameMethods:GetChecked() return self._checked == true end
+function frameMethods:LockHighlight() self._locked = true end
+function frameMethods:UnlockHighlight() self._locked = false end
 function frameMethods:IsEnabled() return self._enabled ~= false end
 
 function frameMethods:CreateFontString(name)
@@ -557,7 +605,16 @@ local function installTooltip(tip)
   tip._lines = {}
   tip._calls = {}
   function tip:SetOwner(owner) self._calls[#self._calls + 1] = "SetOwner" end
-  function tip:AddLine(text) self._calls[#self._calls + 1] = "AddLine:" .. tostring(text) end
+  function tip:AddLine(text)
+    self._calls[#self._calls + 1] = "AddLine:" .. tostring(text)
+    self._added = self._added or {}
+    self._added[#self._added + 1] = text
+  end
+  function tip:GetItem()
+    if not self._item then return nil end
+    local def = M.items[self._itemID] or {}
+    return def.name, self._item
+  end
   function tip:SetHyperlink(link) self._calls[#self._calls + 1] = "SetHyperlink:" .. tostring(link) end
   function tip:Show() self._shown = true self._calls[#self._calls + 1] = "Show" end
   function tip:Hide() self._shown = false self._calls[#self._calls + 1] = "Hide" end
@@ -569,6 +626,7 @@ local function installTooltip(tip)
     self._n = 0
   end
   function tip:SetBagItem(bag, slot)
+    M.tooltipReads = (M.tooltipReads or 0) + 1
     local item = containerItem(bag, slot)
     self:ClearLines()
     if not item then return end
@@ -613,6 +671,11 @@ local function newWorld()
     reputations = {}, -- { name, factionID, standing, isHeader, hasRep }
     tradeskill = nil, -- { name, recipes = { { name, difficulty, reagents = { {id, count} } } } }
     inCombat = false,
+    merchantOpen = false,
+    merchant = {},
+    sendTab = false,
+    sendAttach = {}, -- [Nummer] = { bag, slot, item }
+    cursor = nil, -- { bag, slot, item }
   }
 end
 
@@ -621,7 +684,8 @@ M.defaultEvents = {
   "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "PLAYER_LEVEL_UP",
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_INBOX_UPDATE", "MAIL_SHOW",
   "MAIL_CLOSED", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
-  "TRADE_SKILL_CLOSE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+  "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+  "MERCHANT_SHOW", "MERCHANT_CLOSED",
 }
 
 function M.link(id)
@@ -657,25 +721,80 @@ function M.addMail(mail)
   W.mail[#W.mail + 1] = { sender = mail.sender or "Kaufhaus", money = mail.money or 0, items = mail.items or {} }
 end
 
-function M.openBank()
+-- Im Spiel ist immer nur ein Händler-, Bank- oder Briefkastenfenster offen; keepOthers = true erzwingt mehrere (für Prüfungen)
+local function closeOthers(except)
+  if except ~= "bank" and W.bankOpen then M.closeBank() end
+  if except ~= "mail" and W.mailOpen then M.closeMail() end
+  if except ~= "merchant" and W.merchantOpen then M.closeMerchant() end
+end
+
+function M.openBank(keepOthers)
+  if not keepOthers then closeOthers("bank") end
   W.bankOpen = true
+  if BankFrame then BankFrame._shown = true end
   M.fire("BANKFRAME_OPENED")
 end
 
 function M.closeBank()
   W.bankOpen = false
+  if BankFrame then BankFrame:Hide() end
   M.fire("BANKFRAME_CLOSED")
 end
 
-function M.openMail()
+function M.openMail(keepOthers)
+  if not keepOthers then closeOthers("mail") end
   W.mailOpen = true
+  W.sendTab = false
+  if MailFrame then MailFrame._shown = true end
   M.fire("MAIL_SHOW")
   M.fire("MAIL_INBOX_UPDATE")
 end
 
 function M.closeMail()
   W.mailOpen = false
+  W.sendTab = false
+  W.sendAttach = {}
+  W.cursor = nil
+  if SendMailFrame then SendMailFrame:Hide() end
+  if MailFrame then MailFrame:Hide() end
   M.fire("MAIL_CLOSED")
+end
+
+-- Händler: items = { { id, price, quantity (je Kauf), available (-1 = unbegrenzt), extended (Sondertausch) } }
+function M.openMerchant(items, keepOthers)
+  if not keepOthers then closeOthers("merchant") end
+  W.merchantOpen = true
+  W.merchant = items or {}
+  if MerchantFrame then MerchantFrame._shown = true end
+  M.fire("MERCHANT_SHOW")
+end
+
+function M.closeMerchant()
+  W.merchantOpen = false
+  if MerchantFrame then MerchantFrame:Hide() end
+  M.fire("MERCHANT_CLOSED")
+end
+
+-- Zeigt den Tooltip eines Gegenstands und liefert die Zeilen, die Addons angehängt haben.
+-- Ein Fehler im Rückruf zerstört im Spiel den Tooltip: hier wird er als Lua-Fehler gezählt.
+function M.hoverItem(id)
+  local tip = GameTooltip
+  tip._added = {}
+  tip._item = maybeSecret(M.link(id))
+  tip._itemID = id
+  local function guarded(fn, ...)
+    local ok, err = realPcall(fn, ...)
+    if not ok then M.luaErrors[#M.luaErrors + 1] = "Tooltip zerstört: " .. tostring(err) end
+  end
+  if M.tooltipPostCalls and #M.tooltipPostCalls > 0 then
+    for _, fn in ipairs(M.tooltipPostCalls) do
+      guarded(fn, tip, { id = maybeSecret(id), hyperlink = maybeSecret(M.link(id)) })
+    end
+  elseif tip._scripts.OnTooltipSetItem then
+    guarded(tip._scripts.OnTooltipSetItem, tip)
+  end
+  tip._item, tip._itemID = nil, nil
+  return tip._added
 end
 
 function M.openTradeSkill(name, recipes, flags)
@@ -698,6 +817,46 @@ end
 function M.deliverItem(id)
   M.missing[id] = nil
   M.fire("GET_ITEM_INFO_RECEIVED", id, true)
+end
+
+-- Das Spiel antwortet auf RequestLoadQuestByID: Titel wird lesbar (success) oder nicht
+function M.deliverQuest(id, success)
+  M.loadedQuests[id] = success and true or false
+  M.fire("QUEST_DATA_LOAD_RESULT", id, success and true or false)
+end
+
+-- Zeit springen lassen (ohne die Uhr in Schritten durchlaufen zu müssen): z. B. bis zum nächsten Tag
+function M.skipTime(seconds)
+  M.epoch = M.epoch + seconds
+end
+
+-- RestedXP nachbilden (nur Lesen): variant "guide" (displayName + currentStep), "name" (name), "step" (nur Schritt),
+-- "empty" (geladen, nichts lesbar), "error" (jeder Zugriff wirft einen Fehler)
+function M.enableRestedXP(variant)
+  M.loaded["RXPGuides"] = true
+  if variant == "guide" then
+    _G.RXPGuides = { currentGuide = { displayName = "1-12 Durotar" } }
+    _G.RXPCData = { currentStep = 7 }
+  elseif variant == "name" then
+    _G.RXPGuides = { currentGuide = { name = "Lehrling 12-20" } }
+    _G.RXPCData = {}
+  elseif variant == "step" then
+    _G.RXPGuides = {}
+    _G.RXPCData = { currentStep = 3 }
+  elseif variant == "empty" then
+    _G.RXPGuides = {}
+    _G.RXPCData = {}
+  elseif variant == "trap" then
+    -- Lesbare Felder liegen roh in den Tabellen; jede Metatabelle zählt, wenn jemand über sie liest (Falle)
+    M.trapHits = 0
+    local trap = { __index = function() M.trapHits = M.trapHits + 1 return nil end }
+    _G.RXPGuides = setmetatable({ currentGuide = setmetatable({ displayName = "Fallen-Guide" }, trap) }, trap)
+    _G.RXPCData = setmetatable({ currentStep = 4 }, trap)
+  elseif variant == "error" then
+    local boom = setmetatable({}, { __index = function() error("RestedXP: Zugriff nicht erlaubt") end })
+    _G.RXPGuides = boom
+    _G.RXPCData = boom
+  end
 end
 
 function M.addAddon(name)
@@ -807,6 +966,229 @@ end
 -- Spiel-Funktionen
 ---------------------------------------------------------------------------
 
+
+---------------------------------------------------------------------------
+-- Verändernde Spiel-Funktionen: jede wird gezählt und unabhängig von Waymark geprüft (Klick, kein Kampf)
+---------------------------------------------------------------------------
+
+local function change(name)
+  local entry = { name = name, click = M.clickDepth > 0, combat = W.inCombat == true }
+  M.changes[#M.changes + 1] = entry
+  M.changeCount[name] = (M.changeCount[name] or 0) + 1
+  if not entry.click then violation("Veränderung ohne Klick: " .. name) end
+  if entry.combat then violation("Veränderung im Kampf: " .. name) end
+end
+
+local function firstFreeBagSlot()
+  for bag = 0, 4 do
+    for slot = 1, W.bagSize[bag] or 0 do
+      if not (W.bags[bag] and W.bags[bag][slot]) then return bag, slot end
+    end
+  end
+  return nil
+end
+
+local function moneyChanged()
+  M.fire("PLAYER_MONEY")
+  M.fire("BAG_UPDATE_DELAYED")
+end
+
+local function useContainerItem(bag, slot)
+  change("UseContainerItem")
+  if M.opts.sellErrors then error("UseContainerItem: absichtlicher Fehler des Probelaufs") end
+  local item = W.bags[bag] and W.bags[bag][slot]
+  if not item then return end
+  local def = M.items[item.id] or {}
+  if W.merchantOpen then
+    -- Das Spiel drosselt schnelle Folgen: je Zeitschritt (0,1 s) höchstens sellLimit Verkäufe, der Rest verpufft
+    local tick = floor(M.clockMs / 100)
+    if M.sellTick ~= tick then M.sellTick, M.sellInTick = tick, 0 end
+    M.sellInTick = M.sellInTick + 1
+    M.sellPeak = math.max(M.sellPeak or 0, M.sellInTick)
+    if M.sellInTick > (M.opts.sellLimit or 12) then
+      M.throttled = (M.throttled or 0) + 1
+      return
+    end
+    if M.opts.sellFails then return end
+    -- Unabhängige Prüfung: nur graue Gegenstände mit Wert, nie Quest-Gegenstände
+    if (def.quality or 1) ~= 0 or (def.sellPrice or 0) <= 0 or def.questItem or def.classID == 12 then
+      violation("Falscher Gegenstand verkauft: " .. tostring(item.id) .. " (Qualität " .. tostring(def.quality) .. ")")
+    end
+    W.player.money = W.player.money + (def.sellPrice or 0) * item.count
+    W.bags[bag][slot] = nil
+    M.sold[#M.sold + 1] = { id = item.id, count = item.count, quality = def.quality }
+    moneyChanged()
+  elseif W.bankOpen and (bag == -1 or bag >= 5) then
+    local toBag, toSlot = firstFreeBagSlot()
+    if not toBag then return end -- Taschen voll: das Spiel meldet einen Fehler, nichts passiert
+    W.bags[toBag] = W.bags[toBag] or {}
+    W.bags[toBag][toSlot] = item
+    W.bags[bag][slot] = nil
+    M.fire("BAG_UPDATE_DELAYED")
+  else
+    violation("Gegenstand benutzt, ohne Händler und ohne Bank: " .. tostring(item.id))
+  end
+end
+
+local function pickupContainerItem(bag, slot)
+  change("PickupContainerItem")
+  if W.cursor then violation("Mauszeiger schon belegt") return end
+  local item = W.bags[bag] and W.bags[bag][slot]
+  if item then W.cursor = { bag = bag, slot = slot, item = item } end
+end
+
+function M.installChanging()
+  -- Nur die alte Fassung hat die Funktionen als Globale; die moderne hängt sie an C_Container (installChangingModern)
+  if M.variant ~= "modern" then
+    UseContainerItem = useContainerItem
+    PickupContainerItem = pickupContainerItem
+  end
+end
+
+function M.installChangingModern()
+  C_Container.UseContainerItem = useContainerItem
+  C_Container.PickupContainerItem = pickupContainerItem
+end
+
+function M.installMerchantAndMail(opts)
+  ATTACHMENTS_MAX_SEND = 12
+  if not opts.noWindows then
+    MerchantFrame = createFrame("Frame", "MerchantFrame")
+    BankFrame = createFrame("Frame", "BankFrame")
+    MailFrame = createFrame("Frame", "MailFrame")
+    SendMailFrame = createFrame("Frame", "SendMailFrame")
+    TradeFrame = createFrame("Frame", "TradeFrame")
+    AuctionFrame = createFrame("Frame", "AuctionFrame")
+    MerchantFrame._shown, BankFrame._shown, MailFrame._shown = false, false, false
+    SendMailFrame._shown, TradeFrame._shown, AuctionFrame._shown = false, false, false
+  end
+  function GetMerchantNumItems() read() return W.merchantOpen and #W.merchant or 0 end
+  function GetMerchantItemLink(i)
+    read()
+    local e = W.merchantOpen and W.merchant[i]
+    return e and maybeSecret(M.link(e.id)) or nil
+  end
+  function GetMerchantItemInfo(i)
+    read()
+    local e = W.merchantOpen and W.merchant[i]
+    if not e then return nil end
+    local def = M.items[e.id] or {}
+    if M.variant == "modern" then
+      -- neue Reihenfolge: Name, Symbol, Preis, Menge, Vorrat, kaufbar, nutzbar, Sondertausch
+      return maybeSecret(def.name), def.texture, maybeSecret(e.price), maybeSecret(e.quantity or 1), maybeSecret(e.available or -1),
+        e.purchasable ~= false, e.usable ~= false, maybeSecret(e.extended == true)
+    end
+    -- alte Reihenfolge: Name, Symbol, Preis, Menge, Vorrat, nutzbar, Sondertausch
+    return maybeSecret(def.name), def.texture, maybeSecret(e.price), maybeSecret(e.quantity or 1), maybeSecret(e.available or -1),
+      e.usable ~= false, maybeSecret(e.extended == true)
+  end
+  if M.variant == "modern" and not opts.noMerchantTable then
+    C_MerchantFrame = { GetItemInfo = function(i)
+      read()
+      local e = W.merchantOpen and W.merchant[i]
+      if not e then return nil end
+      local def = M.items[e.id] or {}
+      return { name = maybeSecret(def.name), texture = def.texture, price = maybeSecret(e.price), stackCount = maybeSecret(e.quantity or 1),
+        numAvailable = maybeSecret(e.available or -1), isPurchasable = e.purchasable ~= false, isUsable = e.usable ~= false,
+        hasExtendedCost = maybeSecret(e.extended == true) }
+    end }
+  end
+  if not opts.noCostInfo then
+    function GetMerchantItemCostInfo(i)
+      read()
+      local e = W.merchantOpen and W.merchant[i]
+      if not e then return nil end
+      return maybeSecret(e.costCount or (e.extended and 1 or 0))
+    end
+  end
+  function BuyMerchantItem(index, quantity)
+    change("BuyMerchantItem")
+    local e = W.merchantOpen and W.merchant[index]
+    if not e then violation("Kaufen ohne offenen Händler") return end
+    quantity = quantity or 1
+    local def = M.items[e.id] or {}
+    if quantity > (def.stack or 1) then violation("Kaufmenge " .. quantity .. " über der Stapelgröße " .. tostring(def.stack)) return end
+    local cost = e.price * math.ceil(quantity / (e.quantity or 1))
+    if W.player.money < cost then M.buyRefused = (M.buyRefused or 0) + 1 return end
+    if e.available and e.available >= 0 then
+      quantity = math.min(quantity, e.available) -- mehr als da ist, gibt es nicht
+      if quantity <= 0 then return end
+      e.available = e.available - quantity
+    end
+    local bag, slot = firstFreeBagSlot()
+    if not bag then return end
+    W.player.money = W.player.money - cost
+    W.bags[bag] = W.bags[bag] or {}
+    W.bags[bag][slot] = { id = e.id, count = quantity, bound = false }
+    M.bought[#M.bought + 1] = { id = e.id, count = quantity }
+    moneyChanged()
+  end
+  function ClickSendMailItemButton(n)
+    change("ClickSendMailItemButton")
+    if not W.mailOpen or not W.sendTab then violation("Anhang ohne offenen Reiter Senden") return end
+    if type(n) ~= "number" or n < 1 or n > ATTACHMENTS_MAX_SEND then violation("Anhangsnummer außerhalb: " .. tostring(n)) return end
+    if M.opts.mailGhost then return end -- das Spiel nimmt den Anhang nicht an: der Gegenstand bleibt am Mauszeiger
+    if W.cursor and not W.sendAttach[n] then
+      if W.cursor.item.bound ~= false then violation("Gebundener Gegenstand in den Brief gelegt: " .. tostring(W.cursor.item.id)) end
+      W.sendAttach[n] = W.cursor
+      W.sendAttach[n].at = M.clockMs
+      W.cursor.item.locked = true
+      W.cursor = nil
+    end
+  end
+  function GetSendMailItem(n)
+    read()
+    local a = W.sendAttach[n]
+    if not a then return nil end
+    if M.opts.mailDelay and M.clockMs - (a.at or 0) < 1000 then return nil end -- das Spiel füllt den Platz erst später
+    local def = M.items[a.item.id] or {}
+    return maybeSecret(def.name), def.texture, a.item.count, def.quality
+  end
+  function ClearCursor() M.cursorClears = (M.cursorClears or 0) + 1 W.cursor = nil end
+  function CursorHasItem() read() return W.cursor ~= nil end
+  SendMailNameEditBox = createFrame("EditBox", "SendMailNameEditBox")
+  if opts.noMailTab then return end
+  if M.variant == "modern" then
+    function MailFrameTab_OnClick(_, tab)
+      change("MailFrameTab_OnClick")
+      if W.mailOpen then W.sendTab = (tab == 2) if SendMailFrame then SendMailFrame._shown = W.sendTab end end
+    end
+  else
+    MailFrameTab2 = createFrame("Button", "MailFrameTab2")
+    MailFrameTab2.Click = function()
+      change("MailFrameTab2:Click")
+      if W.mailOpen then W.sendTab = true if SendMailFrame then SendMailFrame._shown = true end end
+    end
+  end
+end
+
+-- Aufrufe, die Waymark NIE machen darf: jeder Aufruf ist ein Verstoß
+function M.installForbidden()
+  for _, name in ipairs({ "SendMail", "DeleteCursorItem", "DeleteInboxItem", "TakeInboxItem", "TakeInboxMoney",
+    "AutoLootMailItem", "PickupPlayerMoney", "SetSendMailMoney", "SetSendMailCOD", "AcceptTrade", "InitiateTrade" }) do
+    _G[name] = function()
+      M.forbidden[#M.forbidden + 1] = name
+      M.forbiddenCount[name] = (M.forbiddenCount[name] or 0) + 1
+      violation("Verbotener Aufruf: " .. name)
+    end
+  end
+end
+
+-- Die Daten zum Zugriff des Probelaufs
+function M.sendMail()
+  local out = { recipient = SendMailNameEditBox and SendMailNameEditBox._text or "", items = {} }
+  for n = 1, 12 do
+    local a = W.sendAttach[n]
+    if a then out.items[#out.items + 1] = { n = n, id = a.item.id, bound = a.item.bound } end
+  end
+  return out
+end
+
+function M.resetChanges()
+  M.changes, M.changeCount, M.sold, M.bought, M.forbidden, M.forbiddenCount = {}, {}, {}, {}, {}, {}
+  M.throttled, M.buyRefused, M.sellPeak = 0, 0, 0
+end
+
 local function itemIDOf(x)
   if type(x) == "number" then return x end
   if type(x) == "string" then
@@ -868,7 +1250,12 @@ local function installCommon()
     return M.link(entry.id)
   end
 
+  M.installChanging()
+
   ITEM_MIN_SKILL = "Erfordert %s (%d)"
+  for number, label in ipairs({ "Hasserfüllt", "Feindselig", "Unfreundlich", "Neutral", "Freundlich", "Wohlwollend", "Respektvoll", "Ehrfürchtig" }) do
+    _G["FACTION_STANDING_LABEL" .. number] = label
+  end
   LOCALIZED_CLASS_NAMES_MALE = { HUNTER = "Jäger", WARRIOR = "Krieger" }
   M.cursor = { 500, 500 }
   function GetCursorPosition() return M.cursor[1], M.cursor[2] end
@@ -931,7 +1318,7 @@ local function installModern(opts)
       local item, def = containerInfo(bag, slot)
       if not item then return nil end
       return {
-        iconFileID = def.texture, stackCount = maybeSecret(item.count), isLocked = false, quality = def.quality,
+        iconFileID = def.texture, stackCount = maybeSecret(item.count), isLocked = item.locked == true, quality = def.quality,
         isReadable = false, hasLoot = false, hyperlink = maybeSecret(M.link(item.id)), isFiltered = false,
         hasNoValue = false, itemID = item.id, isBound = M.boundValue(item),
       }
@@ -960,6 +1347,7 @@ local function installModern(opts)
   C_AddOns = { IsAddOnLoaded = function(name) return M.loaded[name] == true end }
   C_TooltipInfo = {
     GetBagItem = function(bag, slot)
+      M.tooltipReads = (M.tooltipReads or 0) + 1
       local item = containerItem(bag, slot)
       if not item then return nil end
       local lines = {}
@@ -974,18 +1362,52 @@ local function installModern(opts)
       local f = W.reputations[i]
       if not f then return nil end
       return { name = f.name, factionID = f.factionID, reaction = maybeSecret(f.standing), isHeader = f.isHeader == true,
-        isHeaderWithRep = f.hasRep == true }
+        isHeaderWithRep = f.hasRep == true,
+        currentStanding = f.value, currentReactionThreshold = f.min, nextReactionThreshold = f.max }
     end,
   }
+  M.installChangingModern()
+  M.tooltipPostCalls = {}
+  if not opts.noTooltipProcessor then
+    TooltipDataProcessor = { AddTooltipPostCall = function(kind, fn)
+      M.tooltipPostCalls[#M.tooltipPostCalls + 1] = fn
+    end }
+  end
   Enum = {
+    TooltipDataType = { Item = 0 },
     BagIndex = { Backpack = 0, CharacterBankTab_1 = 6, CharacterBankTab_2 = 7, CharacterBankTab_3 = 8 },
     PlayerInteractionType = { Banker = 8, MailInfo = 17 },
     TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 },
   }
   C_QuestLog = {
     IsQuestFlaggedCompleted = function(id) read() return M.completedQuests[id] == true end,
-    GetTitleForQuestID = function(id) read() return M.questTitles[id] end,
+    GetTitleForQuestID = function(id)
+      read()
+      -- Mit opts.questLoading liefert das Spiel Titel erst nach Anforderung und Ereignis
+      if opts.questLoading and M.loadedQuests[id] ~= true then return nil end
+      return M.questTitles[id]
+    end,
   }
+  M.tracked = {}
+  M.questLog = M.questLog or {}
+  -- Verfolgung: nur Quests im Log (M.questLog[id] = Nummer im Log); opts.noTracking entfernt die Funktionen
+  if not opts.noTracking then
+    C_QuestLog.GetLogIndexForQuestID = function(id) read() return M.questLog[id] end
+    C_QuestLog.AddQuestWatch = function(id)
+      if opts.trackingError then error("AddQuestWatch: nicht erlaubt") end
+      M.tracked[#M.tracked + 1] = "watch:" .. tostring(id)
+    end
+    C_SuperTrack = { SetSuperTrackedQuestID = function(id)
+      if opts.trackingError then error("SetSuperTrackedQuestID: nicht erlaubt") end
+      M.tracked[#M.tracked + 1] = "super:" .. tostring(id)
+    end }
+  end
+  if opts.questLoading then
+    C_QuestLog.RequestLoadQuestByID = function(id)
+      if opts.questRequestError then error("RequestLoadQuestByID: nicht erlaubt") end
+      M.requestedCount[id] = (M.requestedCount[id] or 0) + 1
+    end
+  end
   C_Secrets = { HasSecretRestrictions = function() return false end }
   C_RaidLocks = { IsEncounterComplete = noop }
   C_LegacySystem = { GetState = noop, Reset = noop }
@@ -1051,7 +1473,7 @@ local function installAlt(opts)
   function GetContainerItemInfo(bag, slot)
     local item, def = containerInfo(bag, slot)
     if not item then return nil end
-    return def.texture, maybeSecret(item.count), false, def.quality, false, false, maybeSecret(M.link(item.id)), false,
+    return def.texture, maybeSecret(item.count), item.locked == true, def.quality, false, false, maybeSecret(M.link(item.id)), false,
       false, item.id, M.boundValue(item)
   end
   function GetContainerItemQuestInfo(bag, slot)
@@ -1062,6 +1484,15 @@ local function installAlt(opts)
   end
   function SetItemSearch(text) M.itemSearch = text end
   function IsQuestFlaggedCompleted(id) read() return M.completedQuests[id] == true end
+  M.tracked = {}
+  M.questLog = M.questLog or {}
+  if not opts.noTracking then
+    function GetQuestLogIndexByID(id) read() return M.questLog[id] or 0 end
+    function AddQuestWatch(index)
+      if opts.trackingError then error("AddQuestWatch: nicht erlaubt") end
+      M.tracked[#M.tracked + 1] = "watch:" .. tostring(index)
+    end
+  end
   GetItemInfo = itemInfoValues
   function GetItemStats(link, stats)
     read()
@@ -1079,7 +1510,7 @@ local function installAlt(opts)
     read()
     local f = W.reputations[i]
     if not f then return nil end
-    return f.name, "", maybeSecret(f.standing), 0, 1000, 0, false, false, f.isHeader and 1 or nil, false, f.hasRep == true,
+    return f.name, "", maybeSecret(f.standing), f.min or 0, f.max or 1000, f.value or 0, false, false, f.isHeader and 1 or nil, false, f.hasRep == true,
       false, false, f.factionID
   end
 
@@ -1134,27 +1565,40 @@ local function installAlt(opts)
 end
 
 local function installProfessionsList()
-  -- Retail-artige Berufe-Funktionen: Positionen in der Liste der echten Berufe
+  -- Retail-artige Berufe-Funktionen: Positionen in der Liste der Fertigkeiten unter den Kopfzeilen der Berufe.
+  -- GetProfessions liefert: Beruf 1, Beruf 2, Archäologie, Angeln, Kochen, Erste Hilfe (Erste Hilfe: Classic).
   local function professionRows()
-    local rows, inProf = {}, false
+    local rows, inProf, secondary = {}, false, false
     for _, s in ipairs(W.skills) do
       if s.header then
         inProf = (s.name == TRADE_SKILLS or s.name == SECONDARY_SKILLS)
+        secondary = (s.name == SECONDARY_SKILLS)
       elseif inProf then
-        rows[#rows + 1] = s
+        rows[#rows + 1] = { skill = s, secondary = secondary }
       end
     end
     return rows
   end
+  local function indexOf(rows, name)
+    for i, row in ipairs(rows) do
+      if row.skill.name == name then return i end
+    end
+    return nil
+  end
   function GetProfessions()
     read()
     local rows = professionRows()
-    return rows[1] and 1 or nil, rows[2] and 2 or nil, nil, rows[3] and 3 or nil, nil
+    local main = {}
+    for i, row in ipairs(rows) do
+      if not row.secondary then main[#main + 1] = i end
+    end
+    return main[1], main[2], nil, indexOf(rows, "Angeln"), indexOf(rows, "Kochen"), indexOf(rows, "Erste Hilfe")
   end
   function GetProfessionInfo(i)
     read()
-    local s = professionRows()[i]
-    if not s then return nil end
+    local row = professionRows()[i]
+    if not row then return nil end
+    local s = row.skill
     return s.name, "icon", maybeSecret(s.rank), s.max, 0, 0, 0, 0
   end
 end
@@ -1220,8 +1664,20 @@ function M.setup(variant, opts)
   end
 
   installCommon()
+  M.installForbidden()
+  M.installMerchantAndMail(opts)
   installIssecret()
   C_Timer = { After = function(seconds, fn)
+    if M.clickDepth > 0 then
+      -- Ein im Klick vorgemerkter Zeitgeber gilt weiter als vom Klick ausgelöst
+      local inner = fn
+      fn = function()
+        M.clickDepth = M.clickDepth + 1
+        local ok, err = realPcall(inner)
+        M.clickDepth = M.clickDepth - 1
+        if not ok then error(err, 0) end
+      end
+    end
     M.timerSeq = M.timerSeq + 1
     M.timers[#M.timers + 1] = { due = M.clockMs + floor(seconds * 1000 + 0.5), fn = fn, seq = M.timerSeq }
   end }
@@ -1240,3 +1696,4 @@ function M.setup(variant, opts)
     if opts.profApi == "professions" then installProfessionsList() end
   end
 end
+

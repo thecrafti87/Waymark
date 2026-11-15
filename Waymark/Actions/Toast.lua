@@ -1,0 +1,242 @@
+local ADDON, ns = ...
+
+-- Hinweis bei neuem Schatz (0.4.0): ein kleines Feld oben in der Mitte, 5 Sekunden lang, Klick öffnet "Schätze".
+-- Nur wenn nach einer Neuauswertung ein Fund auftaucht, den es vorher nicht gab: nicht beim Einloggen,
+-- nicht nach dem Öffnen von Bank oder Post, nicht für Ausgeblendete. Höchstens einer alle 10 Sekunden
+-- (mehrere werden zusammengefasst). Im Kampf wird gewartet. Das Feld ändert nichts im Spiel.
+
+local Compat = ns.Compat
+local L = ns.L
+local Act = ns.Act
+local Treasures = ns.Treasures
+
+local Toast = { known = nil, pending = {}, lastShown = nil, waiting = false, generation = 0 }
+ns.Toast = Toast
+
+local SHOW_SECONDS = 5
+local MIN_GAP = 10
+local ui
+
+local function keyOf(find)
+  return Treasures.ignoreKey(find)
+end
+
+local function now()
+  return GetTime()
+end
+
+local function build()
+  local frame = CreateFrame("Button", "WaymarkToast", UIParent)
+  frame:SetSize(380, 44)
+  frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
+  pcall(frame.SetFrameStrata, frame, "HIGH")
+  frame:EnableMouse(true)
+  local ok, tex = pcall(frame.CreateTexture, frame, nil, "BACKGROUND")
+  if ok and type(tex) == "table" then
+    tex:SetAllPoints(frame)
+    if not pcall(tex.SetColorTexture, tex, 0.04, 0.04, 0.07, 0.95) then
+      pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
+      pcall(tex.SetVertexColor, tex, 0.04, 0.04, 0.07, 0.95)
+    end
+  end
+  local okText, text = pcall(frame.CreateFontString, frame, nil, "OVERLAY", "GameFontHighlightSmall")
+  if not okText or type(text) ~= "table" then
+    text = frame:CreateFontString(nil, "OVERLAY")
+  end
+  text:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -6)
+  text:SetWidth(360)
+  text:SetHeight(32)
+  pcall(text.SetJustifyH, text, "LEFT")
+  pcall(text.SetWordWrap, text, true)
+  -- Ein Klick öffnet "Schätze" (nur Anzeige, nichts im Spiel wird verändert)
+  frame:SetScript("OnClick", Act.click(function()
+    ns.safe("toast:click", function()
+      frame:Hide()
+      if ns.Hub then
+        ns.Hub.show()
+        ns.Hub.setTab("treasures")
+      end
+    end)
+  end))
+  frame:Hide()
+  return { frame = frame, text = text }
+end
+
+local function hide()
+  Toast.generation = Toast.generation + 1
+  if ui then
+    ui.frame:Hide()
+  end
+end
+
+-- Zeigt den Hinweis für die vorgemerkten neuen Funde
+local function show()
+  local list = Toast.pending
+  Toast.pending = {}
+  if #list == 0 or ns.inCombat() or not Act.enabled("toast") then
+    return
+  end
+  if not ui then
+    ui = build()
+    Toast.ui = ui
+  end
+  if #list == 1 then
+    ui.text:SetText(string.format(L.toastOne, list[1].title or "?", list[1].reason or ""))
+  else
+    ui.text:SetText(string.format(L.toastMany, #list))
+  end
+  ui.frame:Show()
+  Toast.shows = (Toast.shows or 0) + 1
+  Toast.lastShown = now()
+  Toast.generation = Toast.generation + 1
+  local generation = Toast.generation
+  ns.after(SHOW_SECONDS, function()
+    if generation == Toast.generation and ui then
+      ui.frame:Hide()
+    end
+  end)
+end
+
+-- Wartet, bis die Sperre von 10 Sekunden um ist, und zeigt dann alles Vorgemerkte zusammen
+local function schedule()
+  if Toast.waiting or #Toast.pending == 0 then
+    return
+  end
+  local wait = 0
+  if Toast.lastShown then
+    wait = math.max(0, MIN_GAP - (now() - Toast.lastShown))
+  end
+  if wait <= 0 and not ns.inCombat() then
+    show()
+    return
+  end
+  Toast.waiting = true
+  local function later()
+    Toast.waiting = false
+    if ns.inCombat() then
+      ns.afterCombat(schedule)
+    else
+      schedule()
+    end
+  end
+  if not ns.after(math.max(wait, 0.5), later) then
+    Toast.waiting = false
+  end
+end
+
+-- Neue Funde gegenüber dem letzten Stand suchen. Der erste Stand nach dem Einloggen und jeder Stand nach dem
+-- Öffnen von Bank oder Post wird nur übernommen (quietPending).
+function Toast.evaluate(force)
+  if not Act.enabled("toast") then
+    return
+  end
+  if ns.inCombat() then
+    ns.afterCombat(function()
+      Toast.evaluate(true) -- im Kampf wird gewartet
+    end)
+    return
+  end
+  Toast.lastEval = GetTime()
+  local finds = Treasures.find()
+  local current = {}
+  local fresh = {}
+  for _, find in ipairs(finds) do
+    if find.action ~= "shopping" then -- "Dir fehlt ..." ist kein Schatz
+      local key = keyOf(find)
+      current[key] = true
+      if Toast.known and not Toast.known[key] then
+        fresh[#fresh + 1] = find
+      end
+    end
+  end
+  local quiet = Toast.known == nil or Toast.quietPending
+  Toast.quietPending = false
+  Toast.known = current
+  if quiet then
+    return
+  end
+  for _, find in ipairs(fresh) do
+    Toast.pending[#Toast.pending + 1] = { title = find.title, reason = find.reason }
+  end
+  schedule()
+end
+
+-- Frühestens 5 Sekunden nach der letzten Bestandsänderung und höchstens alle 15 Sekunden auswerten
+-- (beim Farmen ändert sich der Bestand ständig; die Regeln rechnen sonst jedes Mal alles neu).
+local SETTLE_SECONDS = 5
+local EVAL_GAP = 15
+
+local function scheduleEvaluation()
+  if Toast.evalWaiting then
+    return
+  end
+  local now = GetTime()
+  local wait = math.max(SETTLE_SECONDS - (now - (Toast.dirtyAt or now)), 0.5)
+  if Toast.lastEval then
+    wait = math.max(wait, EVAL_GAP - (now - Toast.lastEval))
+  end
+  Toast.evalWaiting = true
+  local scheduled = ns.after(wait, function()
+    Toast.evalWaiting = false
+    if GetTime() - (Toast.dirtyAt or 0) < SETTLE_SECONDS then
+      scheduleEvaluation() -- inzwischen hat sich der Bestand wieder geändert
+      return
+    end
+    Toast.evaluate(true)
+  end)
+  if not scheduled then
+    Toast.evalWaiting = false
+  end
+end
+
+-- Welche gelesenen Teile die Funde verändern können (nicht: Geld und Grunddaten)
+local RELEVANT = { bags = true, equipped = true, recipes = true, professions = true, quests = true, bank = true, mail = true }
+
+function Toast.touch()
+  if not Act.enabled("toast") then
+    return
+  end
+  local changed = ns.Snapshot and ns.Snapshot.lastChanged
+  if not changed then
+    return -- nur echte Bestandsänderungen (nicht Sprach- oder Einstellungswechsel)
+  end
+  local relevant = false
+  for name in pairs(RELEVANT) do
+    if changed[name] then
+      relevant = true
+    end
+  end
+  if not relevant then
+    return -- reine Geld-Änderung
+  end
+  if changed.bank or changed.mail or changed.login then
+    Toast.quietPending = true -- Einloggen, Bank oder Post: was dort liegt, war schon vorher da
+  end
+  Toast.dirtyAt = GetTime()
+  scheduleEvaluation()
+end
+
+-- Der Spieler hat selbst etwas verändert (z. B. Ausgeblendete zurückgeholt): der nächste Stand gilt als bekannt
+function Toast.rebase()
+  Toast.known = nil
+  Toast.pending = {}
+end
+
+Treasures.addListener(function()
+  Toast.touch()
+end)
+
+ns.addHook("combatStart", function()
+  hide() -- im Kampf bleibt das Feld zu; was vorgemerkt ist, kommt nach dem Kampf
+end)
+
+Act.onSwitch(function(name, on)
+  if name == "toast" then
+    Toast.known = nil -- beim Einschalten gilt der aktuelle Stand als bekannt
+    Toast.pending = {}
+    Toast.quietPending = false
+    if not on then
+      hide()
+    end
+  end
+end)

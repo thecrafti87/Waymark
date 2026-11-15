@@ -11,6 +11,8 @@ local Treasures = ns.Treasures
 local RULE = "materials"
 local MAX_PER_PROFESSION = 3
 local SCORE = { orange = 55, yellow = 45 }
+local MAX_MISSING_PER_PROFESSION = 2
+local MISSING_SCORE = 20
 local RANK = { orange = 1, yellow = 2 }
 
 -- Vorrat: itemID -> { bags = n, bank = n, first = { item, where } }
@@ -86,6 +88,7 @@ local function run(ctx)
   table.sort(professions)
   for _, profession in ipairs(professions) do
     local candidates = {}
+    local shortOf = {} -- Rezepte, denen genau eine Zutat fehlt (für die Einkaufsliste)
     local recipeList, seenRank = listOf(me.recipesSeen[profession])
     local rankNow = currentRank(me, profession)
     local stale = type(seenRank) == "number" and type(rankNow) == "number" and rankNow >= seenRank + STALE_RANK_GAIN
@@ -108,6 +111,26 @@ local function run(ctx)
         end
         if crafts and crafts >= 1 then
           candidates[#candidates + 1] = { recipe = recipe, crafts = crafts, rank = rank }
+        elseif crafts == 0 and #recipe.reagents >= 1 then
+          -- Zweiter Fundtyp: fehlt genau eine Zutat, ist sie ein Kandidat für die Einkaufsliste.
+          -- Von den übrigen Zutaten muss wenigstens eine ganz da sein (sonst wäre es ein ganz anderes Vorhaben).
+          local missing, presentFull = nil, 0
+          local single = true
+          for _, reagent in ipairs(recipe.reagents) do
+            local have = supplies[reagent.id]
+            local total = have and (have.bags + have.bank) or 0
+            local need = reagent.count or 1
+            if total >= need then
+              presentFull = presentFull + 1
+            elseif missing then
+              single = false
+            else
+              missing = { id = reagent.id, count = need - total }
+            end
+          end
+          if single and missing and (#recipe.reagents == 1 or presentFull >= 1) then
+            shortOf[#shortOf + 1] = { recipe = recipe, missing = missing, rank = rank }
+          end
         end
       end
     end
@@ -138,8 +161,37 @@ local function run(ctx)
         title = c.recipe.name,
         reason = reason,
         score = SCORE[c.recipe.difficulty],
+        action = "craft",
         canShow = false,
       })
+    end
+    -- Fehlende Zutaten: höchstens zwei je Beruf, nur wenn die Einkaufsliste an ist und der Posten noch nicht draufsteht
+    local act, shopping = ns.Act, ns.Shopping
+    if act and shopping and act.enabled("shopping") then
+      table.sort(shortOf, function(a, b)
+        if a.rank ~= b.rank then
+          return a.rank < b.rank
+        end
+        return a.recipe.name < b.recipe.name
+      end)
+      local shown = 0
+      for _, entry in ipairs(shortOf) do
+        if shown < MAX_MISSING_PER_PROFESSION then
+          local details = Compat.itemDetails(entry.missing.id)
+          if details and details.name and shopping.count(entry.missing.id) == 0 then
+            shown = shown + 1
+            finds[#finds + 1] = Treasures.newFind(RULE, entry.missing.id, details.link, nil, {
+              key = "need:" .. profession .. ":" .. entry.recipe.name,
+              title = entry.recipe.name,
+              reason = string.format(L.matMissing, entry.missing.count, details.name, entry.recipe.name),
+              score = MISSING_SCORE,
+              action = "shopping",
+              shop = { id = entry.missing.id, count = entry.missing.count },
+              canShow = false,
+            })
+          end
+        end
+      end
     end
   end
   if #notes > 0 then

@@ -39,6 +39,23 @@ local function resolve(path)
 end
 Compat.resolve = resolve
 
+-- Liest einen Pfad aus Tabellen FREMDER Addons nur mit rawget: so läuft nie Code des fremden Addons über eine Metatabelle.
+-- Die Wurzel kommt über rawget(_G, name).
+function Compat.rawPath(path)
+  local root, rest = string.match(path, "^([^%.]+)%.?(.*)$")
+  if not root then
+    return nil
+  end
+  local obj = rawget(_G, root)
+  for part in string.gmatch(rest, "[^%.]+") do
+    if type(obj) ~= "table" then
+      return nil
+    end
+    obj = rawget(obj, part)
+  end
+  return obj
+end
+
 function Compat.typeOf(path)
   return type(resolve(path))
 end
@@ -192,6 +209,10 @@ Compat.apiList = {
   { "reagentLink", single = "GetTradeSkillReagentItemLink" },
   { "questDone", modern = "C_QuestLog.IsQuestFlaggedCompleted", alt = "IsQuestFlaggedCompleted" },
   { "questTitle", single = "C_QuestLog.GetTitleForQuestID" },
+  { "questRequest", single = "C_QuestLog.RequestLoadQuestByID" },
+  { "questLogIndex", modern = "C_QuestLog.GetLogIndexForQuestID", alt = "GetQuestLogIndexByID" },
+  { "questWatch", single = "C_QuestLog.AddQuestWatch" },
+  { "superTrack", single = "C_SuperTrack.SetSuperTrackedQuestID" },
   { "auctionPrice", single = "Auctionator.API.v1.GetAuctionPriceByItemID" },
   { "inventoryLink", single = "GetInventoryItemLink" },
   { "inventoryID", single = "GetInventoryItemID" },
@@ -208,6 +229,19 @@ Compat.apiList = {
   { "unitLevel", single = "UnitLevel" },
   { "unitFaction", single = "UnitFactionGroup" },
   { "money", single = "GetMoney" },
+  { "useItem", modern = "C_Container.UseContainerItem", alt = "UseContainerItem" },
+  { "pickupItem", modern = "C_Container.PickupContainerItem", alt = "PickupContainerItem" },
+  { "merchantCount", single = "GetMerchantNumItems" },
+  { "merchantLink", single = "GetMerchantItemLink" },
+  { "merchantInfo", single = "GetMerchantItemInfo" },
+  { "buyItem", single = "BuyMerchantItem" },
+  { "merchantTable", single = "C_MerchantFrame.GetItemInfo" },
+  { "merchantCost", single = "GetMerchantItemCostInfo" },
+  { "cursorHasItem", single = "CursorHasItem" },
+  { "attachItem", single = "ClickSendMailItemButton" },
+  { "sendMailItem", single = "GetSendMailItem" },
+  { "clearCursor", single = "ClearCursor" },
+  { "tooltipPostCall", single = "TooltipDataProcessor.AddTooltipPostCall" },
 }
 
 ---------------------------------------------------------------------------
@@ -227,7 +261,7 @@ end
 function Compat.itemInfo(bag, slot)
   local kind, a, b, c, d, e, f, g, h, i, j, k =
     tryBoth("C_Container.GetContainerItemInfo", "GetContainerItemInfo", bag, slot)
-  local id, link, count, quality, bound
+  local id, link, count, quality, bound, locked
   if kind == "modern" then
     -- Annahme, im Spiel prüfen: liefert eine Tabelle mit itemID, hyperlink, stackCount, quality, isBound
     if type(a) ~= "table" or isSecret(a) then
@@ -235,10 +269,12 @@ function Compat.itemInfo(bag, slot)
     end
     id, link, count, quality = num(a.itemID), str(a.hyperlink), num(a.stackCount), num(a.quality)
     bound = Compat.knownFlag(a.isBound) -- nil = unbekannt (geheim oder fehlt)
+    locked = Compat.knownFlag(a.isLocked)
   elseif kind == "alt" then
     -- Einzelwerte: Textur, Anzahl, gesperrt, Qualität, lesbar, plünderbar, Link, gefiltert, ohneWert, itemID, gebunden
     count, quality, link, id = num(b), num(d), str(g), num(j)
     bound = Compat.knownFlag(k)
+    locked = Compat.knownFlag(c)
   else
     return nil
   end
@@ -246,7 +282,41 @@ function Compat.itemInfo(bag, slot)
   if not id then
     return nil
   end
-  return { id = id, link = link, count = count, quality = quality, bound = bound }
+  return { id = id, link = link, count = count, quality = quality, bound = bound, locked = locked }
+end
+
+-- Eine Ware beim Händler: { name, price, stackSize, available, purchasable, usable, extendedCost, itemID, link } oder nil.
+-- Lesewege, neu zuerst: C_MerchantFrame.GetItemInfo (Tabelle), sonst GetMerchantItemInfo (nur Name, Preis und Menge:
+-- seine Reihenfolge ist je Client verschieden). extendedCost: true/false, oder nil, wenn es sich nicht sicher sagen lässt.
+-- Zusätzlich gilt GetMerchantItemCostInfo(index) > 0 als Sondertausch (Marken, Ehre ...), auch wenn die Tabelle etwas anderes sagt.
+-- Annahme, im Spiel prüfen: Namen und Reihenfolge der Felder
+function Compat.merchantItem(index)
+  local okLink, link = try("GetMerchantItemLink", index)
+  link = okLink and str(link) or nil
+  local out = { link = link, itemID = link and idFromLink(link) or nil }
+  local okTable, data = try("C_MerchantFrame.GetItemInfo", index)
+  if okTable and type(data) == "table" and not isSecret(data) then
+    out.name, out.price, out.stackSize = str(data.name), num(data.price), num(data.stackCount)
+    out.available, out.purchasable, out.usable = num(data.numAvailable), Compat.knownFlag(data.isPurchasable), Compat.knownFlag(data.isUsable)
+    out.extendedCost = Compat.knownFlag(data.hasExtendedCost)
+  else
+    local info = pack(try("GetMerchantItemInfo", index))
+    if not info[1] then
+      return nil
+    end
+    -- info[1] ist das "geklappt" von try; Stellen 1, 3, 4 des Spiels sind Name, Preis, Menge je Kauf
+    out.name, out.price, out.stackSize = str(info[2]), num(info[4]), num(info[5])
+  end
+  local okCost, costs = try("GetMerchantItemCostInfo", index)
+  costs = okCost and num(costs) or nil
+  if costs ~= nil then
+    if costs > 0 then
+      out.extendedCost = true
+    elseif out.extendedCost == nil then
+      out.extendedCost = false
+    end
+  end
+  return out
 end
 
 -- Fragt, ob ein Gegenstand eine Quest startet: { isQuestItem, questID, isActive } oder nil
@@ -455,16 +525,38 @@ function Compat.questTitle(questID)
   return str(title)
 end
 
+-- Lässt das Spiel eine Quest verfolgen (nur wenn sie im Quest-Log steht). Alles geschützt.
+-- Annahme, im Spiel prüfen: C_SuperTrack.SetSuperTrackedQuestID, sonst C_QuestLog.AddQuestWatch, sonst AddQuestWatch.
+-- Liefert "super", "watch" oder nil (nicht im Log, keine Funktion, Fehler).
+function Compat.trackQuest(questID)
+  if not num(questID) then
+    return nil
+  end
+  local kind, index = tryBoth("C_QuestLog.GetLogIndexForQuestID", "GetQuestLogIndexByID", questID)
+  index = kind and num(index) or nil
+  if not index or index <= 0 then
+    return nil
+  end
+  if try("C_SuperTrack.SetSuperTrackedQuestID", questID) then
+    return "super"
+  end
+  if try("C_QuestLog.AddQuestWatch", questID) or try("AddQuestWatch", index) then
+    return "watch"
+  end
+  return nil
+end
+
 -- Auktionspreis über Auctionator (nur zur Laufzeit gelesen, geschützt).
 -- Liefert den Preis, oder nil und den Grund: "absent" (nicht geladen), "error" (Aufruf schlug fehl), "none" (kein Preis bekannt).
 function Compat.auctionPrice(id)
   if not Compat.isAddOnLoaded("Auctionator") then
     return nil, "absent"
   end
-  local ok, price = try("Auctionator.API.v1.GetAuctionPriceByItemID", "Waymark", id)
-  if ok == nil then
+  local fn = Compat.rawPath("Auctionator.API.v1.GetAuctionPriceByItemID")
+  if type(fn) ~= "function" then
     return nil, "absent"
   end
+  local ok, price = pcall(fn, "Waymark", id)
   if not ok then
     return nil, "error"
   end
@@ -508,6 +600,7 @@ local function readSkillLines(numPath, infoPath)
   local hasHeaderNames = type(TRADE_SKILLS) == "string" or type(SECONDARY_SKILLS) == "string"
   -- Ohne bekannte Kopfzeilen-Namen nehmen wir alle Zeilen (Annahme, im Spiel prüfen)
   local inProfessions = not hasHeaderNames
+  local inSecondary = false -- Sekundäre Fertigkeiten (Angeln, Kochen ...) sind keine Hauptberufe
   for i = 1, n do
     local r = pack(try(infoPath, i))
     if r[1] then
@@ -517,9 +610,10 @@ local function readSkillLines(numPath, infoPath)
         if isHeader then
           if hasHeaderNames then
             inProfessions = (name == TRADE_SKILLS or name == SECONDARY_SKILLS)
+            inSecondary = (type(SECONDARY_SKILLS) == "string" and name == SECONDARY_SKILLS)
           end
         elseif inProfessions then
-          out[#out + 1] = { name = name, rank = rank or 0, maxRank = maxRank or 0 }
+          out[#out + 1] = { name = name, rank = rank or 0, maxRank = maxRank or 0, secondary = inSecondary or nil }
         end
       end
     end
@@ -540,7 +634,9 @@ local function readProfessionsList()
       if info[1] then
         local name = str(info[2])
         if name then
-          out[#out + 1] = { name = name, rank = num(info[4]) or 0, maxRank = num(info[5]) or 0 }
+          -- Annahme, im Spiel prüfen: GetProfessions liefert Beruf 1, Beruf 2, Archäologie, Angeln, Kochen, (Erste Hilfe);
+          -- ab der dritten Stelle sind es sekundäre Fertigkeiten, wie unter der Kopfzeile "Sekundäre Fertigkeiten"
+          out[#out + 1] = { name = name, rank = num(info[4]) or 0, maxRank = num(info[5]) or 0, secondary = (i - 1 >= 3) or nil }
         end
       end
     end
@@ -568,7 +664,8 @@ function Compat.professions()
   return firstEmpty
 end
 
--- Rufwerte: Liste { name, factionID, standing }. nil, wenn es keinen Weg gibt.
+-- Rufwerte: Liste { name, factionID, standing, value, min, max }. nil, wenn es keinen Weg gibt.
+-- value, min, max (Fortschritt innerhalb der Stufe) stehen nur da, wenn das Spiel sie lesbar liefert.
 function Compat.reputations()
   local kind, n = tryBoth("C_Reputation.GetNumFactions", "GetNumFactions")
   n = kind and num(n) or nil
@@ -577,12 +674,14 @@ function Compat.reputations()
   end
   local out = {}
   for i = 1, n do
-    local name, factionID, standing, isHeader, hasRep
+    local name, factionID, standing, isHeader, hasRep, value, low, high
     if kind == "modern" then
       local ok, data = try("C_Reputation.GetFactionDataByIndex", i)
       if ok and type(data) == "table" and not isSecret(data) then
         name, factionID, standing = str(data.name), num(data.factionID), num(data.reaction or data.standingID)
         isHeader, hasRep = flag(data.isHeader), flag(data.isHeaderWithRep)
+        -- Annahme, im Spiel prüfen: Felder currentStanding, currentReactionThreshold, nextReactionThreshold
+        value, low, high = num(data.currentStanding), num(data.currentReactionThreshold), num(data.nextReactionThreshold)
       end
     else
       local r = pack(try("GetFactionInfo", i))
@@ -591,11 +690,16 @@ function Compat.reputations()
         name, standing = str(r[2]), num(r[4])
         isHeader, hasRep = flag(r[10]), flag(r[12])
         factionID = num(r[15])
+        low, high, value = num(r[5]), num(r[6]), num(r[7]) -- min, max, Wert
       end
     end
     -- Annahme, im Spiel prüfen: zugeklappte Kopfzeilen verstecken ihre Fraktionen, das ändern wir nicht
     if name and isHeader ~= nil and (not isHeader or hasRep) then
-      out[#out + 1] = { name = name, factionID = factionID, standing = standing }
+      local entry = { name = name, factionID = factionID, standing = standing }
+      if value and low and high and high > low then
+        entry.value, entry.min, entry.max = value, low, high
+      end
+      out[#out + 1] = entry
     end
   end
   return out

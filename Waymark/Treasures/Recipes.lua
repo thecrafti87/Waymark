@@ -66,6 +66,32 @@ local function professionOf(rec, name)
   return nil
 end
 
+-- Die Tooltip-Auslese eines Rezepts im Beutel ist teuer: je Taschenplatz und Gegenstand gemerkt, bis sich der Platz ändert
+-- (anderer Gegenstand oder anderer Link = anderer Schlüssel). Nicht Gelesenes (nil) wird nie gemerkt.
+local lineCache = {}
+local lineCacheSize = 0
+
+local function cachedLines(bag, slot, item)
+  local key = tostring(bag) .. ":" .. tostring(slot) .. ":" .. tostring(item.id) .. ":" .. tostring(item.link)
+  local lines = lineCache[key]
+  if lines then
+    return lines
+  end
+  lines = Compat.tooltipLines(bag, slot)
+  if lines then
+    if lineCacheSize > 300 then
+      lineCache, lineCacheSize = {}, 0
+    end
+    lineCache[key] = lines
+    lineCacheSize = lineCacheSize + 1
+  end
+  return lines
+end
+
+ns.addHook("language", function()
+  lineCache, lineCacheSize = {}, 0
+end)
+
 local function run(ctx)
   local me = ctx.me
   if not me then
@@ -90,7 +116,7 @@ local function run(ctx)
     local mine = professionOf(me, profession)
     if mine then
       if where.container == "bags" then
-        local lines = Compat.tooltipLines(where.bag, where.slot)
+        local lines = cachedLines(where.bag, where.slot, item)
         if not lines then
           noTooltip = true
           return
@@ -102,19 +128,19 @@ local function run(ctx)
         local needed = requiredSkill(lines)
         if needed and mine.rank and needed > mine.rank then
           finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
-            title = details.name, score = 35, tooltipLink = item.link,
+            title = details.name, score = 35, tooltipLink = item.link, action = "keep",
             reason = string.format(L.recipeNotYet, needed, mine.rank, profession),
           })
         else
           finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
-            title = details.name, score = 65, tooltipLink = item.link, reason = string.format(L.recipeLearnable, profession),
+            title = details.name, score = 65, tooltipLink = item.link, action = "learn", reason = string.format(L.recipeLearnable, profession),
           })
         end
       else
         -- Bank und Post: der Tooltip ist hier nicht lesbar, also ehrlich melden
         done[item.id] = true
         finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
-          title = details.name, score = 50, tooltipLink = item.link, reason = string.format(L.recipeUnsure, profession),
+          title = details.name, score = 50, tooltipLink = item.link, action = "check", reason = string.format(L.recipeUnsure, profession),
         })
       end
       return
@@ -130,7 +156,7 @@ local function run(ctx)
         done[item.id] = true
         local who = other.rec.name or other.key
         finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
-          title = details.name, score = 50, tooltipLink = item.link, reason = string.format(L.recipeForOther, who, profession, who),
+          title = details.name, score = 50, tooltipLink = item.link, action = "send", owner = other.key, who = who, reason = string.format(L.recipeForOther, who, profession, who),
         })
         return
       end

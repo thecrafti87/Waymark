@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.1.0"
+ns.version = "0.4.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -222,8 +222,13 @@ end
 -- Charakter
 ---------------------------------------------------------------------------
 
--- "Name-Realm" des aktuellen Charakters oder nil
+-- "Name-Realm" des aktuellen Charakters oder nil. Im Kampf kommt der zuletzt gelesene Wert (dort wird nichts gelesen).
+local cachedKey
+
 function ns.charKey()
+  if cachedKey and ns.inCombat() then
+    return cachedKey
+  end
   local ok, name = Compat.try("UnitName", "player")
   name = ok and Compat.str(name) or nil
   if not name then
@@ -231,7 +236,8 @@ function ns.charKey()
   end
   local okRealm, realm = Compat.try("GetRealmName")
   realm = okRealm and Compat.str(realm) or nil
-  return name .. "-" .. (realm or "Unknown")
+  cachedKey = name .. "-" .. (realm or "Unknown")
+  return cachedKey
 end
 
 ---------------------------------------------------------------------------
@@ -253,9 +259,15 @@ end
 local function defaults()
   return {
     schema = ns.schema,
-    settings = { language = "auto", minValue = 10000, greeted = false, minimap = { angle = 200, hide = false } },
+    settings = { language = "auto", minValue = 10000, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, minimap = { angle = 200, hide = false },
+      actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true } },
+    shopping = {},
     chars = {},
     ignored = {},
+    goals = {},
+    timing = {},
+    skipped = {},
+    activeByChar = {},
   }
 end
 
@@ -289,6 +301,39 @@ function ns.initDB()
   ns.dbReadOnly = false
   fillMissing(db, defaults())
   ns.db = db
+end
+
+-- Vergisst einen Charakter überall: seine Daten, Ziele, den laufenden Vorschlag, "Heute nicht" und seine Einkaufsliste.
+-- Der aktuelle Charakter lässt sich nicht vergessen. Liefert true, wenn etwas entfernt wurde.
+function ns.forgetChar(key)
+  local db = ns.db
+  if not db or type(key) ~= "string" or key == ns.charKey() then
+    return false
+  end
+  db.chars[key] = nil
+  if type(db.activeByChar) == "table" then
+    db.activeByChar[key] = nil
+  end
+  if type(db.skipped) == "table" then
+    db.skipped[key] = nil
+  end
+  if type(db.shopping) == "table" then
+    for id, entry in pairs(db.shopping) do
+      if type(entry) == "table" and entry.char == key then
+        db.shopping[id] = nil
+      end
+    end
+  end
+  if ns.Goals then
+    ns.Goals.forgetChar(key) -- seine Ziele verschwinden mit ihm
+  end
+  if ns.Planner then
+    ns.Planner.invalidate()
+  end
+  if ns.Treasures then
+    ns.Treasures.invalidate()
+  end
+  return true
 end
 
 ---------------------------------------------------------------------------

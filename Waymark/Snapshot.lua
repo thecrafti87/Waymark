@@ -16,6 +16,9 @@ local state = Snapshot.state
 -- Welche Ereignisse sich anmelden ließen (für die Diagnose)
 Snapshot.eventStatus = {}
 
+-- Welche Abschnitte in dieser Sitzung erfolgreich gelesen wurden (der Planer braucht das für "verschwunden")
+Snapshot.sessionRead = {}
+
 local DEBOUNCE_SECONDS = 0.5
 local MAX_RECIPES = 600
 local MAX_MAIL = 100
@@ -214,6 +217,26 @@ function readers.reputations(rec)
   return true
 end
 
+-- Erledigte Quests, nur für die Quest-Nummern, nach denen ein Ziel fragt (ns.Goals.wantedQuests()).
+-- Einmal erledigt bleibt erledigt: gespeichert wird nur "true", Unbekanntes bleibt unberührt.
+function readers.quests(rec)
+  if not ns.Goals or not Compat.has("C_QuestLog.IsQuestFlaggedCompleted") and not Compat.has("IsQuestFlaggedCompleted") then
+    return false
+  end
+  local wanted = ns.Goals.wantedQuests()
+  if #wanted == 0 then
+    return false
+  end
+  rec.questsDone = rec.questsDone or {}
+  for _, questID in ipairs(wanted) do
+    if Compat.questDone(questID) == true then
+      rec.questsDone[questID] = true
+    end
+  end
+  rec.seen.quests = now()
+  return true
+end
+
 -- Rezepte eines Berufsfensters: Schwierigkeit einheitlich "orange", "yellow", "green", "gray"
 -- Annahme, im Spiel prüfen: relativeDifficulty 0 = optimal, 1 = mittel, 2 = leicht, 3 = trivial
 local DIFFICULTY_MODERN = { [0] = "orange", [1] = "yellow", [2] = "green", [3] = "gray" }
@@ -395,7 +418,8 @@ end)
 -- Vormerken und Ausführen (entprellt, nie im Kampf)
 ---------------------------------------------------------------------------
 
-local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "recipes" }
+local loginRead = false
+local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "quests", "recipes" }
 local dirty = {}
 local timerWaiting = false
 
@@ -411,17 +435,26 @@ function Snapshot.flush()
     return
   end
   local changed = false
+  local names = {}
+  local wasLogin = loginRead
+  loginRead = false
   for _, name in ipairs(ORDER) do
     if dirty[name] then
       dirty[name] = nil
       local ok, done = ns.safe("snapshot:" .. name, readers[name], rec)
       if ok and done then
         changed = true
+        names[name] = true
+        Snapshot.sessionRead[name] = true
       end
     end
   end
   if changed and ns.Treasures then
+    -- Wer bei invalidate mithört (Hinweis bei neuem Schatz), kann hier sehen, was gerade gelesen wurde
+    names.login = wasLogin or nil
+    Snapshot.lastChanged = names
     ns.Treasures.invalidate()
+    Snapshot.lastChanged = nil
   end
 end
 
@@ -473,7 +506,8 @@ local function mailClosed()
 end
 
 function handlers.PLAYER_ENTERING_WORLD()
-  Snapshot.request("basics", "equipped", "bags", "professions", "reputations")
+  loginRead = true -- der Hinweis bei neuem Schatz ignoriert dieses Lesen (Einloggen, Zonenwechsel)
+  Snapshot.request("basics", "equipped", "bags", "professions", "reputations", "quests")
 end
 
 function handlers.BAG_UPDATE_DELAYED()
@@ -519,7 +553,7 @@ function handlers.QUEST_ACCEPTED()
 end
 
 function handlers.QUEST_TURNED_IN()
-  Snapshot.request("bags")
+  Snapshot.request("bags", "quests")
 end
 
 function handlers.SKILL_LINES_CHANGED()

@@ -68,6 +68,8 @@ local function run(ctx)
       finds[#finds + 1] = Treasures.newFind(RULE, id, group.first.item.link, group.first.where, {
         title = group.details.name,
         tooltipLink = group.first.item.link, -- derselbe Gegenstand, auch bei mehreren Stapeln
+        value = total,
+        action = "sell",
         score = score,
         reason = string.format(L[key], ns.formatMoney(total), group.count),
       })
@@ -77,6 +79,8 @@ local function run(ctx)
     local item, where = junk.first.item, junk.first.where
     finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
       key = "junk",
+      value = junk.total,
+      action = "sell",
       title = string.format(L.junkTitle, ns.formatMoney(junk.total)),
       reason = string.format(L.junkReason, junk.count),
       score = 25,

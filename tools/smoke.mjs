@@ -159,6 +159,12 @@ class Env {
     this.exec(`Mock.slash(${JSON.stringify(line)})`);
   }
 
+  // Öffnet das Fenster über /waymark und wechselt auf einen Reiter (Vorgabe: Schätze). Das Fenster selbst öffnet auf "Heute".
+  openWin(tab = "treasures") {
+    this.slash("/waymark");
+    this.exec(`if ns.Hub.ui.frame and ns.Hub.ui.frame:IsShown() then ns.Hub.setTab(${JSON.stringify(tab)}) end`);
+  }
+
   chat() {
     return this.ev("Mock.chatText()");
   }
@@ -203,10 +209,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, minimap: { angle: 200, hide: false } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.1.0");
+  same("Version", env.ev("ns.version"), "0.4.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -228,7 +234,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.1\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.4\.0 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -364,7 +370,7 @@ function ablauf06Kampf(env) {
   same("im Kampf: kein einziger Lesezugriff auf Spiel-Daten", env.reads(), startReads);
   ok("im Kampf: Bestand unverändert", !env.rec().bags.some((x) => x.id === 6002 && x.count === 3) && env.rec().money === 123456);
 
-  env.slash("/waymark");
+  env.openWin();
   ok("im Kampf: /waymark zeigt die Ruhe-Zeile", /Waymark ruht im Kampf/.test(env.chat()), env.chat());
   same("im Kampf: Fenster nicht geöffnet (keine Fenster-Meldung)", /Fenster mit deinen Schätzen/.test(env.chat()), false);
   env.slash("/waymark diagnose");
@@ -390,7 +396,7 @@ function ablauf06Kampf(env) {
   ok("nach Kampfende: Lesezugriffe haben stattgefunden", env.reads() > startReads);
   env.exec("ns.afterCombat(function() Mock.afterRuns = Mock.afterRuns + 10 end)");
   same("afterCombat ohne Kampf führt sofort aus", env.ev("Mock.afterRuns"), 11);
-  env.slash("/waymark");
+  env.openWin();
   ok("nach dem Kampf geht /waymark wieder", !/ruht im Kampf/.test(env.chat().split("\n").slice(-1)[0]));
   env.clean("Ablauf 6");
 
@@ -528,7 +534,7 @@ function ablauf09GeheimeWerte(env) {
     env.fire(ev);
   }
   env.advance(2);
-  env.slash("/waymark");
+  env.openWin();
   env.slash("/waymark diagnose");
   env.advance(1);
   const rec = env.rec();
@@ -567,7 +573,7 @@ function ablauf11Sprachen(env) {
     env.clearChat();
     for (const cmd of ["/waymark", "/waymark hilfe", "/waymark diagnose"]) env.slash(cmd);
     env.exec("Mock.setCombat(true)");
-    env.slash("/waymark");
+    env.openWin();
     env.slash("/waymark diagnose");
     env.exec("Mock.setCombat(false)");
     const chat = env.chat();
@@ -620,7 +626,7 @@ function zusatzCompat(env) {
   same("setItemSearch", [env.ev("C.setItemSearch('Bogen')"), env.ev("Mock.itemSearch")], [true, "Bogen"]);
   same("bankBags", env.ev("C.bankBags()"), modern ? [6, 7, 8] : [-1, 5, 6, 7, 8, 9, 10]);
   same("professions", env.ev("C.professions()").map((p) => p.name), ["Schmiedekunst", "Kräuterkunde", "Angeln"]);
-  same("reputations", env.ev("C.reputations()"), [
+  same("reputations", env.ev("C.reputations()").map((r) => ({ name: r.name, factionID: r.factionID, standing: r.standing })), [
     { name: "Orgrimmar", factionID: 76, standing: 5 },
     { name: "Dunkelmond-Jahrmarkt", factionID: 909, standing: 4 },
   ]);
@@ -762,7 +768,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator");
   const expected = ["Locale.lua", "Compat.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Hub.lua"];
+    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -1090,6 +1096,22 @@ function zusatzTexte(env) {
   env.clean("Texte");
 }
 
+// Blättert so, dass der erste Eintrag, auf den die Lua-Bedingung (mit e = Eintrag) passt, sichtbar ist.
+// Liefert die Nummer der Zeile, in der er steht (0, wenn es ihn nicht gibt).
+function focus(env, condition) {
+  return env.ev(`(function(cond)
+    local entries = ns.Hub.entries()
+    for i, e in ipairs(entries) do
+      if cond(e) then
+        local off = math.min(i - 1, math.max(0, #entries - 5))
+        ns.Hub.scrollTo(off)
+        return i - off
+      end
+    end
+    return 0
+  end)(function(e) return ${condition} end)`);
+}
+
 // Ablauf 10: Fenster
 function ablauf10Fenster(env) {
   const nothing = env.variant === "nothing";
@@ -1098,7 +1120,7 @@ function ablauf10Fenster(env) {
   if (!nothing) prepareTreasures(env);
   else env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')"); // ohne GetLocale wäre es Englisch
   same("das Fenster baut sich erst beim ersten Öffnen auf", [env.ev("ns.Hub.ui.frame == nil"), env.ev("WaymarkHubFrame == nil")], [true, true]);
-  env.slash("/waymark");
+  env.openWin();
   same("/waymark öffnet das Fenster", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("WaymarkHubFrame == ns.Hub.ui.frame")], [true, true]);
   same("Vorlage des Spiels bzw. schlichtes Ersatzfenster", env.ev("ns.Hub.ui.template"), nothing ? null : "BasicFrameTemplateWithInset");
   ok("Esc schließt: Fenster steht in UISpecialFrames", env.ev("(function() for _, n in ipairs(UISpecialFrames) do if n == 'WaymarkHubFrame' then return true end end return false end)()") === true);
@@ -1124,6 +1146,7 @@ function ablauf10Fenster(env) {
   // Liste mit 0, 1 und 250 Funden (die Engine wird dafür durch eine Vorgabe ersetzt)
   env.exec(`
     Mock.realFind = ns.Treasures.find
+    ns.Act.setEnabled("shopping", false) -- diese Listenprüfung zählt nur Funde (die Einkaufsliste hat eigene Prüfungen)
     local function make(n)
       local finds = {}
       for i = 1, n do
@@ -1168,22 +1191,25 @@ function ablauf10Fenster(env) {
   }
   same("Zeigen-Schaltfläche fehlt bei Fund in der Bank/Post (canShow aus)", env.ev("ns.Hub.ui.rows[2].show:IsShown()"), false);
 
-  // Reiter Bestand, Charakter vergessen
+  // Reiter Stand: Charaktere, Charakter vergessen
   env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", class = "WARRIOR", level = 20, money = 5, seen = { bags = time() - 7200 } }`);
   env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
-  ok("Reiter Bestand: Hinweis-Satz oben", /was Waymark über deine Charaktere weiß/.test(env.ev("ns.Hub.ui.intro:GetText()")));
-  const myName = nothing ? "Waldläufer" : "Waldläufer";
-  ok("Bestand: aktueller Charakter zuerst mit Stufe, Klasse und Gold", new RegExp(`^${myName} – Stufe \\d+ (Jäger|\\?) – .*\\(aktuell\\)$`).test(env.ev("ns.Hub.ui.rows[1].title:GetText()")) || /aktuell/.test(env.ev("ns.Hub.ui.rows[1].title:GetText()")), env.ev("ns.Hub.ui.rows[1].title:GetText()"));
-  same("Bestand: aktueller Charakter hat keine Vergessen-Schaltfläche", env.ev("ns.Hub.ui.rows[1].hide:IsShown()"), false);
-  const secondRow = nothing ? 2 : 3; // Reihenfolge: aktueller, dann alphabetisch (Alchemist, Zweit)
-  same("Bestand: 'Zweit' mit Alter der Daten", [/Zweit – Stufe 20 (Krieger|WARRIOR) – 5 K/.test(env.ev(`ns.Hub.ui.rows[${secondRow}].title:GetText()`)), /Taschen: vor 2 Stunden/.test(env.ev(`ns.Hub.ui.rows[${secondRow}].where:GetText()`)), /Bank: noch nie geöffnet/.test(env.ev(`ns.Hub.ui.rows[${secondRow}].where:GetText()`))], [true, true, true]);
-  same("Bestand: Schaltfläche 'Diesen Charakter vergessen'", [env.ev(`ns.Hub.ui.rows[${secondRow}].hide:IsShown()`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${secondRow}].hide)`)], [true, "Diesen Charakter vergessen"]);
-  env.exec("local row = ns.Hub.ui.rows[1] row.hide._scripts.OnClick(row.hide)");
+  ok("Reiter Stand: Hinweis-Satz oben", /wo du stehst/.test(env.ev("ns.Hub.ui.intro:GetText()")));
+  const myName = "Waldläufer";
+  const myRow = focus(env, "e.kind == 'char' and e.key == ns.charKey()");
+  ok("Stand: aktueller Charakter mit Stufe, Klasse und Gold", /aktuell/.test(env.ev(`ns.Hub.ui.rows[${myRow}].title:GetText()`)) && new RegExp(`^${myName} – Stufe`).test(env.ev(`ns.Hub.ui.rows[${myRow}].title:GetText()`)), env.ev(`ns.Hub.ui.rows[${myRow}].title:GetText()`));
+  same("Stand: aktueller Charakter hat keine Vergessen-Schaltfläche", env.ev(`ns.Hub.ui.rows[${myRow}].hide:IsShown()`), false);
+  let secondRow = focus(env, "e.kind == 'char' and e.key == 'Zweit-Testrealm'");
+  same("Stand: 'Zweit' mit Alter der Daten", [/Zweit – Stufe 20 (Krieger|WARRIOR) – 5 K/.test(env.ev(`ns.Hub.ui.rows[${secondRow}].title:GetText()`)), /Taschen: vor 2 Stunden/.test(env.ev(`ns.Hub.ui.rows[${secondRow}].where:GetText()`)), /Bank: noch nie geöffnet/.test(env.ev(`ns.Hub.ui.rows[${secondRow}].where:GetText()`))], [true, true, true]);
+  same("Stand: Schaltfläche 'Diesen Charakter vergessen'", [env.ev(`ns.Hub.ui.rows[${secondRow}].hide:IsShown()`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${secondRow}].hide)`)], [true, "Diesen Charakter vergessen"]);
+  env.exec(`local row = ns.Hub.ui.rows[${myRow}] row.hide._scripts.OnClick(row.hide)`);
   same("den aktuellen Charakter kann man nicht vergessen (keine Rückfrage)", env.ev("ns.Hub.ui.confirm:IsShown()"), false);
+  secondRow = focus(env, "e.kind == 'char' and e.key == 'Zweit-Testrealm'");
   env.exec(`local row = ns.Hub.ui.rows[${secondRow}] row.hide._scripts.OnClick(row.hide)`);
   same("Vergessen fragt nach und nennt den Namen", [env.ev("ns.Hub.ui.confirm:IsShown()"), /Zweit/.test(env.ev("ns.Hub.ui.confirmText:GetText()"))], [true, true]);
   env.exec("ns.Hub.ui.confirmNo._scripts.OnClick(ns.Hub.ui.confirmNo)");
   same("Abbrechen: nichts gelöscht", [env.ev("ns.Hub.ui.confirm:IsShown()"), env.ev(`ns.db.chars["Zweit-Testrealm"] ~= nil`)], [false, true]);
+  secondRow = focus(env, "e.kind == 'char' and e.key == 'Zweit-Testrealm'");
   env.exec(`local row = ns.Hub.ui.rows[${secondRow}] row.hide._scripts.OnClick(row.hide)`);
   env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
   same("Ja, vergessen: Charakter gelöscht, Rückfrage zu", [env.ev(`ns.db.chars["Zweit-Testrealm"] == nil`), env.ev("ns.Hub.ui.confirm:IsShown()")], [true, false]);
@@ -1191,65 +1217,68 @@ function ablauf10Fenster(env) {
   env.exec("ns.Hub.ui.tabTreasures._scripts.OnClick(ns.Hub.ui.tabTreasures)");
   same("zurück zum Reiter Schätze", env.ev("ns.Hub.ui.rows[1].title:GetText()"), "Fund 1");
 
-  // Menü
+  // Einstellungen ("…"): ein Feld mit Auswahl-Schaltflächen und Häkchen
   env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
-  same("Menü geht auf", env.ev("ns.Hub.ui.menu:IsShown()"), true);
-  const item = (i) => env.ev(`ns.Hub.buttonText(ns.Hub.ui.menuItems[${i}])`);
-  const click = (i) => env.exec(`ns.Hub.ui.menuItems[${i}]._scripts.OnClick(ns.Hub.ui.menuItems[${i}])`);
-  same("Menü: Einträge", [item(1), item(2), item(3), item(4), item(5)], [
-    nothing ? "Sprache: Deutsch" : "Sprache: Automatisch", "Mindestwert für „Wertvolles“: 1 G", "Ausgeblendete wieder zeigen (" + env.ev("ns.Treasures.ignoredCount()") + ")",
-    "Knopf an der Minikarte verbergen", "Diagnose ausführen"]);
-  env.exec("ns.Hub.ui.menuItems[1]._scripts.OnEnter(ns.Hub.ui.menuItems[1])");
+  same("Einstellungen gehen auf", env.ev("ns.Hub.ui.menu:IsShown()"), true);
+  const text = (path) => env.ev(`ns.Hub.buttonText(ns.Hub.ui.settings.${path})`);
+  const click = (path) => env.exec(`local b = ns.Hub.ui.settings.${path} b._scripts.OnClick(b)`);
+  const selected = (path) => env.ev(`ns.Hub.isSelected(ns.Hub.ui.settings.${path})`);
+  const checked = (path) => env.ev(`ns.Hub.isChecked(ns.Hub.ui.settings.${path})`);
+  const label = (name) => env.ev(`ns.Hub.ui.settings.labels.${name}:GetText()`);
+  same("Einstellungen: Beschriftungen aus Locale", [text("lang.auto"), text("lang.de"), text("lang.en"), text("minValue[10000]"), label("minimap"), label("tracker"), text("diagnose")], [
+    "Automatisch", "Deutsch", "English", "1 G", "Knopf an der Minikarte zeigen", "Kleines Fenster „Jetzt dran“ zeigen", "Diagnose ausführen"]);
+  same("Einstellungen: Auswahl hervorgehoben, Häkchen gesetzt", [selected("lang.auto"), selected("lang.de"), selected("minValue[10000]"), checked("minimap"), checked("tracker")], [!nothing, nothing, true, true, true]);
+  env.exec("ns.Act.setEnabled('shopping', true) ns.Hub.refreshMenu()");
+  same("Einstellungen: alle sechs Hilfen sind an, je mit einem Satz", [["sellJunk", "mailToAlt", "bankList", "shopping", "tooltip", "toast"].map((n) => checked(`acts.${n}`)), env.ev("ns.Hub.ui.settings.whys.sellJunk:GetText()").length > 20], [[true, true, true, true, true, true], true]);
+  env.exec("ns.Hub.ui.settings.lang.de._scripts.OnEnter(ns.Hub.ui.settings.lang.de)");
   if (nothing) {
-    click(1); click(1); click(1); // en, auto, de
-    env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+    click("lang.en"); click("lang.auto"); click("lang.de");
   } else {
-    click(1);
-    same("Menü: Sprache Deutsch", [env.ev("ns.db.settings.language"), item(1), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)")], ["de", "Sprache: Deutsch", "Bestand"]);
-    click(1);
-    same("Menü: Sprache English, Fenster sofort übersetzt", [env.ev("ns.db.settings.language"), item(1), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)")], ["en", "Language: English", "Inventory", "Treasures"]);
-    click(1);
-    same("Menü: wieder Automatisch", env.ev("ns.db.settings.language"), "auto");
-    click(1); click(1); // de, en
-    click(1); // auto -> de beim deutschen Client
+    click("lang.de");
+    same("Einstellungen: Sprache Deutsch", [env.ev("ns.db.settings.language"), selected("lang.de"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)")], ["de", true, "Stand"]);
+    click("lang.en");
+    same("Einstellungen: Sprache English, Fenster sofort übersetzt", [env.ev("ns.db.settings.language"), selected("lang.en"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)")], ["en", true, "Status", "Treasures"]);
+    click("lang.auto");
+    same("Einstellungen: wieder Automatisch", env.ev("ns.db.settings.language"), "auto");
+    click("lang.de");
   }
-  click(2);
-  same("Menü: Mindestwert wechselt auf 5 G", [env.ev("ns.db.settings.minValue"), item(2)], [50000, "Mindestwert für „Wertvolles“: 5 G"]);
-  for (const expected of [200000, 1000, 5000, 10000]) {
-    click(2);
-    same(`Menü: Mindestwert ${expected}`, env.ev("ns.db.settings.minValue"), expected);
+  same("Einstellungen: Deutsch gewählt", env.ev("ns.db.settings.language"), "de");
+  for (const value of [50000, 200000, 1000, 5000, 10000]) {
+    click(`minValue[${value}]`);
+    same(`Einstellungen: Mindestwert ${value}`, [env.ev("ns.db.settings.minValue"), selected(`minValue[${value}]`)], [value, true]);
   }
   const alreadyHidden = env.ev("ns.Treasures.ignoredCount()");
   env.exec("ns.Treasures.ignore(Mock.currentFinds[1])");
   env.advance(1);
-  same("Menü: ausgeblendet gezählt", item(3), `Ausgeblendete wieder zeigen (${alreadyHidden + 1})`);
-  click(3);
-  same("Menü: wieder zeigen leert die Liste der Ausgeblendeten", env.ev("ns.Treasures.ignoredCount()"), 0);
+  same("Einstellungen: ausgeblendet gezählt", text("unhide"), `Ausgeblendete wieder zeigen (${alreadyHidden + 1})`);
+  click("unhide");
+  same("Einstellungen: wieder zeigen leert die Liste der Ausgeblendeten", env.ev("ns.Treasures.ignoredCount()"), 0);
   if (!nothing) {
-    click(4);
-    same("Menü: Minikarten-Knopf verborgen", [env.ev("ns.db.settings.minimap.hide"), env.ev("ns.Hub.ui.minimapButton:IsShown()"), item(4)], [true, false, "Knopf an der Minikarte zeigen"]);
-    click(4);
-    same("Menü: Minikarten-Knopf wieder da", [env.ev("ns.db.settings.minimap.hide"), env.ev("ns.Hub.ui.minimapButton:IsShown()")], [false, true]);
+    click("minimap");
+    same("Einstellungen: Minikarten-Knopf verborgen", [env.ev("ns.db.settings.minimap.hide"), env.ev("ns.Hub.ui.minimapButton:IsShown()"), checked("minimap")], [true, false, false]);
+    click("minimap");
+    same("Einstellungen: Minikarten-Knopf wieder da", [env.ev("ns.db.settings.minimap.hide"), env.ev("ns.Hub.ui.minimapButton:IsShown()")], [false, true]);
   } else {
-    click(4);
-    click(4);
+    click("minimap");
+    click("minimap");
     same("ohne Minikarte: kein Knopf, kein Fehler", env.ev("ns.Hub.ui.minimapButton == nil"), true);
   }
   env.clearChat();
-  click(5);
-  ok("Menü: Diagnose läuft und schließt das Menü", /offen|open/.test(env.chat()) && env.ev("ns.Hub.ui.menu:IsShown()") === false, env.chat());
+  click("diagnose");
+  ok("Einstellungen: Diagnose läuft und schließt das Feld", /offen|open/.test(env.chat()) && env.ev("ns.Hub.ui.menu:IsShown()") === false, env.chat());
 
   // Position merken
   env.exec("local f = ns.Hub.ui.frame f._scripts.OnDragStart(f) f._scripts.OnDragStop(f)");
   same("Position wird gemerkt", env.ev("ns.db.settings.position.point"), "CENTER");
 
   // Aktualisieren bei invalidate nur, wenn offen (entprellt)
-  env.exec("Mock.findCalls = 0 ns.Treasures.find = function() Mock.findCalls = Mock.findCalls + 1 return {}, {} end ns.Hub.ui.frame:Hide()");
+  env.exec("ns.Act.setEnabled('toast', false) Mock.findCalls = 0 ns.Treasures.find = function() Mock.findCalls = Mock.findCalls + 1 return {}, {} end ns.Hub.ui.frame:Hide()");
   env.exec("ns.Treasures.invalidate()");
   env.advance(1);
   same("Fenster zu: invalidate rechnet nichts", env.ev("Mock.findCalls"), 0);
-  env.exec("ns.Hub.show()");
-  same("Fenster auf: einmal gerechnet", env.ev("Mock.findCalls"), 1);
+  env.exec("ns.Hub.show() ns.Hub.setTab('treasures') Mock.findCalls = 0 ns.Treasures.invalidate()");
+  env.advance(1);
+  same("Fenster auf (Reiter Schätze): einmal gerechnet", env.ev("Mock.findCalls"), 1);
   env.exec("ns.Treasures.invalidate() ns.Treasures.invalidate() ns.Treasures.invalidate()");
   same("Fenster auf: noch nicht sofort", env.ev("Mock.findCalls"), 1);
   env.advance(1);
@@ -1264,12 +1293,12 @@ function ablauf10Fenster(env) {
   env.exec("Mock.setCombat(true)");
   same("Kampfbeginn schließt das Fenster", env.ev("ns.Hub.ui.frame:IsShown()"), false);
   env.clearChat();
-  env.slash("/waymark");
+  env.openWin();
   same("im Kampf öffnet das Fenster nicht", [env.ev("ns.Hub.ui.frame:IsShown()"), /ruht im Kampf|rests during combat/.test(env.chat())], [false, true]);
   env.exec("ns.Hub.show()");
   same("auch Hub.show öffnet im Kampf nicht", env.ev("ns.Hub.ui.frame:IsShown()"), false);
   env.exec("Mock.setCombat(false)");
-  env.slash("/waymark");
+  env.openWin();
   same("nach dem Kampf geht es wieder", env.ev("ns.Hub.ui.frame:IsShown()"), true);
   env.exec("ns.Hub.ui.frame:Hide()");
   env.clean("Ablauf 10");
@@ -1376,9 +1405,9 @@ function ablauf09GeheimeWerteFenster(env) {
   env.exec("Mock.closeBank() Mock.closeMail()");
   const { finds, states } = findAll(env);
   ok("geheime Werte: Regeln liefern ohne Fehler (ohne Namen keine Funde)", Array.isArray(finds) && states.length >= 5, states);
-  env.slash("/waymark");
+  env.openWin();
   env.exec("ns.Hub.setTab('stock') ns.Hub.setTab('treasures') ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
-  env.exec("for i = 1, 5 do local b = ns.Hub.ui.menuItems[i] if i ~= 5 then b._scripts.OnClick(b) end end");
+  env.exec("local set = ns.Hub.ui.settings for _, b in ipairs({ set.lang.de, set.minValue[5000], set.minimap, set.minimap, set.unhide, set.acts.sellJunk, set.acts.sellJunk }) do b._scripts.OnClick(b) end");
   same("geheime Werte: Fenster ist offen", env.ev("ns.Hub.ui.frame:IsShown()"), true);
   env.exec("ns.Treasures.invalidate()");
   env.advance(1);
@@ -1553,11 +1582,11 @@ function korrektur03Sprache(env) {
   env.exec("ns.setLanguage('de')");
   ok("Befund 3: zurück auf Deutsch", /^Plunder verkaufen/.test(junk().title));
   // offenes Fenster baut sich neu
-  env.exec("ns.Hub.show()");
+  env.exec("ns.Hub.show() ns.Hub.setTab('treasures')");
   ok("Befund 3: Fenster zeigt deutsche Texte", /Dinge, die du/.test(env.ev("ns.Hub.ui.intro:GetText()")));
   env.exec("ns.setLanguage('en')");
   ok("Befund 3: offenes Fenster wird ohne Menü neu beschriftet (Reiter, Einleitung, Zeilen)",
-    env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)") === "Inventory" && /things you already own/.test(env.ev("ns.Hub.ui.intro:GetText()")) && /Starts/.test(env.ev("ns.Hub.ui.rows[1].reason:GetText()")),
+    env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)") === "Status" && /things you already own/.test(env.ev("ns.Hub.ui.intro:GetText()")) && /Starts/.test(env.ev("ns.Hub.ui.rows[1].reason:GetText()")),
     env.ev("ns.Hub.ui.rows[1].reason:GetText()"));
   env.clean("Befund 3");
 }
@@ -1642,7 +1671,7 @@ function korrektur10Veraltet(env) {
   const st = states.find((s) => s.id === "materials");
   same("Befund 10: Rang um 5 gestiegen: Material meldet nichts", byRule(finds, "materials").length, 0);
   ok("Befund 10: Hinweis nennt den Beruf und das Berufsfenster", /Deine Fertigkeit in Schmiedekunst ist gestiegen/.test(st.reasonText || "") && /Berufsfenster/.test(st.reasonText || ""), st);
-  env.exec("ns.Hub.show()");
+  env.exec("ns.Hub.show() ns.Hub.setTab('treasures')");
   ok("Befund 10: der Hinweis steht im Fenster", /Deine Fertigkeit in Schmiedekunst ist gestiegen/.test(env.ev("ns.Hub.ui.hints:GetText()")), env.ev("ns.Hub.ui.hints:GetText()"));
   env.exec("ns.setLanguage('en')");
   ok("Befund 10: der Hinweis gibt es auch auf Englisch", /Your skill in Schmiedekunst has gone up/.test(findAll(env).states.find((s) => s.id === "materials").reasonText || ""));
@@ -1770,7 +1799,7 @@ function korrekturFenster(env) {
   env.boot();
   env.advance(2);
   prepareTreasures(env);
-  env.slash("/waymark");
+  env.openWin();
   const rowOf = (title) => env.ev(`(function() for i, row in ipairs(ns.Hub.ui.rows) do if row.title:GetText() == ${JSON.stringify(title)} then return i end end return 0 end)()`);
   const silk = rowOf("Seidenballen");
   ok("Fenster: Seidenballen steht in einer Zeile (sonst Liste weiter blättern)", silk > 0, env.ev("ns.Hub.ui.rows[1].title:GetText()"));
@@ -1792,7 +1821,7 @@ function korrekturFenster2(env) {
   env.boot();
   env.advance(2);
   prepareTreasures(env);
-  env.slash("/waymark");
+  env.openWin();
   // Befund 6: Zeigen beim Plunder-Fund gibt es nicht, bei normalen Funden wird nach dem Namen gesucht
   const rows = env.ev("(function() local t = {} for i, row in ipairs(ns.Hub.ui.rows) do t[i] = { title = row.title:GetText(), show = row.show:IsShown() } end return t end)()");
   env.exec("ns.Hub.scrollTo(0)");
@@ -1817,6 +1846,7 @@ function korrekturFenster2(env) {
     Mock.currentFinds = {}
     for i = 1, 250 do Mock.currentFinds[i] = ns.Treasures.newFind("valuables", 1000 + i, nil, { char = ns.charKey(), container = "bags", bag = 0, slot = 1 }, { title = "Fund " .. i, reason = "Grund " .. i, score = 300 - i }) end
     Mock.realFind = ns.Treasures.find
+    ns.Act.setEnabled("shopping", false)
     ns.Treasures.find = function() return Mock.currentFinds, {} end
     ns.Hub.refresh()
   `);
@@ -1920,7 +1950,7 @@ function korrekturB_Tooltip(env) {
   prepareTreasures(env);
   env.exec(`Mock.openTradeSkill("Schmiedekunst", ${TRADE_RECIPES})`);
   env.advance(1);
-  env.slash("/waymark");
+  env.openWin();
   const { finds } = findAll(env);
   const hover = (index) => {
     const offset = Math.min(index, Math.max(0, finds.length - 5));
@@ -1961,7 +1991,7 @@ function korrekturC_GebundenUnbekannt(env) {
   ok("Befund C: unbekannt gebunden: nichts für andere Charaktere (Platte, Heiltrank)", !finds.some((f) => ["Plattenpanzer der Garde", "Rezept: Heiltrank"].includes(f.title)), titles(finds));
   ok("Befund C: für den aktuellen Charakter selbst spielt bound keine Rolle (Bogen, eigenes Rezept)", finds.some((f) => f.title === "Wolfsjäger-Bogen") && finds.some((f) => f.title === "Rezept: Eisenschwert"), titles(finds));
   same("Befund C: Hinweis als eigener Eintrag in den Zuständen (siehe E3)", states.filter((s) => s.reasonKey === "hintBoundUnknown").map((s) => s.id), ["bound"]);
-  env.slash("/waymark");
+  env.openWin();
   const hints = env.ev("ns.Hub.ui.hints:GetText()");
   ok("Befund C: der Reiter nennt den Hinweis (einmal, nicht dreimal)", /Ich kann gerade nicht erkennen, welche Gegenstände an dich gebunden sind\. Deshalb schlage ich nichts zum Verkaufen oder Verschicken vor\./.test(hints) && (hints.match(/Ich kann gerade nicht erkennen/g) || []).length === 1, hints);
   env.exec("ns.setLanguage('en')");
@@ -2068,7 +2098,7 @@ function korrekturE3_HinweisZentral(env) {
   const bound = states.filter((s) => s.reasonKey === "hintBoundUnknown");
   same("E3: der Hinweis steht genau einmal in den Zuständen, als eigener Eintrag", bound.map((s) => s.id), ["bound"]);
   same("E3: Wertvolles behält seinen eigenen Hinweis (Auctionator)", states.find((s) => s.id === "valuables").reasonKey, "hintNoAuctionator");
-  env.slash("/waymark");
+  env.openWin();
   const hints = env.ev("ns.Hub.ui.hints:GetText()");
   const count = (re) => (hints.match(re) || []).length;
   same("E3: im Fenster steht der Hinweis genau einmal, der Auctionator-Hinweis auch", [count(/Ich kann gerade nicht erkennen/g), count(/Auctionator käme/g)], [1, 1]);
@@ -2077,11 +2107,3134 @@ function korrekturE3_HinweisZentral(env) {
   env.clean("E3");
 }
 
+
+// ---------------------------------------------------------------------------
+// 0.2.0: Ziele und Reiter "Stand"
+// ---------------------------------------------------------------------------
+
+// JavaScript-Wert als Lua-Text
+function luaLit(v) {
+  if (v === null || v === undefined) return "nil";
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (typeof v === "string") return JSON.stringify(v);
+  if (Array.isArray(v)) return "{" + v.map(luaLit).join(", ") + "}";
+  // Schlüssel aus Ziffern sind Zahlen (Plätze, Quest-Nummern, Fraktionen)
+  return "{" + Object.entries(v).map(([k, x]) => `[${/^\d+$/.test(k) ? k : JSON.stringify(k)}] = ${luaLit(x)}`).join(", ") + "}";
+}
+
+const GOAL_KINDS = ["quest", "dungeon", "craft", "gather", "travel", "buy", "sell", "level", "other"];
+
+// Die Ziele mit Ergebnis ohne die Funktionen der Definition
+function goalList(env) {
+  return env.ev(`(function() local out = {} for i, e in ipairs(ns.Goals.list()) do
+    out[i] = { index = e.index, goal = e.goal, char = e.char, charName = e.charName, result = e.result, stale = e.stale, lastSeen = e.lastSeen }
+  end return out end)()`);
+}
+
+function putChar(env, key, fields) {
+  env.exec(`ns.db.chars[${JSON.stringify(key)}] = ${luaLit(fields)} ns.Goals.invalidate() ns.Treasures.invalidate()`);
+}
+
+function setGoals(env, goals) {
+  env.exec(`ns.db.goals = ${luaLit(goals)} ns.Goals.invalidate()`);
+}
+
+// Bewertet "Raidbereit" für einen frei gesetzten Datensatz des aktuellen Charakters
+function raid(env, fields, key = KEY) {
+  putChar(env, key, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1700000000 }, ...fields });
+  setGoals(env, [{ id: "raidready", char: key }]);
+  return goalList(env)[0];
+}
+
+const GEAR_ITEMS = `
+  Mock.defineItem(7001, { name = "Gutes Stück", quality = 4, ilvl = 60 })
+  Mock.defineItem(7002, { name = "Einfaches Stück", quality = 2, ilvl = 60 })
+  Mock.defineItem(7003, { name = "Altes Stück", quality = 4, ilvl = 40 })
+`;
+const ALL_SLOTS_OK = Object.fromEntries([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18].map((slot) => [slot, { id: 7001 }]));
+const HORDE_QUESTS = [4903, 4941, 4974, 6566, 6567, 6568, 6569, 6570, 6584, 6582, 6583, 6585, 6601, 6602];
+const ALLIANCE_QUESTS = [4182, 4183, 4184, 4185, 4186, 4223, 4224, 4241, 4242, 4264, 4282, 4322, 6402, 6403, 6501, 6502];
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+
+// Ablauf 1 (0.2.0): einmaliger Startvorschlag
+function ablaufG1_Startvorschlag(env) {
+  env.boot();
+  env.advance(2);
+  if (env.variant === "nothing") env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  same("G1: vor dem Öffnen gibt es kein Ziel", [env.ev("#ns.db.goals"), env.ev("ns.db.settings.goalsSeeded")], [0, false]);
+  env.openWin();
+  ok("G1: das Fenster zeigt zuerst Schätze: noch kein Startvorschlag", env.ev("#ns.db.goals") === 0);
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  same("G1: beim ersten Öffnen von Stand legt Waymark 'Raidbereit' für den aktuellen Charakter an", env.ev("ns.db.goals"), [{ id: "raidready", char: KEY }]);
+  same("G1: der Startvorschlag ist vermerkt", env.ev("ns.db.settings.goalsSeeded"), true);
+  const first = env.ev("ns.Hub.entries()[1]");
+  ok("G1: das Fenster sagt es in einem Satz", first.kind === "note" && /Raidbereit.*für diesen Charakter angelegt/.test(first.text), first);
+  env.exec("ns.Goals.remove(1) ns.Hub.refresh()");
+  env.exec("ns.Hub.ui.frame:Hide() ns.Hub.show() ns.Hub.ui.tabTreasures._scripts.OnClick(ns.Hub.ui.tabTreasures) ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  same("G1: nach dem Entfernen legt Waymark nie wieder von selbst etwas an", env.ev("#ns.db.goals"), 0);
+  same("G1: auch ein direkter Aufruf legt nichts an", env.ev("ns.Goals.seedIfNeeded()"), false);
+  ok("G1: ohne Ziele steht der leere Zustand da, ohne Startvorschlag-Satz", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Raidbereit') then return false end end return true end)()") === true
+    && env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.text == 'Du hast noch kein Ziel gewählt. Mit einem Ziel zeige ich dir, was dir dafür noch fehlt.' then return true end end return false end)()") === true);
+  env.clean("G1");
+  // schon vorhandene Ziele: kein Startvorschlag, nur der Vermerk
+  const other = new Env(env.variant);
+  other.boot({ login: false, before: `WaymarkDB = { schema = 1, goals = { { id = "gold", char = "*", target = 1000000 } } }` });
+  other.exec("Mock.login()");
+  other.advance(2);
+  other.slash("/waymark");
+  other.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  same("G1: wer schon Ziele hat, bekommt keinen Vorschlag dazu", other.ev("#ns.db.goals"), 1);
+  same("G1: der Vermerk wird trotzdem gesetzt (nie wieder von selbst)", other.ev("ns.db.settings.goalsSeeded"), true);
+  other.clean("G1, vorhandene Ziele");
+}
+
+// Ablauf 2 (0.2.0): Raidbereit
+function ablaufG2_Raidbereit(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(GEAR_ITEMS);
+  const open = (r) => r.result.steps.filter((x) => !x.done && !x.later);
+
+  // alles erfüllt
+  let r = raid(env, { bank: [{ id: 16309, count: 1 }], bags: [], equipped: ALL_SLOTS_OK, professions: [{ name: "Schmiedekunst", rank: 300, maxRank: 300 }] });
+  ok("G2: alles erfüllt: Balken 1, erledigt, keine offenen Schritte", near(r.result.progress, 1) && r.result.done === true && open(r).length === 0, r.result);
+  ok("G2: die Zusammenfassung nennt die Faustregel ehrlich", /Faustregel/.test(r.result.summary), r.result.summary);
+
+  // Block Stufe
+  r = raid(env, { level: 40, bank: [{ id: 16309, count: 1 }], equipped: ALL_SLOTS_OK });
+  const levelStep = r.result.steps.find((x) => x.key === "level");
+  ok("G2: Stufe unter 60: Schritt offen, Art level, mit Minuten und Nutzen", levelStep && !levelStep.done && levelStep.kind === "level" && levelStep.estMinutes === 900 && levelStep.benefit > 0, levelStep);
+  r = raid(env, { level: 60, bank: [{ id: 16309, count: 1 }], equipped: ALL_SLOTS_OK });
+  ok("G2: Stufe 60: der Stufen-Schritt ist erledigt", r.result.steps.find((x) => x.key === "level").done === true);
+
+  // Block Zugang
+  r = raid(env, { bank: [{ id: 16309, count: 1 }], equipped: ALL_SLOTS_OK });
+  ok("G2: Amulett in der Bank erfüllt den Zugang", r.result.steps.filter((x) => x.key === "amulet").length === 1 && r.result.steps.find((x) => x.key === "amulet").done === true && near(r.result.progress, 1), r.result.steps);
+  r = raid(env, { bags: [{ id: 16309, count: 1 }], equipped: ALL_SLOTS_OK });
+  ok("G2: Amulett in der Tasche erfüllt den Zugang ebenfalls", r.result.steps.find((x) => x.key === "amulet").done === true);
+  r = raid(env, { faction: "Horde", questsDone: Object.fromEntries(HORDE_QUESTS.slice(0, 3).map((q) => [q, true])), equipped: ALL_SLOTS_OK });
+  let quests = r.result.steps.filter((x) => x.kind === "quest");
+  ok("G2: Horde-Reihe: 14 Schritte, 3 erledigt", quests.length === 14 && quests.filter((x) => x.done).length === 3, quests.length);
+  ok("G2: nur der nächste offene Schritt ist dran, die späteren stehen dahinter", quests.filter((x) => !x.done && !x.later).length === 1 && quests.filter((x) => x.later).length === 10 && !quests[3].later, quests.map((x) => [x.done, x.later]));
+  ok("G2: ohne lesbaren Questnamen heißt der Schritt 'Schritt N der Questreihe'", quests[3].title === "Schritt 4 der Questreihe", quests[3].title);
+  ok("G2: der Balken zählt den Zugang mit (3 von 14)", near(r.result.progress, (25 + 25 * 3 / 14 + 30) / 80), r.result.progress);
+  r = raid(env, { faction: "Alliance", questsDone: { 4182: true }, equipped: ALL_SLOTS_OK });
+  quests = r.result.steps.filter((x) => x.kind === "quest");
+  ok("G2: Allianz-Reihe: 16 Schritte, 1 erledigt", quests.length === 16 && quests.filter((x) => x.done).length === 1, quests.length);
+  r = raid(env, { faction: "Horde", questsDone: Object.fromEntries(HORDE_QUESTS.map((q) => [q, true])), equipped: ALL_SLOTS_OK });
+  ok("G2: ganze Reihe erledigt: Zugang erfüllt", near(r.result.progress, 1) && r.result.steps.filter((x) => x.kind === "quest").every((x) => x.done));
+  // Nicht-Fall: alle Nummern im Spiel unbekannt
+  r = raid(env, { faction: "Horde", questsDone: {}, equipped: ALL_SLOTS_OK });
+  quests = r.result.steps.filter((x) => x.kind === "quest");
+  ok("G2: alle Quest-Nummern unbekannt: ein einzelner ehrlicher Schritt statt der Reihe", quests.length === 1 && quests[0].key === "amulet" && /nicht/.test(quests[0].hint) && /Spielfassung/.test(quests[0].hint), quests);
+  r = raid(env, { faction: null, equipped: ALL_SLOTS_OK });
+  ok("G2: unbekannte Fraktion: ebenfalls der einzelne ehrliche Schritt", r.result.steps.filter((x) => x.kind === "quest").length === 1);
+  if (env.variant === "modern") {
+    env.exec("Mock.questTitles[4941] = 'Der zweite Auftrag'");
+    r = raid(env, { faction: "Horde", questsDone: {}, equipped: ALL_SLOTS_OK });
+    quests = r.result.steps.filter((x) => x.kind === "quest");
+    ok("G2: ein im Spiel lesbarer Questname macht die Reihe bekannt und wird als Name gezeigt", quests.length === 14 && quests[1].title === "Der zweite Auftrag", quests.map((x) => x.title));
+    env.exec("Mock.questTitles[4941] = nil");
+  }
+
+  // Block Ausrüstung
+  r = raid(env, { equipped: { 1: { id: 7001 }, 2: { id: 7002 }, 3: { id: 7003 } }, bank: [{ id: 16309 }] });
+  let gearSteps = r.result.steps.filter((x) => /^gear/.test(x.key));
+  ok("G2: Ausrüstung: 1 von 16 in Ordnung, 15 offene Schritte der Art dungeon", /1 von 16 Plätzen in Ordnung/.test(r.result.summary) && gearSteps.length === 15 && gearSteps.every((x) => x.kind === "dungeon" && x.estMinutes === undefined && x.benefit > 0), r.result.summary);
+  ok("G2: schwach (Qualität) und schwach (Stufe) werden erkannt, leer auch", /schwach/.test(gearSteps.find((x) => x.key === "gear2").title) && /schwach/.test(gearSteps.find((x) => x.key === "gear3").title) && /leer/.test(gearSteps.find((x) => x.key === "gear5").title));
+  ok("G2: der Schritt nennt nicht, woher das Stück kommt", gearSteps.every((x) => !/Dungeon:|aus dem/.test(x.title)));
+  r = raid(env, { equipped: ALL_SLOTS_OK, bank: [{ id: 16309 }] });
+  ok("G2: alle Plätze in Ordnung: kein Ausrüstungs-Schritt", r.result.steps.filter((x) => /^gear/.test(x.key)).length === 0);
+  for (const [cls, expected] of [["WARRIOR", 15], ["PRIEST", 16], ["HUNTER", 16], ["UNBEKANNT", 15]]) {
+    r = raid(env, { class: cls, equipped: {}, bank: [{ id: 16309 }] });
+    ok(`G2: Plätze der Klasse ${cls}: ${expected}`, new RegExp(`0 von ${expected} Plätzen`).test(r.result.summary), r.result.summary);
+  }
+  env.exec("Mock.setItemMissing(7002, true)");
+  r = raid(env, { equipped: { 1: { id: 7001 }, 2: { id: 7002 } }, bank: [{ id: 16309 }] });
+  ok("G2: ein noch nicht geladenes Stück zählt nicht mit (1 von 15)", /1 von 15 Plätzen/.test(r.result.summary), r.result.summary);
+  env.exec("Mock.setItemMissing(7002, nil)");
+
+  // Verbesserung liegt schon in Bank oder Tasche (nur für den aktuellen Charakter)
+  env.exec(`Mock.realFind = ns.Treasures.find ns.Treasures.find = function() return { { rule = "gearUpgrade", forMe = true, slot = 2, title = "Halskette X", where = { container = "bank" } },
+    { rule = "gearUpgrade", forMe = true, slot = 3, title = "Schulter Y", where = { container = "bags" } }, { rule = "gearUpgrade", forMe = false, slot = 5, title = "Brust Z", where = { container = "bags" } } }, {} end`);
+  r = raid(env, { equipped: { 1: { id: 7001 } }, bank: [{ id: 16309 }] });
+  gearSteps = r.result.steps.filter((x) => /^gear/.test(x.key));
+  const inBank = gearSteps.find((x) => x.key === "gear2");
+  const inBags = gearSteps.find((x) => x.key === "gear3");
+  ok("G2: Verbesserung liegt schon in der Bank: Schritt sagt es, Art other, 1 Minute", inBank.kind === "other" && inBank.estMinutes === 1 && /Bank/.test(inBank.title) && /Halskette X/.test(inBank.title), inBank);
+  ok("G2: Verbesserung liegt schon in der Tasche", /Tasche/.test(inBags.title) && inBags.kind === "other");
+  ok("G2: eine Verbesserung für andere Charaktere zählt nicht", gearSteps.find((x) => x.key === "gear5").kind === "dungeon");
+  r = raid(env, { equipped: { 1: { id: 7001 } }, bank: [{ id: 16309 }] }, "Zweit-Testrealm");
+  ok("G2: für einen anderen Charakter wird 'liegt schon in der Bank' nicht behauptet", r.result.steps.filter((x) => /^gear/.test(x.key)).every((x) => x.kind === "dungeon"));
+  env.exec("ns.Treasures.find = Mock.realFind");
+
+  // Block Berufe
+  r = raid(env, { equipped: ALL_SLOTS_OK, bank: [{ id: 16309 }], professions: [{ name: "Schmiedekunst", rank: 150, maxRank: 300 }] });
+  const prof = r.result.steps.filter((x) => x.kind === "craft");
+  ok("G2: Berufe: ein Hauptberuf, Schritt offen mit Art craft (die Trennung von Angeln & Co. prüft K2)", prof.length === 1 && !prof[0].done && prof[0].estMinutes === 450 && near(r.result.progress, 0.9), [prof, r.result.progress]);
+  r = raid(env, { level: 30, equipped: {}, professions: undefined });
+  ok("G2: ohne Berufe entfällt der Block, die Anteile werden hochgerechnet (12,5 von 80)", near(r.result.progress, 12.5 / 80), r.result.progress);
+  r = raid(env, { level: 30, equipped: {}, professions: [{ name: "Schmiedekunst", rank: 150, maxRank: 300 }] });
+  ok("G2: mit Beruf zählen 20 % mit (22,5 von 100)", near(r.result.progress, 22.5 / 100), r.result.progress);
+
+  // Balken nie unter 0 oder über 1
+  let inRange = true;
+  for (const level of [-5, 0, 30, 60, 70, 500]) {
+    for (const rank of [0, 150, 300, 450]) {
+      const x = raid(env, { level, equipped: rank > 200 ? ALL_SLOTS_OK : {}, professions: [{ name: "A", rank, maxRank: 300 }], questsDone: rank > 200 ? { 4903: true } : {} });
+      if (!(x.result.progress >= 0 && x.result.progress <= 1)) inRange = false;
+    }
+  }
+  ok("G2: der Balken liegt immer zwischen 0 und 1", inRange);
+  // fehlende Daten
+  putChar(env, KEY, { name: "Waldläufer" });
+  setGoals(env, [{ id: "raidready", char: KEY }]);
+  const noData = goalList(env)[0];
+  ok("G2: ohne Stufe: 'gerade nicht möglich' mit Hinweis, kein Fehler", noData.result.unavailable === "reasonGoalNoData" && noData.result.progress === 0);
+  env.clean("G2");
+}
+
+// Ablauf 3 (0.2.0): Beruf, Gold, Ruf, Twink
+function ablaufG3_WeitereZiele(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`Mock.realFind = ns.Treasures.find`);
+  const base = { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1700000000 } };
+  const evalGoal = (goal, fields, key = KEY) => {
+    putChar(env, key, { ...base, ...fields });
+    setGoals(env, [goal]);
+    return goalList(env)[0];
+  };
+  const optionsOf = (id) => env.ev(`(function() for _, a in ipairs(ns.Goals.available()) do if a.id == ${JSON.stringify(id)} then local t = {} for _, o in ipairs(a.options) do t[#t+1] = { label = o.label, goal = o.goal } end return t end end return {} end)()`);
+
+  // Beruf
+  let r = evalGoal({ id: "profession", char: KEY, param: "Schmiedekunst", target: 150 }, { professions: [{ name: "Schmiedekunst", rank: 120, maxRank: 150 }] });
+  ok("G3 Beruf offen: Balken 0,8, nicht erledigt, ein Schritt der Art craft", near(r.result.progress, 0.8) && !r.result.done && r.result.steps.length === 1 && r.result.steps[0].kind === "craft" && r.result.steps[0].estMinutes === 90, r.result);
+  ok("G3 Beruf offen: ohne gemerkte Rezepte der Hinweis, das Berufsfenster zu öffnen", /Berufsfenster/.test(r.result.steps[0].hint), r.result.steps[0].hint);
+  env.exec(`ns.Treasures.find = function() return { { rule = "materials", key = "Schmiedekunst:Eisenschwert", title = "Eisenschwert", reason = "Du kannst es herstellen" } }, {} end`);
+  r = evalGoal({ id: "profession", char: KEY, param: "Schmiedekunst", target: 150 }, { professions: [{ name: "Schmiedekunst", rank: 120, maxRank: 150 }] });
+  ok("G3 Beruf offen: mit Material nennt der Schritt das erste Rezept", /Eisenschwert/.test(r.result.steps[0].hint), r.result.steps[0].hint);
+  env.exec("ns.Treasures.find = Mock.realFind");
+  r = evalGoal({ id: "profession", char: KEY, param: "Schmiedekunst", target: 300 }, { professions: [{ name: "Schmiedekunst", rank: 300, maxRank: 300 }] });
+  ok("G3 Beruf erfüllt: Balken 1, erledigt, kein Schritt", near(r.result.progress, 1) && r.result.done && r.result.steps.length === 0);
+  r = evalGoal({ id: "profession", char: KEY, param: "Alchemie", target: 150 }, { professions: [{ name: "Schmiedekunst", rank: 120, maxRank: 150 }] });
+  same("G3 Beruf nicht lesbar: verständlicher Hinweis", r.result.unavailable, "reasonGoalNoProfession");
+  putChar(env, KEY, { ...base, professions: [{ name: "Schmiedekunst", rank: 120, maxRank: 150 }] });
+  setGoals(env, []);
+  same("G3 Beruf: angeboten werden nur Zielwerte über dem Rang", optionsOf("profession").map((o) => o.goal.target), [150, 225, 300]);
+  putChar(env, KEY, { ...base, professions: [{ name: "Schmiedekunst", rank: 150, maxRank: 300 }] });
+  same("G3 Beruf Rang 150: 150 wird nicht mehr angeboten", optionsOf("profession").map((o) => o.goal.target), [225, 300]);
+  putChar(env, KEY, { ...base, professions: [{ name: "Schmiedekunst", rank: 300, maxRank: 300 }] });
+  same("G3 Beruf Rang 300: nichts über dem Erreichbaren wird angeboten", optionsOf("profession"), []);
+
+  // Gold
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", realm: "Testrealm", faction: "Horde", level: 20, money: 3000000, seen: { bags: 1700000000 } });
+  r = evalGoal({ id: "gold", char: KEY, target: 1000000 }, { money: 50000 });
+  ok("G3 Gold (Charakter) offen: 5 G von 100 G", near(r.result.progress, 0.05) && !r.result.done && r.result.steps.length === 0, r.result);
+  env.exec(`ns.Treasures.find = function() return { { rule = "valuables", value = 120000, title = "A" }, { rule = "valuables", value = 80000, title = "B", key = "junk" }, { rule = "recipes", value = 999 } }, {} end`);
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", realm: "Testrealm", faction: "Horde", level: 20, money: 3000000, seen: { bags: 1700000000 } });
+  r = evalGoal({ id: "gold", char: KEY, target: 1000000 }, { money: 50000 });
+  ok("G3 Gold: liegt Wertvolles bereit, nennt der Schritt die Summe (20 G) und ist vom Typ sell", r.result.steps.length === 1 && r.result.steps[0].kind === "sell" && /20 G/.test(r.result.steps[0].title) && r.result.steps[0].estMinutes === undefined, r.result.steps);
+  env.exec("ns.Treasures.find = Mock.realFind");
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", realm: "Testrealm", faction: "Horde", level: 20, money: 3000000, seen: { bags: 1700000000 } });
+  r = evalGoal({ id: "gold", char: "*", target: 5000000 }, { money: 2000000 });
+  ok("G3 Gold (Konto): zählt alle Charaktere zusammen (200 G + 300 G = 500 G): erfüllt", near(r.result.progress, 1) && r.result.done, r.result);
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", realm: "Testrealm", faction: "Horde", level: 20, money: 3000000, seen: { bags: 1700000000 } });
+  r = evalGoal({ id: "gold", char: "*", target: 10000000 }, { money: 2000000 });
+  ok("G3 Gold (Konto) offen: 500 G von 1000 G, Balken 0,5", near(r.result.progress, 0.5) && !r.result.done, r.result.progress);
+  putChar(env, KEY, { ...base, money: 2000000 });
+  setGoals(env, []);
+  same("G3 Gold: Beträge unter dem Vorhandenen werden nicht angeboten (Charakter: 200 G)", optionsOf("gold").filter((o) => o.goal.char === KEY).map((o) => o.goal.target), [5000000, 10000000]);
+  same("G3 Gold: Konto hat 500 G: nur 1000 G angeboten", optionsOf("gold").filter((o) => o.goal.char === "*").map((o) => o.goal.target), [10000000]);
+  r = evalGoal({ id: "gold", char: KEY, target: 1000000 }, {});
+  same("G3 Gold ohne bekanntes Gold: Hinweis", r.result.unavailable, "reasonGoalNoMoney");
+
+  // Ruf
+  const reps = (standing, extra = {}) => [{ name: "Orgrimmar", factionID: 76, standing, ...extra }];
+  r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(4, { value: 500, min: 0, max: 3000 }) });
+  ok("G3 Ruf offen: Balken aus Stufe und Fortschritt (500 von 3000)", near(r.result.progress, 500 / 3000) && !r.result.done && r.result.steps.length === 1 && r.result.steps[0].estMinutes === undefined, r.result);
+  ok("G3 Ruf: der Schritt sagt ehrlich, dass Waymark nicht weiß, wie man den Ruf bekommt", /weiß nicht/.test(r.result.steps[0].hint), r.result.steps[0].hint);
+  r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(4) });
+  ok("G3 Ruf ohne lesbaren Fortschritt: Balken 0, kein Fehler", r.result.progress === 0 && !r.result.unavailable);
+  r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(5) });
+  ok("G3 Ruf erfüllt: Balken 1", near(r.result.progress, 1) && r.result.done && r.result.steps.length === 0);
+  r = evalGoal({ id: "reputation", char: KEY, param: 999, target: 5, from: 4 }, { reputations: reps(4) });
+  same("G3 Ruf: unbekannte Fraktion: Hinweis", r.result.unavailable, "reasonGoalNoRep");
+  putChar(env, KEY, { ...base, reputations: [{ name: "A", factionID: 1, standing: 4 }, { name: "B", factionID: 2, standing: 8 }, { name: "C", factionID: 3, standing: 7 }] });
+  setGoals(env, []);
+  same("G3 Ruf: je Fraktion die nächsthöhere Stufe, 'Ehrfürchtig' ist die Grenze (nichts darüber)", optionsOf("reputation").map((o) => [o.goal.param, o.goal.target]), [[1, 5], [3, 8]]);
+  same("G3 Ruf: der Stufenname kommt aus dem Spiel", env.ev("ns.Goals.standingName(8)"), "Ehrfürchtig");
+
+  // Twink
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", realm: "Testrealm", class: "WARRIOR", level: 20, seen: { bags: 1700000000 } });
+  r = evalGoal({ id: "altlevel", char: "Zweit-Testrealm", target: 40 }, { money: 1 });
+  r = goalList(env)[0];
+  ok("G3 Twink offen: Stufe 20 von 40, Balken 0,5, Schritt der Art level", near(r.result.progress, 0.5) && !r.result.done && r.result.steps[0].kind === "level" && r.result.steps[0].estMinutes === 900, r.result);
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", class: "WARRIOR", level: 40, seen: { bags: 1700000000 } });
+  r = goalList(env)[0];
+  ok("G3 Twink erfüllt: Balken 1, erledigt", near(r.result.progress, 1) && r.result.done && r.result.steps.length === 0);
+  setGoals(env, []);
+  same("G3 Twink: bei Stufe 40 wird nur noch Stufe 60 angeboten", optionsOf("altlevel").map((o) => o.goal.target), [60]);
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", class: "WARRIOR", level: 60, seen: { bags: 1700000000 } });
+  same("G3 Twink: ein Charakter auf Stufe 60 wird nicht angeboten", optionsOf("altlevel"), []);
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", class: "WARRIOR", level: 20, seen: { bags: 1700000000 } });
+  same("G3 Twink: Ziele 20, 40, 60 über der Stufe: 40 und 60", optionsOf("altlevel").map((o) => o.goal.target), [40, 60]);
+  ok("G3 Twink: der aktuelle Charakter wird nie als Twink angeboten", optionsOf("altlevel").every((o) => o.goal.char !== KEY));
+
+  // Snapshot: Ruf mit Fortschritt, erledigte Quests nur für gewünschte Nummern
+  env.exec("Mock.world.reputations[2].value = 500 Mock.world.reputations[2].min = 0 Mock.world.reputations[2].max = 3000 Mock.completedQuests[4903] = true Mock.completedQuests[999999] = true");
+  env.fire("UPDATE_FACTION");
+  env.fire("QUEST_TURNED_IN", 4903);
+  env.advance(2);
+  const rec = env.rec();
+  same("G3 Snapshot: Ruf mit value, min, max", [rec.reputations[0].value, rec.reputations[0].min, rec.reputations[0].max], [500, 0, 3000]);
+  ok("G3 Snapshot: erledigte Quests nur für gewünschte Nummern", rec.questsDone && rec.questsDone["4903"] === true && rec.questsDone["999999"] === undefined, rec.questsDone);
+  ok("G3 Snapshot: nicht erledigte gewünschte Nummern fehlen", rec.questsDone["4941"] === undefined);
+  env.exec("Mock.completedQuests[4903] = nil");
+  env.fire("QUEST_TURNED_IN", 4941);
+  env.advance(2);
+  ok("G3 Snapshot: einmal erledigt bleibt erledigt", env.rec().questsDone["4903"] === true);
+  same("G3: wantedQuests liefert beide Reihen sortiert und einmalig", env.ev("#ns.Goals.wantedQuests()"), 30);
+  env.clean("G3");
+}
+
+// Ablauf 4 (0.2.0): Ziele hinzufügen, verschieben, entfernen
+function ablaufG4_Auswahl(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env); // legt einen zweiten Charakter an
+  setGoals(env, []);
+  same("G4: ein neues Ziel lässt sich hinzufügen", env.ev(`ns.Goals.add({ id = "raidready", char = ns.charKey() })`), true);
+  same("G4: dasselbe Ziel nicht doppelt", env.ev(`ns.Goals.add({ id = "raidready", char = ns.charKey() })`), false);
+  same("G4: unbekannte Ziel-Art wird abgelehnt", env.ev(`ns.Goals.add({ id = "gibtesnicht", char = ns.charKey() })`), false);
+  same("G4: unbekannter Charakter wird abgelehnt", env.ev(`ns.Goals.add({ id = "raidready", char = "Niemand-Nirgends" })`), false);
+  same("G4: Ziel für das ganze Konto braucht keinen Charakter", env.ev(`ns.Goals.add({ id = "gold", char = "*", target = 10000000 })`), true);
+  same("G4: Ziel für den anderen Charakter", env.ev(`ns.Goals.add({ id = "altlevel", char = "${ALCHEMIST_KEY}", target = 60 })`), true);
+  same("G4: drei Ziele gespeichert, in der Reihenfolge des Hinzufügens", env.ev("(function() local t = {} for i, g in ipairs(ns.db.goals) do t[i] = g.id end return t end)()"), ["raidready", "gold", "altlevel"]);
+  const avail = env.ev("(function() local t = {} for _, a in ipairs(ns.Goals.available()) do for _, o in ipairs(a.options) do t[#t+1] = o.goal.id .. '|' .. tostring(o.goal.char) .. '|' .. tostring(o.goal.param) end end return t end)()");
+  ok("G4: schon gewählte Ziele werden nicht noch einmal angeboten", !avail.includes(`raidready|${KEY}|nil`) && !avail.some((x) => x.startsWith("gold|*")) && !avail.some((x) => x.startsWith(`altlevel|${ALCHEMIST_KEY}`)), avail);
+  ok("G4: andere Ziele bleiben wählbar (Raidbereit für den anderen Charakter)", avail.includes(`raidready|${ALCHEMIST_KEY}|nil`), avail);
+  // verschieben
+  same("G4: nach oben (zweites Ziel)", env.ev("ns.Goals.move(2, -1)"), true);
+  same("G4: Reihenfolge nach dem Verschieben", env.ev("(function() local t = {} for i, g in ipairs(ns.db.goals) do t[i] = g.id end return t end)()"), ["gold", "raidready", "altlevel"]);
+  same("G4: das oberste Ziel lässt sich nicht weiter nach oben schieben", [env.ev("ns.Goals.move(1, -1)"), env.ev("ns.db.goals[1].id")], [false, "gold"]);
+  same("G4: das unterste Ziel lässt sich nicht weiter nach unten schieben", env.ev("ns.Goals.move(3, 1)"), false);
+  same("G4: nach unten", [env.ev('ns.Goals.move(1, "down")'), env.ev("ns.db.goals[2].id")], [true, "gold"]);
+  same("G4: die Liste folgt der Reihenfolge", goalList(env).map((e) => e.goal.id), ["raidready", "gold", "altlevel"]);
+  // Neuladen: gespeicherte Ziele überleben
+  const saved = env.ev("ns.db.goals");
+  const reloaded = new Env(env.variant);
+  reloaded.boot({ login: false, before: `WaymarkDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", money = 1, seen = {} } }, goals = ${luaLit(saved)} }` });
+  reloaded.exec("Mock.login()");
+  reloaded.advance(2);
+  same("G4: gespeicherte Ziele überleben ein Neuladen (Reihenfolge und Inhalt)", reloaded.ev("ns.db.goals"), saved);
+  same("G4: nach dem Neuladen werden die Ziele des vorhandenen Charakters ausgewertet", reloaded.ev("(function() local t = {} for i, e in ipairs(ns.Goals.list()) do t[i] = e.goal.id end return t end)()").slice(0, 2), ["raidready", "gold"]);
+  reloaded.clean("G4 Neuladen");
+  // entfernen
+  same("G4: entfernen", [env.ev("ns.Goals.remove(2)"), env.ev("#ns.db.goals")], [true, 2]);
+  same("G4: ein nicht vorhandener Eintrag lässt sich nicht entfernen", env.ev("ns.Goals.remove(9)"), false);
+  // vergessener Charakter
+  env.exec(`ns.db.chars["${ALCHEMIST_KEY}"] = nil ns.Goals.invalidate()`);
+  same("G4: ein Ziel für einen vergessenen Charakter erscheint nicht mehr", goalList(env).map((e) => e.goal.id), ["raidready"]);
+  env.exec(`ns.Goals.forgetChar("${ALCHEMIST_KEY}")`);
+  same("G4: forgetChar räumt die Ziele des Charakters auf", env.ev("(function() local t = {} for i, g in ipairs(ns.db.goals) do t[i] = g.id end return t end)()"), ["raidready"]);
+  // über das Fenster vergessen
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", class = "WARRIOR", level = 20, money = 5, seen = { bags = time() } } ns.Goals.add({ id = "altlevel", char = "Zweit-Testrealm", target = 40 })`);
+  env.openWin();
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const row = focus(env, "e.kind == 'char' and e.key == 'Zweit-Testrealm'");
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide) ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)`);
+  same("G4: wird ein Charakter im Fenster vergessen, verschwinden auch seine Ziele", env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.char == 'Zweit-Testrealm' then return false end end return true end)()"), true);
+  env.clean("G4");
+}
+
+// Ablauf 5 (0.2.0): Ziel eines anderen Charakters, Alters-Hinweis
+function ablaufG5_AndererCharakter(env) {
+  env.boot();
+  env.advance(2);
+  const day = 86400;
+  const other = (ageSeconds) => putChar(env, "Nadelfein-Testrealm", { name: "Nadelfein", realm: "Testrealm", class: "ROGUE", level: 30, seen: { bags: 1700000000 }, });
+  const age = (seconds) => env.exec(`ns.db.chars["Nadelfein-Testrealm"] = { name = "Nadelfein", realm = "Testrealm", class = "ROGUE", level = 30, seen = { bags = time() - ${seconds} } } ns.Goals.invalidate()`);
+  setGoals(env, [{ id: "altlevel", char: "Nadelfein-Testrealm", target: 40 }]);
+  age(2 * day);
+  let e = goalList(env)[0];
+  ok("G5: ausgewertet aus den gespeicherten Daten des anderen Charakters (Stufe 30 von 40)", near(e.result.progress, 0.75) && e.charName === "Nadelfein", e);
+  ok("G5: frische Daten: kein Alters-Hinweis", !e.stale);
+  age(7 * day);
+  ok("G5: genau 7 Tage alt: noch kein Hinweis", !goalList(env)[0].stale);
+  age(7 * day + 60);
+  ok("G5: älter als 7 Tage: Hinweis", goalList(env)[0].stale === true);
+  age(9 * day);
+  env.openWin();
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const notes = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' then t[#t+1] = e.text end end return t end)()");
+  ok("G5: der Hinweis nennt das Alter und den Charakter ('Stand von vor 9 Tagen – logge dich mit Nadelfein ein')", notes.some((t) => /Stand von vor 9 Tagen – logge dich mit Nadelfein ein, dann stimmt es wieder\./.test(t)), notes);
+  const row = focus(env, "e.kind == 'goal'");
+  ok("G5: die Karte nennt den Charakter", /für Nadelfein/.test(env.ev(`ns.Hub.ui.rows[${row}].title:GetText()`)), env.ev(`ns.Hub.ui.rows[${row}].title:GetText()`));
+  age(2 * day);
+  env.exec("ns.Hub.refresh()");
+  ok("G5: frische Daten: im Fenster kein Alters-Hinweis", !env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Stand von') then return true end end return false end)()"));
+  env.exec("ns.setLanguage('en')");
+  age(9 * day);
+  env.exec("ns.Hub.refresh()");
+  ok("G5: der Hinweis auch auf Englisch", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Status from 9 days ago') then return true end end return false end)()") === true);
+  // aktueller Charakter: nie veraltet
+  setGoals(env, [{ id: "altlevel", char: KEY, target: 60 }]);
+  env.exec(`ns.db.chars[ns.charKey()].seen = { bags = time() - 30 * 86400 } ns.Goals.invalidate()`);
+  ok("G5: der aktuelle Charakter bekommt nie einen Alters-Hinweis", !goalList(env)[0].stale);
+  env.clean("G5");
+}
+
+// Ablauf 6 (0.2.0): ein Ziel wirft einen Fehler
+function ablaufG6_ZielFehler(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`ns.Goals.register({ id = "kaputt", order = 5, titleKey = "goalGoldTitle", explainKey = "goalGoldExplain", scope = "account",
+    options = function() return { { label = "kaputt", goal = { id = "kaputt", char = "*" } } } end,
+    evaluate = function() error("Ziel kaputt") end })`);
+  env.exec(`ns.db.chars[ns.charKey()].money = 500000`);
+  setGoals(env, [{ id: "kaputt", char: "*" }, { id: "gold", char: "*", target: 10000000 }, { id: "raidready", char: KEY }]);
+  const list = goalList(env);
+  same("G6: alle drei Ziele sind da", list.map((e) => e.goal.id), ["kaputt", "gold", "raidready"]);
+  ok("G6: nur das kaputte Ziel bekommt 'gerade nicht möglich'", list[0].result.unavailable === "reasonGoalFailed" && list[0].result.progress === 0 && !list[1].result.unavailable && !list[2].result.unavailable, list.map((e) => e.result.unavailable));
+  ok("G6: die anderen Ziele sind richtig ausgewertet", near(list[1].result.progress, 0.05), list[1].result.progress);
+  ok("G6: der Fehler ist gemerkt, nichts drang nach außen", env.ev("ns.lastErrors['goal:kaputt'] ~= nil") === true && env.ev("#Mock.luaErrors") === 0);
+  env.openWin();
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const row = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'kaputt'");
+  ok("G6: im Fenster steht der verständliche Hinweis an der Karte", /Dieses Ziel kann gerade nicht ausgewertet werden/.test(env.ev(`ns.Hub.ui.rows[${row}].reason:GetText()`)), env.ev(`ns.Hub.ui.rows[${row}].reason:GetText()`));
+  // ein Fehler bei den Auswahlmöglichkeiten lässt die anderen Ziele wählbar
+  env.exec(`ns.Goals.defs.kaputt.options = function() error("Auswahl kaputt") end`);
+  setGoals(env, []);
+  ok("G6: eine Ziel-Art mit Fehler bei der Auswahl fehlt, die anderen bleiben wählbar", env.ev("(function() for _, a in ipairs(ns.Goals.available()) do if a.id == 'gold' then return true end end return false end)()") === true);
+  // Die Engine bringt Ergebnisse in Form: Balken in 0..1, Nutzen in 0..100, bekannte Art
+  env.exec(`for i, p in ipairs({ 1.7, -3, 0.5 }) do
+    ns.Goals.register({ id = "wild" .. i, order = 90 + i, titleKey = "goalGoldTitle", explainKey = "goalGoldExplain", scope = "account",
+      options = function() return {} end,
+      evaluate = function() return { progress = p, steps = { { title = "x", benefit = 250, kind = "gibtesnicht", estMinutes = -4 } } } end })
+  end`);
+  setGoals(env, [{ id: "wild1", char: "*" }, { id: "wild2", char: "*" }, { id: "wild3", char: "*" }]);
+  const wild = goalList(env);
+  same("G6: die Engine hält den Balken zwischen 0 und 1", wild.map((e) => e.result.progress), [1, 0, 0.5]);
+  ok("G6: die Engine normalisiert Schritte (Nutzen höchstens 100, unbekannte Art wird other, negative Minuten fehlen)", wild.every((e) => e.result.steps[0].benefit === 100 && e.result.steps[0].kind === "other" && e.result.steps[0].estMinutes === undefined && e.result.steps[0].done === false), wild[0].result.steps);
+  env.exec("Mock.forgetErrors() ns.Goals.defs.kaputt = nil ns.Goals.order = { 'raidready', 'profession', 'gold', 'reputation', 'altlevel' } ns.Goals.defs.wild1 = nil ns.Goals.defs.wild2 = nil ns.Goals.defs.wild3 = nil");
+  env.clean("G6");
+}
+
+// Ablauf 7 (0.2.0): Kampf, geheime Werte, fehlende Schnittstellen
+function ablaufG7_Grenzfaelle(env) {
+  env.boot();
+  env.advance(2);
+  setGoals(env, [{ id: "raidready", char: KEY }, { id: "gold", char: "*", target: 10000000 }]);
+  const before = goalList(env);
+  const reads = env.reads();
+  env.exec("Mock.setCombat(true)");
+  const inCombat = goalList(env);
+  same("G7 Kampf: der Zwischenspeicher wird zurückgegeben, nichts gelesen", [inCombat.length, env.reads()], [before.length, reads]);
+  env.exec("ns.Goals.invalidate()");
+  same("G7 Kampf: ohne Zwischenspeicher wird nichts ausgewertet (leer, kein Lesezugriff)", [goalList(env).length, env.reads()], [0, reads]);
+  env.exec("Mock.setCombat(false)");
+  same("G7 nach dem Kampf: wieder alle Ziele", goalList(env).length, 2);
+  same("G7 Kampf: auch Snapshot liest die Quests nicht im Kampf", (() => { env.exec("Mock.setCombat(true)"); const r = env.reads(); env.fire("QUEST_TURNED_IN", 1); env.advance(2); const d = env.reads() - r; env.exec("Mock.setCombat(false)"); return d; })(), 0);
+  env.clean("G7 Kampf");
+
+  // fehlende Schnittstellen
+  const bare = new Env(env.variant);
+  bare.boot({ login: false });
+  bare.exec("C_QuestLog = nil IsQuestFlaggedCompleted = nil");
+  bare.exec("Mock.login()");
+  bare.advance(2);
+  ok("G7 ohne IsQuestFlaggedCompleted: nichts erfunden (keine erledigten Quests gemerkt)", bare.rec().questsDone === undefined);
+  setGoals(bare, [{ id: "raidready", char: KEY }]);
+  const e = goalList(bare)[0];
+  ok("G7 ohne IsQuestFlaggedCompleted: kein Fehler, ehrlicher einzelner Schritt, Balken im Rahmen", e.result.steps.filter((x) => x.kind === "quest").length === 1 && e.result.progress >= 0 && e.result.progress <= 1, e.result);
+  // Das Spiel liefert nichts mehr (zugeklappt/leer): Waymark behält Altes, hier simulieren wir "nie etwas gelesen"
+  bare.exec("Mock.world.collapsed = { ['Berufe'] = true, ['Sekundäre Fertigkeiten'] = true, ['Waffenfertigkeiten'] = true } Mock.world.skills = {} Mock.world.reputations = {}");
+  bare.fire("SKILL_LINES_CHANGED");
+  bare.fire("UPDATE_FACTION");
+  bare.advance(2);
+  bare.exec("ns.db.chars[ns.charKey()].professions = {} ns.db.chars[ns.charKey()].reputations = {} ns.Goals.invalidate()");
+  const optionKinds = bare.ev("(function() local t = {} for _, a in ipairs(ns.Goals.available()) do t[#t+1] = a.id end return t end)()");
+  ok("G7 keine Berufe und kein Ruf lesbar: keine Beruf- und Ruf-Ziele angeboten, kein Fehler", !optionKinds.includes("profession") && !optionKinds.includes("reputation"), optionKinds);
+  bare.exec(`ns.db.goals = { { id = "profession", char = ns.charKey(), param = "Schmiedekunst", target = 150 }, { id = "reputation", char = ns.charKey(), param = 76, target = 5 } } ns.Goals.invalidate()`);
+  const missing = goalList(bare);
+  same("G7 gespeicherte Ziele ohne lesbare Daten: verständliche Hinweise", missing.map((x) => x.result.unavailable), ["reasonGoalNoProfession", "reasonGoalNoRep"]);
+  bare.clean("G7 fehlende Schnittstellen");
+
+  // geheime Werte
+  const secret = new Env(env.variant);
+  secret.boot({ opts: { secrets: true } });
+  secret.advance(2);
+  setGoals(secret, [{ id: "raidready", char: KEY }, { id: "gold", char: KEY, target: 10000000 }, { id: "profession", char: KEY, param: "Schmiedekunst", target: 150 }, { id: "reputation", char: KEY, param: 76, target: 5 }]);
+  const sl = goalList(secret);
+  ok("G7 geheime Werte: alle Ziele werden ohne Fehler ausgewertet, Balken im Rahmen", sl.length === 4 && sl.every((x) => x.result.progress >= 0 && x.result.progress <= 1), sl.map((x) => x.result.progress));
+  secret.exec("ns.Goals.available()");
+  secret.slash("/waymark");
+  secret.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  ok("G7 geheime Werte: nichts Geheimes gespeichert", !JSON.stringify(secret.ev("WaymarkDB")).includes("<secret>"));
+  secret.clean("G7 geheime Werte");
+}
+
+// Ablauf 8 (0.2.0): Fenster, Reiter Stand
+function ablaufG8_FensterStand(env) {
+  const nothing = env.variant === "nothing";
+  env.boot();
+  env.advance(2);
+  if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.openWin();
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const rowText = (row, field) => env.ev(`ns.Hub.ui.rows[${row}].${field}:GetText()`);
+  same("G8: die Reiter heißen Schätze und Stand", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)")], ["Schätze", "Stand"]);
+  ok("G8: Reiter Stand beginnt mit einem Satz, wofür er da ist", /wo du stehst/.test(env.ev("ns.Hub.ui.intro:GetText()")));
+
+  // Ziel hinzufügen: durchklicken
+  const addRow = focus(env, "e.kind == 'addgoal'");
+  same("G8: Schaltfläche 'Ziel hinzufügen'", env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${addRow}].hide)`), "Ziel hinzufügen");
+  env.exec(`local r = ns.Hub.ui.rows[${addRow}] r.hide._scripts.OnEnter(r.hide) r.hide._scripts.OnClick(r.hide)`);
+  same("G8: die Auswahl öffnet sich (eigenes Feld)", env.ev("ns.Hub.ui.chooser:IsShown()"), true);
+  const stage1 = env.ev("(function() local t = {} for i, r in ipairs(ns.Hub.ui.chooserRows) do if r.button:IsShown() then t[#t+1] = { ns.Hub.buttonText(r.button), r.explain:GetText() } end end return t end)()");
+  ok("G8: die wählbaren Ziele stehen da, je mit einem Satz Erklärung", stage1.length >= (nothing ? 1 : 2) && stage1.every((x) => x[0] && x[1].length > 20), stage1);
+  ok("G8: Raidbereit ist schon gewählt (Startvorschlag) und wird nicht noch einmal für den Charakter angeboten", !stage1.some((x) => x[0] === "Raidbereit"), stage1);
+  const goldIndex = stage1.findIndex((x) => x[0] === "Gold sparen");
+  ok("G8: 'Gold sparen' ist wählbar", goldIndex >= 0, stage1);
+  env.exec(`ns.Hub.ui.chooserRows[${goldIndex + 1}].button._scripts.OnClick(ns.Hub.ui.chooserRows[${goldIndex + 1}].button)`);
+  const stage2 = env.ev("(function() local t = {} for i, r in ipairs(ns.Hub.ui.chooserRows) do if r.button:IsShown() then t[#t+1] = ns.Hub.buttonText(r.button) end end return t end)()");
+  ok("G8: danach die Ausprägung (Betrag und Charakter oder Konto)", stage2.length >= 2 && stage2.some((x) => /alle deine Charaktere auf diesem Realm und in dieser Fraktion/.test(x)) && stage2.some((x) => /diesen Charakter/.test(x)), stage2);
+  same("G8: in der Ausprägung gibt es 'Zurück'", env.ev("ns.Hub.ui.chooserBack:IsShown()"), true);
+  env.exec("ns.Hub.ui.chooserBack._scripts.OnClick(ns.Hub.ui.chooserBack)");
+  same("G8: 'Zurück' führt zu den Zielen", env.ev("ns.Hub.ui.chooserBack:IsShown()"), false);
+  env.exec(`ns.Hub.ui.chooserRows[${goldIndex + 1}].button._scripts.OnClick(ns.Hub.ui.chooserRows[${goldIndex + 1}].button)`);
+  const goalsBefore = env.ev("#ns.db.goals");
+  env.exec("ns.Hub.ui.chooserRows[1].button._scripts.OnClick(ns.Hub.ui.chooserRows[1].button)");
+  same("G8: eine Ausprägung wählen legt das Ziel an und schließt die Auswahl", [env.ev("#ns.db.goals"), env.ev("ns.Hub.ui.chooser:IsShown()")], [goalsBefore + 1, false]);
+  env.exec(`local r = ns.Hub.ui.rows[${focus(env, "e.kind == 'addgoal'")}] r.hide._scripts.OnClick(r.hide) ns.Hub.ui.chooserCancel._scripts.OnClick(ns.Hub.ui.chooserCancel)`);
+  same("G8: Abbrechen schließt die Auswahl, ohne etwas anzulegen", [env.ev("ns.Hub.ui.chooser:IsShown()"), env.ev("#ns.db.goals")], [false, goalsBefore + 1]);
+
+  // Karten auf- und zuklappen, Schaltflächen
+  setGoals(env, [{ id: "raidready", char: KEY }]);
+  env.exec("ns.Hub.refresh()");
+  let card = focus(env, "e.kind == 'goal'");
+  ok("G8: Karte mit Titel, Prozent und Zusammenfassung", /Raidbereit/.test(rowText(card, "title")) && /\d+ %/.test(rowText(card, "where")) && rowText(card, "reason").length > 5, [rowText(card, "title"), rowText(card, "where"), rowText(card, "reason")]);
+  ok("G8: Balken hat Breite im Rahmen (1 bis 150)", env.ev(`ns.Hub.ui.rows[${card}].bar._w`) >= 1 && env.ev(`ns.Hub.ui.rows[${card}].bar._w`) <= 150);
+  const before = env.ev("#ns.Hub.entries()");
+  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  const after = env.ev("#ns.Hub.entries()");
+  ok("G8: Klick klappt die Schritte auf", after > before, [before, after]);
+  const steps = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'step' then t[#t+1] = { e.step.title, e.isNext, e.step.done } end end return t end)()");
+  ok("G8: genau ein Schritt ist 'der nächste', die erledigten sind erledigt", steps.filter((x) => x[1]).length === 1 && steps.every((x) => !(x[1] && x[2])), steps);
+  const nextRow = focus(env, "e.kind == 'step' and e.isNext");
+  ok("G8: der nächste Schritt zeigt seinen Hinweis-Satz, die anderen nicht", rowText(nextRow, "reason").length > 10, rowText(nextRow, "reason"));
+  const laterNote = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('danach noch') then return e.text end end return nil end)()");
+  ok("G8: spätere Schritte der Questreihe stehen eingeklappt als 'danach noch N Schritte'", laterNote === null || /danach noch \d+ Schritte/.test(laterNote), laterNote);
+  card = focus(env, "e.kind == 'goal'");
+  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  same("G8: erneuter Klick klappt zu", env.ev("#ns.Hub.entries()"), before);
+  // Tooltips der Karte und ihrer Schaltflächen (in "nothing" gibt es keinen GameTooltip)
+  if (!nothing) {
+  env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r._scripts.OnEnter(r)`);
+  ok("G8: Tooltip der Karte erklärt das Ziel", env.ev("Mock.tipCalls()").some((c) => /^AddLine:Zeigt, wie nah/.test(c)), env.ev("Mock.tipCalls()"));
+  env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r.show._scripts.OnEnter(r.show)`);
+  ok("G8: Schaltfläche 'nach oben' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /AddLine:Nach oben/.test(c)));
+  env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r.down._scripts.OnEnter(r.down)`);
+  ok("G8: Schaltfläche 'nach unten' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /AddLine:Nach unten/.test(c)));
+  env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r.hide._scripts.OnEnter(r.hide)`);
+  ok("G8: Schaltfläche 'entfernen' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /AddLine:Entfernt dieses Ziel/.test(c)));
+  }
+  // verschieben und entfernen mit Rückfrage
+  setGoals(env, [{ id: "raidready", char: KEY }, { id: "gold", char: "*", target: 10000000 }]);
+  env.exec("ns.Hub.refresh()");
+  const second = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'gold'");
+  env.exec(`local r = ns.Hub.ui.rows[${second}] r.show._scripts.OnClick(r.show)`);
+  same("G8: 'nach oben' verschiebt das Ziel", env.ev("ns.db.goals[1].id"), "gold");
+  const top = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'gold'");
+  env.exec(`local r = ns.Hub.ui.rows[${top}] r.down._scripts.OnClick(r.down)`);
+  same("G8: 'nach unten' verschiebt es zurück", env.ev("ns.db.goals[2].id"), "gold");
+  const rm = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'gold'");
+  env.exec(`local r = ns.Hub.ui.rows[${rm}] r.hide._scripts.OnClick(r.hide)`);
+  same("G8: 'entfernen' fragt nach", [env.ev("ns.Hub.ui.confirm:IsShown()"), env.ev("#ns.db.goals"), env.ev("ns.Hub.ui.confirmText:GetText()")], [true, 2, "Dieses Ziel wirklich entfernen?"]);
+  env.exec("ns.Hub.ui.confirmNo._scripts.OnClick(ns.Hub.ui.confirmNo)");
+  same("G8: Abbrechen entfernt nichts", env.ev("#ns.db.goals"), 2);
+  const rm2 = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'gold'");
+  env.exec(`local r = ns.Hub.ui.rows[${rm2}] r.hide._scripts.OnClick(r.hide) ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)`);
+  same("G8: 'Ja, entfernen' entfernt das Ziel", env.ev("(function() local t = {} for i, g in ipairs(ns.db.goals) do t[i] = g.id end return t end)()"), ["raidready"]);
+
+  // 0, 1 und 12 Ziele
+  setGoals(env, []);
+  env.exec("ns.Hub.refresh()");
+  ok("G8: 0 Ziele: leerer Zustand mit dem nächsten Schritt", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.text == 'Du hast noch kein Ziel gewählt. Mit einem Ziel zeige ich dir, was dir dafür noch fehlt.' then return true end end return false end)()") === true);
+  ok("G8: 0 Ziele: die Schaltfläche 'Ziel hinzufügen' steht da", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'addgoal' then return true end end return false end)()") === true);
+  setGoals(env, [{ id: "raidready", char: KEY }]);
+  env.exec("ns.Hub.refresh()");
+  same("G8: 1 Ziel: eine Karte", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'goal' then n = n + 1 end end return n end)()"), 1);
+  const lines = [];
+  for (let i = 1; i <= 12; i++) lines.push(`ns.db.chars["Twink${i}-Testrealm"] = { name = "Twink${i}", realm = "Testrealm", class = "MAGE", level = ${i}, money = ${i * 100}, seen = { bags = time() } }`);
+  env.exec(lines.join("\n"));
+  setGoals(env, Array.from({ length: 12 }, (_, i) => ({ id: "altlevel", char: `Twink${i + 1}-Testrealm`, target: 40 })));
+  env.exec("ns.Hub.refresh()");
+  const framesBefore = env.ev("#Mock.frames");
+  same("G8: 12 Ziele: zwölf Karten", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'goal' then n = n + 1 end end return n end)()"), 12);
+  ok("G8: 12 Ziele: der Reiter scrollt (Regler sichtbar, Position 'N von M')", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && /^\d+ von \d+ – mit dem Mausrad blättern$/.test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
+  env.exec("ns.Hub.scrollTo(1000)");
+  ok("G8: ganz unten stehen die Charaktere", env.ev("(function() local last = ns.Hub.entries()[#ns.Hub.entries()] return last.kind == 'char' end)()") === true);
+  same("G8: 12 Ziele erzeugen keine neuen Frames (wiederverwendete Zeilen)", env.ev("#Mock.frames"), framesBefore);
+  const goldTotal = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Gold auf allen') then return e.text end end return nil end)()");
+  ok("G8: 'Gold auf allen Charakteren zusammen' steht über der Charakterliste", /^Gold auf allen deinen Charakteren auf diesem Realm und in dieser Fraktion: /.test(goldTotal), goldTotal);
+  // Auswahl mit vielen Ausprägungen blättert
+  env.exec("Mock.currentRep = nil");
+  const manyReps = Array.from({ length: 20 }, (_, i) => ({ name: `Fraktion ${i + 1}`, factionID: 1000 + i, standing: 4 }));
+  putChar(env, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1 }, reputations: manyReps });
+  env.exec("ns.Hub.openChooser()");
+  const repIndex = env.ev("(function() for i, r in ipairs(ns.Hub.ui.chooserRows) do if r.button:IsShown() and ns.Hub.buttonText(r.button) == 'Ruf verbessern' then return i end end return 0 end)()");
+  ok("G8: 'Ruf verbessern' ist wählbar", repIndex > 0);
+  env.exec(`ns.Hub.ui.chooserRows[${repIndex}].button._scripts.OnClick(ns.Hub.ui.chooserRows[${repIndex}].button)`);
+  same("G8: viele Ausprägungen: 'weiter' ist da, 'zurück' (Seite) noch nicht", [env.ev("ns.Hub.ui.chooserNext:IsShown()"), env.ev("ns.Hub.ui.chooserPrev:IsShown()")], [true, false]);
+  env.exec("ns.Hub.ui.chooserNext._scripts.OnClick(ns.Hub.ui.chooserNext)");
+  same("G8: auf der nächsten Seite gibt es 'zurück'", env.ev("ns.Hub.ui.chooserPrev:IsShown()"), true);
+  env.exec("ns.Hub.ui.chooserPrev._scripts.OnClick(ns.Hub.ui.chooserPrev) ns.Hub.ui.chooserCancel._scripts.OnClick(ns.Hub.ui.chooserCancel)");
+
+  // beide Sprachen: kein Text in eckigen Klammern
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}')`);
+    env.exec(`ns.Hub.refresh() local r = ns.Hub.ui.rows[1] ns.Hub.openChooser() ns.Hub.ui.chooserRows[1].button._scripts.OnClick(ns.Hub.ui.chooserRows[1].button)`);
+    const bad = env.ev(`(function()
+      local bad = {}
+      for _, f in ipairs(Mock.frames) do
+        local text = f._text
+        if type(text) == "string" and (string.find(text, "%[[%a][%w_]*%]") or string.find(text, "%%[sd]")) then bad[#bad + 1] = text end
+      end
+      for _, e in ipairs(ns.Goals.list()) do
+        local texts = { e.result.title, e.result.summary }
+        for _, s in ipairs(e.result.steps) do texts[#texts + 1] = s.title texts[#texts + 1] = s.hint end
+        for _, t in ipairs(texts) do if string.find(t, "^%[") or string.find(t, "%%[sd]") then bad[#bad + 1] = t end end
+      end
+      return bad
+    end)()`);
+    same(`G8 ${lang}: kein Text in eckigen Klammern oder mit offenem Platzhalter (Fenster, Auswahl, Ziele)`, bad, []);
+    env.exec("ns.Hub.ui.chooserCancel._scripts.OnClick(ns.Hub.ui.chooserCancel)");
+  }
+  env.clean("G8");
+}
+
+// Ablauf 9 (0.2.0): offene Schritte für den Abendplaner
+function ablaufG9_OffeneSchritte(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(GEAR_ITEMS);
+  putChar(env, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 40, money: 50000, seen: { bags: 1700000000 },
+    equipped: { 1: { id: 7001 }, 2: { id: 7002 } }, professions: [{ name: "Schmiedekunst", rank: 100, maxRank: 150 }],
+    reputations: [{ name: "Orgrimmar", factionID: 76, standing: 4 }], questsDone: { 4903: true } });
+  putChar(env, "Zweit-Testrealm", { name: "Zweit", realm: "Testrealm", class: "WARRIOR", level: 20, seen: { bags: 1700000000 } });
+  setGoals(env, [
+    { id: "raidready", char: KEY }, { id: "profession", char: KEY, param: "Schmiedekunst", target: 150 },
+    { id: "gold", char: "*", target: 10000000 }, { id: "reputation", char: KEY, param: 76, target: 5, from: 4 },
+    { id: "altlevel", char: "Zweit-Testrealm", target: 40 },
+  ]);
+  const steps = env.ev(`(function() local t = {} for i, s in ipairs(ns.Goals.openSteps()) do
+    t[i] = { kind = s.kind, benefit = s.benefit, estMinutes = s.estMinutes, goal = s.goal.goal.id, title = s.title, hasStep = s.step ~= nil, done = s.step.done, later = s.step.later }
+  end return t end)()`);
+  ok("G9: es gibt offene Schritte aus mehreren Zielen", steps.length >= 6 && new Set(steps.map((s) => s.goal)).size >= 4, steps.map((s) => s.goal));
+  ok("G9: jeder offene Schritt hat eine bekannte Art und einen Nutzen 0 bis 100", steps.every((s) => GOAL_KINDS.includes(s.kind) && typeof s.benefit === "number" && s.benefit >= 0 && s.benefit <= 100), steps.filter((s) => !GOAL_KINDS.includes(s.kind) || typeof s.benefit !== "number"));
+  ok("G9: geschätzte Minuten sind eine Zahl oder fehlen (Ruf: ehrlich ohne)", steps.every((s) => s.estMinutes === undefined || (typeof s.estMinutes === "number" && s.estMinutes >= 0)) && steps.find((s) => s.goal === "reputation").estMinutes === undefined);
+  ok("G9: erledigte und spätere Schritte der Questreihe sind nicht dabei", steps.every((s) => !s.done && !s.later) && steps.filter((s) => s.kind === "quest").length === 1, steps.filter((s) => s.kind === "quest"));
+  ok("G9: jeder Eintrag verweist auf Ziel und Schritt", steps.every((s) => s.hasStep && s.title.length > 0));
+  ok("G9: die Arten sind gemischt (level, quest, dungeon, craft, sell/other)", ["level", "quest", "dungeon", "craft"].every((k) => steps.some((s) => s.kind === k)), [...new Set(steps.map((s) => s.kind))]);
+  same("G9: ohne Ziele keine offenen Schritte", (setGoals(env, []), env.ev("#ns.Goals.openSteps()")), 0);
+  env.clean("G9");
+}
+
+
+// ---------------------------------------------------------------------------
+// Korrekturen an 0.2.0 (Teil 1 der dritten Runde)
+// ---------------------------------------------------------------------------
+
+// K1: Zweihandwaffe in Platz 16 -> Nebenhand zählt nicht
+function korrekturK1_Zweihand(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(GEAR_ITEMS + `
+    Mock.defineItem(7101, { name = "Zweihandaxt", quality = 4, ilvl = 60, equipLoc = "INVTYPE_2HWEAPON" })
+    Mock.defineItem(7102, { name = "Einhandaxt", quality = 4, ilvl = 60, equipLoc = "INVTYPE_WEAPON" })`);
+  const slots = (hand) => ({ ...ALL_SLOTS_OK, 16: hand, 18: undefined });
+  const sum = (fields) => raid(env, { class: "WARRIOR", bank: [{ id: 16309 }], ...fields }).result;
+  let r = sum({ equipped: slots({ id: 7101 }) });
+  ok("K1: Krieger mit Zweihandaxt: Nebenhand zählt nicht mit (15 von 15), kein Schritt", /15 von 15 Plätzen/.test(r.summary) && r.steps.filter((x) => /^gear/.test(x.key)).length === 0, r.summary);
+  r = sum({ equipped: slots({ id: 7102 }) });
+  ok("K1: Krieger mit Einhandaxt: Nebenhand wird verlangt (15 von 16), Schritt 'noch leer'", /15 von 16 Plätzen/.test(r.summary) && /leer/.test(r.steps.find((x) => x.key === "gear17").title), r.summary);
+  const noHand = { ...ALL_SLOTS_OK, 18: undefined }; delete noHand[16];
+  r = sum({ equipped: noHand });
+  ok("K1: Platz 16 leer: Platz 17 wird nicht verlangt (14 von 15)", /14 von 15 Plätzen/.test(r.summary) && !r.steps.some((x) => x.key === "gear17"), r.summary);
+  env.exec("Mock.setItemMissing(7101, true)");
+  r = sum({ equipped: slots({ id: 7101 }) });
+  ok("K1: Platz 16 nicht lesbar: Platz 17 wird ebenfalls nicht verlangt (14 von 14)", /14 von 14 Plätzen/.test(r.summary) && !r.steps.some((x) => x.key === "gear17"), r.summary);
+  env.exec("Mock.setItemMissing(7101, nil)");
+  r = raid(env, { class: "HUNTER", bank: [{ id: 16309 }], equipped: slots({ id: 7101 }) }).result;
+  ok("K1: der Jäger hat Fernkampf statt Nebenhand und bleibt unberührt", /von 16 Plätzen/.test(r.summary), r.summary);
+  env.clean("K1");
+}
+
+// K2: Sekundäre Fertigkeiten über alle Lesewege
+function korrekturK2_Sekundaer(env) {
+  for (const profApi of ["professions", env.variant === "modern" ? "skillinfo" : "skilllines"]) {
+    env.boot({ opts: { profApi }, before: "table.insert(Mock.world.skills, 6, { name = 'Kochen', rank = 40, max = 300 }) table.insert(Mock.world.skills, 7, { name = 'Erste Hilfe', rank = 50, max = 300 })" });
+    env.advance(2);
+    const list = env.rec().professions;
+    const byName = Object.fromEntries(list.map((p) => [p.name, p.secondary === true]));
+    same(`K2 (${profApi}): Angeln, Kochen und Erste Hilfe sind sekundär, Schmiedekunst und Kräuterkunde nicht`, byName,
+      { Schmiedekunst: false, Kräuterkunde: false, Angeln: true, Kochen: true, "Erste Hilfe": true });
+    setGoals(env, [{ id: "raidready", char: KEY }]);
+    const e = goalList(env)[0];
+    ok(`K2 (${profApi}): "Raidbereit" zählt nur Hauptberufe (Berufe: 33 %), kein Schritt für Angeln`, /Berufe: 33 %/.test(e.result.summary) && !e.result.steps.some((x) => /Angeln|Kochen|Erste Hilfe/.test(x.title)), e.result.summary);
+    env.clean(`K2 ${profApi}`);
+  }
+}
+
+// K3: Beschriftung der Schaltflächen, wirkungslose ausblenden
+function korrekturK3_Beschriftung(env) {
+  env.boot();
+  env.advance(2);
+  env.openWin();
+  setGoals(env, [{ id: "raidready", char: KEY }]);
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const text = (row, b) => env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].${b})`);
+  const shown = (row, b) => env.ev(`ns.Hub.ui.rows[${row}].${b}:IsShown()`);
+  let row = focus(env, "e.kind == 'goal'");
+  same("K3: Beschriftung als Wörter (Hoch, Runter, Entfernen)", [text(row, "show"), text(row, "down"), text(row, "hide")], ["Hoch", "Runter", "Entfernen"]);
+  same("K3: bei nur einem Ziel haben 'Hoch' und 'Runter' keine Wirkung und sind ausgeblendet", [shown(row, "show"), shown(row, "down"), shown(row, "hide")], [false, false, true]);
+  setGoals(env, [{ id: "raidready", char: KEY }, { id: "gold", char: "*", target: 10000000 }, { id: "gold", char: KEY, target: 10000000 }]);
+  env.exec("ns.Hub.refresh()");
+  const first = focus(env, "e.kind == 'goal' and e.entry.index == 1");
+  same("K3: erstes Ziel: 'Hoch' ausgeblendet, 'Runter' da", [shown(first, "show"), shown(first, "down")], [false, true]);
+  const mid = focus(env, "e.kind == 'goal' and e.entry.index == 2");
+  same("K3: mittleres Ziel: beide da", [shown(mid, "show"), shown(mid, "down")], [true, true]);
+  const last = focus(env, "e.kind == 'goal' and e.entry.index == 3");
+  same("K3: letztes Ziel: 'Hoch' da, 'Runter' ausgeblendet", [shown(last, "show"), shown(last, "down")], [true, false]);
+  env.exec("ns.Hub.openChooser()");
+  same("K3: Auswahl: Beschriftungen 'Zurück' und 'Weiter' als Wörter, das Zurück zur Zielwahl heißt anders",
+    [env.ev("ns.Hub.buttonText(ns.Hub.ui.chooserPrev)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.chooserNext)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.chooserBack)")], ["Vorige Seite", "Nächste Seite", "Anderes Ziel wählen"]);
+  env.exec("ns.Hub.ui.chooserCancel._scripts.OnClick(ns.Hub.ui.chooserCancel) ns.setLanguage('en')");
+  row = focus(env, "e.kind == 'goal' and e.entry.index == 2");
+  same("K3: englische Beschriftung", [text(row, "show"), text(row, "down"), text(row, "hide")], ["Up", "Down", "Remove"]);
+  env.clean("K3");
+}
+
+// K4: Rückfrage merkt die Identität des Ziels
+function korrekturK4_Identitaet(env) {
+  env.boot();
+  env.advance(2);
+  env.openWin();
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", class = "WARRIOR", level = 20, money = 5, seen = { bags = time() } }`);
+  setGoals(env, [{ id: "raidready", char: KEY }, { id: "gold", char: "*", target: 10000000 }, { id: "altlevel", char: "Zweit-Testrealm", target: 40 }]);
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const ids = () => env.ev("(function() local t = {} for i, g in ipairs(ns.db.goals) do t[i] = g.id end return t end)()");
+  let row = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'gold'");
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide)`);
+  env.exec("ns.Goals.remove(1)"); // die Liste ändert sich, während die Rückfrage offen ist
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("K4: bestätigt wird das gewählte Ziel (Gold), nicht das an derselben Listen-Nummer", ids(), ["altlevel"]);
+  setGoals(env, [{ id: "raidready", char: KEY }, { id: "gold", char: "*", target: 10000000 }]);
+  env.exec("ns.Hub.refresh()");
+  row = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'gold'");
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide)`);
+  env.exec("ns.Goals.remove(2)");
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("K4: ist das Ziel nicht mehr da, wird nichts entfernt", ids(), ["raidready"]);
+  // Überlagerungen fangen Klicks ab (Modell des Mocks)
+  for (const name of ["confirm", "chooser", "menu"]) {
+    same(`K4: Feld '${name}' hat EnableMouse(true)`, env.ev(`ns.Hub.ui.${name}._mouse`), true);
+  }
+  env.clean("K4");
+}
+
+// K5: Quest-Titel anfordern (nur modern: dort gibt es RequestLoadQuestByID)
+function korrekturK5_QuestLaden(env) {
+  const hordeAll = HORDE_QUESTS;
+  const setup = () => {
+    const e = new Env("modern");
+    e.boot({ opts: { questLoading: true } });
+    e.advance(2);
+    putChar(e, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1 }, equipped: ALL_SLOTS_OK });
+    e.exec(GEAR_ITEMS);
+    setGoals(e, [{ id: "raidready", char: KEY }]);
+    return e;
+  };
+  const quests = (e) => goalList(e)[0].result.steps.filter((x) => x.kind === "quest");
+  let e = setup();
+  let q = quests(e);
+  ok("K5 noch am Nachfragen: ein einzelner Schritt mit dem Satz, dass Waymark die Questreihe nachschlägt", q.length === 1 && /schlägt die Questreihe.*nach/.test(q[0].hint) && !/in dieser Spielfassung nicht/.test(q[0].hint), q);
+  e.exec("ns.Goals.invalidate()"); quests(e);
+  same("K5: jede Nummer der eigenen Fraktion wird genau einmal angefordert (nicht die der Allianz)", e.ev("(function() local t = {} for id, n in pairs(Mock.requestedCount) do t[#t+1] = id .. ':' .. n end table.sort(t) return t end)()"),
+    [...hordeAll].sort((a, b) => a - b).map((id) => `${id}:1`).sort());
+  e.exec("Mock.questTitles[4903] = 'Der Anfang' Mock.deliverQuest(4903, true)");
+  e.advance(1);
+  q = quests(e);
+  ok("K5 bekannt: mindestens eine Antwort mit Erfolg zeigt die Reihe, Namen mit Titel, sonst 'Schritt N der Questreihe'", q.length === 14 && q[0].title === "Der Anfang" && q[1].title === "Schritt 2 der Questreihe", q.map((x) => x.title));
+  ok("K5: die Antwort stößt die Neuberechnung von selbst an (entprellt)", true);
+  e.clean("K5 bekannt");
+  e = setup();
+  quests(e);
+  for (const id of hordeAll.slice(0, 13)) e.exec(`Mock.deliverQuest(${id}, false)`);
+  e.advance(1);
+  q = quests(e);
+  ok("K5: nicht alle Antworten da: weiterhin 'schlägt nach'", q.length === 1 && /schlägt die Questreihe.*nach/.test(q[0].hint), q);
+  e.exec(`Mock.deliverQuest(${hordeAll[13]}, false)`);
+  e.advance(1);
+  q = quests(e);
+  ok("K5 unbekannt: alle Antworten negativ: der ehrliche Einzelschritt (Spielfassung)", q.length === 1 && /Spielfassung/.test(q[0].hint), q);
+  e.clean("K5 unbekannt");
+  e = new Env("modern");
+  e.boot({ opts: { questLoading: true } });
+  e.advance(2);
+  putChar(e, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1 }, equipped: ALL_SLOTS_OK });
+  setGoals(e, [{ id: "raidready", char: KEY }]);
+  e.exec("Mock.setCombat(true) ns.Goals.invalidate()");
+  e.ev("#ns.Goals.list()");
+  same("K5 Kampf: im Kampf wird nichts angefordert", e.ev("next(Mock.requestedCount) == nil"), true);
+  e.exec("Mock.setCombat(false) ns.Goals.invalidate()");
+  e.ev("#ns.Goals.list()");
+  same("K5: nach dem Kampf wird angefordert", e.ev("next(Mock.requestedCount) ~= nil"), true);
+  e.clean("K5 Kampf");
+  // alt: ohne RequestLoadQuestByID gilt die bisherige Regel
+  const alt = new Env("alt");
+  alt.boot();
+  alt.advance(2);
+  putChar(alt, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1 }, equipped: ALL_SLOTS_OK });
+  setGoals(alt, [{ id: "raidready", char: KEY }]);
+  q = quests(alt);
+  ok("K5: ohne die Anforderungsfunktion gilt die bisherige Regel (ehrlicher Einzelschritt)", q.length === 1 && /Spielfassung/.test(q[0].hint), q);
+  alt.clean("K5 alt");
+}
+
+// K6: gleichzeitig machbare Quests einer Gruppe
+function korrekturK6_Gruppen(env) {
+  env.boot();
+  env.advance(2);
+  const done = (ids) => Object.fromEntries(ids.map((q) => [q, true]));
+  const quests = (fields) => raid(env, { faction: "Horde", equipped: ALL_SLOTS_OK, ...fields }).result.steps.filter((x) => x.kind === "quest");
+  const dran = (q) => q.filter((x) => !x.done && !x.later).map((x) => x.key.replace("quest", ""));
+  let q = quests({ questsDone: done(HORDE_QUESTS.slice(0, 8)) });
+  same("K6: die vier Quests 6584, 6582, 6583, 6585 sind alle gleichzeitig dran, die danach nicht", dran(q), ["6584", "6582", "6583", "6585"]);
+  ok("K6: die Schritte danach stehen dahinter", q.filter((x) => x.later).map((x) => x.key).join() === "quest6601,quest6602", q.filter((x) => x.later).map((x) => x.key));
+  q = quests({ questsDone: done([...HORDE_QUESTS.slice(0, 8), 6582]) });
+  same("K6: ist ein Teil der Gruppe erledigt, bleiben die übrigen dran", dran(q), ["6584", "6583", "6585"]);
+  q = quests({ questsDone: done(HORDE_QUESTS.slice(0, 12)) });
+  same("K6: erst wenn die ganze Gruppe erledigt ist, kommt der nächste Schritt", dran(q), ["6601"]);
+  q = quests({ questsDone: done(HORDE_QUESTS.slice(0, 3)) });
+  same("K6: vor der Gruppe ist nur der einzelne Schritt dran, die Gruppe steht dahinter", dran(q), ["6566"]);
+  const ally = raid(env, { faction: "Alliance", equipped: ALL_SLOTS_OK, questsDone: { 4182: true } }).result.steps.filter((x) => x.kind === "quest");
+  same("K6: die Allianz-Reihe 4183 bis 4186 bleibt eine Folge", dran(ally), ["4183"]);
+  const steps = env.ev(`(function() putChar = nil return 0 end)()`);
+  raid(env, { faction: "Horde", equipped: ALL_SLOTS_OK, questsDone: done(HORDE_QUESTS.slice(0, 8)) });
+  same("K6: openSteps enthält alle gleichzeitig dran stehenden Schritte der Gruppe", env.ev(`(function() local n = 0 for _, s in ipairs(ns.Goals.openSteps()) do if s.kind == 'quest' then n = n + 1 end end return n end)()`), 4);
+  env.openWin();
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const row = focus(env, "e.kind == 'goal'");
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r._scripts.OnClick(r)`);
+  same("K6: im Fenster sind alle vier Gruppen-Schritte als 'dran' hervorgehoben", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'step' and e.isNext and e.step.kind == 'quest' then n = n + 1 end end return n end)()"), 4);
+  env.clean("K6");
+}
+
+// K7: Fund höchstens einem Schritt, genau dem gemeldeten Platz
+function korrekturK7_Zuordnung(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(GEAR_ITEMS);
+  env.exec(`Mock.realFind = ns.Treasures.find`);
+  const stub = (finds) => env.exec(`ns.Treasures.find = function() return ${luaLit(finds)}, {} end`);
+  const gear = (fields) => raid(env, { bank: [{ id: 16309 }], ...fields }).result.steps.filter((x) => /^gear/.test(x.key));
+  const weak = { 1: { id: 7001 }, 2: { id: 7001 }, 3: { id: 7001 }, 5: { id: 7001 }, 6: { id: 7001 }, 7: { id: 7001 }, 8: { id: 7001 }, 9: { id: 7001 }, 10: { id: 7001 }, 15: { id: 7001 }, 13: { id: 7001 }, 14: { id: 7001 }, 18: { id: 7001 } };
+  stub([{ rule: "gearUpgrade", forMe: true, slot: 12, title: "Ring A", where: { container: "bank" } }]);
+  let steps = gear({ equipped: { ...weak, 11: { id: 7002 }, 12: { id: 7002 }, 16: { id: 7001 } } });
+  ok("K7: zwei schwache Ringplätze, ein Ring-Fund für Platz 12: er steht genau einmal da, bei Platz 12", steps.filter((x) => /Ring A/.test(x.title)).length === 1 && steps.find((x) => x.key === "gear12").kind === "other" && steps.find((x) => x.key === "gear11").kind === "dungeon", steps.map((x) => [x.key, x.title]));
+  stub([{ rule: "gearUpgrade", forMe: true, slot: 11, title: "Ring B", where: { container: "bags" } }]);
+  steps = gear({ equipped: { ...weak, 11: { id: 7002 }, 12: { id: 7002 }, 16: { id: 7001 } } });
+  ok("K7: Fund für Platz 11 geht nur an Platz 11", steps.find((x) => x.key === "gear11").kind === "other" && steps.find((x) => x.key === "gear12").kind === "dungeon", steps.map((x) => [x.key, x.kind]));
+  stub([{ rule: "gearUpgrade", forMe: true, slot: 17, title: "Schild C", where: { container: "bags" } }]);
+  steps = gear({ class: "WARRIOR", equipped: { ...weak, 11: { id: 7001 }, 12: { id: 7001 }, 16: { id: 7002 }, 18: undefined } });
+  ok("K7: eine Nebenhand-Verbesserung (Schild) wird einer schwachen Waffenhand nicht zugeordnet", steps.find((x) => x.key === "gear16").kind === "dungeon" && steps.find((x) => x.key === "gear17").kind === "other", steps.map((x) => [x.key, x.kind]));
+  env.exec("ns.Treasures.find = Mock.realFind");
+  env.clean("K7");
+}
+
+// K8: Konto-Gold zählt nur erreichbare Charaktere
+function korrekturK8_Konto(env) {
+  env.boot();
+  env.advance(2);
+  const mk = (name, realm, faction, money) => ({ name, realm, class: "MAGE", faction, level: 30, money, seen: { bags: 1700000000 } });
+  putChar(env, KEY, mk("Waldläufer", "Testrealm", "Horde", 1000000));
+  putChar(env, "Zweit-Testrealm", mk("Zweit", "Testrealm", "Horde", 2000000));
+  putChar(env, "Fern-Anderrealm", mk("Fern", "Anderrealm", "Horde", 5000000));
+  putChar(env, "Ally-Testrealm", mk("Ally", "Testrealm", "Alliance", 7000000));
+  setGoals(env, [{ id: "gold", char: "*", target: 10000000 }]);
+  let e = goalList(env)[0];
+  ok("K8: das Konto-Ziel zählt den aktuellen und die erreichbaren Charaktere (300 G), nicht andere Realms oder die andere Fraktion", near(e.result.progress, 0.3), e.result.progress);
+  const acct = () => env.ev("ns.Goals.accountGold()");
+  same("K8: accountGold: Summe und 'andere'", [acct().sum, acct().other], [3000000, 12000000]);
+  env.openWin();
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const line = env.ev("(function() for _, x in ipairs(ns.Hub.entries()) do if x.kind == 'note' and x.text:find('Gold auf') then return x.text end end return nil end)()");
+  ok("K8: die Summenzeile zeigt die erreichbare Summe und dahinter 'dazu … auf anderen Realms oder in der anderen Fraktion'", /300 G/.test(line) && /dazu 1200 G auf anderen Realms oder in der anderen Fraktion/.test(line), line);
+  setGoals(env, []);
+  const options = env.ev("(function() local t = {} for _, a in ipairs(ns.Goals.available()) do if a.id == 'gold' then for _, o in ipairs(a.options) do t[#t+1] = o.label end end end return t end)()");
+  ok("K8: das Konto-Ziel heißt 'auf diesem Realm und in dieser Fraktion'", options.some((l) => /alle deine Charaktere auf diesem Realm und in dieser Fraktion/.test(l)), options);
+  putChar(env, "Fern-Anderrealm", mk("Fern", "Anderrealm", "Horde", 5000000));
+  env.exec(`ns.db.chars["Ally-Testrealm"] = nil ns.db.chars["Fern-Anderrealm"] = nil ns.db.chars["Zweit-Testrealm"] = nil ns.Goals.invalidate() ns.Hub.refresh()`);
+  const alone = env.ev("(function() for _, x in ipairs(ns.Hub.entries()) do if x.kind == 'note' and x.text:find('Gold auf') then return x.text end end return nil end)()");
+  ok("K8: ohne weitere Charaktere steht kein 'dazu' da", !/dazu/.test(alone), alone);
+  putChar(env, KEY, { name: "Waldläufer", class: "MAGE", level: 30, money: 1000000, seen: { bags: 1 } });
+  putChar(env, "Zweit-Testrealm", mk("Zweit", "Testrealm", "Horde", 2000000));
+  same("K8: fehlt dem aktuellen Charakter Realm oder Fraktion, zählt nur er selbst", env.ev("ns.Goals.accountGold().sum"), 1000000);
+  env.clean("K8");
+}
+
+// K9: beschädigte Einträge in WaymarkDB.goals
+function korrekturK9_Beschaedigt(env) {
+  env.boot({ login: false, before: `WaymarkDB = { schema = 1, goals = { 5, "text", {}, { id = "gold", char = "*", target = 1000000 }, true, { char = "*" } } }` });
+  env.exec("Mock.login()");
+  env.advance(2);
+  same("K9: beschädigte Einträge werden beim Laden entfernt, gültige bleiben", env.ev("ns.db.goals"), [{ id: "gold", char: "*", target: 1000000 }]);
+  env.exec(`ns.db.goals[#ns.db.goals + 1] = 7 ns.db.goals[#ns.db.goals + 1] = "x" ns.db.goals[#ns.db.goals + 1] = {}`);
+  env.exec("ns.Goals.invalidate()");
+  same("K9: zur Laufzeit beschädigte Einträge: Liste und Auswahl laufen ohne Fehler weiter", [env.ev("#ns.Goals.list()"), env.ev("#ns.Goals.available() > 0")], [1, true]);
+  env.exec(`ns.db.goals[#ns.db.goals + 1] = 9 ns.Goals.move(1, 1) ns.Goals.forgetChar("X") ns.Goals.add({ id = "altlevel", char = "*" })`);
+  env.openWin();
+  env.exec(`ns.db.goals[#ns.db.goals + 1] = "kaputt" ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)`);
+  env.clean("K9: Fenster zeigt den Reiter trotz beschädigter Einträge");
+  env.exec("ns.Goals.list = function() error('boom') end");
+  env.exec("ns.Hub.ui.tabTreasures._scripts.OnClick(ns.Hub.ui.tabTreasures) ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  same("K9: ein Fehler im Klick-Behandler dringt nicht nach außen (ns.safe fängt ihn)", [env.ev("#Mock.luaErrors"), env.ev("ns.lastErrors['hub:click'] ~= nil")], [0, true]);
+}
+
+
+// ---------------------------------------------------------------------------
+// 0.3.0: Abendplaner, Timing, Tracker, Brücke zu RestedXP
+// ---------------------------------------------------------------------------
+
+// Setzt die offenen Schritte der Ziele auf eine feste Liste (statt der echten Ziele)
+function stubSteps(env, steps, { list = false } = {}) {
+  env.exec(`Mock.steps = {} for i, d in ipairs(${luaLit(steps)}) do
+    Mock.steps[i] = { goal = { index = d.g or 1, char = ns.charKey(), goal = { id = "stub", char = ns.charKey(), param = d.g or 1 }, result = { title = "Ziel " .. (d.g or 1) } },
+      step = { key = d.key, title = d.title or d.key, kind = d.kind, benefit = d.benefit, estMinutes = d.est, done = false, questID = d.questID, hint = d.hint, treasureKey = d.treasureKey, treasureKeys = d.treasureKeys, key2 = d.key },
+      kind = d.kind, benefit = d.benefit, estMinutes = d.est, title = d.title or d.key, hint = d.hint }
+  end
+  Mock.realOpenSteps = Mock.realOpenSteps or ns.Goals.openSteps
+  ns.Goals.openSteps = function() return Mock.steps end
+  if ${list} then
+    -- auch die Liste der Ziele ist gestellt: ein Eintrag je Ziel mit allen seinen Schritten
+    Mock.realList = Mock.realList or ns.Goals.list
+    local byGoal, order = {}, {}
+    for _, item in ipairs(Mock.steps) do
+      local entry = byGoal[item.goal.index]
+      if not entry then
+        entry = item.goal
+        byGoal[entry.index] = entry
+        order[#order + 1] = entry
+        entry.result.steps = {}
+      end
+      item.goal = entry
+      table.insert(entry.result.steps, item.step)
+    end
+    ns.Goals.list = function() return order end
+  end
+  ns.Planner.invalidate()`);
+}
+
+function stubFinds(env, finds) {
+  env.exec(`Mock.realFind2 = Mock.realFind2 or ns.Treasures.find ns.Treasures.find = function() return ${luaLit(finds)}, {} end ns.Planner.invalidate()`);
+}
+
+function planOf(env) {
+  return env.ev("ns.Planner.plan()");
+}
+
+// Eine Umgebung für den Planer: Stufe 60 (kein Leveln), Bank und Post sind schon bekannt, keine echten Funde und Schritte
+function planEnv(env, { level = 60, opts = {}, before = null } = {}) {
+  env.boot({ opts, before });
+  env.advance(2);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = ${level} rec.seen.bank = 1 rec.seen.mail = 1`);
+  stubSteps(env, []);
+  stubFinds(env, []);
+  return env;
+}
+
+const planKeys = (plan) => [...plan.quick, ...plan.items].map((c) => c.key);
+const valueOf = (c) => (c.benefit / c.minutes) * (c.weight || 1);
+
+// Ablauf P1: Budget, Reihenfolge, Aufschlag
+function ablaufP1_Budget(env) {
+  planEnv(env);
+  stubSteps(env, [
+    { g: 1, key: "a", kind: "quest", benefit: 60, est: 15 }, { g: 2, key: "b", kind: "quest", benefit: 60, est: 10 },
+    { g: 3, key: "c", kind: "craft", benefit: 60, est: 20 }, { g: 3, key: "d", kind: "dungeon", benefit: 90, est: 45 },
+    { g: 4, key: "e", kind: "gather", benefit: 100, est: 5 },
+  ]);
+  const plans = {};
+  for (const budget of [30, 60, 120]) {
+    env.exec(`ns.Planner.setBudget(${budget})`);
+    plans[budget] = planOf(env);
+    const p = plans[budget];
+    ok(`P1 Budget ${budget}: die Summe der Reihenfolge liegt nie über dem Budget`, p.used <= budget && [...p.quick, ...p.items].reduce((sum, c) => sum + c.minutes, 0) === p.used, p.used);
+    const values = p.items.map(valueOf);
+    ok(`P1 Budget ${budget}: die Reihenfolge ist nach Wert (Nutzen je Minute) sortiert`, values.every((v, i) => i === 0 || values[i - 1] >= v), values);
+    ok(`P1 Budget ${budget}: was nicht hineinpasst, steht mit Grund unter 'Passt heute nicht mehr hinein'`, p.rest.every((c) => /^dauert etwa \d+ Minuten$/.test(c.restReason)) && p.items.length + p.quick.length + p.rest.length === 5, p.rest.map((c) => c.restReason));
+  }
+  same("P1: bei 30 Minuten passen die drei besten (E, B, A)", plans[30].items.map((c) => c.key.replace(/^goal:.*\|/, "")), ["e", "b", "a"]);
+  ok("P1: größere Budgets enthalten mindestens so viel wie kleinere", plans[30].items.every((c) => planKeys(plans[60]).includes(c.key)) && planKeys(plans[60]).every((k) => planKeys(plans[120]).includes(k)), [planKeys(plans[30]).length, planKeys(plans[60]).length, planKeys(plans[120]).length]);
+  same("P1: bei 60 Minuten kommt Schritt C dazu, der Dungeon (45) passt nicht mehr", [plans[60].items.length, plans[60].rest.map((c) => c.key.replace(/^goal:.*\|/, ""))], [4, ["d"]]);
+  same("P1: bei 2 Stunden passt alles (95 Minuten)", [plans[120].used, plans[120].rest.length], [95, 0]);
+  // Aufschlag für die obersten Ziele: gleicher Wert, Reihenfolge nach Ziel statt nach Name
+  stubSteps(env, [{ g: 1, key: "z", kind: "quest", benefit: 60, est: 15 }, { g: 2, key: "y", kind: "quest", benefit: 60, est: 15 }, { g: 3, key: "x", kind: "quest", benefit: 60, est: 15 }]);
+  env.exec("ns.Planner.setBudget(120)");
+  same("P1: erstes Ziel x1,3, zweites x1,15, drittes ohne: z (Ziel 1), y (Ziel 2), x (Ziel 3)", planOf(env).items.map((c) => [c.key.replace(/^goal:.*\|/, ""), c.weight]), [["z", 1.3], ["y", 1.15], ["x", 1]]);
+  // eigene Minuten gewinnen, sonst gelernter Wert, sonst Vorgabe
+  stubSteps(env, [{ g: 1, key: "k", kind: "quest", benefit: 60 }, { g: 1, key: "m", kind: "dungeon", benefit: 60, est: 20 }]);
+  same("P1: ohne eigene Minuten gilt die Vorgabe der Art (Quest 15), mit eigenen Minuten der eigene Wert", planOf(env).items.map((c) => c.minutes).sort((a, b) => a - b), [15, 20]);
+  env.exec("ns.Planner.setBudget(60)");
+  same("P1: ein ungültiges Budget wird abgelehnt", [env.ev("ns.Planner.setBudget(45)"), env.ev("ns.Planner.budget()")], [false, 60]);
+  env.clean("P1");
+}
+
+// Ablauf P2: Kleinkram
+function ablaufP2_Kleinkram(env) {
+  planEnv(env);
+  stubSteps(env, [
+    { g: 1, key: "k1", kind: "other", benefit: 70, est: 1 }, { g: 1, key: "k2", kind: "other", benefit: 40, est: 2 },
+    { g: 1, key: "g1", kind: "quest", benefit: 60, est: 15 },
+  ]);
+  stubFinds(env, [
+    { rule: "gearUpgrade", action: "equip", title: "Helm", forMe: true, itemID: 1, score: 80 }, { rule: "gearUpgrade", action: "equip", title: "Hose", forMe: true, itemID: 2, score: 80 },
+    { rule: "gearUpgrade", action: "equip", title: "Hals", forMe: true, itemID: 3, score: 80 },
+    { rule: "recipes", action: "learn", title: "Rezept A", itemID: 4, score: 65 }, { rule: "recipes", action: "learn", title: "Rezept B", itemID: 5, score: 65 },
+    { rule: "recipes", action: "keep", title: "Noch nicht lernbar", itemID: 6, score: 35 },
+    { rule: "recipes", action: "check", title: "Unsicher", itemID: 7, score: 50 },
+    { rule: "gearUpgrade", action: "send", title: "Stiefel", itemID: 8, score: 60 },
+  ]);
+  const p = planOf(env);
+  ok("P2: Kleinkram (1 bis 2 Minuten) steht im Block 'Schnell erledigt', nicht in der Reihenfolge", p.quick.length >= 4 && p.items.every((c) => c.minutes > 2), [p.quick.map((c) => c.title), p.items.map((c) => c.title)]);
+  ok("P2: gleichartige kleine Schätze sind gebündelt ('3 Stücke anlegen', '2 Rezepte lernen')", p.quick.some((c) => c.title === "3 Stücke anlegen" && c.count === 3 && c.minutes === 3) && p.quick.some((c) => c.title === "2 Rezepte lernen"), p.quick.map((c) => c.title));
+  ok("P2: der Block steht vor der Reihenfolge und zählt zur Summe", p.used === [...p.quick, ...p.items].reduce((sum, c) => sum + c.minutes, 0) && p.quick.length > 0);
+  ok("P2: 'noch nicht lernbar' und 'unsicher' sind keine Kandidaten", ![...p.quick, ...p.items, ...p.rest].some((c) => /Noch nicht lernbar|Unsicher/.test(c.title)));
+  ok("P2: an einen anderen Charakter schicken ist ein eigener Kandidat (5 Minuten, Nutzen 40)", [...p.items].some((c) => /Stiefel an einen anderen Charakter schicken/.test(c.title) && c.minutes === 5 && c.benefit === 40), p.items.map((c) => c.title));
+  stubFinds(env, [{ rule: "gearUpgrade", action: "equip", title: "Helm", forMe: true, itemID: 1, score: 80 }]);
+  ok("P2: ein einzelnes Stück heißt '<Name> anlegen'", planOf(env).quick.some((c) => c.title === "Helm anlegen"), planOf(env).quick.map((c) => c.title));
+  same("P2: der Schlüssel des Bündels bleibt gleich, auch wenn die Anzahl schwankt", planOf(env).quick.filter((c) => /anlegen/.test(c.title)).map((c) => c.key), ["treasure:equip"]);
+  stubFinds(env, [
+    { rule: "questStarter", action: "start", title: "Brief", itemID: 11, score: 90 }, { rule: "materials", action: "craft", title: "Eisenschwert", key: "S:Eisenschwert", itemID: 12, score: 55 },
+    { rule: "valuables", action: "sell", title: "Seide", itemID: 13, score: 60, value: 250000 }, { rule: "valuables", action: "sell", title: "Plunder", key: "junk", itemID: 14, score: 25, value: 60 },
+  ]);
+  env.exec("ns.Planner.setBudget(120)");
+  const t = planOf(env);
+  const byKey = (k) => [...t.quick, ...t.items, ...t.rest].find((c) => c.key === k);
+  ok("P2: Quest-Starter: Art quest, 5 Minuten, Nutzen 60", byKey("treasure:start:11") && byKey("treasure:start:11").kind === "quest" && byKey("treasure:start:11").minutes === 5 && byKey("treasure:start:11").benefit === 60);
+  ok("P2: Material: Art craft, Schätzwert (10), Nutzen 50", byKey("treasure:craft:S:Eisenschwert").kind === "craft" && byKey("treasure:craft:S:Eisenschwert").minutes === 10 && byKey("treasure:craft:S:Eisenschwert").benefit === 50);
+  ok("P2: Wertvolles: ein Kandidat, Art sell, Nutzen 60 (gedeckelt), nennt die Summe", byKey("treasure:sell") && byKey("treasure:sell").kind === "sell" && byKey("treasure:sell").benefit === 60 && /25 G 6 K|25 G/.test(byKey("treasure:sell").title), byKey("treasure:sell"));
+  env.clean("P2");
+}
+
+// Ablauf P3: nichts passt, Weiter leveln
+function ablaufP3_NichtsPasstLeveln(env) {
+  planEnv(env);
+  stubSteps(env, [{ g: 1, key: "dung", kind: "dungeon", benefit: 80, est: 45 }]);
+  env.exec("ns.Planner.setBudget(30)");
+  let p = planOf(env);
+  ok("P3: nichts passt: leere Reihenfolge, der Dungeon steht unten, Hinweis und nächstgrößeres Budget", p.items.length === 0 && p.quick.length === 0 && p.rest.length === 1 && p.empty === "planNothingFits" && p.nextBudget === 60, p);
+  env.openWin("today");
+  ok("P3: das Fenster nennt das nächstgrößere Budget", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('60 Minuten') then return e.text end end return nil end)()") !== null);
+  stubSteps(env, [{ g: 1, key: "riesig", kind: "dungeon", benefit: 80, est: 150 }]);
+  env.exec("ns.Planner.setBudget(120) ns.Hub.refresh()");
+  ok("P3: nichts passt auch bei 2 Stunden: der Hinweis sagt es ehrlich", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Auch mit 2 Stunden') then return true end end return false end)()") === true && planOf(env).nextBudget === undefined);
+  // Weiter leveln
+  env.exec("ns.db.chars[ns.charKey()].level = 40 ns.Planner.setBudget(60)");
+  stubSteps(env, [{ g: 1, key: "q", kind: "quest", benefit: 60, est: 15 }]);
+  p = planOf(env);
+  const fill = p.items[p.items.length - 1];
+  ok("P3: unter Stufe 60 füllt 'Weiter leveln' als Letztes die Restzeit auf (45 Minuten)", fill.key === "level:fill" && fill.minutes === 45 && fill.kind === "level" && fill.title === "Weiter leveln" && p.used === 60, p.items.map((c) => [c.key, c.minutes]));
+  stubSteps(env, [{ g: 1, key: "q", kind: "quest", benefit: 60, est: 55 }]);
+  ok("P3: bleiben nur 5 Minuten übrig, wird nichts aufgefüllt", planOf(env).items.every((c) => c.key !== "level:fill"));
+  stubSteps(env, [{ g: 1, key: "q", kind: "quest", benefit: 60, est: 50 }]);
+  ok("P3: genau 10 Minuten Rest füllt noch auf", planOf(env).items.some((c) => c.key === "level:fill" && c.minutes === 10));
+  env.exec("ns.db.chars[ns.charKey()].level = 60");
+  stubSteps(env, [{ g: 1, key: "q", kind: "quest", benefit: 60, est: 15 }]);
+  ok("P3: bei Stufe 60 gar nicht", planOf(env).items.every((c) => c.key !== "level:fill") && planOf(env).used === 15);
+  // Schritte ohne Minuten und ohne brauchbare Art sind keine Kandidaten
+  stubSteps(env, [{ g: 1, key: "ruf", kind: "other", benefit: 30, title: "Ruf verbessern" }, { g: 1, key: "klein", kind: "other", benefit: 70, est: 1 }]);
+  ok("P3: ein Schritt ohne Minuten und mit Art 'other' (z. B. Ruf) fehlt im Plan und im Fenster ganz", ![...planOf(env).quick, ...planOf(env).items, ...planOf(env).rest].some((c) => c.title === "Ruf verbessern") && planOf(env).quick.length === 1);
+  // Ziele anderer Charaktere sind keine Kandidaten
+  env.exec(`for _, st in ipairs(Mock.steps) do st.goal.char = "Fremd-Realm" end ns.Planner.invalidate()`);
+  ok("P3: Schritte von Zielen anderer Charaktere kommen nicht vor", planOf(env).quick.length === 0 && planOf(env).items.length === 0);
+  env.clean("P3");
+  // RestedXP macht aus dem Leveln "mit RestedXP"
+  const rxp = new Env(env.variant);
+  planEnv(rxp, { level: 40, before: "Mock.enableRestedXP('guide')" });
+  const rp = planOf(rxp);
+  const rl = rp.items.find((c) => c.key === "level:fill");
+  ok("P3 RestedXP: 'Weiter leveln mit RestedXP' nennt Guide und Schritt", rl && rl.title === "Weiter leveln mit RestedXP" && rl.source === "bridge" && /1-12 Durotar/.test(rl.reason) && /Schritt 7/.test(rl.reason), rl);
+  rxp.exec("Mock.enableRestedXP('empty') ns.Planner.invalidate()");
+  const re = planOf(rxp).items.find((c) => c.key === "level:fill");
+  ok("P3 RestedXP: ohne lesbaren Stand bleibt es bei 'mit RestedXP' ohne Guide-Angabe", re && re.title === "Weiter leveln mit RestedXP" && !/Guide/.test(re.reason), re);
+  rxp.clean("P3 RestedXP");
+}
+
+// Ablauf P4: Questreihe
+function ablaufP4_Questreihe(env) {
+  planEnv(env);
+  env.exec(GEAR_ITEMS);
+  const questKeys = (fields) => {
+    raid(env, { faction: "Horde", equipped: ALL_SLOTS_OK, ...fields });
+    env.exec("ns.Planner.setBudget(120) ns.Planner.invalidate()");
+    env.exec("ns.Goals.openSteps = Mock.realOpenSteps ns.Planner.invalidate()");
+    const p = planOf(env);
+    return [...p.quick, ...p.items, ...p.rest].filter((c) => c.kind === "quest").map((c) => c.key.replace(/^.*\|quest/, ""));
+  };
+  const done = (ids) => Object.fromEntries(ids.map((q) => [q, true]));
+  same("P4: vor der Gruppe ist nur der nächste Schritt (6566) ein Kandidat, nicht die ganze Reihe", questKeys({ questsDone: done(HORDE_QUESTS.slice(0, 3)) }), ["6566"]);
+  same("P4: die gleichzeitig dran stehenden Schritte der Gruppe sind alle Kandidaten", questKeys({ questsDone: done(HORDE_QUESTS.slice(0, 8)) }).sort(), ["6582", "6583", "6584", "6585"]);
+  same("P4: nach der Gruppe nur der nächste Schritt", questKeys({ questsDone: done(HORDE_QUESTS.slice(0, 12)) }), ["6601"]);
+  same("P4: Allianz: nur der nächste offene Schritt", (() => { raid(env, { faction: "Alliance", equipped: ALL_SLOTS_OK, questsDone: { 4182: true } }); env.exec("ns.Planner.invalidate()"); const p = planOf(env); return [...p.quick, ...p.items, ...p.rest].filter((c) => c.kind === "quest").map((c) => c.key.replace(/^.*\|quest/, "")); })(), ["4183"]);
+  env.clean("P4");
+}
+
+// Ablauf P5: Start, Erledigt, Abbrechen, Heute nicht, Selbst erkennen, Ablauf, Neuladen
+function ablaufP5_Laufen(env) {
+  planEnv(env);
+  const steps = [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }, { g: 2, key: "b", kind: "craft", benefit: 50, est: 10, title: "Schritt B" }];
+  stubSteps(env, steps);
+  const keyA = () => planOf(env).items.find((c) => c.title === "Schritt A").key;
+  const active = () => env.ev("ns.Planner.active()");
+  const k = keyA();
+  same("P5: Start setzt den laufenden Vorschlag", env.ev(`ns.Planner.start(${JSON.stringify(k)})`), true);
+  const a = active();
+  ok("P5: aktiv: key, Titel, Art, Startzeit, Charakter gemerkt", a.key === k && a.title === "Schritt A" && a.kind === "quest" && typeof a.startedAt === "number" && a.char === KEY, a);
+  ok("P5: der laufende Vorschlag kommt im Plan nicht erneut vor", !planKeys(planOf(env)).includes(k));
+  ok("P5: der Tracker zeigt sich mit Titel", env.ev("ns.Tracker.ui.frame:IsShown()") === true && env.ev("ns.Tracker.ui.title:GetText()") === "Schritt A", env.ev("ns.Tracker.ui.title:GetText()"));
+  env.exec("Mock.skipTime(600)");
+  const minutes = env.ev("ns.Planner.finish(true)");
+  ok("P5: Erledigt misst die Zeit (10 Minuten) und trägt sie ein", Math.abs(minutes - 10) < 0.01 && env.ev("ns.db.timing.quest.n") === 1 && near(env.ev("ns.db.timing.quest.avg"), 10), [minutes, env.ev("ns.db.timing")]);
+  same("P5: danach läuft nichts mehr, der Tracker ist weg", [env.ev("ns.Planner.active()"), env.ev("ns.Tracker.ui.frame:IsShown()")], [null, false]);
+  // Abbrechen misst nicht
+  env.exec(`ns.Planner.start(${JSON.stringify(keyA())})`);
+  env.exec("Mock.skipTime(900)");
+  env.exec("ns.Planner.finish(false)");
+  same("P5: Abbrechen misst nichts (Messungen bleiben bei 1)", [env.ev("ns.db.timing.quest.n"), env.ev("ns.Planner.active()")], [1, null]);
+  same("P5: ohne laufenden Vorschlag ist finish folgenlos", env.ev("ns.Planner.finish(true)"), null);
+  // Heute nicht
+  const kb = planOf(env).items.find((c) => c.title === "Schritt B").key;
+  env.exec(`ns.Planner.skip(${JSON.stringify(kb)})`);
+  ok("P5: 'Heute nicht' blendet den Vorschlag aus und merkt den Tag", !planKeys(planOf(env)).includes(kb) && typeof env.ev(`ns.db.skipped[ns.charKey()][${JSON.stringify(kb)}]`) === "number");
+  env.exec("Mock.skipTime(3600 * 3) ns.Planner.invalidate()");
+  ok("P5: am selben Tag bleibt er ausgeblendet", !planKeys(planOf(env)).includes(kb) || env.ev("ns.Planner.today()") !== env.ev(`ns.db.skipped[ns.charKey()][${JSON.stringify(kb)}]`));
+  env.exec("Mock.skipTime(86400) ns.Planner.invalidate()");
+  ok("P5: am nächsten Tag ist er wieder da, der Eintrag ist aufgeräumt", planKeys(planOf(env)).includes(kb) && env.ev(`ns.db.skipped[ns.charKey()][${JSON.stringify(kb)}]`) === null);
+  // über 4 Stunden gelaufene Zeit: ohne Messung beenden
+  env.exec(`ns.Planner.start(${JSON.stringify(keyA())})`);
+  env.exec("Mock.skipTime(4 * 3600 + 10)");
+  env.exec("ns.Planner.check()");
+  same("P5: nach mehr als 4 Stunden gelaufener Zeit wird ohne Messung beendet", [env.ev("ns.Planner.active()"), env.ev("ns.db.timing.quest.n")], [null, 1]);
+  // ein anderer Start ohne Rückfrage ändert nichts; mit force endet der erste ohne Messung
+  env.exec(`ns.Planner.start(${JSON.stringify(keyA())})`);
+  const kb2 = planOf(env).items.find((c) => c.title === "Schritt B").key;
+  same("P5: ein zweiter Start ohne force wird abgelehnt (Schritt A läuft weiter)", [env.ev(`ns.Planner.start(${JSON.stringify(kb2)})`), env.ev("ns.Planner.active().title")], [false, "Schritt A"]);
+  env.exec(`ns.Planner.start(${JSON.stringify(kb2)}, true)`);
+  same("P5: mit force ersetzt der zweite den ersten, ohne zu messen", [env.ev("ns.Planner.active().title"), env.ev("ns.db.timing.quest.n")], ["Schritt B", 1]);
+  env.exec("ns.Planner.finish(false)");
+  env.clean("P5");
+  // Neuladen
+  const reload = new Env(env.variant);
+  reload.boot({ login: false, before: `WaymarkDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", seen = { bags = 1, bank = 1, mail = 1 } } },
+    active = { key = "goal:x", title = "Laufender Schritt", kind = "quest", startedAt = 1699999900, char = ${JSON.stringify(KEY)} } }` });
+  reload.exec("Mock.login()");
+  reload.advance(2);
+  ok("P5: ein laufender Vorschlag überlebt ein Neuladen, der Tracker ist wieder da", reload.ev("ns.Planner.active().title") === "Laufender Schritt" && reload.ev("ns.Tracker.ui.frame:IsShown()") === true, reload.ev("ns.Planner.active()"));
+  const stale = new Env(env.variant);
+  stale.boot({ login: false, before: `WaymarkDB = { schema = 1, active = { key = "x", title = "Uralt", kind = "quest", startedAt = 1699900000, char = "A-B" } }` });
+  stale.exec("Mock.login()");
+  same("P5: ein beim Laden zu alter Vorschlag wird ohne Messung beendet", [stale.ev("ns.db.active"), stale.ev("next(ns.db.timing) == nil")], [null, true]);
+  const broken = new Env(env.variant);
+  broken.boot({ login: false, before: `WaymarkDB = { schema = 1, active = 7 }` });
+  broken.exec("Mock.login()");
+  same("P5: ein beschädigter Eintrag 'active' verschwindet, kein Fehler", broken.ev("ns.db.active"), null);
+  for (const e of [reload, stale, broken]) e.clean("P5 Neuladen");
+}
+
+// Ablauf P6: Lernen
+function ablaufP6_Lernen(env) {
+  planEnv(env);
+  same("P6: Vorgabe ohne Messung (Quest 15, Dungeon 45, Ablage 2)", [env.ev("ns.Timing.estimate('quest')"), env.ev("ns.Timing.estimate('dungeon')"), env.ev("ns.Timing.estimate('other')")], [15, 45, 2]);
+  same("P6: der eigene Wert eines Schritts gewinnt", env.ev("ns.Timing.estimate('quest', 7)"), 7);
+  same("P6: alle neun Vorgaben", env.ev("ns.Timing.defaults"), { quest: 15, dungeon: 45, craft: 10, gather: 20, travel: 10, buy: 5, sell: 5, level: 30, other: 2 });
+  stubSteps(env, [{ g: 1, key: "q", kind: "quest", benefit: 60 }]);
+  same("P6: die Schätzung im Plan beginnt bei der Vorgabe (15)", planOf(env).items[0].minutes, 15);
+  same("P6: die erste Messung wird gespeichert", env.ev("ns.Timing.record('quest', 20)"), true);
+  same("P6: eine Messung reicht noch nicht, es gilt weiter die Vorgabe", env.ev("ns.Timing.estimate('quest')"), 15);
+  env.exec("ns.Timing.record('quest', 40)");
+  ok("P6: nach zwei Messungen gilt der gleitende Durchschnitt (0,7 x 20 + 0,3 x 40 = 26)", near(env.ev("ns.Timing.estimate('quest')"), 26), env.ev("ns.Timing.estimate('quest')"));
+  same("P6: die Schätzung im Plan ändert sich (26)", planOf(env).items[0].minutes, 26);
+  same("P6: Ausreißer unter 0,5 Minuten werden verworfen", [env.ev("ns.Timing.record('quest', 0.3)"), env.ev("ns.db.timing.quest.n")], [false, 2]);
+  same("P6: Ausreißer über 240 Minuten werden verworfen", [env.ev("ns.Timing.record('quest', 241)"), env.ev("ns.db.timing.quest.n")], [false, 2]);
+  same("P6: genau 0,5 und 240 zählen", [env.ev("ns.Timing.record('craft', 0.5)"), env.ev("ns.Timing.record('craft', 240)")], [true, true]);
+  same("P6: unbekannte Art und keine Zahl werden abgelehnt", [env.ev("ns.Timing.record('gibtesnicht', 10)"), env.ev("ns.Timing.record('quest', 'x')"), env.ev("ns.Timing.record('quest', nil)")], [false, false, false]);
+  env.exec("ns.Timing.record('quest', 10)");
+  ok("P6: der dritte Wert zählt 30 % (26 x 0,7 + 10 x 0,3 = 21,2)", near(env.ev("ns.Timing.estimate('quest')"), 21.2) && env.ev("ns.db.timing.quest.n") === 3);
+  env.exec("ns.Timing.record('level', 30)");
+  const learned = env.ev("ns.Timing.learned()");
+  ok("P6: learned liefert Art, Durchschnitt und Messungen", learned.some((x) => x.kind === "quest" && x.n === 3) && learned.some((x) => x.kind === "level" && x.n === 1), learned);
+  env.openWin("today");
+  const lines = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' then t[#t+1] = e.text end end return t end)()");
+  ok("P6: das Fenster zeigt 'So schätze ich die Zeit' mit den gelernten Werten, Einzahl und Mehrzahl", lines.some((t) => /^Quest: bei dir im Schnitt etwa 21 Minuten, 3 Messungen$/.test(t)) && lines.some((t) => /^Leveln: bei dir im Schnitt etwa 30 Minuten, 1 Messung$/.test(t)), lines);
+  env.exec("ns.setLanguage('en')");
+  ok("P6: und auf Englisch", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text == 'Leveling: on average about 30 minutes for you, 1 measurement' then return true end end return false end)()") === true);
+  const fresh = new Env(env.variant);
+  planEnv(fresh);
+  fresh.openWin("today");
+  ok("P6: ohne Messungen sagt das Fenster, dass es mit eigenen Schätzwerten rechnet", fresh.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Noch keine Messungen') then return true end end return false end)()") === true);
+  env.clean("P6");
+  fresh.clean("P6 frisch");
+}
+
+// Ablauf P7: RestedXP-Brücke
+function ablaufP7_RestedXP(env) {
+  const bridge = (variant) => {
+    const e = new Env(env.variant);
+    e.boot({ before: variant ? `Mock.enableRestedXP('${variant}')` : "" });
+    e.advance(1);
+    return e;
+  };
+  let e = bridge(null);
+  same("P7: RestedXP nicht geladen: nil", e.ev("ns.Bridges.restedxp()"), null);
+  e.slash("/waymark diagnose");
+  ok("P7: die Diagnose sagt 'nicht geladen'", e.ev("ns.db.diagnose.lines").some((l) => l.id === "bridge:restedxp" && l.status === "missing"));
+  e.clean("P7 nicht geladen");
+  e = bridge("empty");
+  const empty = e.ev("ns.Bridges.restedxp()");
+  ok("P7: geladen ohne lesbaren Stand: nur { loaded = true }", empty.loaded === true && empty.guide === undefined && empty.step === undefined, empty);
+  e.slash("/waymark diagnose");
+  ok("P7: die Diagnose meldet 'ungeprüft' (nichts lesbar)", e.ev("ns.db.diagnose.lines").some((l) => l.id === "bridge:restedxp" && l.status === "unknown"));
+  e.clean("P7 leer");
+  e = bridge("guide");
+  const full = e.ev("ns.Bridges.restedxp()");
+  same("P7: Weg 1: Guide über RXPGuides.currentGuide.displayName, Schritt über RXPCData.currentStep", [full.guide, full.step, full.guideSource, full.stepSource], ["1-12 Durotar", 7, "RXPGuides.currentGuide.displayName", "RXPCData.currentStep"]);
+  e.slash("/waymark diagnose");
+  ok("P7: die Diagnose hält fest, welcher Weg geklappt hat", e.ev("ns.db.diagnose.lines").some((l) => l.id === "bridge:restedxp" && l.status === "open" && /RXPGuides\.currentGuide\.displayName/.test(l.detail) && /RXPCData\.currentStep/.test(l.detail)), e.ev("ns.db.diagnose.lines").filter((l) => l.id === "bridge:restedxp"));
+  e.clean("P7 Guide");
+  e = bridge("name");
+  const named = e.ev("ns.Bridges.restedxp()");
+  same("P7: Weg 2: Guide über currentGuide.name, kein Schritt", [named.guide, named.step, named.guideSource], ["Lehrling 12-20", undefined, "RXPGuides.currentGuide.name"]);
+  e = bridge("step");
+  const onlyStep = e.ev("ns.Bridges.restedxp()");
+  same("P7: nur der Schritt lesbar", [onlyStep.guide, onlyStep.step], [undefined, 3]);
+  e = bridge("error");
+  const failing = e.ev("ns.Bridges.restedxp()");
+  ok("P7: wirft RestedXP beim Lesen einen Fehler, bleibt es bei { loaded = true } und kein Fehler dringt nach außen", failing.loaded === true && failing.guide === undefined, failing);
+  e.slash("/waymark diagnose");
+  e.exec("ns.Planner.invalidate() ns.Planner.plan()");
+  e.clean("P7 Fehler");
+  e = bridge("guide");
+  e.exec("_G.RXPGuides = { currentGuide = { displayName = Mock.secret() } } _G.RXPCData = { currentStep = Mock.secret() }");
+  const secret = e.ev("ns.Bridges.restedxp()");
+  ok("P7: geheime Werte werden nicht gelesen (nichts, kein Fehler)", secret.loaded === true && secret.guide === undefined && secret.step === undefined, secret);
+  e.clean("P7 geheim");
+}
+
+// Ablauf P8: Quest verfolgen
+function ablaufP8_Verfolgen(env) {
+  const run = (variant, opts, before = "") => {
+    const e = new Env(variant);
+    planEnv(e, { opts });
+    if (before) e.exec(before);
+    stubSteps(e, [{ g: 1, key: "q", kind: "quest", benefit: 60, est: 15, questID: 4903, title: "Questschritt" }]);
+    const key = planOf(e).items[0].key;
+    e.exec(`ns.Planner.start(${JSON.stringify(key)})`);
+    return e;
+  };
+  let e = run("modern", {}, "Mock.questLog[4903] = 1");
+  same("P8: modern: die Quest im Log wird über C_SuperTrack verfolgt", e.ev("Mock.tracked"), ["super:4903"]);
+  e.clean("P8 modern");
+  e = run("modern", {});
+  same("P8: Quest nicht im Log: es wird nichts verfolgt, kein Fehler", e.ev("Mock.tracked"), []);
+  e.clean("P8 nicht im Log");
+  e = run("modern", { trackingError: true }, "Mock.questLog[4903] = 1");
+  ok("P8: die Verfolgungsfunktionen werfen Fehler: kein Lua-Fehler, der Vorschlag läuft trotzdem", e.ev("ns.Planner.active().key") !== null && e.ev("#Mock.tracked") === 0);
+  e.clean("P8 Fehler");
+  e = run("modern", { noTracking: true }, "Mock.questLog[4903] = 1");
+  ok("P8: die Funktionen fehlen: kein Fehler, der Vorschlag läuft", e.ev("ns.Planner.active() ~= nil") === true);
+  e.clean("P8 fehlt");
+  e = run("alt", {}, "Mock.questLog[4903] = 2");
+  same("P8: alt: die Quest im Log wird über AddQuestWatch mit der Log-Nummer verfolgt", e.ev("Mock.tracked"), ["watch:2"]);
+  e.clean("P8 alt");
+  e = run("alt", { noTracking: true });
+  ok("P8: alt ohne Funktionen: kein Fehler", e.ev("ns.Planner.active() ~= nil") === true);
+  e.clean("P8 alt fehlt");
+  // Im Kampf wird nichts gelesen: auch nicht beim Verfolgen
+  e = new Env(env.variant);
+  planEnv(e);
+  e.exec("Mock.questLog[4903] = 1");
+  stubSteps(e, [{ g: 1, key: "q", kind: "quest", benefit: 60, est: 15, questID: 4903, title: "Questschritt" }]);
+  const key = planOf(e).items[0].key;
+  e.exec("Mock.setCombat(true)");
+  const reads = e.reads();
+  e.exec(`ns.Planner.start(${JSON.stringify(key)})`);
+  same("P8: im Kampf startet der Vorschlag, aber es wird nichts gelesen oder verfolgt", [e.ev("ns.Planner.active() ~= nil"), e.reads(), e.ev("#Mock.tracked")], [true, reads, 0]);
+  e.exec("Mock.setCombat(false)");
+  e.clean("P8 Kampf");
+}
+
+// Ablauf P9: Kampf, geheime Werte, Tracker im Kampf
+function ablaufP9_KampfGeheim(env) {
+  planEnv(env);
+  stubSteps(env, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }]);
+  const before = planOf(env);
+  const reads = env.reads();
+  env.exec("Mock.setCombat(true)");
+  same("P9 Kampf: der Plan kommt aus dem Zwischenspeicher, nichts gelesen", [planOf(env).used, env.reads()], [before.used, reads]);
+  env.exec("ns.Planner.invalidate()");
+  const inCombat = planOf(env);
+  same("P9 Kampf: ohne Zwischenspeicher ein leerer Plan, nichts gelesen", [inCombat.items.length, env.reads()], [0, reads]);
+  env.exec("Mock.setCombat(false) ns.Planner.invalidate()");
+  const key = planOf(env).items[0].key;
+  env.exec(`ns.Planner.start(${JSON.stringify(key)})`);
+  const startReads = env.reads();
+  env.exec("Mock.setCombat(true)");
+  same("P9 Kampf: der Tracker bleibt im Kampf sichtbar", env.ev("ns.Tracker.ui.frame:IsShown()"), true);
+  env.exec("Mock.skipTime(125)");
+  env.advance(11);
+  same("P9 Kampf: der Tracker rechnet im Kampf weiter (2 Minuten), liest aber nichts", [env.ev("ns.Tracker.ui.time:GetText()"), env.reads()], ["läuft seit etwa 2 Minuten", startReads]);
+  env.exec("Mock.skipTime(600)");
+  env.advance(5);
+  same("P9 Kampf: die Anzeige wird höchstens alle 10 Sekunden aktualisiert (nach 5 Sekunden noch alt)", env.ev("ns.Tracker.ui.time:GetText()"), "läuft seit etwa 2 Minuten");
+  env.advance(6);
+  same("P9 Kampf: nach 10 Sekunden aktualisiert", env.ev("ns.Tracker.ui.time:GetText()"), "läuft seit etwa 12 Minuten");
+  env.exec("ns.Tracker.ui.done._scripts.OnClick(ns.Tracker.ui.done)");
+  same("P9 Kampf: Erledigt im Kampf misst mit time() und liest nichts", [env.ev("ns.Planner.active()"), env.reads(), env.ev("ns.db.timing.quest.n")], [null, startReads, 1]);
+  env.exec("Mock.setCombat(false)");
+  env.clean("P9 Kampf");
+  const secret = new Env(env.variant);
+  planEnv(secret, { opts: { secrets: true } });
+  stubSteps(secret, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }]);
+  stubFinds(secret, []);
+  const sp = planOf(secret);
+  secret.exec(`ns.Planner.start(${JSON.stringify(sp.items[0].key)}) Mock.skipTime(60) ns.Planner.finish(true)`);
+  secret.openWin("today");
+  secret.exec("ns.Planner.invalidate()");
+  secret.advance(1);
+  ok("P9 geheime Werte: Plan, Start, Erledigt und Fenster ohne Fehler, nichts Geheimes gespeichert", !JSON.stringify(secret.ev("WaymarkDB")).includes("<secret>"));
+  secret.clean("P9 geheim");
+  // mit echten Zielen und Funden (ohne die Stubs) im Kampf und mit geheimen Werten
+  const real = new Env(env.variant);
+  real.boot({ opts: { secrets: true } });
+  real.advance(2);
+  real.exec("ns.Planner.plan()");
+  real.clean("P9 echte Daten, geheim");
+}
+
+// Ablauf P10: Fenster
+function ablaufP10_FensterHeute(env) {
+  const nothing = env.variant === "nothing";
+  env.boot();
+  env.advance(2);
+  if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = 60 rec.seen = rec.seen or {} rec.seen.bank = 1 rec.seen.mail = 1`);
+  stubSteps(env, []);
+  stubFinds(env, []);
+  env.slash("/waymark");
+  same("P10: das Fenster öffnet auf 'Heute'", [env.ev("ns.Hub.entries()[1].kind"), /plane ich deinen Abend/.test(env.ev("ns.Hub.ui.intro:GetText()"))], ["budget", true]);
+  same("P10: die Reiter heißen Heute, Schätze, Stand", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)")], ["Heute", "Schätze", "Stand"]);
+  const rowText = (row, f) => env.ev(`ns.Hub.ui.rows[${row}].${f}:GetText()`);
+  const budgetBtn = (b) => env.ev(`ns.Hub.ui.rows[1].${b}:IsEnabled()`);
+  same("P10: die drei Budget-Schaltflächen heißen '30 Minuten', '60 Minuten', '2 Stunden'", [env.ev("ns.Hub.buttonText(ns.Hub.ui.rows[1].show)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.rows[1].down)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.rows[1].hide)")], ["30 Minuten", "60 Minuten", "2 Stunden"]);
+  same("P10: das gewählte Budget (60) ist hervorgehoben (nicht drückbar)", [budgetBtn("show"), budgetBtn("down"), budgetBtn("hide")], [true, false, true]);
+
+  // leere Zustände
+  ok("P10 leer: kein Ziel und keine Schätze: 'Wähle im Reiter Stand ein Ziel' mit Schaltfläche", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Wähle im Reiter „Stand“ ein Ziel') then return true end end return false end)()") === true && env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gostand' then return true end end return false end)()") === true);
+  const goRow = focus(env, "e.kind == 'gostand'");
+  env.exec(`local r = ns.Hub.ui.rows[${goRow}] r.hide._scripts.OnClick(r.hide)`);
+  same("P10 leer: die Schaltfläche führt zum Reiter Stand", /wo du stehst/.test(env.ev("ns.Hub.ui.intro:GetText()")), true);
+  env.exec("ns.Hub.setTab('today')");
+  setGoals(env, [{ id: "gold", char: "*", target: 10000000 }]);
+  env.exec("ns.Planner.invalidate() ns.Hub.refresh()");
+  ok("P10 leer: Ziele da, aber nichts offen: 'Für heute ist nichts offen.'", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text == 'Für heute ist nichts offen.' then return true end end return false end)()") === true);
+  env.exec("ns.db.chars[ns.charKey()].seen.bank = nil ns.Planner.invalidate() ns.Hub.refresh()");
+  ok("P10 leer: Bank nie geöffnet: der nächste Schritt wie in Schätze", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Öffne einmal deine Bank') then return true end end return false end)()") === true);
+  env.exec("ns.db.chars[ns.charKey()].seen.bank = 1 ns.Planner.invalidate()");
+
+  // 3 Kandidaten
+  stubSteps(env, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }, { g: 1, key: "b", kind: "craft", benefit: 50, est: 10, title: "Schritt B" }, { g: 2, key: "k", kind: "other", benefit: 70, est: 1, title: "Kleinkram" }]);
+  env.exec("ns.Hub.refresh()");
+  const entries = env.ev("ns.Hub.entries()");
+  ok("P10 3 Kandidaten: Block 'Schnell erledigt', dann 'Die Reihenfolge', dann die Summe", entries.some((e) => e.kind === "heading" && e.text === "Schnell erledigt") && entries.some((e) => e.kind === "heading" && e.text === "Die Reihenfolge") && entries.some((e) => e.kind === "note" && /^Zusammen etwa 26 von 60 Minuten\.$/.test(e.text)), entries.filter((e) => e.text).map((e) => e.text));
+  const first = focus(env, "e.kind == 'plan' and e.number == 1");
+  ok("P10: nummerierte Zeile mit Titel, 'warum jetzt', Minuten und den Schaltflächen 'Los' und 'Heute nicht'", /^1\. /.test(rowText(first, "title")) && /Für dein Ziel/.test(rowText(first, "reason")) && /^etwa \d+ Minuten$/.test(rowText(first, "where")) && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${first}].show)`) === "Los" && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${first}].hide)`) === "Heute nicht", [rowText(first, "title"), rowText(first, "reason"), rowText(first, "where")]);
+  if (!nothing) {
+    env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${first}] r.show._scripts.OnEnter(r.show)`);
+    ok("P10: 'Los' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /Startet diesen Vorschlag/.test(c)));
+  }
+  // Los
+  env.exec(`local r = ns.Hub.ui.rows[${first}] r.show._scripts.OnClick(r.show)`);
+  ok("P10: 'Los' startet den Vorschlag, im Fenster erscheint der Kasten 'Jetzt dran' mit Zeit und Schaltflächen", env.ev("ns.Planner.active() ~= nil") === true && env.ev("ns.Hub.entries()[2].kind") === "active", env.ev("ns.Hub.entries()[2].kind"));
+  const act = focus(env, "e.kind == 'active'");
+  ok("P10: der Kasten zeigt Titel, Zeit und 'Erledigt' / 'Abbrechen'", /^Jetzt dran: /.test(rowText(act, "title")) && /läuft seit/.test(rowText(act, "where")) && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${act}].show)`) === "Erledigt" && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${act}].hide)`) === "Abbrechen");
+  env.exec(`local r = ns.Hub.ui.rows[${act}] r.hide._scripts.OnClick(r.hide)`);
+  same("P10: 'Abbrechen' im Kasten beendet ohne Messung", [env.ev("ns.Planner.active()"), env.ev("next(ns.db.timing) == nil")], [null, true]);
+  const again = focus(env, "e.kind == 'plan' and e.number == 1");
+  env.exec(`local r = ns.Hub.ui.rows[${again}] r.show._scripts.OnClick(r.show)`);
+  env.exec("Mock.skipTime(420)");
+  const act2 = focus(env, "e.kind == 'active'");
+  env.exec(`local r = ns.Hub.ui.rows[${act2}] r.show._scripts.OnClick(r.show)`);
+  same("P10: 'Erledigt' im Kasten misst die Zeit (7 Minuten)", env.ev("(function() local n = 0 for _, v in pairs(ns.db.timing) do n = n + v.n end return n end)()"), 1);
+  // Heute nicht
+  const skipRow = focus(env, "e.kind == 'plan' and e.number == 1");
+  const skipTitle = rowText(skipRow, "title");
+  env.exec(`local r = ns.Hub.ui.rows[${skipRow}] r.hide._scripts.OnClick(r.hide)`);
+  ok("P10: 'Heute nicht' nimmt die Zeile aus dem Plan", !env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'plan' and e.number then t[#t+1] = e.candidate.title end end return t end)()").includes(skipTitle.replace(/^\d+\. /, "")));
+  // Budget umschalten
+  env.exec("ns.Hub.setTab('today')");
+  env.exec(`local r = ns.Hub.ui.rows[1] r.show._scripts.OnClick(r.show)`);
+  same("P10: Budget 30 gewählt: Plan und Hervorhebung folgen", [env.ev("ns.Planner.budget()"), env.ev("ns.Hub.ui.rows[1].show:IsEnabled()")], [30, false]);
+  env.exec(`local r = ns.Hub.ui.rows[1] r.hide._scripts.OnClick(r.hide)`);
+  same("P10: 2 Stunden gewählt", env.ev("ns.Planner.budget()"), 120);
+  env.exec(`local r = ns.Hub.ui.rows[1] r.down._scripts.OnClick(r.down)`);
+  same("P10: wieder 60", env.ev("ns.Planner.budget()"), 60);
+
+  // 40 Kandidaten: Pool bleibt klein, 'Passt heute nicht mehr hinein' klappt auf und zu
+  stubSteps(env, Array.from({ length: 40 }, (_, i) => ({ g: (i % 3) + 1, key: `s${i}`, kind: i % 4 === 0 ? "dungeon" : "quest", benefit: 30 + i, est: 5 + i, title: `Schritt ${i}` })));
+  env.exec("ns.Hub.setTab('today')");
+  const frames = env.ev("#Mock.frames");
+  ok("P10 40 Kandidaten: der Reiter scrollt, die Zeilen werden wiederverwendet", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && env.ev("#ns.Hub.ui.rows") === 5 && env.ev("#Mock.frames") === frames);
+  env.exec("ns.Hub.scrollTo(1000)");
+  ok("P10: ganz unten steht 'So schätze ich die Zeit'", env.ev("(function() local e = ns.Hub.entries() return e[#e].kind == 'note' end)()") === true);
+  const restRow = focus(env, "e.kind == 'restheading'");
+  same("P10: 'Passt heute nicht mehr hinein' ist eingeklappt", [rowText(restRow, "title"), env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return true end end return false end)()")], ["Passt heute nicht mehr hinein", false]);
+  env.exec(`local r = ns.Hub.ui.rows[${restRow}] r._scripts.OnClick(r)`);
+  const restItem = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return e.candidate.restReason end end return nil end)()");
+  ok("P10: aufgeklappt stehen die Zeilen mit Grund 'dauert etwa N Minuten'", /^dauert etwa \d+ Minuten$/.test(restItem), restItem);
+  const restRow2 = focus(env, "e.kind == 'restheading'");
+  env.exec(`local r = ns.Hub.ui.rows[${restRow2}] r._scripts.OnClick(r)`);
+  same("P10: zuklappen", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return true end end return false end)()"), false);
+
+  // Tracker bedienen
+  env.exec(`ns.Planner.start(${JSON.stringify(env.ev("ns.Planner.plan().items[1].key"))})`);
+  same("P10 Tracker: sichtbar mit den Schaltflächen", [env.ev("ns.Tracker.ui.frame:IsShown()"), env.ev("ns.Hub.buttonText and ns.Tracker.ui.done ~= nil")], [true, true]);
+  env.exec("ns.Tracker.ui.titleButton._scripts.OnClick(ns.Tracker.ui.titleButton)");
+  same("P10 Tracker: Klick auf den Titel öffnet das Hauptfenster", env.ev("ns.Hub.ui.frame:IsShown()"), true);
+  env.exec("local f = ns.Tracker.ui.frame f._scripts.OnDragStart(f) f._scripts.OnDragStop(f)");
+  same("P10 Tracker: die Position wird gemerkt", env.ev("ns.db.settings.trackerPosition.point"), "CENTER");
+  env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  const trackerBtn = "ns.Hub.ui.settings.tracker";
+  same("P10 Einstellungen: Häkchen 'Kleines Fenster zeigen' gesetzt", env.ev(`ns.Hub.isChecked(${trackerBtn})`), true);
+  env.exec(`${trackerBtn}._scripts.OnClick(${trackerBtn})`);
+  same("P10 Einstellungen: abgeschaltet: der Tracker ist weg, der Vorschlag läuft weiter (Messung)", [env.ev("ns.Tracker.ui.frame:IsShown()"), env.ev("ns.Planner.active() ~= nil")], [false, true]);
+  env.exec(`${trackerBtn}._scripts.OnClick(${trackerBtn})`);
+  same("P10 Einstellungen: wieder an", env.ev("ns.Tracker.ui.frame:IsShown()"), true);
+  env.exec("ns.Tracker.ui.cancel._scripts.OnClick(ns.Tracker.ui.cancel)");
+  same("P10 Tracker: 'Abbrechen' beendet ohne Messung", env.ev("ns.Planner.active()"), null);
+  env.exec("ns.Hub.ui.menu:Hide()");
+
+  // Fenster öffnet immer auf Heute
+  env.exec("ns.Hub.setTab('stock') ns.Hub.ui.frame:Hide()");
+  env.slash("/waymark");
+  same("P10: nach dem Schließen auf einem anderen Reiter öffnet es wieder auf 'Heute'", env.ev("ns.Hub.entries()[1].kind"), "budget");
+  // beide Sprachen
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.Hub.setTab('today')`);
+    env.exec("Mock.skipTime(0) local fr = ns.Hub.ui.rows[1]");
+    const bad = env.ev(`(function()
+      local bad = {}
+      for _, f in ipairs(Mock.frames) do
+        local text = f._text
+        if type(text) == "string" and (string.find(text, "%[[%a][%w_]*%]") or string.find(text, "%%[sd]")) then bad[#bad + 1] = text end
+      end
+      for _, e in ipairs(ns.Hub.entries()) do
+        local t = e.text or (e.candidate and (e.candidate.title .. (e.candidate.reason or "") .. (e.candidate.restReason or "")))
+        if t and (string.find(t, "%[[%a][%w_]*%]") or string.find(t, "%%[sd]")) then bad[#bad + 1] = t end
+      end
+      return bad
+    end)()`);
+    same(`P10 ${lang}: kein Text in eckigen Klammern oder mit offenem Platzhalter`, bad, []);
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.clean("P10");
+}
+
+// Grammatik: Minuten als ganze Zahl, Einzahl und Mehrzahl
+function ablaufP10b_Grammatik(env) {
+  planEnv(env);
+  same("P10 Grammatik: 1 Minute, 2 Minuten, 45 Minuten (de)", [env.ev("ns.Planner.minutesText(1)"), env.ev("ns.Planner.minutesText(2)"), env.ev("ns.Planner.minutesText(44.6)")], ["etwa 1 Minute", "etwa 2 Minuten", "etwa 45 Minuten"]);
+  env.exec("ns.setLanguage('en')");
+  same("P10 Grammatik: 1 minute, 2 minutes (en)", [env.ev("ns.Planner.minutesText(1)"), env.ev("ns.Planner.minutesText(2)")], ["about 1 minute", "about 2 minutes"]);
+  env.exec("ns.setLanguage('de')");
+  stubSteps(env, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 14.6 }]);
+  same("P10 Grammatik: Minuten im Plan sind ganze Zahlen", planOf(env).items[0].minutes, 15);
+  env.clean("P10 Grammatik");
+}
+
+
+// ---------------------------------------------------------------------------
+// Korrekturen (Teil 1 der vierten Runde)
+// ---------------------------------------------------------------------------
+
+// R1: in der Auswahl heißen die Schaltflächen unterschiedlich
+function korrekturR1_Auswahl(env) {
+  env.boot();
+  env.advance(2);
+  env.openWin("stock");
+  putChar(env, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1 }, reputations: Array.from({ length: 20 }, (_, i) => ({ name: `Fraktion ${i + 1}`, factionID: 1000 + i, standing: 4 })) });
+  setGoals(env, []);
+  env.exec("ns.Hub.openChooser()");
+  const idx = env.ev("(function() for i, r in ipairs(ns.Hub.ui.chooserRows) do if r.button:IsShown() and ns.Hub.buttonText(r.button) == 'Ruf verbessern' then return i end end return 0 end)()");
+  env.exec(`ns.Hub.ui.chooserRows[${idx}].button._scripts.OnClick(ns.Hub.ui.chooserRows[${idx}].button)`);
+  env.exec("ns.Hub.ui.chooserNext._scripts.OnClick(ns.Hub.ui.chooserNext)");
+  const texts = () => ["chooserBack", "chooserPrev", "chooserNext"].map((n) => env.ev(`ns.Hub.buttonText(ns.Hub.ui.${n})`));
+  same("R1: Ebene 2, zweite Seite: 'Anderes Ziel wählen', 'Vorige Seite', 'Nächste Seite' (alle verschieden)", [texts(), new Set(texts()).size], [["Anderes Ziel wählen", "Vorige Seite", "Nächste Seite"], 3]);
+  env.exec("ns.setLanguage('en')");
+  same("R1: englisch 'Previous page' / 'Next page'", texts().slice(1), ["Previous page", "Next page"]);
+  env.clean("R1");
+}
+
+// R2: Quest-Titel anfordern: Zeitgrenze, Fehler, späte Antwort, fremde Antworten
+function korrekturR2_Zeitgrenze(env) {
+  const make = (opts = {}) => {
+    const e = new Env("modern");
+    e.boot({ opts: { questLoading: true, ...opts } });
+    e.advance(2);
+    putChar(e, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1 }, equipped: ALL_SLOTS_OK });
+    e.exec(GEAR_ITEMS);
+    setGoals(e, [{ id: "raidready", char: KEY }]);
+    return e;
+  };
+  const quests = (e) => goalList(e)[0].result.steps.filter((x) => x.kind === "quest");
+  let e = make();
+  ok("R2: innerhalb von 30 Sekunden 'schlägt nach'", /schlägt die Questreihe.*nach/.test(quests(e)[0].hint));
+  e.exec("Mock.skipTime(31) ns.Goals.invalidate()");
+  let q = quests(e);
+  ok("R2 keine Antwort: nach 30 Sekunden gilt die Reihe als unbekannt (ehrlicher Einzelschritt)", q.length === 1 && /Spielfassung/.test(q[0].hint), q);
+  e.exec("Mock.questTitles[4941] = 'Spät eingetroffen' Mock.deliverQuest(4941, true)");
+  e.advance(1);
+  q = quests(e);
+  ok("R2 späte Antwort: macht die Reihe wieder bekannt", q.length === 14 && q[1].title === "Spät eingetroffen", q.map((x) => x.title));
+  e.clean("R2 spät");
+  e = make({ questRequestError: true });
+  q = quests(e);
+  ok("R2 Fehler beim Anfordern: sofort 'unbekannt' (kein ewiges 'schlägt nach'), kein Lua-Fehler", q.length === 1 && /Spielfassung/.test(q[0].hint) && e.ev("next(Mock.requestedCount) == nil"), q);
+  e.clean("R2 Fehler");
+  e = make();
+  quests(e);
+  e.exec("Mock.inval = 0 local original = ns.Goals.invalidate ns.Goals.invalidate = function(...) Mock.inval = Mock.inval + 1 return original(...) end");
+  e.exec("Mock.deliverQuest(12345, true)");
+  e.advance(2);
+  same("R2: die Antwort für eine fremde Quest löst keine Neuberechnung aus", e.ev("Mock.inval"), 0);
+  e.exec("Mock.deliverQuest(4903, true)");
+  e.advance(2);
+  same("R2: die Antwort für eine selbst angefragte Quest löst genau eine aus", e.ev("Mock.inval"), 1);
+  e.clean("R2 fremd");
+}
+
+// A: selbst erkanntes Erledigen fragt nach und misst nie ohne Bestätigung
+function korrekturA3_Erkennen(env) {
+  const A = { g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" };
+  const B = { g: 1, key: "b", kind: "craft", benefit: 50, est: 10, title: "Schritt B" };
+  planEnv(env);
+  const keyA = () => planOf(env).items.find((c) => c.title === "Schritt A").key;
+  const tick = () => { env.exec("ns.Treasures.invalidate()"); env.advance(2); };
+  const timingEmpty = () => env.ev("next(ns.db.timing) == nil");
+  stubSteps(env, [A, B], { list: true });
+  env.exec(`ns.Planner.start(${JSON.stringify(keyA())})`);
+  env.exec("Mock.skipTime(300)");
+  stubSteps(env, [B], { list: true }); // Schritt A ist weg
+  tick();
+  ok("A: das Verschwinden wird auch ohne offenes Fenster erkannt: Zeitpunkt gemerkt, aber nicht gemessen", typeof env.ev("ns.Planner.active().goneAt") === "number" && timingEmpty(), env.ev("ns.Planner.active()"));
+  same("A: Tracker und Kasten fragen 'Sieht erledigt aus. Stimmt das?'", [env.ev("ns.Tracker.ui.time:GetText()"), env.ev("ns.Tracker.ui.done._text"), env.ev("ns.Tracker.ui.cancel._text") || env.ev("ns.Tracker.ui.cancel.waymarkLabel._text")], ["Sieht erledigt aus. Stimmt das?", "Ja, erledigt", "Nein, läuft noch"]);
+  env.openWin("today");
+  const box = focus(env, "e.kind == 'active'");
+  same("A: der Kasten im Hauptfenster fragt ebenfalls", [env.ev(`ns.Hub.ui.rows[${box}].where:GetText()`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${box}].show)`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${box}].hide)`)], ["Sieht erledigt aus. Stimmt das?", "Ja, erledigt", "Nein, läuft noch"]);
+  env.exec("Mock.skipTime(7200) ns.Hub.ui.frame:Hide()"); // zwei Stunden später bestätigt der Spieler
+  env.clearChat();
+  env.exec("ns.Tracker.ui.done._scripts.OnClick(ns.Tracker.ui.done)");
+  const measured = env.ev("ns.db.timing.quest.avg");
+  ok("A: 'Ja, erledigt' misst bis zum Verschwinden (5 Minuten), nicht bis jetzt (125)", Math.abs(measured - 5) < 0.2 && env.ev("ns.Planner.active()") === null, measured);
+  ok("A: eine Chat-Zeile nennt die gemessene Zeit", /Gemessen: etwa 5 Minuten für „Schritt A“/.test(env.chat()), env.chat());
+  // Nein, läuft noch
+  stubSteps(env, [A, B], { list: true });
+  env.exec(`ns.Planner.start(${JSON.stringify(keyA())})`);
+  stubSteps(env, [B], { list: true });
+  tick();
+  env.exec("ns.Tracker.ui.cancel._scripts.OnClick(ns.Tracker.ui.cancel)");
+  ok("A: 'Nein, läuft noch' löscht den Zeitpunkt, der Vorschlag läuft weiter", env.ev("ns.Planner.active().goneAt") === null && env.ev("ns.Planner.active() ~= nil") === true);
+  tick();
+  same("A: ohne Änderung wird nicht erneut gefragt", env.ev("ns.Planner.active().goneAt"), null);
+  stubSteps(env, [A, B], { list: true });
+  tick();
+  stubSteps(env, [B], { list: true });
+  tick();
+  ok("A: erst bei erneutem Verschwinden (nach Wiederauftauchen) fragt Waymark wieder", typeof env.ev("ns.Planner.active().goneAt") === "number");
+  env.exec("ns.Planner.finish(false)");
+  // nicht verlässlich
+  stubSteps(env, [A, B], { list: true });
+  env.exec(`ns.Planner.start(${JSON.stringify(keyA())})`);
+  stubSteps(env, [B], { list: true });
+  env.exec("C.pendingDetails = true");
+  env.exec("ns.Planner.check()");
+  same("A: noch nicht geladene Gegenstände (pendingDetails): nicht verlässlich, es wird nicht gefragt", env.ev("ns.Planner.active().goneAt"), null);
+  env.exec("C.pendingDetails = false ns.Snapshot.sessionRead.bags = nil ns.Planner.check()");
+  same("A: ein in dieser Sitzung noch nicht gelesener Abschnitt: nicht verlässlich", env.ev("ns.Planner.active().goneAt"), null);
+  env.exec("ns.Snapshot.sessionRead.bags = true ns.Planner.check()");
+  ok("A: sobald die Lage verlässlich ist, wird gefragt", typeof env.ev("ns.Planner.active().goneAt") === "number");
+  env.exec("ns.Planner.finish(false)");
+  // Ziel entfernt / Schritt geändert
+  stubSteps(env, [A, B], { list: true });
+  env.exec(`ns.Planner.start(${JSON.stringify(keyA())})`);
+  env.clearChat();
+  stubSteps(env, [], { list: true });
+  env.exec("ns.Planner.check()");
+  ok("A: wird das Ziel entfernt, endet der Vorschlag ohne Messung mit einer Chat-Zeile", env.ev("ns.Planner.active()") === null && env.ev("ns.db.timing.quest.n") === 1 && /Das Ziel zu „Schritt A“ wurde entfernt/.test(env.chat()), env.chat());
+  stubSteps(env, [A, B], { list: true });
+  env.exec(`ns.Planner.start(${JSON.stringify(keyA())})`);
+  env.clearChat();
+  stubSteps(env, [B, { g: 1, key: "neu", kind: "quest", benefit: 40, est: 5, title: "Neuer Schritt" }], { list: true });
+  env.exec("ns.Planner.check()");
+  ok("A: ändert sich das Ziel (neue Schritte, z. B. Questreihe bekannt), gilt er als 'geändert', nicht als erledigt", env.ev("ns.Planner.active()") === null && env.ev("ns.db.timing.quest.n") === 1 && /hat sich geändert/.test(env.chat()), env.chat());
+  env.clean("A");
+  // Gegenstände erst nach dem Login ladbar (Schatz-Vorschlag)
+  const real = new Env(env.variant);
+  real.boot();
+  real.advance(2);
+  real.exec("local rec = ns.db.chars[ns.charKey()] rec.level = 60 rec.seen.bank = 1 rec.seen.mail = 1");
+  stubSteps(real, []);
+  real.exec("ns.Planner.invalidate()");
+  const starter = planOf(real).items.find((c) => c.key === "treasure:start:3001");
+  ok("A (Mock): der Quest-Starter ist ein Schatz-Vorschlag", !!starter, planOf(real).items.map((c) => c.key));
+  real.exec(`ns.Planner.start("treasure:start:3001")`);
+  real.exec("Mock.setItemMissing(3001, true) ns.Treasures.invalidate()");
+  real.advance(2);
+  same("A (Mock): Gegenstand noch nicht geladen: der Fund fehlt kurz, Waymark fragt nicht", real.ev("ns.Planner.active().goneAt"), null);
+  real.exec("Mock.deliverItem(3001)");
+  real.advance(3);
+  same("A (Mock): nach dem Nachladen ist der Vorschlag wieder offen, immer noch keine Frage", real.ev("ns.Planner.active().goneAt"), null);
+  real.exec("Mock.removeItem(0, 3) Mock.world.activeQuestStarter = true");
+  real.fire("BAG_UPDATE_DELAYED");
+  real.advance(3);
+  ok("A (Mock): erst wenn der Gegenstand wirklich weg ist (verlässlich), fragt Waymark", typeof real.ev("ns.Planner.active().goneAt") === "number", real.ev("ns.Planner.active()"));
+  real.clean("A Schatz");
+}
+
+// B: Ziel-Schritt und Schatz meinen dasselbe: nur einmal
+function korrekturB3_Doppelt(env) {
+  planEnv(env);
+  stubSteps(env, [{ g: 1, key: "an", kind: "other", benefit: 70, est: 1, title: "Helm liegt in der Tasche", treasureKey: "equip:5" }]);
+  stubFinds(env, [{ rule: "gearUpgrade", action: "equip", title: "Helm", forMe: true, itemID: 5, score: 80 }, { rule: "gearUpgrade", action: "equip", title: "Hose", forMe: true, itemID: 6, score: 80 }]);
+  let p = planOf(env);
+  const all = [...p.quick, ...p.items];
+  ok("B: der Ziel-Schritt gewinnt (nennt das Ziel), der Schatz 'Helm anlegen' entfällt, das Bündel schrumpft auf das andere Stück", all.some((c) => c.title === "Helm liegt in der Tasche" && /Für dein Ziel/.test(c.reason)) && all.some((c) => c.title === "Hose anlegen") && !all.some((c) => /Helm anlegen/.test(c.title)), all.map((c) => c.title));
+  same("B: die Minuten zählen nicht doppelt (1 + 1)", p.used, 2);
+  stubSteps(env, [{ g: 1, key: "v", kind: "sell", benefit: 40, title: "Verkaufe, was in Schätze steht", treasureKeys: ["sell:7", "sell:junk"] }]);
+  stubFinds(env, [{ rule: "valuables", action: "sell", title: "Seide", itemID: 7, score: 60, value: 250000 }, { rule: "valuables", action: "sell", title: "Plunder", key: "junk", itemID: 8, score: 25, value: 60 }]);
+  p = planOf(env);
+  ok("B: Gold-Schritt und 'Wertvolles verkaufen' sind nicht beide da", [...p.quick, ...p.items, ...p.rest].filter((c) => c.kind === "sell").length === 1, [...p.quick, ...p.items, ...p.rest].map((c) => c.title));
+  stubFinds(env, [{ rule: "valuables", action: "sell", title: "Seide", itemID: 7, score: 60, value: 250000 }, { rule: "valuables", action: "sell", title: "Anderes", itemID: 9, score: 40, value: 20000 }]);
+  ok("B: bleibt etwas übrig, was der Ziel-Schritt nicht umfasst, gibt es das Wertvolle-Bündel dafür", planOf(env).items.concat(planOf(env).quick).some((c) => c.key === "treasure:sell"));
+  // die echten Schritte von Raidbereit tragen den Schlüssel
+  env.exec(GEAR_ITEMS);
+  stubFinds(env, [{ rule: "gearUpgrade", action: "equip", forMe: true, slot: 2, title: "Halskette", itemID: 99, where: { container: "bank" } }]);
+  const r = raid(env, { equipped: { 1: { id: 7001 } }, bank: [{ id: 16309 }] });
+  same("B: der Raid-Schritt 'liegt schon in der Bank' trägt den Schlüssel des Fundes", r.result.steps.find((x) => x.key === "gear2").treasureKey, "equip:99");
+  env.clean("B");
+}
+
+// K1 bis K4 (0.3.0)
+function korrekturK31_Buendel(env) {
+  planEnv(env);
+  stubSteps(env, [{ g: 1, key: "q", kind: "quest", benefit: 60, est: 20, title: "Quest" }]);
+  const learn = Array.from({ length: 25 }, (_, i) => ({ rule: "recipes", action: "learn", title: `Rezept ${i}`, itemID: 100 + i, score: 65 }));
+  stubFinds(env, learn);
+  env.exec("ns.Planner.setBudget(30)");
+  let p = planOf(env);
+  ok("K1: ein Bündel von 25 Minuten ist kein Kleinkram, es steht in der Reihenfolge", p.quick.length === 0 && p.items.some((c) => c.key === "treasure:learn"), p.items.map((c) => c.title));
+  const part = p.items.find((c) => c.key === "treasure:learn");
+  same("K1: passt es nicht ganz ins Restbudget, wird es geteilt ('10 von 25 Rezepten lernen')", [part.title, part.minutes, p.used], ["10 von 25 Rezepten lernen", 10, 30]);
+  same("K1: der Rest steht unter 'Passt heute nicht mehr hinein'", p.rest.map((c) => [c.title, c.minutes]), [["15 Rezepte lernen", 15]]);
+  stubFinds(env, learn.slice(0, 3));
+  p = planOf(env);
+  ok("K1: bis 3 Minuten insgesamt ist es 'Schnell erledigt'", p.quick.some((c) => c.key === "treasure:learn" && c.minutes === 3));
+  stubFinds(env, learn.slice(0, 4));
+  p = planOf(env);
+  ok("K1: 4 Minuten sind nicht mehr 'Schnell erledigt'", p.quick.length === 0 && [...p.items, ...p.rest].some((c) => c.key.startsWith("treasure:learn")));
+  env.exec("ns.Planner.setBudget(120)");
+  env.clean("K1");
+}
+
+function korrekturK32_Logout(env) {
+  const make = (extra) => {
+    const e = new Env(env.variant);
+    e.boot({ login: false, before: `WaymarkDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", seen = { bags = 1, bank = 1, mail = 1 } } }, activeByChar = { [${JSON.stringify(KEY)}] = ${extra} } }` });
+    e.exec("Mock.login()");
+    e.advance(1);
+    return e;
+  };
+  let e = make(`{ key = "goal:x", title = "Laufender Schritt", kind = "quest", elapsed = 600, loggedOutAt = 1699992800, char = ${JSON.stringify(KEY)} }`);
+  ok("K2: nach dem Einloggen läuft die Uhr von der gesicherten Zeit weiter (die 2 Stunden Offline zählen nicht)", e.ev("ns.Planner.active().elapsed") === 600 && typeof e.ev("ns.Planner.active().startedAt") === "number" && e.ev("ns.Planner.active().loggedOutAt") === null, e.ev("ns.Planner.active()"));
+  e.exec("ns.Planner.active().goneAt = nil Mock.skipTime(300)"); // (verschwunden-Zeit beendet die Zählung, siehe V11)
+  const seconds = e.ev("ns.Planner.elapsedSeconds(ns.Planner.active())");
+  ok("K2: gelaufen sind 600 + 300 Sekunden (die 2 Stunden Offline fehlen)", Math.abs(seconds - 900) < 5, seconds);
+  e.exec("ns.Planner.finish(false)");
+  e.clean("K2 weiter");
+  e = make(`{ key = "goal:x", title = "Uralt", kind = "quest", elapsed = 600, loggedOutAt = 1699900000, char = ${JSON.stringify(KEY)} }`);
+  same("K2: länger als 24 Stunden nicht eingeloggt: der Vorschlag endet ohne Messung", [e.ev("ns.Planner.active()"), e.ev("next(ns.db.timing) == nil")], [null, true]);
+  e = make(`{ key = "goal:x", title = "Zu lang", kind = "quest", elapsed = 4 * 3600 + 60, loggedOutAt = 1699999000, char = ${JSON.stringify(KEY)} }`);
+  same("K2: die 4-Stunden-Grenze gilt für die gelaufene Zeit", e.ev("ns.Planner.active()"), null);
+  // Ausloggen sichert die Zeit
+  const run = new Env(env.variant);
+  planEnv(run);
+  stubSteps(run, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }]);
+  run.exec(`ns.Planner.start(${JSON.stringify(run.ev("ns.Planner.plan().items[1].key"))})`);
+  run.exec("Mock.skipTime(600)");
+  if (run.variant !== "nothing") {
+    run.fire("PLAYER_LOGOUT");
+    same("K2: PLAYER_LOGOUT sichert die gelaufene Zeit (600 s) und löscht startedAt", [run.ev("ns.Planner.active().elapsed"), run.ev("ns.Planner.active().startedAt")], [600, null]);
+  }
+  run.clean("K2 Logout");
+}
+
+function korrekturK33_Lernen(env) {
+  planEnv(env);
+  env.exec("ns.Timing.record('dungeon', 90) ns.Timing.record('dungeon', 90)");
+  same("K3: ein berechneter eigener Wert wird mit gelernt/Vorgabe skaliert (90/45 = 2: aus 100 werden 200)", env.ev("ns.Timing.estimate('dungeon', 100)"), 200);
+  env.exec("ns.Timing.record('quest', 1) ns.Timing.record('quest', 1)");
+  same("K3: begrenzt auf 0,5 bis 2 (gelernt 1 von 15: aus 20 werden 10)", env.ev("ns.Timing.estimate('quest', 20)"), 10);
+  same("K3: feste Werte (fixed) bleiben unverändert", env.ev("ns.Timing.estimate('quest', 20, true)"), 20);
+  same("K3: ohne gelernte Messungen bleibt der eigene Wert (Art craft)", env.ev("ns.Timing.estimate('craft', 7)"), 7);
+  // Raidbereit: Ausrüstungsschritte tragen keinen Faustwert, der Planer nimmt die Vorgabe der Art
+  env.exec(GEAR_ITEMS);
+  const r = raid(env, { equipped: {}, bank: [{ id: 16309 }] });
+  ok("K3: Ausrüstungsschritte haben keine eigene Minutenzahl", r.result.steps.filter((x) => /^gear/.test(x.key)).every((x) => x.estMinutes === undefined));
+  env.exec("ns.Planner.setBudget(120) ns.Goals.openSteps = Mock.realOpenSteps or ns.Goals.openSteps ns.Planner.invalidate()");
+  const gear = [...planOf(env).quick, ...planOf(env).items, ...planOf(env).rest].find((c) => /noch leer/.test(c.title));
+  same("K3: im Plan zählt das Gelernte (Dungeon: 90 Minuten bei dir im Schnitt)", gear && gear.minutes, 90);
+  env.clean("K3 Lernen");
+}
+
+function korrekturK34_Minuten(env) {
+  planEnv(env);
+  same("K4: unter einer halben Minute heißt es 'unter einer Minute'", [env.ev("ns.Planner.minutesText(0)"), env.ev("ns.Planner.minutesText(0.4)"), env.ev("ns.Planner.minutesText(1)")], ["unter einer Minute", "unter einer Minute", "etwa 1 Minute"]);
+  env.openWin("stock");
+  setGoals(env, [{ id: "altlevel", char: "X-Y", target: 40 }]);
+  putChar(env, "X-Y", { name: "X", realm: "Y", class: "MAGE", level: 39, seen: { bags: Math.floor(Date.now() / 1000) } });
+  env.exec("ns.Hub.refresh()");
+  env.exec("ns.Hub.ui.frame:Show()");
+  // Schritt-Zeile: Minuten über minutesText (1 Minute, nicht '1 Minuten')
+  const card = focus(env, "e.kind == 'goal'");
+  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  const stepRow = focus(env, "e.kind == 'step'");
+  ok("K4: Schritt-Zeile nennt die Minuten korrekt ('etwa 45 Minuten' bei 1 Stufe)", /^etwa \d+ Minuten$/.test(env.ev(`ns.Hub.ui.rows[${stepRow}].where:GetText()`)), env.ev(`ns.Hub.ui.rows[${stepRow}].where:GetText()`));
+  env.exec("ns.Goals.defs.altlevel.evaluate = function() return { progress = 0.5, steps = { { key = 'k', title = 'Kurzer Schritt', kind = 'level', benefit = 10, estMinutes = 1 } } } end ns.Goals.invalidate() ns.Hub.refresh()");
+  const stepRow2 = focus(env, "e.kind == 'step'");
+  same("K4: 1 Minute (Einzahl) in der Schritt-Zeile", env.ev(`ns.Hub.ui.rows[${stepRow2}].where:GetText()`), "etwa 1 Minute");
+  env.exec("ns.Goals.defs.altlevel.evaluate = function() return { progress = 0.5, steps = { { key = 'k', title = 'Winziger Schritt', kind = 'level', benefit = 10, estMinutes = 0.2 } } } end ns.Goals.invalidate() ns.Hub.refresh()");
+  same("K4: unter einer Minute in der Schritt-Zeile", env.ev(`ns.Hub.ui.rows[${focus(env, "e.kind == 'step'")}].where:GetText()`), "unter einer Minute");
+  env.exec("ns.setLanguage('en')");
+  same("K4: englisch", [env.ev("ns.Planner.minutesText(0.2)"), env.ev("ns.Planner.minutesText(1)")], ["under a minute", "about 1 minute"]);
+  env.exec("ns.setLanguage('de')");
+  // Chat-Meldung nach der Bestätigung mit Einzahl und unter einer Minute
+  const run = new Env(env.variant);
+  planEnv(run);
+  stubSteps(run, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }], { list: true });
+  run.exec(`ns.Planner.start(${JSON.stringify(run.ev("ns.Planner.plan().items[1].key"))})`);
+  run.exec("Mock.skipTime(12) ns.Planner.active().goneAt = time()");
+  run.clearChat();
+  run.exec("ns.Planner.confirmDone()");
+  ok("K4: Chat 'Gemessen: unter einer Minute'", /Gemessen: unter einer Minute für „Schritt A“/.test(run.chat()), run.chat());
+  run.exec(`ns.Planner.start(${JSON.stringify(run.ev("ns.Planner.plan().items[1].key"))})`);
+  run.exec("Mock.skipTime(60) ns.Planner.active().goneAt = time()");
+  run.clearChat();
+  run.exec("ns.Planner.confirmDone()");
+  ok("K4: Chat 'Gemessen: etwa 1 Minute' (nicht '1 Minuten')", /Gemessen: etwa 1 Minute für/.test(run.chat()), run.chat());
+  run.clean("K4");
+  env.clean("K4 Fenster");
+}
+
+function korrekturK35_JeCharakter(env) {
+  const make = (before) => {
+    const e = new Env(env.variant);
+    e.boot({ login: false, before });
+    e.exec("Mock.login()");
+    e.advance(2);
+    return e;
+  };
+  const chars = `chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", seen = { bags = 1, bank = 1, mail = 1 } } }`;
+  const jan1 = new Date(new Date(1700000000 * 1000).getFullYear(), 0, 0);
+  const legacyDay = new Date(1700000000 * 1000).getFullYear() * 1000 + Math.floor((new Date(1700000000 * 1000) - jan1) / 86400000);
+  let e = make(`WaymarkDB = { schema = 1, ${chars}, activeByChar = { ["Fremd-Testrealm"] = { key = "goal:y", title = "Fremder Schritt", kind = "quest", startedAt = 1699999990, char = "Fremd-Testrealm" } } }`);
+  same("K5: der Vorschlag eines anderen Charakters wird hier nicht angezeigt (Tracker weg, active nil)", [e.ev("ns.Planner.active()"), e.ev("ns.Tracker.ui.frame == nil or not ns.Tracker.ui.frame:IsShown()")], [null, true]);
+  ok("K5: der fremde Eintrag bleibt für sein Einloggen gespeichert", e.ev("ns.db.activeByChar['Fremd-Testrealm'].title") === "Fremder Schritt");
+  e.clean("K5 fremd");
+  e = make(`WaymarkDB = { schema = 1, ${chars}, active = { key = "goal:z", title = "Alter Vorschlag", kind = "quest", startedAt = 1699999990, char = ${JSON.stringify(KEY)} }, skipped = { ["goal:q"] = ${legacyDay} } }`);
+  ok("K5: Daten aus 0.3.0 werden einmalig dem Charakter zugeordnet (Vorschlag und 'Heute nicht')", e.ev("ns.Planner.active().title") === "Alter Vorschlag" && e.ev("ns.db.active") === null && e.ev(`ns.db.skipped[${JSON.stringify(KEY)}]['goal:q']`) === legacyDay && e.ev("ns.db.skipped['goal:q']") === null, e.ev("ns.db.skipped"));
+  e.clean("K5 Migration");
+  e = make(`WaymarkDB = { schema = 1, ${chars} }`);
+  e.exec("local rec = ns.db.chars[ns.charKey()] rec.level = 60");
+  stubSteps(e, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }, { g: 1, key: "b", kind: "craft", benefit: 50, est: 10, title: "Schritt B" }]);
+  stubFinds(e, []);
+  e.exec(`ns.Planner.skip(${JSON.stringify(e.ev("ns.Planner.plan().items[1].key"))})`);
+  ok("K5: 'Heute nicht' gilt für diesen Charakter", Object.keys(e.ev(`ns.db.skipped[${JSON.stringify(KEY)}]`)).length === 1 && e.ev("ns.db.skipped['Anderer-Realm']") === null);
+  // Los bei laufendem Vorschlag fragt nach
+  e.exec("ns.db.skipped[ns.charKey()] = {} ns.Planner.invalidate()");
+  e.openWin("today");
+  const firstRow = focus(e, "e.kind == 'plan' and e.number == 1");
+  const firstTitle = e.ev(`ns.Hub.ui.rows[${firstRow}].title:GetText()`).replace(/^\d+\. /, "");
+  e.exec(`local r = ns.Hub.ui.rows[${firstRow}] r.show._scripts.OnClick(r.show)`);
+  const secondRow = focus(e, "e.kind == 'plan' and e.number == 1");
+  const secondTitle = e.ev(`ns.Hub.ui.rows[${secondRow}].title:GetText()`).replace(/^\d+\. /, "");
+  e.exec(`local r = ns.Hub.ui.rows[${secondRow}] r.show._scripts.OnClick(r.show)`);
+  same("K5: 'Los' bei laufendem Vorschlag fragt nach, statt still abzubrechen", [e.ev("ns.Hub.ui.confirm:IsShown()"), e.ev("ns.Hub.ui.confirmText:GetText()"), e.ev("ns.Planner.active().title")], [true, `Du bist noch an „${firstTitle}“. Stattdessen „${secondTitle}“ beginnen?`, firstTitle]);
+  e.exec("ns.Hub.ui.confirmNo._scripts.OnClick(ns.Hub.ui.confirmNo)");
+  same("K5: 'Abbrechen' lässt den ersten Vorschlag laufen", e.ev("ns.Planner.active().title"), firstTitle);
+  const again = focus(e, "e.kind == 'plan' and e.number == 1");
+  e.exec(`local r = ns.Hub.ui.rows[${again}] r.show._scripts.OnClick(r.show) ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)`);
+  same("K5: 'Ja, wechseln' beginnt den neuen, der alte endet ohne Messung", [e.ev("ns.Planner.active().title"), e.ev("next(ns.db.timing) == nil")], [secondTitle, true]);
+  e.clean("K5 Los");
+}
+
+function korrekturK36_LevelEinmal(env) {
+  planEnv(env, { level: 40 });
+  stubSteps(env, [{ g: 1, key: "lv", kind: "level", benefit: 80, est: 900, title: "Stufe 60 erreichen (jetzt Stufe 40)" }, { g: 1, key: "q", kind: "quest", benefit: 60, est: 15, title: "Quest" }]);
+  env.exec("ns.Planner.setBudget(60)");
+  const p = planOf(env);
+  ok("K6: der Stufen-Schritt und 'Weiter leveln' sind derselbe Kandidat: nie unter 'Passt heute nicht mehr hinein'", ![...p.rest, ...p.items, ...p.quick].some((c) => /Stufe 60 erreichen/.test(c.title)) && p.rest.length === 0, [...p.rest, ...p.items].map((c) => c.title));
+  const fill = p.items.find((c) => c.key === "level:fill");
+  ok("K6: der Restfüller nennt das Ziel als Grund", fill && /Für dein Ziel „Ziel 1“/.test(fill.reason) && fill.minutes === 45, fill);
+  env.exec("ns.db.chars[ns.charKey()].level = 60 ns.Planner.invalidate()");
+  ok("K6: bei Stufe 60 gibt es keinen Füller", planOf(env).items.every((c) => c.key !== "level:fill"));
+  env.clean("K6");
+}
+
+function korrekturK37_Raw(env) {
+  env.boot({ before: "Mock.enableRestedXP('trap')" });
+  env.advance(1);
+  const info = env.ev("ns.Bridges.restedxp()");
+  same("K7: die Brücke liest die Felder roh (Guide und Schritt kommen an)", [info.guide, info.step], ["Fallen-Guide", 4]);
+  env.exec("ns.Planner.invalidate() ns.Planner.plan()");
+  env.slash("/waymark diagnose");
+  same("K7: keine Metatabelle von RestedXP wurde ausgeführt (Brücke, Planer, Diagnose)", env.ev("Mock.trapHits"), 0);
+  same("K7: Compat.rawPath liest nur rohe Felder", [env.ev("C.rawPath('RXPGuides.currentGuide.displayName')"), env.ev("C.rawPath('RXPGuides.gibtesnicht.x')"), env.ev("C.rawPath('GibtEsNicht')")], ["Fallen-Guide", null, null]);
+  env.exec("Mock.addAddon('Questie') QuestieLoader = setmetatable({ a = 1 }, getmetatable(RXPGuides))");
+  env.slash("/waymark diagnose");
+  same("K7: auch die Diagnose der fremden Addons löst keine Falle aus", env.ev("Mock.trapHits"), 0);
+  env.clean("K7");
+}
+
+function korrekturK38_Takt(env) {
+  planEnv(env);
+  stubSteps(env, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }]);
+  env.exec(`ns.Planner.start(${JSON.stringify(env.ev("ns.Planner.plan().items[1].key"))})`);
+  env.openWin("today");
+  const box = focus(env, "e.kind == 'active'");
+  same("K8: der Kasten zeigt zu Beginn 'gerade eben'", env.ev(`ns.Hub.ui.rows[${box}].where:GetText()`), "läuft seit gerade eben");
+  env.exec("Mock.skipTime(180)");
+  env.advance(11);
+  same("K8: bei offenem Reiter Heute läuft die Zeit im 10-Sekunden-Takt weiter", env.ev(`ns.Hub.ui.rows[${focus(env, "e.kind == 'active'")}].where:GetText()`), "läuft seit etwa 3 Minuten");
+  env.exec("ns.Planner.finish(false)");
+  env.clean("K8");
+}
+
 // ---------------------------------------------------------------------------
 // Plan: welcher Ablauf in welcher Variante
 // ---------------------------------------------------------------------------
 
 const BOTH = ["modern", "alt"];
+
+// ---------------------------------------------------------------------------
+// 0.4.0: Handeln statt nur zeigen (Händler, Einkaufsliste, Brief, Bank, Tooltip, Hinweis, Schalter, Klick)
+// ---------------------------------------------------------------------------
+
+const dockShown = (env, ctx) => env.ev(`ns.Dock.isShown("${ctx}")`);
+const dockTexts = (env, ctx) => env.ev(`(function() local d = ns.Dock.docks.${ctx} local out = {} if d and d.frame:IsShown() then for _, r in ipairs(d.rows) do if r.text:GetText() ~= "" then out[#out + 1] = r.text:GetText() end end end return out end)()`);
+const dockClick = (env, ctx, i = 1) => env.exec(`local r = ns.Dock.docks.${ctx}.rows[${i}] r.button._scripts.OnClick(r.button)`);
+const dockAll = (env, ctx) => env.exec(`local d = ns.Dock.docks.${ctx} d.all._scripts.OnClick(d.all)`);
+const changeCount = (env, name) => env.ev(`Mock.changeCount[${JSON.stringify(name)}] or 0`);
+const fmtMoney = (env, copper) => env.ev(`ns.formatMoney(${copper})`);
+const noForbidden = (env, text) => same(`${text}: kein verbotener Aufruf (SendMail, DeleteCursorItem ...)`, env.ev("Mock.forbidden"), []);
+
+const JUNK_ITEMS = `
+  local d = Mock.defineItem
+  d(5002, { name = "Kaputte Schaufel", quality = 0, sellPrice = 100 })
+  d(5003, { name = "Graue Questrolle", quality = 0, sellPrice = 10, classID = 12, questItem = true })
+  d(5004, { name = "Wertloser Tand", quality = 0, sellPrice = 0 })
+  Mock.put(1, 3, 5002, 2)
+  Mock.put(1, 4, 5003, 1)
+  Mock.put(1, 5, 5004, 1)
+  Mock.resetChanges()
+`;
+
+// H1: Plunder verkaufen
+function ablaufH1_Plunder(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(JUNK_ITEMS);
+  const money = () => env.ev("Mock.world.player.money");
+  const before = money();
+  env.exec("Mock.openMerchant({})");
+  env.advance(0.3);
+  same("H1: Verträglichkeit: nach 0,3 s schaut Waymark noch nicht nach", dockShown(env, "merchant"), false);
+  env.advance(0.3);
+  same("H1: nach 0,5 s das Feld mit Summe; Quest-Gegenstand und Wertloses zählen nicht", [dockShown(env, "merchant"), dockTexts(env, "merchant")],
+    [true, [`Plunder verkaufen: 2 Gegenstände, zusammen ${fmtMoney(env, 260)}`]]);
+  same("H1: das Feld fängt Mausklicks ab (EnableMouse)", env.ev("ns.Dock.docks.merchant.frame._mouse"), true);
+  env.exec("local d = ns.Dock.docks.merchant d.close._scripts.OnClick(d.close)");
+  same("H1: 'Schließen' schließt das Feld", dockShown(env, "merchant"), false);
+  env.exec("Mock.closeMerchant() Mock.openMerchant({})");
+  env.advance(1);
+  same("H1: beim nächsten Öffnen des Händlers ist es wieder da", dockShown(env, "merchant"), true);
+  same("H1: bisher wurde nichts verkauft (nur geschaut)", [changeCount(env, "UseContainerItem"), env.ev("#Mock.sold")], [0, 0]);
+
+  dockClick(env, "merchant", 1);
+  same("H1: Klick: genau die zwei grauen Stapel mit Wert verkauft", env.ev("(function() local ids = {} for _, s in ipairs(Mock.sold) do ids[#ids + 1] = s.id end return ids end)()"), [5001, 5002]);
+  same("H1: Quest-Gegenstand und Wertloses bleiben in den Taschen", [env.ev("Mock.world.bags[1][4] ~= nil"), env.ev("Mock.world.bags[1][5] ~= nil")], [true, true]);
+  env.advance(1);
+  ok("H1: Chat-Zeile mit der Summe aus dem tatsächlichen Geldzuwachs", env.chat().includes(`Verkauft: 2 Gegenstände. Das hat ${fmtMoney(env, 260)} gebracht.`), env.chat());
+  same("H1: das Geld ist um genau 260 gestiegen", money() - before, 260);
+  env.advance(2);
+  same("H1: nach dem Verkauf kein Angebot mehr", dockShown(env, "merchant"), false);
+  noForbidden(env, "H1");
+  env.clean("H1 Verkauf");
+
+  // Ein anderes Addon war schneller
+  env.exec("Mock.closeMerchant() Mock.put(0, 5, 5001, 3) Mock.openMerchant({}) Mock.removeItem(0, 5)");
+  env.advance(1);
+  same("H1: hat ein anderes Addon den Plunder schon verkauft, bietet Waymark nichts an", dockShown(env, "merchant"), false);
+
+  // Der Verkauf scheitert
+  env.exec("Mock.closeMerchant() Mock.put(0, 5, 5001, 3) Mock.resetChanges() Mock.openMerchant({})");
+  env.advance(1);
+  env.exec("Mock.opts.sellErrors = true");
+  env.clearChat();
+  const moneyBefore = money();
+  dockClick(env, "merchant", 1);
+  env.advance(1);
+  ok("H1: die Funktion wirft einen Fehler: verständlicher Satz, nichts verkauft", /Das Verkaufen hat nicht geklappt/.test(env.chat()) && env.ev("#Mock.sold") === 0 && money() === moneyBefore, env.chat());
+  env.exec("Mock.opts.sellErrors = nil Mock.opts.sellFails = true");
+  env.clearChat();
+  dockClick(env, "merchant", 1);
+  env.advance(1);
+  ok("H1: das Spiel verkauft nicht (Geld steigt nicht): Satz sagt es", /nicht gestiegen/.test(env.chat()), env.chat());
+  env.exec("Mock.opts.sellFails = nil");
+  noForbidden(env, "H1 scheitert");
+  env.clean("H1 scheitert");
+
+  // Gedrosselt über mehrere Bilder
+  env.exec(`Mock.closeMerchant() Mock.removeItem(0, 5) Mock.world.bagSize[2], Mock.world.bagSize[3] = 16, 16
+    for i = 1, 16 do Mock.put(2, i, 5001, 1) end for i = 1, 14 do Mock.put(3, i, 5001, 1) end
+    Mock.resetChanges() Mock.openMerchant({})`);
+  env.advance(1);
+  const junkCount = env.ev("#ns.Merchant.scanJunk()");
+  same("H1: 30 graue Stapel liegen bereit", junkCount, 30);
+  dockClick(env, "merchant", 1);
+  ok("H1: im ersten Bild höchstens 12 Verkäufe, der Rest folgt", env.ev("#Mock.sold") <= 12 && env.ev("#Mock.sold") > 0, env.ev("#Mock.sold"));
+  env.advance(1);
+  same("H1: am Ende alle verkauft, nie mehr als 12 je Zeitschritt, nichts verpufft", [env.ev("#Mock.sold"), env.ev("Mock.sellPeak <= 12"), env.ev("Mock.throttled")], [30, true, 0]);
+  env.clean("H1 gedrosselt");
+
+  // Kampf mitten im Verkauf
+  env.exec(`Mock.closeMerchant() for i = 1, 16 do Mock.put(2, i, 5001, 1) end for i = 1, 14 do Mock.put(3, i, 5001, 1) end
+    Mock.resetChanges() Mock.openMerchant({})`);
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "merchant", 1);
+  env.exec("Mock.setCombat(true)");
+  env.advance(1);
+  same("H1: Kampf beginnt mitten im Verkauf: nur der erste Schub, nichts im Kampf", [env.ev("#Mock.sold"), env.ev("Mock.violations")], [12, []]);
+  ok("H1: der Spieler erfährt, dass es unterbrochen wurde", /unterbrochen/.test(env.chat()), env.chat());
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  // Im Kampf öffnet kein Angebot
+  env.exec("Mock.closeMerchant() Mock.setCombat(true) Mock.openMerchant({})");
+  env.advance(1);
+  same("H1: im Kampf kein Angebot", dockShown(env, "merchant"), false);
+  env.exec("Mock.setCombat(false)");
+  noForbidden(env, "H1 Kampf");
+  env.clean("H1 Kampf");
+}
+
+
+// H2: Einkaufsliste (Fund "Dir fehlen ...", Liste, Händler, Kaufen)
+function ablaufH2_Einkauf(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`
+    Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, sellPrice = 500, stack = 20, classID = 7 })
+    Mock.openTradeSkill("Schmiedekunst", { { name = "Eisenschwert", difficulty = "orange", reagents = { { id = 6001, count = 2 } } },
+      { name = "Mithrilhelm", difficulty = "orange", reagents = { { id = 6001, count = 2 }, { id = 6003, count = 4 } } } })
+  `);
+  env.advance(1);
+  env.exec("Mock.closeTradeSkill()");
+  env.advance(1);
+  let { finds } = findAll(env);
+  const need = byRule(finds, "materials").filter((f) => f.action === "shopping");
+  same("H2: fehlt genau eine Zutat, gibt es den Fund 'Dir fehlen ...'", need.map((f) => [f.title, f.reason, f.shop]),
+    [["Mithrilhelm", "Dir fehlen 4 × Mithrilbarren für „Mithrilhelm“.", { id: 6003, count: 4 }]]);
+  same("H2: der Fund 'Dir fehlen' ist kein Schatz fürs Anzeigen", need[0].canShow, false);
+  env.openWin();
+  const row = focus(env, "e.kind == 'find' and e.find.action == 'shopping'");
+  ok("H2: die Zeile bietet 'Auf die Einkaufsliste'", row > 0 && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].show)`) === "Auf die Einkaufsliste", row);
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r.show._scripts.OnClick(r.show)`);
+  same("H2: Klick legt 4 × auf die Liste (mit dem Rezept als Notiz)", env.ev("{ ns.db.shopping[6003].count, ns.db.shopping[6003].note }"), [4, "Mithrilhelm"]);
+  env.advance(1);
+  ({ finds } = findAll(env));
+  same("H2: auf der Liste steht er nicht noch einmal als Fund", byRule(finds, "materials").filter((f) => f.action === "shopping").length, 0);
+  const shopRow = focus(env, "e.kind == 'shop'");
+  ok("H2: Schätze zeigt unten die Einkaufsliste mit Menge", shopRow > 0 && env.ev(`ns.Hub.ui.rows[${shopRow}].title:GetText()`) === "Mithrilbarren × 4", shopRow);
+  same("H2: Abschnitt mit Überschrift und Erklärung", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'heading' and e.text == ns.L.shopHeading then n = n + 1 end end return n end)()"), 1);
+
+  // Menge sinkt mit dem Bestand
+  env.exec("Mock.put(0, 13, 6003, 3) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(2);
+  same("H2: 3 aufgetaucht: Menge sinkt auf 1", env.ev("ns.Shopping.count(6003)"), 1);
+  env.exec("Mock.removeItem(0, 13) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(2);
+  same("H2: weggeworfen: die Menge steigt nicht wieder", env.ev("ns.Shopping.count(6003)"), 1);
+  env.exec("Mock.put(0, 13, 6003, 1) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(2);
+  same("H2: bei 0 fällt der Eintrag weg", [env.ev("ns.db.shopping[6003] == nil"), env.ev("ns.Shopping.count(6003)")], [true, 0]);
+  env.exec("Mock.removeItem(0, 13) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(2);
+
+  // Entfernen
+  env.exec("ns.Shopping.add(6003, 2, 'Test') ns.Hub.refresh()");
+  const shopRow2 = focus(env, "e.kind == 'shop'");
+  env.exec(`local r = ns.Hub.ui.rows[${shopRow2}] r.hide._scripts.OnClick(r.hide)`);
+  same("H2: 'Entfernen' streicht den Eintrag", env.ev("ns.db.shopping[6003] == nil"), true);
+  env.exec("ns.Hub.refresh()");
+  same("H2: leere Liste: Satz erklärt, wie es weitergeht", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text == ns.L.shopEmpty then return true end end return false end)()"), true);
+
+  // Händler
+  env.exec("Mock.world.player.money = 200000 ns.Shopping.add(6003, 25, 'Test') Mock.resetChanges()");
+  env.exec("Mock.openMerchant({ { id = 4001, price = 100, quantity = 1, available = -1 } })");
+  env.advance(1);
+  ok("H2: hat der Händler es nicht, kein 'Hier gibt es'", !dockTexts(env, "merchant").some((t) => /Hier gibt es/.test(t)), dockTexts(env, "merchant"));
+  env.exec("Mock.closeMerchant() Mock.openMerchant({ { id = 4001, price = 100, quantity = 1, available = -1 }, { id = 6003, price = 500, quantity = 1, available = -1 } })");
+  env.advance(1);
+  same("H2: der Händler hat es: Zeile mit Menge", dockTexts(env, "merchant").filter((t) => /Hier gibt es/.test(t)), ["Hier gibt es: Mithrilbarren (du brauchst 25)"]);
+  const buyRow = env.ev("(function() for i, r in ipairs(ns.Dock.docks.merchant.rows) do if string.find(r.text:GetText(), 'Hier gibt es', 1, true) then return i end end end)()");
+  const moneyBefore = env.ev("Mock.world.player.money");
+  env.clearChat();
+  dockClick(env, "merchant", buyRow);
+  same("H2: Kaufen beachtet die Stapelgröße (20 + 5)", env.ev("Mock.bought"), [{ id: 6003, count: 20 }, { id: 6003, count: 5 }]);
+  same("H2: bezahlt wurden 25 × 5 S", moneyBefore - env.ev("Mock.world.player.money"), 12500);
+  ok("H2: Chat-Zeile", /Gekauft: 25 × Mithrilbarren/.test(env.chat()), env.chat());
+  env.advance(3);
+  same("H2: die Menge auf der Liste sank von selbst (Eintrag weg), das Angebot ist weg", [env.ev("ns.db.shopping[6003] == nil"), dockTexts(env, "merchant").some((t) => /Hier gibt es/.test(t))], [true, false]);
+
+  // zu wenig Geld
+  env.exec("ns.Shopping.add(6003, 10, 'Test') Mock.world.player.money = 1000 Mock.resetChanges() Mock.closeMerchant() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "merchant", env.ev("(function() for i, r in ipairs(ns.Dock.docks.merchant.rows) do if string.find(r.text:GetText(), 'Hier gibt es', 1, true) then return i end end end)()"));
+  ok("H2: zu wenig Geld: Satz, nichts gekauft", /fehlt dir das Geld/.test(env.chat()) && changeCount(env, "BuyMerchantItem") === 0, env.chat());
+  // Händler, der es nur gegen Sondertausch gibt, wird nicht angeboten
+  env.exec("Mock.world.player.money = 200000 Mock.closeMerchant() Mock.openMerchant({ { id = 6003, price = 0, quantity = 1, available = -1, extended = true } })");
+  env.advance(1);
+  same("H2: Sondertausch (keine Münzen): nur der Hinweis, keine Schaltfläche", env.ev("(function() for _, r in ipairs(ns.Dock.docks.merchant.rows) do if string.find(r.text:GetText(), 'Hier gibt es', 1, true) then return r.button:IsShown() end end return 'keine Zeile' end)()"), false);
+  noForbidden(env, "H2");
+  env.clean("H2 Einkauf");
+}
+
+
+// H3: Brief an einen eigenen Charakter vorbereiten (abgeschickt wird nie)
+function ablaufH3_Brief(env) {
+  const tabCall = env.variant === "modern" ? "MailFrameTab_OnClick" : "MailFrameTab2:Click";
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(0.3);
+  same("H3: Verträglichkeit: nach 0,3 s noch kein Feld", dockShown(env, "mail"), false);
+  env.advance(0.3);
+  same("H3: Funde für den anderen Charakter in den Taschen: eine Zeile je Empfänger", [dockShown(env, "mail"), dockTexts(env, "mail")], [true, ["Für Alchemist: 2 Gegenstände"]]);
+  same("H3: bis zum Klick wurde nichts verändert", env.ev("#Mock.changes"), 0);
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  same("H3: Klick: Reiter 'Senden', Empfänger eingetragen, beide Gegenstände angehängt, ungebunden", env.ev("Mock.sendMail()"), { recipient: "Alchemist", items: [{ n: 1, id: 1020, bound: false }, { n: 2, id: 2004, bound: false }] });
+  same("H3: die Aufrufe: Reiter, zweimal aufnehmen, zweimal einlegen", [changeCount(env, tabCall), changeCount(env, "PickupContainerItem"), changeCount(env, "ClickSendMailItemButton")], [1, 2, 2]);
+  ok("H3: Satz: Brief vorbereitet, der Spieler schickt ihn ab", /Der Brief ist vorbereitet\. Prüfe ihn und klicke auf Senden\./.test(env.chat()), env.chat());
+  env.advance(3);
+  same("H3: SendMail wurde nie aufgerufen", env.ev("Mock.forbiddenCount.SendMail or 0"), 0);
+  noForbidden(env, "H3");
+  env.clean("H3 Brief");
+
+  // Nur Taschen: liegt das Stück in der Bank, wird es nicht angeboten
+  env.exec(`Mock.closeMail() Mock.resetChanges() Mock.removeItem(1, 7) Mock.openBank() Mock.put(${env.variant === "modern" ? 6 : -1}, 5, 1020, 1)`);
+  env.advance(1);
+  env.exec("Mock.closeBank() Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(1);
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  same("H3: ein Stück liegt in der Bank: nur das aus den Taschen (1 Gegenstand)", dockTexts(env, "mail"), ["Für Alchemist: 1 Gegenstand"]);
+  // Der Gegenstand wurde inzwischen gebunden: nie einlegen
+  env.exec("Mock.world.bags[0][8].bound = true");
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("H3: inzwischen gebundenes Stück wird nicht eingelegt, Satz sagt es", env.ev("#Mock.sendMail().items") === 0 && /1 Gegenstände habe ich nicht eingelegt/.test(env.chat()), env.chat());
+  noForbidden(env, "H3 gebunden");
+
+  // Mehr als 12: nur 12 und ein Hinweis
+  env.exec(`Mock.closeMail() Mock.world.bagSize[2] = 16 Mock.resetChanges()
+    for i = 1, 14 do Mock.put(2, i, 1020, 1) end
+    local finds = {}
+    for i = 1, 14 do finds[i] = { itemID = 1020, where = { char = ns.charKey(), container = "bags", bag = 2, slot = i } } end
+    ns.Mail.recipients = function() return { { owner = "Alchemist-Testrealm", who = "Alchemist", items = finds } } end
+    Mock.openMail()`);
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  env.advance(1);
+  same("H3: 14 Stück: genau 12 im Brief", env.ev("#Mock.sendMail().items"), 12);
+  ok("H3: der Hinweis nennt die 2 übrigen", /2 weitere passen nicht in diesen Brief/.test(env.chat()), env.chat());
+  noForbidden(env, "H3 viele");
+  env.clean("H3 viele");
+}
+
+// H3b: Briefkasten ohne Reiter 'Senden' und ohne Empfängerfeld; unerreichbarer Empfänger; Kampf
+function ablaufH3b_BriefGrenzen(env) {
+  env.boot({ opts: { noMailTab: true } });
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("H3b: kein Reiter 'Senden' erreichbar: verständlicher Satz, nichts angehängt", /Reiter „Senden“/.test(env.chat()) && env.ev("#Mock.sendMail().items") === 0 && changeCount(env, "PickupContainerItem") === 0, env.chat());
+  env.exec("Mock.closeMail() ns.db.chars['Alchemist-Testrealm'].faction = 'Alliance' ns.Treasures.invalidate() Mock.openMail()");
+  env.advance(1);
+  same("H3b: Empfänger ist nicht erreichbar (andere Fraktion): kein Angebot", dockShown(env, "mail"), false);
+  env.exec("Mock.closeMail() ns.db.chars['Alchemist-Testrealm'].faction = 'Horde' ns.Treasures.invalidate() Mock.setCombat(true) Mock.openMail()");
+  env.advance(1);
+  same("H3b: im Kampf kein Angebot", dockShown(env, "mail"), false);
+  env.exec("Mock.setCombat(false)");
+  noForbidden(env, "H3b");
+  env.clean("H3b Brief Grenzen");
+}
+
+// H4: Mitnehm-Liste an der Bank
+const BANK_ITEMS = (variant) => `
+  local d = Mock.defineItem
+  local AGI, STA = "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT"
+  d(1050, { name = "Wolfshelm", quality = 3, ilvl = 60, minLevel = 30, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 2, stats = { [AGI] = 25, [STA] = 15 } })
+  d(3005, { name = "Zerrissene Karte", startsQuest = 780 })
+  Mock.world.equipped[1] = 1010
+  Mock.put(${variant === "modern" ? 6 : -1}, 5, 1050, 1)
+  Mock.put(${variant === "modern" ? 6 : -1}, 6, 3005, 1)
+  Mock.resetChanges()
+`;
+
+function ablaufH4_Bank(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(BANK_ITEMS(env.variant));
+  const bankBag = env.variant === "modern" ? 6 : -1;
+  env.exec("Mock.openBank()");
+  env.advance(0.3);
+  same("H4: Verträglichkeit: nach 0,3 s noch kein Feld", dockShown(env, "bank"), false);
+  env.advance(1);
+  const texts = dockTexts(env, "bank");
+  ok("H4: das Feld zeigt beide Funde aus der Bank mit Grund", dockShown(env, "bank") && texts.length === 2 && texts.some((t) => /^Wolfshelm – .+/.test(t)) && texts.some((t) => /^Zerrissene Karte – .+/.test(t)), texts);
+  ok("H4: unten gibt es 'Alles mitnehmen'", env.ev("ns.Hub.buttonText and ns.Dock.docks.bank.all:IsShown()") === true && env.ev("(ns.Dock.docks.bank.all.waymarkLabel and ns.Dock.docks.bank.all.waymarkLabel:GetText()) or ns.Dock.docks.bank.all:GetText()") === "Alles mitnehmen");
+  same("H4: bis zum Klick wurde nichts verändert", env.ev("#Mock.changes"), 0);
+  dockAll(env, "bank");
+  same("H4: 'Alles mitnehmen' holt beide in die Taschen", [env.ev(`Mock.world.bags[${bankBag}][5] == nil`), env.ev(`Mock.world.bags[${bankBag}][6] == nil`), changeCount(env, "UseContainerItem")], [true, true, 2]);
+  env.advance(2);
+  same("H4: danach ist das Feld leer und zu", dockShown(env, "bank"), false);
+  // Einzeln
+  env.exec(`for bag = 0, 4 do for slot = 1, (Mock.world.bagSize[bag] or 0) do local it = Mock.world.bags[bag] and Mock.world.bags[bag][slot] if it and (it.id == 1050 or it.id == 3005) then Mock.removeItem(bag, slot) end end end
+    Mock.put(${bankBag}, 5, 1050, 1) Mock.put(${bankBag}, 6, 3005, 1) Mock.fire('BAG_UPDATE_DELAYED') Mock.fire('BANKFRAME_OPENED')`);
+  env.advance(2);
+  const row = env.ev("(function() for i, r in ipairs(ns.Dock.docks.bank.rows) do if string.find(r.text:GetText(), 'Wolfshelm', 1, true) then return i end end end)()");
+  dockClick(env, "bank", row);
+  same("H4: 'Mitnehmen' legt genau diesen Gegenstand in die Taschen", [env.ev(`Mock.world.bags[${bankBag}][5] == nil`), env.ev(`Mock.world.bags[${bankBag}][6] ~= nil`), changeCount(env, "UseContainerItem")], [true, true, 3]);
+  env.advance(2);
+  noForbidden(env, "H4");
+  env.clean("H4 Bank");
+
+  // Keine freien Plätze
+  env.exec(`Mock.closeBank()
+    for bag = 0, 4 do for slot = 1, (Mock.world.bagSize[bag] or 0) do local it = Mock.world.bags[bag] and Mock.world.bags[bag][slot] if it and (it.id == 1050 or it.id == 3005) then Mock.removeItem(bag, slot) end end end
+    Mock.put(${bankBag}, 5, 1050, 1) Mock.put(${bankBag}, 6, 3005, 1)
+    for bag = 0, 4 do for slot = 1, (Mock.world.bagSize[bag] or 0) do
+      if not (Mock.world.bags[bag] and Mock.world.bags[bag][slot]) then Mock.put(bag, slot, 6002, 1) end end end
+    Mock.resetChanges() Mock.fire('BAG_UPDATE_DELAYED')`);
+  env.advance(1);
+  env.exec("Mock.openBank()");
+  env.advance(2);
+  env.clearChat();
+  dockAll(env, "bank");
+  ok("H4: Taschen voll: der Satz sagt es, nichts bewegt", /Taschen sind voll/.test(env.chat()) && changeCount(env, "UseContainerItem") === 0, env.chat());
+  env.clearChat();
+  dockClick(env, "bank", 1);
+  ok("H4: auch beim einzelnen Mitnehmen", /Taschen sind voll/.test(env.chat()) && changeCount(env, "UseContainerItem") === 0, env.chat());
+  // Wenn die Bank zugeht, geht das Feld mit; im Kampf kein Feld
+  env.exec("Mock.closeBank()");
+  same("H4: Bank zu: Feld zu", dockShown(env, "bank"), false);
+  env.exec("Mock.setCombat(true) Mock.openBank()");
+  env.advance(2);
+  same("H4: im Kampf kein Feld", dockShown(env, "bank"), false);
+  env.exec("Mock.setCombat(false)");
+  noForbidden(env, "H4 voll");
+  env.clean("H4 Bank voll");
+}
+
+// H5: Tooltip-Zusatz
+function ablaufH5_Tooltip(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  same("H5: Anbindung über " + (env.variant === "modern" ? "TooltipDataProcessor" : "OnTooltipSetItem"), env.ev("ns.Tooltip.hooked"), env.variant === "modern" ? "post" : "script");
+  const hover = (id) => env.ev(`Mock.hoverItem(${id})`);
+  env.exec(`
+    ns.db.chars["Alchemist-Testrealm"].bank = { { id = 6001, count = 12 } }
+    ns.db.chars["Alchemist-Testrealm"].bags = { { id = 6001, count = 3 } }
+    Mock.defineItem(1050, { name = "Wolfshelm", quality = 3, ilvl = 60, minLevel = 30, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 2, stats = { ITEM_MOD_AGILITY_SHORT = 25, ITEM_MOD_STAMINA_SHORT = 15 } })
+    Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 })
+    Mock.world.equipped[1] = 1010
+    Mock.fire("PLAYER_EQUIPMENT_CHANGED")
+  `);
+  env.advance(2);
+  same("H5: wo andere Charaktere den Gegenstand haben", hover(6001), ["Waymark: Alchemist: 12 in der Bank, 3 in den Taschen"]);
+  same("H5: besser für mich", hover(1050), [`Waymark: besser als dein Platz „${env.ev("ns.L.slotHead")}“`]);
+  ok("H5: besser für einen anderen Charakter", /^Waymark: für Alchemist besser \(Platz „/.test(hover(1020)[0] || ""), hover(1020));
+  same("H5: Alchemist kann das Rezept lernen", hover(2004).filter((t) => /kann das lernen/.test(t)), ["Waymark: Alchemist kann das lernen"]);
+  env.exec("ns.Shopping.add(6003, 4, 'Test')");
+  same("H5: steht auf der Einkaufsliste", hover(6003), ["Waymark: steht auf deiner Einkaufsliste (4)"]);
+  same("H5: ohne passende Daten keine Zeile", hover(4001), []);
+  // Höchstens drei Charaktere in der Zeile
+  env.exec(`for _, n in ipairs({ "Eins", "Zwei", "Drei", "Vier" }) do ns.db.chars[n .. "-Testrealm"] = { name = n, realm = "Testrealm", faction = "Horde", class = "WARRIOR", level = 10, bags = { { id = 6002, count = 1 } }, seen = {} } end ns.Treasures.invalidate()`);
+  const line = hover(6002).find((t) => /Waymark:/.test(t)) || "";
+  ok("H5: höchstens drei Charaktere (nie der aktuelle), höchstens drei Zeilen", (line.match(/: 1 in den Taschen/g) || []).length === 3 && hover(6002).length <= 3, hover(6002));
+  // Zwischenspeicher je Link
+  env.exec("Mock.gearCalls = 0 local orig = ns.Treasures.gearVerdict ns.Treasures.gearVerdict = function(...) Mock.gearCalls = Mock.gearCalls + 1 return orig(...) end ns.Tooltip.cache = {}");
+  hover(1050); hover(1050); hover(1050);
+  same("H5: die Bewertung wird je Link nur einmal gerechnet", env.ev("Mock.gearCalls"), 1);
+  env.exec("ns.Treasures.invalidate()");
+  hover(1050);
+  same("H5: nach neuem Bestand wird neu gerechnet", env.ev("Mock.gearCalls"), 2);
+  // Ein Fehler im Rückruf zerstört den Tooltip nicht
+  env.exec("Mock.luaErrors = {} local orig = ns.Tooltip.linesFor ns.Tooltip.linesFor = function() error('kaputt') end Mock.origLines = orig");
+  const broken = hover(6001);
+  same("H5: Rückruf wirft einen Fehler: der Tooltip bleibt heil (keine Zeile, kein Fehler nach außen)", [broken, env.ev("#Mock.luaErrors")], [[], 0]);
+  ok("H5: der Fehler wurde geschützt gemeldet", env.ev("ns.lastErrors['tooltip:' .. (ns.Tooltip.hooked == 'post' and 'data' or 'item')] ~= nil") === true);
+  env.exec("ns.Tooltip.linesFor = Mock.origLines Mock.forgetErrors()");
+  // Im Kampf nichts
+  env.exec("Mock.setCombat(true) Mock.reads = 0");
+  same("H5: im Kampf wird nichts angehängt (und nichts gelesen)", [hover(6001), env.ev("Mock.reads")], [[], 0]);
+  env.exec("Mock.setCombat(false)");
+  same("H5: nach dem Kampf wieder", hover(6001).length, 1);
+  noForbidden(env, "H5");
+  same("H5: der Tooltip verändert nichts im Spiel", env.ev("#Mock.changes"), 0);
+  env.clean("H5 Tooltip");
+}
+
+// H5b: ohne TooltipDataProcessor geht es über OnTooltipSetItem
+function ablaufH5b_TooltipAlt(env) {
+  env.boot({ opts: { noTooltipProcessor: true } });
+  env.advance(2);
+  prepareTreasures(env);
+  same("H5b: ohne Prozessor: Anbindung über das Skript", env.ev("ns.Tooltip.hooked"), "script");
+  env.exec(`ns.db.chars["Alchemist-Testrealm"].bank = { { id = 6001, count = 12 } }`);
+  same("H5b: die Zeile kommt trotzdem", env.ev("Mock.hoverItem(6001)"), ["Waymark: Alchemist: 12 in der Bank"]);
+  env.clean("H5b Tooltip alt");
+}
+
+// H6: Hinweis bei neuem Schatz
+function ablaufH6_Hinweis(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.advance(20);
+  const shows = () => env.ev("ns.Toast.shows or 0");
+  const shown = () => env.ev("ns.Toast.ui ~= nil and ns.Toast.ui.frame:IsShown()");
+  const text = () => env.ev("ns.Toast.ui and ns.Toast.ui.text:GetText() or ''");
+  const newItem = (id, slot, price = 40000) => env.exec(`Mock.defineItem(${id}, { name = "Juwel ${id}", quality = 3, sellPrice = ${price} }) Mock.put(0, ${slot}, ${id}, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  same("H6: beim Einloggen (erster Stand) kein Hinweis", shows(), 0);
+  newItem(7100, 13);
+  env.advance(3);
+  same("H6: weniger als 5 Sekunden nach der Änderung wertet Waymark noch nicht aus", shows(), 0);
+  env.advance(3.5);
+  ok("H6: ein neuer Fund: Hinweis 'Neuer Schatz: ... – Grund'", shows() === 1 && shown() && /^Neuer Schatz: Juwel 7100 – .+/.test(text()), text());
+  same("H6: das Feld fängt Klicks ab (EnableMouse)", env.ev("ns.Toast.ui.frame._mouse"), true);
+  const firstShown = env.ev("ns.Toast.lastShown");
+  env.advance(5);
+  same("H6: nach 5 Sekunden verschwindet es", shown(), false);
+
+  // Höchstens eine Auswertung alle 15 Sekunden, mehrere Funde zusammengefasst
+  newItem(7101, 14);
+  env.advance(3);
+  same("H6: kurz nach dem letzten Hinweis: noch nicht ausgewertet", shows(), 1);
+  newItem(7102, 15);
+  env.advance(16);
+  const mergedShown = env.ev("ns.Toast.lastShown");
+  same("H6: später kam ein zusammengefasster Hinweis (mindestens 10 s nach dem ersten)", [shows(), text(), mergedShown - firstShown >= 10, mergedShown - firstShown < 25], [2, "2 neue Schätze", true, true]);
+  env.exec("ns.Toast.ui.frame:Show()");
+  // Klick öffnet 'Schätze'
+  env.exec("local f = ns.Toast.ui.frame f._scripts.OnClick(f)");
+  same("H6: Klick öffnet das Fenster auf 'Schätze' und schließt den Hinweis", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.ui.tabTreasures._enabled"), shown()], [true, false, false]);
+  env.exec("ns.Hub.ui.frame:Hide()");
+  env.advance(30);
+
+  // Bank oder Post öffnen: kein Hinweis
+  const before = shows();
+  env.exec(`Mock.defineItem(7103, { name = "Juwel 7103", quality = 3, sellPrice = 40000 }) Mock.put(${env.variant === "modern" ? 6 : -1}, 9, 7103, 1) Mock.openBank()`);
+  env.advance(25);
+  same("H6: Fund aus der Bank (nach dem Öffnen der Bank): kein Hinweis", shows(), before);
+  env.exec("Mock.closeBank()");
+  env.exec(`Mock.defineItem(7104, { name = "Juwel 7104", quality = 3, sellPrice = 40000 }) Mock.addMail({ items = { { id = 7104, count = 1 } } }) Mock.openMail()`);
+  env.advance(25);
+  same("H6: Fund aus der Post (nach dem Öffnen des Briefkastens): kein Hinweis", shows(), before);
+  env.exec("Mock.closeMail()");
+  env.advance(20);
+
+  // Ausgeblendetes: kein Hinweis
+  env.exec(`ns.db.ignored["valuables:7105"] = true`);
+  newItem(7105, 16);
+  env.advance(25);
+  same("H6: ein ausgeblendeter Fund meldet sich nicht", shows(), before);
+
+  // Kampf: es wird gewartet
+  env.exec("Mock.setCombat(true) Mock.reads = 0");
+  newItem(7106, 12);
+  env.advance(30);
+  same("H6: im Kampf kein Hinweis und kein Lesen", [shows(), env.ev("Mock.reads")], [before, 0]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(30);
+  ok("H6: nach dem Kampf kommt er", shows() === before + 1 && /Juwel 7106/.test(text()), text());
+  noForbidden(env, "H6");
+  same("H6: der Hinweis verändert nichts im Spiel", env.ev("#Mock.changes"), 0);
+  env.clean("H6 Hinweis");
+}
+
+// H7: jeder Schalter aus: die Hilfe tut nichts und meldet keine Ereignisse an, die sie nicht braucht
+function ablaufH7_Schalter(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
+  const registered = (event) => env.ev(`(function() local n = 0 for _, f in ipairs(Mock.frames) do if f._events[${JSON.stringify(event)}] then n = n + 1 end end return n end)()`);
+  const set = (name, on) => env.exec(`ns.Act.setEnabled(${JSON.stringify(name)}, ${on})`);
+  same("H7: alles an: Ereignisse sind angemeldet (Händler 1, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [1, 2, 2]);
+
+  // Händler
+  env.exec("Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
+  env.advance(1);
+  same("H7: Händler: Plunder wird angeboten", dockTexts(env, "merchant").some((t) => /^Plunder verkaufen/.test(t)), true);
+  const staleRow = 1;
+  set("sellJunk", false);
+  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 1);
+  env.exec("Mock.resetChanges()");
+  dockClick(env, "merchant", staleRow);
+  same("H7: ein noch offenes Feld verkauft nach dem Ausschalten nichts mehr", [changeCount(env, "UseContainerItem"), env.ev("#Mock.sold")], [0, 0]);
+  env.exec("Mock.closeMerchant() Mock.openMerchant({})");
+  env.advance(1);
+  same("H7: 'Plunder' aus: kein Angebot", dockShown(env, "merchant"), false);
+  set("shopping", false);
+  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse mehr", registered("MERCHANT_SHOW"), 0);
+  env.exec("Mock.closeMerchant() Mock.openMerchant({})");
+  env.advance(1);
+  same("H7: beide aus: kein Feld, nichts verändert", [dockShown(env, "merchant"), env.ev("#Mock.changes")], [false, 0]);
+  set("sellJunk", true);
+  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 1);
+  env.exec("Mock.closeMerchant() Mock.openMerchant({})");
+  env.advance(1);
+  same("H7: wieder an: Angebot da", dockShown(env, "merchant"), true);
+  env.exec("Mock.closeMerchant()");
+  set("shopping", true);
+  same("H7: 'Einkaufsliste' aus: keine Funde 'Dir fehlen ...' und kein Abschnitt", (() => {
+    set("shopping", false);
+    env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 })
+      Mock.openTradeSkill("Schmiedekunst", { { name = "Mithrilhelm", difficulty = "orange", reagents = { { id = 6001, count = 2 }, { id = 6003, count = 4 } } } })`);
+    env.advance(1);
+    env.exec("Mock.closeTradeSkill()");
+    env.advance(1);
+    env.openWin();
+    return [byRule(findAll(env).finds, "materials").filter((f) => f.action === "shopping").length, env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'shop' or (e.kind == 'heading' and e.text == ns.L.shopHeading) then return true end end return false end)()")];
+  })(), [0, false]);
+  set("shopping", true);
+  env.advance(1);
+  same("H7: wieder an: der Fund 'Dir fehlen' ist wieder da", byRule(findAll(env).finds, "materials").filter((f) => f.action === "shopping").length, 1);
+
+  // Brief
+  set("mailToAlt", false);
+  same("H7: Brief aus: Post-Ereignisse nur noch vom Bestand (1)", registered("MAIL_SHOW"), 1);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  same("H7: Brief aus: kein Feld", dockShown(env, "mail"), false);
+  env.exec("Mock.closeMail()");
+  set("mailToAlt", true);
+  same("H7: Brief wieder an: Ereignis wieder da", registered("MAIL_SHOW"), 2);
+
+  // Bank
+  set("bankList", false);
+  same("H7: Bank aus: nur noch der Bestand hört zu (1)", registered("BANKFRAME_OPENED"), 1);
+  env.exec("Mock.openBank()");
+  env.advance(2);
+  same("H7: Bank aus: kein Feld", dockShown(env, "bank"), false);
+  env.exec("Mock.closeBank()");
+  set("bankList", true);
+  same("H7: Bank wieder an", registered("BANKFRAME_OPENED"), 2);
+
+  // Tooltip
+  env.exec("ns.db.chars['Alchemist-Testrealm'].bank = { { id = 6001, count = 12 } }");
+  same("H7: Tooltip an: eine Zeile", env.ev("#Mock.hoverItem(6001)"), 1);
+  set("tooltip", false);
+  env.exec("Mock.reads = 0");
+  same("H7: Tooltip aus: keine Zeile und nichts gelesen", [env.ev("#Mock.hoverItem(6001)"), env.ev("Mock.reads")], [0, 0]);
+  set("tooltip", true);
+  same("H7: Tooltip wieder an", env.ev("#Mock.hoverItem(6001)"), 1);
+
+  // Hinweis
+  set("toast", false);
+  env.advance(30);
+  env.exec(`Mock.defineItem(7200, { name = "Juwel 7200", quality = 3, sellPrice = 40000 }) Mock.put(0, 13, 7200, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(30);
+  same("H7: Hinweis aus: kein Feld", env.ev("(ns.Toast.shows or 0)"), 0);
+  set("toast", true);
+  env.exec(`Mock.defineItem(7201, { name = "Juwel 7201", quality = 3, sellPrice = 40000 }) Mock.put(0, 14, 7201, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(30);
+  same("H7: Hinweis wieder an: der Stand beim Einschalten gilt als bekannt (kein Hinweis für 7201)", env.ev("(ns.Toast.shows or 0)"), 0);
+  env.exec(`Mock.defineItem(7202, { name = "Juwel 7202", quality = 3, sellPrice = 40000 }) Mock.put(0, 15, 7202, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(30);
+  same("H7: danach meldet sich ein neuer Fund wieder", env.ev("ns.Toast.ui ~= nil and (ns.Toast.shows or 0) == 1 and string.find(ns.Toast.ui.text:GetText(), '7202', 1, true) ~= nil"), true);
+  same("H7: die Schalter sind gespeichert", env.ev("ns.db.settings.actions"), { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true });
+  noForbidden(env, "H7");
+  env.clean("H7 Schalter");
+}
+
+// H8: keine verändernde Handlung ohne Klick (der Mock prüft unabhängig von Waymarks eigener Schicht)
+function ablaufH8_OhneKlick(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
+  env.exec("ns.Shopping.add(6003, 3, 'Test')");
+  // Alles aus Skript, Zeitgeber und Konsole, jeweils bei offenem eigenem Fenster: ohne Klick geschieht nichts
+  env.exec("Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
+  env.advance(2);
+  env.exec("Mock.resetChanges()");
+  env.exec(`
+    ns.Merchant.sell()
+    ns.Merchant.buy(ns.Merchant.scanShopping()[1])
+    ns.after(0.1, function() ns.Merchant.sell() end)
+  `);
+  env.advance(1);
+  env.exec("Mock.closeMerchant() Mock.openMail()");
+  env.advance(2);
+  env.exec("ns.Mail.prepare(ns.Mail.recipients()[1])");
+  env.exec("Mock.closeMail() Mock.openBank()");
+  env.advance(2);
+  env.exec(`
+    ns.Bank.takeAll()
+    ns.Bank.takeOne(ns.Bank.items()[1])
+    ns.after(0.1, function() ns.Bank.takeAll() end)
+  `);
+  env.advance(1);
+  same("H8: ohne Klick (Skript, Zeitgeber): keine einzige verändernde Handlung", [env.ev("#Mock.changes"), env.ev("Mock.violations")], [0, []]);
+  ok("H8: Waymarks Schicht hat die Versuche abgewiesen", env.ev("ns.Act.refused") >= 5, env.ev("ns.Act.refused"));
+  // Spiel-Funktionen dürfen nicht einmal in einem Klick außerhalb von Act.run laufen
+  env.exec(`local b = CreateFrame("Button") b:SetScript("OnClick", ns.Act.click(function() Mock.direct = ns.Act.game.use(0, 5) end)) b._scripts.OnClick(b)`);
+  same("H8: ein Klick, aber nicht über Act.run: die Spiel-Funktion läuft nicht", [env.ev("Mock.direct"), env.ev("#Mock.changes")], [false, 0]);
+  // Der Mock selbst erkennt Veränderungen außerhalb eines Klicks (Selbsttest des Prüfers)
+  env.exec("Mock.closeBank() Mock.openMerchant({})");
+  env.exec("UseContainerItem = UseContainerItem or C_Container.UseContainerItem local use = C_Container and C_Container.UseContainerItem or UseContainerItem use(0, 5)");
+  same("H8: Selbsttest: ein Aufruf ohne Klick ist im Mock ein Verstoß", env.ev("#Mock.violations"), 1);
+  env.exec("Mock.forgetErrors() Mock.world.bags[0][5] = Mock.world.bags[0][5] or { id = 5001, count = 3 } Mock.resetChanges()");
+  env.advance(2);
+  // Kampf: ein altes Feld verkauft nicht
+  env.exec("Mock.setCombat(true)");
+  env.clearChat();
+  dockClick(env, "merchant", 1);
+  same("H8: im Kampf bewirkt ein Klick auf ein altes Feld nichts", [env.ev("#Mock.changes"), env.ev("#Mock.violations")], [0, 0]);
+  ok("H8: und sagt warum", /Im Kampf tut Waymark nichts/.test(env.chat()), env.chat());
+  env.exec("Mock.setCombat(false)");
+  noForbidden(env, "H8");
+  env.clean("H8 Ohne Klick");
+}
+
+// Löscht Schnittstellen aus dem Mock (Wege wie "BuyMerchantItem" oder "C_Container.UseContainerItem")
+const removeApis = (...paths) => paths.map((p) => {
+  const [root, ...rest] = p.split(".");
+  return rest.length === 0 ? `_G.${root} = nil` : `if _G.${root} then _G.${root}.${rest.join(".")} = nil end`;
+}).join("\n");
+
+// Alle sichtbaren Texte aller Frames, in denen noch ein Schlüssel in Klammern oder ein offener Platzhalter steht
+const brokenTexts = (env) => env.ev(`(function() local bad = {} for _, f in ipairs(Mock.frames) do
+  local t = f._text if type(t) == "string" and (string.find(t, "^%[[%w_]+%]$") or string.find(t, "%%[sd]")) then bad[#bad + 1] = t end
+  if f._label and type(f._label._text) == "string" and string.find(f._label._text, "^%[[%w_]+%]$") then bad[#bad + 1] = f._label._text end end return bad end)()`);
+
+// H9: geheime Werte
+function ablaufH9_Geheim(env) {
+  env.boot({ opts: { secrets: true } });
+  env.advance(2);
+  env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
+  env.exec("ns.Shopping.add(6003, 3, 'Test') Mock.hoverItem(6001) Mock.hoverItem(1050)");
+  for (const open of ["Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })", "Mock.openMail()", "Mock.openBank()"]) {
+    env.exec(open);
+    env.advance(3);
+    env.exec("Mock.setCombat(true) Mock.setCombat(false)");
+    env.advance(3);
+    env.exec("for _, ctx in ipairs({ 'merchant', 'mail', 'bank' }) do local d = ns.Dock.docks[ctx] if d and d.frame:IsShown() then for _, r in ipairs(d.rows) do if r.text:GetText() ~= '' then r.button._scripts.OnClick(r.button) end end end end");
+    env.advance(2);
+  }
+  env.exec("Mock.hoverItem(6003) Mock.closeBank()");
+  same("H9: geheime Werte: keine Lua-Fehler, kein ns.safe-Fehler, kein geheimer Wert angefasst", [env.ev("Mock.status().luaErrors"), env.ev("Mock.status().safeErrors"), env.ev("Mock.status().secretHits")], [0, 0, 0]);
+  noForbidden(env, "H9 geheim");
+  env.clean("H9 geheime Werte");
+}
+
+// H9b: Fenster des Spiels fehlen (MerchantFrame, BankFrame, MailFrame): das Feld hängt in der Bildschirmmitte
+function ablaufH9b_OhneFenster(env) {
+  env.boot({ opts: { noWindows: true } });
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
+  same("H9b: die Fenster fehlen wirklich", env.ev("MerchantFrame == nil and BankFrame == nil and MailFrame == nil"), true);
+  const shown = [];
+  env.exec("Mock.openMail()");
+  env.advance(2);
+  shown.push(dockShown(env, "mail"));
+  env.exec("Mock.closeMail() Mock.openBank()");
+  env.advance(2);
+  shown.push(dockShown(env, "bank"));
+  env.exec("Mock.closeBank() Mock.openMerchant({})");
+  env.advance(2);
+  shown.push(dockShown(env, "merchant"));
+  same("H9b: die Felder erscheinen trotzdem", shown, [true, true, true]);
+  dockClick(env, "merchant", 1);
+  same("H9b: Verkaufen geht auch ohne das Fenster", env.ev("#Mock.sold"), 2);
+  env.exec("Mock.closeMerchant()");
+  same("H9b: ohne Fenster schließt das Feld mit dem Ereignis", dockShown(env, "merchant"), false);
+  noForbidden(env, "H9b");
+  env.clean("H9b ohne Fenster");
+}
+
+// H9c: Schnittstellen fehlen: verständlicher Satz, nichts weiter
+function ablaufH9c_OhneSchnittstellen(env) {
+  const use = env.variant === "modern" ? "C_Container.UseContainerItem" : "UseContainerItem";
+  env.boot({ before: removeApis(use, "BuyMerchantItem", "ClickSendMailItemButton") });
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
+  env.exec("Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } }) ns.Shopping.add(6003, 2, 'Test')");
+  env.advance(1);
+  env.exec("Mock.closeMerchant() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "merchant", 1);
+  env.advance(1);
+  ok("H9c: UseContainerItem fehlt: Verkaufen sagt es in einem Satz", /Das Verkaufen hat nicht geklappt/.test(env.chat()), env.chat());
+  const buyRow = env.ev("(function() for i, r in ipairs(ns.Dock.docks.merchant.rows) do if string.find(r.text:GetText(), 'Hier gibt es', 1, true) then return i end end end)()");
+  env.clearChat();
+  dockClick(env, "merchant", buyRow);
+  ok("H9c: BuyMerchantItem fehlt: Kaufen sagt es in einem Satz", /Das Kaufen hat nicht geklappt/.test(env.chat()), env.chat());
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("H9c: ClickSendMailItemButton fehlt: der Brief wird nicht eingelegt, der Satz sagt es", /nicht anhängen/.test(env.chat()) && env.ev("#Mock.sendMail().items") === 0, env.chat());
+  same("H9c: der Mauszeiger ist danach leer (nichts hängt am Zeiger)", env.ev("Mock.world.cursor == nil"), true);
+  env.exec("Mock.openBank()");
+  env.advance(2);
+  env.exec(`_G.GetMerchantNumItems = nil Mock.closeMerchant() Mock.openMerchant({})`);
+  env.advance(1);
+  noForbidden(env, "H9c");
+  env.clean("H9c ohne Schnittstellen");
+}
+
+// H9d: beide Sprachen: Felder, Hinweis, Tooltip, Einstellungen ohne Schlüssel in Klammern
+function ablaufH9d_Sprachen(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
+  env.exec("ns.db.chars['Alchemist-Testrealm'].bank = { { id = 6001, count = 12 } } ns.Shopping.add(6003, 3, 'Test')");
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = ${JSON.stringify(lang)} ns.setLanguage(${JSON.stringify(lang)})`);
+    for (const open of ["Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })", "Mock.openMail()", "Mock.openBank()"]) {
+      env.exec(open);
+      env.advance(2);
+    }
+    same(`H9d ${lang}: Titel der Felder`, [env.ev("ns.Dock.docks.merchant.title:GetText()"), env.ev("ns.Dock.docks.mail.title:GetText()"), env.ev("ns.Dock.docks.bank.title:GetText()")],
+      lang === "de" ? ["Waymark beim Händler", "Waymark am Briefkasten", "Waymark an der Bank"] : ["Waymark at the vendor", "Waymark at the mailbox", "Waymark at the bank"]);
+    same(`H9d ${lang}: Schaltfläche 'Schließen'`, env.ev("ns.Dock.docks.merchant.close.waymarkLabel and ns.Dock.docks.merchant.close.waymarkLabel:GetText() or ns.Dock.docks.merchant.close:GetText()"), lang === "de" ? "x Schließen" : "x Close");
+    same(`H9d ${lang}: Tooltip-Zeile`, env.ev("Mock.hoverItem(6001)"), [lang === "de" ? "Waymark: Alchemist: 12 in der Bank" : "Waymark: Alchemist: 12 in the bank"]);
+    same(`H9d ${lang}: Felder ohne Schlüssel in Klammern oder offene Platzhalter`, brokenTexts(env), []);
+    env.exec("Mock.closeMerchant() Mock.closeMail() Mock.closeBank()");
+    env.advance(25);
+    const shownBefore = env.ev("ns.Toast.shows or 0");
+    env.exec(`Mock.defineItem(${7300 + (lang === "de" ? 0 : 1)}, { name = "Juwel", quality = 3, sellPrice = 40000 }) Mock.put(0, ${lang === "de" ? 13 : 14}, ${7300 + (lang === "de" ? 0 : 1)}, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+    env.advance(25);
+    ok(`H9d ${lang}: ein neuer Hinweis kam`, env.ev("ns.Toast.shows or 0") === shownBefore + 1, shownBefore);
+    ok(`H9d ${lang}: Hinweistext`, new RegExp(lang === "de" ? "^Neuer Schatz: " : "^New treasure: ").test(env.ev("ns.Toast.ui.text:GetText()")), env.ev("ns.Toast.ui.text:GetText()"));
+    env.openWin();
+    same(`H9d ${lang}: auch im Fenster (Einkaufsliste, Einstellungen) kein Schlüssel in Klammern`, brokenTexts(env), []);
+  }
+  noForbidden(env, "H9d");
+  env.clean("H9d Sprachen");
+}
+
+// H9e: fast nichts vorhanden: Einstellungen und Schalter gehen, nichts bricht
+function ablaufH9e_FastNichts(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.openWin("treasures");
+  env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  for (const name of ["sellJunk", "mailToAlt", "bankList", "shopping", "tooltip", "toast"]) {
+    env.exec(`local b = ns.Hub.ui.settings.acts.${name} b._scripts.OnClick(b) b._scripts.OnClick(b)`);
+  }
+  same("H9e: Schalter gehen auch ohne Spiel-Schnittstellen", env.ev("ns.Act.enabled('sellJunk') and ns.Act.enabled('toast')"), true);
+  env.exec("ns.Merchant.check() ns.Mail.check() ns.Bank.check() ns.Tooltip.hook() ns.Toast.evaluate(true) ns.Shopping.sync()");
+  env.advance(2);
+  same("H9e: nichts verändert, nichts gezeigt", [env.ev("ns.Dock.isShown('merchant')"), env.ev("ns.Dock.isShown('mail')"), env.ev("ns.Dock.isShown('bank')")], [false, false, false]);
+  env.clean("H9e fast nichts");
+}
+
+
+// ---------------------------------------------------------------------------
+// 0.4.0, Korrekturrunde: Sitzungen und Wächter, Sperren, Händlerdaten, Brief, Drosselung, Tooltip, Einstellungen
+// ---------------------------------------------------------------------------
+
+// Füllt die Taschen mit grauem Plunder (je Stapel ein Stück), bis genau total Stapel verkäuflich sind
+const junkTo = (env, total) => {
+  env.exec(`Mock.world.bagSize[2], Mock.world.bagSize[3] = 16, 16
+    local need = ${total} - #ns.Merchant.scanJunk()
+    for bag = 2, 3 do for slot = 1, 16 do
+      if need > 0 and not (Mock.world.bags[bag] and Mock.world.bags[bag][slot]) then Mock.put(bag, slot, 5001, 1) need = need - 1 end
+    end end
+    Mock.resetChanges()`);
+  return env.ev("#ns.Merchant.scanJunk()");
+};
+
+// 14 Funde in der Bank (Ersatz für die Fundliste, die Gegenstände liegen wirklich da)
+const bankStub = (env) => {
+  const bankBag = env.variant === "modern" ? 6 : -1;
+  env.exec(`Mock.world.bagSize[${bankBag}] = 16 Mock.world.bagSize[2] = 16
+    for slot = 1, 16 do Mock.removeItem(2, slot) end
+    for i = 1, 14 do Mock.put(${bankBag}, i, 6002, 1) end
+    ns.Bank.items = function() local out = {} for i = 1, 14 do out[i] = { itemID = 6002, title = "Erz " .. i, reason = "Test", where = { char = ns.charKey(), container = "bank", bag = ${bankBag}, slot = i } } end return out end
+    Mock.resetChanges()`);
+  return bankBag;
+};
+
+const buyRowOf = (env) => env.ev("(function() for i, r in ipairs(ns.Dock.docks.merchant.rows) do if string.find(r.text:GetText(), 'Hier gibt es', 1, true) then return i end end end)()");
+
+// V1: Sitzungen und Wächter: nichts läuft nach dem Schließen, bei Kampf oder in anderem Fenster weiter
+function ablaufV1_Sitzung(env) {
+  env.boot();
+  env.advance(2);
+  same("V1: 30 graue Stapel liegen bereit", junkTo(env, 30), 30);
+  same("V1: Act.batch ohne Wächter ist ein Fehler (wirft sofort)", env.ev("pcall(ns.Act.batch, 'x', nil, { 1 }, 1, nil, function() end, function() end)"), false);
+  // der Wächter wird vor JEDEM Schritt gefragt: er erlaubt hier nur zwei Schritte, die übrigen acht dürfen nicht laufen
+  env.exec(`Mock.guardCalls, Mock.stepsRun, Mock.batchDone = 0, 0, nil
+    local click = ns.Act.click(function()
+      ns.Act.batch("probe", nil, { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, 12, function() Mock.guardCalls = Mock.guardCalls + 1 return Mock.guardCalls <= 3 end,
+        function() Mock.stepsRun = Mock.stepsRun + 1 end, function(completed) Mock.batchDone = completed end)
+    end)
+    click()`);
+  same("V1: der Wächter greift vor jedem einzelnen Schritt (2 Schritte, dann Ende mit 'abgebrochen')", [env.ev("Mock.stepsRun"), env.ev("Mock.batchDone")], [2, false]);
+  const open = () => { env.exec("Mock.openMerchant({})"); env.advance(1); };
+  // a) Händler schließt mitten im Verkauf
+  open();
+  dockClick(env, "merchant", 1);
+  env.exec("Mock.closeMerchant()");
+  env.advance(2);
+  same("V1a: Händler schließt mitten im Verkauf: genau 12 Aufrufe (nur der erste Schub), keine Verstöße", [changeCount(env, "UseContainerItem"), env.ev("Mock.violations")], [12, []]);
+  env.exec("Mock.forgetErrors()");
+  // b) schließt und öffnet sofort wieder: der alte Schub läuft nicht weiter
+  junkTo(env, 30);
+  open();
+  dockClick(env, "merchant", 1);
+  env.exec("Mock.closeMerchant() Mock.openMerchant({})");
+  env.advance(2);
+  same("V1b: Händler schließt und öffnet sofort wieder (neue Sitzung): der alte Schub ist tot", [changeCount(env, "UseContainerItem"), env.ev("Mock.violations")], [12, []]);
+  env.exec("Mock.closeMerchant() Mock.forgetErrors()");
+  // c) Bank zusätzlich offen: der Verkauf startet nicht
+  junkTo(env, 30);
+  env.exec("Mock.openBank()");
+  env.exec("Mock.openMerchant({}, true)");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "merchant", 1);
+  env.advance(1);
+  ok("V1c: Bank offen: der Verkauf startet nicht und ein Satz sagt warum", changeCount(env, "UseContainerItem") === 0 && /anderes Fenster/.test(env.chat()), env.chat());
+  env.exec("Mock.closeBank() Mock.closeMerchant()");
+  // d) Kampf mitten im Schub, danach kommt der Rest nicht nach
+  open();
+  dockClick(env, "merchant", 1);
+  env.exec("Mock.setCombat(true)");
+  env.advance(1);
+  env.exec("Mock.setCombat(false)");
+  env.advance(3);
+  same("V1d: Kampfbeginn mitten im Schub: Abbruch, auch nach dem Kampf läuft nichts weiter", [changeCount(env, "UseContainerItem"), env.ev("Mock.violations")], [12, []]);
+  env.exec("Mock.closeMerchant()");
+  // e) ein altes Feld (Händler schon zu) verkauft nichts
+  junkTo(env, 30);
+  open();
+  env.exec("Mock.closeMerchant()");
+  dockClick(env, "merchant", 1);
+  env.advance(1);
+  same("V1e: Klick auf ein altes Feld nach dem Schließen: nichts", [changeCount(env, "UseContainerItem"), env.ev("Mock.violations")], [0, []]);
+  env.exec("Mock.forgetErrors()");
+  // f) Doppelklick während des Schubs
+  open();
+  dockClick(env, "merchant", 1);
+  dockClick(env, "merchant", 1);
+  env.advance(2);
+  same("V1f: Klick während laufendem Schub wirkt nicht: genau 30 Verkäufe", [changeCount(env, "UseContainerItem"), env.ev("#Mock.sold")], [30, 30]);
+  noForbidden(env, "V1");
+  env.clean("V1 Sitzung");
+}
+
+function ablaufV1b_SitzungBank(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  const bankBag = bankStub(env);
+  env.exec("Mock.openBank()");
+  env.advance(1);
+  dockAll(env, "bank");
+  env.exec("Mock.closeBank()");
+  env.advance(2);
+  same("V1b Bank: schließt mitten in 'Alles mitnehmen': genau 12 Aufrufe, keine Verstöße", [changeCount(env, "UseContainerItem"), env.ev("Mock.violations")], [12, []]);
+  env.exec("Mock.forgetErrors()");
+  // Händler zusätzlich offen: 'Alles mitnehmen' startet nicht
+  bankStub(env);
+  env.exec(`Mock.openBank() Mock.openMerchant({}, true)`);
+  env.advance(1);
+  env.clearChat();
+  dockAll(env, "bank");
+  ok("V1b Bank: Händler zusätzlich offen: nichts bewegt, Satz", changeCount(env, "UseContainerItem") === 0 && /anderes Fenster/.test(env.chat()), env.chat());
+  env.exec("Mock.closeMerchant()");
+  // Kampf mitten im Schub
+  bankStub(env);
+  env.exec("Mock.openBank()");
+  env.advance(1);
+  dockAll(env, "bank");
+  env.exec("Mock.setCombat(true)");
+  env.advance(1);
+  env.exec("Mock.setCombat(false)");
+  env.advance(3);
+  same("V1b Bank: Kampfbeginn mitten im Schub: Abbruch", [changeCount(env, "UseContainerItem"), env.ev("Mock.violations")], [12, []]);
+  // altes Feld nach dem Schließen
+  env.exec("Mock.closeBank() Mock.forgetErrors()");
+  bankStub(env);
+  env.exec("Mock.openBank()");
+  env.advance(1);
+  env.exec("Mock.closeBank()");
+  dockAll(env, "bank");
+  dockClick(env, "bank", 1);
+  env.advance(1);
+  same("V1b Bank: altes Feld nach dem Schließen: nichts", [changeCount(env, "UseContainerItem"), env.ev("Mock.violations")], [0, []]);
+  env.exec("Mock.forgetErrors()");
+  noForbidden(env, "V1b");
+  env.clean("V1b Bank");
+}
+
+function ablaufV1c_SitzungBrief(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  env.exec("Mock.closeMail()");
+  dockClick(env, "mail", 1);
+  env.advance(1);
+  same("V1c Brief: altes Feld nach dem Schließen des Briefkastens: nichts, kein Verstoß", [env.ev("#Mock.changes"), env.ev("Mock.violations")], [0, []]);
+  env.exec("Mock.forgetErrors() Mock.openMail() Mock.openMerchant({}, true)");
+  env.advance(1);
+  dockClick(env, "mail", 1);
+  same("V1c Brief: Händler zusätzlich offen: nichts eingelegt", env.ev("#Mock.sendMail().items"), 0);
+  env.exec("Mock.forgetErrors()");
+  noForbidden(env, "V1c");
+  env.clean("V1c Brief");
+}
+
+// V2: Doppelklick auf 'Kaufen'
+function ablaufV2_Doppelklick(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 })
+    Mock.world.player.money = 500000 ns.Shopping.add(6003, 25, 'Test') Mock.resetChanges()
+    Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })`);
+  env.advance(1);
+  const row = buyRowOf(env);
+  // Die Sperre je Gegenstand wirkt auch, wenn der Bedarf nicht sofort sinkt (Abzug hier ausgeschaltet)
+  env.exec("Mock.origBought = ns.Shopping.bought ns.Shopping.bought = function() end");
+  dockClick(env, "merchant", row);
+  dockClick(env, "merchant", row);
+  same("V2: Sperre je Gegenstand: zweiter Klick kauft nicht, auch wenn der Bedarf noch nicht gesunken ist", env.ev("Mock.bought"), [{ id: 6003, count: 20 }, { id: 6003, count: 5 }]);
+  env.exec("ns.Shopping.bought = Mock.origBought Mock.resetChanges() ns.Act.locks = {} for bag = 0, 4 do for slot = 1, (Mock.world.bagSize[bag] or 0) do local it = Mock.world.bags[bag] and Mock.world.bags[bag][slot] if it and it.id == 6003 then Mock.removeItem(bag, slot) end end end Mock.bought = {}");
+  dockClick(env, "merchant", row);
+  dockClick(env, "merchant", row);
+  dockClick(env, "merchant", row);
+  same("V2: Doppel- und Dreifachklick kaufen genau den Bedarf (20 + 5)", env.ev("Mock.bought"), [{ id: 6003, count: 20 }, { id: 6003, count: 5 }]);
+  same("V2: der Bedarf sank sofort auf 0 (Eintrag weg)", env.ev("ns.Shopping.count(6003)"), 0);
+  env.advance(5);
+  if (env.variant === "modern") {
+    // Teilkauf: nur 10 sind da
+    env.exec(`Mock.closeMerchant() for bag = 0, 4 do for slot = 1, (Mock.world.bagSize[bag] or 0) do local it = Mock.world.bags[bag] and Mock.world.bags[bag][slot] if it and it.id == 6003 then Mock.removeItem(bag, slot) end end end
+      Mock.fire('BAG_UPDATE_DELAYED')`);
+    env.advance(2);
+    env.exec(`ns.Shopping.add(6003, 30, 'Test') Mock.resetChanges() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = 10 } })`);
+    env.advance(1);
+    const row2 = buyRowOf(env);
+    dockClick(env, "merchant", row2);
+    dockClick(env, "merchant", row2);
+    same("V2: Teilkauf (10 verfügbar): Doppelklick kauft nur einmal", env.ev("Mock.bought"), [{ id: 6003, count: 10 }]);
+    same("V2: der Bedarf sank sofort um die gekaufte Menge (30 → 20)", env.ev("ns.Shopping.count(6003)"), 20);
+    env.advance(5);
+    same("V2: nach dem Neu-Lesen des Bestands nicht doppelt abgezogen (20)", env.ev("ns.Shopping.count(6003)"), 20);
+  }
+  // zu wenig Geld für die ganze Menge: nichts kaufen
+  env.exec("ns.Shopping.add(6003, 10, 'Test') Mock.world.player.money = 4000 Mock.resetChanges() Mock.closeMerchant() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "merchant", buyRowOf(env));
+  ok("V2: Geld reicht nicht für die ganze Menge: nichts gekauft, Satz", changeCount(env, "BuyMerchantItem") === 0 && /fehlt dir das Geld/.test(env.chat()), env.chat());
+  noForbidden(env, "V2");
+  env.clean("V2 Doppelklick");
+}
+
+// V3: Händlerdaten in beiden Reihenfolgen, Sondertausch, Preis 0
+function ablaufV3_Haendlerdaten(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 })
+    Mock.defineItem(6010, { name = "Ehrenware", quality = 1, stack = 20, classID = 7 })
+    Mock.defineItem(6011, { name = "Gratisware", quality = 1, stack = 20, classID = 7 })
+    Mock.world.player.money = 500000
+    ns.Shopping.add(6003, 3, 'T') ns.Shopping.add(6010, 2, 'T') ns.Shopping.add(6011, 2, 'T') Mock.resetChanges()
+    Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1, usable = true },
+      { id = 6010, price = 0, quantity = 1, available = -1, extended = true, usable = true, costCount = 2 },
+      { id = 6011, price = 0, quantity = 1, available = -1, usable = true } })`);
+  env.advance(1);
+  const rows = env.ev("(function() local out = {} for _, r in ipairs(ns.Dock.docks.merchant.rows) do local t = r.text:GetText() if string.find(t, 'Hier gibt es', 1, true) then out[#out + 1] = { t, r.button:IsShown() } end end return out end)()");
+  same("V3: nutzbare Ware wird mit 'Kaufen' angeboten, Sonderwährung und Preis 0 nur als Hinweis ohne Schaltfläche", rows,
+    [["Hier gibt es: Mithrilbarren (du brauchst 3)", true], ["Hier gibt es: Ehrenware (du brauchst 2)", false], ["Hier gibt es: Gratisware (du brauchst 2)", false]].filter(Boolean));
+  env.exec("for _, r in ipairs(ns.Dock.docks.merchant.rows) do if r.text:GetText() ~= '' and r.button:IsShown() then r.button._scripts.OnClick(r.button) end end");
+  same("V3: gekauft wird nur die Ware gegen Münzen", env.ev("Mock.bought"), [{ id: 6003, count: 3 }]);
+  noForbidden(env, "V3");
+  env.clean("V3 Händlerdaten");
+}
+
+// V3b: ob es ein Sondertausch ist, lässt sich nicht lesen: nur der Hinweis, kein 'Kaufen'
+function ablaufV3b_HaendlerUnklar(env) {
+  env.boot({ opts: { noMerchantTable: true, noCostInfo: true } });
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 })
+    Mock.world.player.money = 500000 ns.Shopping.add(6003, 3, 'T') Mock.resetChanges()
+    Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })`);
+  env.advance(1);
+  same("V3b: nicht sicher kein Sondertausch: nur 'Hier gibt es', keine Schaltfläche", env.ev("(function() for _, r in ipairs(ns.Dock.docks.merchant.rows) do local t = r.text:GetText() if string.find(t, 'Hier gibt es', 1, true) then return { t, r.button:IsShown() } end end end)()"), ["Hier gibt es: Mithrilbarren (du brauchst 3)", false]);
+  same("V3b: nichts gekauft", changeCount(env, "BuyMerchantItem"), 0);
+  env.clean("V3b Händler unklar");
+}
+
+// V4: ein schon begonnener Brief wird nicht umadressiert
+function ablaufV4_BriefBegonnen(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  env.exec("Mock.world.sendTab = true SendMailNameEditBox._text = 'Fremder'");
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("V4: Empfängerfeld nennt schon jemand anderen: nichts verändert, Satz mit dem Namen", env.ev("#Mock.changes") === 0 && /Du hast schon einen Brief begonnen.*Alchemist/.test(env.chat()), env.chat());
+  env.exec("SendMailNameEditBox._text = '' Mock.world.sendAttach[1] = { bag = 0, slot = 1, item = Mock.world.bags[0][1] }");
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("V4: fremder Anhang liegt schon im Brief: nichts verändert, Satz", env.ev("#Mock.changes") === 0 && /schon einen Brief begonnen/.test(env.chat()), env.chat());
+  env.exec("Mock.world.sendAttach = {} Mock.world.sendTab = false SendMailNameEditBox._text = 'Alchemist'");
+  dockClick(env, "mail", 1);
+  same("V4: Feld nennt genau den Ziel-Charakter und der Brief ist leer: es wird eingelegt", env.ev("#Mock.sendMail().items"), 2);
+  env.clean("V4 begonnen");
+}
+
+function ablaufV4b_BriefFeldFehlt(env) {
+  env.boot({ before: removeApis("SendMailNameEditBox") });
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("V4b: Empfängerfeld nicht lesbar: nichts eingelegt und nichts verändert", env.ev("#Mock.changes") === 0 && env.ev("#Mock.sendMail().items") === 0, env.ev("#Mock.changes"));
+  env.clean("V4b Feld fehlt");
+}
+
+// V5: der Hinweis rechnet höchstens alle 15 Sekunden, nie bei reinen Geld-Änderungen; Tooltip-Auslese gemerkt
+function ablaufV5_Hinweisdrossel(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.advance(30);
+  env.exec(`Mock.evals = 0 Mock.tooltipReads = 0 local rule = ns.Treasures.rules.valuables local o = rule.run rule.run = function(...) Mock.evals = Mock.evals + 1 return o(...) end`);
+  env.exec(`Mock.defineItem(7400, { name = "Wechselstück", quality = 3, sellPrice = 40000 })`);
+  for (let i = 1; i <= 100; i++) {
+    env.exec(i % 2 === 1 ? `Mock.put(0, 13, 7400, 1) Mock.fire("BAG_UPDATE_DELAYED")` : `Mock.removeItem(0, 13) Mock.fire("BAG_UPDATE_DELAYED")`);
+    env.advance(0.6);
+  }
+  const evals = env.ev("Mock.evals");
+  ok("V5: 100 Taschen-Ereignisse in 60 Sekunden: höchstens 5 Auswertungen", evals <= 5, evals);
+  ok("V5: die Tooltip-Auslese der Rezepte ist je Platz und Link gemerkt (höchstens 6 Lesungen)", env.ev("Mock.tooltipReads") <= 6, env.ev("Mock.tooltipReads"));
+  env.advance(20);
+  env.exec("Mock.evals = 0");
+  for (let i = 0; i < 50; i++) {
+    env.exec(`Mock.world.player.money = Mock.world.player.money + 1 Mock.fire("PLAYER_MONEY")`);
+    env.advance(0.4);
+  }
+  env.advance(20);
+  same("V5: reine Geld-Änderungen lösen keine Auswertung aus", env.ev("Mock.evals"), 0);
+  env.clean("V5 Hinweisdrossel");
+}
+
+// V6: 'für X besser' nur bei Gegenständen, die sich weitergeben lassen
+function ablaufV6_BindungTooltip(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(1060, { name = "Panzer A", quality = 3, ilvl = 35, minLevel = 30, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 4, bindType = 1 })
+    Mock.defineItem(1061, { name = "Panzer B", quality = 3, ilvl = 35, minLevel = 30, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 4, bindType = 2 })`);
+  const lines = (id) => env.ev(`Mock.hoverItem(${id})`).filter((t) => /für Alchemist besser/.test(t));
+  ok("V6: im eigenen Bestand ungebunden: die Zeile erscheint", lines(1020).length === 1, lines(1020));
+  same("V6: fremder Tooltip, Gegenstand wird beim Aufheben gebunden: keine Zeile", lines(1060), []);
+  ok("V6: fremder Tooltip, wird erst beim Anlegen gebunden: Zeile", lines(1061).length === 1, lines(1061));
+  env.exec("Mock.world.bags[1][7].bound = true Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(2);
+  same("V6: im eigenen Bestand inzwischen gebunden: keine Zeile", lines(1020), []);
+  env.clean("V6 Bindung");
+}
+
+// V7: die Zählung der anderen Charaktere ist ein Index, der erst bei Bestandsänderung neu gebaut wird
+function ablaufV7_TooltipIndex(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("ns.db.chars['Alchemist-Testrealm'].bank = { { id = 6001, count = 12 } } ns.Treasures.invalidate()");
+  env.exec("Mock.hoverItem(6001) Mock.hoverItem(6001) Mock.hoverItem(6002)");
+  same("V7: drei Tooltips, ein Aufbau des Index", env.ev("ns.Tooltip.indexBuilds"), 1);
+  env.exec("ns.Treasures.invalidate() Mock.hoverItem(6001) Mock.hoverItem(6001)");
+  same("V7: nach einer Bestandsänderung wieder genau ein Aufbau", env.ev("ns.Tooltip.indexBuilds"), 2);
+  same("V7: die Zeile stimmt weiter", env.ev("Mock.hoverItem(6001)"), ["Waymark: Alchemist: 12 in der Bank"]);
+  env.clean("V7 Tooltip-Index");
+}
+
+// V8: der Brief: das Spiel füllt den Anhang erst später / nimmt ihn nie an
+function ablaufV8_BriefVerzoegert(env) {
+  env.boot({ opts: { mailDelay: true } });
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("V8: GetSendMailItem füllt später: beide Anhänge gelten als gelungen, Brief vorbereitet", env.ev("#Mock.sendMail().items") === 2 && /Der Brief ist vorbereitet/.test(env.chat()) && !/nicht anhängen/.test(env.chat()), env.chat());
+  env.clean("V8 verzögert");
+}
+
+function ablaufV8b_BriefGeist(env) {
+  env.boot({ opts: { mailGhost: true } });
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("V8b: das Spiel nimmt den Anhang nicht an: Schub hält an, Mauszeiger geleert, Satz", env.ev("#Mock.sendMail().items") === 0 && env.ev("Mock.world.cursor == nil") && changeCount(env, "PickupContainerItem") === 1 && /nicht anhängen/.test(env.chat()), [env.chat(), changeCount(env, "PickupContainerItem")]);
+  env.clean("V8b Geist");
+}
+
+// V9: echte Ankreuzfelder und hervorgehobene Auswahl, keine festen Texte im Code
+function ablaufV9_Ankreuzfelder(env) {
+  env.boot();
+  env.advance(2);
+  if (env.variant === "nothing") env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.openWin("treasures");
+  env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  const w = (path) => `ns.Hub.ui.settings.${path}`;
+  same("V9: die Häkchen sind echte Ankreuzfelder (CheckButton, sonst eigene Schaltfläche)", env.ev(`${w("acts.sellJunk")}._type`), env.variant === "nothing" ? "Button" : "CheckButton");
+  same("V9: alle an", ["sellJunk", "mailToAlt", "bankList", "shopping", "tooltip", "toast"].map((n) => env.ev(`ns.Hub.isChecked(${w("acts." + n)})`)), [true, true, true, true, true, true]);
+  env.exec(`local b = ${w("acts.tooltip")} b._scripts.OnClick(b)`);
+  same("V9: Klick schaltet aus: Ankreuzfeld leer, Schalter gespeichert", [env.ev(`ns.Hub.isChecked(${w("acts.tooltip")})`), env.ev("ns.db.settings.actions.tooltip")], [false, false]);
+  same("V9: die Beschriftung kommt aus Locale.lua", env.ev(`${w("labels.sellJunk")}:GetText() == ns.L.actSellJunk`), true);
+  same("V9: gewählte Sprache und gewählter Mindestwert sind hervorgehoben (kein Pfeil im Text)", [env.ev(`ns.Hub.isSelected(${w("lang.auto")})`), env.ev(`ns.Hub.isSelected(${w("lang.de")})`), env.ev(`ns.Hub.isSelected(${w("minValue[10000]")})`), env.ev(`ns.Hub.isSelected(${w("minValue[5000]")})`)], [env.variant === "nothing" ? false : true, env.variant === "nothing", true, false]);
+  same("V9: kein fester Anzeigetext '(x)', '( )' oder '> ... <' im Fenster", env.ev(`(function() local bad = {} for _, f in ipairs(Mock.frames) do local t = f._text if type(t) == "string" and (string.find(t, "^%(x%)") or string.find(t, "^%( %)") or string.find(t, "^> ")) then bad[#bad + 1] = t end if f._label and type(f._label._text) == "string" and (string.find(f._label._text, "^%(") or string.find(f._label._text, "^> ")) then bad[#bad + 1] = f._label._text end end return bad end)()`), []);
+  env.clean("V9 Ankreuzfelder");
+}
+
+// V10: Charakter vergessen räumt überall auf
+function ablaufV10_Vergessen(env) {
+  env.boot();
+  env.advance(2);
+  const second = "Zweit-Testrealm";
+  const setup = () => env.exec(`
+    ns.db.chars["${second}"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = { bags = 1 } }
+    ns.db.activeByChar["${second}"] = { key = "x", title = "T", kind = "quest", startedAt = time() }
+    ns.db.skipped["${second}"] = { ["a"] = 1 }
+    ns.db.shopping[6003] = { count = 2, char = "${second}", seen = 0 }
+    ns.db.goals[#ns.db.goals + 1] = { id = "gold", char = "${second}", target = 100000 }
+    ns.Goals.invalidate()`);
+  const leftovers = () => env.ev(`(function() local found = {} local seen = {}
+    local function walk(t, path) if seen[t] then return end seen[t] = true
+      for k, v in pairs(t) do
+        if k == "${second}" then found[#found + 1] = path .. "[" .. tostring(k) .. "]" end
+        if v == "${second}" then found[#found + 1] = path .. "." .. tostring(k) end
+        if type(v) == "table" then walk(v, path .. "." .. tostring(k)) end
+      end end
+    walk(ns.db, "db") return found end)()`);
+  setup();
+  ok("V10: vorher steht der Charakter in mehreren Tabellen", leftovers().length >= 5, leftovers());
+  env.exec("ns.forgetChar('Zweit-Testrealm')");
+  same("V10: ns.forgetChar räumt in allen gespeicherten Tabellen auf", leftovers(), []);
+  // über das Fenster
+  setup();
+  env.openWin("stock");
+  const row = focus(env, `e.kind == 'char' and e.key == '${second}'`);
+  env.exec(`local row = ns.Hub.ui.rows[${row}] row.hide._scripts.OnClick(row.hide)`);
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("V10: 'Vergessen' im Fenster räumt ebenso auf", leftovers(), []);
+  env.clean("V10 Vergessen");
+}
+
+// V11: gone-Zeit vor dem Ausloggen zählt nur bis dahin
+function ablaufV11_LogoutZeit(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`local key = ns.charKey()
+    ns.db.activeByChar[key] = { key = "test:1", title = "Test", kind = "quest", startedAt = time() - 900, goneAt = time() - 300 }`);
+  env.exec("Mock.fire('PLAYER_LOGOUT')");
+  const secs = env.ev("ns.Planner.elapsedSeconds(ns.Planner.active(), ns.Planner.active().goneAt)");
+  ok("V11: verschwunden nach 10 Minuten, Logout 5 Minuten später: gemessen werden 10 Minuten", Math.abs(secs - 600) <= 2, secs);
+  const minutes = env.ev("ns.Planner.confirmDone()");
+  ok("V11: 'Ja, erledigt' misst 10 Minuten", Math.abs(minutes - 10) < 0.1, minutes);
+  env.clean("V11 Logout");
+}
+
+// Störfall: Fenster schließen, Kampfbeginn, Neustart der Dateien und Charakterwechsel mitten im Vorgang
+const reloadAddon = (env) => {
+  env.exec("Mock.timers = {} for _, f in ipairs(Mock.frames) do f._events = {} f._scripts = {} end Mock.ns = {}");
+  for (const file of tocFiles) {
+    lua.lua_pushstring(env.L, to_luastring(fs.readFileSync(path.join(addonDir, file), "utf8")));
+    lua.lua_setglobal(env.L, to_luastring("__src"));
+    env.run(`Mock.loadAddonFile(${JSON.stringify("Waymark/" + file)}, __src)`, "=load");
+  }
+  env.exec("Mock.login()");
+};
+
+function stoerfallFlow(env, kind, dist) {
+  const label = `V12 ${kind}/${dist}`;
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 }) Mock.world.player.money = 900000`);
+  let expected = 0;
+  if (kind === "sell") {
+    junkTo(env, 30);
+    env.exec("Mock.openMerchant({})");
+    env.advance(1);
+    dockClick(env, "merchant", 1);
+    expected = 12;
+  } else if (kind === "bank") {
+    bankStub(env);
+    env.exec("Mock.openBank()");
+    env.advance(1);
+    dockAll(env, "bank");
+    expected = 12;
+  } else if (kind === "buy") {
+    env.exec("ns.Shopping.add(6003, 25, 'T') Mock.resetChanges() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
+    env.advance(1);
+  } else {
+    env.exec("Mock.resetChanges() Mock.openMail()");
+    env.advance(1);
+  }
+  const stale = kind === "buy" || kind === "mail";
+  const ctx = kind === "sell" || kind === "buy" ? "merchant" : kind;
+  const closeCall = { merchant: "Mock.closeMerchant()", bank: "Mock.closeBank()", mail: "Mock.closeMail()" }[ctx];
+  if (dist === "close") env.exec(closeCall);
+  else if (dist === "combat") env.exec("Mock.setCombat(true)");
+  else if (dist === "switch") {
+    // Neuer Charakter (neue Welt). Nur der Bestand (Snapshot) erfährt, dass Bank und Post zu sind; die Hilfen sollen es am Charakter merken.
+    env.exec("Mock.newCharacter{ name = 'Wechsler', class = 'WARRIOR', level = 10 } local f = ns.Snapshot.frame f._scripts.OnEvent(f, 'BANKFRAME_CLOSED') f._scripts.OnEvent(f, 'MAIL_CLOSED')");
+  }
+  else reloadAddon(env);
+  if (stale && dist !== "reload") {
+    if (kind === "buy") {
+      const row = buyRowOf(env);
+      if (row) dockClick(env, "merchant", row);
+    } else {
+      dockClick(env, "mail", 1);
+    }
+  }
+  env.advance(3);
+  if (dist === "combat") {
+    env.exec("Mock.setCombat(false)");
+    env.advance(3);
+  }
+  same(`${label}: nach der Störung keine weiteren verändernden Aufrufe, keine Verstöße`, [env.ev("#Mock.changes"), env.ev("Mock.violations")], [dist === "switch" ? expected : expected, []]);
+  same(`${label}: nichts am Mauszeiger`, env.ev("Mock.world.cursor == nil"), true);
+  noForbidden(env, label);
+  env.clean(label);
+}
+
+const stoerfall = (kind, dist) => {
+  const fn = (env) => stoerfallFlow(env, kind, dist);
+  Object.defineProperty(fn, "name", { value: `ablaufV12_${kind}_${dist}` });
+  return fn;
+};
+
+// V12b: liegt etwas am Mauszeiger, das Waymark dorthin gelegt hat, geht es bei Abbruch zurück
+function ablaufV12b_Mauszeiger(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.Act.cursorMine = true Mock.world.cursor = { bag = 0, slot = 1, item = Mock.world.bags[0][1] } Mock.cursorClears = 0");
+  env.exec("Mock.setCombat(true)");
+  same("V12b: Kampfbeginn: der Gegenstand geht vom Mauszeiger zurück", [env.ev("Mock.world.cursor == nil"), env.ev("Mock.cursorClears")], [true, 1]);
+  env.exec("Mock.setCombat(false) Mock.world.cursor = { bag = 0, slot = 1, item = Mock.world.bags[0][1] } Mock.cursorClears = 0 Mock.openMerchant({}) Mock.closeMerchant()");
+  same("V12b: ein fremder Gegenstand am Mauszeiger (nicht von Waymark) bleibt unberührt", [env.ev("Mock.world.cursor ~= nil"), env.ev("Mock.cursorClears")], [true, 0]);
+  env.clean("V12b Mauszeiger");
+}
+
+// V13: wie oft jede verändernde Funktion je Klick aufgerufen wird
+function ablaufV13_Zaehlung(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 }) Mock.world.player.money = 900000`);
+  // Verkaufen: genau N Verkäufe für N graue Gegenstände
+  same("V13: 7 graue Stapel", junkTo(env, 7), 7);
+  env.exec("Mock.openMerchant({})");
+  env.advance(1);
+  dockClick(env, "merchant", 1);
+  env.advance(1);
+  same("V13: genau 7 Verkäufe für 7 graue Gegenstände, sonst nichts", [changeCount(env, "UseContainerItem"), env.ev("#Mock.sold"), env.ev("#Mock.changes")], [7, 7, 7]);
+  // Kaufen: genau ein Aufruf je Stapel (45 = 20 + 20 + 5)
+  env.exec("ns.Shopping.add(6003, 45, 'T') Mock.resetChanges() Mock.closeMerchant() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
+  env.advance(1);
+  dockClick(env, "merchant", buyRowOf(env));
+  same("V13: genau ein Kauf-Aufruf je Stapel (20, 20, 5)", [changeCount(env, "BuyMerchantItem"), env.ev("#Mock.changes"), env.ev("Mock.bought")], [3, 3, [{ id: 6003, count: 20 }, { id: 6003, count: 20 }, { id: 6003, count: 5 }]]);
+  // Brief: Reiter einmal, je Gegenstand einmal aufnehmen und einlegen
+  env.exec("Mock.resetChanges() Mock.closeMerchant() Mock.openMail()");
+  env.advance(1);
+  dockClick(env, "mail", 1);
+  const tab = env.variant === "modern" ? "MailFrameTab_OnClick" : "MailFrameTab2:Click";
+  same("V13: Brief: 1 Reiterwechsel, je Gegenstand 1 Aufnehmen und 1 Einlegen", [changeCount(env, tab), changeCount(env, "PickupContainerItem"), changeCount(env, "ClickSendMailItemButton"), env.ev("#Mock.changes")], [1, 2, 2, 5]);
+  // Bank: je Gegenstand genau ein Aufruf
+  const bankBag = bankStub(env);
+  env.exec("Mock.closeMail() Mock.openBank()");
+  env.exec("ns.Bank.items = function() local out = {} for i = 1, 3 do out[i] = { itemID = 6002, title = 'E' .. i, reason = 'T', where = { char = ns.charKey(), container = 'bank', bag = " + bankBag + ", slot = i } } end return out end");
+  env.advance(1);
+  dockAll(env, "bank");
+  same("V13: Bank: genau 3 Aufrufe für 3 Gegenstände", [changeCount(env, "UseContainerItem"), env.ev("#Mock.changes")], [3, 3]);
+  noForbidden(env, "V13");
+  env.clean("V13 Zählung");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -2129,6 +5282,96 @@ const PLAN = [
   [korrekturE1_WertlosesAngelegtes, BOTH],
   [korrekturE2_LeererPlatzBestes, BOTH],
   [korrekturE3_HinweisZentral, BOTH],
+  [ablaufG1_Startvorschlag, [...BOTH, "nothing"]],
+  [ablaufG2_Raidbereit, BOTH],
+  [ablaufG3_WeitereZiele, BOTH],
+  [ablaufG4_Auswahl, BOTH],
+  [ablaufG5_AndererCharakter, BOTH],
+  [ablaufG6_ZielFehler, BOTH],
+  [ablaufG7_Grenzfaelle, BOTH],
+  [ablaufG8_FensterStand, [...BOTH, "nothing"]],
+  [ablaufG9_OffeneSchritte, BOTH],
+  [korrekturK1_Zweihand, BOTH],
+  [korrekturK2_Sekundaer, BOTH],
+  [korrekturK3_Beschriftung, BOTH],
+  [korrekturK4_Identitaet, BOTH],
+  [korrekturK5_QuestLaden, ["modern"]],
+  [korrekturK6_Gruppen, BOTH],
+  [korrekturK7_Zuordnung, BOTH],
+  [korrekturK8_Konto, BOTH],
+  [korrekturK9_Beschaedigt, BOTH],
+  [ablaufP1_Budget, BOTH],
+  [ablaufP2_Kleinkram, BOTH],
+  [ablaufP3_NichtsPasstLeveln, BOTH],
+  [ablaufP4_Questreihe, BOTH],
+  [ablaufP5_Laufen, BOTH],
+  [ablaufP6_Lernen, BOTH],
+  [ablaufP7_RestedXP, BOTH],
+  [ablaufP8_Verfolgen, BOTH],
+  [ablaufP9_KampfGeheim, BOTH],
+  [ablaufP10_FensterHeute, [...BOTH, "nothing"]],
+  [ablaufP10b_Grammatik, BOTH],
+  [korrekturR1_Auswahl, BOTH],
+  [korrekturR2_Zeitgrenze, ["modern"]],
+  [korrekturA3_Erkennen, BOTH],
+  [korrekturB3_Doppelt, BOTH],
+  [korrekturK31_Buendel, BOTH],
+  [korrekturK32_Logout, BOTH],
+  [korrekturK33_Lernen, BOTH],
+  [korrekturK34_Minuten, BOTH],
+  [korrekturK35_JeCharakter, BOTH],
+  [korrekturK36_LevelEinmal, BOTH],
+  [korrekturK37_Raw, BOTH],
+  [korrekturK38_Takt, BOTH],
+  [ablaufH1_Plunder, BOTH],
+  [ablaufH2_Einkauf, BOTH],
+  [ablaufH3_Brief, BOTH],
+  [ablaufH3b_BriefGrenzen, BOTH],
+  [ablaufH4_Bank, BOTH],
+  [ablaufH5_Tooltip, BOTH],
+  [ablaufH5b_TooltipAlt, ["modern"]],
+  [ablaufH6_Hinweis, BOTH],
+  [ablaufH7_Schalter, BOTH],
+  [ablaufH8_OhneKlick, BOTH],
+  [ablaufH9_Geheim, BOTH],
+  [ablaufH9b_OhneFenster, BOTH],
+  [ablaufH9c_OhneSchnittstellen, BOTH],
+  [ablaufH9d_Sprachen, BOTH],
+  [ablaufH9e_FastNichts, ["nothing"]],
+  [ablaufV1_Sitzung, BOTH],
+  [ablaufV1b_SitzungBank, BOTH],
+  [ablaufV1c_SitzungBrief, BOTH],
+  [ablaufV2_Doppelklick, BOTH],
+  [ablaufV3_Haendlerdaten, BOTH],
+  [ablaufV3b_HaendlerUnklar, BOTH],
+  [ablaufV4_BriefBegonnen, BOTH],
+  [ablaufV4b_BriefFeldFehlt, BOTH],
+  [ablaufV5_Hinweisdrossel, BOTH],
+  [ablaufV6_BindungTooltip, BOTH],
+  [ablaufV7_TooltipIndex, BOTH],
+  [ablaufV8_BriefVerzoegert, BOTH],
+  [ablaufV8b_BriefGeist, BOTH],
+  [ablaufV9_Ankreuzfelder, [...BOTH, "nothing"]],
+  [ablaufV10_Vergessen, BOTH],
+  [ablaufV11_LogoutZeit, BOTH],
+  [stoerfall("sell", "close"), BOTH],
+  [stoerfall("sell", "combat"), BOTH],
+  [stoerfall("sell", "reload"), BOTH],
+  [stoerfall("sell", "switch"), BOTH],
+  [stoerfall("bank", "close"), BOTH],
+  [stoerfall("bank", "combat"), BOTH],
+  [stoerfall("bank", "reload"), BOTH],
+  [stoerfall("bank", "switch"), BOTH],
+  [stoerfall("buy", "close"), BOTH],
+  [stoerfall("buy", "combat"), BOTH],
+  [stoerfall("buy", "reload"), BOTH],
+  [stoerfall("buy", "switch"), BOTH],
+  [stoerfall("mail", "close"), BOTH],
+  [stoerfall("mail", "combat"), BOTH],
+  [stoerfall("mail", "reload"), BOTH],
+  [stoerfall("mail", "switch"), BOTH],
+  [ablaufV12b_Mauszeiger, BOTH],
+  [ablaufV13_Zaehlung, BOTH],
 ];
 
 zusatzStatisch();

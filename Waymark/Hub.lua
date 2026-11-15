@@ -1,28 +1,37 @@
 local ADDON, ns = ...
 
--- Hub: das Fenster mit den Reitern "Schätze" und "Bestand", das Menü "…" und der Knopf an der Minikarte.
+-- Hub: das Fenster mit den Reitern "Heute" (Abendplaner), "Schätze" und "Stand" (Ziele und Charaktere), das Menü "…" und der Knopf an der Minikarte.
 -- Das Fenster baut sich erst beim ersten Öffnen auf. Vorlagen des Spiels werden nur über pcall(CreateFrame, ...)
 -- genutzt; gibt es sie nicht, entsteht ein schlichtes eigenes Fenster. Im Kampf öffnet nichts.
 
 local L = ns.L
 local Compat = ns.Compat
 local Treasures = ns.Treasures
+local Goals = ns.Goals
+local Planner = ns.Planner
+local Tracker = ns.Tracker
+local Timing = ns.Timing
 
 local Hub = {}
 ns.Hub = Hub
 
 -- Die gebauten Teile (auch für den Probelauf erreichbar)
-local ui = { rows = {}, menuItems = {} }
+local ui = { rows = {} }
 Hub.ui = ui
 
 local WIDTH, HEIGHT = 520, 480
 local ROW_HEIGHT, ROW_COUNT, MAX_SHOWN = 54, 5, 200
 local LIST_TOP = -100
 local MIN_VALUES = { 1000, 5000, 10000, 50000, 200000 } -- 10 Silber, 50 Silber, 1 Gold, 5 Gold, 20 Gold
+local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" }
+local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
 local LANGUAGES = { { "auto", "langAuto" }, { "de", "langDe" }, { "en", "langEn" } }
 local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom Mittelpunkt der Minikarte
 
-local state = { tab = "treasures", offset = 0, entries = {}, searchText = nil, forgetKey = nil }
+local state = {
+  tab = "today", offset = 0, restOpen = false, entries = {}, searchText = nil, forgetKey = nil,
+  expanded = {}, confirmStart = nil, seedNote = false, confirmMode = "forget", confirmGoal = nil, chooser = nil,
+}
 
 ---------------------------------------------------------------------------
 -- Kleine Bausteine
@@ -63,6 +72,14 @@ local function makeBackground(frame, r, g, b, a)
   return nil
 end
 
+-- Färbt eine Textur (mit Ausweg über die weiße Standard-Textur)
+local function colorTexture(tex, r, g, b, a)
+  if not pcall(tex.SetColorTexture, tex, r, g, b, a) then
+    pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
+    pcall(tex.SetVertexColor, tex, r, g, b, a)
+  end
+end
+
 local function setButtonText(button, text)
   if button.waymarkLabel then
     button.waymarkLabel:SetText(text)
@@ -83,11 +100,14 @@ local function newButton(parent, width, height, onClick)
   local button, template = makeFrame("Button", nil, parent, { "UIPanelButtonTemplate" })
   button:SetSize(width, height)
   if not template then
-    makeBackground(button, 0.2, 0.2, 0.25, 0.9)
+    button.waymarkBg = makeBackground(button, 0.2, 0.2, 0.25, 0.9)
     button.waymarkLabel = makeText(button, "GameFontNormal")
     button.waymarkLabel:SetPoint("CENTER", button, "CENTER", 0, 0)
   end
-  button:SetScript("OnClick", onClick)
+  -- Jeder Klick läuft geschützt: ein Fehler darf nie bis ins Fenster dringen
+  button:SetScript("OnClick", ns.Act.click(function(...)
+    ns.safe("hub:click", onClick, ...)
+  end))
   return button
 end
 
@@ -195,15 +215,6 @@ local function className(token)
   return token
 end
 
-local function languageName(mode)
-  for _, entry in ipairs(LANGUAGES) do
-    if entry[1] == mode then
-      return L[entry[2]]
-    end
-  end
-  return L.langAuto
-end
-
 ---------------------------------------------------------------------------
 -- Suche in den Taschen
 ---------------------------------------------------------------------------
@@ -260,13 +271,76 @@ end
 local function collect()
   local entries, hints = {}, {}
   ui.emptyKey = nil
-  if state.tab == "treasures" then
+  if state.tab == "today" then
+    -- Reiter "Heute": Zeitbudget, laufender Vorschlag, Plan
+    local plan = Planner.plan()
+    entries[#entries + 1] = { kind = "budget" }
+    local active = Planner.active()
+    if active then
+      entries[#entries + 1] = { kind = "active", active = active }
+    end
+    if plan.empty then
+      local text
+      if plan.empty == "planNothingFits" then
+        text = plan.nextBudget and string.format(L.planNothingFits, L[BUDGET_KEYS[plan.nextBudget]]) or L.planNothingFitsMax
+      else
+        text = L[plan.empty]
+      end
+      entries[#entries + 1] = { kind = "note", text = text }
+      if plan.empty == "planNoGoals" then
+        entries[#entries + 1] = { kind = "gostand" }
+      end
+    end
+    if #plan.quick > 0 then
+      entries[#entries + 1] = { kind = "heading", text = L.planQuickHeading }
+      for _, candidate in ipairs(plan.quick) do
+        entries[#entries + 1] = { kind = "plan", candidate = candidate }
+      end
+    end
+    if #plan.items > 0 then
+      entries[#entries + 1] = { kind = "heading", text = L.planOrderHeading }
+      for number, candidate in ipairs(plan.items) do
+        entries[#entries + 1] = { kind = "plan", candidate = candidate, number = number }
+      end
+      entries[#entries + 1] = { kind = "note", text = string.format(L.planTotal, plan.used, plan.budget) }
+    end
+    if #plan.rest > 0 then
+      entries[#entries + 1] = { kind = "restheading" }
+      if state.restOpen then
+        for _, candidate in ipairs(plan.rest) do
+          entries[#entries + 1] = { kind = "restitem", candidate = candidate }
+        end
+      end
+    end
+    -- Woher die Minuten kommen
+    entries[#entries + 1] = { kind = "heading", text = L.planTimeHeading }
+    local learned = Timing.learned()
+    if #learned == 0 then
+      entries[#entries + 1] = { kind = "note", text = L.learnedNone }
+    end
+    for _, item in ipairs(learned) do
+      entries[#entries + 1] = { kind = "note", text = (item.n == 1) and string.format(L.learnedLineOne, L[KIND_KEYS[item.kind]], Planner.minutesText(item.avg))
+        or string.format(L.learnedLine, L[KIND_KEYS[item.kind]], Planner.minutesText(item.avg), item.n) }
+    end
+  elseif state.tab == "treasures" then
     local finds, states = Treasures.find()
     for i = 1, math.min(#finds, MAX_SHOWN) do
       entries[#entries + 1] = { kind = "find", find = finds[i] }
     end
     if #finds > MAX_SHOWN then
       entries[#entries + 1] = { kind = "more", count = #finds - MAX_SHOWN }
+    end
+    -- Unten: die Einkaufsliste (nur wenn die Hilfe an ist)
+    if ns.Act.enabled("shopping") then
+      entries[#entries + 1] = { kind = "heading", text = L.shopHeading }
+      entries[#entries + 1] = { kind = "note", text = L.shopExplain }
+      local list = ns.Shopping.list()
+      if #list == 0 then
+        entries[#entries + 1] = { kind = "note", text = L.shopEmpty }
+      end
+      for _, item in ipairs(list) do
+        entries[#entries + 1] = { kind = "shop", item = item }
+      end
     end
     -- Gleiche Hinweise mehrerer Regeln stehen nur einmal da, mit allen betroffenen Regeln davor
     local byText, order = {}, {}
@@ -298,11 +372,68 @@ local function collect()
       end
     end
   else
+    -- Reiter "Stand": einmaliger Startvorschlag, die Ziele mit ihren Schritten, "Ziel hinzufügen", die Charaktere
+    if Goals.seedIfNeeded() then
+      state.seedNote = true
+    end
+    if state.seedNote then
+      entries[#entries + 1] = { kind = "note", text = L.goalSeedNote }
+    end
+    entries[#entries + 1] = { kind = "heading", text = L.goalsHeading }
+    local list = Goals.list()
+    if #list == 0 then
+      entries[#entries + 1] = { kind = "note", text = L.goalsEmpty }
+    end
+    for _, e in ipairs(list) do
+      entries[#entries + 1] = { kind = "goal", entry = e }
+      if e.stale then
+        entries[#entries + 1] = { kind = "note",
+          text = string.format(L.staleGoal, Hub.ageText(e.lastSeen, "ageNeverSeen"), e.charName or "?") }
+      end
+      if e.result.note then
+        entries[#entries + 1] = { kind = "note", text = L[e.result.note] }
+      end
+      if state.expanded[Hub.goalKey(e)] then
+        local nextSeen, nextGroup, later = false, nil, 0
+        for _, step in ipairs(e.result.steps) do
+          if step.later then
+            later = later + 1
+          else
+            -- "dran" ist der erste offene Schritt und alle offenen seiner Gruppe
+            local isNext = false
+            if not step.done then
+              if not nextSeen then
+                isNext, nextSeen, nextGroup = true, true, step.group
+              elseif step.group and step.group == nextGroup then
+                isNext = true
+              end
+            end
+            entries[#entries + 1] = { kind = "step", step = step, isNext = isNext }
+          end
+        end
+        if later > 0 then
+          entries[#entries + 1] = { kind = "note", text = string.format(L.stepsLater, later) }
+        end
+      end
+    end
+    entries[#entries + 1] = { kind = "addgoal" }
+    entries[#entries + 1] = { kind = "heading", text = L.charsHeading }
+    local account = Goals.accountGold()
+    local goldText = string.format(L.goldTotal, ns.formatMoney(account.sum))
+    if account.other > 0 then
+      goldText = goldText .. " – " .. string.format(L.goldOthers, ns.formatMoney(account.other))
+    end
+    entries[#entries + 1] = { kind = "note", text = goldText }
     for _, key in ipairs(sortedChars()) do
       entries[#entries + 1] = { kind = "char", key = key }
     end
   end
   return entries, hints
+end
+
+-- Woran man ein Ziel beim Auf- und Zuklappen wiedererkennt
+function Hub.goalKey(e)
+  return tostring(e.goal.id) .. ":" .. tostring(e.char) .. ":" .. tostring(e.goal.param) .. ":" .. tostring(e.goal.target)
 end
 
 ---------------------------------------------------------------------------
@@ -325,10 +456,38 @@ local function fillFindRow(row, find)
   row.reason:SetText(find.reason or "")
   row.show:SetShown(find.canShow == true and (find.searchText or find.title) ~= nil)
   setButtonText(row.show, L.btnShow)
+  if find.action == "shopping" then
+    -- "Dir fehlt etwas": die Schaltfläche legt es auf die Einkaufsliste
+    row.show:SetWidth(150)
+    row.title:SetWidth(180)
+    row.where:SetWidth(180)
+    row.reason:SetWidth(180)
+    row.show:Show()
+    setButtonText(row.show, L.btnShopAdd)
+  end
   row.hide:SetWidth(100)
   setButtonText(row.hide, L.btnHide)
   row.hide:Show()
   row.hideMode = "ignore"
+end
+
+local function fillShopRow(row, entry)
+  local item = entry.item
+  row.icon:Show()
+  local icon = Compat.itemIcon(item.id)
+  if icon then
+    row.icon:SetTexture(icon)
+  else
+    row.icon:SetTexture(nil)
+  end
+  row.title:SetText(string.format(L.shopLine, item.name or L.unknownItem, item.count))
+  row.where:SetText(item.note or "")
+  row.reason:SetText("")
+  row.show:Hide()
+  row.hide:SetWidth(100)
+  setButtonText(row.hide, L.btnRemove)
+  row.hide:Show()
+  row.hideMode = "shop"
 end
 
 local function fillMoreRow(row, entry)
@@ -368,13 +527,213 @@ local function fillCharRow(row, entry)
   row.hideMode = "forget"
 end
 
+-- Plätze der Schaltflächen je Art der Zeile
+local function placeButtons(row, mode)
+  row.show:ClearAllPoints()
+  row.hide:ClearAllPoints()
+  row.down:ClearAllPoints()
+  if mode == "budget" then
+    row.hide:SetWidth(100)
+    row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.down:SetWidth(100)
+    row.down:SetPoint("RIGHT", row, "RIGHT", -104, 0)
+    row.show:SetWidth(100)
+    row.show:SetPoint("RIGHT", row, "RIGHT", -208, 0)
+  elseif mode == "goal" then
+    row.hide:SetWidth(72)
+    row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.down:SetWidth(56)
+    row.down:SetPoint("RIGHT", row, "RIGHT", -74, 0)
+    row.show:SetWidth(56)
+    row.show:SetPoint("RIGHT", row, "RIGHT", -132, 0)
+  else
+    row.show:SetWidth(60)
+    row.show:SetPoint("RIGHT", row, "RIGHT", -110, 0)
+    row.hide:SetWidth(100)
+    row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+  end
+end
+
+-- Setzt alles zurück, was nur manche Arten von Zeilen verändern
+local function resetRow(row)
+  row.title:SetTextColor(1, 0.82, 0)
+  row.title:SetWidth(250)
+  row.where:SetWidth(250)
+  row.reason:SetWidth(250)
+  row.barBg:Hide()
+  row.bar:Hide()
+  Compat.callMethod(row.show, "SetEnabled", true)
+  Compat.callMethod(row.down, "SetEnabled", true)
+  Compat.callMethod(row.hide, "SetEnabled", true)
+  row.down:Hide()
+  row.show:Hide()
+  row.hide:Hide()
+  row.icon:Hide()
+  row.hideMode = nil
+  placeButtons(row, "default")
+end
+
+local function fillGoalRow(row, entry)
+  local e = entry.entry
+  local result = e.result
+  placeButtons(row, "goal")
+  local title = result.title or ""
+  if e.charName and e.char ~= ns.charKey() then
+    title = title .. " " .. string.format(L.goalCharLabel, e.charName)
+  end
+  row.title:SetText(title)
+  row.title:SetWidth(225)
+  row.where:SetText(string.format(L.goalPercent, math.floor(result.progress * 100 + 0.5)))
+  row.where:SetWidth(40)
+  row.reason:SetText(result.unavailable and L[result.unavailable] or result.summary or "")
+  row.reason:SetWidth(235)
+  row.barBg:Show()
+  row.bar:SetWidth(math.max(1, math.floor(150 * result.progress)))
+  row.bar:Show()
+  setButtonText(row.show, L.glyphUp)
+  setButtonText(row.down, L.glyphDown)
+  setButtonText(row.hide, L.glyphRemove)
+  -- Schaltflächen ohne Wirkung (Hoch beim ersten, Runter beim letzten Ziel) fehlen
+  local total = #Goals.list()
+  row.show:SetShown(e.index > 1)
+  row.down:SetShown(e.index < total)
+  row.hide:Show()
+  row.hideMode = "goal"
+end
+
+local STEP_DONE_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready" -- Annahme, im Spiel prüfen: diese Texturen gibt es
+local STEP_OPEN_ICON = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
+
+local function fillStepRow(row, entry)
+  local step = entry.step
+  row.icon:Show()
+  row.icon:SetTexture(step.done and STEP_DONE_ICON or STEP_OPEN_ICON)
+  row.title:SetText(step.title or "")
+  if step.done then
+    row.title:SetTextColor(0.5, 0.5, 0.5) -- erledigt: blass
+  elseif entry.isNext then
+    row.title:SetTextColor(1, 0.82, 0) -- der nächste Schritt: hervorgehoben
+  else
+    row.title:SetTextColor(0.9, 0.9, 0.9)
+  end
+  row.where:SetText(step.estMinutes and Planner.minutesText(step.estMinutes) or "")
+  row.reason:SetText(entry.isNext and (step.hint or "") or "")
+end
+
+local function fillTextRow(row, entry)
+  row.title:SetText(entry.kind == "heading" and entry.text or "")
+  row.where:SetText("")
+  row.reason:SetText(entry.kind == "note" and entry.text or "")
+  row.reason:SetWidth(430)
+end
+
+local function fillAddRow(row)
+  row.title:SetText("")
+  row.where:SetText("")
+  row.reason:SetText("")
+  row.hide:SetWidth(170)
+  setButtonText(row.hide, L.btnAddGoal)
+  row.hide:Show()
+  row.hideMode = "addgoal"
+end
+
+local function fillBudgetRow(row)
+  placeButtons(row, "budget")
+  local budget = Planner.budget()
+  row.title:SetText("")
+  row.where:SetText("")
+  row.reason:SetText("")
+  setButtonText(row.show, L.budget30)
+  setButtonText(row.down, L.budget60)
+  setButtonText(row.hide, L.budget120)
+  -- Die gewählte Schaltfläche ist hervorgehoben (nicht mehr drückbar)
+  Compat.callMethod(row.show, "SetEnabled", budget ~= 30)
+  Compat.callMethod(row.down, "SetEnabled", budget ~= 60)
+  Compat.callMethod(row.hide, "SetEnabled", budget ~= 120)
+  row.show:Show()
+  row.down:Show()
+  row.hide:Show()
+  row.hideMode = "budget"
+end
+
+local function fillActiveRow(row, entry)
+  local active = entry.active
+  row.title:SetText(L.nowHeading .. ": " .. (active.title or ""))
+  row.where:SetText(active.goneAt and L.planAsk or Tracker.elapsedText(active))
+  row.reason:SetText("")
+  setButtonText(row.show, active.goneAt and L.btnYesDone or L.btnDone)
+  setButtonText(row.hide, active.goneAt and L.btnNoRunning or L.btnCancelRun)
+  row.show:Show()
+  row.hide:Show()
+  row.hideMode = "active"
+end
+
+local function fillPlanRow(row, entry)
+  local candidate = entry.candidate
+  row.title:SetText(entry.number and string.format(L.planNumbered, entry.number, candidate.title) or candidate.title)
+  row.where:SetText(Planner.minutesText(candidate.minutes))
+  row.reason:SetText(candidate.reason or "")
+  setButtonText(row.show, L.btnGo)
+  setButtonText(row.hide, L.btnSkip)
+  row.show:Show()
+  row.hide:Show()
+  row.hideMode = "plan"
+end
+
+local function fillRestRow(row, entry)
+  local candidate = entry.candidate
+  row.title:SetText(candidate.title)
+  row.where:SetText(Planner.minutesText(candidate.minutes))
+  row.reason:SetText(candidate.restReason or "")
+  row.hideMode = "rest"
+end
+
+local function fillRestHeading(row)
+  row.title:SetText(state.restOpen and L.planRestHeadingOpen or L.planRestHeading)
+  row.where:SetText("")
+  row.reason:SetText("")
+end
+
+local function fillGoStandRow(row)
+  row.title:SetText("")
+  row.where:SetText("")
+  row.reason:SetText("")
+  row.hide:SetWidth(170)
+  setButtonText(row.hide, L.btnGoStand)
+  row.hide:Show()
+  row.hideMode = "gostand"
+end
+
 local function fillRow(row, entry)
   row.entry = entry
   row:Show()
+  resetRow(row)
   if entry.kind == "find" then
     fillFindRow(row, entry.find)
   elseif entry.kind == "char" then
     fillCharRow(row, entry)
+  elseif entry.kind == "shop" then
+    fillShopRow(row, entry)
+  elseif entry.kind == "goal" then
+    fillGoalRow(row, entry)
+  elseif entry.kind == "step" then
+    fillStepRow(row, entry)
+  elseif entry.kind == "heading" or entry.kind == "note" then
+    fillTextRow(row, entry)
+  elseif entry.kind == "addgoal" then
+    fillAddRow(row)
+  elseif entry.kind == "budget" then
+    fillBudgetRow(row)
+  elseif entry.kind == "active" then
+    fillActiveRow(row, entry)
+  elseif entry.kind == "plan" then
+    fillPlanRow(row, entry)
+  elseif entry.kind == "restitem" then
+    fillRestRow(row, entry)
+  elseif entry.kind == "restheading" then
+    fillRestHeading(row)
+  elseif entry.kind == "gostand" then
+    fillGoStandRow(row)
   else
     fillMoreRow(row, entry)
   end
@@ -399,6 +758,30 @@ local function rowTooltip(row)
     lines[#lines + 1] = find.reason or ""
     lines[#lines + 1] = Hub.whereText(find.where)
     return lines, find.tooltipLink
+  elseif entry.kind == "goal" then
+    local e = entry.entry
+    local lines = { e.result.title or "", L[e.def.explainKey] }
+    if e.result.summary then
+      lines[#lines + 1] = e.result.summary
+    end
+    lines[#lines + 1] = L.tipGoalCard
+    return lines
+  elseif entry.kind == "plan" or entry.kind == "restitem" then
+    local candidate = entry.candidate
+    local lines = { candidate.title, candidate.reason or "", Planner.minutesText(candidate.minutes) }
+    if candidate.hint then
+      lines[#lines + 1] = candidate.hint
+    end
+    return lines
+  elseif entry.kind == "step" then
+    local lines = { entry.step.title or "" }
+    if entry.step.detail then
+      lines[#lines + 1] = entry.step.detail
+    end
+    if entry.step.hint then
+      lines[#lines + 1] = entry.step.hint
+    end
+    return lines
   elseif entry.kind == "char" then
     local rec = ns.db and ns.db.chars[entry.key]
     if rec then
@@ -410,10 +793,28 @@ local function rowTooltip(row)
   return nil
 end
 
+local function askSwitch(active, candidate)
+  state.confirmMode = "switch"
+  state.confirmStart = candidate.key
+  ui.confirmText:SetText(string.format(L.confirmSwitch, active.title or "", candidate.title or ""))
+  setButtonText(ui.confirmYes, L.btnSwitchYes)
+  ui.confirm:Show()
+end
+
+local function askRemoveGoal(goal)
+  state.confirmMode = "goal"
+  state.confirmGoal = Goals.identity(goal) -- die Identität, nicht die Listen-Nummer: die Liste kann sich inzwischen ändern
+  ui.confirmText:SetText(L.confirmRemoveGoal)
+  setButtonText(ui.confirmYes, L.btnRemoveYes)
+  ui.confirm:Show()
+end
+
 local function askForget(key)
   if key == ns.charKey() then
     return -- den aktuellen Charakter kann man nicht vergessen
   end
+  state.confirmMode = "forget"
+  setButtonText(ui.confirmYes, L.btnForgetYes)
   state.forgetKey = key
   local rec = ns.db and ns.db.chars[key]
   ui.confirmText:SetText(string.format(L.confirmForget, (rec and rec.name) or key))
@@ -440,12 +841,62 @@ local function buildRow(index)
   row.reason:SetHeight(22)
   pcall(row.reason.SetWordWrap, row.reason, true)
   pcall(row.reason.SetMaxLines, row.reason, 2)
+  -- Fortschrittsbalken der Ziele
+  row.barBg = row:CreateTexture(nil, "ARTWORK")
+  row.barBg:SetSize(150, 8)
+  row.barBg:SetPoint("TOPLEFT", row, "TOPLEFT", 96, -20)
+  colorTexture(row.barBg, 0.15, 0.15, 0.18, 0.9)
+  row.bar = row:CreateTexture(nil, "OVERLAY")
+  row.bar:SetSize(1, 8)
+  row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 96, -20)
+  colorTexture(row.bar, 0.25, 0.7, 0.35, 1)
   row.show = newButton(row, 60, 20, function()
-    if row.entry and row.entry.kind == "find" then
-      Hub.showItem(row.entry.find)
+    local entry = row.entry
+    if not entry then
+      return
+    end
+    if row.hideMode == "goal" and entry.kind == "goal" then
+      Goals.move(entry.entry.index, -1)
+      Hub.refresh()
+    elseif row.hideMode == "budget" then
+      Planner.setBudget(30)
+      Hub.refresh()
+    elseif row.hideMode == "active" then
+      local active = Planner.active()
+      if active and active.goneAt then
+        Planner.confirmDone()
+      else
+        Planner.finish(true)
+      end
+      Hub.refresh()
+    elseif row.hideMode == "plan" then
+      local active = Planner.active()
+      if active then
+        -- Es läuft schon ein Vorschlag: erst nachfragen, nicht still abbrechen
+        askSwitch(active, entry.candidate)
+      else
+        Planner.start(entry.candidate.key)
+        Hub.refresh()
+      end
+    elseif entry.kind == "find" and entry.find.action == "shopping" then
+      local shop = entry.find.shop
+      if shop then
+        ns.Shopping.add(shop.id, shop.count, entry.find.title)
+      end
+    elseif entry.kind == "find" then
+      Hub.showItem(entry.find)
     end
   end)
-  row.show:SetPoint("RIGHT", row, "RIGHT", -110, 0)
+  row.down = newButton(row, 24, 20, function()
+    local entry = row.entry
+    if row.hideMode == "budget" then
+      Planner.setBudget(60)
+      Hub.refresh()
+    elseif entry and entry.kind == "goal" then
+      Goals.move(entry.entry.index, 1)
+      Hub.refresh()
+    end
+  end)
   row.hide = newButton(row, 100, 20, function()
     local entry = row.entry
     if not entry then
@@ -453,20 +904,86 @@ local function buildRow(index)
     end
     if row.hideMode == "forget" and entry.kind == "char" then
       askForget(entry.key)
+    elseif row.hideMode == "goal" and entry.kind == "goal" then
+      askRemoveGoal(entry.entry.goal)
+    elseif row.hideMode == "addgoal" then
+      Hub.openChooser()
+    elseif row.hideMode == "budget" then
+      Planner.setBudget(120)
+      Hub.refresh()
+    elseif row.hideMode == "active" then
+      local active = Planner.active()
+      if active and active.goneAt then
+        Planner.denyGone()
+      else
+        Planner.finish(false)
+      end
+      Hub.refresh()
+    elseif row.hideMode == "plan" then
+      Planner.skip(entry.candidate.key)
+      Hub.refresh()
+    elseif row.hideMode == "gostand" then
+      Hub.setTab("stock")
+    elseif row.hideMode == "shop" and entry.kind == "shop" then
+      ns.Shopping.remove(entry.item.id)
     elseif entry.kind == "find" then
       hideTip()
       Treasures.ignore(entry.find)
     end
   end)
-  row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+  placeButtons(row, "default")
   attachTip(row.show, function()
+    if row.hideMode == "goal" then
+      return L.tipUp
+    elseif row.hideMode == "plan" then
+      return L.tipGo
+    elseif row.hideMode == "active" then
+      return L.tipDone
+    elseif row.hideMode == "budget" then
+      return L.budgetTip
+    end
+    if row.entry and row.entry.kind == "find" and row.entry.find.action == "shopping" then
+      return L.tipShopAdd
+    end
     return L.tipShow
+  end)
+  attachTip(row.down, function()
+    if row.hideMode == "budget" then
+      return L.budgetTip
+    end
+    return L.tipDown
   end)
   attachTip(row.hide, function()
     if row.hideMode == "forget" then
       return L.tipForget
+    elseif row.hideMode == "goal" then
+      return L.tipRemoveGoal
+    elseif row.hideMode == "addgoal" then
+      return L.tipAddGoal
+    elseif row.hideMode == "plan" then
+      return L.tipSkip
+    elseif row.hideMode == "active" then
+      return L.tipCancelRun
+    elseif row.hideMode == "budget" then
+      return L.budgetTip
+    elseif row.hideMode == "shop" then
+      return L.tipShopRemove
     end
     return L.tipHide
+  end)
+  -- Ein Klick auf eine Ziel-Karte klappt ihre Schritte auf oder zu
+  row:SetScript("OnClick", function()
+    ns.safe("hub:click", function()
+      local entry = row.entry
+      if entry and entry.kind == "goal" then
+        local key = Hub.goalKey(entry.entry)
+        state.expanded[key] = not state.expanded[key] or nil
+        Hub.refresh()
+      elseif entry and entry.kind == "restheading" then
+        state.restOpen = not state.restOpen
+        Hub.refresh()
+      end
+    end)
   end)
   attachTip(row, function()
     return rowTooltip(row)
@@ -519,6 +1036,16 @@ function Hub.renderRows()
   end
 end
 
+-- Der Satz oben: wofür der Reiter da ist
+function Hub.introText()
+  if state.tab == "today" then
+    return L.todayIntro
+  elseif state.tab == "treasures" then
+    return L.treasuresIntro
+  end
+  return L.stockIntro
+end
+
 function Hub.scrollTo(offset)
   local maxOffset = math.max(0, #state.entries - ROW_COUNT)
   offset = math.floor(offset)
@@ -529,6 +1056,11 @@ function Hub.scrollTo(offset)
   end
   state.offset = offset
   Hub.renderRows()
+end
+
+-- Die Einträge der Liste (für den Probelauf)
+function Hub.entries()
+  return state.entries
 end
 
 function Hub.scrollBy(delta)
@@ -542,11 +1074,15 @@ function Hub.applyTexts()
   end
   ui.title:SetText(L.hubTitle)
   ui.version:SetText(string.format(L.hubVersion, ns.version))
+  setButtonText(ui.tabToday, L.tabToday)
   setButtonText(ui.tabTreasures, L.tabTreasures)
   setButtonText(ui.tabStock, L.tabStock)
-  ui.intro:SetText(state.tab == "treasures" and L.treasuresIntro or L.stockIntro)
-  setButtonText(ui.confirmYes, L.btnForgetYes)
+  ui.intro:SetText(Hub.introText())
+  setButtonText(ui.confirmYes, state.confirmMode == "goal" and L.btnRemoveYes or L.btnForgetYes)
   setButtonText(ui.confirmNo, L.btnCancel)
+  if state.chooser then
+    Hub.chooserRender()
+  end
   Hub.refreshMenu()
 end
 
@@ -559,7 +1095,7 @@ function Hub.refresh()
   if state.offset > math.max(0, #entries - ROW_COUNT) then
     state.offset = math.max(0, #entries - ROW_COUNT)
   end
-  ui.intro:SetText(state.tab == "treasures" and L.treasuresIntro or L.stockIntro)
+  ui.intro:SetText(Hub.introText())
   ui.hints:SetText(table.concat(hints, "\n"))
   if ui.emptyKey then
     ui.empty:SetText(L[ui.emptyKey])
@@ -591,11 +1127,13 @@ function Hub.scheduleRefresh()
 end
 
 Treasures.addListener(Hub.scheduleRefresh)
+Planner.addListener(Hub.scheduleRefresh)
 
 function Hub.setTab(name)
   state.tab = name
   state.offset = 0
   if ui.tabTreasures then
+    Compat.callMethod(ui.tabToday, "SetEnabled", name ~= "today")
     Compat.callMethod(ui.tabTreasures, "SetEnabled", name ~= "treasures")
     Compat.callMethod(ui.tabStock, "SetEnabled", name ~= "stock")
   end
@@ -603,30 +1141,94 @@ function Hub.setTab(name)
 end
 
 ---------------------------------------------------------------------------
--- Menü "…"
+-- Einstellungen ("…")
 ---------------------------------------------------------------------------
 
-local function cycleLanguage()
-  local current = settings().language or "auto"
-  local nextMode = LANGUAGES[1][1]
-  for i, entry in ipairs(LANGUAGES) do
-    if entry[1] == current then
-      nextMode = LANGUAGES[(i % #LANGUAGES) + 1][1]
+-- Die Hilfen: Schalter, Name, ein Satz "wofür ist das"
+local ACTS = {
+  { "sellJunk", "actSellJunk", "actSellJunkWhy" },
+  { "mailToAlt", "actMailToAlt", "actMailToAltWhy" },
+  { "bankList", "actBankList", "actBankListWhy" },
+  { "shopping", "actShopping", "actShoppingWhy" },
+  { "tooltip", "actTooltip", "actTooltipWhy" },
+  { "toast", "actToast", "actToastWhy" },
+}
+
+-- Auswahl-Schaltfläche (Sprache, Mindestwert): die gewählte ist sichtbar hervorgehoben (gedrückter Zustand,
+-- bei eigenen Schaltflächen farbiger Hintergrund). Kein Zeichen im Text.
+local function markSelected(button, selected)
+  button.waymarkSelected = selected and true or false
+  if selected then
+    Compat.callMethod(button, "LockHighlight")
+  else
+    Compat.callMethod(button, "UnlockHighlight")
+  end
+  if button.waymarkBg then
+    if selected then
+      colorTexture(button.waymarkBg, 0.2, 0.4, 0.65, 1)
+    else
+      colorTexture(button.waymarkBg, 0.2, 0.2, 0.25, 0.9)
     end
   end
-  settings().language = nextMode
-  ns.setLanguage(nextMode) -- der Haken "language" beschriftet das Fenster neu
 end
 
-local function cycleMinValue()
-  local current = settings().minValue or 10000
-  local index = 0
-  for i, value in ipairs(MIN_VALUES) do
-    if value == current then
-      index = i
+function Hub.isSelected(button)
+  return button ~= nil and button.waymarkSelected == true
+end
+
+-- Ein echtes Ankreuzfeld: CheckButton mit der Vorlage des Spiels (geschützt), sonst eine eigene Schaltfläche
+-- mit Kästchen- und Häkchen-Textur.
+local function newCheck(parent, onClick)
+  local ok, button = pcall(CreateFrame, "CheckButton", nil, parent, "UICheckButtonTemplate")
+  if not ok or type(button) ~= "table" then
+    button = CreateFrame("Button", nil, parent)
+    button.waymarkBox = button:CreateTexture(nil, "ARTWORK")
+    button.waymarkBox:SetAllPoints(button)
+    -- Annahme, im Spiel prüfen: diese Texturen gibt es im Spiel
+    if not pcall(button.waymarkBox.SetTexture, button.waymarkBox, "Interface\\Buttons\\UI-CheckBox-Up") then
+      colorTexture(button.waymarkBox, 0.2, 0.2, 0.25, 0.9)
     end
+    button.waymarkTick = button:CreateTexture(nil, "OVERLAY")
+    button.waymarkTick:SetAllPoints(button)
+    if not pcall(button.waymarkTick.SetTexture, button.waymarkTick, "Interface\\Buttons\\UI-CheckBox-Check") then
+      colorTexture(button.waymarkTick, 0.3, 0.8, 0.4, 1)
+    end
+    button.waymarkTick:Hide()
   end
-  settings().minValue = MIN_VALUES[(index % #MIN_VALUES) + 1]
+  button:SetSize(24, 24)
+  button:SetScript("OnClick", ns.Act.click(function(...)
+    ns.safe("hub:click", onClick, ...)
+  end))
+  return button
+end
+
+local function setChecked(button, on)
+  if button.waymarkTick then
+    button.waymarkTick:SetShown(on and true or false)
+  else
+    Compat.callMethod(button, "SetChecked", on and true or false)
+  end
+end
+
+function Hub.isChecked(button)
+  if button == nil then
+    return false
+  end
+  if button.waymarkTick then
+    return button.waymarkTick:IsShown() == true
+  end
+  local ok, checked = Compat.callMethod(button, "GetChecked")
+  return ok and checked == true
+end
+
+local function chooseLanguage(mode)
+  settings().language = mode
+  ns.setLanguage(mode) -- der Haken "language" beschriftet das Fenster neu
+  Hub.refreshMenu()
+end
+
+local function chooseMinValue(value)
+  settings().minValue = value
   Treasures.invalidate()
   Hub.refreshMenu()
 end
@@ -638,74 +1240,156 @@ local function toggleMinimap()
   Hub.refreshMenu()
 end
 
-local MENU = {
-  {
-    text = function()
-      return string.format(L.menuLanguage, languageName(settings().language))
-    end,
-    tip = "menuLanguageTip",
-    click = cycleLanguage,
-  },
-  {
-    text = function()
-      return string.format(L.menuMinValue, ns.formatMoney(settings().minValue or 10000))
-    end,
-    tip = "menuMinValueTip",
-    click = cycleMinValue,
-  },
-  {
-    text = function()
-      return string.format(L.menuUnhide, Treasures.ignoredCount())
-    end,
-    tip = "menuUnhideTip",
-    click = function()
-      Treasures.unignoreAll()
-      Hub.refresh()
-    end,
-  },
-  {
-    text = function()
-      return settings().minimap.hide and L.menuMinimapShow or L.menuMinimapHide
-    end,
-    tip = "menuMinimapTip",
-    click = toggleMinimap,
-  },
-  {
-    text = function()
-      return L.menuDiagnose
-    end,
-    tip = "menuDiagnoseTip",
-    click = function()
-      ui.menu:Hide()
-      ns.Diagnose.run()
-    end,
-  },
-}
+local function toggleTracker()
+  settings().showTracker = (settings().showTracker == false)
+  Tracker.refresh()
+  Hub.refreshMenu()
+end
+
+local function toggleAct(name)
+  ns.Act.setEnabled(name, not ns.Act.enabled(name)) -- die Hilfe selbst meldet den Wechsel weiter
+  Hub.refreshMenu()
+  Hub.refresh()
+end
 
 function Hub.refreshMenu()
-  if not ui.menu then
+  local set = ui.settings
+  if not ui.menu or not set then
     return
   end
-  for i, entry in ipairs(MENU) do
-    setButtonText(ui.menuItems[i], entry.text())
+  set.generalHeading:SetText(L.setGeneral)
+  set.helpsHeading:SetText(L.setHelps)
+  set.languageLabel:SetText(L.setLanguage)
+  set.minValueLabel:SetText(L.setMinValue)
+  for _, entry in ipairs(LANGUAGES) do
+    setButtonText(set.lang[entry[1]], L[entry[2]])
+    markSelected(set.lang[entry[1]], (settings().language or "auto") == entry[1])
+  end
+  for _, value in ipairs(MIN_VALUES) do
+    setButtonText(set.minValue[value], ns.formatMoney(value))
+    markSelected(set.minValue[value], (settings().minValue or 10000) == value)
+  end
+  set.labels.minimap:SetText(L.menuMinimapShow)
+  setChecked(set.minimap, not settings().minimap.hide)
+  set.labels.tracker:SetText(L.menuTrackerShow)
+  setChecked(set.tracker, settings().showTracker ~= false)
+  setButtonText(set.unhide, string.format(L.menuUnhide, Treasures.ignoredCount()))
+  setButtonText(set.diagnose, L.menuDiagnose)
+  for _, act in ipairs(ACTS) do
+    set.labels[act[1]]:SetText(L[act[2]])
+    setChecked(set.acts[act[1]], ns.Act.enabled(act[1]))
+    set.whys[act[1]]:SetText(L[act[3]])
   end
 end
 
 local function buildMenu()
-  ui.menu = CreateFrame("Frame", nil, ui.frame)
-  ui.menu:SetSize(300, #MENU * 24 + 12)
-  ui.menu:SetPoint("TOPRIGHT", ui.menuButton, "BOTTOMRIGHT", 0, -2)
-  pcall(ui.menu.SetFrameStrata, ui.menu, "DIALOG")
-  makeBackground(ui.menu, 0.05, 0.05, 0.08, 0.97)
-  for i, entry in ipairs(MENU) do
-    local item = newButton(ui.menu, 288, 22, entry.click)
-    item:SetPoint("TOPLEFT", ui.menu, "TOPLEFT", 6, -6 - (i - 1) * 24)
-    attachTip(item, function()
-      return L[entry.tip]
-    end)
-    ui.menuItems[i] = item
+  local panel = CreateFrame("Frame", nil, ui.frame)
+  ui.menu = panel
+  panel:SetSize(380, 572)
+  panel:SetPoint("TOPRIGHT", ui.menuButton, "BOTTOMRIGHT", 0, -2)
+  pcall(panel.SetFrameStrata, panel, "DIALOG")
+  panel:EnableMouse(true)
+  makeBackground(panel, 0.05, 0.05, 0.08, 0.97)
+  local set = { lang = {}, minValue = {}, acts = {}, whys = {}, labels = {} }
+  ui.settings = set
+  local y = -8
+  local function heading()
+    local text = makeText(panel, "GameFontNormal")
+    text:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
+    text:SetWidth(350)
+    y = y - 20
+    return text
   end
-  ui.menu:Hide()
+  local function label()
+    local text = makeText(panel)
+    text:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
+    text:SetWidth(350)
+    y = y - 16
+    return text
+  end
+  local function wide(onClick, tip)
+    local button = newButton(panel, 356, 22, onClick)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
+    y = y - 24
+    if tip then
+      attachTip(button, function()
+        return L[tip]
+      end)
+    end
+    return button
+  end
+  -- Eine Zeile mit Ankreuzfeld und Beschriftung; Klick auf die Zeile wirkt wie Klick auf das Feld
+  local function checkRow(name, onClick, tip)
+    local box = newCheck(panel, onClick)
+    box:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
+    Compat.callMethod(box, "SetHitRectInsets", 0, -330, 0, 0)
+    local text = makeText(panel, "GameFontHighlight")
+    text:SetPoint("LEFT", box, "RIGHT", 6, 0)
+    text:SetWidth(320)
+    set.labels[name] = text
+    if tip then
+      attachTip(box, function()
+        return L[tip]
+      end)
+    end
+    y = y - 26
+    return box
+  end
+  set.generalHeading = heading()
+  set.languageLabel = label()
+  for i, entry in ipairs(LANGUAGES) do
+    local button = newButton(panel, 116, 22, function()
+      chooseLanguage(entry[1])
+    end)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", 12 + (i - 1) * 120, y)
+    attachTip(button, function()
+      return L.menuLanguageTip
+    end)
+    set.lang[entry[1]] = button
+  end
+  y = y - 26
+  set.minValueLabel = label()
+  for i, value in ipairs(MIN_VALUES) do
+    local button = newButton(panel, 68, 22, function()
+      chooseMinValue(value)
+    end)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", 12 + (i - 1) * 72, y)
+    attachTip(button, function()
+      return L.menuMinValueTip
+    end)
+    set.minValue[value] = button
+  end
+  y = y - 26
+  set.minimap = checkRow("minimap", toggleMinimap, "menuMinimapTip")
+  set.tracker = checkRow("tracker", toggleTracker, "menuTrackerTip")
+  set.unhide = wide(function()
+    if ns.Toast then
+      ns.Toast.rebase() -- zurückgeholte Funde sind kein "neuer Schatz"
+    end
+    Treasures.unignoreAll()
+    Hub.refresh()
+  end, "menuUnhideTip")
+  set.diagnose = wide(function()
+    ui.menu:Hide()
+    ns.Diagnose.run()
+  end, "menuDiagnoseTip")
+  y = y - 6
+  set.helpsHeading = heading()
+  for _, act in ipairs(ACTS) do
+    local name = act[1]
+    set.acts[name] = checkRow(name, function()
+      toggleAct(name)
+    end)
+    local why = makeText(panel)
+    why:SetPoint("TOPLEFT", panel, "TOPLEFT", 36, y + 6)
+    why:SetWidth(326)
+    why:SetHeight(26)
+    pcall(why.SetWordWrap, why, true)
+    pcall(why.SetMaxLines, why, 2)
+    set.whys[name] = why
+    y = y - 28
+  end
+  panel:Hide()
 end
 
 ---------------------------------------------------------------------------
@@ -734,27 +1418,176 @@ local function buildConfirm()
   ui.confirm:SetSize(340, 110)
   ui.confirm:SetPoint("CENTER", ui.frame, "CENTER", 0, 0)
   pcall(ui.confirm.SetFrameStrata, ui.confirm, "DIALOG")
+  ui.confirm:EnableMouse(true) -- fängt Klicks ab, sonst gehen sie zum Fenster darunter durch
   makeBackground(ui.confirm, 0.05, 0.05, 0.08, 0.98)
   ui.confirmText = makeText(ui.confirm, "GameFontNormal")
   ui.confirmText:SetPoint("TOP", ui.confirm, "TOP", 0, -16)
   ui.confirmText:SetWidth(300)
   ui.confirmYes = newButton(ui.confirm, 130, 24, function()
+    ui.confirm:Hide()
+    if state.confirmMode == "switch" then
+      local key = state.confirmStart
+      state.confirmStart = nil
+      if key then
+        Planner.start(key, true)
+      end
+      Hub.refresh()
+      return
+    end
+    if state.confirmMode == "goal" then
+      local identity = state.confirmGoal
+      state.confirmGoal = nil
+      if identity then
+        Goals.removeByIdentity(identity) -- ist das Ziel nicht mehr da, wird nichts entfernt
+      end
+      Hub.refresh()
+      return
+    end
     local key = state.forgetKey
     state.forgetKey = nil
-    ui.confirm:Hide()
-    if key and key ~= ns.charKey() and ns.db and ns.db.chars[key] then
-      ns.db.chars[key] = nil
-      Treasures.invalidate()
+    if key and ns.db and ns.db.chars[key] and ns.forgetChar(key) then
       Hub.refresh()
     end
   end)
   ui.confirmYes:SetPoint("BOTTOMLEFT", ui.confirm, "BOTTOMLEFT", 20, 14)
   ui.confirmNo = newButton(ui.confirm, 130, 24, function()
     state.forgetKey = nil
+    state.confirmGoal = nil
+    state.confirmStart = nil
     ui.confirm:Hide()
   end)
   ui.confirmNo:SetPoint("BOTTOMRIGHT", ui.confirm, "BOTTOMRIGHT", -20, 14)
   ui.confirm:Hide()
+end
+
+---------------------------------------------------------------------------
+-- "Ziel hinzufügen": eigene Auswahl (erst das Ziel, dann die Ausprägung)
+---------------------------------------------------------------------------
+
+local CHOOSER_ROWS = 7
+
+function Hub.chooserRender()
+  local chooser = state.chooser
+  if not ui.chooser or not chooser then
+    return
+  end
+  local items = {}
+  if chooser.stage == 1 then
+    for _, def in ipairs(chooser.avail) do
+      items[#items + 1] = { label = L[def.titleKey], explain = L[def.explainKey], def = def }
+    end
+    ui.chooserTitle:SetText(#items == 0 and L.chooserNone or L.chooserTitle)
+  else
+    for _, option in ipairs(chooser.def.options) do
+      items[#items + 1] = { label = option.label, option = option }
+    end
+    ui.chooserTitle:SetText(L.chooserOptionsTitle)
+  end
+  local pages = math.max(1, math.ceil(#items / CHOOSER_ROWS))
+  if chooser.page > pages then
+    chooser.page = pages
+  end
+  for i = 1, CHOOSER_ROWS do
+    local row = ui.chooserRows[i]
+    local item = items[(chooser.page - 1) * CHOOSER_ROWS + i]
+    row.item = item
+    if item then
+      setButtonText(row.button, item.label)
+      row.explain:SetText(item.explain or "")
+      row.button:Show()
+      row.explain:Show()
+    else
+      row.button:Hide()
+      row.explain:Hide()
+    end
+  end
+  setButtonText(ui.chooserCancel, L.btnCancel)
+  setButtonText(ui.chooserBack, L.btnBack)
+  setButtonText(ui.chooserPrev, L.glyphPrev)
+  setButtonText(ui.chooserNext, L.glyphNext)
+  ui.chooserPrev:SetShown(chooser.page > 1)
+  ui.chooserNext:SetShown(chooser.page < pages)
+  ui.chooserBack:SetShown(chooser.stage == 2)
+end
+
+function Hub.openChooser()
+  if not ui.chooser then
+    return
+  end
+  state.chooser = { stage = 1, page = 1, avail = Goals.available() }
+  setButtonText(ui.chooserCancel, L.btnCancel)
+  setButtonText(ui.chooserBack, L.btnBack)
+  setButtonText(ui.chooserPrev, L.glyphPrev)
+  setButtonText(ui.chooserNext, L.glyphNext)
+  ui.chooser:Show()
+  Hub.chooserRender()
+end
+
+local function chooserPick(row)
+  local item, chooser = row.item, state.chooser
+  if not item or not chooser then
+    return
+  end
+  if chooser.stage == 1 then
+    chooser.stage, chooser.def, chooser.page = 2, item.def, 1
+    Hub.chooserRender()
+  else
+    Goals.add(item.option.goal)
+    state.chooser = nil
+    ui.chooser:Hide()
+    Hub.refresh()
+  end
+end
+
+local function buildChooser()
+  ui.chooser = CreateFrame("Frame", nil, ui.frame)
+  ui.chooser:SetSize(WIDTH - 40, 330)
+  ui.chooser:SetPoint("CENTER", ui.frame, "CENTER", 0, 0)
+  pcall(ui.chooser.SetFrameStrata, ui.chooser, "DIALOG")
+  ui.chooser:EnableMouse(true)
+  makeBackground(ui.chooser, 0.05, 0.05, 0.08, 0.98)
+  ui.chooserTitle = makeText(ui.chooser, "GameFontNormal")
+  ui.chooserTitle:SetPoint("TOPLEFT", ui.chooser, "TOPLEFT", 14, -12)
+  ui.chooserTitle:SetWidth(WIDTH - 70)
+  ui.chooserRows = {}
+  for i = 1, CHOOSER_ROWS do
+    local row = {}
+    row.button = newButton(ui.chooser, WIDTH - 70, 22, function()
+      chooserPick(row)
+    end)
+    row.button:SetPoint("TOPLEFT", ui.chooser, "TOPLEFT", 14, -36 - (i - 1) * 38)
+    row.explain = makeText(ui.chooser)
+    row.explain:SetPoint("TOPLEFT", row.button, "BOTTOMLEFT", 2, -1)
+    row.explain:SetWidth(WIDTH - 74)
+    ui.chooserRows[i] = row
+  end
+  ui.chooserCancel = newButton(ui.chooser, 100, 22, function()
+    state.chooser = nil
+    ui.chooser:Hide()
+  end)
+  ui.chooserCancel:SetPoint("BOTTOMRIGHT", ui.chooser, "BOTTOMRIGHT", -14, 10)
+  ui.chooserBack = newButton(ui.chooser, 150, 22, function()
+    if state.chooser then
+      state.chooser.stage, state.chooser.page = 1, 1
+      Hub.chooserRender()
+    end
+  end)
+  ui.chooserBack:SetPoint("BOTTOMLEFT", ui.chooser, "BOTTOMLEFT", 14, 10)
+  ui.chooserPrev = newButton(ui.chooser, 110, 22, function()
+    if state.chooser then
+      state.chooser.page = math.max(1, state.chooser.page - 1)
+      Hub.chooserRender()
+    end
+  end)
+  ui.chooserPrev:SetPoint("BOTTOM", ui.chooser, "BOTTOM", -60, 10)
+  ui.chooserNext = newButton(ui.chooser, 110, 22, function()
+    if state.chooser then
+      state.chooser.page = state.chooser.page + 1
+      Hub.chooserRender()
+    end
+  end)
+  ui.chooserNext:SetPoint("BOTTOM", ui.chooser, "BOTTOM", 60, 10)
+  ui.chooser:Hide()
 end
 
 local function build()
@@ -794,10 +1627,14 @@ local function build()
     return L.menuTip
   end)
 
+  ui.tabToday = newButton(frame, 110, 24, function()
+    Hub.setTab("today")
+  end)
+  ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
   ui.tabTreasures = newButton(frame, 110, 24, function()
     Hub.setTab("treasures")
   end)
-  ui.tabTreasures:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
+  ui.tabTreasures:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
   ui.tabStock = newButton(frame, 110, 24, function()
     Hub.setTab("stock")
   end)
@@ -850,9 +1687,21 @@ local function build()
 
   buildMenu()
   buildConfirm()
+  buildChooser()
 
   frame:SetScript("OnMouseWheel", function(_, delta)
     Hub.scrollBy(-delta)
+  end)
+  -- Die Zeit im Kasten "Jetzt dran" läuft im 10-Sekunden-Takt weiter (wie im Tracker)
+  local waited = 0
+  frame:SetScript("OnUpdate", function(_, elapsed)
+    waited = waited + (elapsed or 0)
+    if waited >= 10 then
+      waited = 0
+      if state.tab == "today" and Planner.active() then
+        ns.safe("hub:tick", Hub.refresh)
+      end
+    end
   end)
   frame:SetScript("OnDragStart", function(self)
     self:StartMoving()
@@ -865,7 +1714,11 @@ local function build()
     Hub.clearSearch()
     ui.menu:Hide()
     ui.confirm:Hide()
+    ui.chooser:Hide()
+    state.chooser = nil
     state.forgetKey = nil
+    state.confirmGoal = nil
+    state.seedNote = false
     hideTip()
   end)
   -- Esc schließt das Fenster
@@ -873,7 +1726,7 @@ local function build()
     table.insert(UISpecialFrames, "WaymarkHubFrame")
   end
   Hub.applyTexts()
-  Hub.setTab("treasures")
+  Hub.setTab("today")
 end
 
 function Hub.show()
@@ -883,6 +1736,10 @@ function Hub.show()
   end
   if not ui.frame then
     build()
+  end
+  -- Das Fenster öffnet auf "Heute"
+  if not ui.frame:IsShown() then
+    Hub.setTab("today")
   end
   ui.frame:Show()
   Hub.applyTexts()

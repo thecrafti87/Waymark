@@ -404,10 +404,42 @@ local function run(ctx)
       finds[#finds + 1] = Treasures.newFind(RULE, candidate.item.id, candidate.item.link, candidate.where, {
         title = candidate.details.name, score = candidate.score, reason = reasonFor(candidate),
         tooltipLink = candidate.item.link,
+        slot = candidate.result.slot, forMe = (candidate.owner == "me"),
+        action = (candidate.owner == "me") and "equip" or "send",
+        owner = (candidate.owner ~= "me") and candidate.owner or nil, who = candidate.who,
       })
     end
   end
   return finds
+end
+
+-- Fürs Tooltip (Tooltip.lua): dieselbe Bewertung wie in "Schätze" für einen beliebigen Gegenstand-Link.
+-- Liefert { mine = "Platzname" } (besser für den aktuellen Charakter), { other = "Name", slot = "Platzname" }
+-- (besser für einen anderen erreichbaren Charakter) oder nil.
+function Treasures.gearVerdict(link)
+  if type(link) ~= "string" or ns.inCombat() then
+    return nil
+  end
+  local ctx = Treasures.context()
+  local me = ctx.me
+  if type(me) ~= "table" then
+    return nil
+  end
+  local details = Compat.itemDetails(link)
+  if not details then
+    return nil
+  end
+  local mine = compare(details, link, me)
+  if mine then
+    return { mine = L[SLOT_KEYS[mine.slot]] }
+  end
+  for _, other in ipairs(ctx.others) do
+    local result = ctx.reachable(other.rec) and compare(details, link, other.rec) or nil
+    if result then
+      return { other = other.rec.name or other.key, slot = L[SLOT_KEYS[result.slot]] }
+    end
+  end
+  return nil
 end
 
 Treasures.register({

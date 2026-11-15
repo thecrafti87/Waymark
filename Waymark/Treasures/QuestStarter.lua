@@ -32,7 +32,7 @@ local function run(ctx)
     local questTitle = Compat.questTitle(questID)
     local reason = questTitle and string.format(L.questReason, questTitle) or L.questReasonGeneric
     finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
-      title = details.name, reason = reason, score = 90, tooltipLink = item.link,
+      title = details.name, reason = reason, score = 90, tooltipLink = item.link, action = "start",
     })
   end)
   return finds

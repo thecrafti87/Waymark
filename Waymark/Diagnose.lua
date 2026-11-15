@@ -167,7 +167,7 @@ local function stepAddons()
     end
   end
   local function globalTable(path)
-    local value = Compat.resolve(path)
+    local value = Compat.rawPath(path) -- fremde Tabellen nur mit rawget lesen
     if type(value) == "table" then
       return topKeys(value)
     end
@@ -188,11 +188,24 @@ local function stepAddons()
     return nil
   end)
   addon("Auctionator", function()
-    if Compat.has("Auctionator.API.v1.GetAuctionPriceByItemID") then
+    if type(Compat.rawPath("Auctionator.API.v1.GetAuctionPriceByItemID")) == "function" then
       return "Auctionator.API.v1.GetAuctionPriceByItemID"
     end
     return nil
   end)
+end
+
+-- Die Brücke zu RestedXP: nur lesen. Hält fest, welcher Weg geklappt hat.
+local function stepBridges()
+  local info = ns.Bridges and ns.Bridges.restedxp()
+  if not info then
+    add("bridge:restedxp", "missing", L.diagAddonNotLoaded)
+    return
+  end
+  local parts = {}
+  parts[#parts + 1] = "guide: " .. (info.guideSource or "-")
+  parts[#parts + 1] = "step: " .. (info.stepSource or "-")
+  add("bridge:restedxp", (info.guideSource or info.stepSource) and "open" or "unknown", table.concat(parts, " | "))
 end
 
 local function stepEvents()
@@ -226,6 +239,7 @@ local STEPS = {
   { "legacy", stepLegacy },
   { "build", stepBuild },
   { "addons", stepAddons },
+  { "bridges", stepBridges },
   { "events", stepEvents },
   { "errors", stepErrors },
 }
