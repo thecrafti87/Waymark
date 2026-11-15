@@ -676,6 +676,7 @@ local function newWorld()
     sendTab = false,
     sendAttach = {}, -- [Nummer] = { bag, slot, item }
     cursor = nil, -- { bag, slot, item }
+    durability = {}, -- [Platz] = { aktuell, höchstens }
   }
 end
 
@@ -685,7 +686,7 @@ M.defaultEvents = {
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_INBOX_UPDATE", "MAIL_SHOW",
   "MAIL_CLOSED", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
   "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
-  "MERCHANT_SHOW", "MERCHANT_CLOSED",
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO",
 }
 
 function M.link(id)
@@ -718,7 +719,7 @@ function M.removeItem(bag, slot)
 end
 
 function M.addMail(mail)
-  W.mail[#W.mail + 1] = { sender = mail.sender or "Kaufhaus", money = mail.money or 0, items = mail.items or {} }
+  W.mail[#W.mail + 1] = { sender = mail.sender or "Kaufhaus", money = mail.money or 0, items = mail.items or {}, daysLeft = mail.daysLeft }
 end
 
 -- Im Spiel ist immer nur ein Händler-, Bank- oder Briefkastenfenster offen; keepOthers = true erzwingt mehrere (für Prüfungen)
@@ -861,6 +862,26 @@ end
 
 function M.addAddon(name)
   M.loaded[name] = true
+end
+
+-- Pawn nachbilden: values[itemID] = Zahl; mode "error": wirft Fehler, "text": liefert Text statt Zahl
+function M.enablePawn(values, mode)
+  M.loaded["Pawn"] = true
+  M.pawnCalls = 0
+  _G.PawnCommon = { LastUsedScaleName = "Testskala" }
+  _G.PawnGetItemData = function(link)
+    M.pawnCalls = M.pawnCalls + 1
+    M.pawnLinks = M.pawnLinks or {}
+    M.pawnLinks[#M.pawnLinks + 1] = tostring(link)
+    if mode == "error" then error("Pawn: kaputt") end
+    local id = tonumber(string.match(tostring(link), "item:(%d+)"))
+    return { id = id }
+  end
+  _G.PawnGetSingleValueFromItem = function(data, scale)
+    if mode == "text" then return "viel" end
+    local v = values[data.id]
+    return v
+  end
 end
 
 function M.enableAuctionator(prices, failing)
@@ -1059,6 +1080,10 @@ function M.installMerchantAndMail(opts)
     SendMailFrame = createFrame("Frame", "SendMailFrame")
     TradeFrame = createFrame("Frame", "TradeFrame")
     AuctionFrame = createFrame("Frame", "AuctionFrame")
+    GuildBankFrame = createFrame("Frame", "GuildBankFrame")
+    AuctionHouseFrame = createFrame("Frame", "AuctionHouseFrame")
+    CraftFrame = createFrame("Frame", "CraftFrame")
+    GuildBankFrame._shown, AuctionHouseFrame._shown, CraftFrame._shown = false, false, false
     MerchantFrame._shown, BankFrame._shown, MailFrame._shown = false, false, false
     SendMailFrame._shown, TradeFrame._shown, AuctionFrame._shown = false, false, false
   end
@@ -1106,6 +1131,7 @@ function M.installMerchantAndMail(opts)
     local e = W.merchantOpen and W.merchant[index]
     if not e then violation("Kaufen ohne offenen Händler") return end
     quantity = quantity or 1
+    if M.opts.buyRefuse then return end -- das Spiel lehnt den Kauf still ab
     local def = M.items[e.id] or {}
     if quantity > (def.stack or 1) then violation("Kaufmenge " .. quantity .. " über der Stapelgröße " .. tostring(def.stack)) return end
     local cost = e.price * math.ceil(quantity / (e.quantity or 1))
@@ -1143,6 +1169,12 @@ function M.installMerchantAndMail(opts)
     if M.opts.mailDelay and M.clockMs - (a.at or 0) < 1000 then return nil end -- das Spiel füllt den Platz erst später
     local def = M.items[a.item.id] or {}
     return maybeSecret(def.name), def.texture, a.item.count, def.quality
+  end
+  function GetSendMailItemLink(n)
+    read()
+    local a = W.sendAttach[n]
+    if not a then return nil end
+    return maybeSecret(M.link(a.item.id))
   end
   function ClearCursor() M.cursorClears = (M.cursorClears or 0) + 1 W.cursor = nil end
   function CursorHasItem() read() return W.cursor ~= nil end
@@ -1232,7 +1264,7 @@ local function installCommon()
     read()
     local mail = W.mail[i]
     if not mail then return nil end
-    return "icon", "stationery", mail.sender, "Betreff", mail.money, 0, 5, maybeSecret((#mail.items > 0) and #mail.items or nil), false
+    return "icon", "stationery", mail.sender, "Betreff", maybeSecret(mail.money), 0, maybeSecret(mail.daysLeft or 5), maybeSecret((#mail.items > 0) and #mail.items or nil), false
   end
   function GetInboxItem(i, j)
     read()
@@ -1265,7 +1297,29 @@ local function installCommon()
   SECONDARY_SKILLS = "Sekundäre Fertigkeiten"
   ITEM_SPELL_KNOWN = "Bereits bekannt"
   NUM_BAG_SLOTS = 4
-  GetSavedInstanceInfo = function() read() return nil end
+  M.saved = {}
+  M.raidRequests = 0
+  GetNumSavedInstances = function() read() return #M.saved end
+  GetSavedInstanceInfo = function(i)
+    read()
+    local e = M.saved[i]
+    if not e then return nil end
+    -- Name, ID, verbleibende Sekunden, Schwierigkeit, gesperrt, verlängert, Kennung, Raid ja/nein
+    return maybeSecret(e.name), e.id or i, maybeSecret(e.reset), 1, e.locked ~= false, false, 0, e.raid ~= false
+  end
+  function RequestRaidInfo() M.raidRequests = M.raidRequests + 1 end
+  function GetInventoryItemDurability(slot)
+    read()
+    M.durabilityCalls = (M.durabilityCalls or 0) + 1
+    local d = W.durability[slot]
+    if not d then return nil end
+    return maybeSecret(d[1]), maybeSecret(d[2])
+  end
+  function GetInventoryItemCount(unit, slot)
+    read()
+    if slot == 0 then return maybeSecret(W.ammo) end
+    return 1
+  end
 end
 
 -- Daten, die beide Fassungen aus denselben Quellen schöpfen
@@ -1427,6 +1481,11 @@ local function installModern(opts)
       for i in ipairs(W.tradeskill and W.tradeskill.recipes or {}) do ids[i] = 1000 + i end
       return ids
     end,
+    GetRecipeCooldown = function(recipeID)
+      read()
+      local recipe = W.tradeskill and W.tradeskill.recipes[recipeID - 1000]
+      return recipe and maybeSecret(recipe.cooldown) or nil
+    end,
     GetRecipeInfo = function(recipeID)
       read()
       local recipe = W.tradeskill and W.tradeskill.recipes[recipeID - 1000]
@@ -1522,6 +1581,11 @@ local function installAlt(opts)
   function GetNumTradeSkills()
     read()
     return W.tradeskill and (#W.tradeskill.recipes + 1) or 0
+  end
+  function GetTradeSkillCooldown(i)
+    read()
+    local recipe = W.tradeskill and W.tradeskill.recipes[i - 1]
+    return recipe and maybeSecret(recipe.cooldown) or nil
   end
   function GetTradeSkillInfo(i)
     read()

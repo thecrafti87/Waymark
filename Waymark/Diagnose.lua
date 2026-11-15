@@ -208,6 +208,16 @@ local function stepBridges()
   add("bridge:restedxp", (info.guideSource or info.stepSource) and "open" or "unknown", table.concat(parts, " | "))
 end
 
+-- Die Brücke zu Pawn: hält fest, ob sie bisher etwas geliefert hat
+local function stepPawn()
+  if not (ns.Bridges and ns.Bridges.pawn()) then
+    add("bridge:pawn", "missing", L.diagAddonNotLoaded)
+    return
+  end
+  local state = ns.Bridges.pawnState
+  add("bridge:pawn", state.worked and "open" or "unknown", state.worked and "-" or (state.lastError or "-"))
+end
+
 local function stepEvents()
   local status = ns.Snapshot and ns.Snapshot.eventStatus or {}
   local names = {}
@@ -240,6 +250,7 @@ local STEPS = {
   { "build", stepBuild },
   { "addons", stepAddons },
   { "bridges", stepBridges },
+  { "pawn", stepPawn },
   { "events", stepEvents },
   { "errors", stepErrors },
 }

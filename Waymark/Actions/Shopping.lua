@@ -61,9 +61,13 @@ function Shopping.get(id)
   return nil
 end
 
+-- Der Bedarf, der noch offen ist: die Menge laut Liste ohne das, was nach einem Kauf noch "unterwegs" ist
 function Shopping.count(id)
   local entry = Shopping.get(id)
-  return entry and entry.count or 0
+  if not entry then
+    return 0
+  end
+  return math.max(0, entry.count - (entry.pending or 0))
 end
 
 -- Die Einträge des aktuellen Charakters, sortiert nach Namen: { id, count, note, name }
@@ -74,9 +78,9 @@ function Shopping.list()
     return out
   end
   for id, entry in pairs(list) do
-    if type(id) == "number" and Shopping.get(id) then
+    if type(id) == "number" and Shopping.get(id) and Shopping.count(id) > 0 then
       local details = Compat.itemDetails(id)
-      out[#out + 1] = { id = id, count = entry.count, note = entry.note, name = details and details.name or nil }
+      out[#out + 1] = { id = id, count = Shopping.count(id), note = entry.note, name = details and details.name or nil }
     end
   end
   table.sort(out, function(a, b)
@@ -113,21 +117,36 @@ function Shopping.add(id, count, note)
   return true
 end
 
--- Gekauft: den Bedarf sofort senken. Der Vorrat, den der nächste Abgleich sieht, gilt schon als erhöht (seen),
--- damit dieselben Stücke beim Neu-Lesen des Bestands nicht noch einmal abgezogen werden.
+-- Gekauft: die Menge gilt nur als "unterwegs" (zählt gegen einen Doppelkauf). Der Bedarf sinkt endgültig erst um das,
+-- was wirklich im Bestand ankommt (sync). Kommt sie bis pendingUntil nicht an, wird sie zurückgebucht (expire).
+local PENDING_SECONDS = 10
+
 function Shopping.bought(id, count)
-  local list = store()
-  local entry = list and Shopping.get(id)
+  local entry = Shopping.get(id)
   if not entry or not validCount(count) then
     return
   end
-  entry.count = entry.count - count
-  entry.seen = (type(entry.seen) == "number" and entry.seen or 0) + count
-  entry.pendingUntil = GetTime() + 8 -- bis dahin darf der Abgleich "seen" nicht wieder senken (die Ware kommt erst an)
-  if entry.count <= 0 then
-    list[id] = nil
-  end
+  entry.pending = math.min(entry.count, (entry.pending or 0) + count)
+  entry.pendingUntil = GetTime() + PENDING_SECONDS
   Treasures.invalidate()
+  ns.after(PENDING_SECONDS + 0.5, Shopping.expire)
+end
+
+-- Unterwegs-Mengen, die nicht angekommen sind: zurückbuchen und es dem Spieler sagen
+function Shopping.expire()
+  local list = store()
+  if not list then
+    return
+  end
+  local now = GetTime()
+  for id, entry in pairs(list) do
+    if type(entry) == "table" and (entry.pending or 0) > 0 and type(entry.pendingUntil) == "number" and entry.pendingUntil <= now then
+      entry.pending, entry.pendingUntil = nil, nil
+      local details = Compat.itemDetails(id)
+      ns.print(string.format(ns.L.buyNotArrived, details and details.name or ns.L.unknownItem))
+      Treasures.invalidate()
+    end
+  end
 end
 
 function Shopping.remove(id)
@@ -157,8 +176,13 @@ function Shopping.sync()
           entry.count = entry.count - (stock - seen)
           changed = true
         end
-        local waiting = type(entry.pendingUntil) == "number" and entry.pendingUntil > GetTime() and stock < seen
-        if stock ~= entry.seen and not waiting then
+        if stock > seen and (entry.pending or 0) > 0 then
+          entry.pending = math.max(0, entry.pending - (stock - seen)) -- angekommen: nicht mehr unterwegs
+          if entry.pending == 0 then
+            entry.pendingUntil = nil
+          end
+        end
+        if stock ~= entry.seen then
           entry.seen = stock
         end
         if entry.count <= 0 then

@@ -210,6 +210,14 @@ function Merchant.buy(offer)
   if current.available and current.available >= 0 then
     quantity = math.min(quantity, current.available)
   end
+  -- Platz in den Taschen: mindestens ein freier Platz, sonst nichts kaufen; nie mehr, als in die freien Plätze passt
+  local free = Act.freeBagSlots()
+  if free <= 0 then
+    Act.unlock(lockKey)
+    ns.print(L.buyNoRoom)
+    return
+  end
+  quantity = math.min(quantity, free * math.max(current.stack or 1, 1))
   local cost = current.price * math.ceil(quantity / current.bundle)
   local money = moneyNow()
   if not money then
@@ -248,7 +256,7 @@ function Merchant.buy(offer)
     ns.print(L.buyFailed)
   end
   if bought > 0 then
-    Shopping.bought(current.id, bought) -- der Bedarf sinkt sofort
+    Shopping.bought(current.id, bought) -- unterwegs; endgültig sinkt der Bedarf erst mit dem, was ankommt
     ns.print(string.format(L.buyDone, bought, current.name))
     Merchant.recheck(1.5)
   end

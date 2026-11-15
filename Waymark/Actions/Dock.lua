@@ -114,6 +114,20 @@ function Act.gameShown(name)
   return shown
 end
 
+-- Freie Plätze in den Taschen (live gelesen)
+function Act.freeBagSlots()
+  local free = 0
+  for bag = 0, Compat.globalNumber("NUM_BAG_SLOTS", 4) do
+    local slots = Compat.numSlots(bag)
+    for slot = 1, slots or 0 do
+      if not Compat.itemInfo(bag, slot) then
+        free = free + 1
+      end
+    end
+  end
+  return free
+end
+
 -- Ist die Sitzung dieses Moduls (Händler, Bank, Briefkasten) offen und gehört sie dem aktuellen Charakter?
 function Act.sessionOpen(module)
   return module.open == true and module.char ~= nil and module.char == ns.charKey()
@@ -121,6 +135,12 @@ end
 
 -- Ein Fenster, das die Bedeutung von UseContainerItem ändert, ist offen (außer dem eigenen): Name oder nil.
 -- Händler (verkauft), Bank (lagert um), Brief (hängt an), Handel und Auktionshaus (legen ein).
+-- Unabhängig von den Schaltern der Hilfen: die Module melden ihren Stand, und alle bekannten Fenster des Spiels
+-- werden über IsShown (geschützt) gefragt. Zum eigenen Vorgang gehörende Fenster zählen nicht.
+local OWN_FRAMES = { merchant = { MerchantFrame = true }, bank = { BankFrame = true }, mail = { MailFrame = true, SendMailFrame = true } }
+local WATCHED_FRAMES = { "MerchantFrame", "BankFrame", "MailFrame", "SendMailFrame", "GuildBankFrame", "AuctionFrame",
+  "AuctionHouseFrame", "TradeFrame", "CraftFrame" }
+
 function Act.blockingWindow(own)
   local modules = { merchant = ns.Merchant, bank = ns.Bank, mail = ns.Mail }
   for name, module in pairs(modules) do
@@ -128,8 +148,9 @@ function Act.blockingWindow(own)
       return name
     end
   end
-  for _, frame in ipairs({ "TradeFrame", "AuctionFrame" }) do
-    if Act.gameShown(frame) == true then
+  local mine = OWN_FRAMES[own] or {}
+  for _, frame in ipairs(WATCHED_FRAMES) do
+    if not mine[frame] and Act.gameShown(frame) == true then
       return frame
     end
   end

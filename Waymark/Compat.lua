@@ -240,6 +240,7 @@ Compat.apiList = {
   { "cursorHasItem", single = "CursorHasItem" },
   { "attachItem", single = "ClickSendMailItemButton" },
   { "sendMailItem", single = "GetSendMailItem" },
+  { "sendMailItemLink", single = "GetSendMailItemLink" },
   { "clearCursor", single = "ClearCursor" },
   { "tooltipPostCall", single = "TooltipDataProcessor.AddTooltipPostCall" },
 }

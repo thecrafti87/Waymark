@@ -241,6 +241,25 @@ local function treasureCandidates(out, claimed)
   end
 end
 
+-- Erinnerungen des aktuellen Charakters mit Art und Minuten sind Kandidaten; dringende bekommen einen Aufschlag.
+-- Erinnerungen für andere Charaktere stehen nur im Block "Nicht vergessen", sie sind nie Kandidaten.
+local URGENT_BONUS = 1.5
+
+local function reminderCandidates(out)
+  if not ns.Reminders then
+    return
+  end
+  for _, item in ipairs(ns.Reminders.list()) do
+    if item.forMe and item.kind and type(item.minutes) == "number" then
+      out[#out + 1] = {
+        key = "reminder:" .. item.key, title = item.text, reason = L.planReasonReminder, kind = item.kind,
+        minutes = Timing.estimate(item.kind, item.minutes, true), benefit = (item.benefit or 40) * (item.urgent and URGENT_BONUS or 1),
+        source = "reminder", weight = 1, reminderKey = item.key, urgent = item.urgent,
+      }
+    end
+  end
+end
+
 -- "Weiter leveln" (mit RestedXP, wenn es geladen ist). Füllt am Ende die Restzeit auf.
 local function levelCandidate(rec)
   if type(rec) ~= "table" or type(rec.level) ~= "number" or rec.level >= MAX_LEVEL then
@@ -459,6 +478,7 @@ function Planner.plan()
   local levelCand = levelCandidate(rec)
   goalCandidates(myKey, all, claimed, levelCand)
   treasureCandidates(all, claimed)
+  reminderCandidates(all)
   local openKeys = {}
   for _, candidate in ipairs(all) do
     openKeys[candidate.key] = true

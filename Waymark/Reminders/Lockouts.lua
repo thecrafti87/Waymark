@@ -1,0 +1,158 @@
+local ADDON, ns = ...
+
+-- Raid-IDs (0.5.0): keine Erinnerung, sondern eine Anzeige im Reiter "Stand" je Charakter:
+-- "Diese Woche erledigt: X (frei ab Mittwoch)". Gelesen wird nach dem Einloggen (RequestRaidInfo, höchstens einmal je Sitzung,
+-- geschützt, nie im Kampf) und bei UPDATE_INSTANCE_INFO (entprellt). Abgelaufene Einträge fallen weg.
+
+local Compat = ns.Compat
+local L = ns.L
+local Reminders = ns.Reminders
+
+local Lockouts = { requested = false, waiting = false }
+ns.Lockouts = Lockouts
+
+local EVENTS = { "PLAYER_ENTERING_WORLD", "UPDATE_INSTANCE_INFO" }
+local DEBOUNCE = 1
+local REQUEST_DELAY = 6
+local DAY_KEYS = { "daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat" }
+
+-- Liest die gespeicherten Instanzen (nur außerhalb des Kampfes) und merkt sie beim aktuellen Charakter
+function Lockouts.read()
+  if not Reminders.enabled("lockouts") then
+    return
+  end
+  if ns.inCombat() then
+    ns.afterCombat(Lockouts.read)
+    return
+  end
+  local key = ns.charKey()
+  local rec = key and ns.db and ns.db.chars[key]
+  if type(rec) ~= "table" then
+    return
+  end
+  local okCount, count = Compat.try("GetNumSavedInstances")
+  count = okCount and Compat.num(count) or nil
+  if not count then
+    return
+  end
+  local out = {}
+  local now = time()
+  for i = 1, math.min(count, 40) do
+    -- (info[1] ist das "geklappt" von try.) Annahme, im Spiel prüfen: Name, ID, verbleibende Sekunden, Schwierigkeit,
+    -- gesperrt, verlängert, Kennung, Raid ja/nein
+    local info = Compat.pack(Compat.try("GetSavedInstanceInfo", i))
+    local name, reset, locked, raid = Compat.str(info[2]), Compat.num(info[4]), Compat.knownFlag(info[6]), Compat.knownFlag(info[9])
+    if name and reset and reset > 0 and locked ~= false then
+      out[#out + 1] = { name = name, resetAt = now + reset, raid = raid == true }
+    end
+  end
+  rec.lockouts = out
+  Reminders.invalidate()
+end
+
+local function readLater()
+  if Lockouts.waiting then
+    return
+  end
+  Lockouts.waiting = true
+  local scheduled = ns.after(DEBOUNCE, function()
+    Lockouts.waiting = false
+    Lockouts.read()
+  end)
+  if not scheduled then
+    Lockouts.waiting = false
+  end
+end
+
+-- Fragt das Spiel nach den Raid-IDs: höchstens einmal je Sitzung, nie im Kampf
+function Lockouts.request()
+  if Lockouts.requested or not Reminders.enabled("lockouts") then
+    return
+  end
+  if ns.inCombat() then
+    ns.afterCombat(Lockouts.request)
+    return
+  end
+  Lockouts.requested = true
+  Compat.try("RequestRaidInfo") -- Annahme, im Spiel prüfen: die Antwort kommt als UPDATE_INSTANCE_INFO
+end
+
+local handlers = {}
+
+local requestScheduled = false
+
+function handlers.PLAYER_ENTERING_WORLD()
+  if requestScheduled or Lockouts.requested then
+    return
+  end
+  requestScheduled = true
+  ns.after(REQUEST_DELAY, function()
+    requestScheduled = false
+    Lockouts.request()
+  end)
+end
+
+function handlers.UPDATE_INSTANCE_INFO()
+  readLater()
+end
+
+local frame
+
+local function applySwitch()
+  local wanted = Reminders.enabled("lockouts")
+  if wanted and not frame then
+    frame = Reminders.newEventFrame("lockouts", handlers)
+  end
+  Reminders.setEvents(frame, EVENTS, wanted)
+  Lockouts.registered = wanted and frame ~= nil
+end
+
+Reminders.onSwitch(function(name)
+  if name == "lockouts" then
+    applySwitch()
+  end
+end)
+
+ns.addHook("init", applySwitch)
+
+-- Die Zeile fürs Fenster: "Diese Woche erledigt: X (frei ab Mittwoch), Y (frei ab Donnerstag)" oder nil
+function Lockouts.line(rec)
+  if not Reminders.enabled("lockouts") or type(rec) ~= "table" then
+    return nil
+  end
+  local now = time()
+  local parts = {}
+  for _, entry in ipairs(rec.lockouts or {}) do
+    if type(entry) == "table" and type(entry.resetAt) == "number" and entry.resetAt > now and type(entry.name) == "string" then
+      local ok, stamp = pcall(date, "*t", entry.resetAt)
+      local day = ok and type(stamp) == "table" and DAY_KEYS[stamp.wday] or nil
+      parts[#parts + 1] = day and string.format(L.lockoutFree, entry.name, L[day]) or entry.name
+    end
+  end
+  if #parts == 0 then
+    return nil
+  end
+  return string.format(L.lockoutLine, table.concat(parts, ", "))
+end
+
+-- Die Raid-IDs und Abklingzeiten laufen mit Reminders.list() nicht zusammen: die Liste der Abklingzeiten fürs Fenster
+function Lockouts.cooldownLine(rec)
+  if not Reminders.enabled("cooldowns") or type(rec) ~= "table" then
+    return nil
+  end
+  local now = time()
+  local parts = {}
+  for _, entry in ipairs(rec.cooldowns or {}) do
+    if type(entry) == "table" and type(entry.name) == "string" and type(entry.readyAt) == "number" then
+      if entry.readyAt <= now then
+        parts[#parts + 1] = string.format(L.cooldownReady, entry.name)
+      else
+        parts[#parts + 1] = string.format(L.cooldownIn, entry.name, ns.Planner.minutesText((entry.readyAt - now) / 60))
+      end
+    end
+  end
+  if #parts == 0 then
+    return nil
+  end
+  return string.format(L.cooldownLine, table.concat(parts, ", "))
+end

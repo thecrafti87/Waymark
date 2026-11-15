@@ -13,7 +13,7 @@ local Mail = { open = false, generation = 0, placed = {}, busy = false }
 ns.Mail = Mail
 
 local OPEN_DELAY = 0.5
-local EVENTS = { "MAIL_SHOW", "MAIL_CLOSED" }
+local EVENTS = { "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED" }
 local HARD_MAX = 12
 
 -- Fasst die Funde nach Empfänger zusammen: { { owner, who, items = { { find } } } }, sortiert nach Namen
@@ -54,15 +54,20 @@ local function attachmentLimit()
   return math.min(limit, HARD_MAX)
 end
 
--- Liest alle Anhangsplätze: liefert eine Liste { [n] = true/false (belegt) } oder nil, wenn ein Platz nicht lesbar ist
+-- Liest alle Anhangsplätze: { [n] = false (leer) oder { id, count } } oder nil, wenn ein Platz nicht lesbar ist
 local function readAttachments(limit)
   local used = {}
   for n = 1, limit do
-    local ok, name = Compat.try("GetSendMailItem", n)
+    local ok, name, _, count = Compat.try("GetSendMailItem", n)
     if not ok or Compat.isSecret(name) then
       return nil
     end
-    used[n] = Compat.str(name) ~= nil and Compat.str(name) ~= ""
+    if Compat.str(name) ~= nil and Compat.str(name) ~= "" then
+      local okLink, link = Compat.try("GetSendMailItemLink", n)
+      used[n] = { id = okLink and Compat.idFromLink(Compat.str(link)) or nil, count = Compat.num(count) }
+    else
+      used[n] = false
+    end
   end
   return used
 end
@@ -109,8 +114,12 @@ function Mail.prepare(group)
   end
   local foreign = false
   for n = 1, limit do
-    if used[n] and not Mail.placed[n] then
-      foreign = true -- ein Anhang, den Waymark nicht selbst eingelegt hat
+    if used[n] then
+      -- Der Anhang gehört Waymark nur, wenn derselbe Gegenstand in derselben Anzahl dort liegt, den Waymark eingelegt hat
+      local mine = Mail.placed[n]
+      if not mine or used[n].id == nil or used[n].id ~= mine.id or used[n].count ~= mine.count then
+        foreign = true
+      end
     end
   end
   if foreign or (text ~= "" and text ~= group.who) then
@@ -169,7 +178,7 @@ function Mail.prepare(group)
       return "stop"
     end
     Act.cursorMine = false
-    Mail.placed[slotNumber] = find.itemID
+    Mail.placed[slotNumber] = { id = find.itemID, count = info.count }
     stats.prepared = stats.prepared + 1
     nextFree = nextFree + 1
     return nil
@@ -234,6 +243,15 @@ function handlers.MAIL_SHOW()
   Mail.placed, Mail.busy = {}, false
   Dock.reset("mail")
   Mail.recheck(OPEN_DELAY)
+end
+
+-- Der Brief ist abgeschickt (oder gescheitert): was danach in den Plätzen liegt, hat der Spieler selbst eingelegt
+function handlers.MAIL_SEND_SUCCESS()
+  Mail.placed = {}
+end
+
+function handlers.MAIL_FAILED()
+  Mail.placed = {}
 end
 
 function handlers.MAIL_CLOSED()

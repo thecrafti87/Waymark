@@ -279,6 +279,14 @@ local function collect()
     if active then
       entries[#entries + 1] = { kind = "active", active = active }
     end
+    -- "Nicht vergessen": Erinnerungen, dringende zuerst
+    local reminders = ns.Reminders.list()
+    if #reminders > 0 then
+      entries[#entries + 1] = { kind = "heading", text = L.remindHeading }
+      for _, item in ipairs(reminders) do
+        entries[#entries + 1] = { kind = "remind", item = item }
+      end
+    end
     if plan.empty then
       local text
       if plan.empty == "planNothingFits" then
@@ -426,6 +434,18 @@ local function collect()
     entries[#entries + 1] = { kind = "note", text = goldText }
     for _, key in ipairs(sortedChars()) do
       entries[#entries + 1] = { kind = "char", key = key }
+      local rec = ns.db and ns.db.chars[key]
+      if rec and #ns.Weights.rolesOf(rec.class) > 0 then
+        entries[#entries + 1] = { kind = "role", key = key }
+      end
+      local lockLine = ns.Lockouts.line(rec)
+      if lockLine then
+        entries[#entries + 1] = { kind = "note", text = lockLine }
+      end
+      local cooldownLine = ns.Lockouts.cooldownLine(rec)
+      if cooldownLine then
+        entries[#entries + 1] = { kind = "note", text = cooldownLine }
+      end
     end
   end
   return entries, hints
@@ -488,6 +508,47 @@ local function fillShopRow(row, entry)
   setButtonText(row.hide, L.btnRemove)
   row.hide:Show()
   row.hideMode = "shop"
+end
+
+-- Eine Erinnerung: der Text im Grund-Feld (bricht um), dringende rot, "Erledigt" nur für diesen Fall
+local function fillRemindRow(row, entry)
+  row.icon:Hide()
+  row.title:SetText("")
+  row.where:SetText("")
+  row.reason:SetWidth(340)
+  row.reason:SetText(entry.item.text)
+  row.show:Hide()
+  row.hide:SetWidth(100)
+  setButtonText(row.hide, L.btnRemindDone)
+  row.hide:Show()
+  row.hideMode = "remind"
+end
+
+-- Die Rolle der Bewertung eines Charakters: "Bewertung: Heilung" mit "Ändern"; beim ersten Mal die Frage mit "Passt"
+local function fillRoleRow(row, entry)
+  local rec = ns.db and ns.db.chars[entry.key]
+  local role = ns.Weights.roleOf(rec)
+  row.icon:Hide()
+  row.title:SetText("")
+  row.where:SetText("")
+  row.reason:SetWidth(300)
+  if not rec or not role then
+    row.reason:SetText("")
+    return
+  end
+  if rec.roleConfirmed then
+    row.reason:SetText(string.format(L.roleLine, L[role.nameKey]))
+  else
+    row.reason:SetText(string.format(L.roleAsk, L[role.nameKey]))
+    row.show:SetWidth(70)
+    setButtonText(row.show, L.btnFits)
+    row.show:Show()
+  end
+  row.hide:SetWidth(100)
+  setButtonText(row.hide, L.btnChange)
+  row.hide:Show()
+  row.hideMode = "role"
+  row.reminderUrgent = nil
 end
 
 local function fillMoreRow(row, entry)
@@ -557,6 +618,7 @@ end
 -- Setzt alles zurück, was nur manche Arten von Zeilen verändern
 local function resetRow(row)
   row.title:SetTextColor(1, 0.82, 0)
+  row.reason:SetTextColor(1, 1, 1)
   row.title:SetWidth(250)
   row.where:SetWidth(250)
   row.reason:SetWidth(250)
@@ -714,6 +776,11 @@ local function fillRow(row, entry)
     fillCharRow(row, entry)
   elseif entry.kind == "shop" then
     fillShopRow(row, entry)
+  elseif entry.kind == "remind" then
+    fillRemindRow(row, entry)
+    row.reason:SetTextColor(entry.item.urgent and 1 or 0.9, entry.item.urgent and 0.4 or 0.9, entry.item.urgent and 0.3 or 0.9)
+  elseif entry.kind == "role" then
+    fillRoleRow(row, entry)
   elseif entry.kind == "goal" then
     fillGoalRow(row, entry)
   elseif entry.kind == "step" then
@@ -878,6 +945,12 @@ local function buildRow(index)
         Planner.start(entry.candidate.key)
         Hub.refresh()
       end
+    elseif row.hideMode == "role" and entry.kind == "role" then
+      local rec = ns.db and ns.db.chars[entry.key]
+      if rec then
+        rec.roleConfirmed = true -- "Passt": die Frage verschwindet
+        Hub.refresh()
+      end
     elseif entry.kind == "find" and entry.find.action == "shopping" then
       local shop = entry.find.shop
       if shop then
@@ -926,6 +999,10 @@ local function buildRow(index)
       Hub.setTab("stock")
     elseif row.hideMode == "shop" and entry.kind == "shop" then
       ns.Shopping.remove(entry.item.id)
+    elseif row.hideMode == "remind" and entry.kind == "remind" then
+      ns.Reminders.dismiss(entry.item.key)
+    elseif row.hideMode == "role" and entry.kind == "role" then
+      Hub.changeRole(entry.key)
     elseif entry.kind == "find" then
       hideTip()
       Treasures.ignore(entry.find)
@@ -944,6 +1021,8 @@ local function buildRow(index)
     end
     if row.entry and row.entry.kind == "find" and row.entry.find.action == "shopping" then
       return L.tipShopAdd
+    elseif row.hideMode == "role" then
+      return L.tipRoleFits
     end
     return L.tipShow
   end)
@@ -968,6 +1047,10 @@ local function buildRow(index)
       return L.budgetTip
     elseif row.hideMode == "shop" then
       return L.tipShopRemove
+    elseif row.hideMode == "remind" then
+      return L.tipRemindDone
+    elseif row.hideMode == "role" then
+      return L.tipRoleChange
     end
     return L.tipHide
   end)
@@ -1126,7 +1209,31 @@ function Hub.scheduleRefresh()
   end
 end
 
+-- Die Rolle eines Charakters wechselt reihum zur nächsten (und gilt damit als bestätigt)
+function Hub.changeRole(key)
+  local rec = ns.db and ns.db.chars[key]
+  if not rec then
+    return
+  end
+  local nextRole = ns.Weights.nextRole(rec)
+  if nextRole then
+    Hub.setRole(key, nextRole.id)
+  end
+end
+
+function Hub.setRole(key, roleId)
+  local rec = ns.db and ns.db.chars[key]
+  if not rec then
+    return
+  end
+  rec.role = roleId
+  rec.roleConfirmed = true
+  Treasures.invalidate() -- die Funde "Bessere Ausrüstung" ändern sich
+  Hub.refresh()
+end
+
 Treasures.addListener(Hub.scheduleRefresh)
+ns.Reminders.addListener(Hub.scheduleRefresh)
 Planner.addListener(Hub.scheduleRefresh)
 
 function Hub.setTab(name)
@@ -1252,6 +1359,31 @@ local function toggleAct(name)
   Hub.refresh()
 end
 
+local REMINDERS = {
+  { "mail", "remMail", "remMailWhy" },
+  { "cooldowns", "remCooldowns", "remCooldownsWhy" },
+  { "lockouts", "remLockouts", "remLockoutsWhy" },
+  { "upkeep", "remUpkeep", "remUpkeepWhy" },
+  { "loginSummary", "remLogin", "remLoginWhy" },
+}
+
+local MAX_ROLE_BUTTONS = 4
+
+local function toggleReminder(name)
+  ns.Reminders.setEnabled(name, not ns.Reminders.enabled(name))
+  Hub.refreshMenu()
+  Hub.refresh()
+end
+
+local function togglePawn()
+  settings().usePawn = not settings().usePawn
+  if ns.Bridges.resetPawnCache then
+    ns.Bridges.resetPawnCache()
+  end
+  Treasures.invalidate() -- die Funde "Bessere Ausrüstung" ändern sich
+  Hub.refreshMenu()
+end
+
 function Hub.refreshMenu()
   local set = ui.settings
   if not ui.menu or not set then
@@ -1259,8 +1391,11 @@ function Hub.refreshMenu()
   end
   set.generalHeading:SetText(L.setGeneral)
   set.helpsHeading:SetText(L.setHelps)
+  set.remindersHeading:SetText(L.setReminders)
+  set.ratingHeading:SetText(L.setRating)
   set.languageLabel:SetText(L.setLanguage)
   set.minValueLabel:SetText(L.setMinValue)
+  set.roleLabel:SetText(L.setRole)
   for _, entry in ipairs(LANGUAGES) do
     setButtonText(set.lang[entry[1]], L[entry[2]])
     markSelected(set.lang[entry[1]], (settings().language or "auto") == entry[1])
@@ -1275,41 +1410,69 @@ function Hub.refreshMenu()
   setChecked(set.tracker, settings().showTracker ~= false)
   setButtonText(set.unhide, string.format(L.menuUnhide, Treasures.ignoredCount()))
   setButtonText(set.diagnose, L.menuDiagnose)
+  -- Die Rollen des aktuellen Charakters
+  local rec = ns.db and ns.db.chars[ns.charKey() or ""]
+  local roles = rec and ns.Weights.rolesOf(rec.class) or {}
+  local current = ns.Weights.roleOf(rec)
+  for i = 1, MAX_ROLE_BUTTONS do
+    local button = set.roles[i]
+    local role = roles[i]
+    if role then
+      setButtonText(button, L[role.nameKey])
+      markSelected(button, role == current)
+      button:Show()
+    else
+      button:Hide()
+    end
+  end
+  set.labels.pawn:SetText(L.setPawn)
+  setChecked(set.pawn, settings().usePawn == true)
+  set.whys.pawn:SetText(L.setPawnWhy)
   for _, act in ipairs(ACTS) do
     set.labels[act[1]]:SetText(L[act[2]])
     setChecked(set.acts[act[1]], ns.Act.enabled(act[1]))
     set.whys[act[1]]:SetText(L[act[3]])
   end
+  for _, rem in ipairs(REMINDERS) do
+    set.labels[rem[1]]:SetText(L[rem[2]])
+    setChecked(set.rem[rem[1]], ns.Reminders.enabled(rem[1]))
+    set.whys[rem[1]]:SetText(L[rem[3]])
+  end
 end
+
+local COLUMN_WIDTH = 360
 
 local function buildMenu()
   local panel = CreateFrame("Frame", nil, ui.frame)
   ui.menu = panel
-  panel:SetSize(380, 572)
-  panel:SetPoint("TOPRIGHT", ui.menuButton, "BOTTOMRIGHT", 0, -2)
+  panel:SetSize(COLUMN_WIDTH * 3 + 40, 380)
+  panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
   panel:EnableMouse(true)
   makeBackground(panel, 0.05, 0.05, 0.08, 0.97)
-  local set = { lang = {}, minValue = {}, acts = {}, whys = {}, labels = {} }
+  local set = { lang = {}, minValue = {}, acts = {}, whys = {}, labels = {}, rem = {}, roles = {} }
   ui.settings = set
-  local y = -8
+  local x, y = 12, -8
+  local function column(n)
+    x, y = 12 + (n - 1) * (COLUMN_WIDTH + 8), -8
+  end
   local function heading()
     local text = makeText(panel, "GameFontNormal")
-    text:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
-    text:SetWidth(350)
+    text:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
+    text:SetWidth(COLUMN_WIDTH - 12)
     y = y - 20
     return text
   end
   local function label()
     local text = makeText(panel)
-    text:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
-    text:SetWidth(350)
+    text:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
+    text:SetWidth(COLUMN_WIDTH - 12)
     y = y - 16
     return text
   end
   local function wide(onClick, tip)
-    local button = newButton(panel, 356, 22, onClick)
-    button:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
+    local button = newButton(panel, COLUMN_WIDTH - 12, 22, onClick)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
     y = y - 24
     if tip then
       attachTip(button, function()
@@ -1318,14 +1481,14 @@ local function buildMenu()
     end
     return button
   end
-  -- Eine Zeile mit Ankreuzfeld und Beschriftung; Klick auf die Zeile wirkt wie Klick auf das Feld
-  local function checkRow(name, onClick, tip)
+  -- Eine Zeile mit Ankreuzfeld und Beschriftung (und, wenn why gesetzt, einem Satz darunter)
+  local function checkRow(name, onClick, tip, withWhy)
     local box = newCheck(panel, onClick)
-    box:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
-    Compat.callMethod(box, "SetHitRectInsets", 0, -330, 0, 0)
+    box:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
+    Compat.callMethod(box, "SetHitRectInsets", 0, -(COLUMN_WIDTH - 40), 0, 0)
     local text = makeText(panel, "GameFontHighlight")
     text:SetPoint("LEFT", box, "RIGHT", 6, 0)
-    text:SetWidth(320)
+    text:SetWidth(COLUMN_WIDTH - 44)
     set.labels[name] = text
     if tip then
       attachTip(box, function()
@@ -1333,15 +1496,27 @@ local function buildMenu()
       end)
     end
     y = y - 26
+    if withWhy then
+      local why = makeText(panel)
+      why:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 24, y + 6)
+      why:SetWidth(COLUMN_WIDTH - 40)
+      why:SetHeight(26)
+      pcall(why.SetWordWrap, why, true)
+      pcall(why.SetMaxLines, why, 2)
+      set.whys[name] = why
+      y = y - 28
+    end
     return box
   end
+  -- Spalte 1: Allgemein, Bewertung
+  column(1)
   set.generalHeading = heading()
   set.languageLabel = label()
   for i, entry in ipairs(LANGUAGES) do
-    local button = newButton(panel, 116, 22, function()
+    local button = newButton(panel, 108, 22, function()
       chooseLanguage(entry[1])
     end)
-    button:SetPoint("TOPLEFT", panel, "TOPLEFT", 12 + (i - 1) * 120, y)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x + (i - 1) * 112, y)
     attachTip(button, function()
       return L.menuLanguageTip
     end)
@@ -1350,10 +1525,10 @@ local function buildMenu()
   y = y - 26
   set.minValueLabel = label()
   for i, value in ipairs(MIN_VALUES) do
-    local button = newButton(panel, 68, 22, function()
+    local button = newButton(panel, 64, 22, function()
       chooseMinValue(value)
     end)
-    button:SetPoint("TOPLEFT", panel, "TOPLEFT", 12 + (i - 1) * 72, y)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x + (i - 1) * 68, y)
     attachTip(button, function()
       return L.menuMinValueTip
     end)
@@ -1374,20 +1549,42 @@ local function buildMenu()
     ns.Diagnose.run()
   end, "menuDiagnoseTip")
   y = y - 6
+  set.ratingHeading = heading()
+  set.roleLabel = label()
+  for i = 1, MAX_ROLE_BUTTONS do
+    local button = newButton(panel, 84, 22, function()
+      local rec = ns.db and ns.db.chars[ns.charKey() or ""]
+      local role = rec and ns.Weights.rolesOf(rec.class)[i]
+      if role then
+        Hub.setRole(ns.charKey(), role.id)
+        Hub.refreshMenu()
+      end
+    end)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x + (i - 1) * 88, y)
+    attachTip(button, function()
+      return L.tipRoleChange
+    end)
+    set.roles[i] = button
+  end
+  y = y - 26
+  set.pawn = checkRow("pawn", togglePawn, nil, true)
+  -- Spalte 2: Hilfen
+  column(2)
   set.helpsHeading = heading()
   for _, act in ipairs(ACTS) do
     local name = act[1]
     set.acts[name] = checkRow(name, function()
       toggleAct(name)
-    end)
-    local why = makeText(panel)
-    why:SetPoint("TOPLEFT", panel, "TOPLEFT", 36, y + 6)
-    why:SetWidth(326)
-    why:SetHeight(26)
-    pcall(why.SetWordWrap, why, true)
-    pcall(why.SetMaxLines, why, 2)
-    set.whys[name] = why
-    y = y - 28
+    end, nil, true)
+  end
+  -- Spalte 3: Erinnerungen
+  column(3)
+  set.remindersHeading = heading()
+  for _, rem in ipairs(REMINDERS) do
+    local name = rem[1]
+    set.rem[name] = checkRow(name, function()
+      toggleReminder(name)
+    end, nil, true)
   end
   panel:Hide()
 end

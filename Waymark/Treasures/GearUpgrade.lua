@@ -105,17 +105,6 @@ local SLOT_KEYS = {
   [18] = "slotRanged",
 }
 
--- Einfache Gewichtung für Jäger (Vorgabe aus dem Auftrag)
-local HUNTER_WEIGHTS = {
-  ITEM_MOD_AGILITY_SHORT = 1.0,
-  ITEM_MOD_ATTACK_POWER_SHORT = 0.45,
-  ITEM_MOD_RANGED_ATTACK_POWER_SHORT = 0.45,
-  ITEM_MOD_STAMINA_SHORT = 0.4,
-  ITEM_MOD_INTELLECT_SHORT = 0.15,
-  ITEM_MOD_STRENGTH_SHORT = 0.1,
-  ITEM_MOD_CRIT_RATING_SHORT = 0.6,
-  ITEM_MOD_HIT_RATING_SHORT = 0.6,
-}
 -- Annahme, im Spiel prüfen: Waffen-Schaden pro Sekunde steht in den Werten unter diesem Namen
 local DPS_KEY = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
 
@@ -125,20 +114,31 @@ local function linkOf(item)
   return item.link or ("item:" .. tostring(item.id))
 end
 
--- Bewertung eines Gegenstands. mode "hunter": einfache Gewichtung der Werte; mode "ilvl": Gegenstandsstufe.
--- nil, wenn sich der Gegenstand nicht bewerten lässt (Werte unbekannt: dann wird nichts verglichen)
-local function measure(classToken, mode, details, link)
+-- Zeichen für "Pawn hat dazu nichts geliefert": dann gilt für diesen Vergleich Waymarks eigene Bewertung
+local NOPAWN = {}
+
+-- Bewertung eines Gegenstands. mode "weights": einfache Gewichtung der Rolle (Weights.lua); mode "pawn": Wert aus Pawn;
+-- mode "ilvl": Gegenstandsstufe. nil, wenn sich der Gegenstand nicht bewerten lässt (Werte unbekannt: dann wird nichts verglichen)
+local function measure(role, mode, details, link)
   if mode == "ilvl" then
     return details.itemLevel
+  end
+  if mode == "pawn" then
+    local pawn = ns.Bridges and ns.Bridges.pawn()
+    local value = pawn and pawn.value(link) or nil
+    if value == nil then
+      return NOPAWN
+    end
+    return value
   end
   -- Der Gegenstand ist geladen (details gibt es). Liefert das Spiel trotzdem keine Werte, gilt die Bewertung 0.
   -- (Ein noch nicht geladener Gegenstand wird schon vorher über Compat.itemDetails vorgemerkt.)
   local stats = Compat.itemStats(link) or {}
   local value = 0
-  for key, weight in pairs(HUNTER_WEIGHTS) do
+  for key, weight in pairs(role.weights) do
     value = value + (stats[key] or 0) * weight
   end
-  if details.classID == WEAPON then
+  if details.classID == WEAPON and role.weaponDps then
     value = value + (stats[DPS_KEY] or 0)
   end
   return value
@@ -194,10 +194,10 @@ end
 local LIGHT_ARMOR_GAIN = 1.15 -- Jäger: leichtere Rüstungsart als die höchste tragbare nur ab 15 % besser (Annahme, im Spiel prüfen)
 
 -- Vergleicht einen Gegenstand mit der Ausrüstung eines Charakters.
--- Liefert { empty = bool, gain = Anteil oder nil, slot = Platz, kind = "hunter"|"ilvl" } oder nil (kein Fund).
+-- Liefert { empty = bool, gain = Anteil oder nil, slot = Platz, kind = "weights"|"pawn"|"ilvl", role = Namensschlüssel } oder nil (kein Fund).
 -- Ist etwas nicht geladen, wird nicht verglichen. Hat das neue Stück Bewertung 0 und das angelegte mehr: kein Fund.
 -- Haben beide 0 (oder das angelegte 0), zählt die Gegenstandsstufe.
-local function compare(details, link, char)
+local function compareMode(details, link, char, startMode)
   local classToken, level, equipped = char.class, char.level, char.equipped
   if type(classToken) ~= "string" or type(level) ~= "number" or type(equipped) ~= "table" then
     return nil
@@ -218,10 +218,15 @@ local function compare(details, link, char)
   if details.equipLoc == "INVTYPE_2HWEAPON" and equipped[17] then
     return nil
   end
-  -- Jäger: erst die einfache Gewichtung; nach Gegenstandsstufe nur, wenn beide Bewertungen 0 sind
-  local mode = (classToken == "HUNTER") and "hunter" or "ilvl"
+  -- Erst die einfache Gewichtung der Rolle des Charakters; nach Gegenstandsstufe nur, wenn beide Bewertungen 0 sind
+  -- (oder die Klasse unbekannt ist)
+  local role = ns.Weights.roleOf(char)
+  local mode = startMode
   for _ = 1, 2 do
-    local newValue = measure(classToken, mode, details, link)
+    local newValue = measure(role, mode, details, link)
+    if newValue == NOPAWN then
+      return NOPAWN
+    end
     if not newValue then
       return nil
     end
@@ -240,7 +245,10 @@ local function compare(details, link, char)
           entry = { slot = slot, old = 0, empty = true }
         else
           local currentDetails = (slot == 16) and mainHand or Compat.itemDetails(current.id)
-          local old = currentDetails and measure(classToken, mode, currentDetails, linkOf(current)) or nil
+          local old = currentDetails and measure(role, mode, currentDetails, linkOf(current)) or nil
+          if old == NOPAWN then
+            return NOPAWN
+          end
           if not old then
             return nil -- ohne Vergleichswert lieber kein Fund
           end
@@ -254,15 +262,18 @@ local function compare(details, link, char)
     if not weakest then
       return nil
     end
-    local base = { slot = weakest.slot, kind = mode, value = newValue, ilvl = details.itemLevel or 0 }
+    local base = { slot = weakest.slot, kind = mode, value = newValue, ilvl = details.itemLevel or 0, role = role and role.nameKey or nil }
     if weakest.empty then
       -- Ein leerer Platz wird immer gemeldet, auch bei Bewertung 0
       base.empty = true
       return base
     end
-    if mode == "hunter" and weakest.old <= 0 then
+    if mode == "pawn" and weakest.old <= 0 then
+      return NOPAWN -- ohne brauchbaren Vergleichswert von Pawn gilt Waymarks eigene Bewertung
+    end
+    if mode == "weights" and weakest.old <= 0 then
       if newValue > 0 then
-        -- Das Angelegte bringt dem Jäger nichts, das neue schon: ohne Prozentangabe, die 15-%-Regel gilt hier nicht
+        -- Das Angelegte bringt dieser Rolle nichts, das neue schon: ohne Prozentangabe, die 15-%-Regel gilt hier nicht
         base.worthless = true
         return base
       end
@@ -272,8 +283,8 @@ local function compare(details, link, char)
         return nil
       end
       local needed = MIN_GAIN
-      -- Jäger: eine leichtere Art als die höchste tragbare (z. B. Stoff statt Kette) nur bei deutlich mehr
-      if classToken == "HUNTER" and details.classID == ARMOR and not FREE_LOC[details.equipLoc]
+      -- Eine leichtere Art als die höchste tragbare (z. B. Stoff statt Kette) nur bei deutlich mehr
+      if details.classID == ARMOR and not FREE_LOC[details.equipLoc]
         and details.subclassID ~= SHIELD and details.subclassID < heaviestArmor(classToken, level) then
         needed = LIGHT_ARMOR_GAIN
       end
@@ -287,9 +298,24 @@ local function compare(details, link, char)
   return nil
 end
 
-local function kindText(kind)
-  if kind == "hunter" then
-    return L.gearKindHunter
+-- Der Vergleich. Ist Pawn eingeschaltet und geladen, zählt dessen Wert; liefert es für eines der beiden Stücke nichts,
+-- gilt für diesen Vergleich Waymarks eigene Bewertung.
+local function compare(details, link, char)
+  local startMode = ns.Weights.roleOf(char) and "weights" or "ilvl"
+  if ns.db and ns.db.settings.usePawn and ns.Bridges and ns.Bridges.pawn() then
+    local result = compareMode(details, link, char, "pawn")
+    if result ~= NOPAWN then
+      return result
+    end
+  end
+  return compareMode(details, link, char, startMode)
+end
+
+local function kindText(result)
+  if result.kind == "weights" and result.role then
+    return string.format(L.gearKindRole, L[result.role])
+  elseif result.kind == "pawn" then
+    return L.gearKindPawn
   end
   return L.gearKindIlvl
 end
@@ -325,7 +351,7 @@ local function reasonFor(candidate)
   else
     text = string.format(L.gearBetter, slotName, math.floor(result.gain * 100))
   end
-  return text .. " " .. kindText(result.kind)
+  return text .. " " .. kindText(result)
 end
 
 local function scoreFor(result, forOther)

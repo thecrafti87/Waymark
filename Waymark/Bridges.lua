@@ -56,3 +56,116 @@ function Bridges.restedxp()
   end
   return result
 end
+
+-- Pawn: nur lesen und seine Funktionen aufrufen (sie sind zum Aufrufen da). Nichts aus dem Addon wird mitgeliefert.
+-- Fremde Tabellen und Funktionen kommen nur über Compat.rawPath (rawget); jeder Aufruf läuft geschützt, nie im Kampf.
+-- Annahme, im Spiel prüfen: die Funktionsnamen von Pawn sind NICHT geprüft, vermutet:
+--   PawnGetItemData(link) liefert die Daten eines Gegenstands,
+--   PawnGetSingleValueFromItem(daten, skalenName) liefert den Wert für eine Skala.
+-- Mehrere Wege werden nacheinander versucht; der erste, der eine Zahl liefert, gilt. Kommt etwas, das keine Zahl ist: "nichts".
+local PAWN_SCALE_PATHS = { "PawnCommon.LastUsedScaleName", "PawnCommon.CurrentScaleName" }
+local PAWN_SCALE_FUNCTIONS = { "PawnGetActiveScaleName", "PawnGetCurrentScaleName", "PawnGetFirstVisibleScale" }
+local PAWN_DIRECT_FUNCTIONS = { "PawnGetItemValue", "PawnGetValueFromLink" }
+
+local pawnCache = {}
+local pawnState = { worked = false, lastError = nil }
+Bridges.pawnState = pawnState
+
+local function numberOf(value)
+  if type(value) == "number" and value == value then
+    return value
+  end
+  return nil
+end
+
+local function pawnScale()
+  for _, path in ipairs(PAWN_SCALE_PATHS) do
+    local name = Compat.str(Compat.rawPath(path))
+    if name and name ~= "" then
+      return name
+    end
+  end
+  for _, path in ipairs(PAWN_SCALE_FUNCTIONS) do
+    local fn = Compat.rawPath(path)
+    if type(fn) == "function" then
+      local ok, name = pcall(fn)
+      if ok and Compat.str(name) and Compat.str(name) ~= "" then
+        return Compat.str(name)
+      end
+    end
+  end
+  return nil
+end
+
+local function pawnLookup(link)
+  local scale = pawnScale()
+  local getData = Compat.rawPath("PawnGetItemData")
+  local single = Compat.rawPath("PawnGetSingleValueFromItem")
+  if type(getData) == "function" and type(single) == "function" and scale then
+    local ok, data = pcall(getData, link)
+    if not ok then
+      pawnState.lastError = tostring(data) -- ein Fehler in Pawn dringt nie nach außen
+    end
+    if ok and data ~= nil then
+      local okValue, value = pcall(single, data, scale)
+      if not okValue then
+        pawnState.lastError = tostring(value)
+      end
+      if okValue and numberOf(value) then
+        return value
+      end
+    end
+  end
+  for _, path in ipairs(PAWN_DIRECT_FUNCTIONS) do
+    local fn = Compat.rawPath(path)
+    if type(fn) == "function" then
+      local ok, value = pcall(fn, link)
+      if not ok then
+        pawnState.lastError = tostring(value)
+      end
+      if ok and numberOf(value) then
+        return value
+      end
+    end
+  end
+  return nil
+end
+
+-- nil, wenn Pawn nicht geladen ist; sonst { loaded = true, value = function(link) -> Zahl oder nil }
+function Bridges.pawn()
+  local okLoaded, loaded = pcall(Compat.isAddOnLoaded, "Pawn")
+  if not okLoaded or not loaded then
+    return nil
+  end
+  return {
+    loaded = true,
+    value = function(link)
+      if type(link) ~= "string" or ns.inCombat() then
+        return nil -- im Kampf wird nichts aufgerufen
+      end
+      local cached = pawnCache[link]
+      if cached ~= nil then
+        return cached or nil
+      end
+      local ok, value = pcall(pawnLookup, link)
+      if not ok then
+        pawnState.lastError = tostring(value) -- ein Fehler in Pawn dringt nie nach außen
+        value = nil
+      end
+      if value ~= nil then
+        pawnState.worked = true
+      end
+      if value == nil then
+        pawnCache[link] = false -- "nichts" wird ebenso gemerkt (kein Aufruf je Auswertung)
+      else
+        pawnCache[link] = value
+      end
+      return value
+    end,
+  }
+end
+
+-- Zwischenspeicher leeren (Einstellung gewechselt, neuer Bestand)
+function Bridges.resetPawnCache()
+  pawnCache = {}
+end

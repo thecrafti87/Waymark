@@ -187,6 +187,25 @@ function readers.mail(rec)
   end
   rec.mail = items
   rec.seen.mail = now()
+  -- Die Restlaufzeit jedes Briefes mit Anhang oder Geld als festes Datum (für die Erinnerung "Post läuft ab")
+  local expiry = {}
+  local stamp = now()
+  for mailIndex = 1, count do
+    local header = Compat.pack(Compat.try("GetInboxHeaderInfo", mailIndex))
+    -- Annahme, im Spiel prüfen: Absender, Betreff, Geld, Nachnahme, verbleibende Tage (siebter Wert des Spiels = header[8])
+    local daysLeft = Compat.num(header[8])
+    local money = Compat.num(header[6]) or 0
+    local hasItems = false
+    for _, item in ipairs(items) do
+      if item.mailIndex == mailIndex then
+        hasItems = true
+      end
+    end
+    if daysLeft and (hasItems or money > 0) then
+      expiry[#expiry + 1] = { expiresAt = stamp + daysLeft * 86400, sender = Compat.str(header[4]), hasItems = hasItems, money = money }
+    end
+  end
+  rec.mailExpiry = expiry
   return true
 end
 
@@ -373,6 +392,71 @@ end
 local recipeRetries = 0
 
 -- Gemerkt wird als recipesSeen[Beruf] = { rank = Rang beim Merken, list = { Rezepte } }
+-- Abklingzeiten der Rezepte (nur bei offenem Berufsfenster): merkt den Bereit-Zeitpunkt je Rezept mit laufender Abklingzeit.
+-- Annahme, im Spiel prüfen: C_TradeSkillUI.GetRecipeCooldown(recipeID) liefert Sekunden (oder nil), GetTradeSkillCooldown(i) in der alten Fassung.
+function readers.cooldowns(rec)
+  if tradeSkillForeign() or not professionName() then
+    return false -- kein eigenes Berufsfenster offen (fremdes, Gilden- oder verlinktes Fenster zählt nicht)
+  end
+  local found, any = {}, false
+  if Compat.has("C_TradeSkillUI.GetAllRecipeIDs") and Compat.has("C_TradeSkillUI.GetRecipeCooldown") then
+    local ok, ids = Compat.try("C_TradeSkillUI.GetAllRecipeIDs")
+    if ok and type(ids) == "table" and not Compat.isSecret(ids) then
+      any = true
+      for i = 1, math.min(#ids, MAX_RECIPES) do
+        local recipeID = Compat.num(ids[i])
+        local okCd, seconds = Compat.try("C_TradeSkillUI.GetRecipeCooldown", recipeID)
+        seconds = okCd and Compat.num(seconds) or nil
+        if recipeID and seconds and seconds > 0 then
+          local okInfo, info = Compat.try("C_TradeSkillUI.GetRecipeInfo", recipeID)
+          local name = okInfo and type(info) == "table" and not Compat.isSecret(info) and Compat.str(info.name) or nil
+          if name then
+            found[#found + 1] = { name = name, readyAt = now() + seconds }
+          end
+        end
+      end
+    end
+  elseif Compat.has("GetNumTradeSkills") and Compat.has("GetTradeSkillCooldown") then
+    local okCount, count = Compat.try("GetNumTradeSkills")
+    count = okCount and Compat.num(count) or nil
+    if count then
+      any = true
+      for i = 1, math.min(count, MAX_RECIPES) do
+        local okCd, seconds = Compat.try("GetTradeSkillCooldown", i)
+        seconds = okCd and Compat.num(seconds) or nil
+        if seconds and seconds > 0 then
+          local info = Compat.pack(Compat.try("GetTradeSkillInfo", i))
+          local name = info[1] and Compat.str(info[2]) or nil
+          if name then
+            found[#found + 1] = { name = name, readyAt = now() + seconds }
+          end
+        end
+      end
+    end
+  end
+  if not any then
+    return false
+  end
+  -- Gemerkte Einträge bleiben, bis das Rezept erneut benutzt wurde (dann steht hier ein neuer Zeitpunkt); neue ersetzen gleichnamige
+  local merged = {}
+  for _, entry in ipairs(rec.cooldowns or {}) do
+    local replaced = false
+    for _, fresh in ipairs(found) do
+      if fresh.name == entry.name then
+        replaced = true
+      end
+    end
+    if not replaced then
+      merged[#merged + 1] = entry
+    end
+  end
+  for _, fresh in ipairs(found) do
+    merged[#merged + 1] = fresh
+  end
+  rec.cooldowns = merged
+  return true
+end
+
 function readers.recipes(rec)
   if tradeSkillForeign() then
     return false
@@ -419,7 +503,7 @@ end)
 ---------------------------------------------------------------------------
 
 local loginRead = false
-local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "quests", "recipes" }
+local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "quests", "recipes", "cooldowns" }
 local dirty = {}
 local timerWaiting = false
 
@@ -566,11 +650,11 @@ end
 
 function handlers.TRADE_SKILL_SHOW()
   recipeRetries = 0
-  Snapshot.request("professions", "recipes")
+  Snapshot.request("professions", "recipes", "cooldowns")
 end
 
 function handlers.TRADE_SKILL_LIST_UPDATE()
-  Snapshot.request("recipes")
+  Snapshot.request("recipes", "cooldowns")
 end
 
 -- Annahme, im Spiel prüfen: Bank und Briefkasten melden sich vielleicht über diese neuere Schnittstelle

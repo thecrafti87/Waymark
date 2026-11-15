@@ -209,10 +209,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, loginSummary: true }, usePawn: false });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.4.0");
+  same("Version", env.ev("ns.version"), "0.5.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -234,11 +234,13 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.4\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.5\.0 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
   // Entprellen: viele Ereignisse hintereinander ergeben genau einen Lesedurchgang
+  // (Erinnerungen lesen eigene Dinge zu eigenen Zeiten und würden die Zählung stören)
+  env.exec("for _, n in ipairs({ 'upkeep', 'loginSummary', 'lockouts' }) do ns.Reminders.setEnabled(n, false) end");
   env.advance(2);
   let r0 = env.reads();
   env.fire("BAG_UPDATE_DELAYED");
@@ -430,6 +432,7 @@ function ablauf07FehlendeTeile(env) {
 
 function ablauf07ItemDetailsNil(env) {
   env.boot({ opts: { itemsLoaded: false } });
+  env.exec("ns.Reminders.setEnabled('loginSummary', false)"); // der Kurzbericht würde die Funde (und damit fehlende Gegenstände) selbst auswerten
   env.advance(2);
   same("itemDetails ist nil, solange der Gegenstand nicht geladen ist", env.ev("C.itemDetails(1001)"), null);
   same("itemDetails nil über Link ebenfalls", env.ev("C.itemDetails(Mock.link(1001))"), null);
@@ -765,10 +768,10 @@ function zusatzStatisch() {
   same("toc: Autor", tocHeaders["Author"], "BeZi-Film");
   same("toc: Lizenz", tocHeaders["X-License"], "All Rights Reserved");
   same("toc: SavedVariables", tocHeaders["SavedVariables"], "WaymarkDB");
-  same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator");
+  same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
-    "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua"];
+    "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
+    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -814,6 +817,7 @@ function prepareTreasures(env) {
     Mock.switchToHunter()
     local d = Mock.defineItem
     local AGI, STA, INT = "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT", "ITEM_MOD_INTELLECT_SHORT"
+    local STR_ = "ITEM_MOD_STRENGTH_SHORT"
     -- Ausrüstung: Nicht-Funde und ein Fund für den Krieger
     d(1010, { name = "Schäbiger Helm", quality = 2, ilvl = 10, minLevel = 5, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 2, stats = { [AGI] = 3 } })
     d(1011, { name = "Zauberstab der Novizin", quality = 2, ilvl = 40, minLevel = 10, equipLoc = "INVTYPE_RANGEDRIGHT", classID = 2, subclassID = 19, stats = { [INT] = 9 } })
@@ -822,7 +826,7 @@ function prepareTreasures(env) {
     d(1020, { name = "Plattenpanzer der Garde", quality = 3, ilvl = 35, minLevel = 30, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 4, sellPrice = 30000, bindType = 2 })
     d(1021, { name = "Stoffhemd", ilvl = 10, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 1 })
     d(1022, { name = "Seelengebundene Plattenhose", quality = 3, ilvl = 45, minLevel = 30, equipLoc = "INVTYPE_LEGS", classID = 4, subclassID = 4, sellPrice = 60000 })
-    d(1030, { name = "Eisenhelm", quality = 2, ilvl = 40, minLevel = 30, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 4 })
+    d(1030, { name = "Eisenhelm", quality = 2, ilvl = 40, minLevel = 30, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 4, stats = { [STR_] = 5, [STA] = 10 } })
     -- Rezepte, Quests, Wertvolles
     d(2003, { name = "Rezept: Meisterhelm", type = "Rezept", subType = "Schmiedekunst", classID = 9, subclassID = 4, tooltip = { "Erfordert Schmiedekunst (200)" } })
     d(2004, { name = "Rezept: Heiltrank", type = "Rezept", subType = "Alchemie", classID = 9, subclassID = 1, tooltip = { "Erfordert Alchemie (50)" } })
@@ -885,7 +889,7 @@ function ablauf03Regeln(env) {
   same("Ausrüstung: Bogen für mich, Platte für den Krieger", titles(gear), ["Plattenpanzer der Garde", "Wolfsjäger-Bogen"]);
   const bow = gear.find((f) => f.title === "Wolfsjäger-Bogen");
   ok("Ausrüstung: Bogen ist ein Fund für mich (Wert 60 bis 85) mit ehrlicher Bewertungsart",
-    bow.score >= 60 && bow.score <= 85 && /Einfache Bewertung für Jäger/.test(bow.reason), bow);
+    bow.score >= 60 && bow.score <= 85 && /Einfache Bewertung für „Schaden“/.test(bow.reason), bow);
   const plate = gear.find((f) => f.title === "Plattenpanzer der Garde");
   ok("Ausrüstung: Platte ist ein Fund für den anderen Charakter (Wert 50 bis 70), nennt Namen und grobe Schätzung",
     plate.score >= 50 && plate.score <= 70 && /Alchemist/.test(plate.reason) && /Grobe Schätzung/.test(plate.reason), plate);
@@ -1272,7 +1276,7 @@ function ablauf10Fenster(env) {
   same("Position wird gemerkt", env.ev("ns.db.settings.position.point"), "CENTER");
 
   // Aktualisieren bei invalidate nur, wenn offen (entprellt)
-  env.exec("ns.Act.setEnabled('toast', false) Mock.findCalls = 0 ns.Treasures.find = function() Mock.findCalls = Mock.findCalls + 1 return {}, {} end ns.Hub.ui.frame:Hide()");
+  env.exec("ns.Reminders.setEnabled('loginSummary', false) ns.Act.setEnabled('toast', false) Mock.findCalls = 0 ns.Treasures.find = function() Mock.findCalls = Mock.findCalls + 1 return {}, {} end ns.Hub.ui.frame:Hide()");
   env.exec("ns.Treasures.invalidate()");
   env.advance(1);
   same("Fenster zu: invalidate rechnet nichts", env.ev("Mock.findCalls"), 0);
@@ -2675,7 +2679,7 @@ function ablaufG8_FensterStand(env) {
   same("G8: 12 Ziele: zwölf Karten", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'goal' then n = n + 1 end end return n end)()"), 12);
   ok("G8: 12 Ziele: der Reiter scrollt (Regler sichtbar, Position 'N von M')", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && /^\d+ von \d+ – mit dem Mausrad blättern$/.test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
   env.exec("ns.Hub.scrollTo(1000)");
-  ok("G8: ganz unten stehen die Charaktere", env.ev("(function() local last = ns.Hub.entries()[#ns.Hub.entries()] return last.kind == 'char' end)()") === true);
+  ok("G8: ganz unten stehen die Charaktere", env.ev("(function() local last = ns.Hub.entries()[#ns.Hub.entries()] return last.kind == 'char' or last.kind == 'role' or last.kind == 'note' end)()") === true);
   same("G8: 12 Ziele erzeugen keine neuen Frames (wiederverwendete Zeilen)", env.ev("#Mock.frames"), framesBefore);
   const goldTotal = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Gold auf allen') then return e.text end end return nil end)()");
   ok("G8: 'Gold auf allen Charakteren zusammen' steht über der Charakterliste", /^Gold auf allen deinen Charakteren auf diesem Realm und in dieser Fraktion: /.test(goldTotal), goldTotal);
@@ -4414,7 +4418,7 @@ function ablaufH7_Schalter(env) {
   env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
   const registered = (event) => env.ev(`(function() local n = 0 for _, f in ipairs(Mock.frames) do if f._events[${JSON.stringify(event)}] then n = n + 1 end end return n end)()`);
   const set = (name, on) => env.exec(`ns.Act.setEnabled(${JSON.stringify(name)}, ${on})`);
-  same("H7: alles an: Ereignisse sind angemeldet (Händler 1, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [1, 2, 2]);
+  same("H7: alles an: Ereignisse sind angemeldet (Händler 2 mit der Haltbarkeit, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [2, 2, 2]);
 
   // Händler
   env.exec("Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
@@ -4422,7 +4426,7 @@ function ablaufH7_Schalter(env) {
   same("H7: Händler: Plunder wird angeboten", dockTexts(env, "merchant").some((t) => /^Plunder verkaufen/.test(t)), true);
   const staleRow = 1;
   set("sellJunk", false);
-  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 1);
+  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 2);
   env.exec("Mock.resetChanges()");
   dockClick(env, "merchant", staleRow);
   same("H7: ein noch offenes Feld verkauft nach dem Ausschalten nichts mehr", [changeCount(env, "UseContainerItem"), env.ev("#Mock.sold")], [0, 0]);
@@ -4430,12 +4434,12 @@ function ablaufH7_Schalter(env) {
   env.advance(1);
   same("H7: 'Plunder' aus: kein Angebot", dockShown(env, "merchant"), false);
   set("shopping", false);
-  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse mehr", registered("MERCHANT_SHOW"), 0);
+  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse der Hilfen mehr (nur noch die der Haltbarkeit)", registered("MERCHANT_SHOW"), 1);
   env.exec("Mock.closeMerchant() Mock.openMerchant({})");
   env.advance(1);
   same("H7: beide aus: kein Feld, nichts verändert", [dockShown(env, "merchant"), env.ev("#Mock.changes")], [false, 0]);
   set("sellJunk", true);
-  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 1);
+  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 2);
   env.exec("Mock.closeMerchant() Mock.openMerchant({})");
   env.advance(1);
   same("H7: wieder an: Angebot da", dockShown(env, "merchant"), true);
@@ -5235,6 +5239,478 @@ function ablaufV13_Zaehlung(env) {
   env.clean("V13 Zählung");
 }
 
+// ---------------------------------------------------------------------------
+// 0.4.0, Restpunkte: gescheiterter Kauf, Anhangs-Identität, zweites Fenster
+// ---------------------------------------------------------------------------
+
+function ablaufR1_KaufGescheitert(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 })
+    Mock.world.player.money = 900000 ns.Shopping.add(6003, 25, 'T') Mock.resetChanges() Mock.opts.buyRefuse = true
+    Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })`);
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "merchant", buyRowOf(env));
+  same("R1: nach dem Klick zählt die Menge als unterwegs (kein Doppelkauf), der Eintrag bleibt", [env.ev("ns.Shopping.count(6003)"), env.ev("ns.db.shopping[6003].count")], [0, 25]);
+  env.advance(15);
+  same("R1: das Spiel lehnte den Kauf ab: nach Ablauf zurückgebucht, wieder 25 auf der Liste", [env.ev("ns.Shopping.count(6003)"), env.ev("ns.db.shopping[6003].count")], [25, 25]);
+  ok("R1: Satz 'nicht angekommen'", /nicht angekommen/.test(env.chat()), env.chat());
+  // Taschen voll: nichts kaufen
+  env.exec(`Mock.opts.buyRefuse = nil Mock.resetChanges() for bag = 0, 4 do for slot = 1, (Mock.world.bagSize[bag] or 0) do
+    if not (Mock.world.bags[bag] and Mock.world.bags[bag][slot]) then Mock.put(bag, slot, 6002, 1) end end end
+    Mock.closeMerchant() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })`);
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "merchant", buyRowOf(env));
+  ok("R1: kein freier Taschenplatz: nichts gekauft, Satz", changeCount(env, "BuyMerchantItem") === 0 && /Taschen sind voll/.test(env.chat()), env.chat());
+  // Ware kommt wirklich an: der Bedarf sinkt endgültig um das Angekommene
+  env.exec(`for bag = 0, 4 do for slot = 1, (Mock.world.bagSize[bag] or 0) do local it = Mock.world.bags[bag] and Mock.world.bags[bag][slot] if it and it.id == 6002 then Mock.removeItem(bag, slot) end end end
+    Mock.fire('BAG_UPDATE_DELAYED') Mock.closeMerchant() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })`);
+  env.advance(2);
+  dockClick(env, "merchant", buyRowOf(env));
+  env.advance(5);
+  same("R1: angekommen: Eintrag weg", env.ev("ns.db.shopping[6003] == nil"), true);
+  env.clean("R1 Kauf gescheitert");
+}
+
+function ablaufR2_AnhangIdentitaet(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  dockClick(env, "mail", 1);
+  same("R2: zwei Stücke eingelegt", env.ev("#Mock.sendMail().items"), 2);
+  // Der Spieler schickt ab (ohne Ereignis) und legt selbst andere Stücke in dieselben Plätze
+  env.exec("Mock.world.sendAttach = { [1] = { bag = 0, slot = 1, item = Mock.world.bags[0][1], at = 0 }, [2] = { bag = 0, slot = 4, item = Mock.world.bags[0][4], at = 0 } } Mock.resetChanges()");
+  env.advance(2);
+  env.clearChat();
+  dockClick(env, "mail", 1);
+  ok("R2: die Anhänge sind nicht mehr Waymarks eigene (andere Gegenstände auf denselben Plätzen): nichts verändert, Satz", env.ev("#Mock.changes") === 0 && /schon einen Brief begonnen/.test(env.chat()), env.chat());
+  env.exec("Mock.world.sendAttach = {} Mock.fire('MAIL_SEND_SUCCESS')");
+  same("R2: nach MAIL_SEND_SUCCESS ist placed leer", env.ev("next(ns.Mail.placed) == nil"), true);
+  env.exec("Mock.world.sendAttach = {} Mock.fire('MAIL_FAILED')");
+  same("R2: MAIL_FAILED leert placed ebenso", env.ev("next(ns.Mail.placed) == nil"), true);
+  env.clean("R2 Anhangs-Identität");
+}
+
+function ablaufR3_ZweitesFenster(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(JUNK_ITEMS);
+  env.exec("ns.Act.setEnabled('bankList', false) ns.Act.setEnabled('mailToAlt', false)");
+  env.exec("Mock.openMerchant({})");
+  env.advance(1);
+  for (const frame of ["BankFrame", "MailFrame", "SendMailFrame", "GuildBankFrame", "AuctionFrame", "AuctionHouseFrame", "TradeFrame", "CraftFrame"]) {
+    env.exec(`${frame}:Show()`);
+    junkTo(env, 5);
+    env.clearChat();
+    dockClick(env, "merchant", 1);
+    env.advance(1);
+    ok(`R3: ${frame} offen (Bank-/Brief-Hilfe aus): der Verkauf startet nicht`, changeCount(env, "UseContainerItem") === 0 && /anderes Fenster/.test(env.chat()), env.chat());
+    env.exec(`${frame}:Hide()`);
+  }
+  env.clean("R3 Zweites Fenster");
+}
+
+// ---------------------------------------------------------------------------
+// 0.5.0: Erinnerungen (Teil A) und Bewertung für alle Klassen (Teil B)
+// ---------------------------------------------------------------------------
+
+const reminders = (env) => env.ev("(function() local t = {} for _, r in ipairs(ns.Reminders.list()) do t[#t + 1] = { r.key, r.text, r.char, r.urgent, r.forMe, r.source, r.kind } end return t end)()");
+const remTexts = (env) => reminders(env).map((r) => r[1 + 0 + 0] && r[1]);
+const textsOf = (env) => reminders(env).map((r) => r[1]);
+const registeredEvent = (env, event) => env.ev(`(function() local n = 0 for _, f in ipairs(Mock.frames) do if f._events[${JSON.stringify(event)}] then n = n + 1 end end return n end)()`);
+const DAY_S = 86400;
+
+// W1: Post läuft ab
+function ablaufW1_Post(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`Mock.addMail({ items = { { id = 6001, count = 2 } }, daysLeft = 2.2 })
+    Mock.addMail({ items = { { id = 6001, count = 1 } }, daysLeft = 10 })
+    Mock.addMail({ daysLeft = 1 })
+    Mock.openMail()`);
+  env.advance(2);
+  const entries = env.ev(`ns.db.chars[ns.charKey()].mailExpiry`);
+  same("W1: gemerkt werden nur Briefe mit Anhang oder Geld (leerer Brief nie), als festes Datum", [entries.length, entries.every((e) => typeof e.expiresAt === "number")], [2, true]);
+  const now = () => env.ev("time()");
+  ok("W1: Restlaufzeit 2,2 Tage ist ein festes Datum", Math.abs(entries[0].expiresAt - (now() - 2) - 2.2 * DAY_S) < 20, [entries[0].expiresAt, now()]);
+  let list = textsOf(env);
+  ok("W1: nur der Brief innerhalb von 3 Tagen erinnert (10 Tage noch nicht)", list.length === 1 && /^Post bei Waldläufer verfällt in 3 Tagen \(mit Anhängen\)\.$/.test(list[0]), list);
+  same("W1: noch nicht dringend", reminders(env)[0][3], false);
+  env.exec(`Mock.closeMail() Mock.skipTime(${1.6 * DAY_S})`);
+  env.exec("ns.Reminders.invalidate()");
+  ok("W1: weniger als 1 Tag: dringend, 'in 1 Tag'", reminders(env)[0][3] === true && /in 1 Tag/.test(reminders(env)[0][1]), reminders(env));
+  // anderer Charakter
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = {}, mailExpiry = { { expiresAt = time() + 3600, hasItems = true, money = 0 } } } ns.Reminders.invalidate()`);
+  const other = reminders(env).find((r) => r[2] === "Zweit-Testrealm");
+  ok("W1: anderer Charakter: Hinweis zum Einloggen, nicht für mich", other && other[4] === false && /Logge dich mit Zweit ein/.test(other[1]) && other[3] === true, other);
+  env.exec(`Mock.skipTime(${DAY_S * 2})`);
+  env.exec("ns.Reminders.invalidate()");
+  same("W1: nach Ablauf sind alle weg", textsOf(env), []);
+  env.clean("W1 Post");
+}
+
+// W2: Abklingzeit
+function ablaufW2_Abklingzeit(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.openTradeSkill("Schmiedekunst", { { name = "Transmutieren", difficulty = "orange", reagents = { { id = 6001, count = 1 } }, cooldown = 3600 },
+    { name = "Eisenschwert", difficulty = "orange", reagents = { { id = 6001, count = 2 } } } })`);
+  env.advance(1);
+  env.exec("Mock.closeTradeSkill()");
+  env.advance(1);
+  const cds = env.ev("ns.db.chars[ns.charKey()].cooldowns");
+  ok("W2: nur das Rezept mit Abklingzeit ist gemerkt, mit Bereit-Zeitpunkt", cds.length === 1 && cds[0].name === "Transmutieren", cds);
+  same("W2: vor Ablauf keine Erinnerung", textsOf(env).filter((t) => /Transmutieren/.test(t)), []);
+  env.exec(`Mock.skipTime(3700) ns.Reminders.invalidate()`);
+  same("W2: nach Zeitablauf: bereit, der Name kommt aus dem Spiel", textsOf(env).filter((t) => /Transmutieren/.test(t)), ["Bei Waldläufer ist „Transmutieren“ wieder bereit."]);
+  env.exec(`Mock.openTradeSkill("Schmiedekunst", { { name = "Transmutieren", difficulty = "orange", reagents = { { id = 6001, count = 1 } }, cooldown = 7200 },
+    { name = "Eisenschwert", difficulty = "orange", reagents = { { id = 6001, count = 2 } } } })`);
+  env.advance(1);
+  env.exec("Mock.closeTradeSkill()");
+  env.advance(1);
+  same("W2: nach erneutem Benutzen (neue Abklingzeit) verschwindet die Erinnerung", textsOf(env).filter((t) => /Transmutieren/.test(t)), []);
+  env.clean("W2 Abklingzeit");
+}
+
+// W3: Raid-IDs
+function ablaufW3_RaidIDs(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`Mock.saved = { { name = "Geschmolzener Kern", reset = ${3 * DAY_S}, raid = true }, { name = "Alte Instanz", reset = 0, raid = false } }`);
+  env.advance(8);
+  same("W3: nach dem Einloggen wird die Raid-Info genau einmal angefragt", env.ev("Mock.raidRequests"), 1);
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, false) Mock.fire('UPDATE_INSTANCE_INFO') Mock.fire('UPDATE_INSTANCE_INFO')");
+  env.advance(10);
+  same("W3: auch bei weiteren Ereignissen höchstens einmal je Sitzung", env.ev("Mock.raidRequests"), 1);
+  const rec = env.ev("ns.db.chars[ns.charKey()].lockouts");
+  ok("W3: gelesen: nur der gesperrte Eintrag mit Zeit", rec.length === 1 && rec[0].name === "Geschmolzener Kern" && rec[0].raid === true, rec);
+  env.openWin("stock");
+  const noteText = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and string.find(e.text, 'Diese Woche erledigt', 1, true) then return e.text end end end)()");
+  ok("W3: im Reiter Stand sichtbar: 'Diese Woche erledigt: X (frei ab Wochentag)'", /^Diese Woche erledigt: Geschmolzener Kern \(frei ab (Sonntag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag)\)$/.test(noteText || ""), noteText);
+  env.exec(`Mock.skipTime(${4 * DAY_S})`);
+  same("W3: nach dem Zurücksetzen fällt der Eintrag weg", env.ev("ns.Lockouts.line(ns.db.chars[ns.charKey()])"), null);
+  // Kampf: es wird nichts gelesen, danach nachgeholt
+  env.exec("Mock.saved = { { name = 'Neuer Raid', reset = 86400, raid = true } } Mock.setCombat(true) Mock.reads = 0 Mock.fire('UPDATE_INSTANCE_INFO')");
+  env.advance(3);
+  same("W3: im Kampf kein Lesen", env.ev("Mock.reads"), 0);
+  env.exec("Mock.setCombat(false)");
+  env.advance(3);
+  same("W3: nach dem Kampf nachgeholt", env.ev("ns.db.chars[ns.charKey()].lockouts[1].name"), "Neuer Raid");
+  env.clean("W3 Raid-IDs");
+}
+
+// W4: Verbrauch
+function ablaufW4_Verbrauch(env) {
+  env.boot();
+  env.advance(70);
+  const check = (setup) => { env.exec(`Mock.world.durability = {} Mock.world.ammo = nil ${setup} Mock.closeMerchant() Mock.openMerchant({})`); env.advance(1); return textsOf(env).filter((t) => /abgenutzt|Munition/.test(t)); };
+  same("W4: alles heil: nichts", check("Mock.world.durability[1] = { 90, 100 } Mock.world.durability[5] = { 80, 100 }"), []);
+  same("W4: ein Stück genau bei 20 %: noch nichts", check("Mock.world.durability[1] = { 20, 100 } Mock.world.durability[5] = { 100, 100 } Mock.world.durability[3] = { 100, 100 }"), []);
+  ok("W4: ein Stück unter 20 %: Erinnerung mit dem Wert", check("Mock.world.durability[1] = { 19, 100 } Mock.world.durability[5] = { 100, 100 } Mock.world.durability[3] = { 100, 100 }").some((t) => /19 %/.test(t)));
+  ok("W4: Schnitt unter 40 %: Erinnerung", check("Mock.world.durability[1] = { 35, 100 } Mock.world.durability[5] = { 35, 100 }").length === 1);
+  same("W4: Munition 200: nichts", check("Mock.world.ammo = 200"), []);
+  ok("W4: Munition 199 beim Jäger: Erinnerung", check("Mock.world.ammo = 199").some((t) => /Munition ist knapp: noch 199/.test(t)));
+  same("W4: nicht beim Jäger keine Munition-Erinnerung", (() => { env.exec("ns.db.chars[ns.charKey()].class = 'WARRIOR'"); return check("Mock.world.ammo = 10"); })(), []);
+  env.exec("ns.db.chars[ns.charKey()].class = 'HUNTER'");
+  const planKind = env.ev("(function() for _, r in ipairs(ns.Reminders.list()) do if r.source == 'upkeep' then return { r.kind, r.minutes } end end end)()");
+  env.exec("Mock.world.ammo = 10 Mock.closeMerchant() Mock.openMerchant({})");
+  env.advance(1);
+  same("W4: Planer-Kandidat 'buy', 5 Minuten", env.ev("(function() for _, r in ipairs(ns.Reminders.list()) do if r.source == 'upkeep' then return { r.kind, r.minutes } end end end)()"), ["buy", 5]);
+  // Kampf: nichts gelesen
+  env.exec("Mock.closeMerchant() Mock.setCombat(true) Mock.reads = 0 Mock.openMerchant({})");
+  env.advance(3);
+  same("W4: im Kampf wird nichts gelesen", env.ev("Mock.reads"), 0);
+  env.exec("Mock.closeMerchant()");
+  // höchstens einmal je Minute nach Kampfende
+  env.exec("Mock.setCombat(false) Mock.world.ammo = 10 Mock.checks = 0 local o = ns.Upkeep.check ns.Upkeep.check = function() Mock.checks = Mock.checks + 1 return o() end");
+  env.advance(65);
+  env.exec("Mock.checks = 0");
+  for (let i = 0; i < 5; i++) {
+    env.exec("Mock.setCombat(true) Mock.setCombat(false)");
+    env.advance(8);
+  }
+  ok("W4: fünf Kämpfe in 40 Sekunden: höchstens eine Prüfung", env.ev("Mock.checks") <= 1, env.ev("Mock.checks"));
+  env.clean("W4 Verbrauch");
+}
+
+// W5: Kurzbericht beim Einloggen
+function ablaufW5_Kurzbericht(env) {
+  env.boot();
+  const key = KEY;
+  env.exec(`ns.db.chars[${JSON.stringify(key)}].mailExpiry = { { expiresAt = time() + 86400, hasItems = true, money = 0 } }
+    ns.db.chars[${JSON.stringify(key)}].cooldowns = { { name = "Transmutieren", readyAt = time() - 10 } } ns.Reminders.invalidate()`);
+  env.advance(3);
+  const lines = () => env.chat().split("\n").filter((l) => /\/waymark$/.test(l) && /^Waymark: /.test(l));
+  same("W5: vor 5 Sekunden noch nichts", lines().length, 0);
+  env.advance(4);
+  ok("W5: eine Zeile mit Schätzen, Brief und bereiter Abklingzeit", lines().length === 1 && /Schätze?/.test(lines()[0]) && /1 Brief läuft bald ab/.test(lines()[0]) && /Transmutieren ist bereit/.test(lines()[0]), lines());
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.advance(10);
+  same("W5: nur einmal je Sitzung", lines().length, 1);
+  env.clean("W5 Kurzbericht");
+}
+
+function ablaufW5b_KurzberichtGrenzen(env) {
+  // nichts zu sagen: keine Zeile
+  env.boot({ before: "for bag in pairs(Mock.world.bags) do Mock.world.bags[bag] = {} end" });
+  env.advance(10);
+  same("W5b: gibt es nichts zu sagen, kommt keine Zeile", env.chat().split("\n").filter((l) => /\/waymark$/.test(l)).length, 0);
+  env.clean("W5b leer");
+}
+
+function ablaufW5c_KurzberichtKampfAus(env) {
+  env.boot();
+  env.exec("Mock.setCombat(true)");
+  env.advance(8);
+  const lines = () => env.chat().split("\n").filter((l) => /^Waymark: .*\/waymark$/.test(l)).length;
+  same("W5c: im Kampf verschoben", lines(), 0);
+  env.exec("Mock.setCombat(false)");
+  env.advance(4);
+  same("W5c: nach dem Kampf kommt er", lines(), 1);
+  env.clean("W5c Kampf");
+  const off = new Env(env.variant);
+  off.boot({ login: false });
+  off.exec("Mock.login() ns.Reminders.setEnabled('loginSummary', false)");
+  off.advance(10);
+  same("W5c: abgeschaltet: keine Zeile", off.chat().split("\n").filter((l) => /^Waymark: .*\/waymark$/.test(l)).length, 0);
+}
+
+// W6: Wegklicken gilt nur für diesen Fall
+function ablaufW6_Wegklicken(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = time() + 2 * 86400, hasItems = true, money = 0 } } ns.Reminders.invalidate()`);
+  env.openWin("today");
+  const row = focus(env, "e.kind == 'remind'");
+  ok("W6: die Erinnerung steht im Block 'Nicht vergessen' mit 'Erledigt'", row > 0 && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].hide)`) === "Erledigt", row);
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide)`);
+  same("W6: weggeklickt: weg, gemerkt", [textsOf(env).filter((t) => /^Post bei/.test(t)).length, env.ev("next(ns.db.dismissed) ~= nil")], [0, true]);
+  env.advance(2);
+  same("W6: bleibt auch nach neuer Auswertung weg", textsOf(env).filter((t) => /^Post bei/.test(t)).length, 0);
+  env.exec(`ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = time() + 2 * 86400 + 86400 * 0.6, hasItems = true, money = 0 } } ns.Reminders.invalidate()`);
+  same("W6: ein anderes Fälligkeitsdatum (neuer Brief) erscheint wieder", textsOf(env).filter((t) => /^Post bei/.test(t)).length, 1);
+  env.clean("W6 Wegklicken");
+}
+
+// W7: Planer nimmt Erinnerungen auf
+function ablaufW7_Planer(env) {
+  env.boot();
+  env.advance(70);
+  env.exec(`Mock.world.durability = { [1] = { 15, 100 } } Mock.world.ammo = 30 Mock.openMerchant({})`);
+  env.advance(1);
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = {}, mailExpiry = { { expiresAt = time() + 3600, hasItems = true, money = 0 } } } ns.Reminders.invalidate()`);
+  // Eine Quelle, die für einen anderen Charakter sogar Art und Minuten angibt: trotzdem kein Kandidat
+  env.exec(`ns.Reminders.register({ id = "probe", order = 99, run = function() return { { key = "probe:1", text = "Fremde Erinnerung", char = "Zweit-Testrealm", kind = "buy", minutes = 5, benefit = 90, urgent = true } } end })
+    ns.Reminders.invalidate()`);
+  const keys = env.ev("(function() local out = {} local p = ns.Planner.plan() for _, list in ipairs({ p.quick, p.items, p.rest }) do for _, c in ipairs(list) do if c.source == 'reminder' then out[#out + 1] = { c.key, c.kind, c.minutes, c.benefit } end end end return out end)()");
+  ok("W7: der Planer nimmt Erinnerungen des aktuellen Charakters auf (Art 'buy', 5 Minuten)", keys.length === 2 && keys.every((k) => k[1] === "buy" && k[2] === 5), keys);
+  ok("W7: die dringende (Munition unter 50) hat den Aufschlag und steht vor der anderen", keys[0][0].includes("ammo") && keys[0][3] > keys[1][3], keys);
+  ok("W7: Erinnerungen anderer Charaktere sind keine Kandidaten (auch nicht mit Art und Minuten)", !keys.some((k) => /Zweit|probe/.test(k[0])), keys);
+  env.openWin("today");
+  const kinds = env.ev("(function() local out = {} for _, e in ipairs(ns.Hub.entries()) do out[#out + 1] = e.kind end return out end)()");
+  const first = kinds.indexOf("remind");
+  const plan = kinds.indexOf("plan");
+  ok("W7: Block 'Nicht vergessen' steht über der Reihenfolge, dringende zuerst", first > 0 && (plan < 0 || first < plan) && env.ev("ns.Hub.entries()[" + (first + 1) + "].item.urgent") === true, kinds);
+  env.clean("W7 Planer");
+}
+
+const ROLE_GOOD = (id) => `(function() local best, bestW for k, w in pairs(role.weights) do if k ~= "ITEM_MOD_STAMINA_SHORT" and (not bestW or w > bestW or (w == bestW and k < best)) then best, bestW = k, w end end return best end)()`;
+
+// W8: Bewertung nach Klasse und Rolle
+function ablaufW8_Gewichtung(env) {
+  env.boot();
+  env.advance(2);
+  const classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"];
+  same("W8: neun Klassen, jede mit mindestens einer Rolle, jede Rolle mit Namen in beiden Sprachen",
+    env.ev(`(function() local out = {} for _, c in ipairs(${luaLiteral(classes)}) do local roles = ns.Weights.rolesOf(c) local ok = #roles > 0 for _, r in ipairs(roles) do if not ns.texts.de[r.nameKey] or not ns.texts.en[r.nameKey] or not r.weights then ok = false end end out[#out + 1] = ok end return out end)()`), classes.map(() => true));
+  same("W8: Vorgabe ist die erste Rolle der Klasse", env.ev("{ ns.Weights.roleOf({ class = 'DRUID' }).id, ns.Weights.roleOf({ class = 'DRUID', role = 'nope' }).id, ns.Weights.roleOf({ class = 'DRUID', role = 'bear' }).id, ns.Weights.roleOf({ class = 'GNOME' }) == nil }"), ["healing", "healing", "bear", true]);
+  // Je Klasse und Rolle: ein Fund und ein Nicht-Fund (Halsschmuck gilt für alle Klassen)
+  env.exec(`Mock.defineItem(9001, { name = "Altes Amulett", quality = 2, ilvl = 10, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STAMINA_SHORT = 4 } })
+    Mock.defineItem(9003, { name = "Feuerschutz-Amulett", quality = 3, ilvl = 90, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_FIRE_RESISTANCE_SHORT = 30 } })
+    Mock.world.equipped[2] = 9001 Mock.put(0, 14, 9003, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  const roleList = env.ev(`(function() local out = {} for _, c in ipairs(${luaLiteral(classes)}) do for _, r in ipairs(ns.Weights.rolesOf(c)) do local best, bestW for k, w in pairs(r.weights) do if k ~= "ITEM_MOD_STAMINA_SHORT" and (not bestW or w > bestW or (w == bestW and k < best)) then best, bestW = k, w end end out[#out + 1] = { c, r.id, best } end end return out end)()`);
+  let checked = 0;
+  for (const [cls, role, stat] of roleList) {
+    env.exec(`Mock.defineItem(9002, { name = "Gutes Amulett", quality = 3, ilvl = 20, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STAMINA_SHORT = 4, ${stat} = 12 } })
+      Mock.put(0, 15, 9002, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+    env.advance(1);
+    env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = ${JSON.stringify(cls)} rec.role = ${JSON.stringify(role)} rec.level = 60 rec.equipped = { [2] = { id = 9001 } } ns.Treasures.invalidate()`);
+    const gear = byRule(findAll(env).finds, "gearUpgrade").filter((f) => f.forMe).map((f) => f.title);
+    ok(`W8 ${cls}/${role}: das gute Stück ist ein Fund, das wertlose nicht`, gear.includes("Gutes Amulett") && !gear.includes("Feuerschutz-Amulett"), gear);
+    checked++;
+  }
+  same("W8: alle 18 Rollen der neun Klassen geprüft", checked, 18);
+  // Heiler-Stück für Schutz-Krieger: kein Fund; Rollenwechsel ändert Funde
+  env.exec(`Mock.defineItem(9004, { name = "Heiler-Amulett", quality = 3, ilvl = 60, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_INTELLECT_SHORT = 15, ITEM_MOD_HEALING_DONE_SHORT = 20 } })
+    Mock.defineItem(9005, { name = "Starkes Amulett", quality = 3, ilvl = 60, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STRENGTH_SHORT = 12 } })
+    Mock.defineItem(9006, { name = "Alter Schutz", quality = 2, ilvl = 10, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STAMINA_SHORT = 10, ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 5 } })
+    Mock.removeItem(0, 15) Mock.put(0, 15, 9004, 1) Mock.put(0, 16, 9005, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "WARRIOR" rec.role = "protection" rec.equipped = { [2] = { id = 9006 } } ns.Treasures.invalidate()`);
+  const mine = () => byRule(findAll(env).finds, "gearUpgrade").filter((f) => f.forMe).map((f) => f.title);
+  ok("W8: Heiler-Stück ist für einen Schutz-Krieger kein Fund, das Stärke-Stück (Wert 3,6 gegen 16) auch nicht", !mine().includes("Heiler-Amulett") && !mine().includes("Starkes Amulett"), mine());
+  env.exec("ns.Hub.setRole(ns.charKey(), 'damage')");
+  env.advance(1);
+  ok("W8: nach dem Rollenwechsel auf Schaden ist das Stärke-Stück ein Fund (der Grund nennt die Rolle)", mine().includes("Starkes Amulett") && /Einfache Bewertung für „Schaden“/.test(byRule(findAll(env).finds, "gearUpgrade").find((f) => f.title === "Starkes Amulett").reason), mine());
+  env.exec("local rec = ns.db.chars[ns.charKey()] rec.class = 'PALADIN' rec.role = 'healing' ns.Treasures.invalidate()");
+  ok("W8: Paladin mit Heilung: das Heiler-Stück ist ein Fund", mine().includes("Heiler-Amulett"), mine());
+  // Anderer Charakter mit eigener Rolle (ungebundenes Stück in meinen Taschen, ich selbst habe ein starkes Stück angelegt)
+  env.exec(`Mock.defineItem(9007, { name = "Starker Hals", quality = 3, ilvl = 60, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 40 } })
+    Mock.defineItem(9008, { name = "Schutzstück", quality = 3, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STAMINA_SHORT = 12, ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 10 } })
+    Mock.removeItem(0, 15) Mock.removeItem(0, 16) Mock.put(0, 15, 9008, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "HUNTER" rec.role = nil rec.equipped = { [2] = { id = 9007 } }
+    ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", level = 60, class = "WARRIOR", role = "protection", seen = {}, equipped = { [2] = { id = 9005 } } }
+    ns.Treasures.invalidate()`);
+  const sends = () => byRule(findAll(env).finds, "gearUpgrade").filter((f) => f.action === "send").map((f) => f.title);
+  ok("W8: anderer Charakter mit Rolle Schutz: das Schutzstück ist ein Fund für ihn", sends().includes("Schutzstück"), sends());
+  env.exec("ns.db.chars['Zweit-Testrealm'].role = 'damage' ns.Treasures.invalidate()");
+  ok("W8: dieselbe Lage mit seiner Rolle Schaden: kein Fund", !sends().includes("Schutzstück"), sends());
+  // Rückfall auf die Gegenstandsstufe nur bei unbekannter Klasse oder wenn beide Bewertungen 0 sind
+  env.exec(`Mock.defineItem(9009, { name = "Stufen-Amulett", quality = 3, ilvl = 80, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_FIRE_RESISTANCE_SHORT = 5 } })
+    Mock.defineItem(9010, { name = "Altes Nichts", quality = 2, ilvl = 10, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_FIRE_RESISTANCE_SHORT = 5 } })
+    Mock.removeItem(0, 14) Mock.removeItem(0, 15) Mock.removeItem(0, 16) Mock.put(0, 15, 9009, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "WARRIOR" rec.role = "damage" rec.equipped = { [2] = { id = 9010 } } ns.Treasures.invalidate()`);
+  const stufen = () => byRule(findAll(env).finds, "gearUpgrade").filter((f) => f.forMe && f.title === "Stufen-Amulett");
+  ok("W8: beide Bewertungen 0: nach Gegenstandsstufe, ehrlich benannt", stufen().length === 1 && /Grobe Schätzung nach Gegenstandsstufe/.test(stufen()[0].reason), stufen());
+  env.exec("ns.db.chars[ns.charKey()].class = 'DEMONHUNTER' ns.db.chars[ns.charKey()].equipped = { [2] = { id = 9001 } } ns.Treasures.invalidate()");
+  ok("W8: unbekannte Klasse: Rückfall auf die Gegenstandsstufe ohne Fehler", stufen().length === 1 && /Gegenstandsstufe/.test(stufen()[0].reason), stufen());
+  env.exec("ns.db.chars[ns.charKey()].class = 'WARRIOR' ns.db.chars[ns.charKey()].equipped = { [2] = { id = 9001 } } ns.Treasures.invalidate()");
+  ok("W8: bekannte Klasse mit lesbaren Werten: kein Rückfall (das wertlose Stück ist kein Fund)", stufen().length === 0, stufen());
+  env.clean("W8 Gewichtung");
+}
+
+const luaLiteral = (v) => "{" + v.map((x) => JSON.stringify(x)).join(", ") + "}";
+
+// W8b: Rollenwahl im Fenster
+function ablaufW8b_Rollenwahl(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("local rec = ns.db.chars[ns.charKey()] rec.class = 'PALADIN' rec.role = nil rec.roleConfirmed = nil ns.Treasures.invalidate()");
+  env.openWin("stock");
+  const row = focus(env, "e.kind == 'role' and e.key == ns.charKey()");
+  ok("W8b: beim Charakter steht einmalig die Frage mit der Vorgabe 'Heilung'", row > 0 && env.ev(`ns.Hub.ui.rows[${row}].reason:GetText()`) === "Ich bewerte deine Ausrüstung als „Heilung“. Passt das?" && env.ev(`ns.Hub.ui.rows[${row}].show:IsShown()`) === true, row);
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r.show._scripts.OnClick(r.show)`);
+  const row2 = focus(env, "e.kind == 'role' and e.key == ns.charKey()");
+  same("W8b: nach 'Passt' verschwindet die Frage (nur noch 'Bewertung: Heilung')", [env.ev(`ns.Hub.ui.rows[${row2}].reason:GetText()`), env.ev(`ns.Hub.ui.rows[${row2}].show:IsShown()`)], ["Bewertung: Heilung", false]);
+  env.exec(`local r = ns.Hub.ui.rows[${row2}] r.hide._scripts.OnClick(r.hide)`);
+  same("W8b: 'Ändern' wechselt reihum zur nächsten Rolle", env.ev("ns.db.chars[ns.charKey()].role"), "protection");
+  env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  same("W8b: im Einstellungs-Feld: drei Rollen des Paladins, die gewählte hervorgehoben", [env.ev("ns.Hub.ui.settings.roles[1]:IsShown() and ns.Hub.ui.settings.roles[3]:IsShown() and not ns.Hub.ui.settings.roles[4]:IsShown()"), env.ev("ns.Hub.isSelected(ns.Hub.ui.settings.roles[2])"), env.ev("ns.Hub.isSelected(ns.Hub.ui.settings.roles[1])")], [true, true, false]);
+  env.exec("local b = ns.Hub.ui.settings.roles[3] b._scripts.OnClick(b)");
+  same("W8b: Wahl im Einstellungs-Feld", env.ev("ns.db.chars[ns.charKey()].role"), "damage");
+  env.clean("W8b Rollenwahl");
+}
+
+// W9: Pawn-Brücke
+function ablaufW9_Pawn(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`Mock.defineItem(9101, { name = "Altes Amulett", quality = 2, ilvl = 10, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STAMINA_SHORT = 4 } })
+    Mock.defineItem(9102, { name = "Pawn-Amulett", quality = 3, ilvl = 20, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_FIRE_RESISTANCE_SHORT = 30 } })
+    Mock.world.equipped[2] = 9101 Mock.put(0, 14, 9102, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "HUNTER" rec.role = nil rec.level = 60 rec.equipped = { [2] = { id = 9101 } } ns.db.settings.usePawn = true ns.Treasures.invalidate()`);
+  const found = () => byRule(findAll(env).finds, "gearUpgrade").find((f) => f.forMe && f.title === "Pawn-Amulett");
+  same("W9: Pawn nicht geladen: keine Brücke, eigene Bewertung (kein Fund)", [env.ev("ns.Bridges.pawn() == nil"), found() === undefined], [true, true]);
+  env.exec("Mock.enablePawn({ [9102] = 80, [9101] = 20 }) ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
+  const f1 = found();
+  ok("W9: Pawn geladen und liefert Werte: das Stück ist ein Fund, der Grund nennt Pawn", f1 !== undefined && /Pawn/.test(f1.reason), f1 && f1.reason);
+  env.exec("Mock.pawnCalls = 0 ns.Treasures.invalidate()");
+  findAll(env);
+  findAll(env);
+  ok("W9: das Ergebnis ist je Link zwischengespeichert (keine neuen Aufrufe)", env.ev("Mock.pawnCalls") === 0, env.ev("Mock.pawnLinks"));
+  env.exec("Mock.enablePawn({ [9102] = 80 }) ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
+  same("W9: Pawn liefert nur für ein Stück etwas: für diesen Vergleich gilt Waymarks eigene Bewertung (kein Fund)", found(), undefined);
+  env.exec("Mock.enablePawn({ [9102] = 80, [9101] = 20 }, 'error') ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
+  same("W9: Pawn wirft einen Fehler: er dringt nicht nach außen, eigene Bewertung", [found(), env.ev("ns.Bridges.pawnState.lastError ~= nil"), env.ev("Mock.status().safeErrors")], [undefined, true, 0]);
+  env.exec("Mock.enablePawn({ [9102] = 80, [9101] = 20 }, 'text') ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
+  same("W9: Pawn liefert Text statt Zahl: gilt als nichts", found(), undefined);
+  env.exec("Mock.enablePawn({ [9102] = 80, [9101] = 20 }) ns.Bridges.resetPawnCache() ns.db.settings.usePawn = false ns.Treasures.invalidate()");
+  same("W9: Einstellung aus: Pawn wird nicht einmal gefragt", [found(), env.ev("Mock.pawnCalls")], [undefined, 0]);
+  env.exec("ns.db.settings.usePawn = true ns.Bridges.resetPawnCache() Mock.setCombat(true) Mock.pawnCalls = 0");
+  same("W9: im Kampf wird Pawn nicht aufgerufen", [env.ev("ns.Bridges.pawn().value(Mock.link(9102))"), env.ev("Mock.pawnCalls")], [null, 0]);
+  env.exec("Mock.setCombat(false)");
+  const lines = env.ev("ns.Diagnose.run()");
+  ok("W9: die Diagnose hält die Brücke fest", lines.some((l) => l.key === "bridge:pawn" || (l[0] === "bridge:pawn")) || JSON.stringify(lines).includes("bridge:pawn"), "");
+  env.clean("W9 Pawn");
+}
+
+// W10: Schalter aus: die Quelle tut nichts und meldet keine Ereignisse an
+function ablaufW10_ErinnerungsSchalter(env) {
+  env.boot();
+  env.advance(2);
+  const base = { raid: registeredEvent(env, "UPDATE_INSTANCE_INFO"), merchant: registeredEvent(env, "MERCHANT_SHOW") };
+  same("W10: Raid-IDs und Haltbarkeit melden Ereignisse an", [base.raid, base.merchant >= 2], [1, true]);
+  env.exec("ns.Reminders.setEnabled('lockouts', false) ns.Reminders.setEnabled('upkeep', false)");
+  same("W10: ausgeschaltet: diese Ereignisse sind abgemeldet", [registeredEvent(env, "UPDATE_INSTANCE_INFO"), registeredEvent(env, "MERCHANT_SHOW")], [0, base.merchant - 1]);
+  env.exec("Mock.saved = { { name = 'X', reset = 1000, raid = true } } Mock.fire('UPDATE_INSTANCE_INFO') Mock.world.durability = { [1] = { 5, 100 } } Mock.openMerchant({})");
+  env.advance(8);
+  same("W10: nichts gelesen, nichts erinnert, keine Anfrage", [env.ev("ns.db.chars[ns.charKey()].lockouts"), textsOf(env).filter((t) => /abgenutzt/.test(t)), env.ev("Mock.raidRequests")], [null, [], 0]);
+  env.exec("ns.Reminders.setEnabled('lockouts', true) ns.Reminders.setEnabled('upkeep', true)");
+  same("W10: wieder an: wieder angemeldet", [registeredEvent(env, "UPDATE_INSTANCE_INFO"), registeredEvent(env, "MERCHANT_SHOW")], [1, base.merchant]);
+  // Post und Abklingzeiten
+  env.exec(`ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = time() + 3600, hasItems = true, money = 0 } }
+    ns.db.chars[ns.charKey()].cooldowns = { { name = "Transmutieren", readyAt = time() - 5 } } ns.Reminders.invalidate()`);
+  const before = textsOf(env).length;
+  env.exec("ns.Reminders.setEnabled('mail', false) ns.Reminders.setEnabled('cooldowns', false)");
+  ok("W10: Post und Abklingzeit aus: ihre Erinnerungen sind weg und die Zeile im Stand auch", before >= 2 && textsOf(env).filter((t) => /Post bei|Transmutieren/.test(t)).length === 0 && env.ev("ns.Lockouts.cooldownLine(ns.db.chars[ns.charKey()])") === null, before);
+  // die Schalter im Einstellungs-Feld
+  env.openWin("treasures");
+  env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  same("W10: Einstellungs-Feld: fünf Erinnerungs-Schalter, Post und Abklingzeit aus", ["mail", "cooldowns", "lockouts", "upkeep", "loginSummary"].map((n) => env.ev(`ns.Hub.isChecked(ns.Hub.ui.settings.rem.${n})`)), [false, false, true, true, true]);
+  env.exec("local b = ns.Hub.ui.settings.rem.mail b._scripts.OnClick(b)");
+  same("W10: Klick schaltet wieder ein", env.ev("ns.db.settings.reminders.mail"), true);
+  same("W10: Pawn-Schalter im Einstellungs-Feld", [env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.pawn)"), (() => { env.exec("local b = ns.Hub.ui.settings.pawn b._scripts.OnClick(b)"); return env.ev("ns.db.settings.usePawn"); })()], [false, true]);
+  env.clean("W10 Schalter");
+}
+
+// W11: geheime Werte
+function ablaufW11_Geheim(env) {
+  env.boot({ opts: { secrets: true } });
+  env.advance(2);
+  env.exec(`Mock.addMail({ items = { { id = 6001, count = 1 } }, daysLeft = 2 }) Mock.saved = { { name = "X", reset = 100, raid = true } } Mock.world.durability = { [1] = { 5, 100 } } Mock.world.ammo = 10`);
+  env.exec("Mock.openMail()");
+  env.advance(2);
+  env.exec("Mock.closeMail() Mock.fire('UPDATE_INSTANCE_INFO') Mock.openMerchant({}) Mock.openTradeSkill('Schmiedekunst', { { name = 'Transmutieren', difficulty = 'orange', reagents = { { id = 6001, count = 1 } }, cooldown = 100 } })");
+  env.advance(8);
+  env.exec("ns.Reminders.invalidate() ns.Reminders.summaryText()");
+  env.openWin("today");
+  env.exec("ns.Hub.setTab('stock')");
+  same("W11: geheime Werte: keine Lua-Fehler, kein ns.safe-Fehler, kein geheimer Wert angefasst", [env.ev("Mock.status().luaErrors"), env.ev("Mock.status().safeErrors"), env.ev("Mock.status().secretHits")], [0, 0, 0]);
+  env.clean("W11 geheim");
+}
+
+// W12: Fenster und Sprachen mit den neuen Zeilen
+function ablaufW12_FensterSprachen(env) {
+  env.boot();
+  env.advance(2);
+  if (env.variant === "nothing") env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec(`ns.db.chars[ns.charKey()].class = "PALADIN" ns.db.chars[ns.charKey()].role = nil ns.db.chars[ns.charKey()].roleConfirmed = nil
+    ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = time() + 3600, hasItems = true, money = 0 } }
+    ns.db.chars[ns.charKey()].cooldowns = { { name = "Transmutieren", readyAt = time() + 7200 } }
+    ns.db.chars[ns.charKey()].lockouts = { { name = "Kern", resetAt = time() + 86400, raid = true } } ns.Reminders.invalidate()`);
+  for (const lang of env.variant === "nothing" ? ["de"] : ["de", "en"]) {
+    env.exec(`ns.db.settings.language = ${JSON.stringify(lang)} ns.setLanguage(${JSON.stringify(lang)})`);
+    for (const tab of ["today", "stock", "treasures"]) {
+      env.openWin(tab);
+      env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+      same(`W12 ${lang}/${tab}: kein Text in eckigen Klammern oder mit offenem Platzhalter`, brokenTexts(env), []);
+      env.exec("ns.Hub.ui.menu:Hide()");
+    }
+  }
+  env.clean("W12 Fenster und Sprachen");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -5372,10 +5848,42 @@ const PLAN = [
   [stoerfall("mail", "switch"), BOTH],
   [ablaufV12b_Mauszeiger, BOTH],
   [ablaufV13_Zaehlung, BOTH],
+  [ablaufR1_KaufGescheitert, BOTH],
+  [ablaufR2_AnhangIdentitaet, BOTH],
+  [ablaufR3_ZweitesFenster, BOTH],
+  [ablaufW1_Post, BOTH],
+  [ablaufW2_Abklingzeit, BOTH],
+  [ablaufW3_RaidIDs, BOTH],
+  [ablaufW4_Verbrauch, BOTH],
+  [ablaufW5_Kurzbericht, BOTH],
+  [ablaufW5b_KurzberichtGrenzen, BOTH],
+  [ablaufW5c_KurzberichtKampfAus, BOTH],
+  [ablaufW6_Wegklicken, BOTH],
+  [ablaufW7_Planer, BOTH],
+  [ablaufW8_Gewichtung, BOTH],
+  [ablaufW8b_Rollenwahl, BOTH],
+  [ablaufW9_Pawn, BOTH],
+  [ablaufW10_ErinnerungsSchalter, BOTH],
+  [ablaufW11_Geheim, BOTH],
+  [ablaufW12_FensterSprachen, [...BOTH, "nothing"]],
 ];
 
 zusatzStatisch();
 korrektur13Zeitgeber();
+
+// Nach jedem Ablauf: die geschützt-unbekannten Methoden einsammeln und die Lua-Zustände freigeben (sonst wächst der Speicher)
+const protectedUnknown = new Set();
+function drainEnvs() {
+  for (const e of allEnvs) {
+    try {
+      for (const label of e.ev("Mock.unknownProtected")) protectedUnknown.add(label);
+    } catch {
+      // ein Ablauf, der schon vor dem Einrichten des Mocks abbrach
+    }
+    lua.lua_close(e.L);
+  }
+  allEnvs.length = 0;
+}
 
 for (const [flow, variants] of PLAN) {
   for (const variant of variants) {
@@ -5385,6 +5893,7 @@ for (const [flow, variants] of PLAN) {
     } catch (error) {
       ok(`Ablauf bricht nicht ab`, false, String(error.message).split("\n")[0]);
     }
+    drainEnvs();
   }
 }
 
@@ -5398,8 +5907,7 @@ const PROTECTED_UNKNOWN_ALLOWED = [
 ];
 
 context = { variant: "statisch", flow: "Abschluss: geschützt-unbekannte Methoden" };
-const protectedUnknown = new Set();
-for (const e of allEnvs) for (const label of e.ev("Mock.unknownProtected")) protectedUnknown.add(label);
+drainEnvs();
 same("geschützt aufgerufene, unbekannte Methoden entsprechen genau der Erlaubnisliste", [...protectedUnknown].sort(), PROTECTED_UNKNOWN_ALLOWED.map((e) => e[0]).sort());
 
 // ---------------------------------------------------------------------------
