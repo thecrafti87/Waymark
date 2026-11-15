@@ -62,13 +62,28 @@ function Shopping.get(id)
 end
 
 -- Der Bedarf, der noch offen ist: die Menge laut Liste ohne das, was nach einem Kauf noch "unterwegs" ist
+-- "Unterwegs" (gekauft, noch nicht angekommen) lebt nur im Arbeitsspeicher: id -> { count, untilTime (GetTime) }.
+-- Nichts davon wird gespeichert (GetTime-Werte sind nach einem Neustart sinnlos).
+local PENDING_SECONDS = 10
+local pendingMem = {}
+
 function Shopping.count(id)
   local entry = Shopping.get(id)
   if not entry then
     return 0
   end
-  return math.max(0, entry.count - (entry.pending or 0))
+  local mem = pendingMem[id]
+  return math.max(0, entry.count - (mem and mem.count or 0))
 end
+
+-- Alte Fassungen haben "unterwegs" gespeichert: weg damit
+ns.addHook("init", function()
+  for _, entry in pairs(ns.db.shopping or {}) do
+    if type(entry) == "table" then
+      entry.pending, entry.pendingUntil = nil, nil
+    end
+  end
+end)
 
 -- Die Einträge des aktuellen Charakters, sortiert nach Namen: { id, count, note, name }
 function Shopping.list()
@@ -119,32 +134,30 @@ end
 
 -- Gekauft: die Menge gilt nur als "unterwegs" (zählt gegen einen Doppelkauf). Der Bedarf sinkt endgültig erst um das,
 -- was wirklich im Bestand ankommt (sync). Kommt sie bis pendingUntil nicht an, wird sie zurückgebucht (expire).
-local PENDING_SECONDS = 10
-
 function Shopping.bought(id, count)
   local entry = Shopping.get(id)
   if not entry or not validCount(count) then
     return
   end
-  entry.pending = math.min(entry.count, (entry.pending or 0) + count)
-  entry.pendingUntil = GetTime() + PENDING_SECONDS
+  local mem = pendingMem[id] or { count = 0 }
+  mem.count = math.min(entry.count, mem.count + count)
+  mem.untilTime = GetTime() + PENDING_SECONDS
+  pendingMem[id] = mem
   Treasures.invalidate()
   ns.after(PENDING_SECONDS + 0.5, Shopping.expire)
 end
 
 -- Unterwegs-Mengen, die nicht angekommen sind: zurückbuchen und es dem Spieler sagen
 function Shopping.expire()
-  local list = store()
-  if not list then
-    return
-  end
   local now = GetTime()
-  for id, entry in pairs(list) do
-    if type(entry) == "table" and (entry.pending or 0) > 0 and type(entry.pendingUntil) == "number" and entry.pendingUntil <= now then
-      entry.pending, entry.pendingUntil = nil, nil
-      local details = Compat.itemDetails(id)
-      ns.print(string.format(ns.L.buyNotArrived, details and details.name or ns.L.unknownItem))
-      Treasures.invalidate()
+  for id, mem in pairs(pendingMem) do
+    if mem.untilTime <= now then
+      pendingMem[id] = nil
+      if mem.count > 0 and Shopping.get(id) then
+        local details = Compat.itemDetails(id)
+        ns.print(string.format(ns.L.buyNotArrived, details and details.name or ns.L.unknownItem))
+        Treasures.invalidate()
+      end
     end
   end
 end
@@ -176,10 +189,11 @@ function Shopping.sync()
           entry.count = entry.count - (stock - seen)
           changed = true
         end
-        if stock > seen and (entry.pending or 0) > 0 then
-          entry.pending = math.max(0, entry.pending - (stock - seen)) -- angekommen: nicht mehr unterwegs
-          if entry.pending == 0 then
-            entry.pendingUntil = nil
+        local mem = pendingMem[id]
+        if stock > seen and mem then
+          mem.count = math.max(0, mem.count - (stock - seen)) -- angekommen: nicht mehr unterwegs
+          if mem.count == 0 then
+            pendingMem[id] = nil
           end
         end
         if stock ~= entry.seen then

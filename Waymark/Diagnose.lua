@@ -218,6 +218,25 @@ local function stepPawn()
   add("bridge:pawn", state.worked and "open" or "unknown", state.worked and "-" or (state.lastError or "-"))
 end
 
+-- Die Namen der Werte, die das Spiel für die angelegten Gegenstände nennt (nur Namen, höchstens 40):
+-- so lässt sich im Spiel prüfen, welche ITEM_MOD_-Namen Forever nutzt
+local function stepItemStats()
+  local names, seen = {}, {}
+  for slot = 1, 19 do
+    local ok, link = Compat.try("GetInventoryItemLink", "player", slot)
+    link = ok and Compat.str(link) or nil
+    local stats = link and Compat.itemStats(link) or nil
+    for name in pairs(stats or {}) do
+      if not seen[name] and #names < 40 then
+        seen[name] = true
+        names[#names + 1] = name
+      end
+    end
+  end
+  table.sort(names)
+  add("stats:names", #names > 0 and "open" or "unknown", #names > 0 and table.concat(names, ", ") or "-")
+end
+
 local function stepEvents()
   local status = ns.Snapshot and ns.Snapshot.eventStatus or {}
   local names = {}
@@ -251,6 +270,7 @@ local STEPS = {
   { "addons", stepAddons },
   { "bridges", stepBridges },
   { "pawn", stepPawn },
+  { "stats", stepItemStats },
   { "events", stepEvents },
   { "errors", stepErrors },
 }

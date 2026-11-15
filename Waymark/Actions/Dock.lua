@@ -101,17 +101,38 @@ end
 Act.epoch = 0 -- zählt hoch, wenn alles Laufende abgebrochen wird (Fenster zu, Kampf)
 Act.locks = {}
 
--- Frames des Spiels nur lesend und geschützt: true/false, oder nil, wenn es das Fenster nicht gibt oder nichts zu lesen ist
+-- Frames des Spiels nur lesend und geschützt: true/false, oder nil, wenn es das Fenster nicht gibt oder nichts zu lesen ist.
+-- IsShown sagt nur den eigenen Zustand eines Fensters (ein Unterfenster wie SendMailFrame bleibt "gezeigt", wenn das Elternfenster
+-- zugeht). Darum zählt IsVisible; fehlt es, gilt IsShown UND das Elternfenster (GetParent, höchstens 5 Ebenen bis zur Wurzel).
 function Act.gameShown(name)
   local frame = Compat.rawPath(name)
   if type(frame) ~= "table" then
     return nil
   end
-  local ok, shown = Compat.callMethod(frame, "IsShown")
-  if not ok or Compat.isSecret(shown) or type(shown) ~= "boolean" then
+  local okVisible, visible = Compat.callMethod(frame, "IsVisible")
+  if okVisible and not Compat.isSecret(visible) and type(visible) == "boolean" then
+    return visible
+  end
+  local okShown, shown = Compat.callMethod(frame, "IsShown")
+  if not okShown or Compat.isSecret(shown) or type(shown) ~= "boolean" then
     return nil
   end
-  return shown
+  if not shown then
+    return false
+  end
+  local current = frame
+  for _ = 1, 5 do
+    local okParent, parent = Compat.callMethod(current, "GetParent")
+    if not okParent or type(parent) ~= "table" or Compat.isSecret(parent) then
+      break
+    end
+    local okParentShown, parentShown = Compat.callMethod(parent, "IsShown")
+    if okParentShown and parentShown == false then
+      return false
+    end
+    current = parent
+  end
+  return true
 end
 
 -- Freie Plätze in den Taschen (live gelesen)

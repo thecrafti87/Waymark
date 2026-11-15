@@ -17,6 +17,10 @@ local function run(ctx)
   for _, key in ipairs(names) do
     local rec = ctx.chars[key]
     for _, entry in ipairs(type(rec) == "table" and rec.cooldowns or {}) do
+      if type(entry) == "table" and type(entry.readyAt) == "number" and entry.readyAt > ctx.now
+        and (not out.nextChange or entry.readyAt < out.nextChange) then
+        out.nextChange = entry.readyAt -- dann wird eine Abklingzeit bereit
+      end
       if type(entry) == "table" and type(entry.name) == "string" and type(entry.readyAt) == "number" and entry.readyAt <= ctx.now then
         local forMe = (key == ctx.me)
         out[#out + 1] = {

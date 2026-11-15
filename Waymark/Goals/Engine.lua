@@ -415,20 +415,10 @@ function Goals.seedIfNeeded()
 end
 
 -- Entprellte Neuberechnung (z. B. wenn das Spiel eine Quest nachgeliefert hat)
-local invalidateWaiting = false
 function Goals.scheduleInvalidate()
-  if invalidateWaiting then
-    return
-  end
-  invalidateWaiting = true
-  local scheduled = ns.after(0.5, function()
-    invalidateWaiting = false
+  ns.schedule("goals", 0.5, function()
     Goals.invalidate()
   end)
-  if not scheduled then
-    invalidateWaiting = false
-    Goals.invalidate()
-  end
 end
 
 -- Beschädigte Einträge fliegen beim Laden raus

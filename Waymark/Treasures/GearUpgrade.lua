@@ -136,7 +136,7 @@ local function measure(role, mode, details, link)
   local stats = Compat.itemStats(link) or {}
   local value = 0
   for key, weight in pairs(role.weights) do
-    value = value + (stats[key] or 0) * weight
+    value = value + ns.Weights.statValue(stats, key) * weight -- bei Alias-Namen zählt der größte Wert, nie die Summe
   end
   if details.classID == WEAPON and role.weaponDps then
     value = value + (stats[DPS_KEY] or 0)
@@ -284,7 +284,8 @@ local function compareMode(details, link, char, startMode)
       end
       local needed = MIN_GAIN
       -- Eine leichtere Art als die höchste tragbare (z. B. Stoff statt Kette) nur bei deutlich mehr
-      if details.classID == ARMOR and not FREE_LOC[details.equipLoc]
+      -- (gilt nur für Rollen, bei denen schwere Rüstung zählt; Heiler und Zauberer wechseln frei)
+      if role and role.heavyArmor and details.classID == ARMOR and not FREE_LOC[details.equipLoc]
         and details.subclassID ~= SHIELD and details.subclassID < heaviestArmor(classToken, level) then
         needed = LIGHT_ARMOR_GAIN
       end
@@ -302,7 +303,9 @@ end
 -- gilt für diesen Vergleich Waymarks eigene Bewertung.
 local function compare(details, link, char)
   local startMode = ns.Weights.roleOf(char) and "weights" or "ilvl"
-  if ns.db and ns.db.settings.usePawn and ns.Bridges and ns.Bridges.pawn() then
+  -- Pawn gilt nur für den aktuellen Charakter (seine Skala); für andere gilt deren Rolle in Waymarks Gewichtung
+  local isMe = ns.db and char == ns.db.chars[ns.charKey() or ""]
+  if isMe and ns.db.settings.usePawn and ns.Bridges and ns.Bridges.pawn() then
     local result = compareMode(details, link, char, "pawn")
     if result ~= NOPAWN then
       return result

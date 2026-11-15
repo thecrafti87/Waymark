@@ -1191,22 +1191,15 @@ function Hub.refresh()
   Hub.refreshMenu()
 end
 
-local refreshWaiting = false
-
 -- Nach invalidate(): das offene Fenster aktualisieren (entprellt)
 function Hub.scheduleRefresh()
-  if not ui.frame or not ui.frame:IsShown() or refreshWaiting then
-    return
+  if not ui.frame or not ui.frame:IsShown() then
+    return -- bei geschlossenem Fenster wird nichts gerechnet
   end
-  refreshWaiting = true
-  local scheduled = ns.after(0.3, function()
-    refreshWaiting = false
+  -- Letzte Stufe jeder Welle: das Fenster
+  ns.schedule("hub", 0.3, function()
     Hub.refresh()
   end)
-  if not scheduled then
-    refreshWaiting = false
-    Hub.refresh()
-  end
 end
 
 -- Die Rolle eines Charakters wechselt reihum zur nächsten (und gilt damit als bestätigt)

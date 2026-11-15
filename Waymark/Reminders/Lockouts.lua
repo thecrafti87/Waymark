@@ -11,7 +11,7 @@ local Reminders = ns.Reminders
 local Lockouts = { requested = false, waiting = false }
 ns.Lockouts = Lockouts
 
-local EVENTS = { "PLAYER_ENTERING_WORLD", "UPDATE_INSTANCE_INFO" }
+local EVENTS = { "UPDATE_INSTANCE_INFO" }
 local DEBOUNCE = 1
 local REQUEST_DELAY = 6
 local DAY_KEYS = { "daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat" }
@@ -51,17 +51,7 @@ function Lockouts.read()
 end
 
 local function readLater()
-  if Lockouts.waiting then
-    return
-  end
-  Lockouts.waiting = true
-  local scheduled = ns.after(DEBOUNCE, function()
-    Lockouts.waiting = false
-    Lockouts.read()
-  end)
-  if not scheduled then
-    Lockouts.waiting = false
-  end
+  ns.schedule("lockouts", DEBOUNCE, Lockouts.read)
 end
 
 -- Fragt das Spiel nach den Raid-IDs: höchstens einmal je Sitzung, nie im Kampf
@@ -81,8 +71,8 @@ local handlers = {}
 
 local requestScheduled = false
 
-function handlers.PLAYER_ENTERING_WORLD()
-  if requestScheduled or Lockouts.requested then
+ns.addHook("enterWorld", function(start)
+  if not start or requestScheduled or Lockouts.requested or not Reminders.enabled("lockouts") then
     return
   end
   requestScheduled = true
@@ -90,7 +80,7 @@ function handlers.PLAYER_ENTERING_WORLD()
     requestScheduled = false
     Lockouts.request()
   end)
-end
+end)
 
 function handlers.UPDATE_INSTANCE_INFO()
   readLater()

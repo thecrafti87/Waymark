@@ -167,26 +167,18 @@ local SETTLE_SECONDS = 5
 local EVAL_GAP = 15
 
 local function scheduleEvaluation()
-  if Toast.evalWaiting then
-    return
-  end
   local now = GetTime()
   local wait = math.max(SETTLE_SECONDS - (now - (Toast.dirtyAt or now)), 0.5)
   if Toast.lastEval then
     wait = math.max(wait, EVAL_GAP - (now - Toast.lastEval))
   end
-  Toast.evalWaiting = true
-  local scheduled = ns.after(wait, function()
-    Toast.evalWaiting = false
+  ns.schedule("toast", wait, function()
     if GetTime() - (Toast.dirtyAt or 0) < SETTLE_SECONDS then
       scheduleEvaluation() -- inzwischen hat sich der Bestand wieder geändert
       return
     end
     Toast.evaluate(true)
   end)
-  if not scheduled then
-    Toast.evalWaiting = false
-  end
 end
 
 -- Welche gelesenen Teile die Funde verändern können (nicht: Geld und Grunddaten)

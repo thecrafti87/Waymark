@@ -92,6 +92,27 @@ end
 -- Die Liste
 ---------------------------------------------------------------------------
 
+-- Der früheste Zeitpunkt, zu dem sich an der Liste etwas ändert (nächstes Fälligkeitsdatum, 3-Tage- und 1-Tag-Grenze):
+-- ein einziger Zeitgeber, danach wird die Liste neu gerechnet. Kein Dauertakt.
+local expiryAt = nil
+
+local function expireAt(moment)
+  if type(moment) ~= "number" then
+    return
+  end
+  if expiryAt and expiryAt <= moment + 0.5 then
+    return -- ein früherer (oder gleicher) Zeitgeber steht schon an
+  end
+  expiryAt = moment
+  local mine = moment
+  ns.after(math.max(1, math.min(moment - time() + 1, 86400)), function()
+    if expiryAt == mine then
+      expiryAt = nil
+      Reminders.invalidate()
+    end
+  end)
+end
+
 -- Sortiert: dringende zuerst, dann nach Fälligkeit (ohne Datum zuletzt), dann nach Text
 local function better(a, b)
   if a.urgent ~= b.urgent then
@@ -116,11 +137,15 @@ function Reminders.list()
   end
   local me = ns.charKey()
   local ctx = { now = time(), me = me, chars = ns.db.chars }
+  local nextChange
   for _, id in ipairs(Reminders.order) do
     local source = Reminders.sources[id]
     if Reminders.enabled(source.setting or id) then
       local ok, items = ns.safe("reminders:" .. id, source.run, ctx)
       if ok and type(items) == "table" then
+        if type(items.nextChange) == "number" and (not nextChange or items.nextChange < nextChange) then
+          nextChange = items.nextChange
+        end
         for _, item in ipairs(items) do
           if type(item) == "table" and item.key and item.text and not ns.db.dismissed[item.key] then
             item.source = id
@@ -134,6 +159,7 @@ function Reminders.list()
   end
   table.sort(out, better)
   cache = out
+  expireAt(nextChange)
   return out
 end
 
@@ -239,21 +265,11 @@ end
 
 local SUMMARY_DELAY = 5
 
-local engineHandlers = {}
-
-function engineHandlers.PLAYER_ENTERING_WORLD()
-  if Reminders.summaryScheduled then
-    return
+ns.addHook("enterWorld", function(start)
+  if start and not Reminders.summaryScheduled then
+    Reminders.summaryScheduled = true
+    ns.after(SUMMARY_DELAY, Reminders.showSummary)
   end
-  Reminders.summaryScheduled = true
-  ns.after(SUMMARY_DELAY, Reminders.showSummary)
-end
-
-local engineFrame
-
-ns.addHook("init", function()
-  engineFrame = Reminders.newEventFrame("reminders", engineHandlers)
-  Reminders.setEvents(engineFrame, { "PLAYER_ENTERING_WORLD" }, true)
 end)
 
 -- Neue Bestandsdaten ändern die Liste

@@ -22,6 +22,14 @@ local function run(ctx)
     local earliest, count, items, money = nil, 0, false, false
     for _, mail in ipairs(type(rec) == "table" and rec.mailExpiry or {}) do
       local remaining = type(mail) == "table" and type(mail.expiresAt) == "number" and (mail.expiresAt - ctx.now) or nil
+      -- Wann ändert sich hier etwas? 3-Tage-Grenze, 1-Tag-Grenze, Ablauf: die nächste dieser Zeiten
+      if remaining then
+        for _, moment in ipairs({ mail.expiresAt - REMIND_DAYS * DAY, mail.expiresAt - DAY, mail.expiresAt }) do
+          if moment > ctx.now and (not out.nextChange or moment < out.nextChange) then
+            out.nextChange = moment
+          end
+        end
+      end
       -- abgelaufen: weg; zu früh: noch nicht; leer: nie
       if remaining and remaining > 0 and remaining <= REMIND_DAYS * DAY and (mail.hasItems or (mail.money or 0) > 0) then
         count = count + 1

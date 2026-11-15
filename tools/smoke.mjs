@@ -184,7 +184,7 @@ class Env {
   clean(text = "keine Fehler") {
     const status = this.ev("Mock.status()");
     ok(`${text}: kein Lua-Fehler nach außen, kein ns.safe-Fehler, kein geheimer Wert angefasst, keine Verstöße`,
-      status.luaErrors === 0 && status.safeErrors === 0 && status.secretHits === 0 && status.violations === 0,
+      status.luaErrors === 0 && status.safeErrors === 0 && status.secretHits === 0 && status.violations === 0 && status.timeLeaks === 0,
       status.messages.join(" | "));
   }
 }
@@ -810,7 +810,7 @@ function prepareTreasures(env) {
     Mock.world.skills = { { name = "Berufe", header = true }, { name = "Alchemie", rank = 100, max = 150 } }
     Mock.world.equipped[5] = 1021
     Mock.world.equipped[1] = 1030
-    Mock.fire("PLAYER_ENTERING_WORLD", false, false)
+    Mock.fire("PLAYER_ENTERING_WORLD", true, false)
   `);
   env.advance(2);
   env.exec(`
@@ -847,7 +847,7 @@ function prepareTreasures(env) {
     Mock.put(0, 9, 2005, 1, { bound = true })
     Mock.put(0, 10, 3003, 1)
     Mock.put(0, 12, 6002, 4)
-    Mock.fire("PLAYER_ENTERING_WORLD", false, false)
+    Mock.fire("PLAYER_ENTERING_WORLD", true, false)
   `);
   env.advance(2);
 }
@@ -978,7 +978,7 @@ function ablauf04ZweiterCharakter(env) {
     Mock.world.skills = { { name = "Berufe", header = true }, { name = "Alchemie", rank = 100, max = 150 } }
     Mock.world.equipped[5] = 1021 Mock.world.equipped[1] = 1030
     Mock.put(0, 1, 1020, 1)
-    Mock.fire("PLAYER_ENTERING_WORLD", false, false)`);
+    Mock.fire("PLAYER_ENTERING_WORLD", true, false)`);
   env.advance(2);
   const asWarrior = findAll(env).finds;
   ok("als Krieger: die Platte ist jetzt ein Fund für mich selbst", asWarrior.some((f) => f.title === "Plattenpanzer der Garde" && /Besser als das, was du am Platz/.test(f.reason) && /Grobe Schätzung/.test(f.reason)), asWarrior.map((f) => f.title + ": " + f.reason));
@@ -5304,7 +5304,7 @@ function ablaufR3_ZweitesFenster(env) {
   env.exec("ns.Act.setEnabled('bankList', false) ns.Act.setEnabled('mailToAlt', false)");
   env.exec("Mock.openMerchant({})");
   env.advance(1);
-  for (const frame of ["BankFrame", "MailFrame", "SendMailFrame", "GuildBankFrame", "AuctionFrame", "AuctionHouseFrame", "TradeFrame", "CraftFrame"]) {
+  for (const frame of ["BankFrame", "MailFrame", "GuildBankFrame", "AuctionFrame", "AuctionHouseFrame", "TradeFrame", "CraftFrame"]) {
     env.exec(`${frame}:Show()`);
     junkTo(env, 5);
     env.clearChat();
@@ -5386,7 +5386,7 @@ function ablaufW3_RaidIDs(env) {
   env.exec(`Mock.saved = { { name = "Geschmolzener Kern", reset = ${3 * DAY_S}, raid = true }, { name = "Alte Instanz", reset = 0, raid = false } }`);
   env.advance(8);
   same("W3: nach dem Einloggen wird die Raid-Info genau einmal angefragt", env.ev("Mock.raidRequests"), 1);
-  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, false) Mock.fire('UPDATE_INSTANCE_INFO') Mock.fire('UPDATE_INSTANCE_INFO')");
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', true, false) Mock.fire('UPDATE_INSTANCE_INFO') Mock.fire('UPDATE_INSTANCE_INFO')");
   env.advance(10);
   same("W3: auch bei weiteren Ereignissen höchstens einmal je Sitzung", env.ev("Mock.raidRequests"), 1);
   const rec = env.ev("ns.db.chars[ns.charKey()].lockouts");
@@ -5451,7 +5451,7 @@ function ablaufW5_Kurzbericht(env) {
   same("W5: vor 5 Sekunden noch nichts", lines().length, 0);
   env.advance(4);
   ok("W5: eine Zeile mit Schätzen, Brief und bereiter Abklingzeit", lines().length === 1 && /Schätze?/.test(lines()[0]) && /1 Brief läuft bald ab/.test(lines()[0]) && /Transmutieren ist bereit/.test(lines()[0]), lines());
-  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', true, false)");
   env.advance(10);
   same("W5: nur einmal je Sitzung", lines().length, 1);
   env.clean("W5 Kurzbericht");
@@ -5625,10 +5625,8 @@ function ablaufW9_Pawn(env) {
   env.exec("Mock.enablePawn({ [9102] = 80, [9101] = 20 }) ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
   const f1 = found();
   ok("W9: Pawn geladen und liefert Werte: das Stück ist ein Fund, der Grund nennt Pawn", f1 !== undefined && /Pawn/.test(f1.reason), f1 && f1.reason);
-  env.exec("Mock.pawnCalls = 0 ns.Treasures.invalidate()");
-  findAll(env);
-  findAll(env);
-  ok("W9: das Ergebnis ist je Link zwischengespeichert (keine neuen Aufrufe)", env.ev("Mock.pawnCalls") === 0, env.ev("Mock.pawnLinks"));
+  env.exec("Mock.pawnCalls = 0 local link = Mock.link(9102) local p = ns.Bridges.pawn() p.value(link) p.value(link) p.value(link)");
+  ok("W9: das Ergebnis ist je Link zwischengespeichert (höchstens ein Aufruf für drei Abfragen)", env.ev("Mock.pawnCalls") <= 1, env.ev("Mock.pawnLinks"));
   env.exec("Mock.enablePawn({ [9102] = 80 }) ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
   same("W9: Pawn liefert nur für ein Stück etwas: für diesen Vergleich gilt Waymarks eigene Bewertung (kein Fund)", found(), undefined);
   env.exec("Mock.enablePawn({ [9102] = 80, [9101] = 20 }, 'error') ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
@@ -5709,6 +5707,285 @@ function ablaufW12_FensterSprachen(env) {
     }
   }
   env.clean("W12 Fenster und Sprachen");
+}
+
+// ---------------------------------------------------------------------------
+// 0.5.0, Korrekturrunde
+// ---------------------------------------------------------------------------
+
+// X1: ein Unterfenster, das "gezeigt" bleibt, sperrt nichts (IsVisible mit Eltern)
+function ablaufX1_Unterfenster(env, fallback = false) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 }) Mock.world.player.money = 900000 ns.Shopping.add(6003, 5, 'T')`);
+  if (fallback) env.exec("SendMailFrame.IsVisible = 0 MerchantFrame.IsVisible = 0 BankFrame.IsVisible = 0 MailFrame.IsVisible = 0"); // kein IsVisible: IsShown und Eltern
+  env.exec("Mock.resetChanges() Mock.openMail()");
+  env.advance(1);
+  dockClick(env, "mail", 1);
+  same("X1: Brief auf 'Senden' vorbereitet", env.ev("#Mock.sendMail().items"), 2);
+  env.exec("Mock.closeMail()");
+  same("X1: Briefkasten zu, SendMailFrame meldet sich selbst noch als gezeigt", env.ev("SendMailFrame:IsShown()"), true);
+  if (!fallback) same("X1: ...ist aber nicht sichtbar (Eltern zu)", env.ev("SendMailFrame:IsVisible() == true"), false);
+  junkTo(env, 3);
+  env.exec("Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
+  env.advance(1);
+  env.clearChat();
+  dockClick(env, "merchant", 1);
+  env.advance(1);
+  ok("X1: Händler auf: Verkaufen geht", changeCount(env, "UseContainerItem") === 3 && !/anderes Fenster/.test(env.chat()), env.chat());
+  dockClick(env, "merchant", buyRowOf(env));
+  same("X1: Kaufen geht", env.ev("Mock.bought"), [{ id: 6003, count: 5 }]);
+  const bankBag = bankStub(env);
+  env.exec("Mock.closeMerchant() Mock.openBank()");
+  env.advance(1);
+  dockAll(env, "bank");
+  same("X1: Mitnehmen geht", changeCount(env, "UseContainerItem"), 12);
+  noForbidden(env, "X1");
+  env.clean("X1 Unterfenster");
+}
+const ablaufX1b_UnterfensterOhneIsVisible = (env) => ablaufX1_Unterfenster(env, true);
+
+// X2: Pawn gilt nur für den aktuellen Charakter
+function ablaufX2_PawnNurIch(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`Mock.defineItem(9201, { name = "Starker Hals", quality = 3, ilvl = 60, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 40 } })
+    Mock.defineItem(9202, { name = "Schutzstück", quality = 3, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STAMINA_SHORT = 12, ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 10 } })
+    Mock.defineItem(9203, { name = "Alter Kraftreif", quality = 2, ilvl = 10, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STRENGTH_SHORT = 10 } })
+    Mock.removeItem(0, 14) Mock.put(0, 14, 9202, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "HUNTER" rec.role = nil rec.level = 60 rec.equipped = { [2] = { id = 9201 } } ns.db.settings.usePawn = true
+    ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", level = 60, class = "WARRIOR", role = "protection", seen = {}, equipped = { [2] = { id = 9203 } } }
+    Mock.enablePawn({ [9202] = 5, [9203] = 50, [9201] = 60 }) ns.Bridges.resetPawnCache() ns.Treasures.invalidate()`);
+  const sends = () => byRule(findAll(env).finds, "gearUpgrade").filter((f) => f.action === "send");
+  ok("X2: Hunter mit Pawn an: der Fund für den Schutz-Krieger-Twink nutzt seine Rolle, nicht Pawn", sends().length === 1 && sends()[0].title === "Schutzstück" && /Schutz/.test(sends()[0].reason) && !/Pawn/.test(sends()[0].reason), sends());
+  env.clean("X2 Pawn nur ich");
+}
+
+// X3: "unterwegs" wird nicht gespeichert; nach dem Neuladen ist nichts hängen geblieben
+function ablaufX3_UnterwegsNichtGespeichert(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, stack = 20, classID = 7 }) Mock.world.player.money = 900000 ns.Shopping.add(6003, 25, 'T') Mock.opts.buyRefuse = true
+    Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })`);
+  env.advance(1);
+  dockClick(env, "merchant", buyRowOf(env));
+  same("X3: nach dem Kauf steht nichts 'Unterwegs' in den gespeicherten Daten", env.ev("(function() local e = ns.db.shopping[6003] for k in pairs(e) do if string.find(k, 'pend') then return k end end return false end)()"), false);
+  env.exec("ns.db.shopping[6003].pending = 25 ns.db.shopping[6003].pendingUntil = 7654400"); // Altlast einer früheren Fassung
+  reloadAddon(env);
+  env.advance(2);
+  same("X3: nach dem Neuladen: Altlast entfernt, der volle Bedarf steht wieder da", [env.ev("ns.db.shopping[6003].pending"), env.ev("ns.db.shopping[6003].pendingUntil"), env.ev("ns.Shopping.count(6003)")], [null, null, 25]);
+  env.clean("X3 Unterwegs");
+}
+
+// X4: Haltbarkeit und Munition werden nach Reparatur und Einkauf neu geprüft
+function ablaufX4_VerbrauchNeuPruefen(env) {
+  env.boot();
+  env.advance(70);
+  const upkeep = () => textsOf(env).filter((t) => /abgenutzt|Munition/.test(t));
+  env.exec("Mock.world.durability = { [1] = { 5, 100 } } Mock.world.ammo = 10 Mock.openMerchant({})");
+  env.advance(1);
+  same("X4: beim Händler (vor der Reparatur) stehen beide Erinnerungen", upkeep().length, 2);
+  env.exec("Mock.world.durability = { [1] = { 100, 100 } } Mock.fire('UPDATE_INVENTORY_DURABILITY')");
+  env.advance(4);
+  same("X4: nach der Reparatur (UPDATE_INVENTORY_DURABILITY) ist die Haltbarkeits-Erinnerung weg", upkeep().filter((t) => /abgenutzt/.test(t)).length, 0);
+  env.exec("Mock.world.ammo = 800 Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(4);
+  same("X4: nach dem Munitionskauf (Taschen-Änderung) ist die Munitions-Erinnerung weg", upkeep().length, 0);
+  env.exec("Mock.world.ammo = 10 Mock.closeMerchant()");
+  env.advance(4);
+  same("X4: nach dem Händlerbesuch (MERCHANT_CLOSED) wird neu geprüft, auch innerhalb der Minute", upkeep().length, 1);
+  // sonst höchstens einmal je Minute, nie im Kampf
+  env.exec("Mock.checks = 0 local o = ns.Upkeep.check ns.Upkeep.check = function() Mock.checks = Mock.checks + 1 return o() end");
+  env.advance(70);
+  env.exec("Mock.checks = 0");
+  for (let i = 0; i < 6; i++) { env.exec("Mock.fire('UPDATE_INVENTORY_DURABILITY') Mock.fire('BAG_UPDATE_DELAYED')"); env.advance(5); }
+  ok("X4: viele Ereignisse in 30 Sekunden: höchstens eine Prüfung", env.ev("Mock.checks") <= 1, env.ev("Mock.checks"));
+  env.exec("Mock.setCombat(true) Mock.reads = 0 Mock.fire('UPDATE_INVENTORY_DURABILITY') Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(80);
+  same("X4: im Kampf wird nichts gelesen (Upkeep wartet)", env.ev("Mock.durabilityCalls and 1 or 0") >= 0 && env.ev("Mock.reads"), 0);
+  env.clean("X4 Verbrauch neu prüfen");
+}
+
+// X5: Pawn-Zwischenspeicher
+function ablaufX5_PawnSpeicher(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("Mock.enablePawn({}) ns.Bridges.resetPawnCache()");
+  const link = env.ev("Mock.link(9301)");
+  const value = () => env.ev(`ns.Bridges.pawn().value(${JSON.stringify(link)})`);
+  same("X5: Pawn kennt das Stück nicht: nichts", value(), null);
+  env.exec("Mock.enablePawn({ [9301] = 42 })");
+  same("X5: ein 'nichts' wird gemerkt (30 Sekunden)", value(), null);
+  env.advance(31);
+  same("X5: nach 30 Sekunden wird neu gefragt", value(), 42);
+  env.exec("Mock.enablePawn({ [9301] = 43 })");
+  same("X5: ein Wert bleibt gemerkt", value(), 42);
+  env.exec("PawnCommon.LastUsedScaleName = 'AndereSkala'");
+  same("X5: der Skalenname gehört zum Schlüssel: andere Skala, neue Abfrage", value(), 43);
+  env.exec("Mock.enablePawn({ [9301] = 44 }) PawnCommon.LastUsedScaleName = 'AndereSkala' Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(2);
+  same("X5: eine Bestandsänderung leert den Speicher", value(), 44);
+  env.clean("X5 Pawn-Speicher");
+}
+
+// X6: Alias-Namen der Werte; Diagnose sammelt die Namen
+function ablaufX6_Alias(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`Mock.defineItem(9401, { name = "Alter Hals", quality = 2, ilvl = 10, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_STAMINA_SHORT = 4 } })
+    Mock.defineItem(9402, { name = "Heilhals Neu", quality = 3, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_SPELL_HEALING_DONE_SHORT = 20 } })
+    Mock.defineItem(9403, { name = "Heilhals Doppelt", quality = 3, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_HEALING_DONE_SHORT = 20, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 20 } })
+    Mock.defineItem(9404, { name = "Heilhals Alt", quality = 3, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_HEALING_DONE_SHORT = 30 } })
+    Mock.world.equipped[2] = 9401 Mock.put(0, 14, 9402, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "PRIEST" rec.role = "healing" rec.level = 60 rec.equipped = { [2] = { id = 9401 } } ns.Treasures.invalidate()`);
+  const titles = () => byRule(findAll(env).finds, "gearUpgrade").filter((f) => f.forMe).map((f) => f.title);
+  same("X6: der Name ITEM_MOD_SPELL_HEALING_DONE_SHORT zählt für Heilung", titles(), ["Heilhals Neu"]);
+  env.exec(`Mock.removeItem(0, 14) Mock.put(0, 14, 9403, 1) Mock.put(0, 15, 9404, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  env.exec("ns.Treasures.invalidate()");
+  same("X6: beide Namen am selben Stück zählen nicht doppelt (größter Wert, nie die Summe): 30 schlägt 20 + 20", titles(), ["Heilhals Alt"]);
+  const lines = env.ev("ns.Diagnose.run()");
+  const line = lines.find((l) => l.id === "stats:names");
+  ok("X6: die Diagnose hält die Namen der Gegenstandswerte fest (Punkt 'Gegenstandswerte')", line && /ITEM_MOD_STAMINA_SHORT/.test(JSON.stringify(line)), line);
+  env.clean("X6 Alias");
+}
+
+// X7: die 15-%-Regel gilt nur für Rollen mit "schwere Rüstung zählt"
+function ablaufX7_LeichteRuestung(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`Mock.defineItem(9501, { name = "Plattenbrust", quality = 3, ilvl = 40, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 4, stats = { ITEM_MOD_INTELLECT_SHORT = 10 } })
+    Mock.defineItem(9502, { name = "Stoffrobe", quality = 3, ilvl = 40, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 1, stats = { ITEM_MOD_INTELLECT_SHORT = 11 } })
+    Mock.put(0, 14, 9502, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
+  env.advance(1);
+  const mine = (role) => { env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "PALADIN" rec.role = ${JSON.stringify(role)} rec.level = 60 rec.equipped = { [5] = { id = 9501 } } ns.Treasures.invalidate()`); return byRule(findAll(env).finds, "gearUpgrade").filter((f) => f.forMe).map((f) => f.title); };
+  same("X7: Heilung: Stoff mit 10 % mehr ist ein Fund (die 15-%-Regel gilt hier nicht)", mine("healing"), ["Stoffrobe"]);
+  same("X7: Schaden im Nahkampf: Stoff mit 10 % mehr ist kein Fund (leichtere Rüstung braucht 15 %)", (() => { env.exec("Mock.defineItem(9501, { name = 'Plattenbrust', quality = 3, ilvl = 40, minLevel = 1, equipLoc = 'INVTYPE_CHEST', classID = 4, subclassID = 4, stats = { ITEM_MOD_STRENGTH_SHORT = 10 } }) Mock.defineItem(9502, { name = 'Stoffrobe', quality = 3, ilvl = 40, minLevel = 1, equipLoc = 'INVTYPE_CHEST', classID = 4, subclassID = 1, stats = { ITEM_MOD_STRENGTH_SHORT = 11 } })"); return mine("damage"); })(), []);
+  env.clean("X7 Leichte Rüstung");
+}
+
+// X8: Erinnerungen werden zur rechten Zeit neu gerechnet (ein Zeitgeber, kein Dauertakt)
+function ablaufX8_Verfall(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`ns.db.chars[ns.charKey()].cooldowns = { { name = "Transmutieren", readyAt = time() + 30 } }
+    ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = time() + 3 * 86400 + 40, hasItems = true, money = 0 } } ns.Reminders.invalidate()`);
+  same("X8: zuerst nichts (Abklingzeit in 30 s, Brief noch weiter als 3 Tage)", textsOf(env).length, 0);
+  env.advance(35);
+  same("X8: die Abklingzeit wird während der Sitzung von selbst bereit, ohne ein weiteres Ereignis", textsOf(env).filter((t) => /Transmutieren/.test(t)).length, 1);
+  env.advance(10);
+  same("X8: die 3-Tage-Grenze des Briefs wird ebenso von selbst erreicht", textsOf(env).filter((t) => /^Post bei/.test(t)).length, 1);
+  env.exec("Mock.pending = #Mock.timers");
+  ok("X8: kein Dauertakt: nur wenige Zeitgeber stehen an", env.ev("Mock.pending") <= 6, env.ev("Mock.pending"));
+  env.clean("X8 Verfall");
+}
+
+// X11: höchstens 150 gemerkte Rezepte je Beruf (orange und gelb zuerst, dann grün)
+function ablaufX11_RezeptGrenze(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`local recipes = {}
+    for i = 1, 100 do recipes[#recipes + 1] = { name = "Gruen " .. i, difficulty = "green", reagents = { { id = 6001, count = 1 } } } end
+    for i = 1, 40 do recipes[#recipes + 1] = { name = "Gelb " .. i, difficulty = "yellow", reagents = { { id = 6001, count = 1 } } } end
+    for i = 1, 40 do recipes[#recipes + 1] = { name = "Orange " .. i, difficulty = "orange", reagents = { { id = 6001, count = 1 } } } end
+    Mock.openTradeSkill("Schmiedekunst", recipes)`);
+  env.advance(1);
+  const counts = env.ev(`(function() local c = { orange = 0, yellow = 0, green = 0 } local list = ns.db.chars[ns.charKey()].recipesSeen["Schmiedekunst"].list for _, r in ipairs(list) do c[r.difficulty] = c[r.difficulty] + 1 end return { #list, c.orange, c.yellow, c.green } end)()`);
+  same("X11: höchstens 150 Rezepte: alle 40 orangen, alle 40 gelben und dann nur 70 grüne", counts, [150, 40, 40, 70]);
+  env.clean("X11 Rezeptgrenze");
+}
+
+// Y1: PLAYER_ENTERING_WORLD wird einmal angemeldet; bloße Ladebildschirme lesen nichts neu
+function ablaufY1_Eingang(env) {
+  env.boot();
+  env.advance(30);
+  same("Y1: PLAYER_ENTERING_WORLD ist nur an einer Stelle angemeldet", registeredEvent(env, "PLAYER_ENTERING_WORLD"), 1);
+  env.exec("Mock.reads = 0 Mock.raidRequests = 0 Mock.durabilityCalls = 0");
+  const before = env.chat().split("\n").length;
+  for (let i = 0; i < 3; i++) env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD')");
+  env.advance(15);
+  same("Y1: Ladebildschirme (auch Instanzwechsel, auch ohne Argumente): nichts wird neu gelesen, nichts angefragt, kein zweiter Kurzbericht", [env.ev("Mock.reads"), env.ev("Mock.raidRequests"), env.ev("Mock.durabilityCalls or 0"), env.chat().split("\n").length - before], [0, 0, 0, 0]);
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, true)");
+  env.advance(3);
+  ok("Y1: das Neuladen der Oberfläche (isReloadingUi) liest wieder", env.ev("Mock.reads") > 0, env.ev("Mock.reads"));
+  env.exec("Mock.reads = 0 Mock.fire('PLAYER_ENTERING_WORLD', true, false)");
+  env.advance(3);
+  ok("Y1: das erste Einloggen (isInitialLogin) liest wieder", env.ev("Mock.reads") > 0, env.ev("Mock.reads"));
+  env.clean("Y1 Eingang");
+  // Fehlen die Argumente, gilt nur das erste Ereignis der Sitzung als Start
+  const e2 = new Env(env.variant);
+  e2.boot({ login: false });
+  e2.exec("Mock.fire('ADDON_LOADED', 'Waymark') Mock.fire('PLAYER_LOGIN') Mock.fire('PLAYER_ENTERING_WORLD') Mock.advance(20)");
+  const first = e2.ev("Mock.reads");
+  e2.exec("Mock.reads = 0 Mock.fire('PLAYER_ENTERING_WORLD')");
+  e2.advance(3);
+  ok("Y2: ohne Argumente zählt nur das erste Ereignis der Sitzung als Start", first > 0 && e2.ev("Mock.reads") === 0, [first, e2.ev("Mock.reads")]);
+}
+
+// Y3: Neuberechnungs-Wellen: je Stufe genau ein Lauf, bei geschlossenem Fenster nur, was jemand braucht
+function ablaufY3_Welle(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.advance(30);
+  env.exec("ns.Act.setEnabled('toast', false) ns.db.goals = { { id = 'gold', char = ns.charKey(), target = 100000000 } } ns.Goals.invalidate()");
+  env.exec(`Mock.runs = { snapshot = 0, treasures = 0, goals = 0, planner = 0, hub = 0 }
+    local s = ns.Snapshot.flush ns.Snapshot.flush = function(...) Mock.runs.snapshot = Mock.runs.snapshot + 1 return s(...) end
+    for _, rule in pairs(ns.Treasures.rules) do local o = rule.run rule.run = function(...) Mock.runs.treasures = Mock.runs.treasures + 1 return o(...) end break end
+    local def = ns.Goals.defs.gold local g = def.evaluate def.evaluate = function(...) Mock.runs.goals = Mock.runs.goals + 1 return g(...) end
+    local p = ns.Planner.plan ns.Planner.plan = function(...) Mock.runs.planner = Mock.runs.planner + 1 return p(...) end
+    local h = ns.Hub.refresh ns.Hub.refresh = function(...) Mock.runs.hub = Mock.runs.hub + 1 return h(...) end`);
+  env.exec("Mock.put(0, 13, 4001, 1) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(10);
+  same("Y3: ein Taschen-Ereignis bei geschlossenem Fenster und ohne Hinweis: ein Bestands-Lauf, keine Auswertung von Schätzen, Zielen, Planer, Fenster", env.ev("Mock.runs"), { snapshot: 1, treasures: 0, goals: 0, planner: 0, hub: 0 });
+  // offenes Fenster (Reiter Heute braucht alles): jede Stufe genau einmal
+  env.openWin("today");
+  env.exec("Mock.runs = { snapshot = 0, treasures = 0, goals = 0, planner = 0, hub = 0 }");
+  env.exec("Mock.put(0, 14, 4001, 1) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(10);
+  same("Y3: bei offenem Fenster jede Stufe genau einmal", env.ev("Mock.runs"), { snapshot: 1, treasures: 1, goals: 1, planner: 1, hub: 1 });
+  env.clean("Y3 Welle");
+}
+
+// Y5: feste Reihenfolge einer Welle: Bestand, Schätze, Ziele, Erinnerungen, Planer, Fenster
+function ablaufY5_Reihenfolge(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.advance(30);
+  env.exec("ns.Act.setEnabled('toast', false)");
+  env.openWin("today");
+  env.advance(2);
+  env.exec(`Mock.order = {}
+    local function mark(name) local seen = false for _, n in ipairs(Mock.order) do if n == name then seen = true end end if not seen then Mock.order[#Mock.order + 1] = name end end
+    local s = ns.Snapshot.flush ns.Snapshot.flush = function(...) local r = s(...) mark("snapshot") return r end
+    for _, rule in pairs(ns.Treasures.rules) do local o = rule.run rule.run = function(...) local a, b = o(...) mark("treasures") return a, b end break end
+    local g = ns.Goals.list ns.Goals.list = function(...) local r = g(...) mark("goals") return r end
+    local rl = ns.Reminders.list ns.Reminders.list = function(...) local r = rl(...) mark("reminders") return r end
+    local p = ns.Planner.plan ns.Planner.plan = function(...) local r = p(...) mark("planner") return r end
+    local h = ns.Hub.refresh ns.Hub.refresh = function(...) local r = h(...) mark("hub") return r end`);
+  env.exec("Mock.put(0, 13, 4001, 1) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(10);
+  same("Y5: feste Reihenfolge der Welle: Bestand, Schätze, Ziele, Erinnerungen, Planer, Fenster", env.ev("Mock.order"), ["snapshot", "treasures", "goals", "reminders", "planner", "hub"]);
+  // ns.schedule: je Name höchstens ein anstehender Lauf
+  env.exec("Mock.hits = 0 for i = 1, 5 do ns.schedule('probe', 1, function() Mock.hits = Mock.hits + 1 end) end");
+  env.advance(2);
+  same("Y5: ns.schedule fasst fünf Aufrufe desselben Namens zu einem Lauf zusammen", env.ev("Mock.hits"), 1);
+  env.clean("Y5 Reihenfolge");
+}
+
+// Y4: in den ersten 10 Sekunden nach dem Einloggen läuft die Schätze-Auswertung höchstens zweimal
+function ablaufY4_Start(env) {
+  env.boot({ login: false });
+  env.exec("Mock.evals = 0 for _, rule in pairs(ns.Treasures.rules) do local o = rule.run rule.run = function(...) Mock.evals = Mock.evals + 1 return o(...) end break end");
+  env.exec("Mock.login()");
+  env.advance(9);
+  ok("Y4: in den ersten 10 Sekunden höchstens zwei Auswertungen der Schätze", env.ev("Mock.evals") <= 2, env.ev("Mock.evals"));
 }
 
 const PLAN = [
@@ -5866,6 +6143,20 @@ const PLAN = [
   [ablaufW10_ErinnerungsSchalter, BOTH],
   [ablaufW11_Geheim, BOTH],
   [ablaufW12_FensterSprachen, [...BOTH, "nothing"]],
+  [ablaufX1_Unterfenster, BOTH],
+  [ablaufX1b_UnterfensterOhneIsVisible, BOTH],
+  [ablaufX2_PawnNurIch, BOTH],
+  [ablaufX3_UnterwegsNichtGespeichert, BOTH],
+  [ablaufX4_VerbrauchNeuPruefen, BOTH],
+  [ablaufX5_PawnSpeicher, BOTH],
+  [ablaufX6_Alias, BOTH],
+  [ablaufX7_LeichteRuestung, BOTH],
+  [ablaufX8_Verfall, BOTH],
+  [ablaufX11_RezeptGrenze, BOTH],
+  [ablaufY1_Eingang, BOTH],
+  [ablaufY3_Welle, BOTH],
+  [ablaufY4_Start, BOTH],
+  [ablaufY5_Reihenfolge, BOTH],
 ];
 
 zusatzStatisch();
@@ -5888,6 +6179,8 @@ function drainEnvs() {
 for (const [flow, variants] of PLAN) {
   for (const variant of variants) {
     context = { variant, flow: flow.name };
+    if (process.env.WM_TRACE) console.log('FLOW', variant, flow.name);
+    if (process.env.WM_ONLY && !flow.name.startsWith(process.env.WM_ONLY)) continue;
     try {
       flow(new Env(variant));
     } catch (error) {

@@ -475,6 +475,12 @@ function Planner.plan()
   local myKey = ns.charKey()
   local rec = myKey and ns.db and ns.db.chars[myKey] or nil
   local all, claimed = {}, {}
+  -- Feste Reihenfolge einer Neuberechnungs-Welle: Schätze, Ziele, Erinnerungen, dann der Planer selbst (jede Stufe hier gewärmt)
+  Treasures.find()
+  Goals.list()
+  if ns.Reminders then
+    ns.Reminders.list()
+  end
   local levelCand = levelCandidate(rec)
   goalCandidates(myKey, all, claimed, levelCand)
   treasureCandidates(all, claimed)
@@ -590,20 +596,13 @@ function Planner.check()
   Planner.plan()
 end
 
-local checkWaiting = false
-
 function Planner.scheduleCheck()
-  if checkWaiting or not Planner.active() then
+  if not Planner.active() then
     return
   end
-  checkWaiting = true
-  local scheduled = ns.after(1, function()
-    checkWaiting = false
+  ns.schedule("planner", 1, function()
     ns.afterCombat(Planner.check)
   end)
-  if not scheduled then
-    checkWaiting = false
-  end
 end
 
 ---------------------------------------------------------------------------

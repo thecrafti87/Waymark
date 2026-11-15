@@ -141,6 +141,38 @@ function ns.after(seconds, fn)
   return true
 end
 
+-- Gemeinsame Stelle für entprellte Läufe: je Name höchstens ein anstehender Lauf. Ein zweiter Aufruf mit demselben Namen,
+-- solange einer ansteht, tut nichts (der anstehende Lauf deckt ihn ab) – es sei denn, er soll früher laufen: Dann ersetzt
+-- der frühere Zeitpunkt den späteren, und der alte Zeitgeber läuft ins Leere. Liefert true, wenn ein Lauf vorgemerkt wurde.
+-- Alle Läufe einer Neuberechnungs-Welle (Bestand, Schätze, Ziele, Erinnerungen, Planer, Fenster) melden sich hier an.
+local scheduled = {}
+local scheduleSerial = 0
+
+function ns.schedule(name, delay, fn)
+  -- Fehlt GetTime, lässt sich kein Zeitpunkt vergleichen: Dann gilt die alte Regel „der anstehende Lauf deckt ihn ab“
+  local due = ((type(GetTime) == "function") and GetTime() or 0) + delay
+  local pending = scheduled[name]
+  if pending and pending.due <= due then
+    return false
+  end
+  scheduleSerial = scheduleSerial + 1
+  local serial = scheduleSerial
+  scheduled[name] = { due = due, serial = serial }
+  local ok = ns.after(delay, function()
+    local current = scheduled[name]
+    if not current or current.serial ~= serial then
+      return -- von einem früheren Lauf abgelöst
+    end
+    scheduled[name] = nil
+    fn()
+  end)
+  if not ok then
+    scheduled[name] = nil
+    ns.safe("schedule:" .. name, fn)
+  end
+  return ok
+end
+
 ---------------------------------------------------------------------------
 -- Kampf
 ---------------------------------------------------------------------------
@@ -394,24 +426,18 @@ end
 ---------------------------------------------------------------------------
 
 local greeted = false
-local itemInfoWaiting = false
 
 -- Ein Gegenstand wurde nachgeliefert: höchstens einmal je Sekunde neu auswerten
 local function onItemInfoReceived()
-  if not Compat.pendingDetails or itemInfoWaiting then
+  if not Compat.pendingDetails then
     return
   end
-  itemInfoWaiting = true
-  local scheduled = ns.after(1, function()
-    itemInfoWaiting = false
+  ns.schedule("iteminfo", 1, function()
     Compat.pendingDetails = false
     if ns.Treasures then
       ns.Treasures.invalidate()
     end
   end)
-  if not scheduled then
-    itemInfoWaiting = false
-  end
 end
 
 local handlers = {}
@@ -426,19 +452,31 @@ function handlers.ADDON_LOADED(name)
   runHooks("init")
 end
 
-function handlers.PLAYER_ENTERING_WORLD()
-  if greeted then
-    return
+-- PLAYER_ENTERING_WORLD wird nur hier angemeldet und über den Haken "enterWorld" verteilt. Das Argument sagt, ob es ein Start ist:
+-- das erste Einloggen oder ein Neuladen der Oberfläche. Fehlen die Argumente, gilt nur das erste Ereignis der Sitzung als Start.
+-- Bloße Ladebildschirme (Instanzwechsel, Zonen) sind kein Start: Berufe, Ruf, Quests und Erinnerungen haben eigene Ereignisse.
+local seenEnter = false
+
+function handlers.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
+  local start
+  if isInitialLogin ~= nil or isReloadingUi ~= nil then
+    start = (isInitialLogin == true) or (isReloadingUi == true)
+  else
+    start = not seenEnter
   end
-  greeted = true
-  -- Die Begrüßung kommt nur beim allerersten Start, danach bleibt Waymark still
-  if ns.db and not ns.db.settings.greeted then
-    ns.print(string.format(L.greeting, ns.version))
-    ns.db.settings.greeted = true
+  seenEnter = true
+  if not greeted then
+    greeted = true
+    -- Die Begrüßung kommt nur beim allerersten Start, danach bleibt Waymark still
+    if ns.db and not ns.db.settings.greeted then
+      ns.print(string.format(L.greeting, ns.version))
+      ns.db.settings.greeted = true
+    end
+    if ns.dbReadOnly then
+      ns.print(L.dbTooNew)
+    end
   end
-  if ns.dbReadOnly then
-    ns.print(L.dbTooNew)
-  end
+  runHooks("enterWorld", start)
 end
 
 function handlers.PLAYER_REGEN_DISABLED()

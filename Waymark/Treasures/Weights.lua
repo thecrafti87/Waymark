@@ -17,6 +17,30 @@ local MP5 = "ITEM_MOD_MANA_REGENERATION_SHORT"
 local CRIT, HIT = "ITEM_MOD_CRIT_RATING_SHORT", "ITEM_MOD_HIT_RATING_SHORT"
 local DEF, DODGE, PARRY, BLOCK = "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT", "ITEM_MOD_DODGE_RATING_SHORT", "ITEM_MOD_PARRY_RATING_SHORT", "ITEM_MOD_BLOCK_VALUE_SHORT"
 
+-- Mögliche Namen desselben Werts (das Spiel nennt manche Werte je Fassung anders). Gezählt wird der GRÖSSTE vorhandene Wert
+-- der Gruppe, nie die Summe. Annahme, im Spiel prüfen: welcher Name in Forever gilt (die Diagnose sammelt die Namen).
+Weights.aliases = {
+  [HEAL] = { "ITEM_MOD_HEALING_DONE_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
+  [MP5] = { "ITEM_MOD_MANA_REGENERATION_SHORT", "ITEM_MOD_POWER_REGEN0_SHORT" },
+  [SDMG] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" },
+}
+
+-- Der Wert eines Gewichts-Schlüssels in einer Werte-Tabelle (größter Wert der Alias-Gruppe)
+function Weights.statValue(stats, key)
+  local names = Weights.aliases[key]
+  if not names then
+    return stats[key] or 0
+  end
+  local best = 0
+  for _, name in ipairs(names) do
+    local value = stats[name]
+    if type(value) == "number" and value > best then
+      best = value
+    end
+  end
+  return best
+end
+
 -- Wiederverwendete Gewichtssätze
 local MELEE = { [STR] = 1.0, [AGI] = 0.5, [AP] = 0.45, [STA] = 0.3, [CRIT] = 0.6, [HIT] = 0.6 }
 local TANK = { [STA] = 1.0, [DEF] = 1.2, [DODGE] = 0.9, [PARRY] = 0.9, [BLOCK] = 0.4, [STR] = 0.3, [AGI] = 0.4 }
@@ -24,23 +48,24 @@ local HEALER = { [INT] = 1.0, [HEAL] = 0.8, [SP] = 0.8, [SPI] = 0.4, [MP5] = 1.4
 local CASTER = { [INT] = 1.0, [SDMG] = 0.8, [SP] = 0.8, [CRIT] = 0.6, [HIT] = 0.7, [STA] = 0.3, [SPI] = 0.15 }
 
 -- Rollen je Klasse. id: Kennung (wird je Charakter gespeichert), nameKey: Schlüssel in Locale.lua, weights: Gewicht je Wert,
--- weaponDps: zählt der Waffenschaden mit? Die erste Rolle ist die Vorgabe.
+-- weaponDps: zählt der Waffenschaden mit? heavyArmor: zählt schwere Rüstung (dann braucht eine leichtere Art 15 % mehr; für Heilung
+-- und Zauberschaden entfällt die Regel). Die erste Rolle ist die Vorgabe.
 Weights.roles = {
   WARRIOR = {
-    { id = "damage", nameKey = "roleDamage", weights = MELEE, weaponDps = true },
-    { id = "protection", nameKey = "roleProtection", weights = TANK, weaponDps = false },
+    { id = "damage", nameKey = "roleDamage", weights = MELEE, weaponDps = true, heavyArmor = true },
+    { id = "protection", nameKey = "roleProtection", weights = TANK, weaponDps = false, heavyArmor = true },
   },
   PALADIN = {
     { id = "healing", nameKey = "roleHealing", weights = HEALER, weaponDps = false },
-    { id = "protection", nameKey = "roleProtection", weights = TANK, weaponDps = false },
-    { id = "damage", nameKey = "roleDamage", weights = MELEE, weaponDps = true },
+    { id = "protection", nameKey = "roleProtection", weights = TANK, weaponDps = false, heavyArmor = true },
+    { id = "damage", nameKey = "roleDamage", weights = MELEE, weaponDps = true, heavyArmor = true },
   },
   HUNTER = {
-    { id = "damage", nameKey = "roleDamage", weaponDps = true,
+    { id = "damage", nameKey = "roleDamage", weaponDps = true, heavyArmor = true,
       weights = { [AGI] = 1.0, [AP] = 0.45, [RAP] = 0.45, [STA] = 0.4, [INT] = 0.15, [STR] = 0.1, [CRIT] = 0.6, [HIT] = 0.6 } },
   },
   ROGUE = {
-    { id = "damage", nameKey = "roleDamage", weaponDps = true,
+    { id = "damage", nameKey = "roleDamage", weaponDps = true, heavyArmor = true,
       weights = { [AGI] = 1.0, [STR] = 0.5, [AP] = 0.45, [STA] = 0.3, [CRIT] = 0.6, [HIT] = 0.7 } },
   },
   PRIEST = {
@@ -50,7 +75,7 @@ Weights.roles = {
   SHAMAN = {
     { id = "healing", nameKey = "roleHealing", weights = HEALER, weaponDps = false },
     { id = "spell", nameKey = "roleSpell", weights = CASTER, weaponDps = false },
-    { id = "melee", nameKey = "roleMelee", weaponDps = true,
+    { id = "melee", nameKey = "roleMelee", weaponDps = true, heavyArmor = true,
       weights = { [STR] = 0.6, [AGI] = 0.8, [AP] = 0.45, [STA] = 0.3, [INT] = 0.2, [CRIT] = 0.6, [HIT] = 0.6 } },
   },
   MAGE = {
@@ -62,9 +87,9 @@ Weights.roles = {
   DRUID = {
     { id = "healing", nameKey = "roleHealing", weights = HEALER, weaponDps = false },
     { id = "spell", nameKey = "roleSpell", weights = CASTER, weaponDps = false },
-    { id = "cat", nameKey = "roleCat", weaponDps = false,
+    { id = "cat", nameKey = "roleCat", weaponDps = false, heavyArmor = true,
       weights = { [AGI] = 1.0, [STR] = 0.7, [FAP] = 0.4, [AP] = 0.4, [STA] = 0.3, [CRIT] = 0.6, [HIT] = 0.6 } },
-    { id = "bear", nameKey = "roleBear", weaponDps = false,
+    { id = "bear", nameKey = "roleBear", weaponDps = false, heavyArmor = true,
       weights = { [STA] = 1.0, [AGI] = 0.8, [STR] = 0.3, [DEF] = 0.9, [DODGE] = 0.9, [FAP] = 0.2 } },
   },
 }

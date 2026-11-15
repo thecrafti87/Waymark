@@ -317,7 +317,21 @@ function M.status()
     safeErrors = safeErrors + 1
     messages[#messages + 1] = "ns.safe[" .. label .. "]: " .. tostring(type(info) == "table" and info.message or info)
   end
+  -- Kein GetTime()-Wert darf in WaymarkDB landen (GetTime liegt bewusst weit von time() entfernt)
+  local leaks = {}
+  local seen = {}
+  local function walk(t, path)
+    if seen[t] then return end
+    seen[t] = true
+    for k, v in pairs(t) do
+      if type(v) == "number" and v > 7650000 and v < 7800000 then leaks[#leaks + 1] = path .. "." .. tostring(k) end
+      if type(v) == "table" then walk(v, path .. "." .. tostring(k)) end
+    end
+  end
+  if type(WaymarkDB) == "table" then walk(WaymarkDB, "db") end
+  for _, text in ipairs(leaks) do messages[#messages + 1] = "GetTime-Wert gespeichert: " .. text end
   return {
+    timeLeaks = #leaks,
     luaErrors = #M.luaErrors,
     safeErrors = safeErrors,
     secretHits = M.secretHits,
@@ -540,7 +554,12 @@ end
 
 function frameMethods:SetShown(shown) if shown then self:Show() else self:Hide() end end
 function frameMethods:IsShown() return self._shown end
-function frameMethods:IsVisible() return self._shown end
+function frameMethods:IsVisible()
+  if not self._shown then return false end
+  local parent = self._parent
+  if type(parent) == "table" and parent ~= self and parent.IsVisible then return parent:IsVisible() end
+  return true
+end
 function frameMethods:GetName() return self._name end
 function frameMethods:GetParent() return self._parent end
 function frameMethods:SetParent(parent) self._parent = parent end
@@ -686,7 +705,7 @@ M.defaultEvents = {
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_INBOX_UPDATE", "MAIL_SHOW",
   "MAIL_CLOSED", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
   "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
-  "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO",
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO", "UPDATE_INVENTORY_DURABILITY",
 }
 
 function M.link(id)
@@ -756,7 +775,7 @@ function M.closeMail()
   W.sendTab = false
   W.sendAttach = {}
   W.cursor = nil
-  if SendMailFrame then SendMailFrame:Hide() end
+  -- (SendMailFrame bleibt wie im Spiel "gezeigt": es ist nur das Unterfenster von MailFrame)
   if MailFrame then MailFrame:Hide() end
   M.fire("MAIL_CLOSED")
 end
@@ -1077,7 +1096,7 @@ function M.installMerchantAndMail(opts)
     MerchantFrame = createFrame("Frame", "MerchantFrame")
     BankFrame = createFrame("Frame", "BankFrame")
     MailFrame = createFrame("Frame", "MailFrame")
-    SendMailFrame = createFrame("Frame", "SendMailFrame")
+    SendMailFrame = createFrame("Frame", "SendMailFrame", MailFrame)
     TradeFrame = createFrame("Frame", "TradeFrame")
     AuctionFrame = createFrame("Frame", "AuctionFrame")
     GuildBankFrame = createFrame("Frame", "GuildBankFrame")
@@ -1697,7 +1716,7 @@ function M.setup(variant, opts)
     for i = 1, select("#", ...) do parts[i] = tostring((select(i, ...))) end
     M.chat[#M.chat + 1] = table.concat(parts, " ")
   end
-  function GetTime() return M.clockMs / 1000 end
+  function GetTime() return 7654321 + M.clockMs / 1000 end
   function time() return M.epoch + floor(M.clockMs / 1000) end
   CreateFrame = createFrame
   SlashCmdList = {}

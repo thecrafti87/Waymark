@@ -21,6 +21,7 @@ Snapshot.sessionRead = {}
 
 local DEBOUNCE_SECONDS = 0.5
 local MAX_RECIPES = 600
+local MAX_KEPT_RECIPES = 150
 local MAX_MAIL = 100
 
 local function now()
@@ -483,6 +484,25 @@ function readers.recipes(rec)
   if not recipes or #recipes == 0 then
     return false
   end
+  -- Höchstens 150 gemerkte Rezepte je Beruf: orange und gelb zuerst, dann grün (sonst wächst WaymarkDB bei vielen Charakteren)
+  if #recipes > MAX_KEPT_RECIPES then
+    local order = { orange = 1, yellow = 2, green = 3 }
+    local ranked = {}
+    for i, recipe in ipairs(recipes) do
+      ranked[i] = { recipe = recipe, rank = order[recipe.difficulty] or 4, index = i }
+    end
+    table.sort(ranked, function(a, b)
+      if a.rank ~= b.rank then
+        return a.rank < b.rank
+      end
+      return a.index < b.index
+    end)
+    local kept = {}
+    for i = 1, MAX_KEPT_RECIPES do
+      kept[i] = ranked[i].recipe
+    end
+    recipes = kept
+  end
   rec.recipesSeen = rec.recipesSeen or {}
   rec.recipesSeen[name] = { rank = professionRank(rec, name), list = recipes }
   rec.seen.recipes = now()
@@ -505,7 +525,6 @@ end)
 local loginRead = false
 local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "quests", "recipes", "cooldowns" }
 local dirty = {}
-local timerWaiting = false
 
 -- Liest alles, was vorgemerkt ist. Im Kampf wird auf Kampfende gewartet.
 function Snapshot.flush()
@@ -551,18 +570,10 @@ function Snapshot.request(...)
     ns.afterCombat(Snapshot.flush)
     return
   end
-  if timerWaiting then
-    return
-  end
-  timerWaiting = true
-  local scheduled = ns.after(DEBOUNCE_SECONDS, function()
-    timerWaiting = false
+  -- Erste Stufe jeder Welle: Bestand (entprellt über die gemeinsame Stelle ns.schedule)
+  ns.schedule("snapshot", DEBOUNCE_SECONDS, function()
     Snapshot.flush()
   end)
-  if not scheduled then
-    timerWaiting = false
-    Snapshot.flush()
-  end
 end
 
 ---------------------------------------------------------------------------
@@ -589,10 +600,13 @@ local function mailClosed()
   state.mailOpen = false
 end
 
-function handlers.PLAYER_ENTERING_WORLD()
-  loginRead = true -- der Hinweis bei neuem Schatz ignoriert dieses Lesen (Einloggen, Zonenwechsel)
-  Snapshot.request("basics", "equipped", "bags", "professions", "reputations", "quests")
-end
+-- Einloggen und Neuladen lesen alles; bloße Ladebildschirme nichts (jede Änderung meldet sich mit einem eigenen Ereignis)
+ns.addHook("enterWorld", function(start)
+  if start then
+    loginRead = true -- der Hinweis bei neuem Schatz ignoriert dieses Lesen
+    Snapshot.request("basics", "equipped", "bags", "professions", "reputations", "quests")
+  end
+end)
 
 function handlers.BAG_UPDATE_DELAYED()
   Snapshot.request("bags")

@@ -12,7 +12,7 @@ local Reminders = ns.Reminders
 local Upkeep = { state = nil, lastCheck = nil }
 ns.Upkeep = Upkeep
 
-local EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "MERCHANT_SHOW" }
+local EVENTS = { "PLAYER_REGEN_ENABLED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED" }
 local PIECE_LIMIT = 20 -- Prozent
 local AVERAGE_LIMIT = 40
 local AMMO_LIMIT = 200
@@ -81,32 +81,62 @@ end
 Reminders.register({ id = "upkeep", setting = "upkeep", order = 30, run = run })
 
 local handlers = {}
+local VISIT_SECONDS = 45 -- nach einem Händlerbesuch gilt die Wartezeit von einer Minute nicht
+
+-- Eine entprellte Prüfung: höchstens eine anstehend, höchstens einmal je Minute (außer kurz nach einem Händlerbesuch),
+-- nie im Kampf (dann kommt sie nach Kampfende)
+local function request()
+  if not Reminders.enabled("upkeep") then
+    return
+  end
+  local gap = Upkeep.lastCheck and (GetTime() - Upkeep.lastCheck) or MIN_GAP
+  local visit = Upkeep.visitUntil and GetTime() < Upkeep.visitUntil
+  local delay = visit and 2 or math.max(2, MIN_GAP - gap)
+  ns.schedule("upkeep", delay, function()
+    if ns.inCombat() then
+      return -- im Kampf wird nichts gelesen; nach Kampfende kommt PLAYER_REGEN_ENABLED
+    end
+    Upkeep.check()
+  end)
+end
 
 local loginWaiting = false
 
-function handlers.PLAYER_ENTERING_WORLD()
-  if loginWaiting then
-    return -- mehrere Ereignisse hintereinander ergeben eine einzige Prüfung
+ns.addHook("enterWorld", function(start)
+  if not start or loginWaiting or not Reminders.enabled("upkeep") then
+    return -- Ladebildschirme lesen nichts; mehrere Starts hintereinander ergeben eine einzige Prüfung
   end
   loginWaiting = true
   ns.after(3, function()
     loginWaiting = false
     Upkeep.check()
   end)
-end
+end)
 
 function handlers.PLAYER_REGEN_ENABLED()
-  -- Nach dem Kampf, aber höchstens einmal je Minute
-  local gap = Upkeep.lastCheck and (GetTime() - Upkeep.lastCheck) or MIN_GAP
-  ns.after(math.max(2, MIN_GAP - gap), function()
-    if not Upkeep.lastCheck or GetTime() - Upkeep.lastCheck >= MIN_GAP - 0.5 then
-      Upkeep.check()
-    end
-  end)
+  request() -- nach dem Kampf, aber höchstens einmal je Minute
 end
 
 function handlers.MERCHANT_SHOW()
-  Upkeep.check() -- der Händler repariert: jetzt ist der richtige Zeitpunkt
+  Upkeep.visitUntil = GetTime() + VISIT_SECONDS
+  Upkeep.check() -- der Händler repariert: gleich zum Öffnen und (siehe unten) wieder nach dem Schließen
+end
+
+function handlers.MERCHANT_CLOSED()
+  Upkeep.visitUntil = GetTime() + VISIT_SECONDS
+  request()
+end
+
+function handlers.UPDATE_INVENTORY_DURABILITY()
+  request() -- repariert oder abgenutzt
+end
+
+function handlers.BAG_UPDATE_DELAYED()
+  -- Nur beim Jäger (Munition) und nur, wenn gerade etwas bemerkt wurde (Taschen ändern sich oft)
+  local rec = ns.db and ns.db.chars[ns.charKey() or ""]
+  if type(rec) == "table" and rec.class == "HUNTER" then
+    request()
+  end
 end
 
 local frame

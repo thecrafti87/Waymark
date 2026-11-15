@@ -131,7 +131,10 @@ local function pawnLookup(link)
   return nil
 end
 
+local NOTHING_SECONDS = 30 -- ein "nichts" von Pawn wird höchstens so lange gemerkt
+
 -- nil, wenn Pawn nicht geladen ist; sonst { loaded = true, value = function(link) -> Zahl oder nil }
+-- Der Zwischenspeicher gilt je Skalenname und Link, wird bei jeder Bestandsänderung geleert, ein "nichts" verfällt nach 30 Sekunden.
 function Bridges.pawn()
   local okLoaded, loaded = pcall(Compat.isAddOnLoaded, "Pawn")
   if not okLoaded or not loaded then
@@ -143,9 +146,16 @@ function Bridges.pawn()
       if type(link) ~= "string" or ns.inCombat() then
         return nil -- im Kampf wird nichts aufgerufen
       end
-      local cached = pawnCache[link]
+      local okScale, scale = pcall(pawnScale)
+      local key = tostring(okScale and scale or "-") .. "|" .. link
+      local cached = pawnCache[key]
       if cached ~= nil then
-        return cached or nil
+        if type(cached) == "number" then
+          return cached
+        elseif GetTime() < cached.untilTime then
+          return nil
+        end
+        pawnCache[key] = nil -- das "nichts" ist abgelaufen: neu fragen
       end
       local ok, value = pcall(pawnLookup, link)
       if not ok then
@@ -154,11 +164,9 @@ function Bridges.pawn()
       end
       if value ~= nil then
         pawnState.worked = true
-      end
-      if value == nil then
-        pawnCache[link] = false -- "nichts" wird ebenso gemerkt (kein Aufruf je Auswertung)
+        pawnCache[key] = value
       else
-        pawnCache[link] = value
+        pawnCache[key] = { untilTime = GetTime() + NOTHING_SECONDS }
       end
       return value
     end,
@@ -168,4 +176,11 @@ end
 -- Zwischenspeicher leeren (Einstellung gewechselt, neuer Bestand)
 function Bridges.resetPawnCache()
   pawnCache = {}
+end
+
+-- Eine Bestandsänderung (die Funde werden neu gerechnet) leert den Speicher
+if ns.Treasures then
+  ns.Treasures.addListener(function()
+    pawnCache = {}
+  end)
 end
