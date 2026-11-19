@@ -58,6 +58,12 @@ function same(text, actual, expected) {
   return ok(text, canon(actual) === canon(expected), `ist ${JSON.stringify(actual)}, erwartet ${JSON.stringify(expected)}`);
 }
 
+// Schaltet die Leiste "Meine Ziele" aus (die Abläufe aus früheren Fassungen messen, wann etwas gelesen oder ausgewertet wird:
+// eine offene Leiste wertet die Ziele bei jeder Änderung des Bestands aus, höchstens einmal je Sekunde. Eigene Abläufe prüfen das mit Leiste.)
+function barOff(env) {
+  env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+}
+
 // ---------------------------------------------------------------------------
 // .toc lesen
 // ---------------------------------------------------------------------------
@@ -209,7 +215,7 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
   same("Version", env.ev("ns.version"), "0.6.0");
@@ -240,6 +246,7 @@ function ablauf01Start(env) {
 
   // Entprellen: viele Ereignisse hintereinander ergeben genau einen Lesedurchgang
   // (Erinnerungen lesen eigene Dinge zu eigenen Zeiten und würden die Zählung stören)
+  barOff(env);
   env.exec("for _, n in ipairs({ 'upkeep', 'loginSummary', 'lockouts' }) do ns.Reminders.setEnabled(n, false) end");
   env.advance(2);
   let r0 = env.reads();
@@ -277,6 +284,7 @@ function ablauf01Start(env) {
 function ablauf02BankPost(env) {
   env.boot();
   env.advance(2);
+  barOff(env);
   env.exec("Mock.openBank()");
   env.advance(1);
   let rec = env.rec();
@@ -771,7 +779,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua"];
+    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "GoalBar.lua", "GoalWizard.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -789,6 +797,7 @@ function zusatzStatisch() {
   ok("LICENSE.txt im Addon ist eine Kopie der Datei im Stamm",
     fs.readFileSync(path.join(addonDir, "LICENSE.txt"), "utf8") === fs.readFileSync(path.join(root, "LICENSE.txt"), "utf8"));
   ok("keine fremden Bibliotheken im Addon-Ordner", !fs.existsSync(path.join(addonDir, "libs")) && !fs.existsSync(path.join(addonDir, "Libs")));
+  ok("Bindings.xml liegt im Addon-Ordner (das Spiel lädt sie über den Dateinamen, sie steht nicht in der .toc)", fs.existsSync(path.join(addonDir, "Bindings.xml")) && !tocFiles.includes("Bindings.xml"));
   const core = fs.readFileSync(path.join(addonDir, "Core.lua"), "utf8");
   const coreVersion = /ns\.version\s*=\s*"([^"]+)"/.exec(core)?.[1];
   same("ns.version passt zur .toc", coreVersion, tocHeaders["Version"]);
@@ -1121,6 +1130,7 @@ function ablauf10Fenster(env) {
   const nothing = env.variant === "nothing";
   env.boot();
   env.advance(2);
+  barOff(env);
   if (!nothing) prepareTreasures(env);
   else env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')"); // ohne GetLocale wäre es Englisch
   same("das Fenster baut sich erst beim ersten Öffnen auf", [env.ev("ns.Hub.ui.frame == nil"), env.ev("WaymarkHubFrame == nil")], [true, true]);
@@ -2598,24 +2608,10 @@ function ablaufG8_FensterStand(env) {
   const addRow = focus(env, "e.kind == 'addgoal'");
   same("G8: Schaltfläche 'Ziel hinzufügen'", env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${addRow}].hide)`), "Ziel hinzufügen");
   env.exec(`local r = ns.Hub.ui.rows[${addRow}] r.hide._scripts.OnEnter(r.hide) r.hide._scripts.OnClick(r.hide)`);
-  same("G8: die Auswahl öffnet sich (eigenes Feld)", env.ev("ns.Hub.ui.chooser:IsShown()"), true);
-  const stage1 = env.ev("(function() local t = {} for i, r in ipairs(ns.Hub.ui.chooserRows) do if r.button:IsShown() then t[#t+1] = { ns.Hub.buttonText(r.button), r.explain:GetText() } end end return t end)()");
-  ok("G8: die wählbaren Ziele stehen da, je mit einem Satz Erklärung", stage1.length >= (nothing ? 1 : 2) && stage1.every((x) => x[0] && x[1].length > 20), stage1);
-  ok("G8: Raidbereit ist schon gewählt (Startvorschlag) und wird nicht noch einmal für den Charakter angeboten", !stage1.some((x) => x[0] === "Raidbereit"), stage1);
-  const goldIndex = stage1.findIndex((x) => x[0] === "Gold sparen");
-  ok("G8: 'Gold sparen' ist wählbar", goldIndex >= 0, stage1);
-  env.exec(`ns.Hub.ui.chooserRows[${goldIndex + 1}].button._scripts.OnClick(ns.Hub.ui.chooserRows[${goldIndex + 1}].button)`);
-  const stage2 = env.ev("(function() local t = {} for i, r in ipairs(ns.Hub.ui.chooserRows) do if r.button:IsShown() then t[#t+1] = ns.Hub.buttonText(r.button) end end return t end)()");
-  ok("G8: danach die Ausprägung (Betrag und Charakter oder Konto)", stage2.length >= 2 && stage2.some((x) => /alle deine Charaktere auf diesem Realm und in dieser Fraktion/.test(x)) && stage2.some((x) => /diesen Charakter/.test(x)), stage2);
-  same("G8: in der Ausprägung gibt es 'Zurück'", env.ev("ns.Hub.ui.chooserBack:IsShown()"), true);
-  env.exec("ns.Hub.ui.chooserBack._scripts.OnClick(ns.Hub.ui.chooserBack)");
-  same("G8: 'Zurück' führt zu den Zielen", env.ev("ns.Hub.ui.chooserBack:IsShown()"), false);
-  env.exec(`ns.Hub.ui.chooserRows[${goldIndex + 1}].button._scripts.OnClick(ns.Hub.ui.chooserRows[${goldIndex + 1}].button)`);
+  same("G8: 'Ziel hinzufügen' öffnet den Ablauf (die alte Auswahlliste gibt es nicht mehr)", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), env.ev("ns.GoalWizard.ui.stepText:GetText()"), env.ev("ns.Hub.openChooser == nil and ns.Hub.ui.chooser == nil")], [true, "Schritt 1 von 3", true]);
   const goalsBefore = env.ev("#ns.db.goals");
-  env.exec("ns.Hub.ui.chooserRows[1].button._scripts.OnClick(ns.Hub.ui.chooserRows[1].button)");
-  same("G8: eine Ausprägung wählen legt das Ziel an und schließt die Auswahl", [env.ev("#ns.db.goals"), env.ev("ns.Hub.ui.chooser:IsShown()")], [goalsBefore + 1, false]);
-  env.exec(`local r = ns.Hub.ui.rows[${focus(env, "e.kind == 'addgoal'")}] r.hide._scripts.OnClick(r.hide) ns.Hub.ui.chooserCancel._scripts.OnClick(ns.Hub.ui.chooserCancel)`);
-  same("G8: Abbrechen schließt die Auswahl, ohne etwas anzulegen", [env.ev("ns.Hub.ui.chooser:IsShown()"), env.ev("#ns.db.goals")], [false, goalsBefore + 1]);
+  env.exec("ns.GoalWizard.ui.cancel._scripts.OnClick(ns.GoalWizard.ui.cancel)");
+  same("G8: Abbrechen schließt den Ablauf, ohne etwas anzulegen", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), env.ev("#ns.db.goals")], [false, goalsBefore]);
 
   // Karten auf- und zuklappen, Schaltflächen
   setGoals(env, [{ id: "raidready", char: KEY }]);
@@ -2686,23 +2682,14 @@ function ablaufG8_FensterStand(env) {
   same("G8: 12 Ziele erzeugen keine neuen Frames (wiederverwendete Zeilen)", env.ev("#Mock.frames"), framesBefore);
   const goldTotal = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Gold auf allen') then return e.text end end return nil end)()");
   ok("G8: 'Gold auf allen Charakteren zusammen' steht über der Charakterliste", /^Gold auf allen deinen Charakteren auf diesem Realm und in dieser Fraktion: /.test(goldTotal), goldTotal);
-  // Auswahl mit vielen Ausprägungen blättert
   env.exec("Mock.currentRep = nil");
   const manyReps = Array.from({ length: 20 }, (_, i) => ({ name: `Fraktion ${i + 1}`, factionID: 1000 + i, standing: 4 }));
   putChar(env, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1 }, reputations: manyReps });
-  env.exec("ns.Hub.openChooser()");
-  const repIndex = env.ev("(function() for i, r in ipairs(ns.Hub.ui.chooserRows) do if r.button:IsShown() and ns.Hub.buttonText(r.button) == 'Ruf verbessern' then return i end end return 0 end)()");
-  ok("G8: 'Ruf verbessern' ist wählbar", repIndex > 0);
-  env.exec(`ns.Hub.ui.chooserRows[${repIndex}].button._scripts.OnClick(ns.Hub.ui.chooserRows[${repIndex}].button)`);
-  same("G8: viele Ausprägungen: 'weiter' ist da, 'zurück' (Seite) noch nicht", [env.ev("ns.Hub.ui.chooserNext:IsShown()"), env.ev("ns.Hub.ui.chooserPrev:IsShown()")], [true, false]);
-  env.exec("ns.Hub.ui.chooserNext._scripts.OnClick(ns.Hub.ui.chooserNext)");
-  same("G8: auf der nächsten Seite gibt es 'zurück'", env.ev("ns.Hub.ui.chooserPrev:IsShown()"), true);
-  env.exec("ns.Hub.ui.chooserPrev._scripts.OnClick(ns.Hub.ui.chooserPrev) ns.Hub.ui.chooserCancel._scripts.OnClick(ns.Hub.ui.chooserCancel)");
 
   // beide Sprachen: kein Text in eckigen Klammern
   for (const lang of ["de", "en"]) {
     env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}')`);
-    env.exec(`ns.Hub.refresh() local r = ns.Hub.ui.rows[1] ns.Hub.openChooser() ns.Hub.ui.chooserRows[1].button._scripts.OnClick(ns.Hub.ui.chooserRows[1].button)`);
+    env.exec(`ns.Hub.refresh() ns.GoalWizard.open()`);
     const bad = env.ev(`(function()
       local bad = {}
       for _, f in ipairs(Mock.frames) do
@@ -2716,8 +2703,8 @@ function ablaufG8_FensterStand(env) {
       end
       return bad
     end)()`);
-    same(`G8 ${lang}: kein Text in eckigen Klammern oder mit offenem Platzhalter (Fenster, Auswahl, Ziele)`, bad, []);
-    env.exec("ns.Hub.ui.chooserCancel._scripts.OnClick(ns.Hub.ui.chooserCancel)");
+    same(`G8 ${lang}: kein Text in eckigen Klammern oder mit offenem Platzhalter (Fenster, Ablauf, Ziele)`, bad, []);
+    env.exec("ns.GoalWizard.ui.cancel._scripts.OnClick(ns.GoalWizard.ui.cancel)");
   }
   env.clean("G8");
 }
@@ -2815,10 +2802,7 @@ function korrekturK3_Beschriftung(env) {
   same("K3: mittleres Ziel: beide da", [shown(mid, "show"), shown(mid, "down")], [true, true]);
   const last = focus(env, "e.kind == 'goal' and e.entry.index == 3");
   same("K3: letztes Ziel: 'Hoch' da, 'Runter' ausgeblendet", [shown(last, "show"), shown(last, "down")], [true, false]);
-  env.exec("ns.Hub.openChooser()");
-  same("K3: Auswahl: Beschriftungen 'Zurück' und 'Weiter' als Wörter, das Zurück zur Zielwahl heißt anders",
-    [env.ev("ns.Hub.buttonText(ns.Hub.ui.chooserPrev)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.chooserNext)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.chooserBack)")], ["Vorige Seite", "Nächste Seite", "Anderes Ziel wählen"]);
-  env.exec("ns.Hub.ui.chooserCancel._scripts.OnClick(ns.Hub.ui.chooserCancel) ns.setLanguage('en')");
+  env.exec("ns.setLanguage('en')");
   row = focus(env, "e.kind == 'goal' and e.entry.index == 2");
   same("K3: englische Beschriftung", [text(row, "show"), text(row, "down"), text(row, "hide")], ["Up", "Down", "Remove"]);
   env.clean("K3");
@@ -2846,7 +2830,7 @@ function korrekturK4_Identitaet(env) {
   env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
   same("K4: ist das Ziel nicht mehr da, wird nichts entfernt", ids(), ["raidready"]);
   // Überlagerungen fangen Klicks ab (Modell des Mocks)
-  for (const name of ["confirm", "chooser", "menu"]) {
+  for (const name of ["confirm", "menu", "goalMenu"]) {
     same(`K4: Feld '${name}' hat EnableMouse(true)`, env.ev(`ns.Hub.ui.${name}._mouse`), true);
   }
   env.clean("K4");
@@ -3576,24 +3560,6 @@ function ablaufP10b_Grammatik(env) {
 // ---------------------------------------------------------------------------
 // Korrekturen (Teil 1 der vierten Runde)
 // ---------------------------------------------------------------------------
-
-// R1: in der Auswahl heißen die Schaltflächen unterschiedlich
-function korrekturR1_Auswahl(env) {
-  env.boot();
-  env.advance(2);
-  env.openWin("stock");
-  putChar(env, KEY, { name: "Waldläufer", realm: "Testrealm", class: "HUNTER", faction: "Horde", level: 60, seen: { bags: 1 }, reputations: Array.from({ length: 20 }, (_, i) => ({ name: `Fraktion ${i + 1}`, factionID: 1000 + i, standing: 4 })) });
-  setGoals(env, []);
-  env.exec("ns.Hub.openChooser()");
-  const idx = env.ev("(function() for i, r in ipairs(ns.Hub.ui.chooserRows) do if r.button:IsShown() and ns.Hub.buttonText(r.button) == 'Ruf verbessern' then return i end end return 0 end)()");
-  env.exec(`ns.Hub.ui.chooserRows[${idx}].button._scripts.OnClick(ns.Hub.ui.chooserRows[${idx}].button)`);
-  env.exec("ns.Hub.ui.chooserNext._scripts.OnClick(ns.Hub.ui.chooserNext)");
-  const texts = () => ["chooserBack", "chooserPrev", "chooserNext"].map((n) => env.ev(`ns.Hub.buttonText(ns.Hub.ui.${n})`));
-  same("R1: Ebene 2, zweite Seite: 'Anderes Ziel wählen', 'Vorige Seite', 'Nächste Seite' (alle verschieden)", [texts(), new Set(texts()).size], [["Anderes Ziel wählen", "Vorige Seite", "Nächste Seite"], 3]);
-  env.exec("ns.setLanguage('en')");
-  same("R1: englisch 'Previous page' / 'Next page'", texts().slice(1), ["Previous page", "Next page"]);
-  env.clean("R1");
-}
 
 // R2: Quest-Titel anfordern: Zeitgrenze, Fehler, späte Antwort, fremde Antworten
 function korrekturR2_Zeitgrenze(env) {
@@ -5934,6 +5900,7 @@ function ablaufY1_Eingang(env) {
 function ablaufY3_Welle(env) {
   env.boot();
   env.advance(2);
+  barOff(env);
   prepareTreasures(env);
   env.advance(30);
   env.exec("ns.Act.setEnabled('toast', false) ns.db.goals = { { id = 'gold', char = ns.charKey(), target = 100000000 } } ns.Goals.invalidate()");
@@ -6705,21 +6672,32 @@ function ablaufA10c_Fehlendes(env) {
 function ablaufA10d_Befehle(env) {
   env.boot();
   env.advance(2);
-  for (const word of ["ziel", "goal", "ziele", "goals"]) {
-    env.exec("if ns.Hub.ui.frame then ns.Hub.ui.frame:Hide() end");
+  for (const word of ["ziel", "goal"]) {
+    env.exec("if ns.GoalWizard.ui.frame then ns.GoalWizard.ui.frame:Hide() end");
     env.slash(`/waymark ${word}`);
-    ok(`A6 /waymark ${word} öffnet das Fenster (Reiter Stand)`, env.ev("ns.Hub.ui.frame ~= nil and ns.Hub.ui.frame:IsShown()") === true, env.chat());
+    ok(`A6 /waymark ${word} öffnet den Ablauf (Schritt 1 von 3)`, env.ev("ns.GoalWizard.ui.frame ~= nil and ns.GoalWizard.ui.frame:IsShown()") === true && env.ev("ns.GoalWizard.ui.stepText:GetText()") === "Schritt 1 von 3", env.chat());
   }
-  env.exec("ns.Hub.ui.frame:Hide()");
+  env.exec("ns.GoalWizard.ui.frame:Hide()");
   env.slash("/wm ziel");
-  ok("A6 auch /wm ziel funktioniert", env.ev("ns.Hub.ui.frame:IsShown()") === true);
+  ok("A6 auch /wm ziel funktioniert", env.ev("ns.GoalWizard.ui.frame:IsShown()") === true);
+  env.exec("ns.GoalWizard.ui.frame:Hide()");
+  // /wm ziele und /wm goals schalten die Leiste ein und aus
+  ok("A6 die Leiste ist von Anfang an da", env.ev("ns.GoalBar.ui.frame:IsShown()") === true);
+  for (const word of ["ziele", "goals"]) {
+    env.slash(`/wm ${word}`);
+    const off = env.ev("ns.GoalBar.ui.frame:IsShown()") === false && env.ev("ns.db.settings.goals.bar") === false;
+    env.slash(`/wm ${word}`);
+    const on = env.ev("ns.GoalBar.ui.frame:IsShown()") === true && env.ev("ns.db.settings.goals.bar") === true;
+    ok(`A6 /wm ${word} schaltet die Leiste aus und wieder ein`, off && on, [off, on]);
+  }
+  same("A6 die Befehle öffnen das Hauptfenster nicht", env.ev("ns.Hub.ui.frame == nil or not ns.Hub.ui.frame:IsShown()"), true);
   env.clearChat();
   env.slash("/waymark hilfe");
   ok("A6 die Hilfe nennt beide Befehle", /\/waymark ziel:/.test(env.chat()) && /\/waymark ziele:/.test(env.chat()), env.chat());
-  env.exec("ns.Hub.ui.frame:Hide() Mock.setCombat(true)");
+  env.exec("ns.GoalWizard.ui.frame:Hide() Mock.setCombat(true)");
   env.clearChat();
   env.slash("/waymark ziel");
-  ok("A6 im Kampf öffnet es nicht, es kommt nur ein Hinweis", env.ev("ns.Hub.ui.frame:IsShown()") === false && /ruht im Kampf/.test(env.chat()), env.chat());
+  ok("A6 im Kampf öffnet der Ablauf nicht, es kommt nur ein Hinweis", env.ev("ns.GoalWizard.ui.frame:IsShown()") === false && /ruht im Kampf/.test(env.chat()), env.chat());
   env.exec("Mock.setCombat(false)");
   env.clean("A6 Befehle");
 }
@@ -6891,6 +6869,1086 @@ function ablaufA15_Texte(env) {
   env.clean("A15");
 }
 
+
+// ---------------------------------------------------------------------------
+// 0.6.0 Teil B: Oberfläche (Ablauf "Ziel hinzufügen", Leiste "Meine Ziele", Meldungen, Einstellungen, Tasten)
+// ---------------------------------------------------------------------------
+
+const WZ = "ns.GoalWizard";
+const CAT_INDEX = { gold: 1, reputation: 2, profession: 3, level: 4, items: 5, quests: 6, spell: 7, honor: 8, raid: 9, free: 10 };
+
+// Ein Charakter, der für alle Kategorien etwas Angebotenes hat
+function wizardWorld(env) {
+  env.exec(`
+    Mock.defineItem(6001, { name = "Mondblume", quality = 1 })
+    Mock.defineItem(4001, { name = "Eisenerz", quality = 1 })
+    local rec = ns.db.chars[ns.charKey()]
+    rec.level = 40 rec.xp = 250 rec.xpMax = 1000 rec.faction = "Horde" rec.money = 50000000
+    rec.reputations = { { name = "Donnerfels", factionID = 81, standing = 5, value = 1200, min = 0, max = 6000 },
+      { name = "Orgrimmar", factionID = 76, standing = 6, value = 3400, min = 0, max = 12000 } }
+    rec.professions = { { name = "Schmiedekunst", rank = 150, max = 225 }, { name = "Kochen", rank = 40, max = 75, secondary = true } }
+    rec.bags = { { id = 6001, count = 9 }, { id = 4001, count = 3 } }
+    rec.bank = { { id = 6001, count = 5 } }
+    rec.seen = rec.seen or {}
+    rec.seen.bank = time()
+    ns.db.raidNames = { ["Geschmolzener Kern"] = true }
+    ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "MAGE", level = 20, money = 1000, seen = { bags = time() } }
+    Mock.questLogEntries = { { title = "Der Brief des Boten", questID = 777 }, { title = "Kräuterkunde", questID = 778, complete = true } }
+    ns.Goals.invalidate()`);
+}
+
+function wiz(env) {
+  const w = {
+    open: () => env.exec(`${WZ}.open()`),
+    click: (expr) => env.exec(`local b = ${WZ}.ui.${expr} b._scripts.OnClick(b)`),
+    step: () => env.ev(`${WZ}.state.step`),
+    id: () => env.ev(`${WZ}.state.id`),
+    span: () => env.ev(`${WZ}.state.span`),
+    shown: () => env.ev(`${WZ}.ui.frame:IsShown()`),
+    heading: () => env.ev(`${WZ}.ui.heading:GetText()`),
+    stepText: () => env.ev(`${WZ}.ui.stepText:GetText()`),
+    tile: (cat) => w.click(`tileList[${CAT_INDEX[cat]}]`),
+    next: () => w.click("next"),
+    back: () => w.click("back"),
+    cancel: () => w.click("cancel"),
+    kind: (i) => w.click(`kinds[${i}]`),
+    // Tippen: der Text ändert sich (OnTextChanged ohne und mit Nutzer, wie im Spiel beim Eintippen)
+    text: (i, value) => env.exec(`local e = ${WZ}.ui.slots[${i}].edit e:SetText(${JSON.stringify(value)}) e._scripts.OnTextChanged(e, true)`),
+    choice: (i, n) => w.click(`slots[${i}].choices[${n}]`),
+    select: (i) => w.click(`slots[${i}].select`),
+    sugg: (i, n) => w.click(`slots[${i}].sugg[${n}]`),
+    span3: (which) => w.click(which === "today" ? "spanToday.button" : "spanLong.button"),
+    slotShown: (i) => env.ev(`${WZ}.ui.slots[${i}].frame:IsShown()`),
+    slotLabel: (i) => env.ev(`${WZ}.ui.slots[${i}].label:GetText()`),
+    slotError: (i) => env.ev(`${WZ}.ui.slots[${i}].error:GetText()`),
+    slotSelectText: (i) => env.ev(`ns.Hub.buttonText(${WZ}.ui.slots[${i}].select)`),
+    tileEnabled: (cat) => env.ev(`${WZ}.ui.tileList[${CAT_INDEX[cat]}]:IsEnabled()`),
+    tileWhy: (cat) => env.ev(`${WZ}.ui.tileList[${CAT_INDEX[cat]}].why:GetText()`),
+    sentence: () => env.ev(`${WZ}.ui.sentence:GetText()`),
+    live: () => env.ev(`${WZ}.ui.live:GetText()`),
+    status: () => env.ev(`${WZ}.ui.status:GetText()`),
+    general: () => env.ev(`${WZ}.ui.general:GetText()`),
+    last: () => env.ev("ns.db.goals[#ns.db.goals]"),
+    count: () => env.ev("#ns.db.goals"),
+    pickerRows: () => env.ev(`(function() local t = {} for _, r in ipairs(${WZ}.ui.picker.rows) do if r:IsShown() then t[#t + 1] = ns.Hub.buttonText(r) end end return t end)()`),
+    pick: (n) => w.click(`picker.rows[${n}]`),
+  };
+  return w;
+}
+
+// B1: alle Kategorien durchklicken bis "Ziel anlegen"
+function ablaufB1a_AblaufKategorien(env) {
+  const nothing = env.variant === "nothing";
+  env.boot();
+  env.advance(2);
+  if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  w.open();
+  same("B1 der Ablauf öffnet auf Schritt 1: 'Was willst du erreichen?'", [w.shown(), w.step(), w.stepText(), w.heading()], [true, 1, "Schritt 1 von 3", "Was willst du erreichen?"]);
+  same("B1 zehn Kacheln mit Namen und je einem Satz 'wofür'", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = { tile.name:GetText(), #tile.why:GetText() > 15 } end return t end)()`).map((x) => x[0]),
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel"]);
+  ok("B1 jede angebotene Kachel erklärt sich mit einem Satz", env.ev(`(function() for i, tile in ipairs(${WZ}.ui.tileList) do if tile:IsEnabled() and #tile.why:GetText() < 15 then return false end end return true end)()`) === true);
+  same("B1 Vorlagen stehen oben in Schritt 1", [env.ev(`ns.Hub.buttonText(${WZ}.ui.farm)`), env.ev(`ns.Hub.buttonText(${WZ}.ui.raid)`)], ["Farmabend", "Raidvorbereitung"]);
+
+  // Gold sparen (langfristig), dann Gold farmen (heute)
+  let n = w.count();
+  w.tile("gold");
+  same("B1 Gold: Schritt 2, Art 'Gold sparen', Zeitraum Langfristig", [w.step(), w.id(), w.span()], [2, "gold", "long"]);
+  ok("B1 Gold: zwei Arten zur Wahl, 'Gold sparen' ist gewählt", env.ev(`ns.Hub.buttonText(${WZ}.ui.kinds[1])`) === "Gold sparen" && env.ev(`ns.Hub.buttonText(${WZ}.ui.kinds[2])`) === "Gold farmen" && env.ev(`ns.Hub.isSelected(${WZ}.ui.kinds[1])`) === true);
+  same("B1 Gold: Felder 'Für wen?' und der Betrag, vorbelegt mit 1000 Gold", [w.slotShown(1), w.slotShown(2), env.ev(`${WZ}.ui.slots[2].edit:GetText()`)], [true, true, "1000"]);
+  w.next();
+  same("B1 Gold: Weiter führt zu Schritt 3 mit dem Ziel als Satz", [w.step(), w.heading()], [3, "Für wann?"]);
+  ok("B1 Gold: der Kontrollsatz nennt den Zeitraum und das Ziel", /^Langfristig: Gold sparen: /.test(w.sentence()), w.sentence());
+  w.next();
+  same("B1 Gold: 'Ziel anlegen' legt das Ziel an und schließt den Ablauf", [w.count(), w.shown(), w.last().id, w.last().span, w.last().target], [n + 1, false, "gold", "long", 10000000]);
+  ok("B1 Gold: eine Chatzeile nennt das angelegte Ziel", /Ziel angelegt: Langfristig: Gold sparen/.test(env.chat()), env.chat());
+
+  w.open();
+  w.tile("gold");
+  w.kind(2);
+  same("B1 Gold farmen: Zeitraum Heute, 100 Gold vorbelegt", [w.id(), w.span(), env.ev(`${WZ}.ui.slots[1].edit:GetText()`)], ["goldfarm", "today", "100"]);
+  n = w.count();
+  w.next(); w.next();
+  same("B1 Gold farmen: angelegt (1.000.000 Kupfer, heute)", [w.count(), w.last().id, w.last().span, w.last().target, w.last().day], [n + 1, "goldfarm", "today", 1000000, env.ev("ns.dayKey()")]);
+
+  // Ruf: heute, dann Zeitraum im Schritt 3 wechseln (langfristig, nach Punkten)
+  w.open();
+  w.tile("reputation");
+  same("B1 Ruf: 'Heute' ist vorbelegt (es geht um einen Zuwachs), Fraktion und 1000 Punkte vorbelegt", [w.id(), w.span(), w.slotSelectText(1), env.ev(`${WZ}.ui.slots[2].edit:GetText()`)], ["reputation", "today", "Donnerfels", "1000"]);
+  ok("B1 Ruf: der Live-Stand nennt die Stufe und die Punkte der Fraktion", /^Du hast gerade: (Freundlich|Stufe 5) 1\.200 \/ 6\.000$/.test(w.live()), w.live());
+  w.text(2, "3.000"); // Punkte mit Tausenderpunkt: nur Ziffern bleiben
+  same("B1 Ruf: das Zahlenfeld nimmt nur Ziffern", env.ev(`${WZ}.ui.slots[2].edit:GetText()`), "3000");
+  w.next();
+  ok("B1 Ruf: Schritt 3 zeigt den Satz 'Heute: 3.000 Ruf bei Donnerfels sammeln'", w.sentence() === "Heute: 3.000 Ruf bei Donnerfels sammeln", w.sentence());
+  w.next();
+  same("B1 Ruf heute angelegt", [w.last().id, w.last().span, w.last().param, w.last().target, w.last().base], ["reputation", "today", 81, 3000, 1200]);
+
+  w.open();
+  w.tile("reputation");
+  w.next(); // 1000 Punkte, Schritt 3
+  w.span3("long");
+  same("B1 Ruf: im Schritt 3 auf Langfristig wechseln lädt die Felder neu (Stufe statt Punkte)", [w.span(), w.step()], ["long", 3]);
+  ok("B1 Ruf: der Satz folgt dem Zeitraum", /^Langfristig: Donnerfels: /.test(w.sentence()), w.sentence());
+  w.back();
+  same("B1 Ruf langfristig: zurück zu Schritt 2 mit Fraktion, Modus und Stufenwahl", [w.step(), w.slotShown(1), w.slotShown(2), w.slotShown(3)], [2, true, true, true]);
+  w.choice(2, 2); // Modus: Rufpunkte insgesamt
+  same("B1 Ruf nach Punkten: der Zielwert ist jetzt eine Zahl, vorbelegt mit 3000", [env.ev(`${WZ}.state.vals.mode`), env.ev(`${WZ}.ui.slots[3].edit:IsShown()`), env.ev(`${WZ}.ui.slots[3].edit:GetText()`)], ["points", true, "3000"]);
+  w.text(3, "9000");
+  w.next(); w.next();
+  same("B1 Ruf nach Punkten angelegt", [w.last().id, w.last().span, w.last().mode, w.last().target], ["reputation", "long", "points", 9000]);
+  w.open();
+  w.tile("reputation");
+  w.next();
+  w.span3("long");
+  w.back();
+  w.choice(3, 2); // Stufe Wohlwollend (6)
+  w.next();
+  ok("B1 Ruf nach Stufe: Satz mit Stufenname", /^Langfristig: Donnerfels: (Wohlwollend|Stufe 6)$/.test(w.sentence()), w.sentence());
+  w.next();
+  same("B1 Ruf nach Stufe angelegt (Ziel-Stufe 6)", [w.last().id, w.last().span, w.last().target, w.last().mode ?? null], ["reputation", "long", 6, null]);
+
+  // Beruf, Stufe
+  w.open();
+  w.tile("profession");
+  same("B1 Beruf: der höchste Beruf steht vorn, heute +5 vorbelegt", [w.slotSelectText(1), w.span(), env.ev(`${WZ}.ui.slots[2].edit:GetText()`)], ["Schmiedekunst", "today", "5"]);
+  w.next(); w.next();
+  same("B1 Beruf heute angelegt", [w.last().id, w.last().param, w.last().target, w.last().span], ["profession", "Schmiedekunst", 5, "today"]);
+  w.open();
+  w.tile("level");
+  same("B1 Stufe: heute, 'Stufen' gewählt, +1 vorbelegt", [w.span(), env.ev(`${WZ}.state.vals.param`), env.ev(`${WZ}.ui.slots[2].edit:GetText()`)], ["today", "levels", "1"]);
+  w.choice(1, 2); // Prozent Erfahrung
+  same("B1 Stufe: 'Prozent Erfahrung' ändert die Grenzen, 50 vorbelegt", [env.ev(`${WZ}.state.vals.param`), env.ev(`${WZ}.ui.slots[2].edit:GetText()`)], ["percent", "50"]);
+  ok("B1 Stufe: der Live-Stand nennt Stufe und Prozent", /^Du bist gerade Stufe 40 \(25 % der Stufe geschafft\)\.$/.test(w.live()), w.live());
+  w.next(); w.next();
+  same("B1 Stufe in Prozent angelegt", [w.last().id, w.last().param, w.last().target, w.last().span], ["level", "percent", 50, "today"]);
+  w.open();
+  w.tile("level");
+  w.kind(2);
+  same("B1 Stufe: Twink nachziehen (Art 2) wählt den anderen Charakter", [w.id(), w.slotSelectText(1)], ["altlevel", "Zweit"]);
+  w.next(); w.next();
+  same("B1 Twink angelegt", [w.last().id, w.last().char, w.last().target], ["altlevel", "Zweit-Testrealm", 60]);
+
+  // Gegenstände
+  w.open();
+  w.tile("items");
+  same("B1 Gegenstände: Langfristig ist vorbelegt, noch nichts gewählt", [w.span(), w.slotSelectText(1)], ["long", "Auswählen …"]);
+  w.next();
+  same("B1 Gegenstände: ohne Wahl bleibt der Ablauf in Schritt 2 mit rotem Satz unter dem Feld", [w.step(), /^Wähle einen Gegenstand/.test(w.slotError(1))], [2, true]);
+  w.select(1);
+  const rows = w.pickerRows();
+  ok("B1 Gegenstände: die Liste zeigt die Gegenstände aus Taschen, Bank und Post (nach Namen sortiert)", rows.length === 2 && rows[0] === (nothing ? "Gegenstand 4001" : "Eisenerz"), rows);
+  w.pick(2);
+  same("B1 Gegenstände: Wahl übernommen, Liste zu", [w.slotSelectText(1) === rows[1], env.ev(`${WZ}.ui.picker.frame:IsShown()`)], [true, false]);
+  ok("B1 Gegenstände: Live-Stand 'Du hast 14 davon (Taschen 9, Bank 5, Post 0)'", w.live() === "Du hast 14 davon (Taschen 9, Bank 5, Post 0).", w.live());
+  w.text(2, "20");
+  w.next(); w.next();
+  same("B1 Gegenstände angelegt (mit Anzeigename als Titel)", [w.last().id, w.last().param, w.last().target, w.last().text === rows[1]], ["items", 6001, 20, true]);
+
+  // Quests: Questreihe und einzelne Quest aus dem Quest-Log
+  w.open();
+  w.tile("quests");
+  same("B1 Quests: zwei Arten (Questreihe, Quest)", [env.ev(`ns.Hub.buttonText(${WZ}.ui.kinds[1])`), env.ev(`ns.Hub.buttonText(${WZ}.ui.kinds[2])`)], ["Questreihe", "Quest"]);
+  same("B1 Questreihe: die Reihe der eigenen Fraktion ist vorbelegt", [w.id(), w.slotSelectText(1)], ["questchain", "Zugang zu Onyxia (Horde)"]);
+  w.next(); w.next();
+  same("B1 Questreihe angelegt", [w.last().id, w.last().param, w.last().span], ["questchain", "onyxia_horde", "long"]);
+  w.open();
+  w.tile("quests");
+  w.kind(2);
+  if (!nothing) {
+    w.select(1);
+    same("B1 Quests: die Liste ist das Quest-Log (eine fertige Quest ist so benannt)", w.pickerRows(), ["Der Brief des Boten", "Kräuterkunde (fertig)"]);
+    w.pick(1);
+    w.next();
+    ok("B1 Quest: der Satz nennt die Quest", /Der Brief des Boten$/.test(w.sentence()), w.sentence());
+    w.next();
+    same("B1 Quest angelegt", [w.last().id, w.last().param, w.last().text], ["quest", 777, "Der Brief des Boten"]);
+  } else {
+    ok("B1 nothing: ohne lesbares Quest-Log sagt der Ablauf, was zu tun ist", /Quest-Log ist leer/.test(env.ev(`${WZ}.ui.slots[1].hint:GetText()`)), env.ev(`${WZ}.ui.slots[1].hint:GetText()`));
+    w.cancel();
+  }
+
+  // Fähigkeit, Ehre, Raid, eigenes Ziel
+  if (!nothing) {
+    w.open();
+    w.tile("spell");
+    w.next();
+    same("B1 Zauber: ohne Eingabe gibt es einen roten Satz", [w.step(), /^Gib die Nummer eines Zaubers/.test(w.slotError(1))], [2, true]);
+    w.text(1, "1459");
+    w.next(); w.next();
+    same("B1 Zauber angelegt (Nummer, Anzeigename)", [w.last().id, w.last().param, w.last().span], ["spell", 1459, "long"]);
+    w.open();
+    w.tile("honor");
+    same("B1 Ehre: heute, 10 vorbelegt", [w.span(), env.ev(`${WZ}.ui.slots[1].edit:GetText()`)], ["today", "10"]);
+    w.next(); w.next();
+    same("B1 Ehre angelegt", [w.last().id, w.last().target], ["honor", 10]);
+  } else {
+    same("B1 nothing: Fähigkeit und Ehre sind ausgegraut, mit Grund", [w.tileEnabled("spell"), w.tileEnabled("honor"), /Zauber|Möglichkeit/.test(w.tileWhy("spell")), w.tileWhy("honor").length > 20], [false, false, true, true]);
+  }
+  w.open();
+  w.tile("raid");
+  same("B1 Raid: zwei Arten (Raidbereit, Raid diese Woche)", [env.ev(`ns.Hub.buttonText(${WZ}.ui.kinds[1])`), env.ev(`ns.Hub.buttonText(${WZ}.ui.kinds[2])`)], ["Raidbereit", "Raid diese Woche"]);
+  same("B1 Raidbereit: nichts einzugeben, ein Satz sagt es", [w.id(), w.slotShown(1), env.ev(`${WZ}.ui.noFields:IsShown()`)], ["raidready", false, true]);
+  w.next(); w.next();
+  same("B1 Raidbereit angelegt (für den aktuellen Charakter)", [w.last().id, w.last().char], ["raidready", "Waldläufer-Testrealm"]);
+  w.open();
+  w.tile("raid");
+  w.kind(2);
+  same("B1 Raid diese Woche: der gemerkte Raid ist vorbelegt", [w.id(), w.slotSelectText(1)], ["raid", "Geschmolzener Kern"]);
+  w.next(); w.next();
+  same("B1 Raid angelegt", [w.last().id, w.last().param], ["raid", "Geschmolzener Kern"]);
+  w.open();
+  w.tile("free");
+  same("B1 Eigenes Ziel: Zähler zuerst, Textfeld und Zielzahl", [w.id(), w.slotShown(1), w.slotShown(2), env.ev(`${WZ}.ui.slots[2].edit:GetText()`)], ["counter", true, true, "10"]);
+  w.next();
+  same("B1 Eigenes Ziel: ohne Text bleibt der Ablauf in Schritt 2 mit rotem Satz", [w.step(), w.slotError(1)], [2, "Schreib hier auf, was du erreichen willst."]);
+  w.text(1, "Mondblumen sammeln");
+  w.next(); w.next();
+  same("B1 Zähler angelegt (der Text bleibt wie geschrieben)", [w.last().id, w.last().text, w.last().target, w.last().count], ["counter", "Mondblumen sammeln", 10, 0]);
+  w.open();
+  w.tile("free");
+  w.kind(2);
+  w.text(1, "Post leeren");
+  w.next(); w.next();
+  same("B1 Häkchen angelegt", [w.last().id, w.last().text], ["check", "Post leeren"]);
+  noForbidden(env, "B1");
+  env.clean("B1 Kategorien");
+}
+
+// B1: Zurück und Weiter, Fehlertexte unter dem Feld, Notiz
+function ablaufB1b_ZurueckFehler(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  w.open();
+  w.tile("profession");
+  w.text(2, "12");
+  w.next();
+  same("B1 Weiter: Schritt 3", w.step(), 3);
+  w.back();
+  same("B1 Zurück: Schritt 2, die Eingabe '12' ist noch da", [w.step(), env.ev(`${WZ}.ui.slots[2].edit:GetText()`)], [2, "12"]);
+  w.back();
+  same("B1 Zurück: Schritt 1, Kacheln wieder da (Zurück und Weiter weg)", [w.step(), env.ev(`${WZ}.ui.back:IsShown()`), env.ev(`${WZ}.ui.next:IsShown()`), env.ev(`${WZ}.ui.tiles:IsShown()`)], [1, false, false, true]);
+  w.cancel();
+  same("B1 Abbrechen schließt, ohne etwas anzulegen", [w.shown(), w.count()], [false, 0 + env.ev("#ns.db.goals")]);
+
+  // Fehlertexte: leer, null, zu groß
+  w.open();
+  w.tile("profession");
+  w.text(2, "");
+  w.next();
+  same("B1 leeres Zahlenfeld: Schritt 2 bleibt, roter Satz 'Gib hier eine Zahl ein.'", [w.step(), w.slotError(2)], [2, "Gib hier eine Zahl ein."]);
+  w.text(2, "0");
+  w.next();
+  ok("B1 Null: 'Die Zahl ist zu klein ...'", /^Die Zahl ist zu klein/.test(w.slotError(2)), w.slotError(2));
+  w.text(2, "99999");
+  w.next();
+  ok("B1 zu groß: 'Die Zahl ist zu groß ...'", /^Die Zahl ist zu groß/.test(w.slotError(2)), w.slotError(2));
+  w.text(2, "5");
+  same("B1 beim Tippen verschwindet der rote Satz", env.ev(`${WZ}.ui.slots[2].error:GetText()`), "");
+  // Vorschlagsknöpfe tragen den Wert ein
+  w.sugg(2, 2);
+  same("B1 Vorschlag: der Knopf trägt den Wert ein (+15 heute)", env.ev(`${WZ}.ui.slots[2].edit:GetText()`), "15");
+
+  // Notiz zu lang: der Fehler steht in Schritt 3 unter der Notiz
+  w.next();
+  env.exec(`${WZ}.ui.noteEdit:SetText(string.rep("n", 121))`);
+  w.next();
+  same("B1 zu lange Notiz: Schritt 3 bleibt, der Satz steht unter der Notiz", [w.step(), env.ev(`${WZ}.ui.noteError:GetText()`)], [3, "Die Notiz ist zu lang. Sie darf höchstens 120 Zeichen haben."]);
+  env.exec(`${WZ}.ui.noteEdit:SetText("Bei der Schmiede in Orgrimmar")`);
+  const n = w.count();
+  w.next();
+  same("B1 gültige Notiz: Ziel angelegt, Notiz gespeichert", [w.count(), w.last().note], [n + 1, "Bei der Schmiede in Orgrimmar"]);
+
+  // Doppelt: allgemeiner Satz in Schritt 3
+  w.open();
+  w.tile("profession");
+  w.sugg(2, 2);
+  w.text(2, "15");
+  w.next();
+  w.span3("today");
+  w.next();
+  same("B1 dasselbe Ziel noch einmal: roter Satz 'Dieses Ziel hast du schon.' in Schritt 3", [w.step(), w.general()], [3, "Dieses Ziel hast du schon."]);
+  w.cancel();
+
+  // Text zu lang in Schritt 3 gemeldet: Fehler springt zum Feld
+  w.open();
+  w.tile("free");
+  w.text(1, "x".repeat(130));
+  w.next(); w.next();
+  same("B1 zu langer Text: der Ablauf springt zum Feld zurück und nennt den Grund", [w.step(), w.slotError(1)], [2, "Der Text ist zu lang. Er darf höchstens 120 Zeichen haben."]);
+  w.cancel();
+
+  // Zeitraum, den eine Art nicht kann, gibt es nicht zur Wahl
+  w.open();
+  w.tile("honor");
+  w.next();
+  ok("B1 Ehre kann nur 'Heute': nur dieser Knopf ist da", env.ev(`${WZ}.ui.spanToday.button:IsShown()`) === true && env.ev(`${WZ}.ui.spanLong.button:IsShown()`) === false);
+  w.span3("long");
+  same("B1 ein nicht möglicher Zeitraum ändert nichts", w.span(), "today");
+  w.cancel();
+  env.clean("B1 Zurück und Fehler");
+}
+
+// B1: Gegenstand per Umschalt-Klick (Link), Ziehen, Suche
+function ablaufB1c_Gegenstand(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  w.open();
+  w.tile("items");
+  w.select(1);
+  same("B1 Suche: zwei Gegenstände zu Anfang", w.pickerRows().length, 2);
+  env.exec(`${WZ}.ui.picker.search:SetText("mond")`);
+  same("B1 Suche: 'mond' findet die Mondblume", w.pickerRows(), ["Mondblume"]);
+  env.exec(`${WZ}.ui.picker.search:SetText("xyz")`);
+  ok("B1 Suche ohne Treffer: ein Satz sagt, was zu tun ist", /^Ich finde keinen passenden Gegenstand/.test(env.ev(`${WZ}.ui.picker.empty:GetText()`)), env.ev(`${WZ}.ui.picker.empty:GetText()`));
+  env.exec(`${WZ}.ui.picker.search:SetText("")`);
+  // Umschalt-Klick: das Spiel ruft ChatEdit_InsertLink; hat das Suchfeld den Fokus, wird der Link eingefügt
+  env.exec(`${WZ}.ui.picker.search:SetFocus() ChatEdit_InsertLink(Mock.link(4001))`);
+  same("B1 Link per Umschalt-Klick: der Gegenstand ist gewählt, die Liste ist zu", [w.slotSelectText(1), env.ev(`${WZ}.ui.picker.frame:IsShown()`), env.ev(`${WZ}.state.vals.param`)], ["Eisenerz", false, 4001]);
+  ok("B1 Link: Live-Stand erscheint", w.live() === "Du hast 3 davon (Taschen 3, Bank 0, Post 0).", w.live());
+  // Ohne Fokus tut der Haken nichts
+  env.exec(`${WZ}.ui.picker.search:ClearFocus() ChatEdit_InsertLink(Mock.link(6001))`);
+  same("B1 Haken ohne Fokus: nichts passiert", env.ev(`${WZ}.state.vals.param`), 4001);
+  // Ziehen: GetCursorInfo liefert den Gegenstand, ClearCursor räumt auf
+  env.exec(`Mock.cursorInfo = { "item", 6001, Mock.link(6001) } local b = ${WZ}.ui.slots[1].select b._scripts.OnReceiveDrag(b)`);
+  same("B1 Ziehen: der Gegenstand liegt auf dem Feld, der Zeiger ist leer", [w.slotSelectText(1), env.ev(`${WZ}.state.vals.param`), env.ev("Mock.cursorInfo == nil"), env.ev("Mock.cursorClears")], ["Mondblume", 6001, true, 1]);
+  env.exec(`Mock.cursorInfo = { "spell", 3, "spell", 1459 } local b = ${WZ}.ui.slots[1].select b._scripts.OnReceiveDrag(b)`);
+  same("B1 Ziehen: ein Zauber auf dem Gegenstandsfeld wird ignoriert", env.ev(`${WZ}.state.vals.param`), 6001);
+  // Zauber: Link aus dem Zauberbuch im Eingabefeld
+  w.back();
+  w.tile("spell");
+  env.exec(`${WZ}.ui.slots[1].edit:SetFocus() ChatEdit_InsertLink("|cff71d5ff|Hspell:1459|h[Feuerblitz]|h|r")`);
+  same("B1 Zauber: der Link aus dem Zauberbuch wird eingefügt (Nummer wird erkannt)", [/Hspell:1459/.test(env.ev(`${WZ}.ui.slots[1].edit:GetText()`)), env.ev(`${WZ}.state.vals.param`) !== null], [true, true]);
+  w.next(); w.next();
+  same("B1 Zauber aus dem Link angelegt", [w.last().id, w.last().param], ["spell", 1459]);
+  // Link im eigenen Text bleibt erhalten
+  w.open();
+  w.tile("free");
+  env.exec(`${WZ}.ui.slots[1].edit:SetFocus() ${WZ}.ui.slots[1].edit:SetText("Sammle ") ChatEdit_InsertLink(Mock.link(6001))`);
+  w.next(); w.next();
+  ok("B1 Link im eigenen Ziel bleibt erhalten", /Hitem:6001/.test(w.last().text || ""), w.last());
+  noForbidden(env, "B1 Gegenstand");
+  env.clean("B1 Gegenstand");
+}
+
+// B1: Vorlagen "Farmabend" und "Raidvorbereitung"
+function ablaufB1d_Vorlagen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  w.open();
+  w.click("farm");
+  same("B1 Farmabend: springt zu Gold farmen, 100 Gold, heute (Schritt 2)", [w.step(), w.id(), w.span(), env.ev(`${WZ}.ui.slots[1].edit:GetText()`)], [2, "goldfarm", "today", "100"]);
+  w.next(); w.next();
+  same("B1 Farmabend: nach Weiter und Ziel anlegen steht das Ziel da", [w.last().id, w.last().target], ["goldfarm", 1000000]);
+  w.open();
+  env.exec("local b = " + WZ + ".ui.raid b._scripts.OnEnter(b)");
+  w.click("raid");
+  same("B1 Raidvorbereitung: fragt erst nach (nichts angelegt)", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("ns.GoalBar.ui.dialog.text:GetText()"), env.ev("#ns.Goals.list()")], [true, "„Raidbereit“ und die Onyxia-Questreihe deiner Fraktion anlegen?", env.ev("#ns.Goals.list()")]);
+  const before = env.ev("#ns.db.goals");
+  env.exec("ns.GoalBar.ui.dialog.no._scripts.OnClick(ns.GoalBar.ui.dialog.no)");
+  same("B1 Raidvorbereitung: 'Abbrechen' legt nichts an", [env.ev("#ns.db.goals"), env.ev("ns.GoalBar.ui.dialog.frame:IsShown()")], [before, false]);
+  w.click("raid");
+  env.exec("ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
+  const ids = env.ev("(function() local t = {} for _, g in ipairs(ns.db.goals) do t[#t + 1] = g.id .. ':' .. tostring(g.param) end return t end)()");
+  ok("B1 Raidvorbereitung: Raidbereit und die Onyxia-Reihe der Horde sind angelegt", ids.includes("raidready:undefined") || ids.some((x) => x.startsWith("raidready")), ids);
+  ok("B1 Raidvorbereitung: die Questreihe der eigenen Fraktion (Horde)", ids.includes("questchain:onyxia_horde"), ids);
+  ok("B1 Raidvorbereitung: eine Chatzeile sagt, was angelegt wurde", /Raidvorbereitung angelegt/.test(env.chat()), env.chat());
+  same("B1 Raidvorbereitung: der Ablauf ist zu", w.shown(), false);
+  // zum zweiten Mal: nichts wird doppelt
+  const count = env.ev("#ns.db.goals");
+  w.open();
+  w.click("raid");
+  env.exec("ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
+  same("B1 Raidvorbereitung ein zweites Mal: nichts doppelt", env.ev("#ns.db.goals"), count);
+  // Allianz: die andere Reihe
+  env.exec("ns.db.chars[ns.charKey()].faction = 'Alliance' ns.db.goals = {}");
+  w.open();
+  w.click("raid");
+  env.exec("ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
+  ok("B1 Raidvorbereitung bei der Allianz: Onyxia (Allianz)", env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.id == 'questchain' then return g.param end end end)()") === "onyxia_alliance");
+  noForbidden(env, "B1 Vorlagen");
+  env.clean("B1 Vorlagen");
+}
+
+// B1: ausgegraute Kacheln mit Grund; Kampf: Knöpfe aus, keine Lesezugriffe, nichts schließt sich
+function ablaufB1e_KachelnKampf(env) {
+  const nothing = env.variant === "nothing";
+  env.boot({ opts: { noHonor: true } });
+  env.advance(2);
+  if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  w.open();
+  same("B1 Ehre ohne Schnittstelle: ausgegraut", w.tileEnabled("honor"), false);
+  ok("B1 Ehre: der Grund steht in der Kachel (statt der Erklärung)", /ehrenhaften Siege/.test(w.tileWhy("honor")), w.tileWhy("honor"));
+  w.tile("honor");
+  same("B1 ein Klick auf eine ausgegraute Kachel bringt nicht weiter", w.step(), 1);
+  env.exec("ns.db.chars[ns.charKey()].reputations = {}");
+  w.open();
+  ok("B1 Ruf ohne lesbare Fraktion: ausgegraut mit Grund 'Öffne einmal das Rufänderungsfenster'", w.tileEnabled("reputation") === false && /Rufänderungsfenster/.test(w.tileWhy("reputation")), w.tileWhy("reputation"));
+  env.exec("ns.db.chars = { [ns.charKey()] = { name = 'Waldläufer', realm = 'Testrealm', seen = {} } }");
+  if (nothing) return env.clean("B1 Kacheln");
+  // Kampf: das Fenster bleibt offen, die Knöpfe sind aus, es wird nichts gelesen
+  wizardWorld(env);
+  w.open();
+  w.tile("profession");
+  const reads = env.reads();
+  env.exec("Mock.setCombat(true)");
+  same("B1 im Kampf schließt sich der Ablauf nicht", w.shown(), true);
+  same("B1 im Kampf: Weiter und Zurück sind aus, der Satz erklärt es", [env.ev(`${WZ}.ui.next:IsEnabled()`), env.ev(`${WZ}.ui.back:IsEnabled()`), w.status()], [false, false, "Im Kampf geht das nicht, gleich wieder."]);
+  w.next(); w.back();
+  same("B1 im Kampf: Klicks bewirken nichts", [w.step(), w.count()], [2, env.ev("#ns.db.goals")]);
+  w.sugg(2, 1);
+  env.exec(`${WZ}.render()`);
+  same("B1 im Kampf wird nichts gelesen", env.reads(), reads);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("B1 nach dem Kampf sind die Knöpfe wieder an, der Satz weg", [env.ev(`${WZ}.ui.next:IsEnabled()`), w.status()], [true, ""]);
+  // Öffnen im Kampf: nur ein Hinweis
+  env.exec(`${WZ}.ui.frame:Hide() Mock.setCombat(true)`);
+  env.clearChat();
+  env.exec(`${WZ}.open()`);
+  same("B1 öffnen im Kampf: bleibt zu, ein Hinweis kommt", [w.shown(), /ruht im Kampf/.test(env.chat())], [false, true]);
+  env.exec("Mock.setCombat(false)");
+  noForbidden(env, "B1 Kampf");
+  env.clean("B1 Kacheln und Kampf");
+}
+
+
+// ---------------------------------------------------------------------------
+// B2: die Leiste "Meine Ziele"
+// ---------------------------------------------------------------------------
+
+const BAR = "ns.GoalBar";
+const barRows = (env) => env.ev(`(function() local t = {} for i, r in ipairs(${BAR}.ui.rows) do if r:IsShown() then
+  t[#t + 1] = { i = i, title = r.title:GetText(), value = r.value:GetText(), detail = r.detail:GetText(), detailShown = r.detail:IsShown(), pct = r.pct:GetText(),
+    barW = r.bar._w, barColor = r.bar._color, a = r.btnA:IsShown(), b = r.btnB:IsShown(), check = r.check:IsShown(), checked = r.check._checked or (r.check.waymarkTick ~= nil and r.check.waymarkTick:IsShown()) or false,
+    h = r._h, btnAText = ns.Hub.buttonText(r.btnA), btnBText = ns.Hub.buttonText(r.btnB) }
+  end end return t end)()`);
+const barRowOf = (env, title) => barRows(env).find((r) => r.title === title);
+const barClick = (env, i, which = "row", button = null) => env.exec(`local r = ${BAR}.ui.rows[${i}] local t = ${which === "row" ? "r" : "r." + which} t._scripts.OnClick(t${button ? `, ${JSON.stringify(button)}` : ""})`);
+const barRefresh = (env) => env.exec(`${BAR}.refresh()`);
+
+function ablaufB2a_Leiste(env) {
+  const nothing = env.variant === "nothing";
+  env.boot();
+  env.advance(2);
+  if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  barRefresh(env);
+  ok("B2 die Leiste ist von Anfang an da (Einstellung 'Leiste zeigen' ist vorbelegt)", env.ev(`${BAR}.ui.frame:IsShown()`) === true && env.ev("ns.db.settings.goals.bar") === true);
+  same("B2 Name und Größe: 260 Punkte breit, nicht am Quest-Verfolger des Spiels (eigener Rahmen unter UIParent)", [env.ev(`${BAR}.ui.frame._name`), env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.frame._parent == UIParent`)], ["WaymarkGoalBar", 260, true]);
+  ok("B2 die Leiste hängt sich an keine Rahmen des Spiels (kein ObjectiveTracker, kein QuestWatchFrame)", env.ev("ObjectiveTrackerFrame == nil and QuestWatchFrame == nil"));
+  // Standardort
+  env.exec(`local f = ${BAR}.ui.frame f.SetPoint = function(self, ...) self._pt = { ... } end ${BAR}.place()`);
+  same("B2 Standardort: rechts am Rand, 300 Punkte unter dem oberen Rand", env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[2] == UIParent, p[3], p[4], p[5] } end)()`), ["TOPRIGHT", true, "TOPRIGHT", -12, -300]);
+  same("B2 Kopfzeile: Titel 'Meine Ziele' und die Knöpfe '+', '-', 'X'", [env.ev(`${BAR}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.add)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.close)`)], ["Meine Ziele", "+", "-", "X"]);
+  // 0 Ziele
+  let rows = barRows(env);
+  same("B2 0 Ziele: der leere Zustand nennt den nächsten Schritt", rows.map((r) => r.title), ["Noch keine Ziele. Mit „+“ legst du eins an, zum Beispiel „heute 100 Gold farmen“."]);
+  barClick(env, rows[0].i);
+  same("B2 0 Ziele: ein Klick auf den Satz öffnet den Ablauf", env.ev(`${WZ}.ui.frame:IsShown()`), true);
+  env.exec(`${WZ}.ui.frame:Hide()`);
+  env.exec(`${BAR}.ui.add._scripts.OnClick(${BAR}.ui.add)`);
+  same("B2 der Knopf '+' öffnet den Ablauf (Schritt 1 von 3)", [env.ev(`${WZ}.ui.frame:IsShown()`), env.ev(`${WZ}.ui.stepText:GetText()`)], [true, "Schritt 1 von 3"]);
+  env.exec(`${WZ}.ui.frame:Hide()`);
+  // 1 Ziel
+  const counter = make(env, { id: "counter", span: "today", text: "Kräuter sammeln", target: 10 }).goal;
+  barRefresh(env);
+  rows = barRows(env);
+  same("B2 1 Ziel: Abschnitt 'Heute' und das Ziel mit Zahl rechts", rows.map((r) => [r.title, r.value]), [["Heute", ""], ["Kräuter sammeln", "0 / 10"]]);
+  same("B2 1 Ziel: der Balken ist offen gelb, ganz kurz (1 Punkt), das Ziel trägt die Zähler-Knöpfe", [rows[1].barColor, rows[1].barW, rows[1].a, rows[1].b, rows[1].btnAText, rows[1].btnBText], [[0.9, 0.75, 0.2, 1], 1, true, true, "-", "+"]);
+  // Zähler
+  const rowIdx = () => barRowOf(env, "Kräuter sammeln").i;
+  barClick(env, rowIdx(), "btnB");
+  barClick(env, rowIdx(), "btnB");
+  barClick(env, rowIdx(), "btnB");
+  same("B2 Zähler: '+' zählt hoch (die Leiste zeichnet sofort neu)", [env.ev(`ns.Goals.byUid(${JSON.stringify(counter.uid)}).count`), barRowOf(env, "Kräuter sammeln").value], [3, "3 / 10"]);
+  same("B2 Zähler: der Balken wächst mit dem Fortschritt", barRowOf(env, "Kräuter sammeln").barW, 72);
+  barClick(env, rowIdx(), "btnA");
+  same("B2 Zähler: '-' zählt runter", env.ev(`ns.Goals.byUid(${JSON.stringify(counter.uid)}).count`), 2);
+  barClick(env, rowIdx(), "btnA"); barClick(env, rowIdx(), "btnA"); barClick(env, rowIdx(), "btnA");
+  same("B2 Zähler: nie unter 0", env.ev(`ns.Goals.byUid(${JSON.stringify(counter.uid)}).count`), 0);
+  for (let i = 0; i < 10; i++) barClick(env, rowIdx(), "btnB");
+  let done = barRowOf(env, "Kräuter sammeln");
+  same("B2 erreicht: der Balken ist grün und voll", [done.barColor, done.barW], [[0.25, 0.75, 0.35, 1], 240]);
+  // Häkchen
+  const check = make(env, { id: "check", span: "today", text: "Post leeren" }).goal;
+  barRefresh(env);
+  let ck = barRowOf(env, "Post leeren");
+  same("B2 Häkchen: Kästchen an der Zeile, keine Zähler-Knöpfe, noch nicht gesetzt", [ck.check, ck.a, ck.b], [true, false, false]);
+  barClick(env, ck.i, "check");
+  same("B2 Häkchen: ein Klick setzt es (erreicht, grün)", [env.ev(`ns.Goals.byUid(${JSON.stringify(check.uid)}).checked`), barRowOf(env, "Post leeren").barColor], [true, [0.25, 0.75, 0.35, 1]]);
+  barClick(env, barRowOf(env, "Post leeren").i, "check");
+  same("B2 Häkchen: noch ein Klick nimmt es zurück", env.ev(`ns.Goals.byUid(${JSON.stringify(check.uid)}).checked`), false);
+  // Erreichte rutschen nach unten
+  same("B2 erreichte Ziele rutschen im Abschnitt nach unten", barRows(env).filter((r) => ["Kräuter sammeln", "Post leeren"].includes(r.title)).map((r) => r.title), ["Post leeren", "Kräuter sammeln"]);
+
+  // 12 Ziele: sechs heute, sechs langfristig
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  for (let i = 1; i <= 6; i++) make(env, { id: "counter", span: "today", text: `Heute ${i}`, target: 5 + i });
+  for (let i = 1; i <= 6; i++) make(env, { id: "check", span: "long", text: `Lang ${i}` });
+  barRefresh(env);
+  const framesBefore = env.ev("#Mock.frames");
+  rows = barRows(env);
+  same("B2 12 Ziele: zwei Abschnitte, zwölf Zeilen", [rows.filter((r) => /^(Heute|Langfristig)$/.test(r.title)).length, rows.filter((r) => /^(Heute|Lang) \d$/.test(r.title)).length], [2, 12]);
+  ok("B2 12 Ziele: die Leiste wächst mit (Höhe über 400)", env.ev(`${BAR}.ui.frame._h`) > 400, env.ev(`${BAR}.ui.frame._h`));
+  barRefresh(env);
+  same("B2 neu zeichnen erzeugt keine neuen Rahmen (wiederverwendete Zeilen)", env.ev("#Mock.frames"), framesBefore);
+  // Langfristig einklappen
+  const longHead = barRows(env).find((r) => r.title === "Langfristig");
+  barClick(env, longHead.i);
+  rows = barRows(env);
+  same("B2 'Langfristig' einklappen: die Zeilen sind weg, die Überschrift zählt mit", [rows.filter((r) => /^Lang \d$/.test(r.title)).length, rows.some((r) => r.title === "Langfristig (6)"), env.ev("ns.db.settings.goals.longCollapsed")], [0, true, true]);
+  barClick(env, barRows(env).find((r) => r.title === "Langfristig (6)").i);
+  same("B2 'Langfristig' wieder aufklappen", [barRows(env).filter((r) => /^Lang \d$/.test(r.title)).length, env.ev("ns.db.settings.goals.longCollapsed")], [6, false]);
+  // Einklappen der ganzen Leiste
+  env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+  rows = barRows(env);
+  same("B2 Leiste einklappen: schmal (64), ein Symbol und Prozent je Ziel, Titel und '+' weg", [env.ev(`${BAR}.ui.frame._w`), rows.length, rows[0].pct, env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`${BAR}.ui.add:IsShown()`), env.ev("ns.db.settings.goals.barCollapsed")], [64, 12, "0 %", false, false, true]);
+  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+'", env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), "+");
+  env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+  same("B2 wieder aufgeklappt: breit, Titel und Knöpfe da", [env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`)], [260, true, "-"]);
+  // mehr als die Höchstzahl: ein Hinweis nennt den Rest
+  for (let i = 7; i <= 20; i++) make(env, { id: "check", span: "long", text: `Extra ${i}` });
+  barRefresh(env);
+  ok("B2 sehr viele Ziele: die Leiste zeigt höchstens 15 und nennt den Rest", barRows(env).filter((r) => /^(Heute|Lang|Extra) ?\d+$/.test(r.title)).length === 15 && barRows(env).some((r) => /^und 11 weitere Ziele im Fenster/.test(r.title)), barRows(env).map((r) => r.title));
+  noForbidden(env, "B2");
+  env.clean("B2 Leiste");
+}
+
+// B2: Rechtsklick-Menü
+function ablaufB2b_Menue(env) {
+  env.boot();
+  env.advance(2);
+  const a = make(env, { id: "counter", span: "today", text: "Erstes Ziel", target: 10 }).goal;
+  const b = make(env, { id: "counter", span: "today", text: "Zweites Ziel", target: 10 }).goal;
+  const g = make(env, { id: "goldfarm", span: "today", target: 1000000 }).goal;
+  const c = make(env, { id: "check", span: "long", text: "Ohne Zahl" }).goal;
+  barRefresh(env);
+  const idx = (title) => barRowOf(env, title).i;
+  barClick(env, idx("Zweites Ziel"), "row", "RightButton");
+  same("B2 Rechtsklick öffnet das Menü (eigenes Feld, schließt Klicks daneben ab)", [env.ev(`${BAR}.ui.menu.frame:IsShown()`), env.ev(`${BAR}.ui.menu.catcher:IsShown()`), env.ev(`${BAR}.ui.menu.title:GetText()`)], [true, true, "Zweites Ziel"]);
+  same("B2 das Menü bietet Favorit, Notiz, Zielwert ändern, Entfernen", ["favorite", "note", "target", "remove"].map((k) => env.ev(`ns.Hub.buttonText(${BAR}.ui.menu.items.${k})`)), ["Als Favorit oben halten", "Notiz ändern …", "Zielwert ändern …", "Entfernen …"]);
+  env.exec(`local t = ${BAR}.ui.menu.catcher t._scripts.OnClick(t)`);
+  same("B2 ein Klick daneben schließt das Menü", [env.ev(`${BAR}.ui.menu.frame:IsShown()`), env.ev(`${BAR}.ui.menu.catcher:IsShown()`)], [false, false]);
+  const menuClick = (key) => env.exec(`local t = ${BAR}.ui.menu.items.${key} t._scripts.OnClick(t)`);
+  const open = (title) => barClick(env, idx(title), "row", "RightButton");
+  // Favorit
+  open("Zweites Ziel");
+  menuClick("favorite");
+  same("B2 Favorit: gesetzt, das Ziel steht oben im Abschnitt, das Menü ist zu", [env.ev(`ns.Goals.byUid(${JSON.stringify(b.uid)}).favorite`), barRows(env).filter((r) => /Ziel$/.test(r.title) && r.title !== "Gold").map((r) => r.title).slice(0, 2), env.ev(`${BAR}.ui.menu.frame:IsShown()`)], [true, ["Zweites Ziel", "Erstes Ziel"], false]);
+  open("Zweites Ziel");
+  same("B2 Favorit: das Menü bietet jetzt 'Favorit entfernen'", env.ev(`ns.Hub.buttonText(${BAR}.ui.menu.items.favorite)`), "Favorit entfernen");
+  menuClick("favorite");
+  same("B2 Favorit entfernen", env.ev(`ns.Goals.byUid(${JSON.stringify(b.uid)}).favorite == nil`), true);
+  // Notiz
+  open("Erstes Ziel");
+  menuClick("note");
+  same("B2 Notiz: ein Feld mit Eingabe erscheint", [env.ev(`${BAR}.ui.dialog.frame:IsShown()`), env.ev(`${BAR}.ui.dialog.text:GetText()`), env.ev(`${BAR}.ui.dialog.edit:IsShown()`)], [true, "Notiz zu diesem Ziel", true]);
+  env.exec(`${BAR}.ui.dialog.edit:SetText(string.rep("n", 130)) local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
+  same("B2 Notiz zu lang: das Feld bleibt offen, ein roter Satz nennt den Grund", [env.ev(`${BAR}.ui.dialog.frame:IsShown()`), env.ev(`${BAR}.ui.dialog.error:GetText()`)], [true, "Die Notiz ist zu lang. Sie darf höchstens 120 Zeichen haben."]);
+  env.exec(`${BAR}.ui.dialog.edit:SetText("Beim Kräuterhändler") local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
+  same("B2 Notiz gespeichert, das Feld ist zu", [env.ev(`ns.Goals.byUid(${JSON.stringify(a.uid)}).note`), env.ev(`${BAR}.ui.dialog.frame:IsShown()`)], ["Beim Kräuterhändler", false]);
+  // Zielwert
+  open("Erstes Ziel");
+  menuClick("target");
+  same("B2 Zielwert: das Feld zeigt den jetzigen Wert", [env.ev(`${BAR}.ui.dialog.text:GetText()`), env.ev(`${BAR}.ui.dialog.edit:GetText()`)], ["Neuer Zielwert", "10"]);
+  env.exec(`${BAR}.ui.dialog.edit:SetText("0") local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
+  ok("B2 Zielwert 0: der Satz nennt den Grund, das Feld bleibt offen", env.ev(`${BAR}.ui.dialog.frame:IsShown()`) === true && /^Die Zahl ist zu klein/.test(env.ev(`${BAR}.ui.dialog.error:GetText()`)), env.ev(`${BAR}.ui.dialog.error:GetText()`));
+  env.exec(`${BAR}.ui.dialog.edit:SetText("25") local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
+  same("B2 Zielwert geändert", [env.ev(`ns.Goals.byUid(${JSON.stringify(a.uid)}).target`), barRowOf(env, "Erstes Ziel").value], [25, "0 / 25"]);
+  // Zielwert bei Gold: in Gold
+  open(env.ev(`(function() for _, r in ipairs(${BAR}.ui.rows) do if r:IsShown() and r.title:GetText():find("farmen") then return r.title:GetText() end end end)()`));
+  menuClick("target");
+  same("B2 Zielwert bei Gold: der Betrag steht in Gold (100)", [env.ev(`${BAR}.ui.dialog.edit:GetText()`), env.ev(`${BAR}.ui.dialog.hint:GetText()`)], ["100", "Betrag in Gold, zum Beispiel 100"]);
+  env.exec(`${BAR}.ui.dialog.edit:SetText("250") local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
+  same("B2 Zielwert bei Gold: 250 Gold = 2.500.000 Kupfer", env.ev(`ns.Goals.byUid(${JSON.stringify(g.uid)}).target`), 2500000);
+  // Ziele ohne Zahl: der Eintrag ist aus
+  open("Ohne Zahl");
+  same("B2 Häkchen-Ziel: 'Zielwert ändern' ist aus", env.ev(`${BAR}.ui.menu.items.target:IsEnabled()`), false);
+  env.exec(`local t = ${BAR}.ui.menu.catcher t._scripts.OnClick(t)`);
+  // Entfernen mit Rückfrage
+  open("Zweites Ziel");
+  menuClick("remove");
+  same("B2 Entfernen fragt nach (nichts entfernt)", [env.ev(`${BAR}.ui.dialog.text:GetText()`), env.ev("#ns.db.goals")], ["Dieses Ziel wirklich entfernen?", 4]);
+  env.exec(`local n = ${BAR}.ui.dialog.no n._scripts.OnClick(n)`);
+  same("B2 Abbrechen entfernt nichts", env.ev("#ns.db.goals"), 4);
+  open("Zweites Ziel");
+  menuClick("remove");
+  env.exec(`local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
+  same("B2 'Ja, entfernen' entfernt genau dieses Ziel (über die uid)", [env.ev("#ns.db.goals"), env.ev(`ns.Goals.byUid(${JSON.stringify(b.uid)}) == nil`), barRows(env).some((r) => r.title === "Zweites Ziel")], [3, true, false]);
+  // Klick auf ein Ziel öffnet das Hauptfenster an der Karte
+  barClick(env, idx("Erstes Ziel"));
+  same("B2 Klick auf ein Ziel öffnet das Hauptfenster im Reiter 'Stand' an dieser Karte", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'goal' and e.entry.uid == " + JSON.stringify(a.uid) + " then return true end end return false end)()")], [true, true]);
+  ok("B2 die Schritte der Karte klappen auf (Fokus auf der Karte)", env.ev("ns.Hub.ui.intro:GetText()").length > 10);
+  noForbidden(env, "B2 Menü");
+  env.clean("B2 Menü");
+}
+
+// B2: Gestern offen
+function ablaufB2c_GesternOffen(env) {
+  env.boot();
+  env.advance(2);
+  const day1 = localEpoch(2026, 11, 19, 12);
+  const day2 = localEpoch(2026, 11, 20, 7);
+  setTime(env, day1);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  const a = make(env, { id: "counter", span: "today", text: "Gestern A", target: 5 }).goal;
+  const b = make(env, { id: "counter", span: "today", text: "Gestern B", target: 5 }).goal;
+  make(env, { id: "check", span: "long", text: "Bleibt" });
+  setTime(env, day2);
+  env.exec("ns.Goals.rollover()");
+  same("B2 nach dem Tageswechsel stehen zwei Ziele in 'Gestern offen'", env.ev("#ns.Goals.carryOver()"), 2);
+  barRefresh(env);
+  let rows = barRows(env);
+  same("B2 Gestern offen: eigener Abschnitt ganz oben, je Ziel zwei Knöpfe, dazu 'Alle wieder aufnehmen'", [rows[0].title, rows[1].title, rows[1].btnAText, rows[1].btnBText, rows[2].title, rows.some((r) => r.btnAText === "Alle wieder aufnehmen")], ["Gestern offen", "Gestern A", "Wieder aufnehmen", "Weg damit", "Gestern B", true]);
+  same("B2 'Langfristig' bleibt, 'Heute' gibt es nicht mehr", [rows.some((r) => r.title === "Langfristig"), rows.some((r) => r.title === "Heute")], [true, false]);
+  barClick(env, rows[1].i, "btnA");
+  rows = barRows(env);
+  same("B2 'Wieder aufnehmen': ein neues Heute-Ziel mit demselben Zielwert, aus 'Gestern offen' weg", [env.ev("#ns.Goals.carryOver()"), rows.map((r) => r.title).slice(0, 4), env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.text == 'Gestern A' then return { g.span, g.target, g.day == ns.dayKey(), g.count } end end end)()")], [1, ["Gestern offen", "Gestern B", "Heute", "Gestern A"], ["today", 5, true, 0]]);
+  barClick(env, barRowOf(env, "Gestern B").i, "btnB");
+  same("B2 'Weg damit' wirft es weg", [env.ev("#ns.Goals.carryOver()"), barRows(env).some((r) => r.title === "Gestern offen")], [0, false]);
+  // Alle wieder aufnehmen
+  setTime(env, localEpoch(2026, 11, 21, 7));
+  env.exec("ns.Goals.rollover()");
+  setTime(env, localEpoch(2026, 11, 22, 7));
+  env.exec("ns.Goals.rollover()");
+  barRefresh(env);
+  env.exec("ns.Goals.resumeAll()");
+  same("B2 'Alle wieder aufnehmen' (Engine) leert die Liste", env.ev("#ns.Goals.carryOver()"), 0);
+  // Im Hauptfenster
+  setTime(env, localEpoch(2026, 11, 23, 7));
+  env.exec("ns.Goals.rollover()");
+  const n = env.ev("#ns.Goals.carryOver()");
+  barRefresh(env);
+  env.openWin("stock");
+  const carryRows = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'carry' or e.kind == 'carryall' then t[#t + 1] = e.kind end end return t end)()");
+  ok("B4 Reiter Stand: Abschnitt 'Gestern offen' wie in der Leiste (Karten, 'Alle wieder aufnehmen' bei mehreren)", n >= 1 && carryRows.filter((k) => k === "carry").length === n && (n > 1) === carryRows.includes("carryall"), [n, carryRows]);
+  const row = focus(env, "e.kind == 'carry'");
+  same("B4 Karten in 'Gestern offen': Knöpfe 'Wieder aufnehmen' und 'Weg damit'", [env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].show)`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].hide)`), env.ev(`ns.Hub.ui.rows[${row}].where:GetText()`)], ["Wieder aufnehmen", "Weg damit", "Gestern offen"]);
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide)`);
+  same("B4 'Weg damit' im Fenster entfernt das Ziel auch aus der Leiste", env.ev("#ns.Goals.carryOver()"), n - 1);
+  noForbidden(env, "B2 Gestern offen");
+  env.clean("B2 Gestern offen");
+}
+
+// B2: Erledigte ausblenden, Position merken, sperren, zurücksetzen, Größe und Deckkraft
+function ablaufB2d_Einstellungen(env) {
+  env.boot();
+  env.advance(2);
+  const done = make(env, { id: "check", span: "today", text: "Fertig" }).goal;
+  make(env, { id: "check", span: "today", text: "Offen" });
+  env.exec(`ns.Goals.update(${JSON.stringify(done.uid)}, { checked = true })`);
+  barRefresh(env);
+  same("B2 erledigte Ziele stehen unten, grün", barRows(env).filter((r) => ["Fertig", "Offen"].includes(r.title)).map((r) => r.title), ["Offen", "Fertig"]);
+  env.exec("ns.db.settings.goals.hideDone = true " + BAR + ".applySettings()");
+  same("B2 'Erledigte ausblenden': das erledigte Ziel ist weg", barRows(env).filter((r) => ["Fertig", "Offen"].includes(r.title)).map((r) => r.title), ["Offen"]);
+  env.exec(`ns.Goals.update(${JSON.stringify(env.ev("ns.db.goals[2].uid"))}, { checked = true }) ${BAR}.refresh()`);
+  same("B2 sind alle erledigt, sagt die Leiste es und nennt den nächsten Schritt", barRows(env).map((r) => r.title), ["Alles erledigt. Mit „+“ legst du ein neues Ziel an."]);
+  env.exec("ns.db.settings.goals.hideDone = false " + BAR + ".applySettings()");
+  // Position merken
+  env.exec(`local f = ${BAR}.ui.frame f.GetPoint = function() return "TOPLEFT", UIParent, "BOTTOMLEFT", 120, 700 end f.SetPoint = function(self, ...) self._pt = { ... } end
+    f._scripts.OnDragStart(f) f._scripts.OnDragStop(f)`);
+  same("B2 Position wird gemerkt (Ankerpunkt, Bezugspunkt, Abstände)", env.ev("ns.db.settings.goals.barPoint"), { point: "TOPLEFT", rel: "BOTTOMLEFT", x: 120, y: 700 });
+  env.exec(`${BAR}.place()`);
+  same("B2 die gemerkte Position wird wieder angesetzt", env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[3], p[4], p[5] } end)()`), ["TOPLEFT", "BOTTOMLEFT", 120, 700]);
+  // Sperren
+  env.exec(`local f = ${BAR}.ui.frame f.StartMoving = function() Mock.moves = (Mock.moves or 0) + 1 end ns.db.settings.goals.barLocked = true f._scripts.OnDragStart(f)`);
+  same("B2 gesperrt: Ziehen bewegt die Leiste nicht", env.ev("Mock.moves or 0"), 0);
+  env.exec(`ns.db.settings.goals.barLocked = false local f = ${BAR}.ui.frame f._scripts.OnDragStart(f)`);
+  same("B2 entsperrt: Ziehen bewegt sie", env.ev("Mock.moves"), 1);
+  env.exec(`local r = ${BAR}.ui.rows[2] r._scripts.OnDragStart(r)`);
+  same("B2 auch an einer Zeile ziehen bewegt die Leiste", env.ev("Mock.moves"), 2);
+  // Zurücksetzen
+  env.exec(`${BAR}.resetPosition()`);
+  same("B2 'an den Ausgangsort zurücksetzen': gemerkter Ort weg, Standardort angesetzt", [env.ev("ns.db.settings.goals.barPoint == nil"), env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[4], p[5] } end)()`)], [true, ["TOPRIGHT", -12, -300]]);
+  // Größe und Deckkraft
+  env.exec(`ns.db.settings.goals.barScale = 1.3 ns.db.settings.goals.barAlpha = 0.5 ${BAR}.applySettings()`);
+  same("B2 Größe und Deckkraft aus den Einstellungen", [env.ev(`${BAR}.ui.frame._scale or 1`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.3, 0.5]);
+  env.exec(`ns.db.settings.goals.barScale = 9 ns.db.settings.goals.barAlpha = 0 ${BAR}.applySettings()`);
+  same("B2 unsinnige Werte werden begrenzt (Größe höchstens 1,5, Deckkraft mindestens 0,3)", [env.ev(`${BAR}.ui.frame._scale`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.5, 0.3]);
+  // schließen und wieder holen
+  env.exec(`${BAR}.ui.close._scripts.OnClick(${BAR}.ui.close)`);
+  same("B2 'X' schließt die Leiste (Einstellung aus)", [env.ev(`${BAR}.ui.frame:IsShown()`), env.ev("ns.db.settings.goals.bar")], [false, false]);
+  env.exec(`${BAR}.toggle()`);
+  same("B2 die Leiste lässt sich wieder holen", [env.ev(`${BAR}.ui.frame:IsShown()`), env.ev("ns.db.settings.goals.bar")], [true, true]);
+  noForbidden(env, "B2 Einstellungen");
+  env.clean("B2 Einstellungen der Leiste");
+}
+
+// B2: Kampf und Entprellung
+function ablaufB2e_KampfEntprellung(env) {
+  env.boot();
+  env.advance(2);
+  make(env, { id: "counter", span: "long", text: "Im Kampf", target: 5 });
+  env.exec(`Mock.renders = 0 local r = ${BAR}.render ${BAR}.render = function(...) Mock.renders = Mock.renders + 1 return r(...) end`);
+  barRefresh(env);
+  same("B2 Aktualisieren: ein Aufruf zeichnet einmal", env.ev("Mock.renders"), 1);
+  env.exec("Mock.renders = 0 for i = 1, 10 do ns.Goals.invalidate() end");
+  env.advance(0.5);
+  same("B2 Entprellung: zehn invalidate in einer halben Sekunde zeichnen noch nichts", env.ev("Mock.renders"), 0);
+  env.advance(1);
+  same("B2 Entprellung: danach genau einmal", env.ev("Mock.renders"), 1);
+  env.exec("Mock.renders = 0 for i = 1, 5 do ns.Goals.invalidate() end");
+  env.advance(1.1);
+  env.exec("for i = 1, 5 do ns.Goals.invalidate() end");
+  env.advance(1.1);
+  same("B2 höchstens eine Aktualisierung je Sekunde (zwei Wellen, zwei Zeichnungen)", env.ev("Mock.renders"), 2);
+  // Kampf: sichtbar, aber keine Neuberechnung
+  env.exec("Mock.renders = 0 Mock.setCombat(true)");
+  const reads = env.reads();
+  same("B2 im Kampf bleibt die Leiste sichtbar", env.ev(`${BAR}.ui.frame:IsShown()`), true);
+  env.exec("for i = 1, 5 do ns.Goals.invalidate() end");
+  env.advance(3);
+  barRefresh(env);
+  same("B2 im Kampf: keine Neuberechnung und keine Lesezugriffe", [env.ev("Mock.renders"), env.reads()], [0, reads]);
+  // Zähler im Kampf ändern geht (ohne Lesen), die Anzeige zieht erst danach nach
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("B2 nach dem Kampf wird genau einmal aktualisiert", env.ev("Mock.renders"), 1);
+  // Kampf mitten in der Entprellung
+  env.exec("Mock.renders = 0 ns.Goals.invalidate() Mock.setCombat(true)");
+  env.advance(2);
+  same("B2 Kampf beginnt in der Entprellung: nichts gezeichnet", env.ev("Mock.renders"), 0);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("B2 ...und nach dem Kampf einmal", env.ev("Mock.renders"), 1);
+  noForbidden(env, "B2 Kampf");
+  env.clean("B2 Kampf und Entprellung");
+}
+
+// B3: Meldungen (Toast, Ton, Chatzeilen), je abschaltbar
+function ablaufB3_Meldungen(env) {
+  env.boot({ before: `WaymarkDB = { schema = 1 }` });
+  env.advance(2);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  const g = make(env, { id: "counter", span: "today", text: "Mondblumen", target: 4 }).goal;
+  const bump = (n) => { env.exec(`ns.Goals.update(${JSON.stringify(g.uid)}, { count = ${n} })`); env.exec("ns.Goals.list()"); };
+  env.clearChat();
+  bump(1);
+  ok("B3 25 Prozent: eine Chatzeile 'Heute: ... – 25 % geschafft'", /Heute: Mondblumen – 25 % geschafft/.test(env.chat()), env.chat());
+  env.exec("ns.db.settings.goals.milestones = false");
+  env.clearChat();
+  bump(2);
+  same("B3 Fortschritt im Chat abgeschaltet: keine Zeile", env.chat(), "");
+  env.exec("ns.db.settings.goals.milestones = true");
+  // erreicht: Toast und Ton
+  same("B3 vor dem Erreichen kein Toast, kein Ton", [env.ev("ns.Toast.goalUi == nil"), env.ev("#Mock.sounds")], [true, 0]);
+  bump(4);
+  ok("B3 erreicht: Toast in der Bildschirmmitte 'Ziel erreicht: ...'", env.ev("ns.Toast.goalUi.frame:IsShown()") === true && env.ev("ns.Toast.goalUi.text:GetText()") === "Ziel erreicht: Mondblumen", env.ev("ns.Toast.goalUi and ns.Toast.goalUi.text:GetText()"));
+  same("B3 erreicht: ein Klang des Spiels (geschützt aufgerufen)", [env.ev("#Mock.sounds"), env.ev("Mock.sounds[1]")], [1, "QUESTCOMPLETED"]);
+  env.advance(6);
+  same("B3 der Toast verschwindet nach fünf Sekunden", env.ev("ns.Toast.goalUi.frame:IsShown()"), false);
+  // abschalten: Toast aus, Ton aus
+  const g2 = make(env, { id: "check", span: "today", text: "Zweites" }).goal;
+  env.exec("ns.db.settings.goals.celebrate = false");
+  env.exec(`ns.Goals.update(${JSON.stringify(g2.uid)}, { checked = true }) ns.Goals.list()`);
+  same("B3 Toast abgeschaltet: kein neuer Toast, der Ton kommt trotzdem", [env.ev("ns.Toast.goalShows"), env.ev("#Mock.sounds")], [1, 2]);
+  const g3 = make(env, { id: "check", span: "today", text: "Drittes" }).goal;
+  env.exec("ns.db.settings.goals.celebrate = true ns.db.settings.goals.sound = false");
+  env.exec(`ns.Goals.update(${JSON.stringify(g3.uid)}, { checked = true }) ns.Goals.list()`);
+  same("B3 Ton abgeschaltet: der Toast kommt, kein neuer Ton", [env.ev("ns.Toast.goalShows"), env.ev("#Mock.sounds")], [2, 2]);
+  // Klick auf den Toast öffnet 'Stand'
+  env.exec("local f = ns.Toast.goalUi.frame f._scripts.OnClick(f)");
+  same("B3 Klick auf den Toast öffnet das Hauptfenster im Reiter Stand", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.introText() == ns.L.stockIntro")], [true, true]);
+  env.exec("ns.Hub.ui.frame:Hide()");
+  // Kampf: der Toast wartet
+  env.exec("ns.db.settings.goals.sound = true");
+  const g4 = make(env, { id: "check", span: "today", text: "Viertes" }).goal;
+  env.exec("Mock.setCombat(true)");
+  env.exec(`ns.Toast.goal("Ziel erreicht: Test im Kampf")`);
+  same("B3 im Kampf bleibt der Toast zu", env.ev("ns.Toast.goalUi.frame:IsShown()"), false);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("B3 nach dem Kampf kommt er", env.ev("ns.Toast.goalUi.text:GetText()"), "Ziel erreicht: Test im Kampf");
+  env.advance(6);
+  // mehrere nacheinander
+  env.exec(`ns.Toast.goal("Eins") ns.Toast.goal("Zwei")`);
+  same("B3 zwei Meldungen: erst die erste", env.ev("ns.Toast.goalUi.text:GetText()"), "Eins");
+  env.advance(5.5);
+  same("B3 ...dann die zweite", env.ev("ns.Toast.goalUi.text:GetText()"), "Zwei");
+  env.advance(6);
+  noForbidden(env, "B3");
+  env.clean("B3 Meldungen");
+}
+
+// B3: Hinweis beim Einloggen, wenn Ziele von gestern offen sind
+function ablaufB3b_LoginHinweis(env) {
+  const carry = (n) => `WaymarkDB = { schema = 1, carryOver = { ${Array.from({ length: n }, (_, i) => `{ id = "counter", uid = "g1-${i}", char = "Waldläufer-Testrealm", span = "today", day = "2020-01-01", text = "Alt ${i}", target = 3, count = 0, created = 1 }`).join(", ")} } }`;
+  for (const [n, pattern] of [[2, /2 Ziele von gestern sind noch offen\. \/wm ziele/], [1, /1 Ziel von gestern ist noch offen\. \/wm ziele/]]) {
+    const e = new Env(env.variant);
+    e.boot({ before: carry(n) });
+    e.advance(8);
+    ok(`B3 Login: ${n} offene Ziele von gestern: eine Chatzeile mit dem nächsten Schritt`, pattern.test(e.chat()), e.chat());
+    e.clearChat();
+    e.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, true)");
+    e.advance(8);
+    ok("B3 Login: nur einmal je Sitzung", !/von gestern/.test(e.chat()), e.chat());
+    e.clean("B3 Login");
+  }
+  const off = new Env(env.variant);
+  off.boot({ before: carry(2) });
+  off.exec("ns.db.settings.goals.milestones = false");
+  off.advance(8);
+  ok("B3 Login: abgeschaltet (Fortschritt im Chat melden aus): keine Zeile", !/von gestern/.test(off.chat()), off.chat());
+  const none = new Env(env.variant);
+  none.boot({ before: carry(0) });
+  none.advance(8);
+  ok("B3 Login: ohne offene Ziele keine Zeile", !/von gestern/.test(none.chat()), none.chat());
+  const combat = new Env(env.variant);
+  combat.boot({ before: carry(1) });
+  combat.exec("Mock.setCombat(true)");
+  combat.advance(8);
+  ok("B3 Login im Kampf: die Zeile wartet", !/von gestern/.test(combat.chat()), combat.chat());
+  combat.exec("Mock.setCombat(false)");
+  combat.advance(2);
+  ok("B3 ...und kommt nach dem Kampf", /1 Ziel von gestern/.test(combat.chat()), combat.chat());
+  combat.clean("B3 Login Kampf");
+}
+
+// B4: Reiter Stand: Suche, Filter, Marken, Notiz, Favorit
+function ablaufB4_Stand(env) {
+  const nothing = env.variant === "nothing";
+  env.boot();
+  env.advance(2);
+  if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  barOff(env);
+  env.exec("ns.db.goals = {} ns.db.settings.goalsSeeded = true ns.Goals.invalidate()");
+  const a = make(env, { id: "counter", span: "today", text: "Mondblumen sammeln", target: 5, note: "Im Brachland" }).goal;
+  const b = make(env, { id: "check", span: "long", text: "Post leeren" }).goal;
+  const c = make(env, { id: "check", span: "long", text: "Bank aufräumen", note: "Mondscheinsilber nicht vergessen" }).goal;
+  env.exec(`ns.Goals.update(${JSON.stringify(c.uid)}, { checked = true })`);
+  env.openWin("stock");
+  const rowText = (row, field) => env.ev(`ns.Hub.ui.rows[${row}].${field}:GetText()`);
+  const goalRows = () => env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'goal' then t[#t + 1] = e.entry.result.title end end return t end)()");
+  same("B4 Reiter Stand: das Filterband ist da, die anderen Reiter haben es nicht", [env.ev("ns.Hub.ui.filterBar:IsShown()"), env.ev("ns.Hub.buttonText and ns.Hub.ui.goalSearchHint:GetText()")], [true, "Ziele durchsuchen"]);
+  same("B4 alle drei Ziele stehen da (Heute zuerst)", goalRows(), ["Mondblumen sammeln", "Post leeren", "Bank aufräumen"]);
+  // Marken und Notiz
+  let card = focus(env, "e.kind == 'goal' and e.entry.uid == " + JSON.stringify(a.uid));
+  same("B4 Karte: Marke 'Heute' und Prozent", rowText(card, "where"), "Heute · 0 %");
+  ok("B4 Karte: die Notiz steht unter der Zusammenfassung (Nutzerinhalt, unübersetzt)", /Notiz: Im Brachland/.test(rowText(card, "reason")), rowText(card, "reason"));
+  card = focus(env, "e.kind == 'goal' and e.entry.uid == " + JSON.stringify(b.uid));
+  same("B4 Karte: Marke 'Langfristig'", rowText(card, "where"), "Langfristig · 0 %");
+  // Suche
+  env.exec("local box = ns.Hub.ui.goalSearch box:SetText('mond') box._scripts.OnTextChanged(box, true)");
+  same("B4 Suche 'mond' findet Titel und Notiz (Groß-/Kleinschreibung egal)", goalRows(), ["Mondblumen sammeln", "Bank aufräumen"]);
+  same("B4 Suche: der graue Hinweis im Feld verschwindet", env.ev("ns.Hub.ui.goalSearchHint:IsShown()"), false);
+  env.exec("local box = ns.Hub.ui.goalSearch box:SetText('xyz') box._scripts.OnTextChanged(box, true)");
+  same("B4 Suche ohne Treffer: ein Satz sagt, was zu tun ist", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Kein Ziel passt') then return e.text end end end)()"), "Kein Ziel passt zu deiner Suche. Lösche den Suchtext oder zeige erledigte Ziele wieder an.");
+  env.exec("local box = ns.Hub.ui.goalSearch box:SetText('') box._scripts.OnTextChanged(box, true)");
+  same("B4 Suche leeren: alles wieder da, Hinweis im Feld wieder sichtbar", [goalRows().length, env.ev("ns.Hub.ui.goalSearchHint:IsShown()")], [3, true]);
+  // Erledigte ausblenden (dieselbe Einstellung wie die Leiste)
+  env.exec("local b = ns.Hub.ui.hideDoneBox b._scripts.OnClick(b)");
+  same("B4 'Erledigte ausblenden': das erledigte Ziel ist weg, die Einstellung gilt auch für die Leiste", [goalRows(), env.ev("ns.db.settings.goals.hideDone")], [["Mondblumen sammeln", "Post leeren"], true]);
+  env.exec("local b = ns.Hub.ui.hideDoneBox b._scripts.OnClick(b)");
+  same("B4 wieder einblenden", [goalRows().length, env.ev("ns.db.settings.goals.hideDone")], [3, false]);
+  // Favoriten-Stern
+  card = focus(env, "e.kind == 'goal' and e.entry.uid == " + JSON.stringify(b.uid));
+  same("B4 Karte: Schaltfläche 'Favorit' (nicht gewählt)", [env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${card}].star)`), env.ev(`ns.Hub.isSelected(ns.Hub.ui.rows[${card}].star)`)], ["Favorit", false]);
+  env.exec(`local r = ns.Hub.ui.rows[${card}] r.star._scripts.OnClick(r.star)`);
+  same("B4 'Favorit' setzt den Stern: das Ziel steht oben in seinem Abschnitt", [env.ev(`ns.Goals.byUid(${JSON.stringify(b.uid)}).favorite`), goalRows()], [true, ["Mondblumen sammeln", "Post leeren", "Bank aufräumen"]]);
+  // der Favorit steht bei gleichem Zeitraum vorn: nochmal prüfen mit zwei langfristigen
+  const d = make(env, { id: "check", span: "long", text: "Neu und weiter hinten" }).goal;
+  env.exec("ns.Hub.refresh()");
+  same("B4 Favoriten stehen in ihrem Abschnitt vorn", goalRows().filter((t) => ["Post leeren", "Neu und weiter hinten", "Bank aufräumen"].includes(t)), ["Post leeren", "Bank aufräumen", "Neu und weiter hinten"]);
+  // Rechtsklick auf die Karte öffnet das Menü (dasselbe wie in der Leiste)
+  card = focus(env, "e.kind == 'goal' and e.entry.uid == " + JSON.stringify(a.uid));
+  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r, "RightButton")`);
+  same("B4 Rechtsklick auf die Karte: das Menü mit dem Titel des Ziels", [env.ev(`${BAR}.ui.menu.frame:IsShown()`), env.ev(`${BAR}.ui.menu.title:GetText()`)], [true, "Mondblumen sammeln"]);
+  env.exec(`local t = ${BAR}.ui.menu.catcher t._scripts.OnClick(t)`);
+  // Entfernen läuft über die uid
+  card = focus(env, "e.kind == 'goal' and e.entry.uid == " + JSON.stringify(d.uid));
+  env.exec(`local r = ns.Hub.ui.rows[${card}] r.hide._scripts.OnClick(r.hide) ns.Goals.remove(1)`);
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("B4 Entfernen: genau das gewählte Ziel (über die uid, nicht die Nummer)", [env.ev(`ns.Goals.byUid(${JSON.stringify(d.uid)}) == nil`), env.ev(`ns.Goals.byUid(${JSON.stringify(b.uid)}) ~= nil`)], [true, true]);
+  // Tooltips
+  if (!nothing) {
+    card = focus(env, "e.kind == 'goal' and e.entry.uid == " + JSON.stringify(b.uid));
+    env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r.star._scripts.OnEnter(r.star)`);
+    ok("B4 der Stern erklärt sich im Tooltip", env.ev("Mock.tipCalls()").some((x) => /Favoriten stehen in ihrem Abschnitt ganz oben/.test(x)));
+    env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r._scripts.OnEnter(r)`);
+    ok("B4 der Tooltip der Karte nennt den Rechtsklick", env.ev("Mock.tipCalls()").some((x) => /Rechtsklick öffnet das Menü/.test(x)));
+  }
+  // Schließen räumt die Suche auf
+  env.exec("local box = ns.Hub.ui.goalSearch box:SetText('mond') box._scripts.OnTextChanged(box, true) ns.Hub.ui.frame:Hide()");
+  same("B4 beim Schließen wird die Suche geleert", [env.ev("ns.Hub.ui.goalSearch:GetText()"), env.ev("ns.Hub.goalFilterText() == nil")], ["", true]);
+  noForbidden(env, "B4");
+  env.clean("B4 Stand");
+}
+
+// B5: Einstellungs-Feld "Meine Ziele"
+function ablaufB5_Einstellungen(env) {
+  const nothing = env.variant === "nothing";
+  env.boot();
+  env.advance(2);
+  if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.openWin("today");
+  env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  same("B5 das Menü '…' hat den Eintrag für 'Meine Ziele'", env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.goalsButton)"), "Einstellungen für „Meine Ziele“ …");
+  env.exec("ns.Hub.ui.settings.goalsButton._scripts.OnClick(ns.Hub.ui.settings.goalsButton)");
+  same("B5 der Eintrag öffnet das eigene Feld (das Menü schließt sich)", [env.ev("ns.Hub.ui.goalMenu:IsShown()"), env.ev("ns.Hub.ui.menu:IsShown()"), env.ev("ns.Hub.ui.goalMenu._mouse")], [true, false, true]);
+  const g = (name) => env.ev(`ns.db.settings.goals.${name}`);
+  const checkOf = (name) => env.ev(`ns.Hub.isChecked(ns.Hub.ui.goalMenu.checks.${name})`);
+  const clickCheck = (name) => env.exec(`local b = ns.Hub.ui.goalMenu.checks.${name} b._scripts.OnClick(b)`);
+  same("B5 Vorbelegung: Leiste an, nicht gesperrt, Fortschritt, Hinweis und Ton an, Erledigte sichtbar", ["bar", "barLocked", "hideDone", "milestones", "celebrate", "sound"].map(checkOf), [true, false, false, true, true, true]);
+  for (const [name, start] of [["bar", true], ["barLocked", false], ["hideDone", false], ["milestones", true], ["celebrate", true], ["sound", true]]) {
+    clickCheck(name);
+    const after = [g(name), checkOf(name)];
+    clickCheck(name);
+    same(`B5 Schalter '${name}' wechselt und wechselt zurück`, [after, [g(name), checkOf(name)]], [[!start, !start], [start, start]]);
+  }
+  clickCheck("bar");
+  same("B5 'Leiste zeigen' aus: die Leiste ist zu", env.ev(`${BAR}.ui.frame:IsShown()`), false);
+  clickCheck("bar");
+  same("B5 'Leiste zeigen' an: die Leiste ist wieder da", env.ev(`${BAR}.ui.frame:IsShown()`), true);
+  // Regler
+  if (!nothing) {
+    const slide = (name, value) => env.exec(`local s = ns.Hub.ui.goalMenu.sliders.${name} s._scripts.OnValueChanged(s, ${value})`);
+    slide("barScale", 1.26);
+    same("B5 Größe: auf 0,05 gerundet, die Leiste ändert ihre Größe", [g("barScale"), env.ev(`${BAR}.ui.frame._scale`), env.ev("ns.Hub.ui.goalMenu.values.barScale:GetText()")], [1.25, 1.25, "125 %"]);
+    slide("barAlpha", 0.61);
+    same("B5 Deckkraft: gerundet, der Hintergrund ändert sich", [g("barAlpha"), env.ev(`${BAR}.ui.bg._color[4]`), env.ev("ns.Hub.ui.goalMenu.values.barAlpha:GetText()")], [0.6, 0.6, "60 %"]);
+    same("B5 die Regler haben Grenzen 0,7 bis 1,5 und 0,3 bis 1", [env.ev("ns.Hub.ui.goalMenu.sliders.barScale._min"), env.ev("ns.Hub.ui.goalMenu.sliders.barScale._max"), env.ev("ns.Hub.ui.goalMenu.sliders.barAlpha._min"), env.ev("ns.Hub.ui.goalMenu.sliders.barAlpha._max")], [0.7, 1.5, 0.3, 1]);
+  }
+  // Zurücksetzen
+  env.exec("ns.db.settings.goals.barPoint = { point = 'CENTER', rel = 'CENTER', x = 1, y = 2 }");
+  env.exec("local b = ns.Hub.ui.goalMenu.reset b._scripts.OnClick(b)");
+  same("B5 'Leiste an den Ausgangsort zurücksetzen' vergisst den Ort", env.ev("ns.db.settings.goals.barPoint == nil"), true);
+  // Jeder Punkt mit einem Satz, wofür er ist
+  const whys = env.ev("(function() local t = {} for name, fs in pairs(ns.Hub.ui.goalMenu.whys) do t[name] = #fs:GetText() end return t end)()");
+  ok("B5 jeder Punkt hat einen Satz 'wofür ist das'", Object.keys(whys).length === 8 && Object.values(whys).every((n) => n > 25), whys);
+  ok("B5 auch der Satz zum Zurücksetzen", env.ev("#ns.Hub.ui.goalMenu.resetWhy:GetText()") > 25);
+  // Wechsel der Sprache beschriftet neu
+  if (!nothing) {
+    env.exec("ns.setLanguage('en')");
+    same("B5 englische Beschriftung", [env.ev("ns.Hub.ui.goalMenu.heading:GetText()"), env.ev("ns.Hub.ui.goalMenu.labels.sound:GetText()"), env.ev("ns.Hub.buttonText(ns.Hub.ui.goalMenu.reset)")], ["My goals", "Sound when a goal is reached", "Reset the bar to its original place"]);
+  }
+  env.exec("ns.Hub.ui.frame:Hide()");
+  same("B5 mit dem Hauptfenster schließt auch das Feld", env.ev("ns.Hub.ui.goalMenu:IsShown()"), false);
+  noForbidden(env, "B5");
+  env.clean("B5 Einstellungen");
+}
+
+// B5/B6: Tastenbelegung (Bindings.xml) und Umschalt-Klick auf den Knopf an der Minikarte
+function ablaufB6_Tasten(env) {
+  const nothing = env.variant === "nothing";
+  env.boot();
+  env.advance(2);
+  if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  const xml = fs.readFileSync(path.join(addonDir, "Bindings.xml"), "utf8");
+  const bindings = [...xml.matchAll(/<Binding\s+name="([^"]+)"\s+header="([^"]+)"[^>]*>([\s\S]*?)<\/Binding>/g)].map((m) => ({ name: m[1], header: m[2], body: m[3].trim() }));
+  same("B6 Bindings.xml: zwei Tastenbelegungen unter der Überschrift WAYMARK", bindings.map((b) => [b.name, b.header]), [["WAYMARK_HUB", "WAYMARK"], ["WAYMARK_BAR", "WAYMARK"]]);
+  same("B6 Bindings.xml: Überschrift und Namen kommen aus Locale.lua (Deutsch)", [env.ev("BINDING_HEADER_WAYMARK"), env.ev("BINDING_NAME_WAYMARK_HUB"), env.ev("BINDING_NAME_WAYMARK_BAR")], ["Waymark", "Waymark öffnen", "Leiste „Meine Ziele“ ein/aus"]);
+  if (!nothing) {
+    env.exec("ns.setLanguage('en')");
+    same("B6 Bindings.xml: bei Sprachwechsel mit", [env.ev("BINDING_HEADER_WAYMARK"), env.ev("BINDING_NAME_WAYMARK_HUB"), env.ev("BINDING_NAME_WAYMARK_BAR")], ["Waymark", "Open Waymark", "Toggle the \"My goals\" bar"]);
+    env.exec("ns.setLanguage('de')");
+  }
+  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von Waymark.runBinding", bindings.every((b) => /^Waymark\.runBinding\("(hub|bar)"\)$/.test(b.body)), bindings.map((b) => b.body));
+  // Die Tastenbelegung ausführen
+  const run = (body) => env.exec(`local f = loadstring(${JSON.stringify(body)}) f()`);
+  run(bindings[0].body);
+  same("B6 Taste 'Waymark öffnen' öffnet das Fenster", env.ev("ns.Hub.ui.frame:IsShown()"), true);
+  run(bindings[0].body);
+  same("B6 ...und schließt es wieder", env.ev("ns.Hub.ui.frame:IsShown()"), false);
+  run(bindings[1].body);
+  same("B6 Taste 'Leiste ein/aus' schaltet die Leiste", [env.ev(`${BAR}.ui.frame:IsShown()`), env.ev("ns.db.settings.goals.bar")], [false, false]);
+  run(bindings[1].body);
+  same("B6 ...und wieder an", [env.ev(`${BAR}.ui.frame:IsShown()`), env.ev("ns.db.settings.goals.bar")], [true, true]);
+  if (!nothing) {
+    env.exec("Mock.setCombat(true)");
+    env.clearChat();
+    run(bindings[0].body);
+    same("B6 Taste im Kampf: das Fenster öffnet nicht, nur ein Hinweis", [env.ev("ns.Hub.ui.frame:IsShown()"), /ruht im Kampf/.test(env.chat())], [false, true]);
+    env.exec("Mock.setCombat(false)");
+  }
+  // Minikarte
+  if (!nothing) {
+    env.exec("ns.Hub.initMinimap()");
+    env.exec("Mock.shift = true local b = ns.Hub.ui.minimapButton b._scripts.OnClick(b)");
+    same("B6 Umschalt-Klick auf den Knopf an der Minikarte schaltet die Leiste (Fenster bleibt zu)", [env.ev(`${BAR}.ui.frame:IsShown()`), env.ev("ns.Hub.ui.frame:IsShown()")], [false, false]);
+    env.exec("local b = ns.Hub.ui.minimapButton b._scripts.OnClick(b) Mock.shift = false");
+    same("B6 Umschalt-Klick noch einmal: die Leiste ist wieder da", env.ev(`${BAR}.ui.frame:IsShown()`), true);
+    env.exec("local b = ns.Hub.ui.minimapButton b._scripts.OnClick(b)");
+    same("B6 ein einfacher Klick öffnet weiter das Fenster", env.ev("ns.Hub.ui.frame:IsShown()"), true);
+    env.exec("Mock.clearTip() local b = ns.Hub.ui.minimapButton b._scripts.OnEnter(b)");
+    ok("B6 Tooltip des Knopfes nennt den Umschalt-Klick", env.ev("Mock.tipCalls()").some((x) => /Umschalt-Klick: Leiste „Meine Ziele“ ein\/aus/.test(x)), env.ev("Mock.tipCalls()"));
+  }
+  noForbidden(env, "B6");
+  env.clean("B6 Tasten");
+}
+
+// B7: Texte in beiden Sprachen: nichts in eckigen Klammern oder mit offenem Platzhalter; kein sichtbarer Text im Code außer Zeichen
+function ablaufB7_Texte(env) {
+  const nothing = env.variant === "nothing";
+  env.boot();
+  env.advance(2);
+  wizardWorld(env);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  make(env, { id: "counter", span: "today", text: "Mondblumen", target: 5, note: "Eine Notiz" });
+  make(env, { id: "check", span: "long", text: "Post leeren" });
+  make(env, { id: "goldfarm", span: "today", target: 1000000 });
+  make(env, { id: "reputation", span: "today", param: 81, target: 3000 });
+  const w = wiz(env);
+  for (const lang of nothing ? ["de"] : ["de", "en"]) {
+    env.exec(`ns.db.settings.language = ${JSON.stringify(lang)} ns.setLanguage(${JSON.stringify(lang)})`);
+    barRefresh(env);
+    env.openWin("stock");
+    env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton) ns.Hub.openGoalMenu()");
+    for (const cat of Object.keys(CAT_INDEX)) {
+      w.open();
+      if (w.tileEnabled(cat)) {
+        w.tile(cat);
+        for (let i = 0; i < 3 && w.step() === 2 && env.ev(`#${WZ}.ui.kinds`) > 0; i++) {
+          // alle Arten und Zeiträume der Kategorie einmal zeigen
+          if (env.ev(`${WZ}.ui.kinds[${i + 1}]:IsShown()`)) w.kind(i + 1);
+          same(`B7 ${lang}/${cat}/Art ${i + 1}: kein Text in eckigen Klammern oder mit offenem Platzhalter`, brokenTexts(env), []);
+        }
+        same(`B7 ${lang}/${cat}/Schritt 2: kein Text in eckigen Klammern oder mit offenem Platzhalter`, brokenTexts(env), []);
+        w.next();
+        if (w.step() === 3) {
+          same(`B7 ${lang}/${cat}/Schritt 3: kein Text in eckigen Klammern oder mit offenem Platzhalter`, brokenTexts(env), []);
+          w.span3(w.span() === "today" ? "long" : "today");
+          same(`B7 ${lang}/${cat}/Schritt 3, anderer Zeitraum: keine Lücken`, brokenTexts(env), []);
+        }
+      } else {
+        same(`B7 ${lang}/${cat}/ausgegraut: Grund ohne Lücken`, brokenTexts(env), []);
+      }
+    }
+    env.exec(`${WZ}.ui.frame:Hide()`);
+    env.exec(`${BAR}.openMenu(ns.db.goals[1].uid)`);
+    env.exec(`local y = ${BAR}.ui.menu.items.note y._scripts.OnClick(y)`);
+    same(`B7 ${lang}: Leiste, Menü, Notizfeld, Einstellungen, Hauptfenster: keine Lücken`, brokenTexts(env), []);
+    env.exec(`${BAR}.ui.dialog.frame:Hide() ${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+    same(`B7 ${lang}: eingeklappte Leiste: keine Lücken`, brokenTexts(env), []);
+    env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+    const bar = env.ev(`(function() local t = {} for _, r in ipairs(${BAR}.ui.rows) do if r:IsShown() then t[#t + 1] = { r.title:GetText(), r.value:GetText(), r.detail:GetText() } end end return t end)()`);
+    ok(`B7 ${lang}: die Texte der Leiste haben keine Lücken`, bar.every((row) => row.every((t) => !/^\[[%w_]+\]$/.test(t) && !/%[sd]/.test(t))), bar);
+  }
+  // Im Code steht kein sichtbarer Text: nur Zeichen ("+", "-", "X", ...) und Schlüssel
+  for (const file of ["GoalBar.lua", "GoalWizard.lua"]) {
+    const code = fs.readFileSync(path.join(addonDir, file), "utf8");
+    const literals = [...code.matchAll(/Set(?:Text|FormattedText)\(\s*"([^"]*)"/g)].map((m) => m[1]);
+    same(`B7 ${file}: SetText mit einem Text im Code nur für Zeichen`, literals.filter((t) => t !== "" && !/^[+\-X]$/.test(t)), []);
+    const buttons = [...code.matchAll(/setButtonText\([^,]+,\s*"([^"]*)"\)/g)].map((m) => m[1]);
+    same(`B7 ${file}: Knopfbeschriftungen im Code nur Zeichen`, buttons.filter((t) => !/^[+\-X]$/.test(t)), []);
+  }
+  noForbidden(env, "B7");
+  env.clean("B7 Texte");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -6967,7 +8025,6 @@ const PLAN = [
   [ablaufP9_KampfGeheim, BOTH],
   [ablaufP10_FensterHeute, [...BOTH, "nothing"]],
   [ablaufP10b_Grammatik, BOTH],
-  [korrekturR1_Auswahl, BOTH],
   [korrekturR2_Zeitgrenze, ["modern"]],
   [korrekturA3_Erkennen, BOTH],
   [korrekturB3_Doppelt, BOTH],
@@ -7082,6 +8139,22 @@ const PLAN = [
   [ablaufA13_Briefkasten, BOTH],
   [ablaufA14_Kampfsperre, BOTH],
   [ablaufA15_Texte, BOTH],
+  [ablaufB1a_AblaufKategorien, [...BOTH, "nothing"]],
+  [ablaufB1b_ZurueckFehler, BOTH],
+  [ablaufB1c_Gegenstand, BOTH],
+  [ablaufB1d_Vorlagen, BOTH],
+  [ablaufB1e_KachelnKampf, [...BOTH, "nothing"]],
+  [ablaufB2a_Leiste, [...BOTH, "nothing"]],
+  [ablaufB2b_Menue, BOTH],
+  [ablaufB2c_GesternOffen, BOTH],
+  [ablaufB2d_Einstellungen, BOTH],
+  [ablaufB2e_KampfEntprellung, BOTH],
+  [ablaufB3_Meldungen, BOTH],
+  [ablaufB3b_LoginHinweis, BOTH],
+  [ablaufB4_Stand, [...BOTH, "nothing"]],
+  [ablaufB5_Einstellungen, [...BOTH, "nothing"]],
+  [ablaufB6_Tasten, [...BOTH, "nothing"]],
+  [ablaufB7_Texte, [...BOTH, "nothing"]],
 ];
 
 zusatzStatisch();

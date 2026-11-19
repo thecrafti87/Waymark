@@ -232,3 +232,112 @@ Act.onSwitch(function(name, on)
     end
   end
 end)
+
+---------------------------------------------------------------------------
+-- Meldung "Ziel erreicht" (0.6.0): ein Feld in der Bildschirmmitte, 5 Sekunden lang, Klick öffnet den Reiter "Stand".
+-- Es hat mit dem Schalter der Schatz-Hinweise nichts zu tun (den steuert settings.goals.celebrate, siehe GoalBar.lua).
+-- Mehrere Meldungen kurz hintereinander kommen nacheinander. Im Kampf wird gewartet; das Feld ändert nichts im Spiel.
+---------------------------------------------------------------------------
+
+local goalUi
+local goalQueue = {}
+local goalShowing = false
+local goalGeneration = 0
+
+local function buildGoalToast()
+  local frame = CreateFrame("Button", "WaymarkGoalToast", UIParent)
+  frame:SetSize(380, 44)
+  frame:SetPoint("CENTER", UIParent, "CENTER", 0, 160)
+  pcall(frame.SetFrameStrata, frame, "HIGH")
+  frame:EnableMouse(true)
+  local ok, tex = pcall(frame.CreateTexture, frame, nil, "BACKGROUND")
+  if ok and type(tex) == "table" then
+    tex:SetAllPoints(frame)
+    if not pcall(tex.SetColorTexture, tex, 0.04, 0.12, 0.06, 0.95) then
+      pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
+      pcall(tex.SetVertexColor, tex, 0.04, 0.12, 0.06, 0.95)
+    end
+  end
+  local okText, text = pcall(frame.CreateFontString, frame, nil, "OVERLAY", "GameFontNormal")
+  if not okText or type(text) ~= "table" then
+    text = frame:CreateFontString(nil, "OVERLAY")
+  end
+  text:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -6)
+  text:SetWidth(360)
+  text:SetHeight(32)
+  pcall(text.SetJustifyH, text, "LEFT")
+  pcall(text.SetWordWrap, text, true)
+  frame:SetScript("OnClick", Act.click(function()
+    ns.safe("toast:goalclick", function()
+      frame:Hide()
+      if ns.Hub then
+        ns.Hub.show()
+        ns.Hub.setTab("stock")
+      end
+    end)
+  end))
+  frame:Hide()
+  return { frame = frame, text = text }
+end
+
+local showNextGoal
+
+local function finishGoalToast(generation)
+  if generation ~= goalGeneration then
+    return
+  end
+  if goalUi then
+    goalUi.frame:Hide()
+  end
+  goalShowing = false
+  if #goalQueue > 0 then
+    showNextGoal()
+  end
+end
+
+showNextGoal = function()
+  if goalShowing or #goalQueue == 0 then
+    return
+  end
+  if ns.inCombat() then
+    ns.afterCombat(showNextGoal) -- im Kampf bleibt das Feld zu
+    return
+  end
+  if not goalUi then
+    goalUi = buildGoalToast()
+    Toast.goalUi = goalUi
+  end
+  local text = table.remove(goalQueue, 1)
+  goalUi.text:SetText(text)
+  goalUi.frame:Show()
+  goalShowing = true
+  Toast.goalShows = (Toast.goalShows or 0) + 1
+  goalGeneration = goalGeneration + 1
+  local generation = goalGeneration
+  if not ns.after(SHOW_SECONDS, function()
+    finishGoalToast(generation)
+  end) then
+    goalShowing = false -- ohne Zeitgeber bleibt das Feld stehen, bis die nächste Meldung kommt
+  end
+end
+
+-- Zeigt eine Meldung (Text aus Locale.lua, fertig zusammengesetzt)
+function Toast.goal(text)
+  if type(text) ~= "string" or text == "" then
+    return
+  end
+  goalQueue[#goalQueue + 1] = text
+  showNextGoal()
+end
+
+ns.addHook("combatStart", function()
+  if goalUi then
+    goalUi.frame:Hide()
+    goalGeneration = goalGeneration + 1
+    goalShowing = false
+  end
+end)
+
+ns.addHook("combatEnd", function()
+  showNextGoal()
+end)

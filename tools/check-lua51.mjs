@@ -126,6 +126,28 @@ function main() {
       problems++;
     }
   }
+  // Bindings.xml (Tastenbelegung) wird nicht in der .toc genannt, das Spiel lädt sie über den Dateinamen: gleiche Hygiene wie bei Lua
+  const bindings = path.join(root, "Waymark", "Bindings.xml");
+  if (!fs.existsSync(bindings)) {
+    console.error("Waymark/Bindings.xml fehlt (Tastenbelegung)");
+    problems++;
+  } else {
+    const xml = fs.readFileSync(bindings, "utf8");
+    if (xml.charCodeAt(0) === 0xfeff) {
+      console.error("Waymark/Bindings.xml: Datei beginnt mit einer BOM (soll UTF-8 ohne BOM sein)");
+      problems++;
+    }
+    if (xml.includes("\r")) {
+      console.error("Waymark/Bindings.xml: enthält CR-Zeichen (Zeilenenden sollen LF sein)");
+      problems++;
+    }
+    const opens = (xml.match(/<Binding[\s>]/g) || []).length;
+    const closes = (xml.match(/<\/Binding>/g) || []).length;
+    if (opens === 0 || opens !== closes || !/^\s*<Bindings>[\s\S]*<\/Bindings>\s*$/.test(xml)) {
+      console.error("Waymark/Bindings.xml: der Aufbau stimmt nicht (<Bindings> mit je zugemachten <Binding>)");
+      problems++;
+    }
+  }
   if (problems > 0) {
     console.error(`check-lua51: ${problems} Verstöße in ${files.length} Dateien`);
     process.exit(1);

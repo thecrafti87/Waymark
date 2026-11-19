@@ -327,7 +327,7 @@ local function defaults()
     settings = { language = "auto", minValue = 10000, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, minimap = { angle = 200, hide = false },
       actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true },
       reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, loginSummary = true }, usePawn = false,
-      goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, hideDone = false,
+      goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, barCollapsed = false, hideDone = false,
         milestones = true, celebrate = true, sound = true } },
     shopping = {},
     dismissed = {},
@@ -440,12 +440,12 @@ function ns.handleSlash(message)
     ns.Hub.toggle()
   elseif word == "diagnose" then
     ns.Diagnose.run()
-  elseif word == "ziel" or word == "goal" or word == "ziele" or word == "goals" then
-    -- Bis Teil B (Eingabe-Ablauf und Leiste) fertig ist, öffnen alle vier Befehle den Reiter "Stand"
-    ns.Hub.show()
-    if ns.Hub.ui and ns.Hub.ui.frame and ns.Hub.ui.frame:IsShown() then
-      ns.Hub.setTab("stock")
-    end
+  elseif word == "ziel" or word == "goal" then
+    -- Öffnet den Ablauf "Ziel hinzufügen" (drei Schritte)
+    ns.GoalWizard.open()
+  elseif word == "ziele" or word == "goals" then
+    -- Schaltet die Leiste "Meine Ziele" ein oder aus
+    ns.GoalBar.toggle()
   elseif word == "hilfe" or word == "help" then
     showHelp()
   else
@@ -466,6 +466,32 @@ local function registerSlash()
     ns.safe("slash", ns.handleSlash, message)
   end
 end
+
+---------------------------------------------------------------------------
+-- Tastenbelegung (Bindings.xml)
+---------------------------------------------------------------------------
+
+-- Texte der Tastenbelegung: Überschrift und Namen als Globale, die das Spiel im Belegungsfenster liest.
+-- Wird beim Laden und bei jedem Sprachwechsel gesetzt (Waymark/Bindings.xml nennt nur die Namen).
+function ns.applyBindingNames()
+  _G.BINDING_HEADER_WAYMARK = L.bindingHeader
+  _G.BINDING_NAME_WAYMARK_HUB = L.bindingHub
+  _G.BINDING_NAME_WAYMARK_BAR = L.bindingBar
+end
+
+-- Was eine Taste auslöst. Läuft geschützt; im Kampf öffnet das Fenster nicht (Hub.toggle prüft das selbst).
+function ns.runBinding(name)
+  ns.safe("binding", function()
+    if name == "hub" then
+      ns.Hub.toggle()
+    elseif name == "bar" then
+      ns.GoalBar.toggle()
+    end
+  end)
+end
+
+ns.addHook("init", ns.applyBindingNames)
+ns.addHook("language", ns.applyBindingNames)
 
 ---------------------------------------------------------------------------
 -- Ereignisse

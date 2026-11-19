@@ -1024,6 +1024,7 @@ function Goals.rollover()
   end
   local ctx = buildContext()
   local carry = carryList()
+  local pending = {}
   for position = #expired, 1, -1 do
     local index = expired[position]
     local goal = list[index]
@@ -1059,8 +1060,11 @@ function Goals.rollover()
     table.remove(list, index)
     if not done and carry then
       goal.milestones, goal.doneAt, goal.announced, goal.lastDone, goal.lastDay = nil, nil, nil, nil, nil
-      carry[#carry + 1] = goal
+      table.insert(pending, 1, goal) -- die Schleife läuft rückwärts: so bleibt die Reihenfolge, in der sie angelegt wurden
     end
+  end
+  for _, goal in ipairs(pending) do
+    carry[#carry + 1] = goal
   end
   while carry and #carry > MAX_CARRY do
     table.remove(carry, 1)
@@ -1072,6 +1076,38 @@ end
 -- "Gestern offen": die abgelaufenen, offenen Heute-Ziele (Liste der gespeicherten Ziele, älteste zuerst)
 function Goals.carryOver()
   return carryList() or {}
+end
+
+-- "Gestern offen" für die Oberfläche (Teil B): je Ziel { uid, goal, title, summary, valueText, progress }. Der Titel kommt aus der
+-- Art (Nutzertexte bleiben, wie sie sind); wirft die Art einen Fehler oder lässt sich nichts lesen, steht ein neutraler Titel da.
+-- Im Kampf liefert die Funktion eine leere Liste (es wird nichts gelesen).
+function Goals.carryEntries()
+  local out = {}
+  if ns.inCombat() or not ns.db then
+    return out
+  end
+  local carry = carryList()
+  if not carry or #carry == 0 then
+    return out
+  end
+  local ctx = buildContext()
+  for _, goal in ipairs(carry) do
+    local def = Goals.defs[goal.id] or UNKNOWN_DEF
+    local rec = (goal.char == "*") and true or ctx.chars[goal.char]
+    local result
+    if rec then
+      local ok, raw = ns.safe("goal:" .. tostring(goal.id), def.evaluate, goal, ctx)
+      if ok and type(raw) == "table" then
+        result = normalizeResult(def, raw)
+      end
+    end
+    result = result or normalizeResult(def, { progress = 0, unavailable = "reasonGoalFailed" })
+    out[#out + 1] = {
+      uid = goal.uid, goal = goal, title = result.title or "", summary = result.summary, valueText = result.valueText,
+      progress = result.progress, unavailable = result.unavailable,
+    }
+  end
+  return out
 end
 
 -- Nimmt ein Ziel aus "Gestern offen" wieder auf: ein neues Heute-Ziel mit demselben Zielwert und neuen Startwerten.

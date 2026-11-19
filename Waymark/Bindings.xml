@@ -1,0 +1,9 @@
+<Bindings>
+  <!-- Tastenbelegung von Waymark. Die Texte stehen in Locale.lua (BINDING_HEADER_WAYMARK, BINDING_NAME_WAYMARK_HUB, BINDING_NAME_WAYMARK_BAR) und werden in Core.lua gesetzt. -->
+  <Binding name="WAYMARK_HUB" header="WAYMARK">
+    Waymark.runBinding("hub")
+  </Binding>
+  <Binding name="WAYMARK_BAR" header="WAYMARK">
+    Waymark.runBinding("bar")
+  </Binding>
+</Bindings>

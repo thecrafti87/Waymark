@@ -52,3 +52,5 @@ Timing.lua
 Planner.lua
 Tracker.lua
 Hub.lua
+GoalBar.lua
+GoalWizard.lua

@@ -1,0 +1,1021 @@
+local ADDON, ns = ...
+
+-- GoalBar (0.6.0 Teil B): die Leiste "Meine Ziele" am Bildschirmrand, ihr Rechtsklick-Menü, kleine Eingabefelder
+-- (Notiz, Zielwert, Rückfrage) und die Meldungen zu erreichten Zielen (Toast, Ton, Chatzeilen).
+--
+-- Die Leiste ist ein eigenes Fenster. Sie hängt NICHT am Quest-Verfolger des Spiels (Gefahr von Fehlern bei geschützten Fenstern).
+-- Sie bleibt im Kampf sichtbar, rechnet dort aber nichts neu: Aktualisiert wird höchstens einmal je Sekunde (ns.schedule), im Kampf
+-- erst danach (ns.afterCombat). Titel, Notizen und Namen aus dem Spiel sind Nutzerinhalt und gehen nie durch L.
+
+local Compat = ns.Compat
+local L = ns.L
+local Goals = ns.Goals
+local Hub = ns.Hub
+local kit = Hub.kit
+
+local makeText, makeBackground, colorTexture = kit.makeText, kit.makeBackground, kit.colorTexture
+local newButton, newEdit, setButtonText, attachTip = kit.newButton, kit.newEdit, kit.setButtonText, kit.attachTip
+local markSelected = kit.markSelected
+
+local Bar = {}
+ns.GoalBar = Bar
+
+local ui = {}
+Bar.ui = ui
+
+local WIDTH = 260 -- Breite der Leiste
+local NARROW = 64 -- Breite der eingeklappten Leiste
+local HEAD = 28
+local INNER = WIDTH - 16
+local MAX_GOAL_ROWS = 15
+local MAX_CARRY_ROWS = 4
+local MAX_POOL = 40
+local DEFAULT_ALPHA = 0.9
+
+local function settings()
+  return Hub.goalSettings()
+end
+
+local function flag(name, default)
+  local value = settings()[name]
+  if value == nil then
+    return default
+  end
+  return value == true
+end
+
+local function number(name, default, min, max)
+  local value = settings()[name]
+  if type(value) ~= "number" or value ~= value then
+    return default
+  end
+  return math.max(min, math.min(max, value))
+end
+
+local function barScale()
+  return number("barScale", 1, 0.7, 1.5)
+end
+
+local function barAlpha()
+  return number("barAlpha", DEFAULT_ALPHA, 0.3, 1)
+end
+
+---------------------------------------------------------------------------
+-- Eingabefelder: Rückfrage, Notiz, Zielwert (ein Feld für alles, eigenes Fenster)
+---------------------------------------------------------------------------
+
+local dialog
+
+local function dialogClose()
+  if dialog then
+    dialog.frame:Hide()
+    dialog.onYes = nil
+  end
+end
+
+local function dialogYes()
+  if not dialog or not dialog.onYes then
+    return
+  end
+  local text = dialog.edit:GetText()
+  local err = dialog.onYes(text)
+  if err then
+    dialog.error:SetText(L[err] or L.goalErrParam)
+    return
+  end
+  dialogClose()
+end
+
+local function buildDialog()
+  local frame = CreateFrame("Frame", "WaymarkGoalDialog", UIParent)
+  frame:SetSize(360, 150)
+  frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+  pcall(frame.SetFrameStrata, frame, "FULLSCREEN_DIALOG")
+  frame:EnableMouse(true) -- fängt Klicks ab, sonst gehen sie zum Fenster darunter durch
+  makeBackground(frame, 0.05, 0.05, 0.08, 0.98)
+  local d = { frame = frame }
+  d.text = makeText(frame, "GameFontNormal")
+  d.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -14)
+  d.text:SetWidth(328)
+  d.hint = makeText(frame)
+  d.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -40)
+  d.hint:SetWidth(328)
+  d.edit = newEdit(frame, 328, 400, function()
+    d.error:SetText("")
+  end)
+  d.edit:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -64)
+  d.error = makeText(frame)
+  d.error:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -90)
+  d.error:SetWidth(328)
+  d.error:SetTextColor(1, 0.35, 0.3)
+  d.edit:SetScript("OnEnterPressed", function()
+    ns.safe("goalbar:dialog", dialogYes)
+  end)
+  d.yes = newButton(frame, 150, 24, dialogYes)
+  d.yes:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 12)
+  d.no = newButton(frame, 150, 24, dialogClose)
+  d.no:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 12)
+  frame:SetScript("OnHide", function()
+    d.onYes = nil
+  end)
+  frame:Hide()
+  return d
+end
+
+-- Öffnet das Feld. opts: text (Frage), hint (kleiner Satz darunter), edit (true = mit Eingabefeld), value (Vorgabe im Eingabefeld),
+-- yes (Beschriftung), onYes(text) -> nil bei Erfolg oder ein Fehler-Schlüssel (dann bleibt das Feld offen und der Satz steht rot da).
+function Bar.dialog(opts)
+  if not dialog then
+    dialog = buildDialog()
+    ui.dialog = dialog
+  end
+  dialog.text:SetText(opts.text or "")
+  dialog.hint:SetText(opts.hint or "")
+  dialog.error:SetText("")
+  dialog.onYes = opts.onYes
+  setButtonText(dialog.yes, opts.yes or L.btnOk)
+  setButtonText(dialog.no, L.btnCancel)
+  dialog.edit:SetShown(opts.edit == true)
+  if opts.edit then
+    dialog.edit:SetText(opts.value or "")
+    Compat.callMethod(dialog.edit, "SetFocus")
+  end
+  dialog.frame:Show()
+end
+
+local function goalAndDef(uid)
+  local goal = Goals.byUid(uid)
+  return goal, goal and Goals.defs[goal.id] or nil
+end
+
+-- Kann der Zielwert dieses Ziels geändert werden? Nein bei Zielen ohne Zielwert und bei Rufzielen nach Stufe
+-- (dort wählt man eine Stufe, keine Zahl: dafür legt man ein neues Ziel an).
+local function targetEditable(goal, def)
+  if not goal or not def or def.noTarget then
+    return false
+  end
+  if goal.id == "reputation" and goal.span == "long" and goal.mode ~= "points" then
+    return false
+  end
+  return true
+end
+
+local MONEY = { gold = true, goldfarm = true }
+
+local function askNote(uid)
+  local goal = goalAndDef(uid)
+  if not goal then
+    return
+  end
+  Bar.dialog({
+    text = L.dlgNote, hint = L.dlgNoteHint, edit = true, value = goal.note or "", yes = L.btnSave,
+    onYes = function(text)
+      local ok, err = Goals.update(uid, { note = text })
+      if not ok then
+        return err or "goalErrNote"
+      end
+      Hub.refresh()
+      Bar.refresh()
+    end,
+  })
+end
+
+local function askTarget(uid)
+  local goal, def = goalAndDef(uid)
+  if not targetEditable(goal, def) then
+    return
+  end
+  local money = MONEY[goal.id] == true
+  local value = tostring(math.floor((goal.target or 0) / (money and 10000 or 1)))
+  Bar.dialog({
+    text = L.dlgTarget, hint = money and L.dlgTargetGold or L.dlgTargetNumber, edit = true, value = value, yes = L.btnSave,
+    onYes = function(text)
+      local digits = string.gsub(text, "[^%d]", "")
+      if digits == "" then
+        return "goalErrNumber"
+      end
+      local ok, err = Goals.update(uid, { target = tonumber(digits) * (money and 10000 or 1) })
+      if not ok then
+        return err or "goalErrNumber"
+      end
+      Hub.refresh()
+      Bar.refresh()
+    end,
+  })
+end
+
+local function askRemove(uid)
+  Bar.dialog({
+    text = L.confirmRemoveGoal, yes = L.btnRemoveYes,
+    onYes = function()
+      Goals.removeUid(uid) -- ist das Ziel nicht mehr da, wird nichts entfernt
+      Hub.refresh()
+      Bar.refresh()
+    end,
+  })
+end
+
+---------------------------------------------------------------------------
+-- Rechtsklick-Menü (eigenes Feld, kein UIDropDownMenu)
+---------------------------------------------------------------------------
+
+local menu
+
+local function closeMenu()
+  if menu then
+    menu.frame:Hide()
+    menu.catcher:Hide()
+  end
+end
+
+local function buildMenu()
+  local m = {}
+  -- Ein unsichtbares Feld über dem ganzen Bildschirm: ein Klick daneben schließt das Menü
+  m.catcher = CreateFrame("Button", nil, UIParent)
+  m.catcher:SetAllPoints(UIParent)
+  pcall(m.catcher.SetFrameStrata, m.catcher, "DIALOG")
+  m.catcher:EnableMouse(true)
+  pcall(m.catcher.RegisterForClicks, m.catcher, "LeftButtonUp", "RightButtonUp")
+  m.catcher:SetScript("OnClick", closeMenu)
+  m.frame = CreateFrame("Frame", "WaymarkGoalMenu", UIParent)
+  m.frame:SetSize(210, 130)
+  pcall(m.frame.SetFrameStrata, m.frame, "FULLSCREEN_DIALOG")
+  m.frame:EnableMouse(true)
+  makeBackground(m.frame, 0.05, 0.05, 0.08, 0.98)
+  m.title = makeText(m.frame, "GameFontNormal")
+  m.title:SetPoint("TOPLEFT", m.frame, "TOPLEFT", 8, -8)
+  m.title:SetWidth(194)
+  pcall(m.title.SetMaxLines, m.title, 1)
+  m.items = {}
+  local actions = {
+    favorite = function(uid)
+      local goal = Goals.byUid(uid)
+      if goal then
+        Goals.update(uid, { favorite = not goal.favorite })
+        Hub.refresh()
+        Bar.refresh()
+      end
+    end,
+    note = askNote,
+    target = askTarget,
+    remove = askRemove,
+  }
+  local entries = { { "favorite", "menuTipFavorite" }, { "note", "menuTipNote" }, { "target", "menuTipTarget" }, { "remove", "menuTipRemove" } }
+  for index, entry in ipairs(entries) do
+    local name, tipKey = entry[1], entry[2]
+    local button = newButton(m.frame, 194, 22, function()
+      local uid = menu.uid
+      closeMenu()
+      if uid then
+        actions[name](uid)
+      end
+    end)
+    button:SetPoint("TOPLEFT", m.frame, "TOPLEFT", 8, -26 - (index - 1) * 24)
+    attachTip(button, function()
+      return L[tipKey]
+    end)
+    m.items[name] = button
+  end
+  m.catcher:Hide()
+  m.frame:Hide()
+  return m
+end
+
+-- Öffnet das Menü zu einem Ziel (uid) an der Mauszeigerstelle
+function Bar.openMenu(uid)
+  local goal, def = goalAndDef(uid)
+  if not goal then
+    return
+  end
+  if not menu then
+    menu = buildMenu()
+    ui.menu = menu
+  end
+  menu.uid = uid
+  menu.title:SetText(goal.text or (def and L[def.titleKey]) or "") -- der Text des Spielers bleibt, wie er ist
+  setButtonText(menu.items.favorite, goal.favorite and L.menuFavoriteOff or L.menuFavoriteOn)
+  setButtonText(menu.items.note, L.menuNote)
+  setButtonText(menu.items.target, L.menuTarget)
+  setButtonText(menu.items.remove, L.menuRemove)
+  Compat.callMethod(menu.items.target, "SetEnabled", targetEditable(goal, def))
+  menu.frame:ClearAllPoints()
+  local x, y, scale = 500, 500, 1
+  if Compat.has("GetCursorPosition") then
+    local ok, cx, cy = pcall(GetCursorPosition)
+    if ok and type(cx) == "number" and type(cy) == "number" then
+      x, y = cx, cy
+    end
+  end
+  local okScale, effective = pcall(UIParent.GetEffectiveScale, UIParent)
+  if okScale and type(effective) == "number" and effective > 0 then
+    scale = effective
+  end
+  menu.frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+  menu.catcher:Show()
+  menu.frame:Show()
+end
+
+---------------------------------------------------------------------------
+-- Die Leiste
+---------------------------------------------------------------------------
+
+local pool = {}
+ui.rows = pool
+
+local function startMoving()
+  if flag("barLocked", false) or not ui.frame then
+    return
+  end
+  Compat.callMethod(ui.frame, "StartMoving")
+end
+
+local function savePosition()
+  if not ui.frame then
+    return
+  end
+  Compat.callMethod(ui.frame, "StopMovingOrSizing")
+  local ok, point, _, relative, x, y = pcall(ui.frame.GetPoint, ui.frame)
+  if ok and type(point) == "string" and type(x) == "number" and type(y) == "number" and ns.db then
+    settings().barPoint = { point = point, rel = type(relative) == "string" and relative or point, x = x, y = y }
+  end
+end
+
+function Bar.place()
+  if not ui.frame then
+    return
+  end
+  ui.frame:ClearAllPoints()
+  local saved = settings().barPoint
+  if type(saved) == "table" and type(saved.point) == "string" then
+    ui.frame:SetPoint(saved.point, UIParent, saved.rel or saved.point, saved.x or 0, saved.y or 0)
+  else
+    -- am rechten Rand, 300 Punkte unter dem oberen Rand
+    ui.frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -12, -300)
+  end
+end
+
+-- Setzt die Leiste an den Ausgangsort zurück (Größe und Deckkraft bleiben)
+function Bar.resetPosition()
+  settings().barPoint = nil
+  Bar.place()
+end
+
+-- Eine Zeile aus dem Vorrat: Titel, Wert rechts, Balken, graue Zeile, zwei kleine Knöpfe (Zähler oder Wieder aufnehmen / Weg damit),
+-- ein Kästchen (Häkchen) und im eingeklappten Zustand Symbol und Prozent.
+local function newRow()
+  local row = CreateFrame("Button", nil, ui.frame)
+  row:SetSize(INNER, 24)
+  pcall(row.RegisterForClicks, row, "LeftButtonUp", "RightButtonUp")
+  row:RegisterForDrag("LeftButton")
+  row:SetScript("OnDragStart", startMoving)
+  row:SetScript("OnDragStop", savePosition)
+  row.title = makeText(row, "GameFontHighlightSmall") -- Nutzerinhalt (Titel, Text und Namen aus dem Spiel): nie durch L
+  row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 2, 0)
+  row.title:SetWidth(INNER - 4)
+  pcall(row.title.SetMaxLines, row.title, 1)
+  row.value = makeText(row, "GameFontHighlightSmall")
+  row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
+  row.value:SetWidth(110)
+  row.value:SetJustifyH("RIGHT")
+  row.barBg = row:CreateTexture(nil, "ARTWORK")
+  row.barBg:SetSize(INNER - 4, 6)
+  row.barBg:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -15)
+  colorTexture(row.barBg, 0.15, 0.15, 0.18, 0.9)
+  row.bar = row:CreateTexture(nil, "OVERLAY")
+  row.bar:SetSize(1, 6)
+  row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -15)
+  colorTexture(row.bar, 0.9, 0.75, 0.2, 1)
+  row.detail = makeText(row)
+  row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -23)
+  row.detail:SetWidth(INNER - 4)
+  row.detail:SetTextColor(0.6, 0.6, 0.6)
+  pcall(row.detail.SetMaxLines, row.detail, 1)
+  row.icon = row:CreateTexture(nil, "ARTWORK")
+  row.icon:SetSize(16, 16)
+  row.pct = makeText(row, "GameFontHighlightSmall")
+  row.act = {}
+  row.btnA = newButton(row, 22, 16, function()
+    if row.act.a then
+      row.act.a()
+    end
+  end)
+  row.btnB = newButton(row, 22, 16, function()
+    if row.act.b then
+      row.act.b()
+    end
+  end)
+  row.check = kit.newCheck(row, function()
+    if row.act.check then
+      row.act.check()
+    end
+  end)
+  row.check:SetSize(20, 20)
+  row.check:SetPoint("TOPRIGHT", row, "TOPRIGHT", 2, 3)
+  -- Tooltips: Zeile (Klick und Rechtsklick erklären sich dort), kleine Knöpfe
+  attachTip(row, function()
+    return row.tip and row.tip() or nil
+  end)
+  attachTip(row.btnA, function()
+    return row.tipA
+  end)
+  attachTip(row.btnB, function()
+    return row.tipB
+  end)
+  attachTip(row.check, function()
+    return L.barTipCheck
+  end)
+  row:SetScript("OnClick", function(_, button)
+    ns.safe("goalbar:click", function()
+      if row.onClick then
+        row.onClick(button)
+      end
+    end)
+  end)
+  row:Hide()
+  return row
+end
+
+local function rowAt(index)
+  if index > MAX_POOL then
+    return nil
+  end
+  if not pool[index] then
+    pool[index] = newRow()
+  end
+  return pool[index]
+end
+
+local function resetRow(row)
+  row.onClick, row.tip, row.tipA, row.tipB = nil, nil, nil, nil
+  row.act = {}
+  row.title:SetTextColor(1, 1, 1)
+  row.title:SetWidth(INNER - 4)
+  row.value:SetText("")
+  row.detail:SetText("")
+  row.detail:Hide()
+  row.barBg:Hide()
+  row.bar:Hide()
+  row.icon:Hide()
+  row.pct:SetText("")
+  row.btnA:Hide()
+  row.btnB:Hide()
+  row.check:Hide()
+  row:SetWidth(INNER)
+  -- Die Plätze der Teile gehen zurück auf die Vorgabe (eine Zeile aus dem Vorrat diente vielleicht als "Gestern offen")
+  row.detail:ClearAllPoints()
+  row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -23)
+  row.value:ClearAllPoints()
+  row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
+end
+
+-- Die graue Zeile: das, was die Art selbst sagt (z. B. "netto heute: +41 g"), sonst der nächste offene Schritt
+local function detailLine(result)
+  if result.unavailable then
+    return L[result.unavailable]
+  end
+  if result.detail then
+    return result.detail
+  end
+  local steps = result.steps or {}
+  for index, step in ipairs(steps) do
+    if not step.done and not step.later then
+      if #steps > 1 then
+        return string.format(L.barStepOf, index, #steps, step.title or "")
+      end
+      return string.format(L.barStepNext, step.title or "")
+    end
+  end
+  return nil
+end
+
+local function goalTip(e)
+  return function()
+    local lines = { e.result.title or "", e.def and L[e.def.explainKey] or "" }
+    if e.result.summary then
+      lines[#lines + 1] = e.result.summary
+    end
+    if e.note and e.note ~= "" then
+      lines[#lines + 1] = string.format(L.goalNoteLine, e.note) -- die Notiz gehört dem Spieler
+    end
+    lines[#lines + 1] = L.barTipGoal
+    return lines
+  end
+end
+
+local function fillGoal(row, e)
+  local result = e.result
+  local progress = Goals.clamp01(result.progress)
+  row:SetHeight(26)
+  row.title:SetText(result.title or "")
+  row.barBg:Show()
+  row.bar:SetWidth(math.max(1, math.floor((INNER - 4) * progress)))
+  if result.done then
+    colorTexture(row.bar, 0.25, 0.75, 0.35, 1) -- erreicht: grün
+    row.title:SetTextColor(0.55, 0.9, 0.6)
+  else
+    colorTexture(row.bar, 0.9, 0.75, 0.2, 1) -- offen: gelb
+  end
+  row.bar:Show()
+  local id = e.goal.id
+  if id == "check" then
+    -- Häkchen: Kästchen an der Zeile statt einer Zahl
+    row.title:SetWidth(INNER - 28)
+    row.check:Show()
+    kit.setChecked(row.check, result.done)
+    row.act.check = function()
+      Goals.update(e.uid, { checked = not (e.goal.checked == true) })
+      Bar.refresh()
+    end
+  elseif id == "counter" then
+    -- Zähler: "-" und "+" an der Zeile
+    row.title:SetWidth(INNER - 4)
+    row.value:SetText(result.valueText or "")
+    row.value:ClearAllPoints()
+    row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -46, 0)
+    row.btnA:SetSize(20, 16)
+    row.btnB:SetSize(20, 16)
+    row.btnA:ClearAllPoints()
+    row.btnB:ClearAllPoints()
+    row.btnA:SetPoint("TOPRIGHT", row, "TOPRIGHT", -24, 1)
+    row.btnB:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 1)
+    setButtonText(row.btnA, "-")
+    setButtonText(row.btnB, "+")
+    row.btnA:Show()
+    row.btnB:Show()
+    row.tipA, row.tipB = L.barTipMinus, L.barTipPlus
+    row.act.a = function()
+      Goals.adjustCount(e.uid, -1)
+      Bar.refresh()
+    end
+    row.act.b = function()
+      Goals.adjustCount(e.uid, 1)
+      Bar.refresh()
+    end
+    row.title:SetWidth(INNER - 4 - 100)
+  else
+    row.value:ClearAllPoints()
+    row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
+    row.value:SetText(result.valueText or string.format(L.goalPercent, math.floor(progress * 100 + 0.5)))
+    row.title:SetWidth(INNER - 4 - 100)
+  end
+  if result.unavailable then
+    row.value:SetText("-")
+  end
+  local detail = detailLine(result)
+  if detail then
+    row.detail:SetText(detail)
+    row.detail:Show()
+    row:SetHeight(36)
+  end
+  row.tip = goalTip(e)
+  row.onClick = function(button)
+    if button == "RightButton" then
+      Bar.openMenu(e.uid)
+    else
+      Hub.showGoal(e.uid)
+    end
+  end
+end
+
+local function fillCarry(row, item)
+  row:SetHeight(38)
+  row.title:SetText(item.title or "")
+  row.detail:SetText(item.unavailable and L[item.unavailable] or item.summary or "")
+  row.detail:Show()
+  row.btnA:SetSize(116, 16)
+  row.btnB:SetSize(80, 16)
+  row.btnA:ClearAllPoints()
+  row.btnB:ClearAllPoints()
+  row.btnA:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -22)
+  row.btnB:SetPoint("LEFT", row.btnA, "RIGHT", 4, 0)
+  setButtonText(row.btnA, L.btnResume)
+  setButtonText(row.btnB, L.btnCarryDrop)
+  row.btnA:Show()
+  row.btnB:Show()
+  row.detail:ClearAllPoints()
+  row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -12)
+  row.tipA, row.tipB = L.tipResume, L.tipCarryDrop
+  row.act.a = function()
+    Goals.resume(item.uid)
+    Bar.refresh()
+  end
+  row.act.b = function()
+    Goals.dismissCarry(item.uid)
+    Bar.refresh()
+  end
+  row.tip = function()
+    return { item.title or "", L.carryExplain }
+  end
+end
+
+-- Zeilen der Leiste: { kind = "head" | "goal" | "carry" | "carryall" | "note", ... }
+local function buildLines()
+  local lines = {}
+  local set = settings()
+  local hideDone = set.hideDone == true
+  local carry = Goals.carryEntries()
+  if #carry > 0 then
+    lines[#lines + 1] = { kind = "head", text = L.carryHeading, tip = L.carryExplain }
+    for index, item in ipairs(carry) do
+      if index <= MAX_CARRY_ROWS then
+        lines[#lines + 1] = { kind = "carry", item = item }
+      end
+    end
+    if #carry > MAX_CARRY_ROWS then
+      lines[#lines + 1] = { kind = "note", text = string.format(L.barMoreCarry, #carry - MAX_CARRY_ROWS) }
+    end
+    if #carry > 1 then
+      lines[#lines + 1] = { kind = "carryall" }
+    end
+  end
+  local list = Goals.list()
+  local today, long = {}, {}
+  for _, e in ipairs(list) do
+    if not (hideDone and e.result.done) then
+      table.insert(e.span == "today" and today or long, e)
+    end
+  end
+  -- Erreichte Ziele rutschen im Abschnitt nach unten (die Reihenfolge sonst bleibt)
+  local function open(listOfGoals)
+    local out = {}
+    for _, e in ipairs(listOfGoals) do
+      if not e.result.done then
+        out[#out + 1] = e
+      end
+    end
+    for _, e in ipairs(listOfGoals) do
+      if e.result.done then
+        out[#out + 1] = e
+      end
+    end
+    return out
+  end
+  local shown, hidden = 0, 0
+  local function add(listOfGoals)
+    for _, e in ipairs(open(listOfGoals)) do
+      if shown < MAX_GOAL_ROWS then
+        shown = shown + 1
+        lines[#lines + 1] = { kind = "goal", entry = e }
+      else
+        hidden = hidden + 1
+      end
+    end
+  end
+  if #today > 0 then
+    lines[#lines + 1] = { kind = "head", text = L.spanToday, tip = L.spanTodayWhy }
+    add(today)
+  end
+  if #long > 0 then
+    local collapsed = set.longCollapsed == true
+    lines[#lines + 1] = { kind = "head", text = collapsed and string.format(L.barLongCollapsed, #long) or L.spanLong, toggle = true,
+      tip = L.barTipLong }
+    if not collapsed then
+      add(long)
+    end
+  end
+  if hidden > 0 then
+    lines[#lines + 1] = { kind = "note", text = string.format(L.barMoreGoals, hidden) }
+  end
+  if #list == 0 and #carry == 0 then
+    lines[#lines + 1] = { kind = "empty", text = L.barEmpty }
+  elseif #today + #long == 0 and #list > 0 then
+    lines[#lines + 1] = { kind = "empty", text = L.barAllDone }
+  end
+  return lines, today, long
+end
+
+local function fillNarrow(row, e)
+  row:SetHeight(20)
+  row:SetWidth(NARROW - 12)
+  row.title:SetText("")
+  row.icon:ClearAllPoints()
+  row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -2)
+  if e.def and e.def.icon then
+    row.icon:SetTexture(e.def.icon)
+  else
+    row.icon:SetTexture(nil)
+  end
+  row.icon:Show()
+  row.pct:ClearAllPoints()
+  row.pct:SetPoint("TOPLEFT", row, "TOPLEFT", 22, -4)
+  row.pct:SetText(string.format(L.goalPercent, math.floor(Goals.clamp01(e.result.progress) * 100 + 0.5)))
+  if e.result.done then
+    row.pct:SetTextColor(0.55, 0.9, 0.6)
+  else
+    row.pct:SetTextColor(1, 0.82, 0)
+  end
+  row.tip = goalTip(e)
+  row.onClick = function(button)
+    if button == "RightButton" then
+      Bar.openMenu(e.uid)
+    else
+      Hub.showGoal(e.uid)
+    end
+  end
+end
+
+local function headClick(line)
+  return function()
+    if line.toggle then
+      settings().longCollapsed = not (settings().longCollapsed == true)
+      Bar.refresh()
+    end
+  end
+end
+
+-- Zeichnet die Leiste neu (nicht im Kampf)
+function Bar.render()
+  local frame = ui.frame
+  if not frame then
+    return
+  end
+  local narrow = flag("barCollapsed", false)
+  local lines = buildLines()
+  local y = HEAD + 4
+  local used = 0
+  frame:SetWidth(narrow and NARROW or WIDTH)
+  if narrow then
+    -- schmale Leiste: ein Symbol und Prozent je Ziel
+    local count = 0
+    for _, line in ipairs(lines) do
+      if line.kind == "goal" then
+        local row = rowAt(used + 1)
+        if row then
+          used = used + 1
+          resetRow(row)
+          fillNarrow(row, line.entry)
+          row:ClearAllPoints()
+          row:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -y)
+          row:Show()
+          y = y + 22
+          count = count + 1
+        end
+      end
+    end
+    if count == 0 then
+      y = y + 4
+    end
+  else
+    for _, line in ipairs(lines) do
+      local row = rowAt(used + 1)
+      if not row then
+        break
+      end
+      used = used + 1
+      resetRow(row)
+      if line.kind == "head" then
+        row:SetHeight(18)
+        row.title:SetText(line.text)
+        row.title:SetTextColor(1, 0.82, 0)
+        local tip = line.tip
+        row.tip = function()
+          return tip
+        end
+        if line.toggle then
+          row.onClick = headClick(line)
+        end
+        y = y + 2
+      elseif line.kind == "goal" then
+        fillGoal(row, line.entry)
+      elseif line.kind == "carry" then
+        fillCarry(row, line.item)
+      elseif line.kind == "carryall" then
+        row:SetHeight(20)
+        row.btnA:SetSize(150, 16)
+        row.btnA:ClearAllPoints()
+        row.btnA:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -2)
+        setButtonText(row.btnA, L.btnResumeAll)
+        row.btnA:Show()
+        row.tipA = L.tipResumeAll
+        row.act.a = function()
+          Goals.resumeAll()
+          Bar.refresh()
+        end
+      else
+        -- Hinweis oder leerer Zustand: ein grauer Satz, der den nächsten Schritt nennt
+        row:SetHeight(line.kind == "empty" and 44 or 16)
+        row.title:SetText(line.text)
+        row.title:SetTextColor(0.75, 0.75, 0.75)
+        pcall(row.title.SetMaxLines, row.title, line.kind == "empty" and 3 or 1)
+        row.title:SetWidth(INNER - 4)
+        if line.kind == "empty" then
+          row.onClick = function()
+            if ns.GoalWizard then
+              ns.GoalWizard.open()
+            end
+          end
+          row.tip = function()
+            return L.barTipAdd
+          end
+        end
+      end
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -y)
+      row:Show()
+      y = y + (row:GetHeight() or 20) + 4
+    end
+  end
+  for index = used + 1, #pool do
+    pool[index]:Hide()
+  end
+  frame:SetHeight(y + 6)
+  Bar.lines = lines
+end
+
+-- Zeigt die Leiste je nach Einstellung
+function Bar.applyTexts()
+  if not ui.frame then
+    return
+  end
+  ui.title:SetText(L.barTitle)
+  local narrow = flag("barCollapsed", false)
+  setButtonText(ui.collapse, narrow and "+" or "-")
+  ui.title:SetShown(not narrow)
+  ui.add:SetShown(not narrow)
+  ui.close:SetShown(not narrow)
+end
+
+local function build()
+  local frame = CreateFrame("Frame", "WaymarkGoalBar", UIParent)
+  ui.frame = frame
+  frame:SetSize(WIDTH, 120)
+  pcall(frame.SetFrameStrata, frame, "MEDIUM")
+  frame:SetMovable(true)
+  frame:EnableMouse(true)
+  frame:RegisterForDrag("LeftButton")
+  frame:SetClampedToScreen(true)
+  frame:SetScript("OnDragStart", startMoving)
+  frame:SetScript("OnDragStop", savePosition)
+  ui.bg = makeBackground(frame, 0.04, 0.04, 0.07, DEFAULT_ALPHA)
+  -- Kopfzeile: Titel zum Anfassen, Knöpfe "+" (Ziel hinzufügen), "-" (einklappen), "X" (schließen)
+  ui.header = CreateFrame("Button", nil, frame)
+  ui.header:SetSize(WIDTH, HEAD)
+  ui.header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  ui.header:RegisterForDrag("LeftButton")
+  ui.header:SetScript("OnDragStart", startMoving)
+  ui.header:SetScript("OnDragStop", savePosition)
+  ui.title = makeText(ui.header, "GameFontNormal")
+  ui.title:SetPoint("LEFT", ui.header, "LEFT", 8, 0)
+  ui.title:SetWidth(120)
+  ui.close = newButton(frame, 22, 18, function()
+    settings().bar = false
+    Bar.applySettings()
+    Hub.refreshGoalMenu()
+  end)
+  ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -5)
+  setButtonText(ui.close, "X")
+  ui.collapse = newButton(frame, 22, 18, function()
+    settings().barCollapsed = not flag("barCollapsed", false)
+    Bar.applyTexts()
+    Bar.refresh()
+  end)
+  ui.collapse:SetPoint("RIGHT", ui.close, "LEFT", -2, 0)
+  ui.add = newButton(frame, 22, 18, function()
+    if ns.GoalWizard then
+      ns.GoalWizard.open()
+    end
+  end)
+  ui.add:SetPoint("RIGHT", ui.collapse, "LEFT", -2, 0)
+  setButtonText(ui.add, "+")
+  attachTip(ui.add, function()
+    return L.barTipAdd
+  end)
+  attachTip(ui.collapse, function()
+    return flag("barCollapsed", false) and L.barTipExpand or L.barTipCollapse
+  end)
+  attachTip(ui.close, function()
+    return L.barTipClose
+  end)
+  attachTip(ui.header, function()
+    return L.barTipHeader
+  end)
+  frame:Hide()
+end
+
+-- Wendet die Einstellungen an: zeigen oder verbergen, Größe, Deckkraft, Ort, Sperre. Baut die Leiste beim ersten Zeigen.
+function Bar.applySettings(deferred)
+  if not ns.db then
+    return
+  end
+  if not flag("bar", true) then
+    if ui.frame then
+      ui.frame:Hide()
+    end
+    closeMenu()
+    return
+  end
+  if not ui.frame then
+    build()
+    Bar.place()
+  end
+  ui.frame:SetScale(barScale())
+  if ui.bg then
+    colorTexture(ui.bg, 0.04, 0.04, 0.07, barAlpha())
+  end
+  Bar.applyTexts()
+  if not ui.frame:IsShown() then
+    ui.frame:Show()
+    Goals.rollover() -- Tageswechsel prüfen, wenn die Leiste erscheint
+  end
+  if deferred then
+    Bar.scheduleRefresh() -- beim Laden hat Waymark noch nichts gelesen: erst kurz warten
+  else
+    Bar.refresh()
+  end
+end
+
+-- Schaltet die Leiste ein oder aus (/wm ziele, Umschalt-Klick auf den Knopf an der Minikarte, Taste)
+function Bar.toggle()
+  settings().bar = not flag("bar", true)
+  Bar.applySettings()
+  Hub.refreshGoalMenu()
+end
+
+-- Aktualisiert sofort (nie im Kampf: dann erst nach dem Kampf, einmal)
+function Bar.refresh()
+  if not ui.frame or not ui.frame:IsShown() then
+    return
+  end
+  if ns.inCombat() then
+    ns.afterCombat(Bar.refresh)
+    return
+  end
+  ns.safe("goalbar:render", Bar.render)
+end
+
+-- Entprellt: höchstens einmal je Sekunde (die Ziele melden sich bei jeder Änderung des Bestands)
+function Bar.scheduleRefresh()
+  if not ui.frame or not ui.frame:IsShown() then
+    return
+  end
+  ns.schedule("goalbar", 1, Bar.refresh)
+end
+
+Goals.addListener(Bar.scheduleRefresh)
+
+ns.addHook("init", function()
+  Bar.applySettings(true)
+end)
+ns.addHook("language", function()
+  Bar.applyTexts()
+  Bar.refresh()
+end)
+
+---------------------------------------------------------------------------
+-- Meldungen: Toast und Ton bei erreichtem Ziel, Chatzeilen bei 25/50/75 Prozent, Hinweis auf "Gestern offen"
+---------------------------------------------------------------------------
+
+-- Spielt einen Klang des Spiels. Annahme, im Spiel prüfen: PlaySound gibt es und SOUNDKIT enthält einen Quest-Klang;
+-- ohne SOUNDKIT versuchen wir den alten Namen. Alles geschützt, ein Fehlschlag bleibt still.
+local function playDone()
+  if not Compat.has("PlaySound") then
+    return
+  end
+  local sounds = _G.SOUNDKIT
+  local id = type(sounds) == "table" and (sounds.IG_QUEST_LIST_COMPLETE or sounds.UI_QUEST_ROLLING_FORWARD_01) or nil
+  pcall(PlaySound, id or "QUESTCOMPLETED")
+end
+
+ns.addHook("goalDone", function(goal, result)
+  if flag("celebrate", true) and ns.Toast then
+    ns.Toast.goal(string.format(L.goalDoneToast, result.title or "")) -- der Titel kann Nutzertext enthalten
+  end
+  if flag("sound", true) then
+    playDone()
+  end
+end)
+
+ns.addHook("goalMilestone", function(goal, result, pct)
+  if flag("milestones", true) then
+    ns.print(string.format(L.goalMilestoneLine, result.title or "", pct))
+  end
+end)
+
+-- Beim ersten Einloggen einer Sitzung: eine Zeile, wenn Ziele von gestern noch offen sind
+local hinted = false
+
+function Bar.carryHint()
+  if ns.inCombat() then
+    ns.afterCombat(Bar.carryHint)
+    return
+  end
+  if not flag("milestones", true) then
+    return
+  end
+  local count = #Goals.carryOver()
+  if count == 1 then
+    ns.print(L.carryHintOne)
+  elseif count > 1 then
+    ns.print(string.format(L.carryHintMany, count))
+  end
+end
+
+ns.addHook("enterWorld", function(start)
+  if start then
+    Bar.scheduleRefresh()
+    if not hinted then
+      hinted = true
+      ns.after(7, Bar.carryHint) -- nach dem Kurzbericht der Erinnerungen
+    end
+  end
+end)

@@ -424,7 +424,8 @@ local ALLOWED = {
     SetDisabledTexture GetNormalTexture GetPushedTexture GetHighlightTexture GetDisabledTexture Enable Disable
     IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetChecked GetChecked
     SetCheckedTexture GetCheckedTexture SetDisabledCheckedTexture]])),
-  EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HighlightText SetCursorPosition SetAutoFocus]])),
+  EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HasFocus HighlightText SetCursorPosition SetAutoFocus SetFontObject
+    SetMaxLetters SetTextInsets Insert]])),
   AnimationGroup = {},
 }
 
@@ -552,6 +553,8 @@ function frameMethods:Hide()
   end
 end
 
+function frameMethods:SetScale(scale) self._scale = scale end
+function frameMethods:GetScale() return self._scale or 1 end
 function frameMethods:SetShown(shown) if shown then self:Show() else self:Hide() end end
 function frameMethods:IsShown() return self._shown end
 function frameMethods:IsVisible()
@@ -563,7 +566,19 @@ end
 function frameMethods:GetName() return self._name end
 function frameMethods:GetParent() return self._parent end
 function frameMethods:SetParent(parent) self._parent = parent end
-function frameMethods:SetText(text) self._text = text end
+function frameMethods:SetText(text)
+  local old = self._text
+  self._text = text
+  -- Wie im Spiel: ein Eingabefeld meldet jede Änderung (auch aus dem Code, dann mit userInput = false)
+  if self._type == "EditBox" and old ~= text and self._scripts.OnTextChanged then self._scripts.OnTextChanged(self, false) end
+end
+function frameMethods:Insert(text)
+  self._text = (self._text or "") .. text
+  if self._scripts.OnTextChanged then self._scripts.OnTextChanged(self, true) end
+end
+function frameMethods:SetFocus() self._focus = true end
+function frameMethods:ClearFocus() self._focus = false end
+function frameMethods:HasFocus() return self._focus == true end
 function frameMethods:GetText() return self._text end
 function frameMethods:SetWidth(w) self._w = w end
 function frameMethods:SetHeight(h) self._h = h end
@@ -1196,7 +1211,7 @@ function M.installMerchantAndMail(opts)
     if not a then return nil end
     return maybeSecret(M.link(a.item.id))
   end
-  function ClearCursor() M.cursorClears = (M.cursorClears or 0) + 1 W.cursor = nil end
+  function ClearCursor() M.cursorClears = (M.cursorClears or 0) + 1 W.cursor = nil M.cursorInfo = nil end
   function CursorHasItem() read() return W.cursor ~= nil end
   SendMailNameEditBox = createFrame("EditBox", "SendMailNameEditBox")
   if opts.noMailTab then return end
@@ -1414,6 +1429,15 @@ local function installCommon()
   LOCALIZED_CLASS_NAMES_MALE = { HUNTER = "Jäger", WARRIOR = "Krieger" }
   M.cursor = { 500, 500 }
   function GetCursorPosition() return M.cursor[1], M.cursor[2] end
+  -- 0.6.0 Teil B: Zeiger mit Gegenstand, Ton, Umschalttaste, Chat-Link (Annahme für Forever: es gibt sie)
+  M.cursorInfo = nil
+  M.sounds = {}
+  M.shift = false
+  M.insertedLinks = {}
+  function GetCursorInfo() read() if not M.cursorInfo then return nil end return unpack_(M.cursorInfo, 1, 4) end
+  function PlaySound(id) M.sounds[#M.sounds + 1] = id end
+  function IsShiftKeyDown() return M.shift end
+  function ChatEdit_InsertLink(link) M.insertedLinks[#M.insertedLinks + 1] = link return false end
   function OpenAllBags() M.bagsOpened = (M.bagsOpened or 0) + 1 end
   Minimap = createFrame("Frame", "Minimap")
   TRADE_SKILLS = "Berufe"

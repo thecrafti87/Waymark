@@ -19,9 +19,9 @@ ns.Hub = Hub
 local ui = { rows = {} }
 Hub.ui = ui
 
-local WIDTH, HEIGHT = 520, 480
+local WIDTH, HEIGHT = 580, 512
 local ROW_HEIGHT, ROW_COUNT, MAX_SHOWN = 54, 5, 200
-local LIST_TOP = -100
+local LIST_TOP = -128
 local MIN_VALUES = { 1000, 5000, 10000, 50000, 200000 } -- 10 Silber, 50 Silber, 1 Gold, 5 Gold, 20 Gold
 local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" }
 local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
@@ -30,7 +30,7 @@ local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom 
 
 local state = {
   tab = "today", offset = 0, restOpen = false, entries = {}, searchText = nil, forgetKey = nil,
-  expanded = {}, confirmStart = nil, seedNote = false, confirmMode = "forget", confirmGoal = nil, chooser = nil,
+  expanded = {}, confirmStart = nil, seedNote = false, confirmMode = "forget", confirmGoal = nil, goalSearch = nil,
 }
 
 ---------------------------------------------------------------------------
@@ -146,6 +146,100 @@ local function attachTip(widget, textFn)
     end
   end)
   widget:SetScript("OnLeave", hideTip)
+end
+
+-- Ein Eingabefeld: mit der Vorlage des Spiels (InputBoxTemplate), sonst schlicht mit eigenem Hintergrund.
+-- onChange(text, vomNutzer) läuft geschützt bei jeder Änderung. Ohne Fokus-Automatik und mit Escape zum Verlassen des Feldes.
+local function newEdit(parent, width, maxLetters, onChange)
+  local box, template = makeFrame("EditBox", nil, parent, { "InputBoxTemplate" })
+  box:SetSize(width, 22)
+  if not template then
+    box.waymarkBg = makeBackground(box, 0.1, 0.1, 0.14, 0.95)
+  end
+  -- Ohne Schriftvorlage zeigt ein Eingabefeld im Spiel nichts an (Annahme, im Spiel prüfen: "ChatFontNormal" gibt es)
+  Compat.callMethod(box, "SetFontObject", "ChatFontNormal")
+  Compat.callMethod(box, "SetAutoFocus", false)
+  Compat.callMethod(box, "SetMaxLetters", maxLetters or 120)
+  Compat.callMethod(box, "SetTextInsets", 6, 6, 0, 0)
+  box:SetScript("OnEscapePressed", function(self)
+    Compat.callMethod(self, "ClearFocus")
+  end)
+  box:SetScript("OnEnterPressed", function(self)
+    Compat.callMethod(self, "ClearFocus")
+  end)
+  if onChange then
+    box:SetScript("OnTextChanged", function(self, userInput)
+      ns.safe("hub:text", onChange, self:GetText(), userInput == true)
+    end)
+  end
+  return box
+end
+
+-- Ein echtes Ankreuzfeld: CheckButton mit der Vorlage des Spiels (geschützt), sonst eine eigene Schaltfläche
+-- mit Kästchen- und Häkchen-Textur.
+local function newCheck(parent, onClick)
+  local ok, button = pcall(CreateFrame, "CheckButton", nil, parent, "UICheckButtonTemplate")
+  if not ok or type(button) ~= "table" then
+    button = CreateFrame("Button", nil, parent)
+    button.waymarkBox = button:CreateTexture(nil, "ARTWORK")
+    button.waymarkBox:SetAllPoints(button)
+    -- Annahme, im Spiel prüfen: diese Texturen gibt es im Spiel
+    if not pcall(button.waymarkBox.SetTexture, button.waymarkBox, "Interface\\Buttons\\UI-CheckBox-Up") then
+      colorTexture(button.waymarkBox, 0.2, 0.2, 0.25, 0.9)
+    end
+    button.waymarkTick = button:CreateTexture(nil, "OVERLAY")
+    button.waymarkTick:SetAllPoints(button)
+    if not pcall(button.waymarkTick.SetTexture, button.waymarkTick, "Interface\\Buttons\\UI-CheckBox-Check") then
+      colorTexture(button.waymarkTick, 0.3, 0.8, 0.4, 1)
+    end
+    button.waymarkTick:Hide()
+  end
+  button:SetSize(24, 24)
+  button:SetScript("OnClick", ns.Act.click(function(...)
+    ns.safe("hub:click", onClick, ...)
+  end))
+  return button
+end
+
+local function setChecked(button, on)
+  if button.waymarkTick then
+    button.waymarkTick:SetShown(on and true or false)
+  else
+    Compat.callMethod(button, "SetChecked", on and true or false)
+  end
+end
+
+function Hub.isChecked(button)
+  if button == nil then
+    return false
+  end
+  if button.waymarkTick then
+    return button.waymarkTick:IsShown() == true
+  end
+  local ok, checked = Compat.callMethod(button, "GetChecked")
+  return ok and checked == true
+end
+
+-- Auswahl-Schaltfläche (Sprache, Mindestwert): die gewählte ist sichtbar hervorgehoben (gedrückter Zustand,
+-- bei eigenen Schaltflächen farbiger Hintergrund). Kein Zeichen im Text.
+local function markSelected(button, selected)
+  button.waymarkSelected = selected and true or false
+  if selected then
+    Compat.callMethod(button, "LockHighlight")
+  else
+    Compat.callMethod(button, "UnlockHighlight")
+  end
+  if button.waymarkBg then
+    if selected then
+      colorTexture(button.waymarkBg, 0.2, 0.4, 0.65, 1)
+    else
+      colorTexture(button.waymarkBg, 0.2, 0.2, 0.25, 0.9)
+    end
+  end
+end
+
+function Hub.isSelected(button)
+  return button ~= nil and button.waymarkSelected == true
 end
 
 ---------------------------------------------------------------------------
@@ -265,6 +359,38 @@ local function sortedChars()
     return a < b
   end)
   return keys
+end
+
+-- Einstellungen von "Meine Ziele" (immer eine Tabelle, auch ohne Daten)
+function Hub.goalSettings()
+  local set = ns.db and ns.db.settings and ns.db.settings.goals
+  if type(set) ~= "table" then
+    return {}
+  end
+  return set
+end
+
+-- Der Suchtext im Reiter "Stand" (klein geschrieben, leer = alles zeigen)
+function Hub.goalFilterText()
+  local text = state.goalSearch
+  if type(text) ~= "string" or text == "" then
+    return nil
+  end
+  return string.lower(text)
+end
+
+-- Passt ein Ziel zur Suche (Titel und Notiz) und zum Filter "Erledigte ausblenden"? Titel und Notiz sind Nutzerinhalt.
+function Hub.goalMatches(e, needle, hideDone)
+  if hideDone and e.result.done and e.uid ~= state.forceUid then
+    return false
+  end
+  if needle then
+    local haystack = string.lower((e.result.title or "") .. " " .. (e.note or ""))
+    if not string.find(haystack, needle, 1, true) then
+      return false
+    end
+  end
+  return true
 end
 
 -- Baut die Liste der Zeilen und die Hinweise unter der Liste
@@ -387,42 +513,63 @@ local function collect()
     if state.seedNote then
       entries[#entries + 1] = { kind = "note", text = L.goalSeedNote }
     end
+    -- Gestern offen: abgelaufene, offene Heute-Ziele mit "Wieder aufnehmen" und "Weg damit"
+    local carry = Goals.carryEntries()
+    if #carry > 0 then
+      entries[#entries + 1] = { kind = "heading", text = L.carryHeading }
+      entries[#entries + 1] = { kind = "note", text = L.carryExplain }
+      for _, item in ipairs(carry) do
+        entries[#entries + 1] = { kind = "carry", item = item }
+      end
+      if #carry > 1 then
+        entries[#entries + 1] = { kind = "carryall" }
+      end
+    end
     entries[#entries + 1] = { kind = "heading", text = L.goalsHeading }
     local list = Goals.list()
+    local goalSettings = Hub.goalSettings()
+    local needle = Hub.goalFilterText()
+    local shown = 0
     if #list == 0 then
       entries[#entries + 1] = { kind = "note", text = L.goalsEmpty }
     end
     for _, e in ipairs(list) do
-      entries[#entries + 1] = { kind = "goal", entry = e }
-      if e.stale then
-        entries[#entries + 1] = { kind = "note",
-          text = string.format(L.staleGoal, Hub.ageText(e.lastSeen, "ageNeverSeen"), e.charName or "?") }
-      end
-      if e.result.note then
-        entries[#entries + 1] = { kind = "note", text = L[e.result.note] }
-      end
-      if state.expanded[Hub.goalKey(e)] then
-        local nextSeen, nextGroup, later = false, nil, 0
-        for _, step in ipairs(e.result.steps) do
-          if step.later then
-            later = later + 1
-          else
-            -- "dran" ist der erste offene Schritt und alle offenen seiner Gruppe
-            local isNext = false
-            if not step.done then
-              if not nextSeen then
-                isNext, nextSeen, nextGroup = true, true, step.group
-              elseif step.group and step.group == nextGroup then
-                isNext = true
+      if Hub.goalMatches(e, needle, goalSettings.hideDone == true) then
+        shown = shown + 1
+        entries[#entries + 1] = { kind = "goal", entry = e }
+        if e.stale then
+          entries[#entries + 1] = { kind = "note",
+            text = string.format(L.staleGoal, Hub.ageText(e.lastSeen, "ageNeverSeen"), e.charName or "?") }
+        end
+        if e.result.note then
+          entries[#entries + 1] = { kind = "note", text = L[e.result.note] }
+        end
+        if state.expanded[Hub.goalKey(e)] then
+          local nextSeen, nextGroup, later = false, nil, 0
+          for _, step in ipairs(e.result.steps) do
+            if step.later then
+              later = later + 1
+            else
+              -- "dran" ist der erste offene Schritt und alle offenen seiner Gruppe
+              local isNext = false
+              if not step.done then
+                if not nextSeen then
+                  isNext, nextSeen, nextGroup = true, true, step.group
+                elseif step.group and step.group == nextGroup then
+                  isNext = true
+                end
               end
+              entries[#entries + 1] = { kind = "step", step = step, isNext = isNext }
             end
-            entries[#entries + 1] = { kind = "step", step = step, isNext = isNext }
+          end
+          if later > 0 then
+            entries[#entries + 1] = { kind = "note", text = string.format(L.stepsLater, later) }
           end
         end
-        if later > 0 then
-          entries[#entries + 1] = { kind = "note", text = string.format(L.stepsLater, later) }
-        end
       end
+    end
+    if #list > 0 and shown == 0 then
+      entries[#entries + 1] = { kind = "note", text = L.goalsFiltered }
     end
     entries[#entries + 1] = { kind = "addgoal" }
     entries[#entries + 1] = { kind = "heading", text = L.charsHeading }
@@ -453,7 +600,7 @@ end
 
 -- Woran man ein Ziel beim Auf- und Zuklappen wiedererkennt
 function Hub.goalKey(e)
-  return tostring(e.goal.id) .. ":" .. tostring(e.char) .. ":" .. tostring(e.goal.param) .. ":" .. tostring(e.goal.target)
+  return tostring(e.uid or (tostring(e.goal.id) .. ":" .. tostring(e.char) .. ":" .. tostring(e.goal.param) .. ":" .. tostring(e.goal.target)))
 end
 
 ---------------------------------------------------------------------------
@@ -593,6 +740,7 @@ local function placeButtons(row, mode)
   row.show:ClearAllPoints()
   row.hide:ClearAllPoints()
   row.down:ClearAllPoints()
+  row.star:ClearAllPoints()
   if mode == "budget" then
     row.hide:SetWidth(100)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
@@ -603,10 +751,17 @@ local function placeButtons(row, mode)
   elseif mode == "goal" then
     row.hide:SetWidth(72)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-    row.down:SetWidth(56)
+    row.down:SetWidth(52)
     row.down:SetPoint("RIGHT", row, "RIGHT", -74, 0)
-    row.show:SetWidth(56)
-    row.show:SetPoint("RIGHT", row, "RIGHT", -132, 0)
+    row.show:SetWidth(44)
+    row.show:SetPoint("RIGHT", row, "RIGHT", -128, 0)
+    row.star:SetWidth(62)
+    row.star:SetPoint("RIGHT", row, "RIGHT", -174, 0)
+  elseif mode == "carry" then
+    row.hide:SetWidth(100)
+    row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.show:SetWidth(130)
+    row.show:SetPoint("RIGHT", row, "RIGHT", -104, 0)
   else
     row.show:SetWidth(60)
     row.show:SetPoint("RIGHT", row, "RIGHT", -110, 0)
@@ -630,8 +785,10 @@ local function resetRow(row)
   row.down:Hide()
   row.show:Hide()
   row.hide:Hide()
+  row.star:Hide()
   row.icon:Hide()
   row.hideMode = nil
+  pcall(row.title.SetMaxLines, row.title, 0)
   placeButtons(row, "default")
 end
 
@@ -644,23 +801,61 @@ local function fillGoalRow(row, entry)
     title = title .. " " .. string.format(L.goalCharLabel, e.charName)
   end
   row.title:SetText(title)
-  row.title:SetWidth(225)
-  row.where:SetText(string.format(L.goalPercent, math.floor(result.progress * 100 + 0.5)))
-  row.where:SetWidth(40)
-  row.reason:SetText(result.unavailable and L[result.unavailable] or result.summary or "")
-  row.reason:SetWidth(235)
+  row.title:SetWidth(245)
+  pcall(row.title.SetMaxLines, row.title, 1)
+  -- Marke "Heute" oder "Langfristig" und Prozent
+  local mark = (e.span == "today") and L.spanToday or L.spanLong
+  row.where:SetText(string.format(L.goalMarkLine, mark, string.format(L.goalPercent, math.floor(result.progress * 100 + 0.5))))
+  row.where:SetWidth(245)
+  local reason = result.unavailable and L[result.unavailable] or result.summary or ""
+  if e.note and e.note ~= "" then
+    reason = reason .. "\n" .. string.format(L.goalNoteLine, e.note) -- die Notiz gehört dem Spieler
+  end
+  row.reason:SetText(reason)
+  row.reason:SetWidth(245)
   row.barBg:Show()
   row.bar:SetWidth(math.max(1, math.floor(150 * result.progress)))
   row.bar:Show()
   setButtonText(row.show, L.glyphUp)
   setButtonText(row.down, L.glyphDown)
   setButtonText(row.hide, L.glyphRemove)
+  setButtonText(row.star, L.btnFavorite)
+  markSelected(row.star, e.favorite)
   -- Schaltflächen ohne Wirkung (Hoch beim ersten, Runter beim letzten Ziel) fehlen
   local total = #Goals.list()
   row.show:SetShown(e.index > 1)
   row.down:SetShown(e.index < total)
   row.hide:Show()
+  row.star:Show()
   row.hideMode = "goal"
+end
+
+-- "Gestern offen": ein abgelaufenes Ziel mit "Wieder aufnehmen" und "Weg damit"
+local function fillCarryRow(row, entry)
+  local item = entry.item
+  placeButtons(row, "carry")
+  row.title:SetText(item.title or "")
+  row.title:SetWidth(245)
+  pcall(row.title.SetMaxLines, row.title, 1)
+  row.where:SetText(L.spanYesterday)
+  row.where:SetWidth(245)
+  row.reason:SetText(item.unavailable and L[item.unavailable] or item.summary or "")
+  row.reason:SetWidth(245)
+  setButtonText(row.show, L.btnResume)
+  setButtonText(row.hide, L.btnCarryDrop)
+  row.show:Show()
+  row.hide:Show()
+  row.hideMode = "carry"
+end
+
+local function fillCarryAllRow(row)
+  row.title:SetText("")
+  row.where:SetText("")
+  row.reason:SetText("")
+  row.hide:SetWidth(170)
+  setButtonText(row.hide, L.btnResumeAll)
+  row.hide:Show()
+  row.hideMode = "carryall"
 end
 
 local STEP_DONE_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready" -- Annahme, im Spiel prüfen: diese Texturen gibt es
@@ -787,6 +982,10 @@ local function fillRow(row, entry)
     fillStepRow(row, entry)
   elseif entry.kind == "heading" or entry.kind == "note" then
     fillTextRow(row, entry)
+  elseif entry.kind == "carry" then
+    fillCarryRow(row, entry)
+  elseif entry.kind == "carryall" then
+    fillCarryAllRow(row)
   elseif entry.kind == "addgoal" then
     fillAddRow(row)
   elseif entry.kind == "budget" then
@@ -831,8 +1030,14 @@ local function rowTooltip(row)
     if e.result.summary then
       lines[#lines + 1] = e.result.summary
     end
+    if e.note and e.note ~= "" then
+      lines[#lines + 1] = string.format(L.goalNoteLine, e.note)
+    end
     lines[#lines + 1] = L.tipGoalCard
+    lines[#lines + 1] = L.tipGoalRightClick
     return lines
+  elseif entry.kind == "carry" then
+    return { entry.item.title or "", L.carryExplain }
   elseif entry.kind == "plan" or entry.kind == "restitem" then
     local candidate = entry.candidate
     local lines = { candidate.title, candidate.reason or "", Planner.minutesText(candidate.minutes) }
@@ -924,7 +1129,10 @@ local function buildRow(index)
     end
     if row.hideMode == "goal" and entry.kind == "goal" then
       Goals.move(entry.entry.index, -1)
-      Hub.refresh()
+      Hub.refreshGoals()
+    elseif row.hideMode == "carry" and entry.kind == "carry" then
+      Goals.resume(entry.item.uid)
+      Hub.refreshGoals()
     elseif row.hideMode == "budget" then
       Planner.setBudget(30)
       Hub.refresh()
@@ -960,6 +1168,13 @@ local function buildRow(index)
       Hub.showItem(entry.find)
     end
   end)
+  row.star = newButton(row, 62, 20, function()
+    local entry = row.entry
+    if entry and entry.kind == "goal" then
+      Goals.update(entry.entry.uid, { favorite = not entry.entry.favorite })
+      Hub.refreshGoals()
+    end
+  end)
   row.down = newButton(row, 24, 20, function()
     local entry = row.entry
     if row.hideMode == "budget" then
@@ -967,7 +1182,7 @@ local function buildRow(index)
       Hub.refresh()
     elseif entry and entry.kind == "goal" then
       Goals.move(entry.entry.index, 1)
-      Hub.refresh()
+      Hub.refreshGoals()
     end
   end)
   row.hide = newButton(row, 100, 20, function()
@@ -980,7 +1195,15 @@ local function buildRow(index)
     elseif row.hideMode == "goal" and entry.kind == "goal" then
       askRemoveGoal(entry.entry.goal)
     elseif row.hideMode == "addgoal" then
-      Hub.openChooser()
+      if ns.GoalWizard then
+        ns.GoalWizard.open()
+      end
+    elseif row.hideMode == "carry" and entry.kind == "carry" then
+      Goals.dismissCarry(entry.item.uid)
+      Hub.refreshGoals()
+    elseif row.hideMode == "carryall" then
+      Goals.resumeAll()
+      Hub.refreshGoals()
     elseif row.hideMode == "budget" then
       Planner.setBudget(120)
       Hub.refresh()
@@ -1009,8 +1232,13 @@ local function buildRow(index)
     end
   end)
   placeButtons(row, "default")
+  attachTip(row.star, function()
+    return L.tipFavorite
+  end)
   attachTip(row.show, function()
-    if row.hideMode == "goal" then
+    if row.hideMode == "carry" then
+      return L.tipResume
+    elseif row.hideMode == "goal" then
       return L.tipUp
     elseif row.hideMode == "plan" then
       return L.tipGo
@@ -1039,6 +1267,10 @@ local function buildRow(index)
       return L.tipRemoveGoal
     elseif row.hideMode == "addgoal" then
       return L.tipAddGoal
+    elseif row.hideMode == "carry" then
+      return L.tipCarryDrop
+    elseif row.hideMode == "carryall" then
+      return L.tipResumeAll
     elseif row.hideMode == "plan" then
       return L.tipSkip
     elseif row.hideMode == "active" then
@@ -1054,11 +1286,18 @@ local function buildRow(index)
     end
     return L.tipHide
   end)
-  -- Ein Klick auf eine Ziel-Karte klappt ihre Schritte auf oder zu
-  row:SetScript("OnClick", function()
+  -- Ein Klick auf eine Ziel-Karte klappt ihre Schritte auf oder zu, ein Rechtsklick öffnet das Menü des Ziels
+  pcall(row.RegisterForClicks, row, "LeftButtonUp", "RightButtonUp")
+  row:SetScript("OnClick", function(_, button)
     ns.safe("hub:click", function()
       local entry = row.entry
       if entry and entry.kind == "goal" then
+        if button == "RightButton" then
+          if ns.GoalBar then
+            ns.GoalBar.openMenu(entry.entry.uid)
+          end
+          return
+        end
         local key = Hub.goalKey(entry.entry)
         state.expanded[key] = not state.expanded[key] or nil
         Hub.refresh()
@@ -1161,11 +1400,11 @@ function Hub.applyTexts()
   setButtonText(ui.tabTreasures, L.tabTreasures)
   setButtonText(ui.tabStock, L.tabStock)
   ui.intro:SetText(Hub.introText())
+  ui.goalSearchHint:SetText(L.goalSearchHint)
+  ui.hideDoneText:SetText(L.gsHideDone)
+  Hub.refreshGoalMenu()
   setButtonText(ui.confirmYes, state.confirmMode == "goal" and L.btnRemoveYes or L.btnForgetYes)
   setButtonText(ui.confirmNo, L.btnCancel)
-  if state.chooser then
-    Hub.chooserRender()
-  end
   Hub.refreshMenu()
 end
 
@@ -1173,6 +1412,8 @@ function Hub.refresh()
   if not ui.frame or not ui.frame:IsShown() or ns.inCombat() then
     return
   end
+  ui.filterBar:SetShown(state.tab == "stock")
+  setChecked(ui.hideDoneBox, Hub.goalSettings().hideDone == true)
   local entries, hints = collect()
   state.entries = entries
   if state.offset > math.max(0, #entries - ROW_COUNT) then
@@ -1189,6 +1430,14 @@ function Hub.refresh()
   end
   Hub.renderRows()
   Hub.refreshMenu()
+end
+
+-- Nach einer Handlung des Spielers an einem Ziel (Stern, Wieder aufnehmen, Entfernen ...): Fenster und Leiste sofort aktualisieren
+function Hub.refreshGoals()
+  Hub.refresh()
+  if ns.GoalBar then
+    ns.GoalBar.refresh()
+  end
 end
 
 -- Nach invalidate(): das offene Fenster aktualisieren (entprellt)
@@ -1254,72 +1503,7 @@ local ACTS = {
   { "toast", "actToast", "actToastWhy" },
 }
 
--- Auswahl-Schaltfläche (Sprache, Mindestwert): die gewählte ist sichtbar hervorgehoben (gedrückter Zustand,
--- bei eigenen Schaltflächen farbiger Hintergrund). Kein Zeichen im Text.
-local function markSelected(button, selected)
-  button.waymarkSelected = selected and true or false
-  if selected then
-    Compat.callMethod(button, "LockHighlight")
-  else
-    Compat.callMethod(button, "UnlockHighlight")
-  end
-  if button.waymarkBg then
-    if selected then
-      colorTexture(button.waymarkBg, 0.2, 0.4, 0.65, 1)
-    else
-      colorTexture(button.waymarkBg, 0.2, 0.2, 0.25, 0.9)
-    end
-  end
-end
 
-function Hub.isSelected(button)
-  return button ~= nil and button.waymarkSelected == true
-end
-
--- Ein echtes Ankreuzfeld: CheckButton mit der Vorlage des Spiels (geschützt), sonst eine eigene Schaltfläche
--- mit Kästchen- und Häkchen-Textur.
-local function newCheck(parent, onClick)
-  local ok, button = pcall(CreateFrame, "CheckButton", nil, parent, "UICheckButtonTemplate")
-  if not ok or type(button) ~= "table" then
-    button = CreateFrame("Button", nil, parent)
-    button.waymarkBox = button:CreateTexture(nil, "ARTWORK")
-    button.waymarkBox:SetAllPoints(button)
-    -- Annahme, im Spiel prüfen: diese Texturen gibt es im Spiel
-    if not pcall(button.waymarkBox.SetTexture, button.waymarkBox, "Interface\\Buttons\\UI-CheckBox-Up") then
-      colorTexture(button.waymarkBox, 0.2, 0.2, 0.25, 0.9)
-    end
-    button.waymarkTick = button:CreateTexture(nil, "OVERLAY")
-    button.waymarkTick:SetAllPoints(button)
-    if not pcall(button.waymarkTick.SetTexture, button.waymarkTick, "Interface\\Buttons\\UI-CheckBox-Check") then
-      colorTexture(button.waymarkTick, 0.3, 0.8, 0.4, 1)
-    end
-    button.waymarkTick:Hide()
-  end
-  button:SetSize(24, 24)
-  button:SetScript("OnClick", ns.Act.click(function(...)
-    ns.safe("hub:click", onClick, ...)
-  end))
-  return button
-end
-
-local function setChecked(button, on)
-  if button.waymarkTick then
-    button.waymarkTick:SetShown(on and true or false)
-  else
-    Compat.callMethod(button, "SetChecked", on and true or false)
-  end
-end
-
-function Hub.isChecked(button)
-  if button == nil then
-    return false
-  end
-  if button.waymarkTick then
-    return button.waymarkTick:IsShown() == true
-  end
-  local ok, checked = Compat.callMethod(button, "GetChecked")
-  return ok and checked == true
-end
 
 local function chooseLanguage(mode)
   settings().language = mode
@@ -1403,6 +1587,7 @@ function Hub.refreshMenu()
   setChecked(set.tracker, settings().showTracker ~= false)
   setButtonText(set.unhide, string.format(L.menuUnhide, Treasures.ignoredCount()))
   setButtonText(set.diagnose, L.menuDiagnose)
+  setButtonText(set.goalsButton, L.gsOpen)
   -- Die Rollen des aktuellen Charakters
   local rec = ns.db and ns.db.chars[ns.charKey() or ""]
   local roles = rec and ns.Weights.rolesOf(rec.class) or {}
@@ -1561,6 +1746,10 @@ local function buildMenu()
   end
   y = y - 26
   set.pawn = checkRow("pawn", togglePawn, nil, true)
+  set.goalsButton = wide(function()
+    ui.menu:Hide()
+    Hub.openGoalMenu()
+  end, "gsOpenTip")
   -- Spalte 2: Hilfen
   column(2)
   set.helpsHeading = heading()
@@ -1581,6 +1770,213 @@ local function buildMenu()
   end
   panel:Hide()
 end
+
+---------------------------------------------------------------------------
+-- Einstellungen von "Meine Ziele" (eigenes Feld, erreichbar über "…")
+---------------------------------------------------------------------------
+
+-- Schalter: Name in settings.goals, Beschriftung, Satz "wofür ist das", Vorgabe wenn nichts gespeichert ist
+local GOAL_CHECKS = {
+  { "bar", "gsBar", "gsBarWhy", true },
+  { "barLocked", "gsLocked", "gsLockedWhy", false },
+  { "hideDone", "gsHideDone", "gsHideDoneWhy", false },
+  { "milestones", "gsMilestones", "gsMilestonesWhy", true },
+  { "celebrate", "gsCelebrate", "gsCelebrateWhy", true },
+  { "sound", "gsSound", "gsSoundWhy", true },
+}
+-- Regler: Name, Beschriftung, Satz, kleinster, größter Wert, Vorgabe
+local GOAL_SLIDERS = {
+  { "barScale", "gsScale", "gsScaleWhy", 0.7, 1.5, 1 },
+  { "barAlpha", "gsAlpha", "gsAlphaWhy", 0.3, 1, 0.9 },
+}
+
+local function goalFlag(name, default)
+  local value = Hub.goalSettings()[name]
+  if value == nil then
+    return default
+  end
+  return value == true
+end
+
+local function goalChanged()
+  if ns.GoalBar then
+    ns.GoalBar.applySettings()
+  end
+  Hub.refreshGoalMenu()
+  Hub.refresh()
+end
+
+function Hub.setGoalFlag(name, on)
+  local set = Hub.goalSettings()
+  set[name] = on and true or false
+  goalChanged()
+end
+
+function Hub.setGoalNumber(name, value)
+  Hub.goalSettings()[name] = value
+  if ns.GoalBar then
+    ns.GoalBar.applySettings()
+  end
+  Hub.refreshGoalMenu()
+end
+
+function Hub.refreshGoalMenu()
+  local panel = ui.goalMenu
+  if not panel then
+    return
+  end
+  panel.heading:SetText(L.gsHeading)
+  panel.intro:SetText(L.gsIntro)
+  for _, entry in ipairs(GOAL_CHECKS) do
+    panel.labels[entry[1]]:SetText(L[entry[2]])
+    panel.whys[entry[1]]:SetText(L[entry[3]])
+    setChecked(panel.checks[entry[1]], goalFlag(entry[1], entry[4]))
+  end
+  panel.syncing = true
+  for _, entry in ipairs(GOAL_SLIDERS) do
+    local value = Hub.goalSettings()[entry[1]]
+    if type(value) ~= "number" then
+      value = entry[6]
+    end
+    panel.labels[entry[1]]:SetText(L[entry[2]])
+    panel.whys[entry[1]]:SetText(L[entry[3]])
+    if panel.sliders[entry[1]] then
+      Compat.callMethod(panel.sliders[entry[1]], "SetValue", value)
+    end
+    panel.values[entry[1]]:SetText(string.format(L.gsPercent, math.floor(value * 100 + 0.5)))
+  end
+  panel.syncing = false
+  setButtonText(panel.reset, L.gsReset)
+  panel.resetWhy:SetText(L.gsResetWhy)
+  setButtonText(panel.close, L.btnClose)
+end
+
+local function buildGoalMenu()
+  local panel = CreateFrame("Frame", nil, ui.frame)
+  ui.goalMenu = panel
+  panel:SetSize(COLUMN_WIDTH * 2 + 32, 376)
+  panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  pcall(panel.SetFrameStrata, panel, "DIALOG")
+  panel:EnableMouse(true)
+  makeBackground(panel, 0.05, 0.05, 0.08, 0.97)
+  panel.checks, panel.labels, panel.whys, panel.sliders, panel.values = {}, {}, {}, {}, {}
+  panel.heading = makeText(panel, "GameFontNormal")
+  panel.heading:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -10)
+  panel.intro = makeText(panel)
+  panel.intro:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -30)
+  panel.intro:SetWidth(COLUMN_WIDTH * 2)
+  local function why(x, y, name)
+    local text = makeText(panel)
+    text:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 24, y)
+    text:SetWidth(COLUMN_WIDTH - 40)
+    text:SetHeight(26)
+    pcall(text.SetWordWrap, text, true)
+    pcall(text.SetMaxLines, text, 2)
+    panel.whys[name] = text
+  end
+  -- Spalte 1: Leiste (zeigen, sperren, Größe, Deckkraft, zurücksetzen), Spalte 2: Anzeige und Meldungen
+  local columns = { { "bar", "barLocked", "barScale", "barAlpha" }, { "hideDone", "milestones", "celebrate", "sound" } }
+  local checkByName = {}
+  for _, entry in ipairs(GOAL_CHECKS) do
+    checkByName[entry[1]] = entry
+  end
+  local sliderByName = {}
+  for _, entry in ipairs(GOAL_SLIDERS) do
+    sliderByName[entry[1]] = entry
+  end
+  for column, names in ipairs(columns) do
+    local x, y = 12 + (column - 1) * (COLUMN_WIDTH + 8), -62
+    for _, name in ipairs(names) do
+      if checkByName[name] then
+        local box = newCheck(panel, function()
+          Hub.setGoalFlag(name, not goalFlag(name, checkByName[name][4]))
+        end)
+        box:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
+        Compat.callMethod(box, "SetHitRectInsets", 0, -(COLUMN_WIDTH - 40), 0, 0)
+        local text = makeText(panel, "GameFontHighlight")
+        text:SetPoint("LEFT", box, "RIGHT", 6, 0)
+        text:SetWidth(COLUMN_WIDTH - 44)
+        panel.labels[name] = text
+        panel.checks[name] = box
+        why(x, y - 26, name)
+        y = y - 62
+      else
+        local entry = sliderByName[name]
+        local text = makeText(panel, "GameFontHighlight")
+        text:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 4, y - 2)
+        text:SetWidth(120)
+        panel.labels[name] = text
+        local made, slider = pcall(CreateFrame, "Slider", nil, panel)
+        if made and type(slider) == "table" then
+          local call = Compat.callMethod
+          call(slider, "SetOrientation", "HORIZONTAL")
+          call(slider, "SetSize", 140, 14)
+          call(slider, "SetPoint", "TOPLEFT", panel, "TOPLEFT", x + 130, y - 2)
+          call(slider, "SetMinMaxValues", entry[4], entry[5])
+          call(slider, "SetValueStep", 0.05)
+          makeBackground(slider, 0.1, 0.1, 0.12, 0.8)
+          local okThumb, thumb = call(slider, "CreateTexture", nil, "OVERLAY")
+          if okThumb and type(thumb) == "table" then
+            call(thumb, "SetSize", 10, 18)
+            colorTexture(thumb, 0.6, 0.6, 0.7, 0.9)
+            call(slider, "SetThumbTexture", thumb)
+          end
+          call(slider, "SetScript", "OnValueChanged", function(_, value)
+            if panel.syncing or type(value) ~= "number" then
+              return
+            end
+            ns.safe("hub:slider", function()
+              Hub.setGoalNumber(name, math.floor(value * 20 + 0.5) / 20)
+            end)
+          end)
+          panel.sliders[name] = slider
+        end
+        panel.values[name] = makeText(panel)
+        panel.values[name]:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 280, y - 2)
+        panel.values[name]:SetWidth(60)
+        why(x, y - 26, name)
+        y = y - 62
+      end
+    end
+    if column == 1 then
+      panel.reset = newButton(panel, COLUMN_WIDTH - 12, 22, function()
+        if ns.GoalBar then
+          ns.GoalBar.resetPosition()
+        end
+      end)
+      panel.reset:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
+      attachTip(panel.reset, function()
+        return L.gsResetWhy
+      end)
+      panel.resetWhy = makeText(panel)
+      panel.resetWhy:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 4, y - 26)
+      panel.resetWhy:SetWidth(COLUMN_WIDTH - 20)
+    end
+  end
+  panel.close = newButton(panel, 120, 22, function()
+    panel:Hide()
+  end)
+  panel.close:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -12, 10)
+  panel:Hide()
+end
+
+function Hub.openGoalMenu()
+  if not ui.frame then
+    Hub.show()
+  end
+  if not ui.goalMenu then
+    return
+  end
+  ui.goalMenu:Show()
+  Hub.refreshGoalMenu()
+end
+
+-- Die Bausteine des Fensters für die Dateien, die nach Hub.lua laden (GoalBar.lua, GoalWizard.lua): so sehen alle Fenster gleich aus
+Hub.kit = {
+  makeFrame = makeFrame, makeText = makeText, makeBackground = makeBackground, colorTexture = colorTexture,
+  newButton = newButton, newCheck = newCheck, newEdit = newEdit, setChecked = setChecked, setButtonText = setButtonText,
+  markSelected = markSelected, attachTip = attachTip, showTip = showTip, hideTip = hideTip,
+}
 
 ---------------------------------------------------------------------------
 -- Fenster bauen
@@ -1630,7 +2026,7 @@ local function buildConfirm()
       if uid then
         Goals.removeUid(uid) -- ist das Ziel nicht mehr da, wird nichts entfernt
       end
-      Hub.refresh()
+      Hub.refreshGoals()
       return
     end
     local key = state.forgetKey
@@ -1648,136 +2044,6 @@ local function buildConfirm()
   end)
   ui.confirmNo:SetPoint("BOTTOMRIGHT", ui.confirm, "BOTTOMRIGHT", -20, 14)
   ui.confirm:Hide()
-end
-
----------------------------------------------------------------------------
--- "Ziel hinzufügen": eigene Auswahl (erst das Ziel, dann die Ausprägung)
----------------------------------------------------------------------------
-
-local CHOOSER_ROWS = 7
-
-function Hub.chooserRender()
-  local chooser = state.chooser
-  if not ui.chooser or not chooser then
-    return
-  end
-  local items = {}
-  if chooser.stage == 1 then
-    for _, def in ipairs(chooser.avail) do
-      items[#items + 1] = { label = L[def.titleKey], explain = L[def.explainKey], def = def }
-    end
-    ui.chooserTitle:SetText(#items == 0 and L.chooserNone or L.chooserTitle)
-  else
-    for _, option in ipairs(chooser.def.options) do
-      items[#items + 1] = { label = option.label, option = option }
-    end
-    ui.chooserTitle:SetText(L.chooserOptionsTitle)
-  end
-  local pages = math.max(1, math.ceil(#items / CHOOSER_ROWS))
-  if chooser.page > pages then
-    chooser.page = pages
-  end
-  for i = 1, CHOOSER_ROWS do
-    local row = ui.chooserRows[i]
-    local item = items[(chooser.page - 1) * CHOOSER_ROWS + i]
-    row.item = item
-    if item then
-      setButtonText(row.button, item.label)
-      row.explain:SetText(item.explain or "")
-      row.button:Show()
-      row.explain:Show()
-    else
-      row.button:Hide()
-      row.explain:Hide()
-    end
-  end
-  setButtonText(ui.chooserCancel, L.btnCancel)
-  setButtonText(ui.chooserBack, L.btnBack)
-  setButtonText(ui.chooserPrev, L.glyphPrev)
-  setButtonText(ui.chooserNext, L.glyphNext)
-  ui.chooserPrev:SetShown(chooser.page > 1)
-  ui.chooserNext:SetShown(chooser.page < pages)
-  ui.chooserBack:SetShown(chooser.stage == 2)
-end
-
-function Hub.openChooser()
-  if not ui.chooser then
-    return
-  end
-  state.chooser = { stage = 1, page = 1, avail = Goals.available() }
-  setButtonText(ui.chooserCancel, L.btnCancel)
-  setButtonText(ui.chooserBack, L.btnBack)
-  setButtonText(ui.chooserPrev, L.glyphPrev)
-  setButtonText(ui.chooserNext, L.glyphNext)
-  ui.chooser:Show()
-  Hub.chooserRender()
-end
-
-local function chooserPick(row)
-  local item, chooser = row.item, state.chooser
-  if not item or not chooser then
-    return
-  end
-  if chooser.stage == 1 then
-    chooser.stage, chooser.def, chooser.page = 2, item.def, 1
-    Hub.chooserRender()
-  else
-    Goals.add(item.option.goal)
-    state.chooser = nil
-    ui.chooser:Hide()
-    Hub.refresh()
-  end
-end
-
-local function buildChooser()
-  ui.chooser = CreateFrame("Frame", nil, ui.frame)
-  ui.chooser:SetSize(WIDTH - 40, 330)
-  ui.chooser:SetPoint("CENTER", ui.frame, "CENTER", 0, 0)
-  pcall(ui.chooser.SetFrameStrata, ui.chooser, "DIALOG")
-  ui.chooser:EnableMouse(true)
-  makeBackground(ui.chooser, 0.05, 0.05, 0.08, 0.98)
-  ui.chooserTitle = makeText(ui.chooser, "GameFontNormal")
-  ui.chooserTitle:SetPoint("TOPLEFT", ui.chooser, "TOPLEFT", 14, -12)
-  ui.chooserTitle:SetWidth(WIDTH - 70)
-  ui.chooserRows = {}
-  for i = 1, CHOOSER_ROWS do
-    local row = {}
-    row.button = newButton(ui.chooser, WIDTH - 70, 22, function()
-      chooserPick(row)
-    end)
-    row.button:SetPoint("TOPLEFT", ui.chooser, "TOPLEFT", 14, -36 - (i - 1) * 38)
-    row.explain = makeText(ui.chooser)
-    row.explain:SetPoint("TOPLEFT", row.button, "BOTTOMLEFT", 2, -1)
-    row.explain:SetWidth(WIDTH - 74)
-    ui.chooserRows[i] = row
-  end
-  ui.chooserCancel = newButton(ui.chooser, 100, 22, function()
-    state.chooser = nil
-    ui.chooser:Hide()
-  end)
-  ui.chooserCancel:SetPoint("BOTTOMRIGHT", ui.chooser, "BOTTOMRIGHT", -14, 10)
-  ui.chooserBack = newButton(ui.chooser, 150, 22, function()
-    if state.chooser then
-      state.chooser.stage, state.chooser.page = 1, 1
-      Hub.chooserRender()
-    end
-  end)
-  ui.chooserBack:SetPoint("BOTTOMLEFT", ui.chooser, "BOTTOMLEFT", 14, 10)
-  ui.chooserPrev = newButton(ui.chooser, 110, 22, function()
-    if state.chooser then
-      state.chooser.page = math.max(1, state.chooser.page - 1)
-      Hub.chooserRender()
-    end
-  end)
-  ui.chooserPrev:SetPoint("BOTTOM", ui.chooser, "BOTTOM", -60, 10)
-  ui.chooserNext = newButton(ui.chooser, 110, 22, function()
-    if state.chooser then
-      state.chooser.page = state.chooser.page + 1
-      Hub.chooserRender()
-    end
-  end)
-  ui.chooserNext:SetPoint("BOTTOM", ui.chooser, "BOTTOM", 60, 10)
-  ui.chooser:Hide()
 end
 
 local function build()
@@ -1843,6 +2109,35 @@ local function build()
   ui.hints:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP - ROW_COUNT * ROW_HEIGHT - 22)
   ui.hints:SetWidth(WIDTH - 40)
 
+  -- Filterband im Reiter "Stand": Suchfeld "Ziele durchsuchen" und das Kästchen "Erledigte ausblenden"
+  ui.filterBar = CreateFrame("Frame", nil, frame)
+  ui.filterBar:SetSize(WIDTH - 40, 24)
+  ui.filterBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP + 26)
+  ui.goalSearch = newEdit(ui.filterBar, 190, 60, function(text, byUser)
+    state.goalSearch = (text ~= "") and text or nil
+    ui.goalSearchHint:SetShown(text == "")
+    if byUser then
+      Hub.refresh()
+    end
+  end)
+  ui.goalSearch:SetPoint("TOPLEFT", ui.filterBar, "TOPLEFT", 0, 0)
+  ui.goalSearchHint = makeText(ui.filterBar)
+  ui.goalSearchHint:SetPoint("LEFT", ui.goalSearch, "LEFT", 8, 0)
+  attachTip(ui.goalSearch, function()
+    return L.tipGoalSearch
+  end)
+  ui.hideDoneBox = newCheck(ui.filterBar, function()
+    Hub.setGoalFlag("hideDone", not goalFlag("hideDone", false))
+  end)
+  ui.hideDoneBox:SetPoint("LEFT", ui.goalSearch, "RIGHT", 16, 0)
+  ui.hideDoneText = makeText(ui.filterBar, "GameFontHighlight")
+  ui.hideDoneText:SetPoint("LEFT", ui.hideDoneBox, "RIGHT", 4, 0)
+  ui.hideDoneText:SetWidth(200)
+  attachTip(ui.hideDoneBox, function()
+    return L.gsHideDoneWhy
+  end)
+  ui.filterBar:Hide()
+
   for i = 1, ROW_COUNT do
     ui.rows[i] = buildRow(i)
   end
@@ -1876,8 +2171,8 @@ local function build()
   end
 
   buildMenu()
+  buildGoalMenu()
   buildConfirm()
-  buildChooser()
 
   frame:SetScript("OnMouseWheel", function(_, delta)
     Hub.scrollBy(-delta)
@@ -1904,11 +2199,13 @@ local function build()
     Hub.clearSearch()
     ui.menu:Hide()
     ui.confirm:Hide()
-    ui.chooser:Hide()
-    state.chooser = nil
     state.forgetKey = nil
     state.confirmGoal = nil
     state.seedNote = false
+    state.forceUid = nil
+    state.goalSearch = nil
+    ui.goalSearch:SetText("")
+    ui.goalMenu:Hide()
     hideTip()
   end)
   -- Esc schließt das Fenster
@@ -1935,6 +2232,30 @@ function Hub.show()
   ui.frame:Show()
   Hub.applyTexts()
   Hub.refresh()
+end
+
+-- Öffnet das Fenster im Reiter "Stand" und springt zur Karte dieses Ziels (Klick auf ein Ziel in der Leiste "Meine Ziele").
+-- Die Schritte der Karte klappen auf. Ist das Ziel erledigt und "Erledigte ausblenden" an, bleibt es für diesen Besuch sichtbar.
+function Hub.showGoal(uid)
+  if ns.inCombat() then
+    ns.print(L.restsInCombat)
+    return
+  end
+  Hub.show()
+  if not (ui.frame and ui.frame:IsShown()) then
+    return
+  end
+  state.goalSearch = nil
+  ui.goalSearch:SetText("")
+  state.forceUid = uid
+  state.expanded[uid] = true
+  Hub.setTab("stock")
+  for index, entry in ipairs(state.entries) do
+    if entry.kind == "goal" and entry.entry.uid == uid then
+      Hub.scrollTo(index - 1)
+      break
+    end
+  end
 end
 
 -- Öffnet oder schließt das Fenster. Im Kampf öffnet es nicht, es kommt nur eine Chat-Zeile.
@@ -2020,7 +2341,19 @@ function Hub.initMinimap()
     button:RegisterForClicks("LeftButtonUp")
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnClick", function()
-      ns.safe("minimap", Hub.toggle)
+      ns.safe("minimap", function()
+        -- Umschalt-Klick schaltet die Leiste "Meine Ziele" ein oder aus (Annahme, im Spiel prüfen: IsShiftKeyDown gibt es)
+        local shift = false
+        if Compat.has("IsShiftKeyDown") then
+          local ok, down = pcall(IsShiftKeyDown)
+          shift = ok and down == true
+        end
+        if shift and ns.GoalBar then
+          ns.GoalBar.toggle()
+        else
+          Hub.toggle()
+        end
+      end)
     end)
     button:SetScript("OnDragStart", function(self)
       self:SetScript("OnUpdate", function()
@@ -2031,7 +2364,7 @@ function Hub.initMinimap()
       self:SetScript("OnUpdate", nil)
     end)
     attachTip(button, function()
-      return { L.minimapTip, L.minimapTipDrag }
+      return { L.minimapTip, L.minimapTipGoals, L.minimapTipDrag }
     end)
   end
   Hub.placeMinimapButton()

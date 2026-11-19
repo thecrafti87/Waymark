@@ -37,6 +37,20 @@ fs.cpSync(addonDir, path.join(distDir, "Waymark"), {
   recursive: true,
   filter: (source) => !/(^|[\\/])(\.DS_Store|Thumbs\.db)$/.test(source),
 });
+// Die Tastenbelegung (Bindings.xml) lädt das Spiel allein über den Dateinamen im Addon-Ordner: sie muss im Paket sein
+// und Überschrift und Namen müssen zu den Texten in Locale.lua/Core.lua passen
+const bindingsFile = path.join(distDir, "Waymark", "Bindings.xml");
+if (!fs.existsSync(bindingsFile)) fail("Bindings.xml fehlt im Paket (Waymark/Bindings.xml).");
+{
+  const xml = fs.readFileSync(bindingsFile, "utf8");
+  const names = [...xml.matchAll(/<Binding\s+name="([^"]+)"/g)].map((m) => m[1]);
+  if (names.length === 0) fail("Bindings.xml enthält keine Tastenbelegung.");
+  for (const name of names) {
+    if (!core.includes("BINDING_NAME_" + name)) fail(`Core.lua setzt BINDING_NAME_${name} nicht.`);
+  }
+  if (!core.includes("BINDING_HEADER_WAYMARK")) fail("Core.lua setzt BINDING_HEADER_WAYMARK nicht.");
+}
+console.log("package: Bindings.xml ist im Paket");
 console.log("package: dist/Waymark/ gebaut");
 
 // Zip bauen: erst zip, dann tar -a, sonst nur der Ordner
