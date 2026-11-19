@@ -10,7 +10,9 @@ local ADDON, ns = ...
 -- Ergebnis: { title, progress = 0..1, done, summary, steps = { Schritt }, note = Schlüssel, unavailable = Schlüssel }
 -- Schritt: { key, title, done, detail, hint, kind = "quest"|"dungeon"|"craft"|"gather"|"travel"|"buy"|"sell"|"level"|"other",
 --   estMinutes = Zahl oder nil, benefit = 0..100, later = true bei Folgeschritten einer Kette }
--- Ausgewertet wird nur aus gespeicherten Daten, nie aus dem Spiel; im Kampf wird nichts neu berechnet.
+-- Ausgewertet wird im Kern aus gespeicherten Daten. Ausnahmen, immer nur außerhalb des Kampfes: Titel und Gegenstandsdetails
+-- (Compat.questTitle, Compat.itemDetails), Zauber (Compat.spellKnown) und die Startwerte beim Anlegen werden live gelesen.
+-- Im Kampf wird nichts neu berechnet.
 --
 -- 0.6.0 "Meine Ziele": Ein Ziel hat zusätzlich uid, span = "long" | "today", day (nur "today"), base (Startwert bei "today"),
 -- text, note, favorite, created, doneAt, milestones (siehe docs/Aufbau-0.6.0.md, A2). Eine Definition kann zusätzlich haben:
@@ -140,6 +142,9 @@ local function migrate(list)
     end
     if goal.span ~= "long" and goal.span ~= "today" then
       goal.span = "long"
+    end
+    if goal.doneAt and goal.announced == nil then
+      goal.announced = true -- schon erreicht und gemeldet (Stand vor der Trennung von doneAt und announced)
     end
   end
 end
@@ -304,11 +309,19 @@ local function track(entry, events)
   if result.unavailable then
     return
   end
+  if goal.span == "today" and goal.day ~= ns.dayKey() then
+    return -- abgelaufen: der Tageswechsel entscheidet nach dem letzten Stand von seinem eigenen Tag
+  end
   local migrated = goal.migrated
   goal.migrated = nil
+  -- Letzter gemessener Stand: der Tageswechsel entscheidet danach, nicht nach Werten, die erst nach 6 Uhr gelesen wurden
+  goal.lastDone = result.done and true or false
+  goal.lastDay = ns.dayKey()
   if result.done then
-    if not goal.doneAt then
-      goal.doneAt = nowTime()
+    -- doneAt gilt nur, solange das Ziel erreicht ist; announced sorgt dafür, dass goalDone nur einmal kommt
+    goal.doneAt = goal.doneAt or nowTime()
+    if not goal.announced then
+      goal.announced = true
       if not migrated then
         addHistory(goal, result.title)
         events[#events + 1] = { "goalDone", goal, result }
@@ -322,6 +335,7 @@ local function track(entry, events)
     end
     return
   end
+  goal.doneAt = nil
   if goal.span == "today" then
     goal.milestones = goal.milestones or {}
     local best
@@ -447,7 +461,9 @@ function Goals.available(ctx)
   ctx = ctx or buildContext()
   local taken = {}
   for _, goal in ipairs(stored() or {}) do
-    taken[Goals.identity(goal)] = true
+    if goal.span ~= "today" then
+      taken[Goals.identity(goal)] = true -- ein Heute-Ziel verdrängt kein langfristiges Ziel derselben Art
+    end
   end
   local out = {}
   for _, id in ipairs(Goals.order) do
@@ -480,7 +496,7 @@ function Goals.add(goal)
     return false
   end
   for _, existing in ipairs(list) do
-    if Goals.identity(existing) == Goals.identity(goal) then
+    if Goals.identity(existing) == Goals.identity(goal) and existing.span ~= "today" then
       return false
     end
   end
@@ -603,27 +619,53 @@ end
 
 -- Text des Spielers prüfen: höchstens 120 Zeichen, keine Steuerzeichen, kein "|" außer in Links und Farbcodes.
 -- Liefert den bereinigten Text oder nil und einen Fehler-Schlüssel.
+local MAX_STORED_TEXT = 400
+
+-- Ein vollständiger Link: |cAARRGGBB|Hart:...|h[Anzeigetext]|h|r
+local LINK_PATTERN = "|c%x%x%x%x%x%x%x%x|H[^|]*|h%[[^|%]]*%]|h|r"
+
+local function charCount(text)
+  local _, count = string.gsub(text, "[^\128-\191]", "")
+  return count
+end
+
+-- Text des Spielers prüfen. Steuerzeichen sind ein Fehler. Das Zeichen "|" bleibt nur in vollständigen Links erhalten, sonst wird es
+-- entfernt. Die Grenze von 120 Zeichen gilt für den sichtbaren Text (ein Link zählt mit seinem Anzeigetext), gespeichert werden höchstens
+-- 400 Zeichen. Liefert den bereinigten Text oder nil und einen Fehler-Schlüssel.
 local function cleanText(value, what)
   local errText = (what == "note") and "goalErrNote" or "goalErrText"
   local errLong = (what == "note") and "goalErrNoteLong" or "goalErrTextLong"
   if type(value) ~= "string" then
     return nil, errText
   end
-  local text = string.gsub(string.gsub(value, "^%s+", ""), "%s+$", "")
-  if string.find(text, "[%z\1-\31\127]") then
+  if string.find(value, "[%z\1-\31\127]") then
     return nil, errText
   end
-  -- Zeichen zählen, nicht Bytes (Umlaute sind zwei Bytes)
-  local _, chars = string.gsub(text, "[^\128-\191]", "")
-  if chars > MAX_TEXT then
+  -- Links herausnehmen, übrige "|" entfernen, Links wieder einsetzen
+  local pieces, visible, position = {}, {}, 1
+  while true do
+    local first, last = string.find(value, LINK_PATTERN, position)
+    local plain = string.sub(value, position, (first or 0) - 1)
+    if not first then
+      plain = string.sub(value, position)
+    end
+    plain = string.gsub(plain, "|", "")
+    pieces[#pieces + 1] = plain
+    visible[#visible + 1] = plain
+    if not first then
+      break
+    end
+    local link = string.sub(value, first, last)
+    pieces[#pieces + 1] = link
+    visible[#visible + 1] = string.match(link, "|h(%[[^|%]]*%])|h|r")
+    position = last + 1
+  end
+  local text = table.concat(pieces)
+  local shown = table.concat(visible)
+  text = string.gsub(string.gsub(text, "^%s+", ""), "%s+$", "")
+  shown = string.gsub(string.gsub(shown, "^%s+", ""), "%s+$", "")
+  if charCount(shown) > MAX_TEXT or charCount(text) > MAX_STORED_TEXT then
     return nil, errLong
-  end
-  local rest = string.gsub(text, "|c%x%x%x%x%x%x%x%x", "")
-  rest = string.gsub(rest, "|H[^|]*|h", "")
-  rest = string.gsub(rest, "|h", "")
-  rest = string.gsub(rest, "|r", "")
-  if string.find(rest, "|", 1, true) then
-    return nil, errText
   end
   return text
 end
@@ -665,6 +707,9 @@ end
 
 -- Kann diese Art mit diesem Zeitraum gerade angeboten werden? true oder false und ein Grund-Schlüssel (Locale).
 function Goals.offer(id, span, ctx)
+  if ns.inCombat() then
+    return false, "goalErrCombat"
+  end
   local def = Goals.defs[id]
   if not def then
     return false, "reasonGoalUnknown"
@@ -687,6 +732,9 @@ end
 
 -- Die Eingabefelder einer Art für Teil B (siehe fields in der Definition); eine leere Liste, wenn die Art sie nicht beschreibt
 function Goals.fields(id, span, ctx)
+  if ns.inCombat() then
+    return {}
+  end
   local def = Goals.defs[id]
   if not def or type(def.fields) ~= "function" then
     return {}
@@ -697,6 +745,9 @@ end
 
 -- Der Live-Stand für die Eingabe: Zahl (oder nil) und eine Info-Tabelle (oder nil). goal darf ein Entwurf sein ({ id, char, param ... }).
 function Goals.current(goal, ctx)
+  if ns.inCombat() then
+    return nil
+  end
   local def = type(goal) == "table" and Goals.defs[goal.id] or nil
   if not def or type(def.current) ~= "function" then
     return nil
@@ -913,6 +964,7 @@ function Goals.update(uid, changes)
     end
     staged.target = changes.target
   end
+  goal.lastDone = nil -- nach einer Änderung entscheidet der Tageswechsel nach dem Stand von jetzt
   if staged.note ~= nil then
     goal.note = staged.note or nil
   end
@@ -975,23 +1027,38 @@ function Goals.rollover()
   for position = #expired, 1, -1 do
     local index = expired[position]
     local goal = list[index]
-    local done = goal.doneAt ~= nil
-    if not done then
-      -- noch nie als erreicht gesehen (z. B. Fenster war nicht offen): jetzt auswerten, die Werte gelten noch für den alten Tag
-      local def = Goals.defs[goal.id]
+    local def = Goals.defs[goal.id]
+    local done, title
+    if def and not def.manual and goal.lastDay == goal.day and goal.lastDone ~= nil then
+      -- Es zählt der zuletzt am eigenen Tag gemessene Stand, nicht, was nach 6 Uhr im Spiel steht
+      done = goal.lastDone
+    else
+      -- Von Hand geführte Ziele (und Ziele, die am eigenen Tag nie gemessen wurden): der Stand jetzt
       local rec = (goal.char == "*") and true or ctx.chars[goal.char]
+      done = false
       if def and rec then
         local ok, raw = ns.safe("goal:" .. tostring(goal.id), def.evaluate, goal, ctx)
         if ok and type(raw) == "table" and raw.done == true and not raw.unavailable then
           done = true
-          goal.doneAt = nowTime()
-          addHistory(goal, normalizeResult(def, raw).title)
         end
       end
     end
+    if done and not goal.announced then
+      goal.announced = true
+      goal.doneAt = goal.doneAt or nowTime()
+      title = def and goal.text or tostring(goal.id)
+      local rec = ctx.chars[goal.char]
+      if def and rec then
+        local ok, raw = ns.safe("goal:" .. tostring(goal.id), def.evaluate, goal, ctx)
+        if ok and type(raw) == "table" then
+          title = normalizeResult(def, raw).title
+        end
+      end
+      addHistory(goal, title)
+    end
     table.remove(list, index)
     if not done and carry then
-      goal.milestones = nil
+      goal.milestones, goal.doneAt, goal.announced, goal.lastDone, goal.lastDay = nil, nil, nil, nil, nil
       carry[#carry + 1] = goal
     end
   end

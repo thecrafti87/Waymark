@@ -2127,7 +2127,7 @@ function luaLit(v) {
 }
 
 // Seit 0.6.0 tragen gespeicherte Ziele zusätzlich uid, span, created (und kurz migrated): für Vergleiche über die alten Felder entfernen
-const oldFields = (goals) => goals.map((g) => { const { uid, span, created, migrated, ...rest } = g; return rest; });
+const oldFields = (goals) => goals.map((g) => { const { uid, span, created, migrated, lastDay, lastDone, announced, ...rest } = g; return rest; });
 
 const GOAL_KINDS = ["quest", "dungeon", "craft", "gather", "travel", "buy", "sell", "level", "other"];
 
@@ -6284,6 +6284,7 @@ function ablaufA6a_BerufStufe(env) {
   ok("A6 Beruf langfristig offen: Rang 120 von 150", near(entryOf(env, prof.uid).result.progress, 120 / 150) && !entryOf(env, prof.uid).result.done, entryOf(env, prof.uid).result);
   const profToday = make(env, { id: "profession", span: "today", param: "Schmiedekunst", target: 5 }).goal;
   same("A6 Beruf heute: Startwert ist der Rang", profToday.base, 120);
+  ok("A6 Beruf heute offen: ohne Zuwachs Fortschritt 0, Schritt vorhanden", entryOf(env, profToday.uid).result.progress === 0 && entryOf(env, profToday.uid).result.done === false && entryOf(env, profToday.uid).result.steps.length === 1, entryOf(env, profToday.uid).result);
   env.exec(`Mock.world.skills[2].rank = 150`);
   env.fire("SKILL_LINES_CHANGED");
   env.advance(2);
@@ -6341,6 +6342,7 @@ function ablaufA6b_Gegenstaende(env) {
   ok("A6 Gegenstände: Post zählt mit: 39, offen", e.current === 39 && !e.done && /Post 7/.test(e.summary), e);
   const today = make(env, { id: "items", span: "today", param: 6001, target: 5 }).goal;
   same("A6 Gegenstände heute: Startwert ist die Anzahl beim Anlegen", today.base, 39);
+  ok("A6 Gegenstände heute offen: 0 von 5", entryOf(env, today.uid).result.progress === 0 && entryOf(env, today.uid).result.done === false && entryOf(env, today.uid).result.valueText === "0 / 5", entryOf(env, today.uid).result);
   env.exec("Mock.put(0, 10, 6001, 5)");
   env.fire("BAG_UPDATE_DELAYED");
   env.advance(2);
@@ -6392,6 +6394,7 @@ function ablaufA6c_Quests(env) {
   env.advance(2);
   ok("A6 Quest erledigt: der Bestand merkt es, das Ziel ist erreicht", env.rec().questsDone[555] === true && entryOf(env, q.uid).result.done === true && entryOf(env, q.uid).result.progress === 1);
   const q2 = make(env, { id: "quest", span: "today", param: 558 }).goal;
+  ok("A6 Quest heute offen: Schritt mit Quest-Nummer", entryOf(env, q2.uid).result.done === false && entryOf(env, q2.uid).result.steps[0].questID === 558, entryOf(env, q2.uid).result);
   env.exec(`Mock.completedQuests[558] = true`);
   env.fire("QUEST_TURNED_IN", 558);
   env.advance(2);
@@ -6489,7 +6492,7 @@ function ablaufA7_Eingaben(env) {
   const base = { id: "counter", span: "long", text: "Test", target: 5 };
   same("A7 Zahl 0, negativ, Bruch, zu groß, kein Zahl-Typ", [err({ ...base, target: 0 }), err({ ...base, target: -3 }), err({ ...base, target: 2.5 }), err({ ...base, target: 100001 }), err({ ...base, target: "7" }), err({ ...base, target: null })], ["goalErrMin", "goalErrMin", "goalErrWhole", "goalErrMax", "goalErrNumber", "goalErrNumber"]);
   same("A7 unendlich und NaN", [env.ev(`(function() local _, e = ns.Goals.create({ id = "counter", span = "long", text = "Inf", target = math.huge }) return e end)()`), env.ev(`(function() local _, e = ns.Goals.create({ id = "counter", span = "long", text = "Nan", target = 0/0 }) return e end)()`)], ["goalErrMax", "goalErrNumber"]);
-  same("A7 Text: zu lang (121 Zeichen), Steuerzeichen, '|' ohne Link, leer, kein Text", [err({ ...base, text: "a".repeat(121) }), err({ ...base, text: "Zeile\nZwei" }), err({ ...base, text: "Pipe | allein" }), err({ ...base, text: "   " }), err({ ...base, text: undefined })], ["goalErrTextLong", "goalErrText", "goalErrText", "goalErrTextEmpty", "goalErrTextEmpty"]);
+  same("A7 Text: zu lang (121 Zeichen), Steuerzeichen, '|' ohne Link, leer, kein Text", [err({ ...base, text: "a".repeat(121) }), err({ ...base, text: "Zeile\nZwei" }), err({ ...base, text: "Pipe | allein" }), err({ ...base, text: "   " }), err({ ...base, text: undefined })], ["goalErrTextLong", "goalErrText", null, "goalErrTextEmpty", "goalErrTextEmpty"]); // "|" ohne Link wird entfernt, kein Fehler
   same("A7 Text: 120 Umlaute (240 Bytes) sind erlaubt, 121 nicht", [err({ ...base, text: "ä".repeat(120) }), err({ ...base, text: "ä".repeat(121), target: 6 })], [null, "goalErrTextLong"]);
   same("A7 Text mit Link und Farbe ist erlaubt", err({ ...base, text: "|cff1eff00|Hitem:6001::::::::60|h[Ding]|h|r sammeln", target: 7 }), null);
   same("A7 Notiz: zu lang und Steuerzeichen", [err({ ...base, text: "N1", note: "n".repeat(121) }), err({ ...base, text: "N2", note: "x\ty" })], ["goalErrNoteLong", "goalErrNote"]);
@@ -6639,6 +6642,9 @@ function ablaufA10b_Geheim(env) {
   same("A10 geheime Werte: Erfahrung, Ehre und Geld bleiben ungemerkt (nichts Geheimes gespeichert)", [env.rec().xp, env.rec().honorTotal, JSON.stringify(env.ev("WaymarkDB")).includes("<secret>")], [undefined, undefined, false]);
   same("A10 geheime Werte: Compat-Helfer", [env.ev("ns.Compat.spellKnown(1000)"), env.ev("ns.Compat.honorKills()"), env.ev("ns.Compat.experience()")], [null, null, null]);
   env.exec("ns.Goals.create({ id = 'level', span = 'today', param = 'percent', target = 5 })");
+  env.exec("ns.Goals.rollover() ns.Goals.invalidate() ns.Goals.list()");
+  const status = env.ev("Mock.status()");
+  same("A10 geheime Werte am Ende: nichts Geheimes angefasst, kein ns.safe-Fehler, Liste weiter vollständig", [status.secretHits, status.safeErrors, goalList(env).length], [0, 0, 6]);
   env.clean("A10 geheim");
 }
 
@@ -6732,6 +6738,158 @@ function ablaufA10e_FastNichts(env) {
   env.clean("A10 nothing");
 }
 
+
+// 11. Nachbesserung 0.6.0: Erreicht-Zustand, Tageswechsel nach dem letzten Stand, Identität über uid, Kampfsperre, Texte
+function ablaufA11_Nachbesserung(env) {
+  env.boot();
+  env.advance(2);
+  recordHooks(env);
+  const day1 = localEpoch(2026, 11, 19, 12);
+  const day2 = localEpoch(2026, 11, 20, 7);
+  setTime(env, day1);
+  const upd = (uid, changes) => env.ev("{ ns.Goals.update(" + JSON.stringify(uid) + ", " + luaLit(changes) + ") }");
+  const setRep = (list) => {
+    env.exec("Mock.world.reputations = " + luaLit(list));
+    env.fire("UPDATE_FACTION");
+    env.advance(2);
+  };
+  const faction = (id, name, value) => ({ name, factionID: id, standing: 5, value, min: 0, max: 9000 });
+  setRep([faction(76, "Orgrimmar", 1000), faction(77, "Zweite", 1000)]);
+  const a = make(env, { id: "counter", span: "today", text: "A", target: 2 }).goal;
+  const b = make(env, { id: "counter", span: "today", text: "B", target: 2 }).goal;
+  const c = make(env, { id: "check", span: "today", text: "C" }).goal;
+  const d = make(env, { id: "counter", span: "long", text: "D", target: 2 }).goal;
+  const re = make(env, { id: "reputation", span: "today", param: 76, target: 1000 }).goal;
+  const rf = make(env, { id: "reputation", span: "today", param: 77, target: 5000 }).goal;
+  const rl = make(env, { id: "reputation", span: "long", param: 76, target: 6 });
+  ok("A11: Heute- und Langfristig-Ziel derselben Fraktion sind beide anlegbar", rl.err === null && rl.goal, rl);
+  upd(a.uid, { count: 2 });
+  upd(b.uid, { count: 2 });
+  upd(c.uid, { checked: true });
+  upd(d.uid, { count: 2 });
+  setRep([faction(76, "Orgrimmar", 2500), faction(77, "Zweite", 1500)]);
+  env.exec("ns.Goals.list()");
+  ok("A11: erreichte Ziele haben doneAt und sind gemeldet (announced)", [a, b, c, d, re].every((g) => env.ev("ns.Goals.byUid(" + JSON.stringify(g.uid) + ").announced") === true && env.ev("ns.Goals.byUid(" + JSON.stringify(g.uid) + ").doneAt") > 0));
+  // wieder offen: Zielwert höher, Zähler zurück, Häkchen weg
+  upd(a.uid, { target: 5 });
+  upd(b.uid, { count: 0 });
+  upd(c.uid, { checked: false });
+  upd(d.uid, { count: 0 });
+  env.exec("ns.Goals.list()");
+  same("A11: doneAt fällt weg, sobald ein Ziel nicht mehr erreicht ist; announced bleibt", [env.ev("ns.Goals.byUid(" + JSON.stringify(b.uid) + ").doneAt"), env.ev("ns.Goals.byUid(" + JSON.stringify(b.uid) + ").announced")], [null, true]);
+  upd(d.uid, { count: 2 });
+  env.exec("ns.Goals.list()");
+  same("A11: nach erneutem Erreichen kommt goalDone nicht noch einmal", eventsOf(env, "done").filter((x) => x[1] === d.uid).length, 1);
+  upd(b.uid, { count: 0 });
+  // Tageswechsel
+  setTime(env, day2);
+  setRep([faction(76, "Orgrimmar", 100), faction(77, "Zweite", 9000)]); // nach 6 Uhr: E verliert Ruf, F springt hoch
+  env.exec("ns.Goals.list()"); // zählt für abgelaufene Heute-Ziele nicht mehr als Messung
+  same("A11: der Tageswechsel behandelt die fünf abgelaufenen Heute-Ziele", env.ev("ns.Goals.rollover()"), 5);
+  const carry = env.ev("ns.db.carryOver").map((g) => g.uid).sort();
+  same("A11: Zielwert erhöht, Zähler zurück, Häkchen weg: alle drei wandern nach Gestern offen", [a.uid, b.uid, c.uid].every((u) => carry.includes(u)), true);
+  ok("A11: Ruf nach dem letzten Stand von gestern: erreicht (trotz Verlust nach 6 Uhr) verschwindet, nicht erreicht (trotz Sprung nach 6 Uhr) bleibt offen", !carry.includes(re.uid) && carry.includes(rf.uid), carry);
+  same("A11: genau diese vier kommen nach Gestern offen", carry.length, 4);
+  same("A11: goalDone kam je erreichtem Ziel genau einmal", eventsOf(env, "done").map((x) => x[1]).sort(), [a.uid, b.uid, c.uid, d.uid, re.uid].sort());
+  same("A11: das langfristige Ziel D und das langfristige Ruf-Ziel bleiben", env.ev("#ns.db.goals"), 2);
+  // Hub öffnen ruft den Tageswechsel auf
+  env.exec("ns.db.goals[#ns.db.goals + 1] = { id = 'counter', uid = 'alt-hub', char = ns.charKey(), span = 'today', day = '1999-01-01', text = 'Hub', target = 3, count = 0 }");
+  env.slash("/waymark");
+  ok("A11: das Öffnen des Fensters wendet den Tageswechsel an", env.ev("ns.Goals.byUid('alt-hub') == nil") === true && env.ev("#ns.db.carryOver") === 5);
+  env.clean("A11 Erreicht-Zustand");
+}
+
+function ablaufA12_Identitaet(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("Mock.world.reputations = { { name = 'Orgrimmar', factionID = 76, standing = 5, value = 3400, min = 3000, max = 9000 } }");
+  env.fire("UPDATE_FACTION");
+  env.advance(2);
+  const today = make(env, { id: "reputation", span: "today", param: 76, target: 500 }).goal;
+  const long = make(env, { id: "reputation", span: "long", param: 76, target: 6 }).goal;
+  ok("A12: zwei Ziele derselben Art und Fraktion", today && long && today.uid !== long.uid);
+  // Das alte Hinzufügen (Auswahl) darf ein langfristiges Ziel nicht wegen eines Heute-Ziels ablehnen
+  env.exec("ns.db.goals = { ns.db.goals[1] } ns.Goals.invalidate()");
+  same("A12: ein Heute-Ziel verdrängt das langfristige Ziel in der Auswahl nicht", [env.ev("ns.Goals.add({ id = 'reputation', char = ns.charKey(), param = 76, target = 6, from = 5 })"), env.ev("#ns.db.goals")], [true, 2]);
+  same("A12: ein zweites langfristiges Ziel gleicher Art wird dort weiter abgelehnt", env.ev("ns.Goals.add({ id = 'reputation', char = ns.charKey(), param = 76, target = 6, from = 5 })"), false);
+  // Hub: Entfernen trifft das richtige Ziel
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  const t2 = make(env, { id: "reputation", span: "today", param: 76, target: 500 }).goal;
+  const l2 = make(env, { id: "reputation", span: "long", param: 76, target: 6 }).goal;
+  env.openWin();
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const row = focus(env, "e.kind == 'goal' and e.entry.span == 'today'");
+  ok("A12: Zeile des Heute-Ziels gefunden", row > 0, row);
+  env.exec("local r = ns.Hub.ui.rows[" + row + "] r.hide._scripts.OnClick(r.hide) ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("A12: Hub entfernt das Heute-Ziel, das langfristige bleibt", env.ev("(function() local t = {} for i, g in ipairs(ns.db.goals) do t[i] = g.uid end return t end)()"), [l2.uid]);
+  // Planer mit zwei Gold-farmen-Zielen
+  env.exec("ns.Treasures.find = function() return { { rule = 'valuables', value = 50000, key = 'v1', itemID = 1, action = 'sell', title = 'Ding' } }, {} end ns.Goals.invalidate()");
+  const g1 = make(env, { id: "goldfarm", span: "today", target: 1000000 }).goal;
+  const g2 = make(env, { id: "goldfarm", span: "today", target: 2000000 }).goal;
+  const steps = env.ev("(function() local t = {} for _, s in ipairs(ns.Goals.openSteps()) do if s.goal.goal.id == 'goldfarm' then t[#t + 1] = s.goal.goal.uid end end return t end)()");
+  same("A12: beide Gold-farmen-Ziele liefern einen Schritt", steps.sort(), [g1.uid, g2.uid].sort());
+  const plan = env.ev("ns.Planner.plan()");
+  const cands = [...plan.quick, ...plan.items].filter((x) => x.goalId);
+  ok("A12: Planer-Kandidaten tragen die uid als goalId (keine Identität)", cands.length > 0 && cands.every((x) => [g1.uid, g2.uid].includes(x.goalId)), cands.map((x) => x.goalId));
+  ok("A12: Planer-Schlüssel enthalten die uid, die beiden Ziele kollidieren nicht", new Set(cands.map((x) => x.key)).size === cands.length && cands.every((x) => x.key.includes(x.goalId)), cands.map((x) => x.key));
+  // alte Planer-Daten mit Identität als goalId: kein Absturz
+  env.exec("ns.db.activeByChar[ns.charKey()] = { kind = 'quest', goalId = 'gold|*|nil', stepKey = 'x', title = 'Alt', key = 'alt', startedAt = time() } ns.Planner.invalidate() ns.Planner.check()");
+  env.advance(2);
+  env.exec("Mock.forgetErrors()");
+  env.clean("A12");
+}
+
+function ablaufA13_Briefkasten(env) {
+  env.boot();
+  env.advance(2);
+  make(env, { id: "goldfarm", span: "today", target: 1000000 });
+  env.exec("ns.db.chars['Zweit-Testrealm'] = { name = 'Zweit', realm = 'Testrealm', level = 20 } Mock.addMail{ sender = 'Zweit', money = 4000, items = {} } Mock.addMail{ sender = 'Fremder', money = 1500, items = {} }");
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  same("A13: der Cache kennt beide Briefe", env.ev("ns.GoldFarm.mailCount"), 2);
+  // Brief 1 verschwindet, die Nummern rutschen nach (kein Ereignis dazwischen): Nummer 1 ist jetzt der Brief des Fremden
+  env.exec("table.remove(Mock.world.mail, 1)");
+  env.exec("Mock.playerTake(1)");
+  same("A13: nach dem Nehmen ist der Cache ungültig", env.ev("next(ns.GoldFarm.mailCache) == nil"), true);
+  env.advance(1);
+  same("A13: der Cache passte nicht mehr zum Absender: nichts abgezogen, der fremde Erlös zählt voll", farmGoals(env).map((g) => g.gained), [1500]);
+  env.exec("Mock.addMail{ sender = 'Zweit', money = 800, items = {} }");
+  env.fire("MAIL_INBOX_UPDATE");
+  env.advance(1);
+  env.exec("Mock.playerTake(2)");
+  env.advance(1);
+  same("A13: ein frischer Cache zieht eigene Post weiter ab", farmGoals(env).map((g) => g.gained), [1500]);
+  env.clean("A13");
+}
+
+function ablaufA14_Kampfsperre(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  same("A14: im Kampf liefern offer, fields und current nichts", [env.ev("{ ns.Goals.offer('counter', 'long') }"), env.ev("#ns.Goals.fields('counter', 'long')"), env.ev("ns.Goals.current({ id = 'level', char = ns.charKey() })"), env.reads()], [[false, "goalErrCombat"], 0, null, reads]);
+  env.exec("Mock.setCombat(false)");
+  same("A14: danach wieder wie vorher", [env.ev("{ ns.Goals.offer('counter', 'long') }")[0], env.ev("#ns.Goals.fields('counter', 'long') > 0")], [true, true]);
+  env.clean("A14");
+}
+
+function ablaufA15_Texte(env) {
+  env.boot();
+  env.advance(2);
+  const text = (t, extra = {}) => make(env, { id: "check", span: "long", text: t, ...extra });
+  const code = "|cff1eff00|Hitem:6001::::::::60|h[";
+  const link = (name) => code + name + "]|h|r";
+  same("A15: '|' ohne Link wird entfernt", text("a|b").goal.text, "ab");
+  same("A15: ein halber Link verliert seine '|'", text(code + "Ding]").goal.text.includes("|"), false);
+  same("A15: ein vollständiger Link bleibt erhalten", text("Sammle " + link("Ding")).goal.text, "Sammle " + link("Ding"));
+  same("A15: die Grenze 120 gilt für den sichtbaren Text: 100 Zeichen im Link plus Code sind erlaubt", text(link("x".repeat(100)), {}).err, null);
+  same("A15: 125 sichtbare Zeichen im Link sind zu lang", text("y" + link("x".repeat(125))).err, "goalErrTextLong");
+  same("A15: viele kurze Links: sichtbar kurz, aber gespeichert über 400 Zeichen: zu lang", text(Array.from({ length: 14 }, () => link("a")).join("")).err, "goalErrTextLong");
+  same("A15: Steuerzeichen bleiben ein Fehler", text("Zeile\nZwei").err, "goalErrText");
+  same("A15: nur '|' ergibt einen leeren Text", text("|||").err, "goalErrTextEmpty");
+  same("A15: die Notiz folgt denselben Regeln", [text("N", { note: "x|y" }).goal.note, text("N2", { note: "n".repeat(121) }).err], ["xy", "goalErrNoteLong"]);
+  env.clean("A15");
+}
 
 const PLAN = [
   [ablauf01Start, BOTH],
@@ -6919,6 +7077,11 @@ const PLAN = [
   [ablaufA10c_Fehlendes, BOTH],
   [ablaufA10d_Befehle, BOTH],
   [ablaufA10e_FastNichts, ["nothing"]],
+  [ablaufA11_Nachbesserung, BOTH],
+  [ablaufA12_Identitaet, BOTH],
+  [ablaufA13_Briefkasten, BOTH],
+  [ablaufA14_Kampfsperre, BOTH],
+  [ablaufA15_Texte, BOTH],
 ];
 
 zusatzStatisch();

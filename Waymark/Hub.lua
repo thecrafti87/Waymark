@@ -870,7 +870,7 @@ end
 
 local function askRemoveGoal(goal)
   state.confirmMode = "goal"
-  state.confirmGoal = Goals.identity(goal) -- die Identität, nicht die Listen-Nummer: die Liste kann sich inzwischen ändern
+  state.confirmGoal = goal.uid -- die uid, nicht die Listen-Nummer: die Liste kann sich inzwischen ändern
   ui.confirmText:SetText(L.confirmRemoveGoal)
   setButtonText(ui.confirmYes, L.btnRemoveYes)
   ui.confirm:Show()
@@ -1625,10 +1625,10 @@ local function buildConfirm()
       return
     end
     if state.confirmMode == "goal" then
-      local identity = state.confirmGoal
+      local uid = state.confirmGoal
       state.confirmGoal = nil
-      if identity then
-        Goals.removeByIdentity(identity) -- ist das Ziel nicht mehr da, wird nichts entfernt
+      if uid then
+        Goals.removeUid(uid) -- ist das Ziel nicht mehr da, wird nichts entfernt
       end
       Hub.refresh()
       return
@@ -1927,6 +1927,7 @@ function Hub.show()
   if not ui.frame then
     build()
   end
+  Goals.rollover() -- Tageswechsel prüfen, bevor die Ziele gezeigt werden
   -- Das Fenster öffnet auf "Heute"
   if not ui.frame:IsShown() then
     Hub.setTab("today")

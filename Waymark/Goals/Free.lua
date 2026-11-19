@@ -43,6 +43,7 @@ Goals.register({
   end,
   evaluate = evaluateCounter,
   needsText = true,
+  manual = true, -- vom Spieler von Hand geführt: der Tageswechsel wertet den Stand von jetzt aus
   range = function()
     return 1, MAX_TARGET
   end,
@@ -71,6 +72,7 @@ Goals.register({
   end,
   evaluate = evaluateCheck,
   needsText = true,
+  manual = true, -- vom Spieler von Hand geführt: der Tageswechsel wertet den Stand von jetzt aus
   noTarget = true,
   init = function(goal)
     goal.checked = false

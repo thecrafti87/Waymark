@@ -21,7 +21,7 @@ local Goals = ns.Goals
 
 local clamp01 = Goals.clamp01
 
-local GoldFarm = { lastMoney = nil, pending = nil, mailCache = {} }
+local GoldFarm = { lastMoney = nil, pending = nil, mailCache = {}, mailCount = nil }
 ns.GoldFarm = GoldFarm
 
 local OWN_MAIL_WINDOW = 5 -- Sekunden
@@ -130,6 +130,7 @@ function GoldFarm.cacheMail()
     end
   end
   GoldFarm.mailCache = cache
+  GoldFarm.mailCount = count
 end
 
 -- Der Haken: Geld oder alles aus Brief "index" wurde genommen. Ist der Absender ein eigener Charakter, wird der Betrag vorgemerkt.
@@ -139,9 +140,26 @@ function GoldFarm.onTake(index)
   end
   local sender, money = headerOf(index)
   local cached = GoldFarm.mailCache[index]
-  if cached and (not money or money <= 0) then
-    money = cached.money -- die Kopfzeile ist schon leer: der Wert von vorhin gilt
-    sender = sender or cached.sender
+  -- Nach dem Nehmen gilt der Cache für alle Nummern nicht mehr (die Briefe rutschen nach); der nächste Stand kommt mit dem nächsten Ereignis
+  GoldFarm.mailCache = {}
+  local countBefore = GoldFarm.mailCount
+  GoldFarm.mailCount = nil
+  if (not money or money <= 0) and cached then
+    -- Die Kopfzeile ist schon leer: der Wert von vorhin gilt nur, wenn er sicher zu diesem Brief gehört.
+    -- Nennt die Kopfzeile den Absender, muss er mit dem gemerkten übereinstimmen; nennt sie keinen, muss die Zahl der Briefe
+    -- seit dem Cache gleich geblieben sein. Lieber zu wenig abziehen als einen fremden Erlös kürzen.
+    local fits
+    if sender then
+      fits = (sender == cached.sender)
+    else
+      local okCount, count = Compat.try("GetInboxNumItems")
+      count = okCount and Compat.num(count) or nil
+      fits = (count ~= nil and count == countBefore)
+    end
+    if fits then
+      money = cached.money
+      sender = sender or cached.sender
+    end
   end
   if not sender or not money or money <= 0 or not ownSender(sender) then
     return

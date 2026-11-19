@@ -69,6 +69,8 @@ function readers.basics(rec)
   rec.xpMax = xpMax or rec.xpMax
   -- Ehrenhafte Siege (0.6.0, Ziel "Ehre"). Das Spiel zählt sie je Sitzung und fängt nach dem Einloggen bei 0 an:
   -- Waymark führt eine eigene Gesamtzahl (honorTotal) über Sitzungen hinweg. Annahme, im Spiel prüfen: GetPVPSessionStats.
+  -- Bekannte Grenze: Ein kleinerer Wert als beim letzten Lesen heißt "neue Sitzung" (dann zählt der volle Wert). Hat die neue Sitzung vor
+  -- dem ersten Lesen schon mehr Siege als honorSeen, wird die Differenz zu wenig gezählt, denn die Sitzungsgrenze ist nicht erkennbar.
   local kills = Compat.honorKills()
   if kills then
     if rec.honorSeen == nil then

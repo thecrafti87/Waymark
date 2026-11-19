@@ -143,6 +143,9 @@ end
 ---------------------------------------------------------------------------
 
 local function goalKeyOf(goal)
+  if goal.uid then
+    return "u" .. tostring(goal.uid) -- seit 0.6.0 trägt jedes Ziel eine uid (zwei Ziele derselben Art bleiben getrennt)
+  end
   return tostring(goal.id) .. ":" .. tostring(goal.char) .. ":" .. tostring(goal.param) .. ":" .. tostring(goal.target)
 end
 
@@ -178,7 +181,7 @@ local function goalCandidates(myKey, out, claimed, levelCand)
           kind = step.kind, minutes = Timing.estimate(step.kind, step.estMinutes), benefit = step.benefit, source = "goal",
           goalTitle = result.title, char = entry.char, questID = step.questID,
           weight = GOAL_WEIGHT[entry.index or 0] or 1, hint = step.hint,
-          goalId = Goals.identity(entry.goal), stepKey = step.key, siblings = siblings,
+          goalId = entry.goal.uid or Goals.identity(entry.goal), stepKey = step.key, siblings = siblings,
         }
       end
     end
@@ -418,7 +421,9 @@ local function verifyActive(openKeys)
   if active.goalId then
     local entry
     for _, candidate in ipairs(Goals.list()) do
-      if Goals.identity(candidate.goal) == active.goalId then
+      -- Ältere Daten tragen die Identität statt der uid: sie finden das erste langfristige Ziel dieser Art, sonst ist das Ziel weg
+      if candidate.goal.uid == active.goalId
+        or (candidate.span ~= "today" and Goals.identity(candidate.goal) == active.goalId) then
         entry = candidate
         break
       end

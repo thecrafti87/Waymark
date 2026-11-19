@@ -1286,7 +1286,7 @@ local function installGoalsCommon()
   end
   local function moneyLater()
     M.timerSeq = M.timerSeq + 1
-    M.timers[#M.timers + 1] = { due = M.clockMs + 200, fn = function() M.fire("PLAYER_MONEY") end, seq = M.timerSeq }
+    M.timers[#M.timers + 1] = { due = M.clockMs + 200, fn = function() M.fire("PLAYER_MONEY") if W.mailOpen then M.fire("MAIL_INBOX_UPDATE") end end, seq = M.timerSeq }
   end
   -- Waymark darf TakeInboxMoney und AutoLootMailItem nie aufrufen (installForbidden zählt jeden Aufruf als Verstoß). Nur die Eingaben
   -- des Spielers dürfen sie auslösen: Mock.playerTake(index) und Mock.playerLoot(index) setzen dafür M.playerAction.
