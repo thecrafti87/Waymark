@@ -1,13 +1,18 @@
 local ADDON, ns = ...
 
--- Ziel "Gold sparen": 100, 500 oder 1000 Gold, für den aktuellen Charakter oder das ganze Konto.
+-- Ziel "Gold sparen": ein frei wählbarer Betrag (1 bis 1.000.000 Gold), für den aktuellen Charakter oder das ganze Konto.
+-- Die festen Beträge 100, 500 und 1000 Gold sind nur noch Vorschläge. Zeitraum: langfristig (zählt den Kontostand).
 
 local L = ns.L
 local Goals = ns.Goals
 
 local clamp01 = Goals.clamp01
 
-local TARGETS = { 1000000, 5000000, 10000000 } -- 100, 500, 1000 Gold in Kupfer
+local COPPER_PER_GOLD = 10000
+local TARGETS = { 1000000, 5000000, 10000000 } -- 100, 500, 1000 Gold in Kupfer (Vorschläge der alten Auswahl)
+local SUGGESTIONS = { 10000000, 50000000, 100000000 } -- 1.000, 5.000, 10.000 Gold in Kupfer (Startvorschläge der Eingabe)
+local MIN_TARGET = 1 * COPPER_PER_GOLD
+local MAX_TARGET = 1000000 * COPPER_PER_GOLD
 
 -- Gold des Charakters oder (char = "*") des Kontos: der aktuelle Charakter plus alle erreichbaren
 -- (gleicher Realm, gleiche Fraktion); nil, wenn nichts bekannt ist
@@ -21,6 +26,29 @@ local function goldOf(ctx, charKey)
 end
 Goals.goldOf = goldOf
 
+-- Der Schritt "Wertvolles aus Schätze verkaufen" (auch für "Gold farmen"): nur für den aktuellen Charakter und das Konto.
+-- remaining = was noch fehlt (Kupfer). Liefert den Schritt oder nil, wenn nichts zum Verkaufen bereitliegt.
+function Goals.sellStep(ctx, charKey, remaining)
+  if charKey ~= "*" and charKey ~= ctx.myKey then
+    return nil
+  end
+  local total, keys = 0, {}
+  for _, find in ipairs(ctx.finds()) do
+    if find.rule == "valuables" and type(find.value) == "number" then
+      total = total + find.value
+      keys[#keys + 1] = ns.Planner and ns.Planner.findKey(find) or ("sell:" .. tostring(find.key or find.itemID))
+    end
+  end
+  if total <= 0 then
+    return nil
+  end
+  return {
+    key = "sell", kind = "sell", done = false, treasureKeys = keys,
+    benefit = math.min(100, math.floor(total / math.max(remaining, 1) * 100)),
+    title = string.format(L.stepSell, ns.formatMoney(total)), hint = L.stepSellHint,
+  }
+end
+
 local function evaluate(goal, ctx)
   local have = goldOf(ctx, goal.char)
   if not have then
@@ -32,26 +60,15 @@ local function evaluate(goal, ctx)
   local result = {
     title = title, progress = clamp01(have / target), done = have >= target, steps = {},
     summary = string.format(L.goldSummary, ns.formatMoney(have), ns.formatMoney(target)),
+    valueText = ns.formatMoney(have) .. " / " .. ns.formatMoney(target), current = have, target = target,
   }
   if have >= target then
     return result
   end
   -- Was laut "Schätze" zum Verkaufen bereitliegt (gilt nur für den aktuellen Charakter und das Konto)
-  if goal.char == "*" or goal.char == ctx.myKey then
-    local total, keys = 0, {}
-    for _, find in ipairs(ctx.finds()) do
-      if find.rule == "valuables" and type(find.value) == "number" then
-        total = total + find.value
-        keys[#keys + 1] = ns.Planner and ns.Planner.findKey(find) or ("sell:" .. tostring(find.key or find.itemID))
-      end
-    end
-    if total > 0 then
-      result.steps[1] = {
-        key = "sell", kind = "sell", done = false, treasureKeys = keys,
-        benefit = math.min(100, math.floor(total / (target - have) * 100)),
-        title = string.format(L.stepSell, ns.formatMoney(total)), hint = L.stepSellHint,
-      }
-    end
+  local step = Goals.sellStep(ctx, goal.char, target - have)
+  if step then
+    result.steps[1] = step
   end
   return result
 end
@@ -82,6 +99,27 @@ Goals.register({
   titleKey = "goalGoldTitle",
   explainKey = "goalGoldExplain",
   scope = "account",
+  category = "gold",
+  spans = { long = true },
+  icon = "Interface\\Icons\\INV_Misc_Coin_01", -- Annahme, im Spiel prüfen: dieses Symbol gibt es
   options = options,
   evaluate = evaluate,
+  -- Beträge in Kupfer (Teil B rechnet Gold mit 10.000 um); frei von 1 bis 1.000.000 Gold
+  range = function()
+    return MIN_TARGET, MAX_TARGET
+  end,
+  validate = function(draft, ctx)
+    if draft.char ~= "*" and goldOf(ctx, draft.char) == nil then
+      return "goalErrNoValue"
+    end
+  end,
+  fields = function(ctx)
+    return {
+      { key = "char", kind = "character", default = ctx.myKey, allowAccount = true },
+      { key = "target", kind = "money", default = SUGGESTIONS[1], min = MIN_TARGET, max = MAX_TARGET, suggestions = SUGGESTIONS },
+    }
+  end,
+  current = function(goal, ctx)
+    return goldOf(ctx, goal.char or ctx.myKey)
+  end,
 })

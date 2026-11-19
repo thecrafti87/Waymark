@@ -45,9 +45,16 @@ function Lockouts.read()
     if name and reset and reset > 0 and locked ~= false then
       out[#out + 1] = { name = name, resetAt = now + reset, raid = raid == true }
     end
+    -- 0.6.0: Raid-Namen merken (Ziel "Raid" bietet sie an)
+    if name and raid == true and type(ns.db.raidNames) == "table" then
+      ns.db.raidNames[name] = true
+    end
   end
   rec.lockouts = out
   Reminders.invalidate()
+  if ns.Goals then
+    ns.Goals.scheduleInvalidate() -- das Ziel "Raid" hängt an den Raid-IDs
+  end
 end
 
 local function readLater()

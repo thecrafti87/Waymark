@@ -17,13 +17,14 @@ local MAX_SKILL = 300
 -- Annahme, im Spiel prüfen: das Amulett für den Zugang zu Onyxia hat die Gegenstandsnummer 16309
 local AMULET = 16309
 
--- Annahme, im Spiel prüfen (Classic-Wissen, für Forever nicht geprüft): die Quest-Nummern der Onyxia-Zugangsreihe
-local QUESTS_HORDE = { 4903, 4941, 4974, 6566, 6567, 6568, 6569, 6570, 6584, 6582, 6583, 6585, 6601, 6602 }
-local QUESTS_ALLIANCE = { 4182, 4183, 4184, 4185, 4186, 4223, 4224, 4241, 4242, 4264, 4282, 4322, 6402, 6403, 6501, 6502 }
-
--- Annahme, im Spiel prüfen: diese vier Horde-Quests (6584, 6582, 6583, 6585) sind gleichzeitig machbar und bilden
--- eine Gruppe: alle offenen davon sind zugleich "dran". Die Allianz-Reihe 4183 bis 4186 ("hintereinander") bleibt eine Folge.
-local QUEST_GROUPS = { [6584] = "horde-1", [6582] = "horde-1", [6583] = "horde-1", [6585] = "horde-1" }
+-- Die Quest-Nummern der Onyxia-Zugangsreihe (Horde und Allianz) und ihre Gruppen liegen seit 0.6.0 in Goals/QuestChain.lua
+-- (Ketten "onyxia_horde" und "onyxia_alliance"); sie werden erst zur Laufzeit gelesen, weil QuestChain.lua später geladen wird.
+local function chainQuests(key)
+  return ns.QuestChain and ns.QuestChain.quests(key) or {}
+end
+local function questGroups()
+  return ns.QuestChain and ns.QuestChain.groups("onyxia_horde") or {}
+end
 
 -- Annahme, im Spiel prüfen: eigene, einfache Faustregeln für "schwache" Ausrüstung.
 -- Schwach ist ein Stück unter Qualität "selten" (3) oder unter Gegenstandsstufe 52.
@@ -51,10 +52,10 @@ local MINUTES_PER_SKILL = 3
 
 local function wantedQuests()
   local out = {}
-  for _, id in ipairs(QUESTS_HORDE) do
+  for _, id in ipairs(chainQuests("onyxia_horde")) do
     out[#out + 1] = id
   end
-  for _, id in ipairs(QUESTS_ALLIANCE) do
+  for _, id in ipairs(chainQuests("onyxia_alliance")) do
     out[#out + 1] = id
   end
   return out
@@ -176,9 +177,9 @@ local function accessBlock(rec)
   end
   local list
   if rec.faction == "Horde" then
-    list = QUESTS_HORDE
+    list = chainQuests("onyxia_horde")
   elseif rec.faction == "Alliance" then
-    list = QUESTS_ALLIANCE
+    list = chainQuests("onyxia_alliance")
   end
   local done = rec.questsDone or {}
   if list then
@@ -215,7 +216,7 @@ local function accessBlock(rec)
       doneCount = doneCount + 1
     end
     steps[#steps + 1] = {
-      key = "quest" .. questID, kind = "quest", done = isDone, benefit = 60, group = QUEST_GROUPS[questID], questID = questID,
+      key = "quest" .. questID, kind = "quest", done = isDone, benefit = 60, group = questGroups()[questID], questID = questID,
       title = titles[index] or string.format(L.stepQuestN, index), hint = L.stepQuestHint,
     }
   end
@@ -350,6 +351,9 @@ end
 -- Auswerten
 ---------------------------------------------------------------------------
 
+-- Die Titel einer Questreihe anfordern (auch für das Ziel "Questreihe"): je Nummer einmal, nie im Kampf
+Goals.requestQuestTitles = requestTitles
+
 local function evaluate(goal, ctx)
   local rec = ctx.chars[goal.char]
   if type(rec) ~= "table" or type(rec.level) ~= "number" then
@@ -415,7 +419,14 @@ Goals.register({
   titleKey = "goalRaidTitle",
   explainKey = "goalRaidExplain",
   scope = "char",
+  category = "raid",
+  spans = { long = true },
+  icon = "Interface\\Icons\\INV_Misc_Head_Dragon_01", -- Annahme, im Spiel prüfen: dieses Symbol gibt es
   options = options,
   evaluate = evaluate,
   wantedQuests = wantedQuests,
+  noTarget = true,
+  fields = function(ctx)
+    return { { key = "char", kind = "character", default = ctx.myKey } }
+  end,
 })

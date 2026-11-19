@@ -1,0 +1,335 @@
+local ADDON, ns = ...
+
+-- Ziel "Gold farmen" (0.6.0, nur heute, nur für den aktuellen Charakter): zählt, wie viel Gold der Charakter seit dem Anlegen
+-- des Ziels eingenommen hat. Gold aus Post von eigenen Charakteren zählt nicht (Entscheidung Benni, 19.11.2026).
+--
+-- Messung: Bei PLAYER_MONEY wird GetMoney gelesen und mit dem letzten bekannten Stand (lastMoney) verglichen. Eine positive Differenz
+-- ist eine Einnahme (Beute, Händlerverkauf, Auktionshaus-Post, Post von Fremden), eine negative eine Ausgabe (Reparatur, Einkauf):
+-- Ausgaben zählen nicht gegen das Ziel, der Balken sinkt nie. Im Kampf wird nichts gelesen, nach dem Kampf wird nachgeholt.
+-- Beim Einloggen wird nur lastMoney gesetzt, nichts gezählt.
+--
+-- Eigene Post: hooksecurefunc auf TakeInboxMoney und AutoLootMailItem. Ist der Absender ein eigener Charakter (Name ohne Realm
+-- gleich einem Charakter desselben Realms in WaymarkDB.chars, oder mit Realm gleich dem Schlüssel), merkt Waymark den Betrag als
+-- "pending" mit Zeitstempel. Die nächste positive Differenz innerhalb von 5 Sekunden wird um höchstens diesen Betrag gekürzt.
+-- Absender und Geld liest Waymark am offenen Briefkasten vorab (cache), weil der Haken erst nach dem Aufruf läuft.
+-- Annahme, im Spiel prüfen: GetInboxHeaderInfo liefert Absender als dritten und Geld als fünften Wert.
+-- Bekannte Grenze: Handel (Fenster "Handeln") mit eigenen Charakteren lässt sich nicht sicher erkennen und zählt mit.
+
+local Compat = ns.Compat
+local L = ns.L
+local Goals = ns.Goals
+
+local clamp01 = Goals.clamp01
+
+local GoldFarm = { lastMoney = nil, pending = nil, mailCache = {} }
+ns.GoldFarm = GoldFarm
+
+local OWN_MAIL_WINDOW = 5 -- Sekunden
+local MAX_FARM = 100000 * 10000 -- 100.000 Gold in Kupfer
+local MAX_CACHED_MAIL = 100
+
+local function clock()
+  if type(GetTime) == "function" then
+    return GetTime()
+  end
+  return (type(time) == "function") and time() or 0
+end
+
+local function readMoney()
+  local ok, value = Compat.try("GetMoney")
+  return ok and Compat.num(value) or nil
+end
+
+local function record()
+  return ns.Snapshot and ns.Snapshot.myRecord and ns.Snapshot.myRecord() or nil
+end
+
+-- Die Tagesbilanz des Charakters: neuer Tag, neue Bilanz. start ist der Kontostand beim ersten Lesen des Tages.
+local function ledgerFor(rec, startMoney)
+  local today = ns.dayKey()
+  local ledger = rec.ledger
+  if type(ledger) ~= "table" or ledger.day ~= today then
+    ledger = { day = today, gross = 0, net = 0, ownMail = 0, start = startMoney }
+    rec.ledger = ledger
+  end
+  if type(ledger.start) ~= "number" then
+    ledger.start = startMoney
+  end
+  return ledger
+end
+
+-- Setzt den Ausgangsstand (beim Einloggen und beim ersten Lesen); zählt nichts
+function GoldFarm.baseline()
+  if ns.inCombat() then
+    ns.afterCombat(GoldFarm.baseline)
+    return
+  end
+  local money = readMoney()
+  if not money then
+    return
+  end
+  GoldFarm.lastMoney = money
+  local rec = record()
+  if rec then
+    local ledger = ledgerFor(rec, money)
+    ledger.net = money - ledger.start
+  end
+end
+
+-- Gehört der Absender einem eigenen Charakter? Name ohne Realm: gleicher Realm wie der aktuelle Charakter, sonst der volle Schlüssel
+local function ownSender(sender)
+  if type(sender) ~= "string" or sender == "" or not ns.db then
+    return false
+  end
+  local myKey = ns.charKey()
+  local me = myKey and ns.db.chars[myKey]
+  if string.find(sender, "-", 1, true) then
+    local wanted = string.lower((string.gsub(sender, "%s", "")))
+    for key in pairs(ns.db.chars) do
+      if string.lower((string.gsub(key, "%s", ""))) == wanted then
+        return true
+      end
+    end
+    return false
+  end
+  if type(me) ~= "table" or type(me.realm) ~= "string" then
+    return false
+  end
+  for _, rec in pairs(ns.db.chars) do
+    if type(rec) == "table" and rec.name == sender and rec.realm == me.realm then
+      return true
+    end
+  end
+  return false
+end
+
+-- Absender und Geld eines Briefes aus der Kopfzeile (Annahme, im Spiel prüfen: dritter und fünfter Wert des Spiels)
+local function headerOf(index)
+  local header = Compat.pack(Compat.try("GetInboxHeaderInfo", index))
+  if not header[1] then
+    return nil, nil
+  end
+  return Compat.str(header[4]), Compat.num(header[6])
+end
+
+-- Merkt Absender und Geld aller Briefe, solange der Briefkasten offen ist (nie im Kampf)
+function GoldFarm.cacheMail()
+  if ns.inCombat() or not (ns.Snapshot and ns.Snapshot.state and ns.Snapshot.state.mailOpen) then
+    return
+  end
+  local ok, count = Compat.try("GetInboxNumItems")
+  count = ok and Compat.num(count) or nil
+  if not count then
+    return
+  end
+  local cache = {}
+  for index = 1, math.min(count, MAX_CACHED_MAIL) do
+    local sender, money = headerOf(index)
+    if sender or money then
+      cache[index] = { sender = sender, money = money }
+    end
+  end
+  GoldFarm.mailCache = cache
+end
+
+-- Der Haken: Geld oder alles aus Brief "index" wurde genommen. Ist der Absender ein eigener Charakter, wird der Betrag vorgemerkt.
+function GoldFarm.onTake(index)
+  if ns.inCombat() or type(index) ~= "number" then
+    return
+  end
+  local sender, money = headerOf(index)
+  local cached = GoldFarm.mailCache[index]
+  if cached and (not money or money <= 0) then
+    money = cached.money -- die Kopfzeile ist schon leer: der Wert von vorhin gilt
+    sender = sender or cached.sender
+  end
+  if not sender or not money or money <= 0 or not ownSender(sender) then
+    return
+  end
+  local pending = GoldFarm.pending
+  local open = (pending and clock() - pending.at <= OWN_MAIL_WINDOW) and pending.amount or 0
+  GoldFarm.pending = { amount = open + money, at = clock() }
+end
+
+-- Rechnet den Unterschied zum letzten Stand aus und verteilt Einnahmen auf Tagesbilanz und Ziele
+function GoldFarm.process()
+  if ns.inCombat() then
+    ns.afterCombat(GoldFarm.process)
+    return
+  end
+  local now = readMoney()
+  if not now then
+    return
+  end
+  if GoldFarm.lastMoney == nil then
+    GoldFarm.baseline() -- erste Messung der Sitzung: nur merken
+    return
+  end
+  local previous = GoldFarm.lastMoney
+  GoldFarm.lastMoney = now
+  local income, own = 0, 0
+  local diff = now - previous
+  if diff > 0 then
+    income = diff
+    local pending = GoldFarm.pending
+    if pending then
+      if clock() - pending.at <= OWN_MAIL_WINDOW then
+        own = math.min(pending.amount, income)
+        income = income - own
+        pending.amount = pending.amount - own
+        if pending.amount <= 0 then
+          GoldFarm.pending = nil
+        end
+      else
+        GoldFarm.pending = nil
+      end
+    end
+  end
+  local rec = record()
+  if rec then
+    local ledger = ledgerFor(rec, previous)
+    ledger.gross = ledger.gross + income
+    ledger.ownMail = ledger.ownMail + own
+    ledger.net = now - ledger.start
+  end
+  -- Jedes offene Gold-farmen-Ziel dieses Charakters für heute bekommt die Einnahme
+  local key = ns.charKey()
+  local today = ns.dayKey()
+  local found = false
+  for _, goal in ipairs(ns.db and ns.db.goals or {}) do
+    if type(goal) == "table" and goal.id == "goldfarm" and goal.char == key and goal.span == "today" and goal.day == today then
+      found = true
+      if income > 0 then
+        goal.gained = (goal.gained or 0) + income
+      end
+    end
+  end
+  if found then
+    Goals.scheduleInvalidate()
+  end
+end
+
+---------------------------------------------------------------------------
+-- Auswerten
+---------------------------------------------------------------------------
+
+local function evaluate(goal, ctx)
+  local rec = ctx.chars[goal.char]
+  if type(rec) ~= "table" then
+    return { progress = 0, unavailable = "reasonGoalNoData" }
+  end
+  local target = goal.target or 1
+  local gained = goal.gained or 0
+  local result = {
+    title = string.format(L.goalFarmCard, ns.formatMoney(target)), progress = clamp01(gained / target),
+    done = gained >= target, steps = {},
+    summary = string.format(L.farmSummary, ns.formatMoney(gained), ns.formatMoney(target)),
+    valueText = ns.formatMoney(gained) .. " / " .. ns.formatMoney(target), current = gained, target = target,
+  }
+  -- Darunter klein: was heute unterm Strich dazukam (Einnahmen minus Ausgaben, auch Post von eigenen Charakteren)
+  local ledger = rec.ledger
+  if type(ledger) == "table" and ledger.day == goal.day and type(ledger.net) == "number" then
+    if ledger.net >= 0 then
+      result.detail = string.format(L.farmNetPlus, ns.formatMoney(ledger.net))
+    else
+      result.detail = string.format(L.farmNetMinus, ns.formatMoney(-ledger.net))
+    end
+  end
+  if not result.done then
+    local step = Goals.sellStep(ctx, goal.char, target - gained)
+    if step then
+      result.steps[1] = step
+    end
+  end
+  return result
+end
+
+Goals.register({
+  id = "goldfarm",
+  order = 35,
+  titleKey = "goalFarmTitle",
+  explainKey = "goalFarmExplain",
+  scope = "char",
+  category = "gold",
+  spans = { today = true },
+  icon = "Interface\\Icons\\INV_Misc_Coin_02", -- Annahme, im Spiel prüfen: dieses Symbol gibt es
+  options = function()
+    return {}
+  end,
+  evaluate = evaluate,
+  onlyCurrent = true,
+  needsBase = false,
+  range = function()
+    return 1 * 10000, MAX_FARM
+  end,
+  init = function(goal)
+    goal.gained = 0 -- ein Ziel, das um 21 Uhr angelegt wird, zählt erst ab 21 Uhr
+  end,
+  fields = function()
+    return { { key = "target", kind = "money", default = 1000000, min = 10000, max = MAX_FARM, suggestions = { 500000, 1000000, 2500000 } } }
+  end,
+  current = function(goal, ctx)
+    local rec = ctx.chars[goal.char or ctx.myKey]
+    return type(rec) == "table" and type(rec.money) == "number" and rec.money or nil
+  end,
+})
+
+---------------------------------------------------------------------------
+-- Ereignisse und Haken
+---------------------------------------------------------------------------
+
+local handlers = {}
+
+function handlers.PLAYER_MONEY()
+  GoldFarm.process()
+end
+
+
+local function hookMail()
+  if not Compat.has("hooksecurefunc") then
+    return
+  end
+  for _, name in ipairs({ "TakeInboxMoney", "AutoLootMailItem" }) do
+    if Compat.has(name) then
+      -- Annahme, im Spiel prüfen: beide Funktionen gibt es und sie lassen sich mit hooksecurefunc verfolgen
+      pcall(hooksecurefunc, name, function(index)
+        ns.safe("goldfarm:mailhook", GoldFarm.onTake, index)
+      end)
+    end
+  end
+end
+
+local function startEvents()
+  if not Compat.has("CreateFrame") then
+    return
+  end
+  local made, frame = pcall(CreateFrame, "Frame")
+  if not made or type(frame) ~= "table" then
+    return
+  end
+  GoldFarm.frame = frame
+  frame:SetScript("OnEvent", function(_, event, ...)
+    local handler = handlers[event]
+    if handler then
+      ns.safe("event:" .. event, handler, ...)
+    end
+  end)
+  for event in pairs(handlers) do
+    pcall(frame.RegisterEvent, frame, event)
+  end
+end
+
+startEvents()
+ns.addHook("init", hookMail)
+-- Snapshot.lua meldet, wenn der Briefkasten aufgeht oder sich ändert (so braucht Gold farmen keine eigenen Post-Ereignisse).
+-- Gelesen wird kurz danach und nur, wenn der Briefkasten dann noch offen ist (cacheMail prüft das).
+ns.addHook("mailUpdated", function()
+  ns.schedule("goldfarmMail", 0.3, GoldFarm.cacheMail)
+end)
+
+-- Beim Einloggen und Neuladen nur den Ausgangsstand setzen
+ns.addHook("enterWorld", function(start)
+  if start then
+    GoldFarm.baseline()
+  end
+end)

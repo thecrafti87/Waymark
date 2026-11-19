@@ -209,10 +209,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, loginSummary: true }, usePawn: false });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.5.0");
+  same("Version", env.ev("ns.version"), "0.6.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -234,7 +234,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.5\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.6\.0 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -771,7 +771,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua"];
+    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -2126,6 +2126,9 @@ function luaLit(v) {
   return "{" + Object.entries(v).map(([k, x]) => `[${/^\d+$/.test(k) ? k : JSON.stringify(k)}] = ${luaLit(x)}`).join(", ") + "}";
 }
 
+// Seit 0.6.0 tragen gespeicherte Ziele zusätzlich uid, span, created (und kurz migrated): für Vergleiche über die alten Felder entfernen
+const oldFields = (goals) => goals.map((g) => { const { uid, span, created, migrated, ...rest } = g; return rest; });
+
 const GOAL_KINDS = ["quest", "dungeon", "craft", "gather", "travel", "buy", "sell", "level", "other"];
 
 // Die Ziele mit Ergebnis ohne die Funktionen der Definition
@@ -2169,7 +2172,7 @@ function ablaufG1_Startvorschlag(env) {
   env.openWin();
   ok("G1: das Fenster zeigt zuerst Schätze: noch kein Startvorschlag", env.ev("#ns.db.goals") === 0);
   env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
-  same("G1: beim ersten Öffnen von Stand legt Waymark 'Raidbereit' für den aktuellen Charakter an", env.ev("ns.db.goals"), [{ id: "raidready", char: KEY }]);
+  same("G1: beim ersten Öffnen von Stand legt Waymark 'Raidbereit' für den aktuellen Charakter an", oldFields(env.ev("ns.db.goals")), [{ id: "raidready", char: KEY }]);
   same("G1: der Startvorschlag ist vermerkt", env.ev("ns.db.settings.goalsSeeded"), true);
   const first = env.ev("ns.Hub.entries()[1]");
   ok("G1: das Fenster sagt es in einem Satz", first.kind === "note" && /Raidbereit.*für diesen Charakter angelegt/.test(first.text), first);
@@ -2398,7 +2401,7 @@ function ablaufG3_WeitereZiele(env) {
   env.fire("QUEST_TURNED_IN", 4941);
   env.advance(2);
   ok("G3 Snapshot: einmal erledigt bleibt erledigt", env.rec().questsDone["4903"] === true);
-  same("G3: wantedQuests liefert beide Reihen sortiert und einmalig", env.ev("#ns.Goals.wantedQuests()"), 30);
+  same("G3: wantedQuests liefert beide Reihen sortiert und einmalig", env.ev("#ns.Goals.wantedQuests()"), 32); // 0.6.0: dazu die Quests 7848 (Geschmolzener Kern) und 7761 (Pechschwingenhöhle)
   env.clean("G3");
 }
 
@@ -2995,7 +2998,7 @@ function korrekturK9_Beschaedigt(env) {
   env.boot({ login: false, before: `WaymarkDB = { schema = 1, goals = { 5, "text", {}, { id = "gold", char = "*", target = 1000000 }, true, { char = "*" } } }` });
   env.exec("Mock.login()");
   env.advance(2);
-  same("K9: beschädigte Einträge werden beim Laden entfernt, gültige bleiben", env.ev("ns.db.goals"), [{ id: "gold", char: "*", target: 1000000 }]);
+  same("K9: beschädigte Einträge werden beim Laden entfernt, gültige bleiben", oldFields(env.ev("ns.db.goals")), [{ id: "gold", char: "*", target: 1000000 }]);
   env.exec(`ns.db.goals[#ns.db.goals + 1] = 7 ns.db.goals[#ns.db.goals + 1] = "x" ns.db.goals[#ns.db.goals + 1] = {}`);
   env.exec("ns.Goals.invalidate()");
   same("K9: zur Laufzeit beschädigte Einträge: Liste und Auswahl laufen ohne Fehler weiter", [env.ev("#ns.Goals.list()"), env.ev("#ns.Goals.available() > 0")], [1, true]);
@@ -5988,6 +5991,748 @@ function ablaufY4_Start(env) {
   ok("Y4: in den ersten 10 Sekunden höchstens zwei Auswertungen der Schätze", env.ev("Mock.evals") <= 2, env.ev("Mock.evals"));
 }
 
+// ---------------------------------------------------------------------------
+// 0.6.0 Teil A: Meine Ziele (Daten, Ziel-Arten, Messung)
+// ---------------------------------------------------------------------------
+
+// Epoche (Sekunden) für einen Zeitpunkt in Ortszeit des Prüfrechners. os.date des Mocks rechnet in derselben Ortszeit.
+const localEpoch = (y, m, d, h, mi = 0) => Math.floor(new Date(y, m - 1, d, h, mi, 0).getTime() / 1000);
+
+// Stellt die Uhr des Mocks auf einen Zeitpunkt (die Zeitgeber laufen über clockMs weiter)
+function setTime(env, epoch) {
+  env.exec(`Mock.epoch = ${epoch} - math.floor(Mock.clockMs / 1000)`);
+}
+
+// Legt ein Ziel an: { goal, err }
+function make(env, fields) {
+  const r = env.ev(`(function() local g, e = ns.Goals.create(${luaLit(fields)}) return { goal = g, err = e } end)()`);
+  return { goal: r.goal ?? null, err: r.err ?? null };
+}
+
+const farmGoals = (env) => env.ev(`(function() local out = {} for _, g in ipairs(ns.db.goals) do if g.id == "goldfarm" then out[#out + 1] = g end end return out end)()`);
+const storedGoals = (env) => env.ev("ns.db.goals");
+const entryOf = (env, uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == ${JSON.stringify(uid)} then return { result = e.result, goal = e.goal, span = e.span } end end return nil end)()`);
+
+// Haken mitschreiben
+function recordHooks(env) {
+  env.exec(`Mock.events = {}
+    ns.addHook("goalDone", function(goal, result) Mock.events[#Mock.events + 1] = { "done", goal.uid, result.title } end)
+    ns.addHook("goalMilestone", function(goal, result, pct) Mock.events[#Mock.events + 1] = { "milestone", goal.uid, pct } end)`);
+}
+const eventsOf = (env, kind) => env.ev("Mock.events").filter((e) => e[0] === kind);
+
+const money = (env, copper) => env.exec(`Mock.world.player.money = ${copper}`);
+const addMoney = (env, delta) => env.exec(`Mock.world.player.money = Mock.world.player.money + (${delta}) Mock.fire("PLAYER_MONEY")`);
+
+// 1. Tagesschlüssel: 05:59 gehört zum Vortag, 06:00 zum neuen Tag; Monats- und Jahreswechsel
+function ablaufA1_Tagesschluessel(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.setLanguage('de')");
+  const key = (y, m, d, h, mi) => env.ev(`ns.dayKey(${localEpoch(y, m, d, h, mi)})`);
+  same("A1: 05:59 gehört noch zum Vortag", key(2026, 11, 19, 5, 59), "2026-11-18");
+  same("A1: 06:00 beginnt der neue Tag", key(2026, 11, 19, 6, 0), "2026-11-19");
+  same("A1: 23:59 gehört zum selben Tag", key(2026, 11, 19, 23, 59), "2026-11-19");
+  same("A1: Mitternacht gehört noch zum Vortag", key(2026, 11, 20, 0, 0), "2026-11-19");
+  same("A1: Monatswechsel: 1. Dezember 05:59 gehört zum 30. November", key(2026, 12, 1, 5, 59), "2026-11-30");
+  same("A1: Monatswechsel: 1. Dezember 06:00 beginnt der Dezember", key(2026, 12, 1, 6, 0), "2026-12-01");
+  same("A1: Jahreswechsel: 1. Januar 05:59 gehört zu Silvester", key(2027, 1, 1, 5, 59), "2026-12-31");
+  same("A1: Jahreswechsel: 1. Januar 06:00 beginnt das neue Jahr", key(2027, 1, 1, 6, 0), "2027-01-01");
+  same("A1: Schaltjahr: 1. März 05:59 gehört zum 29. Februar", key(2028, 3, 1, 5, 59), "2028-02-29");
+  ok("A1: ohne Angabe gilt die Uhr des Spiels", env.ev("ns.dayKey()") === env.ev(`ns.dayKey(time())`));
+  same("A1: Zahlen mit Tausendertrennung (de)", [env.ev("ns.formatNumber(0)"), env.ev("ns.formatNumber(999)"), env.ev("ns.formatNumber(1000)"), env.ev("ns.formatNumber(1234567)"), env.ev("ns.formatNumber(-12345)")], ["0", "999", "1.000", "1.234.567", "-12.345"]);
+  env.exec("ns.setLanguage('en')");
+  same("A1: Zahlen mit Tausendertrennung (en)", env.ev("ns.formatNumber(12345)"), "12,345");
+  env.exec("ns.setLanguage('de')");
+  env.clean("A1");
+}
+
+// 2. Tageswechsel: erreicht verschwindet, offen kommt nach "Gestern offen", langfristig bleibt, Wiederaufnahme mit neuen Startwerten
+function ablaufA2_Tageswechsel(env) {
+  env.boot();
+  env.advance(2);
+  const day1 = localEpoch(2026, 11, 19, 12);
+  const day2 = localEpoch(2026, 11, 20, 6, 30);
+  setTime(env, day1);
+  env.exec(`Mock.world.reputations = { { name = "Orgrimmar", factionID = 76, standing = 5, value = 1000, min = 0, max = 6000 } }`);
+  env.fire("UPDATE_FACTION");
+  env.advance(2);
+  recordHooks(env);
+  const open = make(env, { id: "counter", span: "today", text: "Offenes Ziel", target: 3 }).goal;
+  const seen = make(env, { id: "counter", span: "today", text: "Schon gesehen", target: 2 }).goal;
+  const late = make(env, { id: "counter", span: "today", text: "Erst beim Wechsel", target: 2 }).goal;
+  const long = make(env, { id: "counter", span: "long", text: "Langfristig", target: 5 }).goal;
+  const rep = make(env, { id: "reputation", span: "today", param: 76, target: 3000 }).goal;
+  ok("A2: fünf Ziele angelegt", [open, seen, late, long, rep].every((g) => g && typeof g.uid === "string"), [open, seen, late, long, rep]);
+  same("A2: Heute-Ziele tragen den Tag, das langfristige nicht", [open.day, long.day === undefined, rep.base], [env.ev("ns.dayKey()"), true, 1000]);
+  env.exec(`ns.Goals.update(${JSON.stringify(open.uid)}, { count = 1 })`);
+  env.exec(`ns.Goals.update(${JSON.stringify(seen.uid)}, { count = 2 })`);
+  // "Schon gesehen" wird noch am selben Tag als erreicht gesehen (Liste ausgewertet), "Erst beim Wechsel" nicht
+  entryOf(env, seen.uid);
+  env.exec(`ns.Goals.update(${JSON.stringify(late.uid)}, { count = 2 })`);
+  ok("A2: das erreichte Ziel hat doneAt und steht im Verlauf", env.ev(`ns.Goals.byUid(${JSON.stringify(seen.uid)}).doneAt`) > 0 && env.ev("#ns.Goals.history()") === 1);
+  // Gleicher Tag: nichts passiert
+  same("A2: am selben Tag ändert der Wechsel nichts", [env.ev("ns.Goals.rollover()"), env.ev("#ns.db.goals")], [0, 5]);
+  // Nächster Tag, 6:30. Reputation: Wert gestiegen, aber nicht genug
+  setTime(env, day2);
+  env.exec(`Mock.world.reputations[1].value = 2500`);
+  env.fire("UPDATE_FACTION");
+  env.advance(1);
+  setTime(env, day2);
+  same("A2: nach 6 Uhr gehört der Tag zu einem neuen Schlüssel", env.ev("ns.dayKey() ~= " + JSON.stringify(open.day)), true);
+  // Erst im Kampf: nichts passiert
+  env.exec("Mock.setCombat(true)");
+  const readsBefore = env.reads();
+  same("A2 Kampf: der Tageswechsel tut im Kampf nichts", [env.ev("ns.Goals.rollover()"), env.ev("#ns.db.goals"), env.reads()], [0, 5, readsBefore]);
+  env.exec("Mock.setCombat(false)");
+  same("A2: der Wechsel behandelt die vier abgelaufenen Heute-Ziele", env.ev("ns.Goals.rollover()"), 4);
+  const left = storedGoals(env);
+  same("A2: nur das langfristige Ziel bleibt in der Liste", left.map((g) => g.uid), [long.uid]);
+  const carry = env.ev("ns.db.carryOver");
+  same("A2: die offenen Ziele landen in Gestern offen", carry.map((g) => g.uid).sort(), [open.uid, rep.uid].sort());
+  const history = env.ev("ns.Goals.history()");
+  same("A2: beide erreichten Ziele stehen im Verlauf (das zweite wurde beim Wechsel ausgewertet)", history.map((h) => h.uid).sort(), [seen.uid, late.uid].sort());
+  ok("A2: Verlaufseinträge haben Art, Zeitraum, Titel, Tag und Zeit", history.every((h) => h.id === "counter" && h.span === "today" && tstring(h.title) && tstring(h.day) && h.doneAt > 0), history);
+  same("A2: es gab beim Wechsel keine Erfolgsmeldung zu 'Erst beim Wechsel' (verschwindet still)", eventsOf(env, "done").map((e) => e[1]), [seen.uid]);
+  // Wiederaufnahme: neues Ziel mit gleichem Zielwert und neuen Startwerten
+  const resumed = env.ev(`(function() local g, e = ns.Goals.resume(${JSON.stringify(rep.uid)}) return { goal = g, err = e } end)()`).goal;
+  ok("A2: Wiederaufnahme erzeugt ein neues Heute-Ziel mit neuer uid", resumed && resumed.uid !== rep.uid && resumed.span === "today" && resumed.day === env.ev("ns.dayKey()"), resumed);
+  same("A2: gleicher Zielwert, neuer Startwert (der Wert von jetzt)", [resumed.target, resumed.base], [3000, 2500]);
+  same("A2: das wiederaufgenommene Ziel steht nicht mehr in Gestern offen", env.ev("#ns.db.carryOver"), 1);
+  same("A2: Fortschritt beginnt bei null", entryOf(env, resumed.uid).result.progress, 0);
+  const all = env.ev("ns.Goals.resumeAll()");
+  same("A2: alle wieder aufnehmen", [all, env.ev("#ns.db.carryOver")], [1, 0]);
+  const texts = storedGoals(env).filter((g) => g.id === "counter" && g.span === "today");
+  same("A2: der Zähler beginnt wieder bei null, der Text bleibt (Nutzerinhalt)", texts.map((g) => [g.text, g.count]), [["Offenes Ziel", 0]]);
+  // Weg damit
+  env.exec(`ns.db.carryOver[1] = { id = "counter", uid = "alt-1", char = ns.charKey(), span = "today", day = "2000-01-01", text = "Alt", target = 3 }`);
+  same("A2: Weg damit entfernt das Ziel", [env.ev(`ns.Goals.dismissCarry("alt-1")`), env.ev(`ns.Goals.dismissCarry("alt-1")`), env.ev("#ns.db.carryOver")], [true, false, 0]);
+  // Verlauf wird auf 200 begrenzt
+  env.exec(`for i = 1, 230 do ns.db.history[#ns.db.history + 1] = { uid = "h" .. i, id = "x", span = "today", title = "t", day = "d", doneAt = i } end
+    ns.db.goals[#ns.db.goals + 1] = { id = "counter", uid = "z1", char = ns.charKey(), span = "today", day = "1999-01-01", text = "z", target = 1, count = 1 } ns.Goals.rollover()`);
+  same("A2: der Verlauf hält höchstens 200 Einträge, die ältesten fallen heraus", [env.ev("#ns.db.history"), env.ev("ns.db.history[1].uid")], [200, "h32"]);
+  // Ziele vergessener Charaktere verschwinden auch aus Gestern offen
+  env.exec(`ns.db.chars["Fremd-Realm"] = { name = "Fremd" } ns.db.carryOver[1] = { id = "counter", uid = "f1", char = "Fremd-Realm", span = "today", day = "d", text = "x", target = 2 }`);
+  env.exec(`ns.forgetChar("Fremd-Realm")`);
+  same("A2: ein vergessener Charakter nimmt seine Gestern-offen-Ziele mit", env.ev("#ns.db.carryOver"), 0);
+  env.clean("A2");
+}
+
+// 3. Migration: alte Ziele ohne uid und span laufen weiter wie in 0.5.0
+function ablaufA3_Migration(env) {
+  env.boot({ login: false, before: `WaymarkDB = { schema = 1, goals = { { id = "gold", char = "*", target = 100 }, { id = "raidready", char = "${KEY}" }, { id = "profession", char = "${KEY}", param = "Schmiedekunst", target = 150 } } }` });
+  env.exec("Mock.login()");
+  env.advance(2);
+  recordHooks(env);
+  const goals = storedGoals(env);
+  ok("A3: alle alten Ziele haben eine uid und den Zeitraum long", goals.length === 3 && goals.every((g) => tstring(g.uid) && g.span === "long"), goals);
+  same("A3: die uids sind verschieden", new Set(goals.map((g) => g.uid)).size, 3);
+  same("A3: Art, Charakter, Zielwert und Parameter bleiben unberührt", oldFields(goals).map((g) => [g.id, g.char, g.target, g.param]), [["gold", "*", 100, undefined], ["raidready", KEY, undefined, undefined], ["profession", KEY, 150, "Schmiedekunst"]]);
+  const list = goalList(env);
+  same("A3: sie werden wie in 0.5.0 ausgewertet (Gold schon erreicht, Beruf 120 von 150)", [list.find((e) => e.goal.id === "gold").result.done, near(list.find((e) => e.goal.id === "profession").result.progress, 120 / 150)], [true, true]);
+  same("A3: ein beim Start schon erreichtes altes Ziel löst keine Erfolgsmeldung aus (still vermerkt)", [eventsOf(env, "done").length, env.ev("#ns.Goals.history()")], [0, 0]);
+  ok("A3: es bekommt trotzdem doneAt, damit es nie nachträglich meldet", env.ev("ns.db.goals[1].doneAt") > 0);
+  same("A3: Sortierung ohne Favoriten: gespeicherte Reihenfolge", list.map((e) => e.goal.id), ["gold", "raidready", "profession"]);
+  // Das alte Hinzufügen (Auswahlliste) legt jetzt ebenfalls uid und Zeitraum an
+  env.exec(`ns.Goals.add({ id = "altlevel", char = "*" })`);
+  same("A3: Goals.add (alte Auswahl) vergibt uid und span", [env.ev("#ns.db.goals"), env.ev("ns.db.goals[4].span"), tstring(env.ev("ns.db.goals[4].uid"))], [4, "long", true]);
+  // Einstellungen und Datenfelder für Meine Ziele sind da
+  same("A3: neue Datenfelder werden beim Laden angelegt", [env.ev("type(ns.db.carryOver)"), env.ev("type(ns.db.history)"), env.ev("type(ns.db.raidNames)"), env.ev("ns.db.settings.goals.bar")], ["table", "table", "table", true]);
+  env.clean("A3");
+}
+
+// 4. Gold farmen
+function ablaufA4_GoldFarmen(env) {
+  env.boot();
+  env.advance(2);
+  const day1 = localEpoch(2026, 11, 19, 12);
+  setTime(env, day1);
+  env.fire("PLAYER_ENTERING_WORLD", true, false); // Ausgangsstand bei gesetzter Uhr
+  env.advance(1);
+  const start = env.ev("Mock.world.player.money");
+  const first = make(env, { id: "goldfarm", span: "today", target: 1000000 });
+  ok("A4: Ziel angelegt, nur für den aktuellen Charakter, nur heute", first.goal && first.goal.char === KEY && first.goal.span === "today" && first.goal.gained === 0, first);
+  same("A4: für langfristig oder einen anderen Charakter wird abgelehnt", [make(env, { id: "goldfarm", span: "long", target: 1000000 }).err, make(env, { id: "goldfarm", span: "today", target: 1000000, char: "Anders-Realm" }).err], ["goalErrSpan", "goalErrChar"]);
+  const gained = () => farmGoals(env).map((g) => g.gained);
+  // Beute und Händlerverkauf
+  addMoney(env, 5000);
+  same("A4: Beute zählt", gained(), [5000]);
+  addMoney(env, 20000);
+  same("A4: Händlerverkauf zählt", gained(), [25000]);
+  // Auktionshaus-Post zählt
+  env.exec(`Mock.addMail{ sender = "Auktionshaus", money = 3000, items = {} }`);
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  env.exec("Mock.playerTake(1)");
+  env.advance(1);
+  same("A4: Auktionshaus-Post zählt mit", gained(), [28000]);
+  // Reparatur senkt nicht
+  const before = env.ev("Mock.world.player.money");
+  addMoney(env, -8000);
+  same("A4: Reparatur senkt den Balken nicht", gained(), [28000]);
+  let rec = env.rec();
+  same("A4: Tagesbilanz: Einnahmen ohne eigene Post, netto mit Ausgaben", [rec.ledger.gross, rec.ledger.net, rec.ledger.ownMail], [28000, (before - 8000) - start, 0]);
+  // Post von eigenen Charakteren (ohne und mit Realm) zählt nicht, von Fremden schon
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", level = 20 }`);
+  env.exec(`Mock.addMail{ sender = "Zweit", money = 4000, items = {} }
+    Mock.addMail{ sender = "Zweit-Testrealm", money = 2500, items = {} }
+    Mock.addMail{ sender = "Fremder", money = 1500, items = {} }
+    Mock.addMail{ sender = "Zweit", money = 700, items = {} }`);
+  env.fire("MAIL_INBOX_UPDATE");
+  env.advance(1);
+  env.exec("Mock.playerTake(2)");
+  env.advance(1);
+  same("A4: Post vom eigenen Charakter (Name ohne Realm) zählt nicht", gained(), [28000]);
+  env.exec("Mock.playerTake(3)");
+  env.advance(1);
+  same("A4: Post vom eigenen Charakter (Name mit Realm) zählt nicht", gained(), [28000]);
+  env.exec("Mock.playerTake(4)");
+  env.advance(1);
+  same("A4: Post von Fremden zählt", gained(), [29500]);
+  env.exec("Mock.playerLoot(5)");
+  env.advance(1);
+  same("A4: auch AutoLootMailItem von einem eigenen Charakter zählt nicht", gained(), [29500]);
+  rec = env.rec();
+  same("A4: die abgezogene eigene Post steht in der Tagesbilanz", rec.ledger.ownMail, 4000 + 2500 + 700);
+  same("A4: der Haken liegt auf beiden Funktionen des Spiels", env.ev("Mock.hooked").sort(), ["AutoLootMailItem", "TakeInboxMoney"]);
+  // Eigene Post, aber das Geld kommt erst nach dem Fenster von 5 Sekunden: zählt als normale Einnahme
+  env.exec("Mock.closeMail()");
+  env.exec(`ns.GoldFarm.pending = { amount = 4000, at = GetTime() - 10 }`);
+  addMoney(env, 4000);
+  same("A4: der Zeitraum für eigene Post ist 5 Sekunden", [gained(), env.ev("ns.GoldFarm.pending")], [[33500], null]);
+  // Einnahme im Kampf: nichts gelesen, nach dem Kampf nachgeholt
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  addMoney(env, 7000);
+  env.advance(2);
+  same("A4 Kampf: im Kampf wird nichts gelesen und nichts gezählt", [gained(), env.reads()], [[33500], reads]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("A4 Kampf: nach dem Kampf wird die Einnahme gezählt", gained(), [40500]);
+  // Einloggen zählt nichts
+  env.exec(`Mock.world.player.money = Mock.world.player.money + 9999`);
+  env.fire("PLAYER_ENTERING_WORLD", true, false);
+  env.advance(1);
+  same("A4: beim Einloggen wird nur der Stand gesetzt, nichts gezählt", gained(), [40500]);
+  // Zweites Ziel: beide zählen, das zweite erst ab seinem Anlegen
+  const second = make(env, { id: "goldfarm", span: "today", target: 2000000 }).goal;
+  addMoney(env, 1000);
+  same("A4: zwei Ziele zählen beide, das spätere nur ab seinem Anlegen (wie ein Ziel um 21 Uhr)", gained(), [41500, 1000]);
+  const progress = entryOf(env, second.uid).result;
+  ok("A4: Auswertung: Zusammenfassung, Balken und netto-Zeile", /von .* heute gefarmt/.test(progress.summary) && /^netto heute: [+-]/.test(progress.detail) && near(progress.progress, 1000 / 2000000), progress);
+  // Tageswechsel: Bilanz beginnt neu, alte Ziele zählen nicht mehr mit
+  setTime(env, localEpoch(2026, 11, 20, 7));
+  addMoney(env, 600);
+  rec = env.rec();
+  same("A4: neuer Tag: die Tagesbilanz beginnt neu", [rec.ledger.day, rec.ledger.gross, rec.ledger.ownMail], [env.ev("ns.dayKey()"), 600, 0]);
+  same("A4: neuer Tag: Ziele von gestern zählen nicht mehr", gained(), [41500, 1000]);
+  const nextDay = make(env, { id: "goldfarm", span: "today", target: 500000 }).goal;
+  addMoney(env, 250);
+  same("A4: ein neues Ziel zählt wieder", farmGoals(env).find((g) => g.uid === nextDay.uid).gained, 250);
+  env.clean("A4");
+}
+
+// 5. Ruf heute: Zuwachs innerhalb der Stufe und über einen Stufenwechsel, Verlust nie negativ, Fraktion ohne Wert
+function ablaufA5_RufHeute(env) {
+  env.boot();
+  env.advance(2);
+  const faction = (id, name, standing, value, min, max) => ({ name, factionID: id, standing, value, min, max });
+  const setRep = (list) => {
+    env.exec(`Mock.world.reputations = ${luaLit(list)}`);
+    env.fire("UPDATE_FACTION");
+    env.advance(2);
+  };
+  setRep([faction(76, "Orgrimmar", 5, 3400, 3000, 9000), faction(1000, "Donnerfels", 6, 10000, 9000, 21000), faction(2000, "Ohne Wert", 4, 0, 0, 0)]);
+  same("A5: mit lesbarem Wert wird 'heute' angeboten", env.ev(`{ ns.Goals.offer("reputation", "today") }`), [true]);
+  const g = make(env, { id: "reputation", span: "today", param: 76, target: 3000 }).goal;
+  same("A5: Startwert ist der Gesamtwert beim Anlegen", g.base, 3400);
+  const prog = () => entryOf(env, g.uid).result;
+  same("A5: ohne Zuwachs: Fortschritt 0", [prog().progress, prog().done], [0, false]);
+  setRep([faction(76, "Orgrimmar", 5, 4400, 3000, 9000)]);
+  ok("A5: Zuwachs innerhalb der Stufe: 1000 von 3000", near(prog().progress, 1 / 3) && /1\.000 von 3\.000/.test(prog().summary) && prog().valueText === "1.000 / 3.000", prog());
+  setRep([faction(76, "Orgrimmar", 6, 9500, 9000, 21000)]);
+  ok("A5: über einen Stufenwechsel: Gesamtwert zählt (6100 Zuwachs, erreicht)", prog().done === true && prog().progress === 1, prog());
+  setRep([faction(76, "Orgrimmar", 5, 3000, 3000, 9000), faction(2000, "Ohne Wert", 4, 0, 0, 0)]);
+  same("A5: Verlust ergibt 0, nie negativ", [prog().progress, prog().current], [0, 0]);
+  // Fraktion ohne Wert
+  const noValue = make(env, { id: "reputation", span: "today", param: 2000, target: 100 });
+  same("A5: Fraktion ohne lesbaren Wert: 'heute' wird abgelehnt", noValue.err, "goalErrNoValue");
+  same("A5: dieselbe Fraktion langfristig nach Stufe geht", make(env, { id: "reputation", span: "long", param: 2000, target: 6 }).err, null);
+  setRep([faction(2000, "Ohne Wert", 4, 0, 0, 0)]);
+  same("A5: wenn keine Fraktion einen Wert liefert, wird 'heute' nicht angeboten", env.ev(`{ ns.Goals.offer("reputation", "today") }`), [false, "reasonOfferNoRepValue"]);
+  same("A5: und 'heute' lässt sich dann nicht anlegen", make(env, { id: "reputation", span: "today", param: 2000, target: 100 }).err, "reasonOfferNoRepValue");
+  // Langfristig: Stufe und Punkte
+  setRep([faction(76, "Orgrimmar", 5, 3400, 3000, 9000)]);
+  const stage = make(env, { id: "reputation", span: "long", param: 76, target: 6 }).goal;
+  ok("A5: langfristig nach Stufe: Fortschritt aus Stufe und Anteil, Anzeige mit Stufenname", near(entryOf(env, stage.uid).result.progress, (0 + 400 / 6000) / 1) && /Freundlich 400 \/ 6\.000/.test(entryOf(env, stage.uid).result.valueText), entryOf(env, stage.uid).result);
+  const points = make(env, { id: "reputation", span: "long", mode: "points", param: 76, target: 9000 }).goal;
+  ok("A5: langfristig mit Punkten: Ziel ist der Gesamtwert", near(entryOf(env, points.uid).result.progress, 0) && entryOf(env, points.uid).goal.base === 3400, entryOf(env, points.uid));
+  setRep([faction(76, "Orgrimmar", 5, 6200, 3000, 9000)]);
+  ok("A5: Punkte: halbwegs", near(entryOf(env, points.uid).result.progress, (6200 - 3400) / (9000 - 3400)), entryOf(env, points.uid).result);
+  const live = env.ev(`(function() local v, info = ns.Goals.current({ id = "reputation", char = ns.charKey(), param = 76 }) return { v, info } end)()`);
+  ok("A5: Live-Stand für die Eingabe nennt Wert, Stufe, Punkte in der Stufe und das Ende der Stufe", live[0] === 6200 && live[1].standing === 5 && live[1].inStage === 3200 && live[1].stageEnd === 9000 && live[1].stageSize === 6000, live);
+  same("A5: Fehleingaben: Fraktion unbekannt, Punkte über der Grenze", [make(env, { id: "reputation", span: "long", param: 9999, target: 6 }).err, make(env, { id: "reputation", span: "long", mode: "points", param: 76, target: 50000 }).err], ["goalErrParam", "goalErrMax"]);
+  env.clean("A5");
+}
+
+// 6a. Beruf, Stufe, Erfahrung
+function ablaufA6a_BerufStufe(env) {
+  env.boot();
+  env.advance(2);
+  // Beruf
+  const prof = make(env, { id: "profession", span: "long", param: "Schmiedekunst", target: 150 }).goal;
+  ok("A6 Beruf langfristig offen: Rang 120 von 150", near(entryOf(env, prof.uid).result.progress, 120 / 150) && !entryOf(env, prof.uid).result.done, entryOf(env, prof.uid).result);
+  const profToday = make(env, { id: "profession", span: "today", param: "Schmiedekunst", target: 5 }).goal;
+  same("A6 Beruf heute: Startwert ist der Rang", profToday.base, 120);
+  env.exec(`Mock.world.skills[2].rank = 150`);
+  env.fire("SKILL_LINES_CHANGED");
+  env.advance(2);
+  ok("A6 Beruf: langfristig erreicht", entryOf(env, prof.uid).result.done === true);
+  ok("A6 Beruf heute: +30 erreicht, Zuwachs gedeckelt auf den Fortschritt", entryOf(env, profToday.uid).result.done === true && entryOf(env, profToday.uid).result.progress === 1, entryOf(env, profToday.uid).result);
+  same("A6 Beruf: Rang über 300 und unbekannter Beruf werden abgelehnt", [make(env, { id: "profession", span: "long", param: "Schmiedekunst", target: 301 }).err, make(env, { id: "profession", span: "long", param: "Nichts", target: 100 }).err], ["goalErrMax", "goalErrParam"]);
+  // Stufe
+  env.exec(`Mock.world.player.level = 30 Mock.world.player.xp = 500 Mock.world.player.xpMax = 1000`);
+  env.fire("PLAYER_LEVEL_UP");
+  env.fire("PLAYER_XP_UPDATE");
+  env.advance(2);
+  same("A6 Erfahrung wird im Bestand gemerkt", [env.rec().level, env.rec().xp, env.rec().xpMax], [30, 500, 1000]);
+  const lvl = make(env, { id: "level", span: "long", target: 40 }).goal;
+  const lvlToday = make(env, { id: "level", span: "today", param: "levels", target: 1 }).goal;
+  const pct = make(env, { id: "level", span: "today", param: "percent", target: 50 }).goal;
+  same("A6 Stufe heute: Startwert ist Stufe x 100 + Prozent", [lvlToday.base, pct.base], [3050, 3050]);
+  ok("A6 Stufe langfristig offen: 30 von 40", near(entryOf(env, lvl.uid).result.progress, 30 / 40) && !entryOf(env, lvl.uid).result.done);
+  env.exec(`Mock.world.player.xp = 800`);
+  env.fire("PLAYER_XP_UPDATE");
+  env.advance(2);
+  ok("A6 Erfahrung heute offen: +30 % von 50 %", near(entryOf(env, pct.uid).result.progress, 30 / 50) && !entryOf(env, pct.uid).result.done && !entryOf(env, lvlToday.uid).result.done, entryOf(env, pct.uid).result);
+  env.exec(`Mock.world.player.level = 31 Mock.world.player.xp = 100`);
+  env.fire("PLAYER_LEVEL_UP");
+  env.advance(2);
+  ok("A6 Stufe heute erreicht: 31 mit 10 % gegenüber 30 mit 50 % (+60 %), eine ganze Stufe fehlt aber noch", entryOf(env, pct.uid).result.done === true && entryOf(env, lvlToday.uid).result.done === false && near(entryOf(env, lvlToday.uid).result.progress, 0.6), [entryOf(env, pct.uid).result, entryOf(env, lvlToday.uid).result]);
+  env.exec(`Mock.world.player.level = 40 Mock.world.player.xp = 0`);
+  env.fire("PLAYER_LEVEL_UP");
+  env.advance(2);
+  ok("A6 Stufe langfristig erreicht, Stufe heute erreicht", entryOf(env, lvl.uid).result.done === true && entryOf(env, lvlToday.uid).result.done === true);
+  same("A6 Stufe: Grenzen 2 bis 60 (langfristig), 1 bis 59 (Stufen heute), bis 1000 (Prozent)", [make(env, { id: "level", span: "long", target: 61 }).err, make(env, { id: "level", span: "long", target: 1 }).err, make(env, { id: "level", span: "today", param: "levels", target: 60 }).err, make(env, { id: "level", span: "today", param: "percent", target: 1001 }).err, make(env, { id: "level", span: "today", param: "falsch", target: 1 }).err], ["goalErrMax", "goalErrMin", "goalErrMax", "goalErrMax", "goalErrParam"]);
+  const info = env.ev(`(function() local v, i = ns.Goals.current({ id = "level", char = ns.charKey() }) return { v, i } end)()`);
+  same("A6 Stufe: Live-Stand", info, [4000, { level: 40, percent: 0 }]);
+  env.clean("A6a");
+}
+
+// 6b. Gegenstände (Taschen, Bank, Post; Bank unbekannt)
+function ablaufA6b_Gegenstaende(env) {
+  env.boot();
+  env.advance(2);
+  const item = make(env, { id: "items", span: "long", param: 6001, target: 40 }).goal;
+  let e = entryOf(env, item.uid).result;
+  ok("A6 Gegenstände: nur Taschen bekannt (12), Bank unbekannt: Hinweis", e.current === 12 && e.detail === "Öffne einmal deine Bank, dann zähle ich sie mit.", e);
+  same("A6 Gegenstände: Live-Stand nennt die Verteilung", env.ev(`(function() local v, i = ns.Goals.current({ id = "items", char = ns.charKey(), param = 6001 }) return { v, i.bags, i.bank, i.mail, i.bankKnown } end)()`), [12, 12, 0, 0, false]);
+  env.exec("Mock.openBank()");
+  env.advance(1);
+  env.exec("Mock.closeBank()");
+  env.advance(1);
+  e = entryOf(env, item.uid).result;
+  ok("A6 Gegenstände: Bank gelesen: 12 + 20 = 32, kein Hinweis mehr", e.current === 32 && e.detail === undefined && near(e.progress, 32 / 40), e);
+  env.exec(`Mock.addMail{ sender = "Freund", items = { { id = 6001, count = 7 } } }`);
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  env.exec("Mock.closeMail()");
+  e = entryOf(env, item.uid).result;
+  ok("A6 Gegenstände: Post zählt mit: 39, offen", e.current === 39 && !e.done && /Post 7/.test(e.summary), e);
+  const today = make(env, { id: "items", span: "today", param: 6001, target: 5 }).goal;
+  same("A6 Gegenstände heute: Startwert ist die Anzahl beim Anlegen", today.base, 39);
+  env.exec("Mock.put(0, 10, 6001, 5)");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  ok("A6 Gegenstände langfristig erreicht (44 von 40)", entryOf(env, item.uid).result.done === true);
+  ok("A6 Gegenstände heute erreicht (+5)", entryOf(env, today.uid).result.done === true && entryOf(env, today.uid).result.valueText === "5 / 5", entryOf(env, today.uid).result);
+  same("A6 Gegenstände: Anzahl 0, 10.001 und eine kaputte Nummer werden abgelehnt", [make(env, { id: "items", span: "long", param: 6001, target: 0 }).err, make(env, { id: "items", span: "long", param: 6001, target: 10001 }).err, make(env, { id: "items", span: "long", param: "x", target: 2 }).err], ["goalErrMin", "goalErrMax", "goalErrParam"]);
+  env.clean("A6b");
+}
+
+// 6c. Questkette, einzelne Quest, Zauber
+function ablaufA6c_Quests(env) {
+  env.boot();
+  env.advance(2);
+  const hordeChain = make(env, { id: "questchain", param: "onyxia_horde" }).goal;
+  let e = entryOf(env, hordeChain.uid).result;
+  ok("A6 Questkette Horde: 14 Schritte, keiner erledigt, nur der nächste ist dran, Name 'Schritt N'", e.steps.length === 14 && e.steps.filter((s) => !s.done && !s.later).length === 1 && e.steps[0].title === "Schritt 1 der Questreihe" && e.valueText === "0 / 14", e);
+  env.exec(`ns.db.chars[ns.charKey()].questsDone = { [4903] = true, [4941] = true, [4974] = true }`);
+  env.exec("ns.Goals.invalidate()");
+  e = entryOf(env, hordeChain.uid).result;
+  ok("A6 Questkette: 3 von 14 erledigt", e.steps.filter((s) => s.done).length === 3 && near(e.progress, 3 / 14) && e.summary === "3 von 14 Schritten erledigt", e);
+  env.exec(`local d = {} for _, q in ipairs(ns.QuestChain.quests("onyxia_horde")) do d[q] = true end ns.db.chars[ns.charKey()].questsDone = d ns.Goals.invalidate()`);
+  ok("A6 Questkette erreicht", entryOf(env, hordeChain.uid).result.done === true && entryOf(env, hordeChain.uid).result.progress === 1);
+  same("A6 Questkette: die Allianz-Kette passt nicht zu einem Horde-Charakter", [make(env, { id: "questchain", param: "onyxia_alliance" }).err, make(env, { id: "questchain", param: "gibtsnicht" }).err], ["goalErrParam", "goalErrParam"]);
+  // Allianz: derselbe Charakter als Allianz (Fraktion wird nur im Bestand geändert)
+  env.exec(`ns.db.chars[ns.charKey()].faction = "Alliance" ns.db.chars[ns.charKey()].questsDone = { [4182] = true }`);
+  const ally = make(env, { id: "questchain", param: "onyxia_alliance" }).goal;
+  ok("A6 Questkette Allianz: 16 Schritte, 1 erledigt", entryOf(env, ally.uid).result.steps.length === 16 && entryOf(env, ally.uid).result.steps.filter((s) => s.done).length === 1);
+  ok("A6 Questkette: die Horde-Kette ist jetzt 'gerade nicht möglich' (falsche Fraktion)", entryOf(env, hordeChain.uid).result.unavailable === "reasonGoalWrongFaction");
+  env.exec(`ns.db.chars[ns.charKey()].faction = "Horde"`);
+  const mc = make(env, { id: "questchain", param: "moltencore" }).goal;
+  const bwl = make(env, { id: "questchain", param: "blackwinglair" }).goal;
+  ok("A6 Questkette: einzelne Quest (7848, 7761), unbekannte Nummer heißt 'Schritt 1'", entryOf(env, mc.uid).result.steps.length === 1 && entryOf(env, bwl.uid).result.steps[0].questID === 7761 && entryOf(env, mc.uid).result.steps[0].title === "Schritt 1 der Questreihe");
+  same("A6 Questkette: wantedQuests enthält die Nummern aller Ketten, einmalig", env.ev("(function() local w, seen = ns.Goals.wantedQuests(), {} for _, q in ipairs(w) do seen[q] = (seen[q] or 0) + 1 end return { #w, seen[7848], seen[7761], seen[4903] } end)()"), [32, 1, 1, 1]);
+  same("A6 Questkette: die Onyxia-Listen liegen nur noch in QuestChain (RaidReady hat keine eigene Kopie)", env.ev("#ns.QuestChain.quests('onyxia_horde') + #ns.QuestChain.quests('onyxia_alliance')"), 30);
+
+  // Einzelne Quest: aus dem Quest-Log wählbar
+  env.exec(`Mock.questLogEntries = { { title = "Kopfzeile", isHeader = true }, { title = "Die Quest", questID = 555, complete = false }, { title = "Fertige Quest", questID = 556, complete = true } }`);
+  const log = env.ev("ns.Compat.questLog()");
+  same("A6 Quest-Log: Kopfzeilen fehlen, Nummer, Titel und Erledigt-Zustand stimmen", log, [{ questID: 555, title: "Die Quest", isComplete: false }, { questID: 556, title: "Fertige Quest", isComplete: true }]);
+  const fields = env.ev(`ns.Goals.fields("quest", "long")`);
+  same("A6 Quest: das Eingabefeld bringt die Liste des Quest-Logs mit", [fields[0].kind, fields[0].values.length], ["quest", 2]);
+  const q = make(env, { id: "quest", span: "long", param: 555, title: "Die Quest" }).goal;
+  ok("A6 Quest offen: Schritt mit Nummer, Titel aus dem Log-Eintrag", entryOf(env, q.uid).result.done === false && entryOf(env, q.uid).result.steps[0].questID === 555 && /Die Quest/.test(entryOf(env, q.uid).result.title), entryOf(env, q.uid).result);
+  env.exec(`Mock.completedQuests[557] = true`);
+  same("A6 Quest heute: eine bereits erledigte neue Quest wird abgelehnt", make(env, { id: "quest", span: "today", param: 557 }).err, "goalErrAlreadyDone");
+  ok("A6 Quest: wantedQuests meldet die gewählten Nummern", env.ev("(function() for _, id in ipairs(ns.Goals.wantedQuests()) do if id == 555 then return true end end return false end)()") === true);
+  env.exec(`Mock.completedQuests[555] = true`);
+  env.fire("QUEST_TURNED_IN", 555);
+  env.advance(2);
+  ok("A6 Quest erledigt: der Bestand merkt es, das Ziel ist erreicht", env.rec().questsDone[555] === true && entryOf(env, q.uid).result.done === true && entryOf(env, q.uid).result.progress === 1);
+  const q2 = make(env, { id: "quest", span: "today", param: 558 }).goal;
+  env.exec(`Mock.completedQuests[558] = true`);
+  env.fire("QUEST_TURNED_IN", 558);
+  env.advance(2);
+  ok("A6 Quest heute erledigt: nach dem Anlegen abgegeben", entryOf(env, q2.uid).result.done === true);
+  same("A6 Quest: Nummer 0 und Bruch werden abgelehnt", [make(env, { id: "quest", span: "long", param: 0 }).err, make(env, { id: "quest", span: "long", param: 1.5 }).err], ["goalErrParam", "goalErrParam"]);
+
+  // Zauber
+  env.exec(`Mock.knownSpells[1000] = true Mock.spellNames[1000] = "Wolfsgeheul" Mock.spellNames[1001] = "Adlerauge"`);
+  const known = make(env, { id: "spell", span: "long", param: 1000 }).goal;
+  const unknown = make(env, { id: "spell", span: "long", param: 1001 }).goal;
+  ok("A6 Zauber bekannt: erreicht, Name aus dem Spiel", entryOf(env, known.uid).result.done === true && /Wolfsgeheul/.test(entryOf(env, known.uid).result.title), entryOf(env, known.uid).result);
+  ok("A6 Zauber unbekannt: offen mit Schritt", entryOf(env, unknown.uid).result.done === false && entryOf(env, unknown.uid).result.steps.length === 1 && /Adlerauge/.test(entryOf(env, unknown.uid).result.steps[0].title));
+  env.exec(`Mock.knownSpells[1001] = true`);
+  env.fire("SPELLS_CHANGED");
+  env.advance(2);
+  ok("A6 Zauber gelernt: das Ereignis stößt die Neuberechnung an", entryOf(env, unknown.uid).result.done === true);
+  same("A6 Zauber: nur langfristig", make(env, { id: "spell", span: "today", param: 1002 }).err, "goalErrSpan");
+  env.clean("A6c");
+}
+
+// 6d. Ehre (vorhanden / fehlt), Raid (frei / erledigt), Zähler, Häkchen
+function ablaufA6d_EhreRaidFrei(env) {
+  env.boot();
+  env.advance(2);
+  // Ehre
+  same("A6 Ehre: die Schnittstelle ist da, die Art wird angeboten", env.ev(`{ ns.Goals.offer("honor", "today") }`), [true]);
+  const honor = make(env, { id: "honor", span: "today", target: 3 }).goal;
+  ok("A6 Ehre heute: Startwert ist die Gesamtzahl beim Anlegen", honor && honor.base === 0, honor);
+  env.exec("Mock.pvpKills = 2");
+  env.fire("PLAYER_PVP_KILLS_CHANGED");
+  env.advance(2);
+  ok("A6 Ehre offen: 2 von 3", near(entryOf(env, honor.uid).result.progress, 2 / 3) && !entryOf(env, honor.uid).result.done, entryOf(env, honor.uid).result);
+  env.exec("Mock.pvpKills = 3");
+  env.fire("PLAYER_PVP_KILLS_CHANGED");
+  env.advance(2);
+  ok("A6 Ehre erreicht", entryOf(env, honor.uid).result.done === true);
+  // neue Sitzung: das Spiel fängt wieder bei 0 an, Waymark zählt weiter
+  env.exec("Mock.pvpKills = 0");
+  env.fire("PLAYER_ENTERING_WORLD", true, false);
+  env.advance(2);
+  env.exec("Mock.pvpKills = 4");
+  env.fire("PLAYER_PVP_KILLS_CHANGED");
+  env.advance(2);
+  same("A6 Ehre: nach einer neuen Sitzung zählt die Gesamtzahl weiter (3 + 4)", env.rec().honorTotal, 7);
+  same("A6 Ehre: nur heute, langfristig wird abgelehnt", make(env, { id: "honor", span: "long", target: 3 }).err, "goalErrSpan");
+  same("A6 Ehre: Grenzen 1 bis 1000", [make(env, { id: "honor", span: "today", target: 1001 }).err, make(env, { id: "honor", span: "today", target: 0 }).err], ["goalErrMax", "goalErrMin"]);
+  const noHonor = new Env(env.variant);
+  noHonor.boot({ opts: { noHonor: true } });
+  noHonor.advance(2);
+  same("A6 Ehre fehlt: die Art wird nicht angeboten, Anlegen scheitert verständlich", [noHonor.ev(`{ ns.Goals.offer("honor", "today") }`), make(noHonor, { id: "honor", span: "today", target: 3 }).err], [[false, "reasonOfferNoHonor"], "reasonOfferNoHonor"]);
+  noHonor.exec(`ns.db.goals[1] = { id = "honor", uid = "h1", char = ns.charKey(), span = "today", day = ns.dayKey(), target = 3, base = 0 } ns.Goals.invalidate()`);
+  same("A6 Ehre fehlt: ein gespeichertes Ziel ist 'gerade nicht möglich'", noHonor.ev("ns.Goals.list()[1].result.unavailable"), "reasonGoalNoHonor");
+  noHonor.clean("A6 ohne Ehre");
+
+  // Raid
+  same("A6 Raid: ohne bekannte Raids wird die Art nicht angeboten", env.ev(`{ ns.Goals.offer("raid", "long") }`), [false, "reasonOfferNoRaid"]);
+  env.exec(`Mock.saved = { { name = "Onyxia", reset = 3 * 86400, raid = true } }`);
+  env.fire("UPDATE_INSTANCE_INFO");
+  env.advance(3);
+  same("A6 Raid: der Name wird aus den Raid-IDs gemerkt", env.ev("ns.db.raidNames"), { Onyxia: true });
+  const raidField = env.ev(`ns.Goals.fields("raid", "long")`);
+  same("A6 Raid: die Auswahl nennt die gemerkten Namen", raidField[0].values.map((v) => v.name), ["Onyxia"]);
+  const raidGoal = make(env, { id: "raid", span: "long", param: "Onyxia" }).goal;
+  ok("A6 Raid erledigt: gültige Raid-ID, mit 'frei ab'", entryOf(env, raidGoal.uid).result.done === true && /frei ab/.test(entryOf(env, raidGoal.uid).result.summary), entryOf(env, raidGoal.uid).result);
+  env.exec(`Mock.saved = {}`);
+  env.fire("UPDATE_INSTANCE_INFO");
+  env.advance(3);
+  ok("A6 Raid frei: keine Raid-ID mehr: offen mit Schritt", entryOf(env, raidGoal.uid).result.done === false && entryOf(env, raidGoal.uid).result.steps.length === 1 && /noch offen/.test(entryOf(env, raidGoal.uid).result.summary));
+  same("A6 Raid: ein unbekannter Name wird abgelehnt, 'heute' gibt es nicht", [make(env, { id: "raid", span: "long", param: "Nirgendwo" }).err, make(env, { id: "raid", span: "today", param: "Onyxia" }).err], ["goalErrParam", "goalErrSpan"]);
+
+  // Zähler
+  const counter = make(env, { id: "counter", span: "long", text: "Kräuter sammeln", target: 10 }).goal;
+  ok("A6 Zähler offen: 0 von 10", entryOf(env, counter.uid).result.progress === 0 && entryOf(env, counter.uid).result.title === "Kräuter sammeln");
+  same("A6 Zähler: + und - von Hand, nie unter 0", [env.ev(`{ ns.Goals.adjustCount(${JSON.stringify(counter.uid)}, 4) }`), env.ev(`{ ns.Goals.adjustCount(${JSON.stringify(counter.uid)}, -9) }`), env.ev(`ns.Goals.byUid(${JSON.stringify(counter.uid)}).count`)], [[true], [true], 0]);
+  env.exec(`ns.Goals.update(${JSON.stringify(counter.uid)}, { count = 10 })`);
+  ok("A6 Zähler erreicht", entryOf(env, counter.uid).result.done === true && entryOf(env, counter.uid).result.valueText === "10 / 10");
+  const counterToday = make(env, { id: "counter", span: "today", text: "Heute zählen", target: 2 }).goal;
+  ok("A6 Zähler heute: beginnt bei 0", entryOf(env, counterToday.uid).result.progress === 0 && counterToday.day === env.ev("ns.dayKey()"));
+  // Häkchen
+  const check = make(env, { id: "check", span: "long", text: "Post leeren" }).goal;
+  ok("A6 Häkchen offen", entryOf(env, check.uid).result.done === false && entryOf(env, check.uid).result.progress === 0 && check.target === undefined);
+  env.exec(`ns.Goals.update(${JSON.stringify(check.uid)}, { checked = true })`);
+  ok("A6 Häkchen erreicht", entryOf(env, check.uid).result.done === true);
+  const checkToday = make(env, { id: "check", span: "today", text: "Heute abhaken" }).goal;
+  ok("A6 Häkchen heute offen, nach dem Setzen erreicht", entryOf(env, checkToday.uid).result.done === false && env.ev(`{ ns.Goals.update(${JSON.stringify(checkToday.uid)}, { checked = true }) }`)[0] === true && entryOf(env, checkToday.uid).result.done === true);
+  same("A6 Zähler und Häkchen: + gilt nur für Zähler, Häkchen nur für Häkchen", [env.ev(`{ ns.Goals.update(${JSON.stringify(check.uid)}, { count = 3 }) }`), env.ev(`{ ns.Goals.update(${JSON.stringify(counter.uid)}, { checked = true }) }`)], [[false, "goalErrKind"], [false, "goalErrKind"]]);
+  env.clean("A6d");
+}
+
+// 7. create: ungültige Eingaben werden abgelehnt, gültige angenommen; update, Favorit, Notiz, Sortierung
+function ablaufA7_Eingaben(env) {
+  env.boot();
+  env.advance(2);
+  const err = (fields) => make(env, fields).err;
+  const base = { id: "counter", span: "long", text: "Test", target: 5 };
+  same("A7 Zahl 0, negativ, Bruch, zu groß, kein Zahl-Typ", [err({ ...base, target: 0 }), err({ ...base, target: -3 }), err({ ...base, target: 2.5 }), err({ ...base, target: 100001 }), err({ ...base, target: "7" }), err({ ...base, target: null })], ["goalErrMin", "goalErrMin", "goalErrWhole", "goalErrMax", "goalErrNumber", "goalErrNumber"]);
+  same("A7 unendlich und NaN", [env.ev(`(function() local _, e = ns.Goals.create({ id = "counter", span = "long", text = "Inf", target = math.huge }) return e end)()`), env.ev(`(function() local _, e = ns.Goals.create({ id = "counter", span = "long", text = "Nan", target = 0/0 }) return e end)()`)], ["goalErrMax", "goalErrNumber"]);
+  same("A7 Text: zu lang (121 Zeichen), Steuerzeichen, '|' ohne Link, leer, kein Text", [err({ ...base, text: "a".repeat(121) }), err({ ...base, text: "Zeile\nZwei" }), err({ ...base, text: "Pipe | allein" }), err({ ...base, text: "   " }), err({ ...base, text: undefined })], ["goalErrTextLong", "goalErrText", "goalErrText", "goalErrTextEmpty", "goalErrTextEmpty"]);
+  same("A7 Text: 120 Umlaute (240 Bytes) sind erlaubt, 121 nicht", [err({ ...base, text: "ä".repeat(120) }), err({ ...base, text: "ä".repeat(121), target: 6 })], [null, "goalErrTextLong"]);
+  same("A7 Text mit Link und Farbe ist erlaubt", err({ ...base, text: "|cff1eff00|Hitem:6001::::::::60|h[Ding]|h|r sammeln", target: 7 }), null);
+  same("A7 Notiz: zu lang und Steuerzeichen", [err({ ...base, text: "N1", note: "n".repeat(121) }), err({ ...base, text: "N2", note: "x\ty" })], ["goalErrNoteLong", "goalErrNote"]);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()"); // die gültigen Beispiele oben aufräumen
+  same("A7 Art, Zeitraum, Charakter", [err({ id: "gibtsnicht", span: "long", target: 1 }), err({ ...base, text: "S", span: "morgen" }), err({ ...base, text: "C", char: "Niemand-Realm" })], ["goalErrKind", "goalErrSpan", "goalErrChar"]);
+  same("A7 Gold: unter 1 Gold, über 1.000.000 Gold, Bruch in Kupfer", [err({ id: "gold", span: "long", target: 9999 }), err({ id: "gold", span: "long", target: 10000000001 }), err({ id: "gold", span: "long", target: 10000.5 })], ["goalErrMin", "goalErrMax", "goalErrWhole"]);
+  same("A7 Gold farmen: über 100.000 Gold", err({ id: "goldfarm", span: "today", target: 1000000001 }), "goalErrMax");
+  const gold = make(env, { id: "gold", span: "long", target: 150000000 }).goal;
+  ok("A7 Gold sparen: ein freier Betrag wird angenommen (15.000 Gold)", gold && gold.target === 150000000 && gold.char === KEY, gold);
+  const acc = make(env, { id: "gold", span: "long", char: "*", target: 10000 }).goal;
+  ok("A7 Gold sparen: auch für das ganze Konto", acc && acc.char === "*");
+  same("A7 Zweimal dasselbe Ziel wird abgelehnt, ein anderer Zielwert nicht", [err({ id: "gold", span: "long", target: 150000000 }), err({ id: "gold", span: "long", target: 160000000 })], ["goalErrDuplicate", null]);
+  // Gültige Ziele
+  const good = make(env, { id: "counter", span: "today", text: "Gültig", target: 100000, note: "Meine Notiz" }).goal;
+  ok("A7 Gültig: Grenzwert 100.000, Notiz gespeichert, uid, created, Tag", good && good.note === "Meine Notiz" && tstring(good.uid) && good.created > 0 && good.milestones !== undefined, good);
+  // Ändern
+  same("A7 update: Notiz, Favorit, Zielwert", [env.ev(`{ ns.Goals.update(${JSON.stringify(good.uid)}, { note = "Neu", favorite = true, target = 50 }) }`), env.ev(`ns.Goals.byUid(${JSON.stringify(good.uid)}).note`), env.ev(`ns.Goals.byUid(${JSON.stringify(good.uid)}).favorite`), env.ev(`ns.Goals.byUid(${JSON.stringify(good.uid)}).target`)], [[true], "Neu", true, 50]);
+  same("A7 update: ungültiger Zielwert ändert nichts", [env.ev(`{ ns.Goals.update(${JSON.stringify(good.uid)}, { target = 0, note = "Geändert" }) }`), env.ev(`ns.Goals.byUid(${JSON.stringify(good.uid)}).note`)], [[false, "goalErrMin"], "Neu"]);
+  same("A7 update: Notiz leeren, unbekannte uid", [env.ev(`{ ns.Goals.update(${JSON.stringify(good.uid)}, { note = "" }) }`), env.ev(`ns.Goals.byUid(${JSON.stringify(good.uid)}).note`), env.ev(`{ ns.Goals.update("gibtsnicht", { note = "x" }) }`)], [[true], null, [false, "goalErrKind"]]);
+  // Sortierung: Heute vor Langfristig, Favoriten zuerst
+  const order = env.ev(`(function() local out = {} for _, e in ipairs(ns.Goals.list()) do out[#out + 1] = (e.span == "today" and "T" or "L") .. (e.favorite and "*" or "") .. ":" .. e.goal.id end return out end)()`);
+  same("A7 Sortierung: Heute vor Langfristig, darin Favoriten zuerst, sonst gespeicherte Reihenfolge", order, ["T*:counter", "L:gold", "L:gold", "L:gold"]);
+  const entries = env.ev(`(function() local e = ns.Goals.list()[1] return { uid = e.uid, span = e.span, favorite = e.favorite, note = e.note, index = e.index } end)()`);
+  ok("A7 list liefert uid, span, favorite, note", entries.uid === good.uid && entries.span === "today" && entries.favorite === true && entries.note === undefined, entries);
+  same("A7 removeUid entfernt, ein zweiter Aufruf nicht", [env.ev(`ns.Goals.removeUid(${JSON.stringify(good.uid)})`), env.ev(`ns.Goals.removeUid(${JSON.stringify(good.uid)})`), env.ev(`ns.Goals.byUid(${JSON.stringify(good.uid)}) == nil`)], [true, false, true]);
+  // Eingabefelder und Angebot aller Arten
+  const kinds = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do local def = ns.Goals.defs[id] out[#out + 1] = { id, def.category, def.icon ~= nil, def.spans ~= nil } end return out end)()`);
+  ok("A7 jede Art hat Kategorie, Symbol und Zeiträume", kinds.every((k) => tstring(k[1]) && k[2] === true && k[3] === true), kinds);
+  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free" });
+  const fieldsOk = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do for _, span in ipairs({ "long", "today" }) do local f = ns.Goals.fields(id, span) out[#out + 1] = type(f) == "table" end end return out end)()`);
+  ok("A7 fields liefert für jede Art und jeden Zeitraum eine Liste", fieldsOk.every((x) => x === true));
+  env.clean("A7");
+}
+
+// 8. Haken: goalDone genau einmal je Ziel; Schwellen 25/50/75 je einmal, nur bei Heute-Zielen
+function ablaufA8_Haken(env) {
+  env.boot();
+  env.advance(2);
+  recordHooks(env);
+  const t = make(env, { id: "counter", span: "today", text: "Heute", target: 100 }).goal;
+  const l = make(env, { id: "counter", span: "long", text: "Lang", target: 100 }).goal;
+  const jump = make(env, { id: "counter", span: "today", text: "Sprung", target: 100 }).goal;
+  const setCount = (uid, n) => {
+    env.exec(`ns.Goals.update(${JSON.stringify(uid)}, { count = ${n} })`);
+    env.exec("ns.Goals.list()");
+  };
+  env.exec("ns.Goals.list()");
+  same("A8 am Anfang: keine Meldung", env.ev("#Mock.events"), 0);
+  setCount(t.uid, 24);
+  same("A8 unter 25 % keine Schwelle", eventsOf(env, "milestone"), []);
+  setCount(t.uid, 30);
+  setCount(t.uid, 30);
+  same("A8 25 % einmal, auch bei mehrfacher Auswertung", eventsOf(env, "milestone").filter((e) => e[1] === t.uid).map((e) => e[2]), [25]);
+  setCount(t.uid, 55);
+  setCount(t.uid, 80);
+  same("A8 50 % und 75 %, je einmal", eventsOf(env, "milestone").filter((e) => e[1] === t.uid).map((e) => e[2]), [25, 50, 75]);
+  setCount(t.uid, 10);
+  setCount(t.uid, 80);
+  same("A8 fällt der Wert und steigt wieder, kommt keine Schwelle ein zweites Mal", eventsOf(env, "milestone").filter((e) => e[1] === t.uid).length, 3);
+  setCount(t.uid, 100);
+  setCount(t.uid, 100);
+  same("A8 goalDone genau einmal, keine Schwellenmeldung bei 100 %", [eventsOf(env, "done").filter((e) => e[1] === t.uid).length, eventsOf(env, "milestone").filter((e) => e[1] === t.uid).length], [1, 3]);
+  setCount(t.uid, 20);
+  setCount(t.uid, 100);
+  same("A8 auch nach Zurückgehen und erneutem Erreichen nur eine Meldung", eventsOf(env, "done").filter((e) => e[1] === t.uid).length, 1);
+  ok("A8 die Meldung trägt den Titel (Nutzertext)", eventsOf(env, "done").find((e) => e[1] === t.uid)[2] === "Heute");
+  setCount(jump.uid, 80);
+  same("A8 springt der Balken über mehrere Schwellen, kommt nur die höchste", eventsOf(env, "milestone").filter((e) => e[1] === jump.uid).map((e) => e[2]), [75]);
+  setCount(jump.uid, 40);
+  same("A8 die niedrigeren Schwellen sind damit verbraucht", eventsOf(env, "milestone").filter((e) => e[1] === jump.uid).length, 1);
+  setCount(l.uid, 30);
+  setCount(l.uid, 80);
+  same("A8 langfristige Ziele melden keine Schwellen", eventsOf(env, "milestone").filter((e) => e[1] === l.uid).length, 0);
+  setCount(l.uid, 100);
+  same("A8 langfristig erreicht: goalDone einmal", eventsOf(env, "done").filter((e) => e[1] === l.uid).length, 1);
+  same("A8 der Verlauf hat beide erreichten Ziele", env.ev("ns.Goals.history()").map((h) => h.uid).sort(), [t.uid, l.uid].sort());
+  // Ein Fehler in einem Haken bricht nichts ab
+  env.exec(`ns.addHook("goalDone", function() error("Haken kaputt") end)`);
+  const more = make(env, { id: "check", span: "long", text: "Haken-Test" }).goal;
+  env.exec(`ns.Goals.update(${JSON.stringify(more.uid)}, { checked = true }) ns.Goals.list()`);
+  same("A8 ein Fehler im Haken bleibt im Haken (ns.safe), die Liste läuft weiter", [env.ev("#ns.Goals.list()"), env.ev("ns.lastErrors['hook:goalDone'] ~= nil")], [4, true]);
+  env.exec("Mock.forgetErrors()");
+  env.clean("A8");
+}
+
+// 9. Eine Art wirft einen Fehler: nur dieses Ziel ist "gerade nicht möglich"; unbekannte Art bleibt gespeichert
+function ablaufA9_ArtFehler(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`ns.Goals.register({ id = "boom", order = 999, titleKey = "goalGoldTitle", explainKey = "goalGoldExplain", scope = "char", spans = { long = true },
+    options = function() return {} end, evaluate = function() error("absichtlicher Fehler") end,
+    capture = function() error("capture kaputt") end, fields = function() error("fields kaputt") end, current = function() error("current kaputt") end,
+    offer = function() error("offer kaputt") end })`);
+  const good = make(env, { id: "check", span: "long", text: "Heil" }).goal;
+  env.exec(`ns.db.goals[#ns.db.goals + 1] = { id = "boom", uid = "b1", char = ns.charKey(), span = "long" } ns.db.goals[#ns.db.goals + 1] = { id = "zukunft", uid = "z1", char = ns.charKey(), span = "today", day = ns.dayKey() } ns.Goals.invalidate()`);
+  const list = goalList(env);
+  same("A9 alle drei Ziele sind da, die Reihenfolge bleibt", list.map((e) => e.goal.id).sort(), ["boom", "check", "zukunft"]);
+  same("A9 die Art mit Fehler: gerade nicht möglich", list.find((e) => e.goal.id === "boom").result.unavailable, "reasonGoalFailed");
+  same("A9 das gesunde Ziel läuft normal", list.find((e) => e.goal.id === "check").result.unavailable, undefined);
+  same("A9 eine unbekannte Art: gerade nicht möglich, nicht gelöscht", [list.find((e) => e.goal.id === "zukunft").result.unavailable, env.ev(`ns.Goals.byUid("z1") ~= nil`)], ["reasonGoalUnknown", true]);
+  same("A9 der Fehler steht in lastErrors, nicht im Chat nach außen", [env.ev("ns.lastErrors['goal:boom'] ~= nil"), env.ev("#Mock.luaErrors")], [true, 0]);
+  same("A9 fields, current, offer mit Fehler: sichere Ersatzwerte", [env.ev(`#ns.Goals.fields("boom", "long")`), env.ev(`ns.Goals.current({ id = "boom" })`), env.ev(`{ ns.Goals.offer("boom", "long") }`)], [0, null, [false, "reasonGoalFailed"]]);
+  same("A9 capture mit Fehler: Anlegen scheitert verständlich, nichts wird gespeichert", [make(env, { id: "boom", span: "long", target: 1 }).err, env.ev("#ns.db.goals")], ["reasonGoalFailed", 3]);
+  // Tageswechsel mit unbekannter Art: bleibt (offen) in Gestern offen
+  setTime(env, localEpoch(2030, 1, 1, 12));
+  env.exec("ns.Goals.rollover()");
+  same("A9 die unbekannte Art wird beim Tageswechsel nicht gelöscht", [env.ev(`#ns.db.carryOver`), env.ev("ns.db.carryOver[1].id")], [1, "zukunft"]);
+  env.exec("Mock.forgetErrors()");
+  env.clean("A9");
+}
+
+// 10a. Kampf: nichts lesen, nichts anlegen
+function ablaufA10a_Kampf(env) {
+  env.boot();
+  env.advance(2);
+  const c = make(env, { id: "counter", span: "today", text: "Vor dem Kampf", target: 5 }).goal;
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  same("A10 Kampf: Anlegen wird abgelehnt (Im Kampf geht das nicht)", make(env, { id: "check", span: "long", text: "Im Kampf" }).err, "goalErrCombat");
+  same("A10 Kampf: Fähigkeiten und Angebot lesen nichts", [env.ev(`ns.Compat.questLog()`), env.reads()], [null, reads]);
+  same("A10 Kampf: Tageswechsel, Liste und Ändern bleiben ruhig (keine Lesezugriffe)", [env.ev("ns.Goals.rollover()"), env.ev(`{ ns.Goals.update(${JSON.stringify(c.uid)}, { favorite = true }) }`), env.reads()], [0, [true], reads]);
+  same("A10 Kampf: ein Gold-Ereignis liest nichts", (() => { env.fire("PLAYER_MONEY"); env.fire("PLAYER_XP_UPDATE"); env.fire("PLAYER_PVP_KILLS_CHANGED"); env.fire("SPELLS_CHANGED"); env.advance(2); return env.reads(); })(), reads);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("A10 nach dem Kampf geht Anlegen wieder", make(env, { id: "check", span: "long", text: "Nach dem Kampf" }).err, null);
+  env.clean("A10 Kampf");
+}
+
+// 10b. Geheime Werte
+function ablaufA10b_Geheim(env) {
+  env.boot({ opts: { secrets: true } });
+  env.advance(2);
+  env.exec(`ns.db.goals = {
+    { id = "level", uid = "a1", char = ns.charKey(), span = "today", day = ns.dayKey(), param = "percent", target = 10, base = 6000 },
+    { id = "goldfarm", uid = "a2", char = ns.charKey(), span = "today", day = ns.dayKey(), target = 10000, gained = 0 },
+    { id = "honor", uid = "a3", char = ns.charKey(), span = "today", day = ns.dayKey(), target = 5, base = 0 },
+    { id = "spell", uid = "a4", char = ns.charKey(), span = "long", param = 1000 },
+    { id = "items", uid = "a5", char = ns.charKey(), span = "long", param = 6001, target = 3 },
+    { id = "quest", uid = "a6", char = ns.charKey(), span = "long", param = 555 } }
+    ns.Goals.invalidate()`);
+  env.fire("PLAYER_MONEY");
+  env.fire("PLAYER_XP_UPDATE");
+  env.fire("PLAYER_PVP_KILLS_CHANGED");
+  env.advance(2);
+  const list = goalList(env);
+  ok("A10 geheime Werte: alle Ziele werden ohne Fehler ausgewertet, Balken im Rahmen", list.length === 6 && list.every((e) => e.result.progress >= 0 && e.result.progress <= 1), list.map((e) => e.result));
+  same("A10 geheime Werte: Erfahrung, Ehre und Geld bleiben ungemerkt (nichts Geheimes gespeichert)", [env.rec().xp, env.rec().honorTotal, JSON.stringify(env.ev("WaymarkDB")).includes("<secret>")], [undefined, undefined, false]);
+  same("A10 geheime Werte: Compat-Helfer", [env.ev("ns.Compat.spellKnown(1000)"), env.ev("ns.Compat.honorKills()"), env.ev("ns.Compat.experience()")], [null, null, null]);
+  env.exec("ns.Goals.create({ id = 'level', span = 'today', param = 'percent', target = 5 })");
+  env.clean("A10 geheim");
+}
+
+// 10c. Fehlende Schnittstellen und beide Sprachen
+function ablaufA10c_Fehlendes(env) {
+  const bare = new Env(env.variant);
+  bare.boot({ login: false, before: "IsPlayerSpell = nil IsSpellKnown = nil GetPVPSessionStats = nil UnitXP = nil UnitXPMax = nil C_QuestLog = nil GetNumQuestLogEntries = nil GetQuestLogTitle = nil hooksecurefunc = nil C_Spell = nil GetSpellInfo = nil" });
+  bare.exec("Mock.login()");
+  bare.advance(2);
+  same("A10 fehlend: Zauber und Ehre werden nicht angeboten", [bare.ev(`{ ns.Goals.offer("spell", "long") }`), bare.ev(`{ ns.Goals.offer("honor", "today") }`)], [[false, "reasonOfferNoSpell"], [false, "reasonOfferNoHonor"]]);
+  same("A10 fehlend: Quest-Log nicht lesbar, Auswahl leer", [bare.ev("ns.Compat.questLog()"), bare.ev(`#ns.Goals.fields("quest", "long")[1].values`)], [null, 0]);
+  same("A10 fehlend: ohne Erfahrung geht 'Stufen heute', aber nicht 'Prozent heute'", [make(bare, { id: "level", span: "today", param: "levels", target: 1 }).err, make(bare, { id: "level", span: "today", param: "percent", target: 10 }).err], [null, "goalErrNoValue"]);
+  addMoney(bare, 500);
+  bare.advance(1);
+  same("A10 fehlend: Gold farmen läuft auch ohne den Haken für Post", [make(bare, { id: "goldfarm", span: "today", target: 100000 }).err, bare.ev("ns.GoldFarm ~= nil")], [null, true]);
+  addMoney(bare, 300);
+  same("A10 fehlend: Einnahmen zählen trotzdem", farmGoals(bare)[0].gained, 300);
+  bare.exec("ns.Goals.rollover()");
+  bare.clean("A10 fehlende Schnittstellen");
+
+  // Beide Sprachen: jede Art in Deutsch und Englisch, kein Text in eckigen Klammern
+  env.boot();
+  env.advance(2);
+  env.exec(`Mock.knownSpells[1000] = true Mock.spellNames[1000] = "Wolfsgeheul" Mock.saved = { { name = "Onyxia", reset = 86400, raid = true } } Mock.pvpKills = 1`);
+  env.fire("UPDATE_INSTANCE_INFO");
+  env.fire("PLAYER_PVP_KILLS_CHANGED");
+  env.advance(3);
+  const kinds = [
+    { id: "gold", span: "long", target: 10000000 }, { id: "goldfarm", span: "today", target: 100000 },
+    { id: "reputation", span: "long", param: 76, target: 6 }, { id: "profession", span: "long", param: "Schmiedekunst", target: 150 },
+    { id: "profession", span: "today", param: "Schmiedekunst", target: 5 }, { id: "level", span: "long", target: 61 - 1 }, { id: "level", span: "today", param: "levels", target: 1 },
+    { id: "level", span: "today", param: "percent", target: 30 }, { id: "items", span: "long", param: 6001, target: 50 }, { id: "items", span: "today", param: 6001, target: 3 },
+    { id: "questchain", param: "onyxia_horde" }, { id: "quest", span: "long", param: 555 }, { id: "spell", span: "long", param: 1000 },
+    { id: "honor", span: "today", target: 5 }, { id: "raid", span: "long", param: "Onyxia" },
+    { id: "counter", span: "today", text: "Zähler", target: 3 }, { id: "check", span: "long", text: "Haken" }, { id: "raidready", span: "long" },
+  ];
+  env.exec(`Mock.world.reputations = { { name = "Orgrimmar", factionID = 76, standing = 5, value = 3400, min = 3000, max = 9000 } }`);
+  env.fire("UPDATE_FACTION");
+  env.advance(2);
+  const made = kinds.map((k) => make(env, k));
+  same("A10 Sprachen: alle 18 Beispiel-Ziele lassen sich anlegen", made.map((m) => m.err), kinds.map(() => null));
+  const brackets = [];
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.setLanguage(${JSON.stringify(lang)})`);
+    for (const e of goalList(env)) {
+      const texts = [e.result.title, e.result.summary, e.result.valueText, e.result.detail, ...e.result.steps.map((s) => s.title), ...e.result.steps.map((s) => s.hint)].filter((x) => typeof x === "string");
+      for (const text of texts) if (/\[[A-Za-z]\w*\]/.test(text)) brackets.push(`${lang}: ${e.goal.id}: ${text}`);
+    }
+  }
+  same("A10 Sprachen: keine Lücke in eckigen Klammern in Deutsch und Englisch", brackets, []);
+  const keys = ["goalErrKind", "goalErrSpan", "goalErrChar", "goalErrNumber", "goalErrWhole", "goalErrMin", "goalErrMax", "goalErrText", "goalErrTextLong", "goalErrTextEmpty", "goalErrNote", "goalErrNoteLong", "goalErrParam", "goalErrNoValue", "goalErrDuplicate", "goalErrCombat", "goalErrAlreadyDone", "reasonGoalUnknown", "reasonGoalNoChain", "reasonGoalWrongFaction", "reasonGoalNoSpell", "reasonGoalNoHonor", "reasonOfferNoRepValue", "reasonOfferNoSpell", "reasonOfferNoHonor", "reasonOfferNoRaid", "reasonOfferNoAlt"];
+  same("A10 Sprachen: alle Fehler- und Hinweistexte gibt es in beiden Sprachen", env.ev(`(function() local out = {} for _, key in ipairs(${luaLit(keys)}) do if not (ns.texts.de[key] and ns.texts.en[key]) then out[#out + 1] = key end end return out end)()`), []);
+  env.exec("ns.setLanguage('de')");
+  env.clean("A10 Sprachen");
+}
+
+// 10d. Befehle (A6)
+function ablaufA10d_Befehle(env) {
+  env.boot();
+  env.advance(2);
+  for (const word of ["ziel", "goal", "ziele", "goals"]) {
+    env.exec("if ns.Hub.ui.frame then ns.Hub.ui.frame:Hide() end");
+    env.slash(`/waymark ${word}`);
+    ok(`A6 /waymark ${word} öffnet das Fenster (Reiter Stand)`, env.ev("ns.Hub.ui.frame ~= nil and ns.Hub.ui.frame:IsShown()") === true, env.chat());
+  }
+  env.exec("ns.Hub.ui.frame:Hide()");
+  env.slash("/wm ziel");
+  ok("A6 auch /wm ziel funktioniert", env.ev("ns.Hub.ui.frame:IsShown()") === true);
+  env.clearChat();
+  env.slash("/waymark hilfe");
+  ok("A6 die Hilfe nennt beide Befehle", /\/waymark ziel:/.test(env.chat()) && /\/waymark ziele:/.test(env.chat()), env.chat());
+  env.exec("ns.Hub.ui.frame:Hide() Mock.setCombat(true)");
+  env.clearChat();
+  env.slash("/waymark ziel");
+  ok("A6 im Kampf öffnet es nicht, es kommt nur ein Hinweis", env.ev("ns.Hub.ui.frame:IsShown()") === false && /ruht im Kampf/.test(env.chat()), env.chat());
+  env.exec("Mock.setCombat(false)");
+  env.clean("A6 Befehle");
+}
+
+// Variante "nothing": fast nichts vorhanden
+function ablaufA10e_FastNichts(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  same("A10 nothing: Zauber, Ehre und Raid werden nicht angeboten", [env.ev(`{ ns.Goals.offer("spell", "long") }`)[0], env.ev(`{ ns.Goals.offer("honor", "today") }`)[0], env.ev(`{ ns.Goals.offer("raid", "long") }`)[0]], [false, false, false]);
+  const c = make(env, { id: "counter", span: "today", text: "Auch ohne Schnittstellen", target: 2 });
+  same("A10 nothing: eigene Ziele gehen trotzdem", c.err, null);
+  same("A10 nothing: Liste, Tageswechsel, Gold farmen und Befehle laufen ohne Fehler", [goalList(env).length, env.ev("ns.Goals.rollover()"), env.ev("ns.GoldFarm ~= nil")], [1, 0, true]);
+  env.slash("/waymark ziel");
+  env.exec("ns.GoldFarm.process() ns.GoldFarm.baseline()");
+  env.clean("A10 nothing");
+}
+
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -6157,6 +6902,23 @@ const PLAN = [
   [ablaufY3_Welle, BOTH],
   [ablaufY4_Start, BOTH],
   [ablaufY5_Reihenfolge, BOTH],
+  [ablaufA1_Tagesschluessel, [...BOTH, "nothing"]],
+  [ablaufA2_Tageswechsel, BOTH],
+  [ablaufA3_Migration, BOTH],
+  [ablaufA4_GoldFarmen, BOTH],
+  [ablaufA5_RufHeute, BOTH],
+  [ablaufA6a_BerufStufe, BOTH],
+  [ablaufA6b_Gegenstaende, BOTH],
+  [ablaufA6c_Quests, BOTH],
+  [ablaufA6d_EhreRaidFrei, BOTH],
+  [ablaufA7_Eingaben, BOTH],
+  [ablaufA8_Haken, BOTH],
+  [ablaufA9_ArtFehler, BOTH],
+  [ablaufA10a_Kampf, BOTH],
+  [ablaufA10b_Geheim, BOTH],
+  [ablaufA10c_Fehlendes, BOTH],
+  [ablaufA10d_Befehle, BOTH],
+  [ablaufA10e_FastNichts, ["nothing"]],
 ];
 
 zusatzStatisch();

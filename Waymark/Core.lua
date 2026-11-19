@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.5.0"
+ns.version = "0.6.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -90,6 +90,37 @@ function ns.formatMoney(copper)
     parts[#parts + 1] = string.format(L.moneyCopper, rest)
   end
   return table.concat(parts, " ")
+end
+
+-- Zahl mit Tausendertrennung ("12.345" auf Deutsch, "12,345" auf Englisch); ganze Zahlen, Brüche werden abgerundet
+function ns.formatNumber(value)
+  value = math.floor(tonumber(value) or 0)
+  local negative = value < 0
+  local text = tostring(negative and -value or value)
+  local separator = L.thousandsSeparator
+  local out = text
+  while true do
+    local replaced
+    out, replaced = string.gsub(out, "^(%d+)(%d%d%d)", "%1" .. separator .. "%2")
+    if replaced == 0 then
+      break
+    end
+  end
+  return (negative and "-" or "") .. out
+end
+
+-- Tagesschlüssel "JJJJ-MM-TT". Ein Tag beginnt um 6 Uhr morgens Ortszeit (Entscheidung Benni, 19.11.2026):
+-- 05:59 gehört noch zum Vortag, 06:00 zum neuen Tag. Ohne die Funktion date liefert er "0000-00-00".
+function ns.dayKey(stamp)
+  local t = tonumber(stamp) or ((type(time) == "function") and time() or 0)
+  if type(date) ~= "function" then
+    return "0000-00-00"
+  end
+  local ok, key = pcall(date, "%Y-%m-%d", t - 6 * 3600)
+  if ok and type(key) == "string" then
+    return key
+  end
+  return "0000-00-00"
 end
 
 ---------------------------------------------------------------------------
@@ -244,6 +275,8 @@ local function runHooks(name, ...)
     ns.safe("hook:" .. name, fn, ...)
   end
 end
+-- Auch andere Dateien lösen Haken aus (0.6.0: "goalDone", "goalMilestone")
+ns.runHooks = runHooks
 
 -- Locale.lua ruft das bei jedem Sprachwechsel auf: Hooks "language" verwerfen Zwischenspeicher, beschriften Fenster neu
 function ns.languageChanged()
@@ -293,12 +326,17 @@ local function defaults()
     schema = ns.schema,
     settings = { language = "auto", minValue = 10000, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, minimap = { angle = 200, hide = false },
       actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true },
-      reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, loginSummary = true }, usePawn = false },
+      reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, loginSummary = true }, usePawn = false,
+      goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, hideDone = false,
+        milestones = true, celebrate = true, sound = true } },
     shopping = {},
     dismissed = {},
     chars = {},
     ignored = {},
     goals = {},
+    carryOver = {}, -- abgelaufene, offene Heute-Ziele ("Gestern offen")
+    history = {}, -- erreichte Ziele, höchstens 200
+    raidNames = {}, -- alle je gesehenen Raid-Namen aus den Raid-IDs
     timing = {},
     skipped = {},
     activeByChar = {},
@@ -390,6 +428,8 @@ end
 local function showHelp()
   ns.print(L.helpTitle)
   ns.print(L.helpOpen)
+  ns.print(L.helpGoal)
+  ns.print(L.helpGoals)
   ns.print(L.helpDiagnose)
   ns.print(L.helpHelp)
 end
@@ -400,6 +440,12 @@ function ns.handleSlash(message)
     ns.Hub.toggle()
   elseif word == "diagnose" then
     ns.Diagnose.run()
+  elseif word == "ziel" or word == "goal" or word == "ziele" or word == "goals" then
+    -- Bis Teil B (Eingabe-Ablauf und Leiste) fertig ist, öffnen alle vier Befehle den Reiter "Stand"
+    ns.Hub.show()
+    if ns.Hub.ui and ns.Hub.ui.frame and ns.Hub.ui.frame:IsShown() then
+      ns.Hub.setTab("stock")
+    end
   elseif word == "hilfe" or word == "help" then
     showHelp()
   else

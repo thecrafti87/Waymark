@@ -679,7 +679,7 @@ end
 
 local function newWorld()
   return {
-    player = { name = "Waldläufer", realm = "Testrealm", class = "HUNTER", level = 60, faction = "Horde", money = 123456 },
+    player = { name = "Waldläufer", realm = "Testrealm", class = "HUNTER", level = 60, faction = "Horde", money = 123456, xp = 250, xpMax = 1000 },
     bagSize = {}, -- [Behälter] = Plätze
     bags = {}, -- [Behälter][Platz] = { id, count, bound }
     equipped = {}, -- [Platz] = itemID
@@ -706,6 +706,7 @@ M.defaultEvents = {
   "MAIL_CLOSED", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
   "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO", "UPDATE_INVENTORY_DURABILITY",
+  "PLAYER_XP_UPDATE", "SPELLS_CHANGED", "PLAYER_PVP_KILLS_CHANGED",
 }
 
 function M.link(id)
@@ -1217,7 +1218,10 @@ end
 function M.installForbidden()
   for _, name in ipairs({ "SendMail", "DeleteCursorItem", "DeleteInboxItem", "TakeInboxItem", "TakeInboxMoney",
     "AutoLootMailItem", "PickupPlayerMoney", "SetSendMailMoney", "SetSendMailCOD", "AcceptTrade", "InitiateTrade" }) do
-    _G[name] = function()
+    _G[name] = function(...)
+      if M.playerAction and M["real" .. name] then
+        return M["real" .. name](...) -- der Spieler selbst klickt (Probelauf), nicht Waymark
+      end
       M.forbidden[#M.forbidden + 1] = name
       M.forbiddenCount[name] = (M.forbiddenCount[name] or 0) + 1
       violation("Verbotener Aufruf: " .. name)
@@ -1257,8 +1261,108 @@ local function installIdentity()
   function GetMoney() read() return maybeSecret(W.player.money) end
 end
 
+-- 0.6.0 (Meine Ziele): Erfahrung, Ehre, Haken, Post nehmen. Ereignis PLAYER_MONEY kommt wie im Spiel erst kurz NACH dem Aufruf.
+local function installGoalsCommon()
+  M.pvpKills = 0
+  M.knownSpells = {}
+  M.spellNames = {}
+  M.questLogEntries = {} -- { title, questID, isHeader, complete }
+  function UnitXP() read() return maybeSecret(W.player.xp) end
+  function UnitXPMax() read() return maybeSecret(W.player.xpMax) end
+  if not M.opts.noHonor then
+    function GetPVPSessionStats() read() return maybeSecret(M.pvpKills), 0 end
+  end
+  function hooksecurefunc(name, hook)
+    local original = _G[name]
+    if type(original) ~= "function" then error("hooksecurefunc: " .. tostring(name) .. " ist keine Funktion") end
+    M.hooked = M.hooked or {}
+    M.hooked[#M.hooked + 1] = name
+    _G[name] = function(...)
+      local result = { n = select("#", ...) }
+      local packed = { original(...) }
+      hook(...)
+      return unpack_(packed)
+    end
+  end
+  local function moneyLater()
+    M.timerSeq = M.timerSeq + 1
+    M.timers[#M.timers + 1] = { due = M.clockMs + 200, fn = function() M.fire("PLAYER_MONEY") end, seq = M.timerSeq }
+  end
+  -- Waymark darf TakeInboxMoney und AutoLootMailItem nie aufrufen (installForbidden zählt jeden Aufruf als Verstoß). Nur die Eingaben
+  -- des Spielers dürfen sie auslösen: Mock.playerTake(index) und Mock.playerLoot(index) setzen dafür M.playerAction.
+  M.realTakeInboxMoney = function(index)
+    local mail = W.mail[index]
+    M.takeCalls = (M.takeCalls or 0) + 1
+    if mail and (mail.money or 0) > 0 then
+      W.player.money = W.player.money + mail.money
+      mail.money = 0 -- die Kopfzeile ist ab jetzt leer (das Spiel meldet es erst später)
+      moneyLater()
+    end
+  end
+  M.realAutoLootMailItem = function(index)
+    local mail = W.mail[index]
+    M.takeCalls = (M.takeCalls or 0) + 1
+    if mail then
+      if (mail.money or 0) > 0 then
+        W.player.money = W.player.money + mail.money
+        mail.money = 0
+        moneyLater()
+      end
+      mail.items = {}
+    end
+  end
+  function M.playerTake(index)
+    M.playerAction = true
+    local ok, err = realPcall(_G.TakeInboxMoney, index)
+    M.playerAction = false
+    if not ok then error(err, 0) end
+  end
+  function M.playerLoot(index)
+    M.playerAction = true
+    local ok, err = realPcall(_G.AutoLootMailItem, index)
+    M.playerAction = false
+    if not ok then error(err, 0) end
+  end
+end
+
+-- Zauber und Quest-Log: moderne und alte Fassung
+local function installGoalsModern(opts)
+  function IsPlayerSpell(id) read() return maybeSecret(M.knownSpells[id] == true) end
+  C_Spell = { GetSpellInfo = function(id)
+    read()
+    local name = M.spellNames[id]
+    return name and { name = name, spellID = id } or nil
+  end }
+  C_QuestLog.GetNumQuestLogEntries = function() read() return #M.questLogEntries, #M.questLogEntries end
+  C_QuestLog.GetInfo = function(i)
+    read()
+    local e = M.questLogEntries[i]
+    if not e then return nil end
+    return { title = e.title, questID = e.questID, isHeader = e.isHeader == true }
+  end
+  C_QuestLog.IsComplete = function(id)
+    read()
+    for _, e in ipairs(M.questLogEntries) do if e.questID == id then return e.complete == true end end
+    return false
+  end
+end
+
+local function installGoalsAlt(opts)
+  function IsSpellKnown(id) read() return maybeSecret(M.knownSpells[id] == true) end
+  function GetSpellInfo(id) read() return M.spellNames[id] end
+  function GetNumQuestLogEntries() read() return #M.questLogEntries, #M.questLogEntries end
+  function GetQuestLogTitle(i)
+    read()
+    local e = M.questLogEntries[i]
+    if not e then return nil end
+    -- Titel, Stufe, Gruppe, Kopfzeile, zugeklappt, erledigt (1 oder -1), Häufigkeit, questID
+    return e.title, 10, 0, e.isHeader and true or nil, false, e.complete and 1 or -1, 1, e.questID
+  end
+end
+
 local function installCommon()
   installIdentity()
+  installGoalsCommon()
   createFrame("GameTooltip", "GameTooltip")
   function InCombatLockdown() return W.inCombat end
   function GetLocale() return M.locale or "deDE" end
@@ -1481,6 +1585,7 @@ local function installModern(opts)
       M.requestedCount[id] = (M.requestedCount[id] or 0) + 1
     end
   end
+  installGoalsModern(opts)
   C_Secrets = { HasSecretRestrictions = function() return false end }
   C_RaidLocks = { IsEncounterComplete = noop }
   C_LegacySystem = { GetState = noop, Reset = noop }
@@ -1571,6 +1676,7 @@ local function installAlt(opts)
       M.tracked[#M.tracked + 1] = "watch:" .. tostring(index)
     end
   end
+  installGoalsAlt(opts)
   GetItemInfo = itemInfoValues
   function GetItemStats(link, stats)
     read()

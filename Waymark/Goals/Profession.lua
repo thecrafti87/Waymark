@@ -1,6 +1,7 @@
 local ADDON, ns = ...
 
--- Ziel "Beruf ausbauen": ein gespeicherter Beruf eines Charakters auf 150, 225 oder 300.
+-- Ziel "Beruf ausbauen": ein gespeicherter Beruf eines Charakters auf einen frei gewählten Rang (die Stufen 150, 225 und 300
+-- sind nur Vorschläge) oder heute um einige Punkte weiter (Zuwachs seit dem Anlegen).
 
 local L = ns.L
 local Goals = ns.Goals
@@ -8,6 +9,8 @@ local Goals = ns.Goals
 local clamp01 = Goals.clamp01
 
 local TARGETS = { 150, 225, 300 }
+-- Annahme, im Spiel prüfen: die Obergrenze für den Rang ist in Forever 300
+local MAX_RANK = 300
 -- Annahme, im Spiel prüfen: grobe Faustregel für den Zeitbedarf je Fertigkeitspunkt
 local MINUTES_PER_SKILL = 3
 
@@ -53,14 +56,33 @@ local function evaluate(goal, ctx)
   end
   local target = goal.target or 300
   local rank = profession.rank
-  local progress = clamp01(rank / target)
-  local result = {
-    title = string.format(L.goalProfCard, goal.param, target),
-    progress = progress, done = rank >= target, steps = {},
-    summary = string.format(L.profSummary, rank, target),
-  }
-  if rank >= target then
-    return result
+  local result
+  if goal.span == "today" then
+    -- Zuwachs seit dem Anlegen; goalRank ist der Rang, den der Beruf am Ende haben soll
+    if type(goal.base) ~= "number" then
+      return { progress = 0, unavailable = "reasonGoalNoProfession" }
+    end
+    local gained = Goals.gain(goal, rank)
+    result = {
+      title = string.format(L.goalProfToday, goal.param, target),
+      progress = clamp01(gained / target), done = gained >= target, steps = {},
+      summary = string.format(L.profTodaySummary, gained, target, rank),
+      valueText = Goals.numberText(gained, target), current = gained, target = target,
+    }
+    if result.done then
+      return result
+    end
+    target, rank = goal.base + target, rank -- unten: Schritt mit dem Ziel-Rang
+  else
+    result = {
+      title = string.format(L.goalProfCard, goal.param, target),
+      progress = clamp01(rank / target), done = rank >= target, steps = {},
+      summary = string.format(L.profSummary, rank, target),
+      valueText = Goals.numberText(rank, target), current = rank, target = target,
+    }
+    if rank >= target then
+      return result
+    end
   end
   local step = {
     key = "prof", kind = "craft", done = false, benefit = 40,
@@ -120,6 +142,59 @@ Goals.register({
   titleKey = "goalProfTitle",
   explainKey = "goalProfExplain",
   scope = "char",
+  category = "profession",
+  spans = { long = true, today = true },
+  icon = "Interface\\Icons\\Trade_BlackSmithing", -- Annahme, im Spiel prüfen: dieses Symbol gibt es
   options = options,
   evaluate = evaluate,
+  onlyCurrent = true,
+  range = function()
+    return 1, MAX_RANK
+  end,
+  offer = function(ctx)
+    for _, profession in ipairs(ctx.me and ctx.me.professions or {}) do
+      if type(profession.rank) == "number" then
+        return true
+      end
+    end
+    return false, "reasonGoalNoProfession"
+  end,
+  validate = function(draft, ctx)
+    if not findProfession(ctx.me or {}, draft.param) then
+      return "goalErrParam"
+    end
+  end,
+  capture = function(draft, ctx)
+    local profession = findProfession(ctx.chars[draft.char] or {}, draft.param)
+    return profession and type(profession.rank) == "number" and profession.rank or nil
+  end,
+  fields = function(ctx, span)
+    local values, best = {}, nil
+    for _, profession in ipairs(ctx.me and ctx.me.professions or {}) do
+      if type(profession.rank) == "number" then
+        values[#values + 1] = { key = profession.name, name = profession.name, rank = profession.rank, secondary = profession.secondary }
+        if not profession.secondary and (not best or profession.rank > best.rank) then
+          best = profession -- der höchste Hauptberuf steht oben
+        end
+      end
+    end
+    table.sort(values, function(a, b)
+      return (a.rank > b.rank)
+    end)
+    if span == "today" then
+      return {
+        { key = "param", kind = "profession", values = values, default = best and best.name },
+        { key = "target", kind = "number", default = 5, min = 1, max = MAX_RANK, suggestions = { 5, 15 } },
+      }
+    end
+    return {
+      { key = "param", kind = "profession", values = values, default = best and best.name },
+      { key = "target", kind = "number", default = TARGETS[1], min = 1, max = MAX_RANK, suggestions = TARGETS },
+    }
+  end,
+  current = function(goal, ctx)
+    local rec = ctx.chars[goal.char or ctx.myKey]
+    local profession = rec and findProfession(rec, goal.param)
+    return profession and type(profession.rank) == "number" and profession.rank or nil
+  end,
 })

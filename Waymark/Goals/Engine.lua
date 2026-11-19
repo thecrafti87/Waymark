@@ -11,6 +11,24 @@ local ADDON, ns = ...
 -- Schritt: { key, title, done, detail, hint, kind = "quest"|"dungeon"|"craft"|"gather"|"travel"|"buy"|"sell"|"level"|"other",
 --   estMinutes = Zahl oder nil, benefit = 0..100, later = true bei Folgeschritten einer Kette }
 -- Ausgewertet wird nur aus gespeicherten Daten, nie aus dem Spiel; im Kampf wird nichts neu berechnet.
+--
+-- 0.6.0 "Meine Ziele": Ein Ziel hat zusätzlich uid, span = "long" | "today", day (nur "today"), base (Startwert bei "today"),
+-- text, note, favorite, created, doneAt, milestones (siehe docs/Aufbau-0.6.0.md, A2). Eine Definition kann zusätzlich haben:
+--   category    Kachel in der Eingabe: "gold", "reputation", "profession", "level", "items", "quests", "spell", "honor", "raid", "free"
+--   spans       { long = true, today = true }: welche Zeiträume die Art kann (ohne Angabe nur "long")
+--   icon        Pfad eines Spiel-Symbols (Annahme, im Spiel prüfen)
+--   onlyCurrent wahr: das Ziel gilt nur für den aktuellen Charakter
+--   noTarget    wahr: die Art hat keinen Zielwert (Häkchen)
+--   needsText   wahr: ein Text des Spielers ist Pflicht (eigene Ziele)
+--   range       function(fields, span) -> kleinster, größter Zielwert (ganze Zahlen; Geld in Kupfer)
+--   validate    function(fields, ctx, span) -> nil oder Fehler-Schlüssel (prüft param, Fraktion, Beruf ...)
+--   capture     function(draft, ctx) -> Startwert oder nil (für "today"; nil = lässt sich gerade nicht messen)
+--   init        function(goal, fields, ctx) -> nil oder Fehler-Schlüssel (setzt Anfangswerte wie gained, count, from)
+--   fields      function(ctx, span) -> Liste { key, kind, default, min, max, values, suggestions } für die Eingabe (Teil B)
+--   current     function(goal, ctx) -> Zahl oder nil, Info-Tabelle (Live-Stand für die Eingabe)
+--   offer       function(ctx, span) -> true oder false, Grund-Schlüssel (kann die Art gerade angeboten werden?)
+-- Ergebnis zusätzlich: valueText (Zahl rechts am Balken), detail (kleine graue Zeile), current, target.
+-- Haken (ns.addHook): "goalDone"(goal, result) einmal je Ziel, "goalMilestone"(goal, result, pct) bei 25, 50 und 75 Prozent von Heute-Zielen.
 
 local Compat = ns.Compat
 local L = ns.L
@@ -18,6 +36,9 @@ local L = ns.L
 local Goals = { defs = {}, order = {}, listeners = {} }
 ns.Goals = Goals
 
+local MAX_HISTORY = 200
+local MAX_CARRY = 50
+local MAX_TEXT = 120
 local STALE_SECONDS = 7 * 24 * 3600 -- Daten anderer Charaktere, die älter sind, gelten als veraltet
 local KINDS = { quest = true, dungeon = true, craft = true, gather = true, travel = true, buy = true, sell = true, level = true, other = true }
 
@@ -75,12 +96,50 @@ end
 -- Gespeicherte Auswahl
 ---------------------------------------------------------------------------
 
+local function nowTime()
+  return (type(time) == "function") and time() or 0
+end
+
+local uidSerial = 0
+
+-- Neue Kennung "g<Zeit>-<Zähler>"; kommt sie schon vor (z. B. aus einer früheren Sitzung), zählt der Zähler weiter
+local function newUid()
+  local used = {}
+  for _, list in ipairs({ ns.db and ns.db.goals or {}, ns.db and ns.db.carryOver or {} }) do
+    for _, goal in ipairs(list) do
+      if type(goal) == "table" and goal.uid then
+        used[goal.uid] = true
+      end
+    end
+  end
+  local uid
+  repeat
+    uidSerial = uidSerial + 1
+    uid = "g" .. nowTime() .. "-" .. uidSerial
+  until not used[uid]
+  return uid
+end
+
 -- Entfernt beschädigte Einträge (keine Tabelle oder ohne id), damit nichts davon ins Fenster dringt
 local function cleanup(list)
   for index = #list, 1, -1 do
     local goal = list[index]
     if type(goal) ~= "table" or type(goal.id) ~= "string" then
       table.remove(list, index)
+    end
+  end
+end
+
+-- Alte Ziele (0.5.0) bekommen eine uid und den Zeitraum "long". Ziele ohne uid gelten als alt: Ist ein solches Ziel beim ersten
+-- Auswerten schon erreicht, wird das still vermerkt (kein Toast für etwas, das längst erreicht war).
+local function migrate(list)
+  for _, goal in ipairs(list) do
+    if goal.uid == nil then
+      goal.uid = newUid()
+      goal.migrated = true
+    end
+    if goal.span ~= "long" and goal.span ~= "today" then
+      goal.span = "long"
     end
   end
 end
@@ -93,7 +152,43 @@ local function stored()
     ns.db.goals = {}
   end
   cleanup(ns.db.goals)
+  migrate(ns.db.goals)
   return ns.db.goals
+end
+
+local function carryList()
+  if not ns.db then
+    return nil
+  end
+  if type(ns.db.carryOver) ~= "table" then
+    ns.db.carryOver = {}
+  end
+  cleanup(ns.db.carryOver)
+  return ns.db.carryOver
+end
+
+local function historyList()
+  if not ns.db then
+    return nil
+  end
+  if type(ns.db.history) ~= "table" then
+    ns.db.history = {}
+  end
+  return ns.db.history
+end
+
+-- Ein erreichtes Ziel im Verlauf vermerken (höchstens 200, die ältesten fallen heraus)
+local function addHistory(goal, title)
+  local history = historyList()
+  if not history then
+    return
+  end
+  history[#history + 1] = {
+    uid = goal.uid, id = goal.id, span = goal.span, title = title, day = goal.day or ns.dayKey(), doneAt = goal.doneAt,
+  }
+  while #history > MAX_HISTORY do
+    table.remove(history, 1)
+  end
 end
 
 -- Was ein Ziel eindeutig macht (ohne Zielwert: dasselbe Ziel gibt es nur einmal)
@@ -181,6 +276,10 @@ local function normalizeResult(def, result)
     summary = result.summary,
     note = result.note,
     unavailable = result.unavailable,
+    valueText = result.valueText,
+    detail = result.detail,
+    current = result.current,
+    target = result.target,
     steps = {},
   }
   for index, step in ipairs(type(result.steps) == "table" and result.steps or {}) do
@@ -189,8 +288,60 @@ local function normalizeResult(def, result)
   return out
 end
 
+-- Eine Art, die nicht mehr (oder noch nicht) registriert ist, etwa weil das Ziel aus einer neueren Fassung stammt:
+-- Das Ziel bleibt gespeichert und steht als "gerade nicht möglich" da.
+local UNKNOWN_DEF = {
+  id = "?", titleKey = "goalUnknownTitle", explainKey = "goalUnknownExplain", spans = { long = true, today = true },
+  evaluate = function()
+    return { progress = 0, unavailable = "reasonGoalUnknown" }
+  end,
+}
+
+-- Hält fest, was beim Auswerten passiert ist: erreicht (einmal je Ziel), Schwellen 25/50/75 bei Heute-Zielen.
+-- Die Haken laufen erst, wenn die Liste fertig ist (events).
+local function track(entry, events)
+  local goal, result = entry.goal, entry.result
+  if result.unavailable then
+    return
+  end
+  local migrated = goal.migrated
+  goal.migrated = nil
+  if result.done then
+    if not goal.doneAt then
+      goal.doneAt = nowTime()
+      if not migrated then
+        addHistory(goal, result.title)
+        events[#events + 1] = { "goalDone", goal, result }
+      end
+    end
+    if goal.span == "today" then
+      goal.milestones = goal.milestones or {}
+      for _, pct in ipairs({ 25, 50, 75 }) do
+        goal.milestones[pct] = true -- beim Erreichen keine Zwischenmeldung mehr
+      end
+    end
+    return
+  end
+  if goal.span == "today" then
+    goal.milestones = goal.milestones or {}
+    local best
+    for _, pct in ipairs({ 25, 50, 75 }) do
+      if result.progress * 100 >= pct and not goal.milestones[pct] then
+        goal.milestones[pct] = true
+        best = pct -- springt der Balken über mehrere Schwellen, kommt nur die höchste als Meldung
+      end
+    end
+    if best then
+      events[#events + 1] = { "goalMilestone", goal, result, best }
+    end
+  end
+end
+
+local SPAN_RANK = { today = 1, long = 2 }
+
 -- Die gewählten Ziele mit Ergebnis: Liste von
--- { index, goal, def, char, charName, result, stale, lastSeen } (in der Reihenfolge der Auswahl).
+-- { index, goal, def, char, charName, result, stale, lastSeen, uid, span, favorite, note }.
+-- Sortiert: Heute vor Langfristig, darin Favoriten zuerst, sonst die gespeicherte Reihenfolge (index ist die Nummer in der Speicherung).
 -- Wirft ein Ziel einen Fehler, bekommt nur dieses Ziel das Ergebnis "gerade nicht möglich".
 function Goals.list()
   if cache then
@@ -205,11 +356,12 @@ function Goals.list()
     return out
   end
   local ctx = buildContext()
+  local events = {}
   for index, goal in ipairs(list) do
-    local def = Goals.defs[goal.id]
+    local def = Goals.defs[goal.id] or UNKNOWN_DEF
     local rec = (goal.char == "*") and true or ctx.chars[goal.char]
-    -- Ziele einer neueren Fassung (unbekannte id) und Ziele vergessener Charaktere werden übersprungen
-    if def and rec then
+    -- Ziele vergessener Charaktere werden übersprungen
+    if rec then
       local ok, raw = ns.safe("goal:" .. tostring(goal.id), def.evaluate, goal, ctx)
       local result
       if ok and type(raw) == "table" then
@@ -217,7 +369,10 @@ function Goals.list()
       else
         result = normalizeResult(def, { progress = 0, unavailable = "reasonGoalFailed" })
       end
-      local entry = { index = index, goal = goal, def = def, char = goal.char, result = result }
+      local entry = {
+        index = index, goal = goal, def = def, char = goal.char, result = result,
+        uid = goal.uid, span = goal.span, favorite = goal.favorite == true, note = goal.note,
+      }
       if goal.char ~= "*" then
         entry.charName = rec.name or goal.char
         entry.lastSeen = lastSeen(rec)
@@ -225,10 +380,24 @@ function Goals.list()
           entry.stale = true
         end
       end
+      track(entry, events)
       out[#out + 1] = entry
     end
   end
+  table.sort(out, function(a, b)
+    local ra, rb = SPAN_RANK[a.span] or 2, SPAN_RANK[b.span] or 2
+    if ra ~= rb then
+      return ra < rb
+    end
+    if a.favorite ~= b.favorite then
+      return a.favorite
+    end
+    return a.index < b.index
+  end)
   cache = out
+  for _, event in ipairs(events) do
+    ns.runHooks(event[1], unpack(event, 2))
+  end
   return out
 end
 
@@ -315,7 +484,8 @@ function Goals.add(goal)
       return false
     end
   end
-  list[#list + 1] = { id = goal.id, char = goal.char, param = goal.param, target = goal.target, from = goal.from }
+  list[#list + 1] = { id = goal.id, char = goal.char, param = goal.param, target = goal.target, from = goal.from,
+    uid = newUid(), span = "long", created = nowTime() }
   Goals.invalidate()
   return true
 end
@@ -373,6 +543,12 @@ function Goals.forgetChar(key)
       table.remove(list, index)
     end
   end
+  local carry = carryList()
+  for index = #(carry or {}), 1, -1 do
+    if carry[index].char == key then
+      table.remove(carry, index)
+    end
+  end
   Goals.invalidate()
 end
 
@@ -421,9 +597,524 @@ function Goals.scheduleInvalidate()
   end)
 end
 
--- Beschädigte Einträge fliegen beim Laden raus
+---------------------------------------------------------------------------
+-- Eigene Ziele anlegen, ändern, abgelaufene behandeln (0.6.0)
+---------------------------------------------------------------------------
+
+-- Text des Spielers prüfen: höchstens 120 Zeichen, keine Steuerzeichen, kein "|" außer in Links und Farbcodes.
+-- Liefert den bereinigten Text oder nil und einen Fehler-Schlüssel.
+local function cleanText(value, what)
+  local errText = (what == "note") and "goalErrNote" or "goalErrText"
+  local errLong = (what == "note") and "goalErrNoteLong" or "goalErrTextLong"
+  if type(value) ~= "string" then
+    return nil, errText
+  end
+  local text = string.gsub(string.gsub(value, "^%s+", ""), "%s+$", "")
+  if string.find(text, "[%z\1-\31\127]") then
+    return nil, errText
+  end
+  -- Zeichen zählen, nicht Bytes (Umlaute sind zwei Bytes)
+  local _, chars = string.gsub(text, "[^\128-\191]", "")
+  if chars > MAX_TEXT then
+    return nil, errLong
+  end
+  local rest = string.gsub(text, "|c%x%x%x%x%x%x%x%x", "")
+  rest = string.gsub(rest, "|H[^|]*|h", "")
+  rest = string.gsub(rest, "|h", "")
+  rest = string.gsub(rest, "|r", "")
+  if string.find(rest, "|", 1, true) then
+    return nil, errText
+  end
+  return text
+end
+Goals.cleanText = cleanText
+
+-- Zahlen prüfen: Zahl, ganz, nicht kleiner als min, nicht größer als max. Liefert true oder false und einen Fehler-Schlüssel.
+local function checkNumber(value, min, max)
+  if type(value) ~= "number" or value ~= value then
+    return false, "goalErrNumber"
+  end
+  if value == math.huge or value == -math.huge then
+    return false, "goalErrMax"
+  end
+  if value ~= math.floor(value) then
+    return false, "goalErrWhole"
+  end
+  if value < min then
+    return false, "goalErrMin"
+  end
+  if value > max then
+    return false, "goalErrMax"
+  end
+  return true
+end
+
+local function spansOf(def)
+  return def.spans or { long = true }
+end
+
+local function rangeOf(def, fields, span)
+  if type(def.range) == "function" then
+    local ok, lo, hi = pcall(def.range, fields, span)
+    if ok and type(lo) == "number" and type(hi) == "number" then
+      return lo, hi
+    end
+  end
+  return 1, 1000000
+end
+
+-- Kann diese Art mit diesem Zeitraum gerade angeboten werden? true oder false und ein Grund-Schlüssel (Locale).
+function Goals.offer(id, span, ctx)
+  local def = Goals.defs[id]
+  if not def then
+    return false, "reasonGoalUnknown"
+  end
+  if span and not spansOf(def)[span] then
+    return false, "goalErrSpan"
+  end
+  if type(def.offer) ~= "function" then
+    return true
+  end
+  local ok, result = ns.safe("goal:offer:" .. id, function()
+    local yes, reason = def.offer(ctx or buildContext(), span)
+    return { yes, reason }
+  end)
+  if not ok or type(result) ~= "table" then
+    return false, "reasonGoalFailed"
+  end
+  return result[1] == true, result[2]
+end
+
+-- Die Eingabefelder einer Art für Teil B (siehe fields in der Definition); eine leere Liste, wenn die Art sie nicht beschreibt
+function Goals.fields(id, span, ctx)
+  local def = Goals.defs[id]
+  if not def or type(def.fields) ~= "function" then
+    return {}
+  end
+  local ok, result = ns.safe("goal:fields:" .. id, def.fields, ctx or buildContext(), span)
+  return (ok and type(result) == "table") and result or {}
+end
+
+-- Der Live-Stand für die Eingabe: Zahl (oder nil) und eine Info-Tabelle (oder nil). goal darf ein Entwurf sein ({ id, char, param ... }).
+function Goals.current(goal, ctx)
+  local def = type(goal) == "table" and Goals.defs[goal.id] or nil
+  if not def or type(def.current) ~= "function" then
+    return nil
+  end
+  local ok, result = ns.safe("goal:current:" .. goal.id, function()
+    local value, info = def.current(goal, ctx or buildContext())
+    return { value, info }
+  end)
+  if not ok or type(result) ~= "table" then
+    return nil
+  end
+  return result[1], result[2]
+end
+
+-- Legt ein Ziel aus den Eingaben an: { id, span, char, param, target, mode, text, title, note }.
+-- Prüft alles und gibt das Ziel zurück oder nil und einen Fehler-Schlüssel (Texte dazu stehen in Locale.lua, goalErr...).
+function Goals.create(fields)
+  local list = stored()
+  if not list or type(fields) ~= "table" then
+    return nil, "goalErrKind"
+  end
+  if ns.inCombat() then
+    return nil, "goalErrCombat" -- im Kampf liest Waymark nichts, und zum Anlegen muss es Startwerte lesen
+  end
+  local def = Goals.defs[fields.id]
+  if not def then
+    return nil, "goalErrKind"
+  end
+  local span = fields.span or "long"
+  if (span ~= "long" and span ~= "today") or not spansOf(def)[span] then
+    return nil, "goalErrSpan"
+  end
+  local ctx = buildContext()
+  local char = fields.char
+  if char == nil then
+    char = ctx.myKey
+  end
+  if def.onlyCurrent and char ~= ctx.myKey then
+    return nil, "goalErrChar"
+  end
+  if char == "*" then
+    if def.scope ~= "account" then
+      return nil, "goalErrChar"
+    end
+  elseif type(char) ~= "string" or not ctx.chars[char] then
+    return nil, "goalErrChar"
+  end
+  local okOffer, reason = Goals.offer(def.id, span, ctx)
+  if not okOffer then
+    return nil, reason or "goalErrKind"
+  end
+  local draft = {
+    id = def.id, span = span, char = char, param = fields.param, target = fields.target, mode = fields.mode,
+  }
+  -- Zielwert
+  local target
+  if not def.noTarget then
+    local lo, hi = rangeOf(def, draft, span)
+    local valid, err = checkNumber(fields.target, lo, hi)
+    if not valid then
+      return nil, err
+    end
+    target = fields.target
+  end
+  -- Texte des Spielers
+  local text, title, note
+  if def.needsText and fields.text == nil then
+    return nil, "goalErrTextEmpty"
+  end
+  if fields.text ~= nil then
+    local clean, err = cleanText(fields.text, "text")
+    if not clean then
+      return nil, err
+    end
+    text = clean
+  end
+  if def.needsText and (text == nil or text == "") then
+    return nil, "goalErrTextEmpty"
+  end
+  if fields.title ~= nil then
+    local clean, err = cleanText(fields.title, "text")
+    if not clean then
+      return nil, err
+    end
+    title = clean
+  end
+  if fields.note ~= nil and fields.note ~= "" then
+    local clean, err = cleanText(fields.note, "note")
+    if not clean then
+      return nil, err
+    end
+    note = clean
+  end
+  if type(def.validate) == "function" then
+    local ok, err = ns.safe("goal:validate:" .. def.id, def.validate, draft, ctx, span)
+    if not ok then
+      return nil, "goalErrParam"
+    end
+    if err then
+      return nil, err
+    end
+  end
+  local goal = {
+    id = def.id, uid = newUid(), char = char, span = span, param = fields.param, target = target, mode = fields.mode,
+    text = text or title, note = note, created = nowTime(),
+  }
+  if span == "today" then
+    goal.day = ns.dayKey()
+    goal.milestones = {}
+  end
+  -- Startwert (bei Heute-Zielen Pflicht: ohne lesbaren Wert lässt sich kein Zuwachs messen)
+  if type(def.capture) == "function" then
+    local ok, base = ns.safe("goal:capture:" .. def.id, def.capture, goal, ctx)
+    if ok and type(base) == "number" then
+      goal.base = base
+    elseif span == "today" and def.needsBase ~= false then
+      return nil, "goalErrNoValue"
+    end
+  end
+  if type(def.init) == "function" then
+    local ok, err = ns.safe("goal:init:" .. def.id, def.init, goal, fields, ctx)
+    if not ok then
+      return nil, "goalErrParam"
+    end
+    if err then
+      return nil, err
+    end
+  end
+  -- Genau dasselbe Ziel gibt es nicht doppelt (zwei Ziele derselben Art mit verschiedenen Zielwerten schon)
+  for _, existing in ipairs(list) do
+    if Goals.identity(existing) == Goals.identity(goal) and existing.span == goal.span and existing.target == goal.target
+      and existing.text == goal.text and existing.mode == goal.mode and existing.day == goal.day then
+      return nil, "goalErrDuplicate"
+    end
+  end
+  list[#list + 1] = goal
+  if ns.Snapshot and def.wantedQuests then
+    ns.Snapshot.request("quests") -- neue Quest-Nummern gleich merken lassen
+  end
+  Goals.invalidate()
+  return goal
+end
+
+-- Das gespeicherte Ziel mit dieser uid und seine Nummer in der Speicherung, oder nil
+function Goals.byUid(uid)
+  for index, goal in ipairs(stored() or {}) do
+    if goal.uid == uid then
+      return goal, index
+    end
+  end
+  return nil
+end
+
+-- Entfernt das Ziel mit dieser uid. false, wenn es nicht (mehr) da ist.
+function Goals.removeUid(uid)
+  local goal, index = Goals.byUid(uid)
+  if not goal then
+    return false
+  end
+  table.remove(stored(), index)
+  Goals.invalidate()
+  return true
+end
+
+local MAX_COUNT = 100000
+
+-- Ändert ein Ziel: note (Text, "" löscht), favorite (ja/nein), count (nur eigener Zähler), checked (nur eigenes Häkchen),
+-- target (Zielwert, mit denselben Grenzen wie beim Anlegen). Liefert true oder false und einen Fehler-Schlüssel.
+function Goals.update(uid, changes)
+  local goal = Goals.byUid(uid)
+  if not goal or type(changes) ~= "table" then
+    return false, "goalErrKind"
+  end
+  local def = Goals.defs[goal.id]
+  local staged = {}
+  if changes.note ~= nil then
+    if changes.note == "" then
+      staged.note = false
+    else
+      local clean, err = cleanText(changes.note, "note")
+      if not clean then
+        return false, err
+      end
+      staged.note = clean
+    end
+  end
+  if changes.favorite ~= nil then
+    staged.favorite = changes.favorite == true
+  end
+  if changes.count ~= nil then
+    if goal.id ~= "counter" then
+      return false, "goalErrKind"
+    end
+    local valid, err = checkNumber(changes.count, 0, MAX_COUNT)
+    if not valid then
+      return false, err
+    end
+    staged.count = changes.count
+  end
+  if changes.checked ~= nil then
+    if goal.id ~= "check" then
+      return false, "goalErrKind"
+    end
+    staged.checked = changes.checked == true
+  end
+  if changes.target ~= nil then
+    if not def or def.noTarget then
+      return false, "goalErrKind"
+    end
+    local lo, hi = rangeOf(def, goal, goal.span)
+    local valid, err = checkNumber(changes.target, lo, hi)
+    if not valid then
+      return false, err
+    end
+    staged.target = changes.target
+  end
+  if staged.note ~= nil then
+    goal.note = staged.note or nil
+  end
+  if staged.favorite ~= nil then
+    goal.favorite = staged.favorite or nil
+  end
+  if staged.count ~= nil then
+    goal.count = staged.count
+  end
+  if staged.checked ~= nil then
+    goal.checked = staged.checked
+  end
+  if staged.target ~= nil then
+    goal.target = staged.target
+    if goal.span == "today" then
+      goal.milestones = {} -- mit neuem Zielwert gelten die Schwellen neu
+    end
+  end
+  Goals.invalidate()
+  return true
+end
+
+-- Zähler um delta erhöhen oder senken (nie unter 0, nie über 100.000). Liefert true oder false und einen Fehler-Schlüssel.
+function Goals.adjustCount(uid, delta)
+  local goal = Goals.byUid(uid)
+  if not goal or goal.id ~= "counter" or type(delta) ~= "number" or delta ~= delta then
+    return false, "goalErrKind"
+  end
+  local value = math.max(0, math.min(MAX_COUNT, math.floor((goal.count or 0) + delta)))
+  return Goals.update(uid, { count = value })
+end
+
+---------------------------------------------------------------------------
+-- Tageswechsel: abgelaufene Heute-Ziele
+---------------------------------------------------------------------------
+
+-- Wendet den Tageswechsel an (Tag beginnt um 6 Uhr, siehe ns.dayKey): Abgelaufene, erreichte Heute-Ziele verschwinden still
+-- (sie bleiben im Verlauf), abgelaufene, offene kommen in WaymarkDB.carryOver ("Gestern offen"). Langfristige Ziele laufen nie ab.
+-- Im Kampf passiert nichts. Liefert die Zahl der behandelten Ziele.
+function Goals.rollover()
+  if ns.inCombat() or not ns.db then
+    return 0
+  end
+  local list = stored()
+  if not list then
+    return 0
+  end
+  local today = ns.dayKey()
+  local expired = {}
+  for index, goal in ipairs(list) do
+    if goal.span == "today" and goal.day ~= today then
+      expired[#expired + 1] = index
+    end
+  end
+  if #expired == 0 then
+    return 0
+  end
+  local ctx = buildContext()
+  local carry = carryList()
+  for position = #expired, 1, -1 do
+    local index = expired[position]
+    local goal = list[index]
+    local done = goal.doneAt ~= nil
+    if not done then
+      -- noch nie als erreicht gesehen (z. B. Fenster war nicht offen): jetzt auswerten, die Werte gelten noch für den alten Tag
+      local def = Goals.defs[goal.id]
+      local rec = (goal.char == "*") and true or ctx.chars[goal.char]
+      if def and rec then
+        local ok, raw = ns.safe("goal:" .. tostring(goal.id), def.evaluate, goal, ctx)
+        if ok and type(raw) == "table" and raw.done == true and not raw.unavailable then
+          done = true
+          goal.doneAt = nowTime()
+          addHistory(goal, normalizeResult(def, raw).title)
+        end
+      end
+    end
+    table.remove(list, index)
+    if not done and carry then
+      goal.milestones = nil
+      carry[#carry + 1] = goal
+    end
+  end
+  while carry and #carry > MAX_CARRY do
+    table.remove(carry, 1)
+  end
+  Goals.invalidate()
+  return #expired
+end
+
+-- "Gestern offen": die abgelaufenen, offenen Heute-Ziele (Liste der gespeicherten Ziele, älteste zuerst)
+function Goals.carryOver()
+  return carryList() or {}
+end
+
+-- Nimmt ein Ziel aus "Gestern offen" wieder auf: ein neues Heute-Ziel mit demselben Zielwert und neuen Startwerten.
+-- Liefert das neue Ziel oder nil und einen Fehler-Schlüssel (dann bleibt das alte stehen).
+function Goals.resume(uid)
+  local carry = carryList()
+  for index, old in ipairs(carry or {}) do
+    if old.uid == uid then
+      local free = (old.id == "counter" or old.id == "check")
+      local goal, err = Goals.create({
+        id = old.id, span = "today", char = old.char, param = old.param, target = old.target, mode = old.mode,
+        text = free and old.text or nil, title = (not free) and old.text or nil, note = old.note,
+      })
+      if goal then
+        goal.favorite = old.favorite
+        table.remove(carry, index)
+        Goals.invalidate()
+      end
+      return goal, err
+    end
+  end
+  return nil, "goalErrKind"
+end
+
+-- Alle aus "Gestern offen" wieder aufnehmen. Liefert die Zahl der aufgenommenen Ziele.
+function Goals.resumeAll()
+  local uids = {}
+  for _, old in ipairs(carryList() or {}) do
+    uids[#uids + 1] = old.uid
+  end
+  local count = 0
+  for _, uid in ipairs(uids) do
+    if Goals.resume(uid) then
+      count = count + 1
+    end
+  end
+  return count
+end
+
+-- "Weg damit": ein Ziel aus "Gestern offen" verwerfen
+function Goals.dismissCarry(uid)
+  local carry = carryList()
+  for index, old in ipairs(carry or {}) do
+    if old.uid == uid then
+      table.remove(carry, index)
+      Goals.invalidate()
+      return true
+    end
+  end
+  return false
+end
+
+-- Der Verlauf der erreichten Ziele (älteste zuerst, höchstens 200)
+function Goals.history()
+  return historyList() or {}
+end
+
+---------------------------------------------------------------------------
+-- Hilfen für die Arten
+---------------------------------------------------------------------------
+
+-- Zuwachs bei Heute-Zielen: nie negativ (fällt der Wert unter den Startwert, zählt 0)
+function Goals.gain(goal, value)
+  local base = type(goal.base) == "number" and goal.base or value
+  return math.max(0, value - base)
+end
+
+-- "2.100 / 3.000"
+function Goals.numberText(current, target)
+  return ns.formatNumber(current) .. " / " .. ns.formatNumber(target)
+end
+
+-- Anzahl eines Gegenstands bei einem Charakter: Summe über Taschen, Bank und Post aus dem Bestand.
+-- Liefert die Summe und { bags, bank, mail, bankKnown, bagsKnown }.
+function Goals.countItem(rec, itemID)
+  local info = { bags = 0, bank = 0, mail = 0, bankKnown = type(rec.bank) == "table", bagsKnown = type(rec.bags) == "table" }
+  for _, container in ipairs({ "bags", "bank", "mail" }) do
+    for _, item in ipairs(type(rec[container]) == "table" and rec[container] or {}) do
+      if type(item) == "table" and item.id == itemID then
+        info[container] = info[container] + (tonumber(item.count) or 1)
+      end
+    end
+  end
+  return info.bags + info.bank + info.mail, info
+end
+
+-- Beschädigte Einträge fliegen beim Laden raus, alte Ziele bekommen uid und Zeitraum
 ns.addHook("init", function()
   stored()
+  carryList()
+end)
+
+-- Der Tageswechsel wird beim Einloggen geprüft und danach einmal je Minute (nie im Kampf). Fehlt ein Zeitgeber,
+-- führt ns.schedule sofort aus: dann sorgt "ticking" dafür, dass es bei einem Lauf bleibt.
+local ticking = false
+
+local function tick()
+  if ticking then
+    return
+  end
+  ticking = true
+  Goals.rollover()
+  ns.schedule("goalsRollover", 60, tick)
+  ticking = false
+end
+
+ns.addHook("enterWorld", function(start)
+  if start then
+    tick()
+  end
 end)
 
 -- Die Auswertung hängt am Bestand der Schätze: ändert er sich, ändern sich auch die Ziele

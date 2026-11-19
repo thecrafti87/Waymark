@@ -228,6 +228,14 @@ Compat.apiList = {
   { "unitClass", single = "UnitClass" },
   { "unitLevel", single = "UnitLevel" },
   { "unitFaction", single = "UnitFactionGroup" },
+  { "unitXP", single = "UnitXP" },
+  { "unitXPMax", single = "UnitXPMax" },
+  { "questLogCount", modern = "C_QuestLog.GetNumQuestLogEntries", alt = "GetNumQuestLogEntries" },
+  { "questLogEntry", modern = "C_QuestLog.GetInfo", alt = "GetQuestLogTitle" },
+  { "spellKnown", modern = "IsPlayerSpell", alt = "IsSpellKnown" },
+  { "spellInfo", modern = "C_Spell.GetSpellInfo", alt = "GetSpellInfo" },
+  { "pvpStats", single = "GetPVPSessionStats" },
+  { "hookSecure", single = "hooksecurefunc" },
   { "money", single = "GetMoney" },
   { "useItem", modern = "C_Container.UseContainerItem", alt = "UseContainerItem" },
   { "pickupItem", modern = "C_Container.PickupContainerItem", alt = "PickupContainerItem" },
@@ -704,4 +712,89 @@ function Compat.reputations()
     end
   end
   return out
+end
+
+---------------------------------------------------------------------------
+-- Meine Ziele (0.6.0)
+---------------------------------------------------------------------------
+
+-- Das Quest-Log: Liste { questID, title, isComplete } ohne Kopfzeilen. nil, wenn es keinen Weg gibt oder gerade Kampf ist.
+-- Annahme, im Spiel prüfen: neu C_QuestLog.GetNumQuestLogEntries und C_QuestLog.GetInfo(i) (Tabelle mit title, questID,
+-- isHeader), C_QuestLog.IsComplete(questID); alt GetNumQuestLogEntries und GetQuestLogTitle(i) (Titel, Stufe, Gruppe,
+-- Kopfzeile, zugeklappt, erledigt (1 oder -1), Häufigkeit, questID).
+function Compat.questLog()
+  if type(ns.inCombat) == "function" and ns.inCombat() then
+    return nil
+  end
+  local kind, count = tryBoth("C_QuestLog.GetNumQuestLogEntries", "GetNumQuestLogEntries")
+  count = kind and num(count) or nil
+  if not count then
+    return nil
+  end
+  local out = {}
+  for i = 1, math.min(count, 100) do
+    if kind == "modern" then
+      local ok, info = try("C_QuestLog.GetInfo", i)
+      if ok and type(info) == "table" and not isSecret(info) and flag(info.isHeader) == false then
+        local questID, title = num(info.questID), str(info.title)
+        if questID and title then
+          local okDone, done = try("C_QuestLog.IsComplete", questID)
+          out[#out + 1] = { questID = questID, title = title, isComplete = okDone and flag(done) == true or false }
+        end
+      end
+    else
+      local r = pack(try("GetQuestLogTitle", i))
+      if r[1] then
+        local title, isHeader, done, questID = str(r[2]), flag(r[5]), num(r[7]), num(r[9])
+        if title and isHeader == false and questID then
+          out[#out + 1] = { questID = questID, title = title, isComplete = (done == 1) }
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- Kennt der Spieler diesen Zauber? true/false oder nil (keine Schnittstelle oder geheimer Wert)
+function Compat.spellKnown(spellID)
+  if not num(spellID) then
+    return nil
+  end
+  local kind, known = tryBoth("IsPlayerSpell", "IsSpellKnown", spellID)
+  if not kind or isSecret(known) then
+    return nil
+  end
+  return known == true or known == 1
+end
+
+-- Name eines Zaubers oder nil. Annahme, im Spiel prüfen: C_Spell.GetSpellInfo liefert eine Tabelle mit name, GetSpellInfo den Namen zuerst.
+function Compat.spellName(spellID)
+  if not num(spellID) then
+    return nil
+  end
+  local ok, info = try("C_Spell.GetSpellInfo", spellID)
+  if ok and type(info) == "table" and not isSecret(info) then
+    return str(info.name)
+  end
+  local okAlt, name = try("GetSpellInfo", spellID)
+  if okAlt then
+    return str(name)
+  end
+  return nil
+end
+
+-- Ehrenhafte Siege dieser Sitzung (erster Wert von GetPVPSessionStats; Annahme, im Spiel prüfen) oder nil
+function Compat.honorKills()
+  local ok, kills = try("GetPVPSessionStats")
+  if not ok then
+    return nil
+  end
+  return num(kills)
+end
+
+-- Erfahrung der aktuellen Stufe: xp, xpMax (jeweils nil, wenn nicht lesbar)
+function Compat.experience()
+  local okXP, xp = try("UnitXP", "player")
+  local okMax, xpMax = try("UnitXPMax", "player")
+  return okXP and num(xp) or nil, okMax and num(xpMax) or nil
 end

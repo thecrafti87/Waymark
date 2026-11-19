@@ -42,6 +42,7 @@ local function myRecord()
   rec.seen = rec.seen or {}
   return rec
 end
+Snapshot.myRecord = myRecord
 
 ---------------------------------------------------------------------------
 -- Abschnitte lesen. Jede Funktion liefert true, wenn sie etwas gelesen hat.
@@ -62,6 +63,23 @@ function readers.basics(rec)
   rec.faction = okFaction and Compat.str(faction) or rec.faction
   local okMoney, money = Compat.try("GetMoney")
   rec.money = okMoney and Compat.num(money) or rec.money
+  -- Erfahrung der aktuellen Stufe (0.6.0, Ziel "Stufe"): Erfahrung und Höchstwert, geheime Werte werden zu nil
+  local xp, xpMax = Compat.experience()
+  rec.xp = xp or rec.xp
+  rec.xpMax = xpMax or rec.xpMax
+  -- Ehrenhafte Siege (0.6.0, Ziel "Ehre"). Das Spiel zählt sie je Sitzung und fängt nach dem Einloggen bei 0 an:
+  -- Waymark führt eine eigene Gesamtzahl (honorTotal) über Sitzungen hinweg. Annahme, im Spiel prüfen: GetPVPSessionStats.
+  local kills = Compat.honorKills()
+  if kills then
+    if rec.honorSeen == nil then
+      rec.honorSeen = kills -- erste Messung: nur merken, nichts zählen
+      rec.honorTotal = rec.honorTotal or 0
+    else
+      -- gleich oder größer: neue Siege dieser Sitzung; kleiner: neue Sitzung, alles ab 0 ist neu
+      rec.honorTotal = (rec.honorTotal or 0) + ((kills >= rec.honorSeen) and (kills - rec.honorSeen) or kills)
+      rec.honorSeen = kills
+    end
+  end
   return true
 end
 
@@ -594,6 +612,7 @@ end
 local function mailOpened()
   state.mailOpen = true
   Snapshot.request("mail")
+  ns.runHooks("mailUpdated") -- Gold farmen merkt sich Absender und Geld der Briefe
 end
 
 local function mailClosed()
@@ -627,6 +646,16 @@ function handlers.PLAYER_LEVEL_UP()
   Snapshot.request("basics")
 end
 
+-- Erfahrung (0.6.0). Annahme, im Spiel prüfen: PLAYER_XP_UPDATE gibt es in Forever
+function handlers.PLAYER_XP_UPDATE()
+  Snapshot.request("basics")
+end
+
+-- Ehrenhafte Siege (0.6.0). Annahme, im Spiel prüfen: das Ereignis heißt PLAYER_PVP_KILLS_CHANGED
+function handlers.PLAYER_PVP_KILLS_CHANGED()
+  Snapshot.request("basics")
+end
+
 handlers.BANKFRAME_OPENED = bankOpened
 handlers.BANKFRAME_CLOSED = bankClosed
 
@@ -642,6 +671,7 @@ handlers.MAIL_CLOSED = mailClosed
 function handlers.MAIL_INBOX_UPDATE()
   if state.mailOpen then
     Snapshot.request("mail")
+    ns.runHooks("mailUpdated")
   end
 end
 
