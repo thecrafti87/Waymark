@@ -95,7 +95,7 @@ local function buildDialog()
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
   pcall(frame.SetFrameStrata, frame, "FULLSCREEN_DIALOG")
   frame:EnableMouse(true) -- fängt Klicks ab, sonst gehen sie zum Fenster darunter durch
-  Theme.window(frame, { popup = true, alpha = 0.98 })
+  Theme.window(frame, { popup = true, alpha = 0.98, dark = true }) -- Zauberbuch: dunkler Grund wie die Leiste, helle Schrift
   local d = { frame = frame }
   d.text = makeText(frame, "rowTitle")
   d.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -14)
@@ -247,7 +247,7 @@ local function buildMenu()
   m.frame:SetSize(210, 130)
   pcall(m.frame.SetFrameStrata, m.frame, "FULLSCREEN_DIALOG")
   m.frame:EnableMouse(true)
-  Theme.window(m.frame, { popup = true, alpha = 0.98 })
+  Theme.window(m.frame, { popup = true, alpha = 0.98, dark = true })
   -- Esc oder jedes andere Schließen des Menüs nimmt auch das Klick-Fangfeld weg
   m.frame:SetScript("OnHide", function()
     m.catcher:Hide()
@@ -389,7 +389,7 @@ local function newRow()
     row.section = Skin.section(row, "", nil, "green")
     row.section:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
     row.section:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
-    row.section:SetHeight(16)
+    row.section:SetHeight(20) -- überall gleich hoch (Buch, Leiste, Charakterseite)
     row.section:Hide()
   end
   row.icon = Theme.icon(row, 16)
@@ -466,7 +466,7 @@ end
 local function resetRow(row)
   row.onClick, row.tip, row.tipA, row.tipB = nil, nil, nil, nil
   row.act = {}
-  Compat.callMethod(row.title, "SetFontObject", Theme.font("line"))
+  Theme.setFont(row.title, "line")
   Theme.textColor(row.title, "text")
   row.title:SetWidth(INNER - 4)
   pcall(row.title.SetMaxLines, row.title, 2)
@@ -961,10 +961,10 @@ function Bar.render()
       used = used + 1
       resetRow(row)
       if line.kind == "head" then
-        row:SetHeight(18)
+        row:SetHeight(Theme.book() and 22 or 18)
         row.waymarkNoHover = not line.toggle
         -- warm: Abschnittsschrift (Friz 10); klassisch wie 0.6.0 die Schrift der Zeilen (GameFontHighlightSmall) in Gold
-        Compat.callMethod(row.title, "SetFontObject", Theme.font(Theme.warm() and "section" or "line"))
+        Theme.setFont(row.title, Theme.warm() and "section" or "line")
         Theme.textColor(row.title, "title")
         if line.count then
           row.title:SetWidth(INNER - 4 - 50)
@@ -1078,11 +1078,10 @@ local function build()
   frame:SetClampedToScreen(true)
   frame:SetScript("OnDragStart", startMoving)
   frame:SetScript("OnDragStop", savePosition)
-  ui.win = Theme.window(frame, { head = true, alpha = DEFAULT_ALPHA })
+  -- Zauberbuch (0.8.1): dunkler, deckender Grund mit feinem Goldrand und heller Schrift (der Pergament-Atlas der ersten Fassung fehlte im
+  -- Spiel und ließ graue Schrift auf durchsichtigem Grund zurück); Theme.window hält die Deckkraft dort bei mindestens 0,92
+  ui.win = Theme.window(frame, { head = true, alpha = DEFAULT_ALPHA, dark = true })
   ui.bg = ui.win.bg
-  if Theme.book() then
-    ui.win.art = Skin.panelArt(frame, DEFAULT_ALPHA) -- Pergament-Grund aus den Grafiken des Spiels (wenn es ihn gibt)
-  end
   local warm = Theme.warm()
   local buttonW, buttonH, buttonKind = warm and 18 or 22, 18, warm and "icon" or "normal"
   -- Kopfzeile: Titel zum Anfassen, Knöpfe "+" (Ziel hinzufügen), Einklappen, Schließen

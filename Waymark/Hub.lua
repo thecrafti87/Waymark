@@ -32,6 +32,14 @@ local NOTE_WIDTH = 430 -- Breite der Hinweiszeilen
 -- Feste Höhen je Art der Zeile (alles andere: ROW_HEIGHT; Hinweise und Schritte rechnen sich aus dem Text)
 local KIND_HEIGHT = { heading = 26, restheading = 26, carryall = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
 local STEP_HEIGHT = 40 -- ein Schritt eines Ziels; mit Hinweis ROW_HEIGHT
+-- Zauberbuch (0.8.1): Zeilen sind Karten mit Symbol; ihre Höhe wächst mit dem Text (Titel bis 2, Grund bis 3 Zeilen, siehe bookFit).
+-- build() stellt die Werte für das Buch ein (schmalere Zeilen, mehr Abstand zu den Seitenrändern).
+local TEXT_X, ROW_W = 42, WIDTH - 52 -- Abstand der Texte vom linken Rand der Zeile, Breite der Zeile
+local BOOK_MIN_HEIGHT = 46 -- Mindesthöhe einer Zeile mit Symbol (Symbol 30 + Rand)
+local BOOK_TITLE_H, BOOK_WHERE_H, BOOK_PAD = 16, 14, 6
+local BOOK_INTRO_Y = 72 -- Seite des Buchs: Abstand des Einleitungssatzes von der Oberkante der Seite (unter Überschrift und Zierlinie)
+local BOOK_LIST_END = -434 -- Seite des Buchs: unten endet die Liste hier; darunter stehen "N von M" und die Hinweise
+local BOOK_SLIDER_X = 36 -- Seite des Buchs: Abstand der Bildlaufleiste vom rechten Rand der Seite (sie bleibt auf dem Pergament)
 local MIN_VALUES = { 1000, 5000, 10000, 50000, 200000 } -- 10 Silber, 50 Silber, 1 Gold, 5 Gold, 20 Gold
 local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" }
 local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
@@ -654,14 +662,40 @@ local function placeTexts(row, mode)
   elseif mode == "note" then
     row.reason:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -3)
   else
-    row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -3)
-    row.where:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -17)
-    row.reason:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -30)
+    row.title:SetPoint("TOPLEFT", row, "TOPLEFT", TEXT_X, -3)
+    row.where:SetPoint("TOPLEFT", row, "TOPLEFT", TEXT_X, -17)
+    row.reason:SetPoint("TOPLEFT", row, "TOPLEFT", TEXT_X, -30)
   end
 end
 
 local function hideRow(row)
   row:Hide()
+end
+
+-- Zauberbuch: Symbole für Zeilen, die kein eigenes haben (Erinnerung, Schatz, Zielschritt nach Art). Annahme, im Spiel prüfen: diese Dateien
+-- aus Interface/Icons gibt es seit Classic; fehlt eine, zeigt das Spiel ein Ersatzbild.
+local ICONS = "Interface\\Icons\\"
+local KIND_ICONS = {
+  quest = ICONS .. "INV_Misc_Note_02", dungeon = ICONS .. "INV_Misc_Bone_HumanSkull_01", craft = ICONS .. "INV_Hammer_20",
+  gather = ICONS .. "INV_Misc_Herb_07", travel = ICONS .. "INV_Misc_Map_01", buy = ICONS .. "INV_Misc_Coin_01",
+  sell = ICONS .. "INV_Misc_Coin_02", level = ICONS .. "INV_Misc_Book_11", other = ICONS .. "INV_Misc_Gear_01",
+}
+local REMIND_ICON = ICONS .. "INV_Misc_Bell_01"
+local TREASURE_ICON = ICONS .. "INV_Misc_Bag_07"
+
+local function candidateIcon(candidate)
+  if candidate.source == "treasure" then
+    return TREASURE_ICON
+  end
+  return KIND_ICONS[candidate.kind] or KIND_ICONS.other
+end
+
+-- Zeigt im Zauberbuch ein Symbol in der Zeile (sonst bleibt die Zeile ohne)
+local function bookIcon(row, texture)
+  if Theme.book() then
+    row.icon:SetTexture(texture)
+    row.icon:Show()
+  end
 end
 
 local function fillFindRow(row, find)
@@ -713,6 +747,7 @@ end
 -- Eine Erinnerung: der Text im Grund-Feld (bricht um), dringende rot, "Erledigt" nur für diesen Fall
 local function fillRemindRow(row, entry)
   row.icon:Hide()
+  bookIcon(row, REMIND_ICON)
   row.title:SetText("")
   row.where:SetText("")
   row.reason:SetWidth(340)
@@ -794,30 +829,39 @@ local function placeButtons(row, mode)
   row.hide:ClearAllPoints()
   row.down:ClearAllPoints()
   row.star:ClearAllPoints()
+  -- waymarkOffset: Abstand der rechten Kante des Knopfes vom rechten Rand der Zeile (bookLayout rechnet daraus den Platz für den Text)
+  row.hide.waymarkOffset, row.down.waymarkOffset, row.show.waymarkOffset, row.star.waymarkOffset = 0, 0, 0, 0
   if mode == "budget" then
     row.hide:SetWidth(100)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     row.down:SetWidth(100)
     row.down:SetPoint("RIGHT", row, "RIGHT", -104, 0)
+    row.down.waymarkOffset = 104
     row.show:SetWidth(100)
     row.show:SetPoint("RIGHT", row, "RIGHT", -208, 0)
+    row.show.waymarkOffset = 208
   elseif mode == "goal" then
     row.hide:SetWidth(72)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     row.down:SetWidth(52)
     row.down:SetPoint("RIGHT", row, "RIGHT", -74, 0)
+    row.down.waymarkOffset = 74
     row.show:SetWidth(44)
     row.show:SetPoint("RIGHT", row, "RIGHT", -128, 0)
+    row.show.waymarkOffset = 128
     row.star:SetWidth(62)
     row.star:SetPoint("RIGHT", row, "RIGHT", -174, 0)
+    row.star.waymarkOffset = 174
   elseif mode == "carry" then
     row.hide:SetWidth(100)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     row.show:SetWidth(130)
     row.show:SetPoint("RIGHT", row, "RIGHT", -104, 0)
+    row.show.waymarkOffset = 104
   else
     row.show:SetWidth(60)
     row.show:SetPoint("RIGHT", row, "RIGHT", -110, 0)
+    row.show.waymarkOffset = 110
     row.hide:SetWidth(100)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
   end
@@ -857,7 +901,8 @@ local function resetRow(row)
   row.star:Hide()
   row.icon:Hide()
   row.hideMode = nil
-  pcall(row.title.SetMaxLines, row.title, 1) -- eine Zeile; der Tooltip nennt den ganzen Titel
+  pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1) -- eine Zeile (Buch: bis zwei); der Tooltip nennt den ganzen Titel
+  pcall(row.reason.SetMaxLines, row.reason, Theme.book() and 3 or 2)
   placeButtons(row, "default")
 end
 
@@ -871,7 +916,7 @@ local function fillGoalRow(row, entry)
   end
   row.title:SetText(title)
   row.title:SetWidth(245)
-  pcall(row.title.SetMaxLines, row.title, 1)
+  pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1)
   if Theme.book() and e.def and e.def.icon then
     -- Zauberbuch: das Symbol der Art des Ziels im Rahmen (wie in der Leiste)
     row.icon:SetTexture(e.def.icon)
@@ -908,10 +953,12 @@ end
 -- "Gestern offen": ein abgelaufenes Ziel mit "Wieder aufnehmen" und "Weg damit"
 local function fillCarryRow(row, entry)
   local item = entry.item
+  local def = item.goal and Goals.defs and Goals.defs[item.goal.id]
+  bookIcon(row, (def and def.icon) or KIND_ICONS.other)
   placeButtons(row, "carry")
   row.title:SetText(item.title or "")
   row.title:SetWidth(245)
-  pcall(row.title.SetMaxLines, row.title, 1)
+  pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1)
   row.where:SetText(L.spanYesterday)
   row.where:SetWidth(245)
   row.reason:SetText(item.unavailable and L[item.unavailable] or item.summary or "")
@@ -1004,10 +1051,17 @@ local function fillBudgetRow(row)
   setButtonText(row.show, L.budget30)
   setButtonText(row.down, L.budget60)
   setButtonText(row.hide, L.budget120)
-  -- Die gewählte Schaltfläche ist hervorgehoben (nicht mehr drückbar)
-  Compat.callMethod(row.show, "SetEnabled", budget ~= 30)
-  Compat.callMethod(row.down, "SetEnabled", budget ~= 60)
-  Compat.callMethod(row.hide, "SetEnabled", budget ~= 120)
+  if Theme.book() then
+    -- Zauberbuch: die gewählte Schaltfläche ist deutlich gewählt (Goldrand, helle Fläche, dunkle Schrift) statt ausgegraut
+    markSelected(row.show, budget == 30)
+    markSelected(row.down, budget == 60)
+    markSelected(row.hide, budget == 120)
+  else
+    -- Die gewählte Schaltfläche ist hervorgehoben (nicht mehr drückbar)
+    Compat.callMethod(row.show, "SetEnabled", budget ~= 30)
+    Compat.callMethod(row.down, "SetEnabled", budget ~= 60)
+    Compat.callMethod(row.hide, "SetEnabled", budget ~= 120)
+  end
   row.show:Show()
   row.down:Show()
   row.hide:Show()
@@ -1016,6 +1070,7 @@ end
 
 local function fillActiveRow(row, entry)
   local active = entry.active
+  bookIcon(row, KIND_ICONS[active.kind] or KIND_ICONS.other)
   row.title:SetText(L.nowHeading .. ": " .. (active.title or ""))
   row.where:SetText(active.goneAt and L.planAsk or Tracker.elapsedText(active))
   row.reason:SetText("")
@@ -1028,6 +1083,7 @@ end
 
 local function fillPlanRow(row, entry)
   local candidate = entry.candidate
+  bookIcon(row, candidateIcon(candidate))
   row.title:SetText(entry.number and string.format(L.planNumbered, entry.number, candidate.title) or candidate.title)
   row.where:SetText(Planner.minutesText(candidate.minutes))
   row.reason:SetText(candidate.reason or "")
@@ -1040,6 +1096,7 @@ end
 
 local function fillRestRow(row, entry)
   local candidate = entry.candidate
+  bookIcon(row, candidateIcon(candidate))
   row.title:SetText(candidate.title)
   row.where:SetText(Planner.minutesText(candidate.minutes))
   row.reason:SetText(candidate.restReason or "")
@@ -1073,8 +1130,65 @@ local function fillGoStandRow(row)
   row.hideMode = "gostand"
 end
 
--- Zauberbuch: Arten von Zeilen mit Unterlage (Skin.rowPlate)
+-- Zauberbuch: Arten von Zeilen mit Unterlage (eine Karte: leicht dunklere, halbtransparente Fläche mit feiner Linie, row.card) und mit
+-- wachsender Höhe (bookLayout)
 local PLATE_KINDS = { find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
+
+-- Platz, den die sichtbaren Schaltflächen rechts in der Zeile brauchen (0 ohne Schaltflächen)
+local function buttonSpan(row)
+  local span = 0
+  for _, button in ipairs({ row.hide, row.show, row.down, row.star }) do
+    if button:IsShown() then
+      span = math.max(span, (button.waymarkOffset or 0) + (button:GetWidth() or 0))
+    end
+  end
+  return span
+end
+
+-- Zauberbuch: ordnet Titel, Zeile "wo/wann" und Grund einer Zeile von oben nach unten an. Der Text bekommt die ganze Breite bis zu den
+-- Schaltflächen und bricht um (Titel bis 2, Grund bis 3 Zeilen), statt abgeschnitten zu werden; die Zeile wächst mit. Liefert die Höhe.
+local function bookLayout(row, entry)
+  local free = ROW_W - TEXT_X - 10
+  local span = buttonSpan(row)
+  if span > 0 then
+    free = free - span - 6
+  end
+  local goal = entry.kind == "goal"
+  if goal then
+    free = math.max(free, 150)
+  end
+  local y = BOOK_PAD
+  local x = row.icon:IsShown() and TEXT_X or 12 -- ohne Symbol rückt der Text nach links (kein Loch)
+  free = free + (TEXT_X - x)
+  local function place(fs, minHeight, gap)
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", row, "TOPLEFT", x, -y)
+    fs:SetWidth(free)
+    local text = fs:GetText()
+    if type(text) ~= "string" or text == "" then
+      fs:SetHeight(minHeight)
+      return 0
+    end
+    local height = fs:GetStringHeight()
+    if type(height) ~= "number" or height ~= height or height <= 0 then
+      height = minHeight
+    end
+    height = math.max(minHeight, math.ceil(height))
+    fs:SetHeight(height)
+    y = y + height + (gap or 1)
+    return height
+  end
+  place(row.title, BOOK_TITLE_H, 1)
+  local whereY = y
+  place(row.where, BOOK_WHERE_H, 1)
+  if goal then
+    -- der Balken steht neben der Zeile "Langfristig · 5 %"
+    row.barObj:ClearAllPoints()
+    row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", x + 112, -(whereY + 4))
+  end
+  place(row.reason, BOOK_WHERE_H, 1)
+  return math.max(BOOK_MIN_HEIGHT, y + BOOK_PAD)
+end
 
 local function fillRow(row, entry)
   row.entry = entry
@@ -1120,6 +1234,10 @@ local function fillRow(row, entry)
   end
   if row.plate then
     row.plate:SetShown(PLATE_KINDS[entry.kind] == true) -- Zauberbuch: Unterlage hinter den Zeilen mit Inhalt
+  end
+  if Theme.book() and PLATE_KINDS[entry.kind] then
+    row.card.setShown(true) -- Zauberbuch: jede Zeile mit Inhalt ist eine Karte
+    entry.bookFit = bookLayout(row, entry)
   end
 end
 
@@ -1217,12 +1335,15 @@ end
 
 local function buildRow(index)
   local row = makeFrame("Button", nil, ui.page, nil)
-  row:SetSize(WIDTH - 52, ROW_HEIGHT)
+  row:SetSize(ROW_W, ROW_HEIGHT)
   row:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, LIST_TOP - (index - 1) * ROW_HEIGHT)
-  row.plate = Theme.book() and Skin.rowPlate(row) or nil -- Zauberbuch: Zeilen-Unterlage
-  row.card = Theme.card(row) -- nur Ziel-Karten zeigen sie (resetRow und fillGoalRow)
+  row.card = Theme.card(row) -- Ziel-Karten zeigen sie immer, im Zauberbuch jede Zeile mit Inhalt (resetRow, fillGoalRow, fillRow)
   row.icon = Theme.icon(row, 30)
-  row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+  if Theme.book() then
+    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 9, -8) -- Zauberbuch: oben links, die Zeile darf höher werden
+  else
+    row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+  end
   row.title = makeText(row, "rowTitle")
   row.where = makeText(row, "note")
   -- Der Grund darf über zwei Zeilen umbrechen; was dann noch übersteht, steht im Tooltip
@@ -1232,7 +1353,7 @@ local function buildRow(index)
   pcall(row.reason.SetMaxLines, row.reason, 2)
   placeTexts(row, "default")
   -- Fortschrittsbalken der Ziele
-  row.barObj = Theme.bar(row, 150, 6, { classicDone = true })
+  row.barObj = Theme.bar(row, Theme.book() and 100 or 150, 6, { classicDone = true })
   row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", 96, -21)
   row.barBg, row.bar = row.barObj, row.barObj.fill
   row.rule = row:CreateTexture(nil, "BORDER") -- feine Linie unter Überschriften (nur "warm")
@@ -1244,9 +1365,9 @@ local function buildRow(index)
   if Theme.book() then
     -- Zauberbuch: farbiger Abschnittsbalken für Überschriften (Skin.section), Breite wie die Zeile
     row.section = Skin.section(row, "", nil, "green")
-    row.section:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -4)
-    row.section:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -4)
-    row.section:SetHeight(18)
+    row.section:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -3)
+    row.section:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -3)
+    row.section:SetHeight(20)
     row.section:Hide()
   end
   row.show = newRowButton(row, 60, 20, function()
@@ -1479,12 +1600,20 @@ local function entryHeight(entry)
   return height
 end
 
+-- So viel Höhe hat die Liste. Im Zauberbuch richtet sich der Anfang nach der Länge des Einleitungssatzes (state.listTop), das Ende bleibt.
+local function availHeight()
+  if Theme.book() and state.listTop then
+    return state.listTop - BOOK_LIST_END
+  end
+  return LIST_HEIGHT
+end
+
 -- Der größte Anfang der Liste, bei dem der letzte Eintrag noch ganz zu sehen ist
 local function maxOffset()
   local total, used, count = #state.entries, 0, 0
   for index = total, 1, -1 do
     local height = entryHeight(state.entries[index])
-    if count > 0 and used + height > LIST_HEIGHT then
+    if count > 0 and used + height > availHeight() then
       break
     end
     used = used + height
@@ -1503,8 +1632,14 @@ function Hub.renderRows()
     local row = ui.rows[i]
     local entry = state.entries[state.offset + i]
     local height = entry and entryHeight(entry)
-    if entry and not stop and (i == 1 or y + height <= LIST_HEIGHT) then
+    if entry and not stop then
       fillRow(row, entry)
+      if entry.bookFit then
+        height = math.max(height, entry.bookFit) -- Zauberbuch: die Zeile wächst mit ihrem Text
+        entry.height = height
+      end
+    end
+    if entry and not stop and (i == 1 or y + height <= availHeight()) then
       row:SetHeight(height)
       row:ClearAllPoints()
       row:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, (state.listTop or LIST_TOP) - y)
@@ -1626,7 +1761,25 @@ function Hub.refresh()
   ui.intro:SetText(Hub.introText())
   -- Reiter Heute: die Zeitknoepfe stehen direkt unter der Einleitung (Hoehe aus der Texthoehe), keine Leerflaeche dazwischen
   state.listTop = nil
-  if state.tab == "today" then
+  if Theme.book() then
+    -- Zauberbuch: die Liste beginnt gleich unter dem Einleitungssatz (und im Reiter Stand unter dem Suchfeld), nie mit einer Lücke
+    local introHeight = ui.intro:GetStringHeight()
+    if type(introHeight) ~= "number" or introHeight ~= introHeight or introHeight <= 0 then
+      introHeight = 14
+    end
+    local top = -(BOOK_INTRO_Y + math.ceil(introHeight) + 8)
+    if state.tab == "stock" then
+      ui.filterBar:ClearAllPoints()
+      ui.filterBar:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, top)
+      top = top - 30
+    end
+    state.listTop = top
+    if ui.slider then
+      Compat.callMethod(ui.slider, "ClearAllPoints")
+      Compat.callMethod(ui.slider, "SetPoint", "TOPRIGHT", ui.page, "TOPRIGHT", -BOOK_SLIDER_X, state.listTop)
+      Compat.callMethod(ui.slider, "SetHeight", availHeight())
+    end
+  elseif state.tab == "today" then
     local introHeight = ui.intro:GetStringHeight()
     if type(introHeight) == "number" and introHeight == introHeight and introHeight > 0 then
       state.listTop = math.max(LIST_TOP, -(64 + math.ceil(introHeight) + 10))
@@ -2332,26 +2485,27 @@ local function buildBookFrame()
   ui.page:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X, -(geo.HEAD - 10))
   ui.leftPage = CreateFrame("Frame", nil, frame)
   ui.leftPage:SetSize(geo.LEFT_W, geo.H - geo.HEAD - 112)
-  ui.leftPage:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X, -(geo.HEAD + 54)) -- beide Seiten beginnen auf derselben Höhe
-  -- Überschriften der Seiten (MORPHEUS) mit Zierlinie darunter
+  ui.leftPage:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X, -(geo.HEAD + 56)) -- beide Seiten beginnen auf derselben Höhe
+  -- Überschriften der Seiten (MORPHEUS, groß und dunkel) mit Zierlinie darunter; mit Abstand zur dunklen Kopfleiste (0.8.1)
   ui.leftTitle = Theme.text(frame, "display")
-  ui.leftTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 8))
+  ui.leftTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 12))
   ui.leftDivider = Skin.divider(frame, geo.LEFT_W - 28)
-  ui.leftDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 40))
+  ui.leftDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 48))
   ui.pageTitle = Theme.text(frame, "display")
-  ui.pageTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 8))
-  ui.pageDivider = Skin.divider(frame, WIDTH - 40)
-  ui.pageDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 40))
+  ui.pageTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 12))
+  ui.pageDivider = Skin.divider(frame, WIDTH - 72)
+  ui.pageDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 48))
   -- Fußzeilen mit Bedienhinweis
   ui.footLeft = Theme.text(frame, "note")
-  -- Die Ecken des Metallrahmens (unten links etwa 64 Punkte) bleiben frei: die Fußzeile links beginnt rechts davon und darf umbrechen
-  ui.footLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.LEFT_X + 46, 24)
-  ui.footLeft:SetWidth(geo.LEFT_W - 60)
+  -- Die Zierecke unten links (Metallrahmen und Ranken, etwa 100 Punkte breit) bleibt frei: die Fußzeile links beginnt weit rechts davon,
+  -- bleibt links vom Falz und darf auf drei Zeilen umbrechen
+  ui.footLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.LEFT_X + 88, 26)
+  ui.footLeft:SetWidth(geo.LEFT_W - 104)
   pcall(ui.footLeft.SetWordWrap, ui.footLeft, true)
-  pcall(ui.footLeft.SetMaxLines, ui.footLeft, 2)
+  pcall(ui.footLeft.SetMaxLines, ui.footLeft, 3)
   ui.footRight = Theme.text(frame, "note")
-  ui.footRight:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.RIGHT_X + 16, 24)
-  ui.footRight:SetWidth(WIDTH - 110)
+  ui.footRight:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.RIGHT_X + 24, 26)
+  ui.footRight:SetWidth(WIDTH - 130)
   return frame, win
 end
 
@@ -2370,9 +2524,11 @@ local function build()
   local warm = Theme.warm()
   if book then
     -- Zauberbuch: Zeilen etwas höher, damit der Grund über zwei Zeilen ganz sichtbar ist (die Seite hat Platz)
-    ROW_HEIGHT, REASON_HEIGHT = 58, 26
+    ROW_HEIGHT, REASON_HEIGHT = 62, 30
     LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT
-    LIST_TOP = -136 -- der Einleitungssatz (11 Punkt, bis zu drei Zeilen) und das Suchfeld darunter stoßen nirgends an
+    LIST_TOP = BOOK_LIST_END + LIST_HEIGHT -- die Liste beginnt je nach Einleitungssatz (refresh), dies ist der Anfang bei einem kurzen Satz
+    TEXT_X, ROW_W = 46, WIDTH - 72 -- Zeilen: Platz für Symbol und Rand, Abstand zu den Seitenrändern (Bildlaufleiste und Rahmen)
+    NOTE_WIDTH = ROW_W - 14
   end
   ui.frame = frame
   ui.template = template
@@ -2439,17 +2595,17 @@ local function build()
 
   ui.intro = makeText(page, book and "intro" or "note")
   pcall(ui.intro.SetMaxLines, ui.intro, 3)
-  ui.intro:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -64)
-  ui.intro:SetWidth(WIDTH - 40)
+  ui.intro:SetPoint("TOPLEFT", page, "TOPLEFT", 16, book and -BOOK_INTRO_Y or -64)
+  ui.intro:SetWidth(book and (WIDTH - 72) or (WIDTH - 40))
   ui.empty = makeText(page, "rowTitle")
   ui.empty:SetPoint("TOP", page, "TOP", 0, LIST_TOP - 70)
   ui.empty:SetWidth(WIDTH - 80)
   ui.position = makeText(page, "note")
   ui.position:SetPoint("TOPLEFT", page, "TOPLEFT", 16, LIST_TOP - LIST_HEIGHT - 4)
-  ui.position:SetWidth(WIDTH - 40)
+  ui.position:SetWidth(book and (WIDTH - 72) or (WIDTH - 40))
   ui.hints = makeText(page, "note")
   ui.hints:SetPoint("TOPLEFT", page, "TOPLEFT", 16, LIST_TOP - LIST_HEIGHT - 22)
-  ui.hints:SetWidth(WIDTH - 40)
+  ui.hints:SetWidth(book and (WIDTH - 72) or (WIDTH - 40))
   -- Unsichtbares Maßband für die Höhe der Hinweiszeilen (entryHeight)
   ui.measure = makeText(page, "line")
   ui.measure:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
@@ -2459,7 +2615,7 @@ local function build()
 
   -- Filterband im Reiter "Stand": Suchfeld "Ziele durchsuchen" und das Kästchen "Erledigte ausblenden"
   ui.filterBar = CreateFrame("Frame", nil, page)
-  ui.filterBar:SetSize(WIDTH - 40, 24)
+  ui.filterBar:SetSize(book and (WIDTH - 72) or (WIDTH - 40), 24)
   ui.filterBar:SetPoint("TOPLEFT", page, "TOPLEFT", 16, LIST_TOP + 26)
   ui.goalSearch = newEdit(ui.filterBar, 190, 60, function(text, byUser)
     state.goalSearch = (text ~= "") and text or nil
@@ -2502,7 +2658,7 @@ local function build()
     ui.slider = slider
     call(slider, "SetOrientation", "VERTICAL")
     call(slider, "SetSize", 12, LIST_HEIGHT)
-    call(slider, "SetPoint", "TOPRIGHT", page, "TOPRIGHT", -12, LIST_TOP)
+    call(slider, "SetPoint", "TOPRIGHT", page, "TOPRIGHT", book and -BOOK_SLIDER_X or -12, LIST_TOP)
     call(slider, "SetMinMaxValues", 0, 0)
     call(slider, "SetValueStep", 1)
     -- sichtbar machen: dunkle halbtransparente Fläche und ein eigener Griff

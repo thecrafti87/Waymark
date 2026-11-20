@@ -461,7 +461,7 @@ local function build(context)
   frame:SetSize(WIDTH, 120)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  Theme.window(frame, { alpha = 0.95 })
+  Theme.window(frame, { alpha = 0.95, dark = true }) -- Zauberbuch: dunkler Grund, helle Schrift
   local dock = { frame = frame, rows = {} }
   dock.title = makeText(frame, "rowTitle")
   dock.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -6)

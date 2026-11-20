@@ -90,34 +90,52 @@ local CLASSIC = {
   parchment = c(0.04, 0.04, 0.07), glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
 }
 
--- Zauberbuch (0.8.0): dunkle Schrift und Akzente auf Pergament. Alle Schriftfarben halten zum Pergament (Rolle "parchment", ein dunkler
--- Schätzwert der Seiten des Spiels) mindestens 4,5 : 1 Kontrast; der Probelauf rechnet das nach. Annahme, im Spiel prüfen: die Seiten des
--- Zauberbuchs sind hell und warm, etwa so wie "parchment".
+-- Zauberbuch (0.8.0, Lesbarkeit 0.8.1): zwei Textsätze. "Auf Pergament": sattes Dunkelbraun in voller Deckkraft ohne Schatten auf dem
+-- mittleren, fleckigen Ocker der Seiten (Rolle "parchment" = Mittelwert #b8935a, "parchmentDark" = dunkler Fleck #9a7642; so sieht das
+-- Pergament im Spiel aus, Bildschirmfotos von Benni 2026-11-20). Haupttext hält zum Mittelwert 7 : 1, Zweittext und farbige Zustände
+-- mindestens 4,5 : 1; auf dem dunklen Fleck sind 7 : 1 rechnerisch unmöglich (selbst Schwarz hat dort nur 5,0 : 1), dort gelten 4,5 : 1
+-- für den Haupttext und 3 : 1 für alles andere. "Auf Dunkel" (Rollen dk...): helle Schrift auf dem deckenden dunklen Grund der Leiste,
+-- des Trackers, der Meldungen und ihrer Menüs; Theme.textColor und Theme.text wählen den Satz nach der Fläche (waymarkDark).
 local BOOK = {
-  bgTop = c(0.894, 0.800, 0.580), bgBottom = c(0.820, 0.700, 0.470), popupBg = c(0.880, 0.780, 0.560),
-  border = c(0.361, 0.259, 0.122), outline = c(0, 0, 0),
+  bgTop = c(0.753, 0.612, 0.380), bgBottom = c(0.690, 0.549, 0.322), popupBg = c(0.722, 0.576, 0.353),
+  border = c(0.290, 0.188, 0.075), outline = c(0, 0, 0),
   sheenTop = c(0.361, 0.259, 0.122, 0.18), sheenBottom = c(0.361, 0.259, 0.122, 0),
-  title = c(0.290, 0.165, 0.039), accent = c(0.620, 0.420, 0.090),
-  text = c(0.169, 0.102, 0.047), muted = c(0.369, 0.290, 0.180),
-  detail = c(0.369, 0.290, 0.180), soft = c(0.369, 0.290, 0.180), plain = c(0.169, 0.102, 0.047),
-  dim = c(0.369, 0.290, 0.180), body2 = c(0.169, 0.102, 0.047),
-  barBg = c(0.290, 0.215, 0.118), barEdge = c(0, 0, 0),
+  title = c(0.050, 0.026, 0.008), accent = c(0.470, 0.300, 0.050),
+  text = c(0.050, 0.026, 0.008), muted = c(0.190, 0.115, 0.050),
+  detail = c(0.190, 0.115, 0.050), soft = c(0.190, 0.115, 0.050), plain = c(0.050, 0.026, 0.008),
+  dim = c(0.190, 0.115, 0.050), body2 = c(0.050, 0.026, 0.008),
+  barBg = c(0.200, 0.140, 0.075), barEdge = c(0, 0, 0),
   barFrom = c(0.690, 0.470, 0.110), barTo = c(0.949, 0.780, 0.300),
-  doneFrom = c(0.250, 0.450, 0.140), doneTo = c(0.480, 0.720, 0.260), doneText = c(0.120, 0.330, 0.100),
+  doneFrom = c(0.250, 0.450, 0.140), doneTo = c(0.480, 0.720, 0.260), doneText = c(0.078, 0.220, 0.050),
   btnTop = c(0.400, 0.286, 0.141), btnBottom = c(0.251, 0.169, 0.078), btnText = c(0.973, 0.910, 0.753),
-  primTop = c(0.847, 0.659, 0.255), primBottom = c(0.660, 0.470, 0.130), primText = c(0.110, 0.063, 0.016),
-  card = c(0.290, 0.165, 0.039, 0.07), cardBorder = c(0.482, 0.365, 0.200, 0.85), hover = c(0.949, 0.780, 0.300, 0.22),
-  error = c(0.600, 0.120, 0.080), hint = c(0.450, 0.250, 0.000), live = c(0.100, 0.280, 0.520),
-  tileName = c(0.290, 0.165, 0.039), tileNameOff = c(0.369, 0.290, 0.180), tileWhy = c(0.369, 0.290, 0.180), tileWhyOff = c(0.369, 0.290, 0.180),
-  inputBg = c(0.980, 0.940, 0.820, 0.60), sliderBg = c(0.290, 0.215, 0.118, 0.55), sliderThumb = c(0.620, 0.420, 0.090),
-  flatBtn = c(0.400, 0.286, 0.141), flatBtnOn = c(0.620, 0.431, 0.110), flatInput = c(0.980, 0.940, 0.820, 0.60), flatBox = c(0.980, 0.940, 0.820, 0.60),
+  primTop = c(0.980, 0.820, 0.400), primBottom = c(0.820, 0.620, 0.200), primText = c(0.110, 0.063, 0.016),
+  card = c(0.200, 0.120, 0.030, 0.12), cardBorder = c(0.290, 0.188, 0.075, 0.70), hover = c(0.949, 0.780, 0.300, 0.26),
+  error = c(0.360, 0.040, 0.030), hint = c(0.400, 0.055, 0.030), live = c(0.050, 0.150, 0.380),
+  tileName = c(0.050, 0.026, 0.008), tileNameOff = c(0.190, 0.115, 0.050), tileWhy = c(0.190, 0.115, 0.050), tileWhyOff = c(0.190, 0.115, 0.050),
+  inputBg = c(0.980, 0.940, 0.820, 0.70), sliderBg = c(0.200, 0.140, 0.075, 0.60), sliderThumb = c(0.470, 0.300, 0.050),
+  flatBtn = c(0.400, 0.286, 0.141), flatBtnOn = c(0.620, 0.431, 0.110), flatInput = c(0.980, 0.940, 0.820, 0.70), flatBox = c(0.980, 0.940, 0.820, 0.70),
   flatTick = c(0.110, 0.063, 0.016), toastGoal = c(0.110, 0.086, 0.059),
-  whereText = c(0.369, 0.290, 0.180), noteText = c(0.369, 0.290, 0.180), valueText = c(0.290, 0.165, 0.039),
-  markToday = c(0.450, 0.270, 0.040), markLong = c(0.369, 0.290, 0.180),
+  whereText = c(0.190, 0.115, 0.050), noteText = c(0.190, 0.115, 0.050), valueText = c(0.050, 0.026, 0.008),
+  markToday = c(0.300, 0.150, 0.000), markLong = c(0.190, 0.115, 0.050),
   restFrom = c(0.176, 0.435, 0.839), restTo = c(0.455, 0.706, 1.000), toneDark = c(0.20, 0.13, 0.07), selText = c(1.000, 0.902, 0.553), headText = c(0.953, 0.878, 0.659), headMuted = c(0.753, 0.690, 0.529), toastCaption = c(0.949, 0.820, 0.450), toastText = c(0.980, 0.940, 0.820),
   bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
-  parchment = c(0.851, 0.753, 0.541), glow = c(1, 0.86, 0.45), mist = c(1, 0.96, 0.82),
+  parchment = c(0.722, 0.576, 0.353), parchmentDark = c(0.604, 0.463, 0.259), glow = c(1, 0.86, 0.45), mist = c(1, 0.96, 0.82),
+  -- Auf Dunkel: Grund (deckend) und helle Schrift; der Rand ist ein feines Gold
+  dkBgTop = c(0.165, 0.118, 0.067), dkBgBottom = c(0.118, 0.082, 0.047), dkEdge = c(0.780, 0.620, 0.280), dkSheenTop = c(0.941, 0.812, 0.478, 0.10),
+  dkText = c(0.953, 0.902, 0.784), dkTitle = c(0.980, 0.850, 0.480), dkMuted = c(0.788, 0.714, 0.557),
+  dkGood = c(0.600, 0.850, 0.420), dkWarn = c(1.000, 0.620, 0.300), dkHint = c(1.000, 0.780, 0.350), dkError = c(1.000, 0.500, 0.420), dkLive = c(0.550, 0.780, 1.000),
+  goldEdge = c(1.000, 0.880, 0.450), goldTop = c(1.000, 0.880, 0.480), goldBottom = c(0.900, 0.700, 0.270),
 }
+
+-- Welche Rolle eine Schrift auf dunklem Grund bekommt (Zauberbuch); was hier fehlt, bleibt, wie es ist (zum Beispiel bandText)
+local DARK_ROLE = {
+  text = "dkText", plain = "dkText", body2 = "dkText", tileName = "dkText",
+  title = "dkTitle", valueText = "dkTitle", markToday = "dkTitle", accent = "dkTitle",
+  muted = "dkMuted", detail = "dkMuted", soft = "dkMuted", dim = "dkMuted", whereText = "dkMuted", noteText = "dkMuted",
+  tileNameOff = "dkMuted", tileWhy = "dkMuted", tileWhyOff = "dkMuted", markLong = "dkMuted",
+  doneText = "dkGood", error = "dkError", hint = "dkWarn", live = "dkLive",
+}
+Theme.DARK_ROLE = DARK_ROLE
 
 Theme.palettes = { book = BOOK, warm = WARM, classic = CLASSIC }
 
@@ -190,8 +208,12 @@ function Theme.rgba(role, alpha)
   return v[1], v[2], v[3], alpha or v[4]
 end
 
--- Färbt einen Text mit einer Farbe aus dem Satz
+-- Färbt einen Text mit einer Farbe aus dem Satz. Im Zauberbuch wählt die Fläche den Satz: Texte auf dunklem Grund (fs.waymarkDark, siehe
+-- Theme.text) bekommen zur Rolle die helle Entsprechung (DARK_ROLE).
 function Theme.textColor(fs, role, alpha)
+  if fs.waymarkDark and lookName() == "book" then
+    role = DARK_ROLE[role] or role
+  end
   fs:SetTextColor(Theme.rgba(role, alpha))
 end
 
@@ -377,61 +399,155 @@ local KINDS = {
 -- Alte Namen der Schriften des Spiels (Aufrufer aus 0.6.0) -> Art
 local LEGACY_KIND = { GameFontNormal = "label", GameFontHighlight = "bodyStrong", GameFontHighlightSmall = "body" }
 
-local fontNames -- Art -> Name der eigenen Schrift (nur "warm"; fehlt ein Eintrag, gilt die Schrift des Spiels)
+-- Zauberbuch (0.8.1): größere Schriften auf Pergament (Art -> { Datei, Größe, Rolle }); was hier fehlt, gilt wie in KINDS
+local BOOK_KINDS = {
+  window = { FRIZ, 14, "title" },
+  section = { FRIZ, 11, "title" },
+  body = { ARIAL, 13, "text" },
+  bodyStrong = { ARIAL, 13, "text" },
+  line = { ARIAL, 12, "text" },
+  note = { ARIAL, 11, "muted" },
+  intro = { ARIAL, 12, "muted" },
+  label = { ARIAL, 12, "muted" },
+  rowTitle = { ARIAL, 13, "title" },
+  heading = { ARIAL, 15, "text" },
+  big = { ARIAL, 16, "text" },
+  input = { ARIAL, 13, "text" },
+  status = { ARIAL, 12, "error" },
+  display = { MORPHEUS, 24, "title", nil, FRIZ },
+  displaySmall = { MORPHEUS, 20, "title", nil, FRIZ },
+  number = { ARIAL, 12, "text" },
+  -- Schrift auf farbigem oder dunklem Grund (Abschnittsbalken, Kopf des Buchs): hell, mit schwarzem Schatten (6. Eintrag "dark")
+  band = { FRIZ, 11, "bandText", "GameFontNormal", nil, "dark" },
+  bandCount = { ARIAL, 11, "bandText", "GameFontHighlightSmall", nil, "dark" },
+  bookHead = { FRIZ, 14, "headText", "GameFontNormal", nil, "dark" },
+  headNote = { ARIAL, 11, "headMuted", "GameFontHighlightSmall", nil, "dark" },
+}
+
+local fontNames -- Art -> Name der eigenen Schrift (nur "warm"; fehlt ein Eintrag, gilt die Schrift des Spiels); Art .. "Dk" = auf dunklem Grund
+
+-- Legt eine Schrift an (oder stellt eine vorhandene neu ein). dark: helle Rolle und schwarzer Schatten.
+local function makeFont(name, spec, role, shadow)
+  local font = rawget(_G, name)
+  if type(font) ~= "table" and type(CreateFont) == "function" then
+    local ok, made = pcall(CreateFont, name)
+    font = ok and made or nil
+  end
+  if type(font) ~= "table" then
+    return false
+  end
+  local okSet, result = pcall(font.SetFont, font, spec[1], spec[2], "")
+  if not (okSet and result ~= false) and spec[5] then
+    okSet, result = pcall(font.SetFont, font, spec[5], spec[2], "") -- Rückfall, wenn die Schrift fehlt
+  end
+  if not (okSet and result ~= false) then
+    return false
+  end
+  local r, g, b, a = Theme.rgba(role)
+  pcall(font.SetTextColor, font, r, g, b, a)
+  if shadow == "none" then
+    pcall(font.SetShadowColor, font, 0, 0, 0, 0) -- dunkle Schrift auf Pergament: kein Schatten, kein Umriss
+    pcall(font.SetShadowOffset, font, 0, 0)
+  else
+    pcall(font.SetShadowColor, font, 0, 0, 0, 1) -- Schatten 1 Punkt schwarz, keine Kontur
+    pcall(font.SetShadowOffset, font, 1, -1)
+  end
+  return true
+end
+
+local fontLook -- für welches Aussehen die Schriften eingestellt sind (nil: nur vorläufig, die gespeicherte Wahl war noch nicht da)
 
 local function ensureFonts()
-  if fontNames then
+  -- Die Wahl des Aussehens steht erst mit den gespeicherten Daten fest (lookName gibt davor "warm" zurück, ohne es zu merken). Wer vorher
+  -- eine Schrift braucht, bekommt die vorläufige; sie wird neu eingestellt, sobald die Daten da sind (die Schriften sind benannte Objekte,
+  -- alle Texte folgen von selbst). Ohne das blieben die Schriften des Zauberbuchs hell (Farben von "warm") auf dem Pergament.
+  local look = lookName()
+  if fontNames and fontLook == look and ns.db then
     return
   end
   fontNames = {}
+  fontLook = ns.db and look or nil
+  local book = Theme.book()
   for kind, spec in pairs(KINDS) do
-    local name = "WaymarkFont" .. string.upper(string.sub(kind, 1, 1)) .. string.sub(kind, 2)
-    local font = rawget(_G, name)
-    if type(font) ~= "table" and type(CreateFont) == "function" then
-      local ok, made = pcall(CreateFont, name)
-      font = ok and made or nil
-    end
-    if type(font) == "table" then
-      local okSet, result = pcall(font.SetFont, font, spec[1], spec[2], "")
-      if not (okSet and result ~= false) and spec[5] then
-        okSet, result = pcall(font.SetFont, font, spec[5], spec[2], "") -- Rückfall, wenn die Schrift fehlt
+    local base = string.upper(string.sub(kind, 1, 1)) .. string.sub(kind, 2)
+    local role = spec[3]
+    local shadow = "black"
+    if book then
+      local bookSpec = BOOK_KINDS[kind]
+      if bookSpec then
+        spec, role = bookSpec, bookSpec[3]
       end
-      if okSet and result ~= false then
-        local r, g, b, a = Theme.rgba(spec[3])
-        pcall(font.SetTextColor, font, r, g, b, a)
-        if Theme.book() and spec[6] ~= "dark" then
-          pcall(font.SetShadowColor, font, 0.98, 0.94, 0.82, 0.35) -- dunkle Schrift auf Pergament: nur ein heller, zarter Schatten
-        else
-          pcall(font.SetShadowColor, font, 0, 0, 0, 1) -- Schatten 1 Punkt schwarz, keine Kontur
-        end
-        pcall(font.SetShadowOffset, font, 1, -1)
-        fontNames[kind] = name
+      if spec[6] ~= "dark" and kind ~= "band" then
+        shadow = "none"
+      end
+    end
+    if makeFont("WaymarkFont" .. base, spec, role, shadow) then
+      fontNames[kind] = "WaymarkFont" .. base
+    end
+    -- Zauberbuch: dieselbe Art noch einmal für dunklen Grund (helle Rolle, schwarzer Schatten)
+    if book and spec[6] ~= "dark" then
+      local darkRole = DARK_ROLE[role] or role
+      if makeFont("WaymarkFont" .. base .. "Dk", spec, darkRole, "black") then
+        fontNames[kind .. "Dk"] = "WaymarkFont" .. base .. "Dk"
       end
     end
   end
 end
 
--- Name der Schrift zu einer Art (für CreateFontString und SetFontObject)
-function Theme.font(kind)
+-- Name der Schrift zu einer Art (für CreateFontString und SetFontObject). dark: Schrift für dunklen Grund (nur im Zauberbuch)
+function Theme.font(kind, dark)
   local spec = KINDS[kind] or KINDS.body
   if not isWarm() then
     return spec[4]
   end
   ensureFonts()
+  if dark and fontNames[kind .. "Dk"] then
+    return fontNames[kind .. "Dk"]
+  end
   return fontNames[kind] or spec[4]
 end
 
+-- Steht ein Teil auf dunklem Grund (Zauberbuch)? Ein Fenster mit opts.dark merkt es sich in waymarkDark; alle Kinder erben es.
+local function onDark(parent)
+  if lookName() ~= "book" then
+    return false
+  end
+  local node = parent
+  for _ = 1, 12 do
+    if type(node) ~= "table" then
+      return false
+    end
+    if node.waymarkDark then
+      return true
+    end
+    local ok, up = pcall(node.GetParent, node)
+    if not ok then
+      return false
+    end
+    node = up
+  end
+  return false
+end
+
 -- Ein Text. kind: eine Art aus KINDS (oder ein alter Name einer Schrift des Spiels). Ohne Schrift fällt es auf einen Text ohne Vorlage zurück.
+-- Steht der Text auf dunklem Grund (Zauberbuch), bekommt er die helle Schrift und fs.waymarkDark; Theme.textColor wählt dann die helle Rolle.
 function Theme.text(parent, kind)
   if kind and not KINDS[kind] then
     kind = LEGACY_KIND[kind] or "body"
   end
-  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", Theme.font(kind or "body"))
+  local dark = onDark(parent)
+  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", Theme.font(kind or "body", dark))
   if not ok or type(fs) ~= "table" then
     fs = parent:CreateFontString(nil, "OVERLAY")
   end
+  fs.waymarkDark = dark or nil
   fs:SetJustifyH("LEFT")
   return fs
+end
+
+-- Setzt die Schrift einer Art auf einen Text und beachtet dabei seinen Grund (SetFontObject setzt die Farbe zurück: danach Theme.textColor)
+function Theme.setFont(fs, kind)
+  Compat.callMethod(fs, "SetFontObject", Theme.font(kind, fs.waymarkDark))
 end
 
 ---------------------------------------------------------------------------
@@ -443,8 +559,13 @@ function Theme.setWindowAlpha(parts, alpha)
   if not parts or not parts.bg then
     return
   end
+  if parts.dark then
+    alpha = math.max(alpha or 0.95, 0.92) -- Zauberbuch: der dunkle Grund bleibt deckend, sonst schimmert das Spiel durch und die Schrift verliert Kontrast
+  end
   parts.alpha = alpha
-  if isWarm() then
+  if parts.dark then
+    gradient(parts.bg, "VERTICAL", "dkBgBottom", "dkBgTop", 1, alpha)
+  elseif isWarm() then
     gradient(parts.bg, "VERTICAL", "bgBottom", "bgTop", 1, alpha)
   else
     fill(parts.bg, parts.bgRole or (parts.popup and "popupBg" or "bgTop"), alpha)
@@ -465,6 +586,11 @@ function Theme.window(frame, opts)
   if opts.popup and Theme.book() then
     parts.alpha = 1 -- Zauberbuch: Menüs und Rückfragen sind ganz deckend, sonst schimmert die Seite dahinter durch
   end
+  if opts.dark and Theme.book() then
+    -- Zauberbuch: dunkler, deckender Grund mit feinem Goldrand; alle Texte darin sind hell (Theme.text, Theme.textColor)
+    parts.dark = true
+    frame.waymarkDark = true
+  end
   local warm = isWarm()
   if not opts.template then
     parts.bg = newTex(frame, "BACKGROUND", -3)
@@ -477,22 +603,26 @@ function Theme.window(frame, opts)
     Theme.setWindowAlpha(parts, parts.alpha)
     if warm then
       parts.outline = newEdges(frame, "BORDER", 0, -1, 1, "outline")
-      parts.edges = newEdges(frame, "BORDER", 1, 0, 1, "border")
+      parts.edges = newEdges(frame, "BORDER", 1, 0, 1, parts.dark and "dkEdge" or "border")
       if Theme.book() and not opts.noOrnament then
         -- Zauberbuch: eine zweite, feine Linie in Gold innen (Zierrand)
-        parts.ornament = newEdges(frame, "BORDER", 2, 3, 1, "accent", 0.45)
+        parts.ornament = newEdges(frame, "BORDER", 2, 3, 1, parts.dark and "dkEdge" or "accent", 0.45)
       end
       if opts.head then
         parts.head = newTex(frame, "BACKGROUND", -2)
         parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
         parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
         parts.head:SetHeight(HEAD - 1)
-        gradient(parts.head, "VERTICAL", "sheenBottom", "sheenTop")
+        if parts.dark then
+          Theme.ramp(parts.head, "VERTICAL", "dkTitle", 0, 0.12)
+        else
+          gradient(parts.head, "VERTICAL", "sheenBottom", "sheenTop")
+        end
         parts.sep = newTex(frame, "BORDER", 2)
         parts.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -HEAD)
         parts.sep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEAD)
         parts.sep:SetHeight(1)
-        fill(parts.sep, "border")
+        fill(parts.sep, parts.dark and "dkEdge" or "border")
       end
     end
   end
@@ -600,10 +730,15 @@ local function paintButton(button)
   if hover or selected then
     edgeRole = "accent"
   end
+  local bookSelected = selected and kind ~= "primary" and Theme.book()
+  if bookSelected then
+    -- Zauberbuch: die gewählte Schaltfläche ist deutlich gewählt (Goldrand, helle goldene Fläche, dunkle Schrift), nicht blass
+    topRole, bottomRole, edgeRole, textRole = "goldTop", "goldBottom", "goldEdge", "primText"
+  end
   local factor = 1
   if hover then
     factor = 1.15 -- Fläche um 15 % heller
-  elseif selected then
+  elseif selected and not bookSelected then
     factor = 1.1
   end
   if down then
@@ -612,7 +747,7 @@ local function paintButton(button)
   fill(button.waymarkEdge, edgeRole)
   gradient(button.waymarkFace, "VERTICAL", bottomRole, topRole, factor)
   local label = button.waymarkLabel
-  Theme.textColor(label, selected and kind ~= "primary" and "selText" or textRole)
+  Theme.textColor(label, selected and kind ~= "primary" and not bookSelected and "selText" or textRole)
   label:ClearAllPoints()
   label:SetPoint("LEFT", button, "LEFT", 4, down and -1 or 0)
   label:SetPoint("RIGHT", button, "RIGHT", -4, down and -1 or 0)

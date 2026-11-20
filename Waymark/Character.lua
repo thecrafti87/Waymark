@@ -27,10 +27,10 @@ Page.ui = ui
 
 local W = 302 -- Breite des Inhalts der Seite
 local X0 = 14 -- Abstand vom linken Rand der Seite
-local SLOT, GAP = 32, 4 -- Größe eines Platzes und Abstand
+local SLOT, GAP = 32, 3 -- Größe eines Platzes und Abstand
 local COL_H = 6 * SLOT + 5 * GAP -- Höhe einer Spalte mit sechs Plätzen
 local MODEL_W = W - 2 * (SLOT + 8)
-local ROW_H = 18 -- Höhe einer Zeile der EXP-Buffs
+local ROW_H = 19 -- Höhe einer Zeile der EXP-Buffs
 local MAX_BUFF_ROWS = 3
 local ZOOM_MAX, ZOOM_STEP = 0.6, 0.1
 local TURN_SPEED = 0.012 -- Bogenmaß je Punkt Mausweg
@@ -333,23 +333,23 @@ function Page.build(parent)
   local bottomWidth = #BOTTOM_SLOTS * SLOT + (#BOTTOM_SLOTS - 1) * 10
   for index, slot in ipairs(BOTTOM_SLOTS) do
     local button = newSlot(parent, slot)
-    button:SetPoint("TOPLEFT", parent, "TOPLEFT", X0 + (W - bottomWidth) / 2 + (index - 1) * (SLOT + 10), -(COL_H + 8))
+    button:SetPoint("TOPLEFT", parent, "TOPLEFT", X0 + (W - bottomWidth) / 2 + (index - 1) * (SLOT + 10), -(COL_H + 6))
     ui.slots[slot] = button
   end
   buildModel(parent)
   -- Name (MORPHEUS), Stufe und Klasse (in Klassenfarbe auf dunklem Balken)
-  local y = COL_H + 8 + SLOT + 8
+  local y = COL_H + 6 + SLOT + 6
   ui.name = Theme.text(parent, "displaySmall")
   ui.name:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.name:SetWidth(W)
   pcall(ui.name.SetWordWrap, ui.name, false)
   pcall(ui.name.SetMaxLines, ui.name, 1)
-  y = y + 22
+  y = y + 25
   ui.level = Skin.section(parent, "", nil, "dark")
   ui.level:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.level:SetWidth(W)
-  ui.level:SetHeight(18)
-  y = y + 22
+  ui.level:SetHeight(20)
+  y = y + 23
   -- Erfahrungsbalken (Gold) mit Erholung (Blau)
   ui.xp = Theme.bar(parent, W, 12)
   ui.xp:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
@@ -371,14 +371,14 @@ function Page.build(parent)
   ui.xpText:SetWidth(W)
   pcall(ui.xpText.SetWordWrap, ui.xpText, false)
   pcall(ui.xpText.SetMaxLines, ui.xpText, 1)
-  y = y + 16
+  y = y + 17
   -- EXP-Buffs
   ui.buffHead = Skin.section(parent, "", nil, "green")
   ui.buffHead:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.buffHead:SetWidth(W)
-  ui.buffHead:SetHeight(18)
+  ui.buffHead:SetHeight(20)
   ui.buffHead:Hide()
-  ui.buffTop = y + 20
+  ui.buffTop = y + 23
   for index = 1, MAX_BUFF_ROWS do
     ui.buffRows[index] = buildBuffRow(parent, index)
   end
@@ -449,7 +449,8 @@ local function fillBuffs()
       row.icon:SetTexture(info.icon)
       row.icon:Show()
       row.text:SetText(info.text)
-      Theme.textColor(row.text, info.role)
+      -- Zustand in dunklen, satten Tönen auf Pergament: "fehlt" dunkelrot (hint), "aktiv" dunkelgrün (doneText), Erholung dunkelblau (live)
+      Theme.textColor(row.text, (info.id == "rested" and info.role == "doneText") and "live" or info.role)
       row:Show()
     else
       row:Hide()

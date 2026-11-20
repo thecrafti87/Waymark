@@ -1849,6 +1849,9 @@ function korrekturFenster(env) {
   prepareTreasures(env);
   env.openWin();
   const rowOf = (title) => env.ev(`(function() for i, row in ipairs(ns.Hub.ui.rows) do if row.title:GetText() == ${JSON.stringify(title)} then return i end end return 0 end)()`);
+  // Im Zauberbuch wachsen Zeilen mit ihrem Text: es passen nicht immer fünf; darum erst zum Fund blättern
+  const silkAt = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "find" and e.find.title == "Seidenballen" then return i end end return 0 end)()`);
+  env.exec(`ns.Hub.scrollTo(${Math.max(0, silkAt - 1)})`);
   const silk = rowOf("Seidenballen");
   ok("Fenster: Seidenballen steht in einer Zeile (sonst Liste weiter blättern)", silk > 0, env.ev("ns.Hub.ui.rows[1].title:GetText()"));
   env.exec(`ns.Hub.scrollTo(0)`);
@@ -1887,8 +1890,12 @@ function korrekturFenster2(env) {
   env.exec("ns.Hub.scrollTo(0)");
   ok("Befund 6: nur Funde mit Namen als Suchtext", rows.length === 12);
   // Befund 15: Grund umbricht über zwei Zeilen
-  same("Befund 15: Grund darf über zwei Zeilen umbrechen", [env.ev("ns.Hub.ui.rows[1].reason._wordWrap"), env.ev("ns.Hub.ui.rows[1].reason._maxLines")], [true, 2]);
-  same("Befund 15: Zeilenhöhe etwa 54 (Zauberbuch 58: der Grund passt über zwei Zeilen)", env.ev("ns.Hub.ui.rows[1]._h"), BOOK ? 58 : 54);
+  same("Befund 15: Grund darf über zwei Zeilen umbrechen (Zauberbuch: bis drei, 0.8.1)", [env.ev("ns.Hub.ui.rows[1].reason._wordWrap"), env.ev("ns.Hub.ui.rows[1].reason._maxLines")], [true, BOOK ? 3 : 2]);
+  if (BOOK) {
+    ok("Befund 15: Zeilenhöhe im Zauberbuch wächst mit dem Text (mindestens 58, der Grund passt ganz hinein)", env.ev("ns.Hub.ui.rows[1]._h") >= 58, env.ev("ns.Hub.ui.rows[1]._h"));
+  } else {
+    same("Befund 15: Zeilenhöhe etwa 54", env.ev("ns.Hub.ui.rows[1]._h"), 54);
+  }
   // Befund 8: Schieberegler sichtbar
   env.exec(`
     Mock.currentFinds = {}
@@ -2001,9 +2008,9 @@ function korrekturB_Tooltip(env) {
   env.openWin();
   const finds = findAll(env).finds.filter((f) => f.rule !== "obsolete"); // "Kann weg" hat einen eigenen Abschnitt mit Überschrift
   const hover = (index) => {
-    const offset = Math.min(index, Math.max(0, finds.length - 5));
-    const row = index - offset + 1;
-    env.exec(`ns.Hub.scrollTo(${offset}) Mock.clearTip() local row = ns.Hub.ui.rows[${row}] row._scripts.OnEnter(row)`);
+    env.exec(`ns.Hub.scrollTo(${index})`);
+    const row = index - env.ev("ns.Hub.offset()") + 1; // am Ende der Liste kann der Anfang nicht bis zum Fund rücken
+    env.exec(`Mock.clearTip() local row = ns.Hub.ui.rows[${row}] row._scripts.OnEnter(row)`);
     return { title: env.ev(`ns.Hub.ui.rows[${row}].title:GetText()`), calls: env.ev("Mock.tipCalls()") };
   };
   let seen = { material: false, junk: false, single: false };
@@ -3464,9 +3471,12 @@ function ablaufP10_FensterHeute(env) {
   same("P10: das Fenster öffnet auf 'Heute'", [env.ev("ns.Hub.entries()[1].kind"), /plane ich deinen Abend/.test(env.ev("ns.Hub.ui.intro:GetText()"))], ["budget", true]);
   same("P10: die Reiter heißen Heute, Schätze, Stand", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)")], ["Heute", "Schätze", "Stand"]);
   const rowText = (row, f) => env.ev(`ns.Hub.ui.rows[${row}].${f}:GetText()`);
-  const budgetBtn = (b) => env.ev(`ns.Hub.ui.rows[1].${b}:IsEnabled()`);
+  // gewählt: im Zauberbuch deutlich hervorgehoben (Goldrand, bleibt drückbar), sonst nicht mehr drückbar
+  // (ohne Grafiken des Spiels, Variante "nothing", gilt auch bei BOOK das Aussehen "warm")
+  const bookLook = env.ev("ns.Theme.look()") === "book";
+  const budgetBtn = (b) => (bookLook ? env.ev(`ns.Hub.isSelected(ns.Hub.ui.rows[1].${b})`) : !env.ev(`ns.Hub.ui.rows[1].${b}:IsEnabled()`));
   same("P10: die drei Budget-Schaltflächen heißen '30 Minuten', '60 Minuten', '2 Stunden'", [env.ev("ns.Hub.buttonText(ns.Hub.ui.rows[1].show)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.rows[1].down)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.rows[1].hide)")], ["30 Minuten", "60 Minuten", "2 Stunden"]);
-  same("P10: das gewählte Budget (60) ist hervorgehoben (nicht drückbar)", [budgetBtn("show"), budgetBtn("down"), budgetBtn("hide")], [true, false, true]);
+  same("P10: das gewählte Budget (60) ist hervorgehoben (nicht drückbar)", [budgetBtn("show"), budgetBtn("down"), budgetBtn("hide")], [false, true, false]);
 
   // leere Zustände
   ok("P10 leer: kein Ziel und keine Schätze: 'Wähle im Reiter Stand ein Ziel' mit Schaltfläche", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Wähle im Reiter „Stand“ ein Ziel') then return true end end return false end)()") === true && env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gostand' then return true end end return false end)()") === true);
@@ -3513,7 +3523,7 @@ function ablaufP10_FensterHeute(env) {
   // Budget umschalten
   env.exec("ns.Hub.setTab('today')");
   env.exec(`local r = ns.Hub.ui.rows[1] r.show._scripts.OnClick(r.show)`);
-  same("P10: Budget 30 gewählt: Plan und Hervorhebung folgen", [env.ev("ns.Planner.budget()"), env.ev("ns.Hub.ui.rows[1].show:IsEnabled()")], [30, false]);
+  same("P10: Budget 30 gewählt: Plan und Hervorhebung folgen", [env.ev("ns.Planner.budget()"), budgetBtn("show")], [30, true]);
   env.exec(`local r = ns.Hub.ui.rows[1] r.hide._scripts.OnClick(r.hide)`);
   same("P10: 2 Stunden gewählt", env.ev("ns.Planner.budget()"), 120);
   env.exec(`local r = ns.Hub.ui.rows[1] r.down._scripts.OnClick(r.down)`);
@@ -7608,9 +7618,9 @@ function ablaufB2d_Einstellungen(env) {
   same("B2 'an den Ausgangsort zurücksetzen': gemerkter Ort weg, Standardort angesetzt", [env.ev("ns.db.settings.goals.barPoint == nil"), env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[4], p[5] } end)()`)], [true, ["TOPRIGHT", -12, -300]]);
   // Größe und Deckkraft
   env.exec(`ns.db.settings.goals.barScale = 1.3 ns.db.settings.goals.barAlpha = 0.5 ${BAR}.applySettings()`);
-  same("B2 Größe und Deckkraft aus den Einstellungen", [env.ev(`${BAR}.ui.frame._scale or 1`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.3, 0.5]);
+  same("B2 Größe und Deckkraft aus den Einstellungen", [env.ev(`${BAR}.ui.frame._scale or 1`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.3, BOOK ? 0.92 : 0.5]); // Zauberbuch: der dunkle Grund bleibt deckend (mindestens 0,92)
   env.exec(`ns.db.settings.goals.barScale = 9 ns.db.settings.goals.barAlpha = 0 ${BAR}.applySettings()`);
-  same("B2 unsinnige Werte werden begrenzt (Größe höchstens 1,5, Deckkraft mindestens 0,3)", [env.ev(`${BAR}.ui.frame._scale`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.5, 0.3]);
+  same("B2 unsinnige Werte werden begrenzt (Größe höchstens 1,5, Deckkraft mindestens 0,3)", [env.ev(`${BAR}.ui.frame._scale`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.5, BOOK ? 0.92 : 0.3]);
   // schließen und wieder holen
   env.exec(`${BAR}.ui.close._scripts.OnClick(${BAR}.ui.close)`);
   same("B2 'X' schließt die Leiste (Einstellung aus)", [env.ev(`${BAR}.ui.frame:IsShown()`), env.ev("ns.db.settings.goals.bar")], [false, false]);
@@ -7852,7 +7862,7 @@ function ablaufB5_Einstellungen(env) {
     slide("barScale", 1.26);
     same("B5 Größe: auf 0,05 gerundet, die Leiste ändert ihre Größe", [g("barScale"), env.ev(`${BAR}.ui.frame._scale`), env.ev("ns.Hub.ui.goalMenu.values.barScale:GetText()")], [1.25, 1.25, "125 %"]);
     slide("barAlpha", 0.61);
-    same("B5 Deckkraft: gerundet, der Hintergrund ändert sich", [g("barAlpha"), env.ev(`${BAR}.ui.bg._color[4]`), env.ev("ns.Hub.ui.goalMenu.values.barAlpha:GetText()")], [0.6, 0.6, "60 %"]);
+    same("B5 Deckkraft: gerundet, der Hintergrund ändert sich", [g("barAlpha"), env.ev(`${BAR}.ui.bg._color[4]`), env.ev("ns.Hub.ui.goalMenu.values.barAlpha:GetText()")], [0.6, BOOK ? 0.92 : 0.6, "60 %"]);
     same("B5 die Regler haben Grenzen 0,7 bis 1,5 und 0,3 bis 1", [env.ev("ns.Hub.ui.goalMenu.sliders.barScale._min"), env.ev("ns.Hub.ui.goalMenu.sliders.barScale._max"), env.ev("ns.Hub.ui.goalMenu.sliders.barAlpha._min"), env.ev("ns.Hub.ui.goalMenu.sliders.barAlpha._max")], [0.7, 1.5, 0.3, 1]);
   }
   // Zurücksetzen
@@ -9014,7 +9024,7 @@ function ablaufB1_Zauberbuch(env) {
   e.exec("ns.Hub.ui.close._scripts.OnClick(ns.Hub.ui.close)");
   same("B1 Buch: der Schließen-Knopf schließt das Fenster", e.ev("ns.Hub.ui.frame:IsShown()"), false);
   // Schriften: Überschriften in MORPHEUS
-  same("B1 Schrift: Überschriften der Seiten in MORPHEUS (Name, Datei, Größe)", [e.ev("ns.Theme.font('display')"), e.ev("WaymarkFontDisplay.path"), e.ev("WaymarkFontDisplay.size")], ["WaymarkFontDisplay", "Fonts\\MORPHEUS.TTF", 22]);
+  same("B1 Schrift: Überschriften der Seiten in MORPHEUS (Name, Datei, Größe)", [e.ev("ns.Theme.font('display')"), e.ev("WaymarkFontDisplay.path"), e.ev("WaymarkFontDisplay.size")], ["WaymarkFontDisplay", "Fonts\\MORPHEUS.TTF", 24]);
   e.clean("B1 alle Atlanten");
 
   // 1b. Fehlt die Schrift MORPHEUS, gilt FRIZQT
@@ -9074,14 +9084,33 @@ function ablaufB2_Kontrast(env) {
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
     Mock.ratio = function(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end`);
   if (env.variant === "nothing") return;
-  // Schrift auf Pergament: mindestens 4,5 : 1 zum (dunklen) Schätzwert der Seiten (Rolle "parchment")
-  const roles = ["text", "muted", "detail", "soft", "plain", "dim", "body2", "title", "valueText", "whereText", "noteText", "markToday", "markLong", "doneText", "error", "hint", "live", "tileName", "tileNameOff", "tileWhy", "tileWhyOff"];
-  const low = e.ev(`(function() local out = {} for _, role in ipairs(${luaListOf(roles)}) do local r = Mock.ratio(ns.Theme.c(role), ns.Theme.c("parchment")) if r < 4.5 then out[#out + 1] = role .. " " .. string.format("%.2f", r) end end return out end)()`);
-  same("B2 Zauberbuch: jede Schriftfarbe auf Pergament hat mindestens 4,5 : 1 Kontrast", low, []);
-  // Knöpfe und Balken: helle Schrift auf dunklem Grund
-  const pairs = [["btnText", "btnTop"], ["btnText", "btnBottom"], ["selText", "btnTop"], ["primText", "primTop"], ["primText", "primBottom"], ["bandText", "toneGreen"], ["bandText", "toneOchre"], ["bandText", "toneBlue"], ["bandText", "toneRed"]];
+  // 0.8.1 Lesbarkeit: das Pergament im Spiel ist ein mittleres Ocker (Rolle "parchment" = #b8935a) mit dunklen Flecken ("parchmentDark" = #9a7642).
+  // Haupttext: 7 : 1 zum Mittelwert (zum dunklen Fleck sind 7 : 1 unmöglich, selbst Schwarz hat dort nur 5,0 : 1: dort 4,5 : 1).
+  // Zweittext und farbige Zustände: 4,5 : 1 zum Mittelwert, 3 : 1 zum dunklen Fleck.
+  const ratios = (roles, ground, min) => e.ev(`(function() local out = {} for _, role in ipairs(${luaListOf(roles)}) do local r = Mock.ratio(ns.Theme.c(role), ns.Theme.c(${JSON.stringify(ground)})) if r < ${min} then out[#out + 1] = role .. " " .. string.format("%.2f", r) end end return out end)()`);
+  const main = ["text", "plain", "body2", "title", "valueText", "tileName"];
+  const second = ["muted", "detail", "soft", "dim", "whereText", "noteText", "markToday", "markLong", "tileNameOff", "tileWhy", "tileWhyOff", "doneText", "error", "hint", "live"];
+  same("B2 Zauberbuch: Haupttext auf Pergament hat mindestens 7 : 1 Kontrast (zum Mittelwert #b8935a)", ratios(main, "parchment", 7), []);
+  same("B2 Zauberbuch: Haupttext hat auch zum dunklen Fleck (#9a7642) mindestens 4,5 : 1", ratios(main, "parchmentDark", 4.5), []);
+  same("B2 Zauberbuch: Zweittext und farbige Zustände (dunkelrot, dunkelgrün, dunkelblau) haben mindestens 4,5 : 1 zum Mittelwert", ratios(second, "parchment", 4.5), []);
+  same("B2 Zauberbuch: Zweittext und farbige Zustände haben mindestens 3 : 1 zum dunklen Fleck", ratios(second, "parchmentDark", 3), []);
+  // Knöpfe und Balken: helle Schrift auf dunklem Grund, gewählter Knopf: dunkle Schrift auf goldener Fläche
+  const pairs = [["btnText", "btnTop"], ["btnText", "btnBottom"], ["selText", "btnTop"], ["primText", "primTop"], ["primText", "primBottom"], ["primText", "goldTop"], ["primText", "goldBottom"], ["bandText", "toneGreen"], ["bandText", "toneOchre"], ["bandText", "toneBlue"], ["bandText", "toneRed"], ["bandText", "toneDark"]];
   const lowPairs = e.ev(`(function() local out = {} for _, p in ipairs(${JSON.stringify(pairs).replace(/\[/g, "{").replace(/\]/g, "}")}) do local r = Mock.ratio(ns.Theme.c(p[1]), ns.Theme.c(p[2])) if r < 4.5 then out[#out + 1] = p[1] .. "/" .. p[2] .. " " .. string.format("%.2f", r) end end return out end)()`);
   same("B2 Zauberbuch: Schrift auf Knöpfen und farbigen Abschnittsbalken hat mindestens 4,5 : 1 Kontrast", lowPairs, []);
+  // Auf Dunkel (Leiste, Tracker, Meldungen, ihre Menüs): helle Schrift auf deckendem dunklem Grund, jede Rolle des Satzes
+  const dark = e.ev(`(function() local out = {} for role, dk in pairs(ns.Theme.DARK_ROLE) do for _, ground in ipairs({ "dkBgTop", "dkBgBottom" }) do local r = Mock.ratio(ns.Theme.c(dk), ns.Theme.c(ground)) if r < 4.5 then out[#out + 1] = role .. ">" .. dk .. "/" .. ground .. " " .. string.format("%.2f", r) end end end return out end)()`);
+  same("B2 Zauberbuch: jede helle Schrift auf dunklem Grund hat mindestens 4,5 : 1 Kontrast", dark, []);
+  same("B2 Zauberbuch: Zweitzeilen auf Dunkel sind nicht dunkler als #c9b68e, der Grund ist deckend (Deckkraft 1 in der Farbe)", e.ev(`(function() local m = ns.Theme.c("dkMuted") local g = ns.Theme.c("dkBgTop") return { m[1] >= 0.78 and m[2] >= 0.70 and m[3] >= 0.55, g[4] } end)()`), [true, 1]);
+  // Schriften auf Pergament: volle Deckkraft, kein Schatten (weder hell noch dunkel); Seitenüberschriften ab 22, Fließtext ab 12, Zweitzeilen ab 11 Punkt
+  e.exec("ns.Hub.show()");
+  const fonts = e.ev(`(function() local out = {} for _, kind in ipairs({ "body", "line", "note", "intro", "rowTitle", "display", "displaySmall", "label" }) do local f = _G[ns.Theme.font(kind)] out[#out + 1] = { kind, f.color[4], f.shadowColor and f.shadowColor[4] or -1, f.size } end return out end)()`);
+  same("B2 Schrift auf Pergament: volle Deckkraft und kein Schatten", fonts.filter((f) => f[1] !== 1 || f[2] !== 0).map((f) => f[0]), []);
+  const sizes = Object.fromEntries(fonts.map((f) => [f[0], f[3]]));
+  ok("B2 Schriftgrößen: Seitenüberschrift ab 22, Fließtext ab 12, Zweitzeilen ab 11", sizes.display >= 22 && sizes.body >= 12 && sizes.line >= 12 && sizes.intro >= 12 && sizes.rowTitle >= 12 && sizes.note >= 11, sizes);
+  // Auf dunklem Grund: die Leiste ist dunkel, ihre Texte sind hell und tragen die Schrift für Dunkel
+  e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
+  same("B2 Leiste: dunkler Grund (Zauberbuch), Texte darin sind hell (Schrift für Dunkel)", e.ev(`(function() local fs = ns.GoalBar.ui.title local font = _G[fs._inherits] return { ns.GoalBar.ui.win.dark, fs.waymarkDark, string.sub(fs._inherits, -2), font.color[1] > 0.6 } end)()`), [true, true, "Dk", true]);
   e.clean("B2");
 }
 
@@ -9126,7 +9155,7 @@ function ablaufB4_LeisteBuch(env) {
   if (env.variant === "nothing") return;
   const e = bookEnv(env.variant);
   e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.create({ id = "check", span = "long", text = "Post leeren" }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
-  same("B4 Leiste im Zauberbuch: Pergament-Grund aus dem Atlas (QuestLog), Deckkraft der Einstellung", [e.ev("ns.GoalBar.ui.win.art._atlas"), e.ev("ns.GoalBar.ui.win.art._alpha")], ["QuestLog-main-background", 0.9]);
+  same("B4 Leiste im Zauberbuch: dunkler, deckender Grund (kein Pergament-Atlas), Deckkraft mindestens 0,92", [e.ev("ns.GoalBar.ui.win.art"), e.ev("ns.GoalBar.ui.win.dark"), e.ev("ns.GoalBar.ui.win.alpha >= 0.92")], [null, true, true]);
   const heads = e.ev(`(function() local out = {} for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.section and row.section:IsShown() then out[#out + 1] = { row.title:GetText(), row.section.label:GetText() } end end return out end)()`);
   same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["HEUTE", "HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
   same("B4 Leiste: Breite wie bisher (260), Symbole in Rahmen aus dem Atlas", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.waymarkBorder._atlas")], [260, "spellbook-item-iconframe"]);

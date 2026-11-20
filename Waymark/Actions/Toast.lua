@@ -33,7 +33,7 @@ local function build()
   frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  Theme.window(frame, { alpha = 0.95 })
+  Theme.window(frame, { alpha = 0.95, dark = true }) -- Zauberbuch: dunkler Grund, helle Schrift
   local text = Theme.text(frame, "line")
   text:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -6)
   text:SetWidth(360)
@@ -246,7 +246,7 @@ local function buildGoalToast()
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
   local ui = { frame = frame }
-  local win = Theme.window(frame, { alpha = 0.95, bgRole = "toastGoal" })
+  local win = Theme.window(frame, { alpha = 0.95, bgRole = "toastGoal", dark = true })
   ui.win = win
   if warm then
     -- Modern warm: links ein Symbol (grüner Verlauf mit Haken), darüber klein "ZIEL ERREICHT", darunter der Name
@@ -385,7 +385,7 @@ local function buildNote()
   frame:SetPoint("TOP", UIParent, "TOP", 0, -150)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(false)
-  local win = Theme.window(frame, { alpha = 0.95 })
+  local win = Theme.window(frame, { alpha = 0.95, dark = true })
   local text = Theme.text(frame, "line")
   text:SetPoint("LEFT", frame, "LEFT", 10, 0)
   text:SetWidth(340)

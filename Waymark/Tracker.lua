@@ -94,7 +94,7 @@ local function build()
   else
     frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
   end
-  Theme.window(frame, { alpha = 0.9 })
+  Theme.window(frame, { alpha = 0.9, dark = true }) -- Zauberbuch: dunkler Grund, helle Schrift
   ui.caption = makeText(frame, "section")
   ui.caption:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -7)
   ui.caption:SetWidth(244)

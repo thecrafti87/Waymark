@@ -97,7 +97,7 @@ Skin.TAB_ICONS = {
 }
 
 -- Maße des Buchs (Geometrie, die Hub.lua nutzt)
-Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330, RIGHT_X = 360 }
+Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330, RIGHT_X = 360, TITLE_X = 430 }
 
 -- Annahme, im Spiel prüfen: Textur der runden Maske für das Porträt (Datei aus dem Spiel; fehlt sie, bleibt das Porträt eckig)
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -379,8 +379,10 @@ function Skin.book(frame, geo, onClose)
   end
   parts.portrait = Skin.portrait(frame)
   parts.metal = Skin.metal(frame)
+  -- Titel in der dunklen Kopfleiste, mittig zwischen Oberkante und Reitern: weit genug unter dem Metallrahmen (dessen Oberkante die erste
+  -- Fassung 0.8.0 oben halb überdeckte). Annahme, im Spiel prüfen: die Kante des Metallrahmens ist höchstens etwa 30 Punkt hoch.
   parts.title = Theme.text(frame, "bookHead")
-  parts.title:SetPoint("TOP", frame, "TOP", -24, -18)
+  parts.title:SetPoint("LEFT", frame, "TOPLEFT", geo.TITLE_X or 430, -(geo.HEAD / 2) - 2)
   parts.close = Skin.close(frame, function()
     if onClose then
       onClose()
@@ -760,9 +762,20 @@ end
 -- Glanz auf Balken
 ---------------------------------------------------------------------------
 
--- Glanz, der alle paar Sekunden einmal über die Füllung eines Balkens läuft (Textur ADD, Translation), und ein goldenes Leuchten, wenn der
--- Balken voll ist. Wird von Theme.bar nach jedem SetProgress gerufen. Nur im Zauberbuch und nur mit "Effekte". Alles über Animationsgruppen,
--- nie über OnUpdate. Annahme, im Spiel prüfen: CreateAnimation("Translation") mit SetOffset, SetLooping("REPEAT") und SetClipsChildren.
+-- Glanz, der alle paar Sekunden einmal über die Füllung eines Balkens läuft, und ein zartes goldenes Leuchten, wenn der Balken voll ist.
+-- Wird von Theme.bar nach jedem SetProgress gerufen. Nur im Zauberbuch und nur mit "Effekte". Alles über Animationsgruppen, nie über OnUpdate.
+-- 0.8.1: Der Glanz ist ein schmaler Rahmen mit zwei weichen Verläufen (hell in der Mitte, zu beiden Seiten durchsichtig), höchstens 25 %
+-- sichtbar, und er ist nur zu sehen, solange seine Animation läuft: Ruhezustand = versteckt und Deckkraft 0; OnPlay zeigt ihn, OnStop und
+-- OnFinished verstecken ihn wieder. Während des Wischens hält eine Alpha-Animation die Deckkraft auf dem Höchstwert, danach folgt eine
+-- Pause ohne sichtbaren Glanz. Funktionieren Animationen nicht, bleibt er unsichtbar: lieber kein Glanz als ein Block.
+-- Annahme, im Spiel prüfen: CreateAnimation("Translation") mit SetOffset und Frame:SetScript("OnPlay"/"OnStop"/"OnFinished") auf Animationsgruppen.
+local SHINE_W, SHINE_ALPHA = 20, 0.22
+
+local function shineHide(fx)
+  pcall(fx.shine.SetAlpha, fx.shine, 0)
+  fx.shine:Hide()
+end
+
 function Skin.barEffects(bar, progress, done, fillWidth)
   local on = Skin.effectsOn()
   local fx = bar.waymarkFx
@@ -773,6 +786,7 @@ function Skin.barEffects(bar, progress, done, fillWidth)
       if fx.group then
         pcall(fx.group.Stop, fx.group)
       end
+      shineHide(fx)
       fx.playing = false -- damit der Glanz nach erneutem Einschalten wieder startet
     end
     return
@@ -783,28 +797,52 @@ function Skin.barEffects(bar, progress, done, fillWidth)
     fx.clip = CreateFrame("Frame", nil, bar)
     pcall(fx.clip.SetClipsChildren, fx.clip, true)
     fx.clip:SetAllPoints(bar.fill) -- volle Breite der Füllung, sonst schneidet SetClipsChildren den Glanz ganz weg
-    fx.shine = newTex(fx.clip, "OVERLAY", 2)
-    fx.shine:SetSize(18, 20)
-    fx.shine:SetPoint("LEFT", fx.clip, "LEFT", -18, 0)
-    Theme.ramp(fx.shine, "HORIZONTAL", "mist", 0, 0.5)
-    pcall(fx.shine.SetBlendMode, fx.shine, "ADD")
+    -- Der Glanz: ein Rahmen (damit eine Animationsgruppe beide Hälften zugleich bewegt) mit zwei Verläufen, mittig am hellsten
+    fx.shine = CreateFrame("Frame", nil, fx.clip)
+    fx.shine:SetSize(SHINE_W, 20)
+    fx.shine:SetPoint("LEFT", fx.clip, "LEFT", -SHINE_W, 0)
+    local left = newTex(fx.shine, "OVERLAY", 2)
+    left:SetPoint("TOPLEFT", fx.shine, "TOPLEFT", 0, 0)
+    left:SetPoint("BOTTOMRIGHT", fx.shine, "BOTTOM", 0, 0)
+    Theme.ramp(left, "HORIZONTAL", "mist", 0, 1)
+    pcall(left.SetBlendMode, left, "ADD")
+    local right = newTex(fx.shine, "OVERLAY", 2)
+    right:SetPoint("TOPLEFT", fx.shine, "TOP", 0, 0)
+    right:SetPoint("BOTTOMRIGHT", fx.shine, "BOTTOMRIGHT", 0, 0)
+    Theme.ramp(right, "HORIZONTAL", "mist", 1, 0)
+    pcall(right.SetBlendMode, right, "ADD")
+    shineHide(fx)
     fx.glow = newTex(bar, "OVERLAY", 1)
     fx.glow:SetAllPoints(bar.fill)
-    Theme.fill(fx.glow, "glow", 0.35)
+    Theme.fill(fx.glow, "glow", 0.18)
     pcall(fx.glow.SetBlendMode, fx.glow, "ADD")
     fx.glow:Hide()
     local group = newGroup(fx.shine)
     local sweep = group and newAnim(group, "Translation")
+    local hold = group and newAnim(group, "Alpha")
     local pause = group and newAnim(group, "Alpha")
-    if group and sweep and pause then
+    if group and sweep and hold and pause then
       pcall(sweep.SetOffset, sweep, 100, 0)
       pcall(sweep.SetDuration, sweep, 0.9)
       pcall(sweep.SetOrder, sweep, 1)
-      pcall(pause.SetFromAlpha, pause, 1)
-      pcall(pause.SetToAlpha, pause, 1)
+      pcall(hold.SetFromAlpha, hold, SHINE_ALPHA)
+      pcall(hold.SetToAlpha, hold, SHINE_ALPHA)
+      pcall(hold.SetDuration, hold, 0.9)
+      pcall(hold.SetOrder, hold, 1)
+      pcall(pause.SetFromAlpha, pause, 0)
+      pcall(pause.SetToAlpha, pause, 0)
       pcall(pause.SetDuration, pause, 3.6)
       pcall(pause.SetOrder, pause, 2)
       pcall(group.SetLooping, group, "REPEAT")
+      pcall(group.SetScript, group, "OnPlay", function()
+        fx.shine:Show()
+      end)
+      pcall(group.SetScript, group, "OnStop", function()
+        shineHide(fx)
+      end)
+      pcall(group.SetScript, group, "OnFinished", function()
+        shineHide(fx)
+      end)
       fx.group, fx.sweep = group, sweep
     end
   end
@@ -814,7 +852,7 @@ function Skin.barEffects(bar, progress, done, fillWidth)
   if fx.group then
     if shown then
       -- der Glanz läuft über die ganze Füllung: Weg = Breite der Füllung plus Breite des Glanzes
-      pcall(fx.sweep.SetOffset, fx.sweep, fillWidth + 18, 0)
+      pcall(fx.sweep.SetOffset, fx.sweep, fillWidth + SHINE_W, 0)
       if not fx.playing then
         fx.playing = true
         pcall(fx.group.Play, fx.group)
@@ -822,7 +860,10 @@ function Skin.barEffects(bar, progress, done, fillWidth)
     else
       fx.playing = false
       pcall(fx.group.Stop, fx.group)
+      shineHide(fx)
     end
+  else
+    shineHide(fx) -- ohne Animation kein Glanz
   end
 end
 

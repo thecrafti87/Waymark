@@ -537,19 +537,20 @@ function textureStand(tex, vertex, ctx) {
 }
 
 // Atlas des Spiels -> Ersatzfläche im Stil von Entwurf D (Spiegel: Spielgrafiken angenähert). Liefert { css, inner? } oder null.
-const PARCH = "radial-gradient(ellipse at 50% 30%,#eddcae 0,#e2cc99 55%,#d0b47c 100%)";
+// Pergament wie im Spiel (Bildschirmfotos von Benni 2026-11-20): mittleres, fleckiges Ocker (Mittelwert #b8935a, dunkle Flecken #9a7642)
+const PARCH = "radial-gradient(ellipse at 18% 22%,rgba(154,118,66,.55) 0,transparent 26%),radial-gradient(ellipse at 78% 64%,rgba(154,118,66,.5) 0,transparent 30%),radial-gradient(ellipse at 40% 90%,rgba(154,118,66,.45) 0,transparent 24%),radial-gradient(ellipse at 62% 18%,rgba(206,170,108,.45) 0,transparent 26%),linear-gradient(#b8935a,#b08b52)";
 const DIAMOND = '<i style="position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3px 0 0 -3px;transform:rotate(45deg);background:#8a6a2c;box-shadow:0 0 0 1px #3d2b0e"></i>';
 const ATLAS_CSS = {
-  "spellbook-background-evergreen-header": { css: "background:linear-gradient(180deg,#31503c 0%,#1d3225 60%,#14241a 100%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)" },
+  "spellbook-background-evergreen-header": { css: "background:linear-gradient(180deg,#2c2013 0%,#1b130a 55%,#120c06 100%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.10)" },
   "spellbook-background-evergreen-left": { css: `background:${PARCH},linear-gradient(90deg,rgba(90,60,20,.18),transparent 12%)` },
   "spellbook-background-evergreen-right": { css: `background:${PARCH},linear-gradient(270deg,rgba(90,60,20,.18),transparent 12%)` },
-  "spellbook-background-evergreen-ribbon": { css: "background:linear-gradient(90deg,#6e1a13,#b3342a 50%,#6e1a13);clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:0 3px 6px rgba(0,0,0,.4)" },
+  "spellbook-background-evergreen-ribbon": { css: "background:linear-gradient(90deg,#0f3a47,#1d6a78 50%,#0f3a47);clip-path:polygon(0 0,100% 0,100% 100%,50% 94%,0 100%);box-shadow:inset 0 0 0 2px rgba(201,160,80,.55)" },
   "spellbook-list-backplate": { css: "background:rgba(70,44,14,.16)" },
   "spellbook-divider": { css: "background:linear-gradient(90deg,transparent,#8a6a2c 16%,#8a6a2c 84%,transparent) center/100% 2px no-repeat", inner: DIAMOND },
   "spellbook-item-iconframe": { css: "border:2px solid #c9a050;border-radius:4px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000" },
   "spellbook-item-iconframe-hover": { css: "border-radius:5px;box-shadow:0 0 10px 3px rgba(255,214,120,.85)" },
   "spellbook-item-iconframe-inactive": { css: "border:2px solid #7d6a48;border-radius:4px;box-shadow:0 0 0 1px #000" },
-  "spellbook-item-backplate": { css: "background:linear-gradient(90deg,rgba(255,250,230,.5),rgba(255,250,230,.22));border:1px solid rgba(110,80,35,.35);border-radius:3px" },
+  "spellbook-item-backplate": { css: "background:linear-gradient(90deg,rgba(70,44,14,.20),rgba(70,44,14,.10));border:1px solid rgba(70,44,14,.45);border-radius:3px" },
   "UI-Frame-Portrait": { css: "border-radius:50%;border:4px solid #c9a050;box-shadow:inset 0 0 0 2px #000,0 0 0 1px #000,0 2px 6px rgba(0,0,0,.5)" },
   "UI-Frame-PortraitMetal-CornerTopLeft": { css: "background:radial-gradient(circle at 38px 39px,transparent 0 31px,#e2c072 32px,#7a5a22 38px,transparent 39px),linear-gradient(135deg,transparent 0 55%,rgba(122,90,34,.0) 56%)" },
   "UI-Frame-Metal-CornerTopRight": { css: "background:linear-gradient(225deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 12px 3px 3px;opacity:.9" },
