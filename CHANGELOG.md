@@ -2,6 +2,14 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.9.1 – 20.11.2026 – Farm-Sitzung: richtige Zahlen bei Verkauf und Rückkauf
+
+- Verkaufst du Beute erst nach dem Beenden oder Pausieren der Sitzung, zählt sie nicht mehr doppelt. Sie gilt dann als verkauft, auch im Ziel „Gold farmen“ mit Beutewert.
+- Zurückkaufen beim Händler stimmt jetzt auch bei mehreren Stücken schnell hintereinander und nach erneutem Öffnen des Händlers. Ein normaler Kauf wird nicht mehr mit einem Rückkauf verwechselt.
+- Neuer Hinweis im Reiter „Farmen“: Solange Händler, Post, Handel oder Auktionshaus offen ist, steht da, dass gerade keine Beute gezählt wird.
+- Der Tooltip „Wert der Beute“ sagt jetzt ehrlich, was gemeint ist: Beute, die du noch nicht beim Händler verkauft hast. Verschickte, versteigerte oder verbrauchte Stücke erkennt Waymark nicht.
+- Nur außerhalb des Spiels geprüft (Probelauf, 41.973 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: Erkennung des Rückkaufs.
+
 ## 0.9.0 – 20.11.2026 – Farm-Sitzung: Gold pro Stunde und Beute mit Wert
 
 - Neuer Reiter „Farmen“: Starte eine Sitzung, farme, und sieh, wie viel Gold die Runde bringt. Oben steht groß „Gefarmt“, Gold pro Stunde und die Dauer, darunter Münzen, Wert der Beute und Verkauf beim Händler. Pause zählt nicht mit.
