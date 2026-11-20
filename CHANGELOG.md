@@ -2,6 +2,18 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.6.0 – 20.11.2026
+
+- Reiter „Stand“: eigene Ziele frei eintragen. Jedes Ziel gibt es für „Heute“ oder „Langfristig“. Heute zählt, was du ab jetzt bis morgen früh schaffst; ein neuer Tag beginnt um 6 Uhr.
+- Was nicht bis 6 Uhr geschafft ist, landet in „Gestern offen“. Dort kannst du es wieder aufnehmen oder weglegen.
+- Ziel-Arten: Gold sparen, Gold farmen (zählt nur das Gold aus Beute und Verkauf, nicht Post von eigenen Charakteren), Ruf, Beruf, Stufe und Erfahrung, Gegenstände, Questreihen Onyxia, Molten Core und Blackwing Lair, eine einzelne Quest, eine Fähigkeit, Ehre, Raid, eigener Zähler und eigenes Häkchen.
+- Eingabe in drei Schritten: Was willst du erreichen? Wie viel? Für wann? Mit Vorlagen „Farmabend“ und „Raidvorbereitung“. Gegenstände lassen sich per Umschalt-Klick aus dem Chat einfügen.
+- Leiste „Meine Ziele“ am Bildschirmrand: Balken je Ziel, +/− für Zähler, Häkchen für Erledigtes, Rechtsklick-Menü. Die Leiste lässt sich einklappen und verschieben, auch sperren.
+- Meldungen: Hinweis in der Mitte des Bildschirms und Ton, wenn ein Ziel erreicht ist. Im Chat bei 25, 50 und 75 Prozent. Alles einzeln abschaltbar.
+- Reiter „Stand“ mit Suche und „Erledigte ausblenden“.
+- Einstellungen für „Meine Ziele“, Tastenbelegungen unter „Waymark“, Befehle `/wm ziel` und `/wm ziele`.
+- Nur außerhalb des Spiels geprüft (Probelauf, 29.722 Prüfpunkte, 0 Fehler). Im Spiel noch nicht getestet.
+
 ## 0.5.0 – 15.11.2026
 
 - Block „Nicht vergessen“ im Reiter „Heute“: Post läuft bald ab, Abklingzeit eines Berufs ist wieder bereit, Haltbarkeit niedrig, wenig Munition.
