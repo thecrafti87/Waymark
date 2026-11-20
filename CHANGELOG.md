@@ -2,6 +2,14 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.7.1 – 20.11.2026 – Erinnerung „EXP-Buffs“ beim Leveln
+
+- Bis Stufe 60 steht oben in der Leiste „Meine Ziele“ ein neuer Abschnitt „EXP-Buffs“. Er zeigt, ob Essen mit EXP-Bonus (+5 %) und der Schlafsack-Buff (bis +3 %) aktiv sind und wie lange noch, und wie viel Erholung (Ausgeruht) du hast.
+- Fehlt etwas, steht der nächste Schritt da: Essen essen, Schlafsack benutzen, oder „Questreihe ab Stufe 14 (Start Westfall/Brachland)“, wenn du noch keinen Schlafsack hast. Mit Lederverarbeitung gibt es einen Hinweis aufs Lagerzelt.
+- Läuft Essen oder Schlafsack ab, kommt eine kurze Meldung. Im Kampf wird nichts gelesen und nichts gemeldet.
+- Ein- und ausschalten im Menü „…“ unter Erinnerungen („EXP-Buffs beim Leveln“). Ab Stufe 60 verschwindet alles von selbst.
+- Nur außerhalb des Spiels geprüft (Probelauf, 33.954 Prüfpunkte, 0 Fehler). Die Spell- und Gegenstands-Nummern der Buffs stammen aus Fan-Guides und sind im Spiel noch zu prüfen.
+
 ## 0.7.0 – 20.11.2026 – Neues Aussehen „Modern warm“
 
 - Alle Waymark-Fenster haben ein neues Aussehen: dunkles Braun, Gold und warme Farben statt der grauen WoW-Standardfenster. Das betrifft das Hauptfenster, die Leiste „Meine Ziele“, die Eingabe „Neues Ziel“, die Meldung „Ziel erreicht“ und „Jetzt dran“.

@@ -113,6 +113,12 @@ local function resetTracks()
   end
 end
 
+-- Beim Tod geht nur das Essen verloren; der Schlafsack-Buff bleibt (laut Recherche, im Spiel prüfen),
+-- seine Meldung darf deshalb nicht ein zweites Mal kommen
+local function resetFoodTrack()
+  tracks.food.wasActive, tracks.food.notified = false, false
+end
+
 -- Merkt den Zustand eines Buffs und liefert "soon" (+ Restsekunden) oder "gone", wenn jetzt gemeldet werden soll.
 -- aura: Tabelle (aktiv), false (lesbar nicht da) oder nil (unbekannt: nichts ändert sich).
 local function follow(name, aura)
@@ -243,7 +249,11 @@ function XpBuffs.check()
   end
   local okDead, dead = Compat.try("UnitIsDeadOrGhost", "player")
   if okDead and dead == true then
-    resetTracks() -- tot: das Essen ist weg, aber das ist keine Meldung wert
+    resetFoodTrack() -- tot: das Essen ist weg, aber das ist keine Meldung wert
+    if XpBuffs.state and XpBuffs.state.char == key and XpBuffs.state.food then
+      XpBuffs.state.food = false -- die Leiste soll nicht weiter "noch X min" zeigen
+      publish()
+    end
     return
   end
   local rec = ns.db and ns.db.chars[key]
@@ -458,7 +468,7 @@ function handlers.BAG_UPDATE_DELAYED()
 end
 
 function handlers.PLAYER_DEAD()
-  resetTracks() -- Essen geht beim Tod verloren: das soll keine Meldung ergeben
+  resetFoodTrack() -- Essen geht beim Tod verloren: das soll keine Meldung ergeben
 end
 
 -- Der leise Zeitgeber: einmal je Minute außerhalb des Kampfes (für "läuft bald ab" und die Restzeit in der Leiste)
