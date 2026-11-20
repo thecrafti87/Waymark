@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Hub: das Fenster mit den Reitern "Heute" (Abendplaner), "Schätze", "Stand" (Ziele und Charaktere) und "Farmen" (0.9.0, Farm/Page.lua), das Menü "…" und der Knopf an der Minikarte.
+-- Hub: das Fenster mit den Reitern "Heute" (Abendplaner), "Schätze", "Stand" (Ziele und Charaktere), "Farmen" (0.9.0, Farm/Page.lua) und "Gold" (0.10.0, Auction/Page.lua), das Menü "…" und der Knopf an der Minikarte.
 -- Das Fenster baut sich erst beim ersten Öffnen auf. Vorlagen des Spiels werden nur über pcall(CreateFrame, ...)
 -- genutzt; gibt es sie nicht, entsteht ein schlichtes eigenes Fenster. Im Kampf öffnet nichts.
 
@@ -555,6 +555,9 @@ local function collect()
   elseif state.tab == "farm" then
     -- Reiter "Farmen": der Kopf steht fest darüber (Farm/Page.lua), hier die Beute und die früheren Sitzungen
     ns.FarmPage.collect(entries)
+  elseif state.tab == "gold" then
+    -- Reiter "Gold" (0.10.0): der Kopf steht fest darüber (Auction/Page.lua), hier die drei Abschnitte
+    ns.GoldPage.collect(entries)
   else
     -- Reiter "Stand": einmaliger Startvorschlag, die Ziele mit ihren Schritten, "Ziel hinzufügen", die Charaktere
     if Goals.seedIfNeeded() then
@@ -1160,7 +1163,7 @@ end
 
 -- Zauberbuch: Arten von Zeilen mit Unterlage (eine Karte: leicht dunklere, halbtransparente Fläche mit feiner Linie, row.card) und mit
 -- wachsender Höhe (bookLayout)
-local PLATE_KINDS = { loot = true, fsession = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
+local PLATE_KINDS = { loot = true, fsession = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
 
 -- Platz, den die sichtbaren Schaltflächen rechts in der Zeile brauchen (0 ohne Schaltflächen)
 local function buttonSpan(row)
@@ -1260,6 +1263,8 @@ local function fillRow(row, entry)
     fillGoStandRow(row)
   elseif entry.kind == "loot" or entry.kind == "fsession" then
     ns.FarmPage.fill(row, entry)
+  elseif entry.kind == "gold" then
+    ns.GoldPage.fill(row, entry)
   else
     fillMoreRow(row, entry)
   end
@@ -1305,6 +1310,8 @@ local function rowTooltip(row)
     return lines
   elseif entry.kind == "loot" or entry.kind == "fsession" then
     return ns.FarmPage.tooltip(entry)
+  elseif entry.kind == "gold" then
+    return ns.GoldPage.tooltip(entry)
   elseif entry.kind == "carry" then
     return { entry.item.title or "", L.carryExplain }
   elseif entry.kind == "plan" or entry.kind == "restitem" then
@@ -1410,6 +1417,10 @@ local function buildRow(index)
     end
     if entry.kind == "fsession" then
       ns.FarmPage.onButton(entry, "show")
+      return
+    end
+    if entry.kind == "gold" then
+      ns.GoldPage.onButton(entry)
       return
     end
     if row.hideMode == "goal" and entry.kind == "goal" then
@@ -1534,6 +1545,8 @@ local function buildRow(index)
   attachTip(row.show, function()
     if row.hideMode == "fsession" then
       return L.farmTipContinue
+    elseif row.hideMode == "gold" then
+      return L.goldTipShow
     elseif row.hideMode == "carry" then
       return L.tipResume
     elseif row.hideMode == "goal" then
@@ -1658,7 +1671,7 @@ local function availHeight()
   if Theme.book() and state.listTop then
     return state.listTop - BOOK_LIST_END
   end
-  if state.tab == "farm" and state.listTop then
+  if (state.tab == "farm" or state.tab == "gold") and state.listTop then
     return state.listTop + (HEIGHT - 40) -- Farmen: die Liste reicht bis kurz über den unteren Rand (es gibt keine Hinweise darunter)
   end
   return LIST_HEIGHT
@@ -1741,6 +1754,8 @@ function Hub.introText()
     return L.treasuresIntro
   elseif state.tab == "farm" then
     return L.farmIntro
+  elseif state.tab == "gold" then
+    return L.goldIntro
   end
   return L.stockIntro
 end
@@ -1780,7 +1795,7 @@ function Hub.scrollBy(delta)
 end
 
 -- Überschrift der rechten Seite (nach Reiter) und die festen Texte der Seiten des Buchs
-local TAB_TITLES = { today = "tabToday", treasures = "tabTreasures", stock = "tabStock", farm = "tabFarm" }
+local TAB_TITLES = { today = "tabToday", treasures = "tabTreasures", stock = "tabStock", farm = "tabFarm", gold = "tabGold" }
 
 function Hub.applyBookTexts()
   if not ui.pageTitle then
@@ -1804,6 +1819,7 @@ function Hub.applyTexts()
   setButtonText(ui.tabTreasures, L.tabTreasures)
   setButtonText(ui.tabStock, L.tabStock)
   setButtonText(ui.tabFarm, L.tabFarm)
+  setButtonText(ui.tabGold, L.tabGold)
   ui.intro:SetText(Hub.introText())
   if ns.FarmPage then
     ns.FarmPage.applyTexts()
@@ -1844,6 +1860,8 @@ function Hub.refresh()
       top = top - 30
     elseif state.tab == "farm" then
       top = top - ns.FarmPage.layout(top) - 6
+    elseif state.tab == "gold" then
+      top = top - ns.GoldPage.layout(top) - 6
     end
     state.listTop = top
     if ui.slider then
@@ -1863,14 +1881,24 @@ function Hub.refresh()
     end
     local top = -(64 + math.ceil(introHeight) + 8)
     state.listTop = top - ns.FarmPage.layout(top) - 6
+  elseif state.tab == "gold" then
+    local introHeight = ui.intro:GetStringHeight()
+    if type(introHeight) ~= "number" or introHeight ~= introHeight or introHeight <= 0 then
+      introHeight = 14
+    end
+    local top = -(64 + math.ceil(introHeight) + 8)
+    state.listTop = top - ns.GoldPage.layout(top) - 6
   end
   if state.tab ~= "farm" and ns.FarmPage then
     ns.FarmPage.hideHeader()
   end
+  if state.tab ~= "gold" and ns.GoldPage then
+    ns.GoldPage.hideHeader()
+  end
   -- Der Satz "N von M" steht bei Farmen unter der längeren Liste, sonst an der gewohnten Stelle (nur Modern warm und Klassisch)
   if not Theme.book() then
     ui.position:ClearAllPoints()
-    ui.position:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, state.tab == "farm" and -(HEIGHT - 36) or (LIST_TOP - LIST_HEIGHT - 4))
+    ui.position:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, (state.tab == "farm" or state.tab == "gold") and -(HEIGHT - 36) or (LIST_TOP - LIST_HEIGHT - 4))
   end
   ui.hints:SetText(table.concat(hints, "\n"))
   if ui.emptyKey then
@@ -1941,11 +1969,12 @@ function Hub.setTab(name)
     Compat.callMethod(ui.tabTreasures, "SetEnabled", name ~= "treasures")
     Compat.callMethod(ui.tabStock, "SetEnabled", name ~= "stock")
     Compat.callMethod(ui.tabFarm, "SetEnabled", name ~= "farm")
+    Compat.callMethod(ui.tabGold, "SetEnabled", name ~= "gold")
   end
   Hub.refresh()
 end
 
--- Der gerade gezeigte Reiter ("today", "treasures", "stock", "farm")
+-- Der gerade gezeigte Reiter ("today", "treasures", "stock", "farm", "gold")
 function Hub.currentTab()
   return state.tab
 end
@@ -2681,9 +2710,9 @@ local function build()
   end)
 
   local tabKind = book and "booktab" or (warm and "tab" or "normal")
-  local tabW, tabH = 110, 24
+  local tabW, tabH = 104, 24 -- fünf Reiter (0.10.0): in Modern warm und Klassisch passen sie in die Breite des Fensters
   if book then
-    tabW, tabH = 76, 62
+    tabW, tabH = 64, 62 -- fünf Symbolknöpfe in der Kopfleiste, der Titel (Skin.GEO.TITLE_X) bleibt frei
   end
   ui.tabToday = newButton(frame, tabW, tabH, function()
     Hub.setTab("today")
@@ -2697,13 +2726,17 @@ local function build()
   ui.tabFarm = newButton(frame, tabW, tabH, function()
     Hub.setTab("farm")
   end, tabKind)
+  ui.tabGold = newButton(frame, tabW, tabH, function()
+    Hub.setTab("gold")
+  end, tabKind)
   if book then
     -- Reiter als quadratische Symbolknöpfe im Kopf des Buchs, rechts neben dem Porträt
     ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 96, -3)
     ui.tabStock:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
     ui.tabTreasures:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
     ui.tabFarm:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
-    for _, pair in ipairs({ { ui.tabToday, "today" }, { ui.tabStock, "stock" }, { ui.tabTreasures, "treasures" }, { ui.tabFarm, "farm" } }) do
+    ui.tabGold:SetPoint("LEFT", ui.tabFarm, "RIGHT", 4, 0)
+    for _, pair in ipairs({ { ui.tabToday, "today" }, { ui.tabStock, "stock" }, { ui.tabTreasures, "treasures" }, { ui.tabFarm, "farm" }, { ui.tabGold, "gold" } }) do
       Skin.tab(pair[1], Skin.TAB_ICONS[pair[2]])
       Skin.raise(pair[1], frame)
     end
@@ -2712,6 +2745,7 @@ local function build()
     ui.tabTreasures:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
     ui.tabStock:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
     ui.tabFarm:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
+    ui.tabGold:SetPoint("LEFT", ui.tabFarm, "RIGHT", 4, 0)
   end
 
   ui.intro = makeText(page, book and "intro" or "note")
@@ -2793,6 +2827,9 @@ local function build()
 
   if ns.FarmPage then
     ns.FarmPage.build(page) -- 0.9.0: der Kopf des Reiters "Farmen"
+  end
+  if ns.GoldPage then
+    ns.GoldPage.build(page) -- 0.10.0: der Kopf des Reiters "Gold"
   end
   buildMenu()
   buildGoalMenu()

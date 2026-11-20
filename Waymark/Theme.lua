@@ -1500,6 +1500,15 @@ function Theme.moneyText(copper, short, size)
   return table.concat(out, " ")
 end
 
+-- Text in der Farbe einer Rolle (Farbcode des Spiels |cffRRGGBB ... |r), zum Beispiel für Trend-Pfeile in einer Zeile (0.10.0)
+function Theme.coloredText(text, role)
+  local r, g, b = Theme.rgba(role)
+  local function byte(v)
+    return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5)
+  end
+  return string.format("|cff%02x%02x%02x%s|r", byte(r), byte(g), byte(b), tostring(text))
+end
+
 -- Ein Geld-Feld: Text mit :set(kupfer, kurz). kind: Art der Schrift (Standard "line"); die Symbole passen sich der Schriftgröße an.
 function Theme.money(parent, kind, size)
   local fs = Theme.text(parent, kind or "line")

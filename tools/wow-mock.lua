@@ -1087,6 +1087,7 @@ M.defaultEvents = {
   "CHAT_MSG_LOOT", -- 0.9.0 (Farm-Sitzung)
   "ZONE_CHANGED_NEW_AREA", -- 0.9.2 (Gebiete der Farm-Sitzung)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
+  "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
 }
 
 function M.link(id)
@@ -1179,8 +1180,74 @@ end
 -- Handelsfenster und Auktionshaus: nur die Ereignisse (Waymark merkt sich damit, dass keine Beute gezählt wird)
 function M.openTrade() M.fire("TRADE_SHOW") end
 function M.closeTrade() M.fire("TRADE_CLOSED") end
-function M.openAuction() M.fire("AUCTION_HOUSE_SHOW") end
-function M.closeAuction() M.fire("AUCTION_HOUSE_CLOSED") end
+function M.openAuction()
+  if AuctionHouseFrame then AuctionHouseFrame._shown = true end
+  M.fire("AUCTION_HOUSE_SHOW")
+end
+function M.closeAuction()
+  if AuctionHouseFrame then AuctionHouseFrame._shown = false end
+  M.fire("AUCTION_HOUSE_CLOSED")
+end
+
+-- 0.10.0: das Auktionshaus für den Scan. M.installAuctionHouse{ rows = { {id, price, qty}, ... }, page = 500 } baut C_AuctionHouse nach:
+-- seitenweise, kumulative Ergebnisse; geantwortet wird von Hand (M.ahRespond) oder von selbst (M.ah.auto = true). M.ah.throttled schaltet die Drossel.
+function M.installAuctionHouse(opts)
+  opts = opts or {}
+  local ah = { rows = opts.rows or {}, page = opts.page or 500, shown = 0, queries = 0, mores = 0, query = nil, throttled = false, auto = false, fresh = true }
+  M.ah = ah
+  Enum = Enum or {}
+  Enum.PlayerInteractionType = { Auctioneer = 21 }
+  if AuctionHouseFrame then
+    AuctionHouseFrame.ItemSellFrame = createFrame("Frame", "AuctionHouseItemSellFrame", AuctionHouseFrame)
+    AuctionHouseFrame.CommoditiesSellFrame = createFrame("Frame", "AuctionHouseCommoditiesSellFrame", AuctionHouseFrame)
+    AuctionHouseFrame.ItemSellFrame._shown, AuctionHouseFrame.CommoditiesSellFrame._shown = false, false
+  end
+  local function results()
+    local list = {}
+    for i = 1, math.min(ah.shown, #ah.rows) do
+      local r = ah.rows[i]
+      list[i] = { itemKey = { itemID = r[1], itemLevel = 0, itemSuffix = 0 }, minPrice = r[2], totalQuantity = r[3], containsOwnerItem = false }
+    end
+    return list
+  end
+  local function respond()
+    if ah.silent then return end
+    local first = ah.shown == 0
+    ah.shown = math.min(#ah.rows, ah.shown + ah.page)
+    M.fire(first and "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or "AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
+  end
+  ah.respond = respond
+  local function later()
+    if ah.auto then
+      C_Timer.After(0.2, respond)
+    end
+  end
+  C_AuctionHouse = {
+    SendBrowseQuery = function(query)
+      if W.inCombat then violation("Auktionshaus-Anfrage im Kampf") end
+      if ah.queries == 0 then ah.firstQueryClick = M.clickDepth > 0 end
+      ah.queries = ah.queries + 1
+      ah.query = query
+      ah.shown = 0
+      later()
+    end,
+    RequestMoreBrowseResults = function()
+      if W.inCombat then violation("Auktionshaus-Anfrage im Kampf") end
+      ah.mores = ah.mores + 1
+      later()
+    end,
+    HasFullBrowseResults = function() read() return ah.shown >= #ah.rows end,
+    GetBrowseResults = function() read() M.browseReads = (M.browseReads or 0) + 1 return results() end,
+    IsThrottledMessageSystemReady = function() read() return not ah.throttled end,
+  }
+  for _, event in ipairs({ "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" }) do
+    M.knownEvents[event] = true
+  end
+end
+function M.ahRespond() M.ah.respond() end
+function M.ahSell(on)
+  AuctionHouseFrame.ItemSellFrame._shown = on and true or false
+end
 
 -- Zeigt den Tooltip eines Gegenstands und liefert die Zeilen, die Addons angehängt haben.
 -- Ein Fehler im Rückruf zerstört im Spiel den Tooltip: hier wird er als Lua-Fehler gezählt.

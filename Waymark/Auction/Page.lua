@@ -1,0 +1,678 @@
+local ADDON, ns = ...
+
+-- Reiter "Gold" im Hauptfenster (0.10.0). Oben ein fester Kopf (Stand der Preise, Knopf "Preise scannen", Fortschritt), darunter die gewohnte
+-- Liste des Hauptfensters mit drei Abschnitten: "Das hast du schon" (grün), "Das kannst du farmen" (blau) und "Aus deinen Farm-Sitzungen" (ocker).
+-- Die Zeilen sind Karten der Art "gold" (gezeichnet von Hub.lua mit Hilfe dieser Datei). Gerechnet wird nur aus den gespeicherten Daten
+-- (Preisspeicher, Taschen, Bank, Berufe, Farm-Sitzungen); im Kampf öffnet das Hauptfenster nicht. Waymark kauft, bietet und verkauft nie.
+-- Jede Zahl sagt, woher sie kommt (Tooltip): Preisquelle, Alter, Abzug.
+
+local Compat = ns.Compat
+local L = ns.L
+local Theme = ns.Theme
+local Hub = ns.Hub
+local Prices = ns.Prices
+local Scan = ns.Scan
+local Materials = ns.Materials
+local kit = Hub.kit
+
+local makeText, newButton, setButtonText, attachTip = kit.makeText, kit.newButton, kit.setButtonText, kit.attachTip
+
+local Page = { cache = nil }
+ns.GoldPage = Page
+
+local ui = {}
+Page.ui = ui
+
+local GENERIC_ICON = "Interface\\Icons\\INV_Misc_Bag_07" -- Annahme, im Spiel prüfen: diese Symbole gibt es
+local SESSION_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
+local MAX_HAVE = 30 -- so viele Zeilen zeigt "Das hast du schon" höchstens
+local MAX_FARM = 12
+local MAX_SESS = 10
+local FEW = 5 -- bis so viele im Angebot: "nur N im Angebot"
+local MANY = 100 -- ab so vielen: "viel Angebot"
+local MIN_RATE_SECONDS = 60
+local ROUGH_SECONDS = 1800 -- unter einer halben Stunde bleibt eine Schätzung grob
+
+local function now()
+  return (type(time) == "function") and time() or 0
+end
+
+local function money(copper)
+  return Theme.moneyText(copper, false, 11)
+end
+
+-- Uhrzeit eines Zeitpunkts ("14:32" / "02:32 PM")
+local function timeOf(stamp)
+  if type(date) ~= "function" then
+    return ""
+  end
+  local ok, text = pcall(date, L.goldTimeFmt, stamp)
+  return (ok and type(text) == "string") and text or ""
+end
+
+local function trendText(kind)
+  if kind == "up" then
+    return Theme.coloredText(L.goldTrendUp, "doneText")
+  elseif kind == "down" then
+    return Theme.coloredText(L.goldTrendDown, "error")
+  elseif kind == "stable" then
+    return L.goldTrendStable
+  end
+  return nil
+end
+
+local function supplyText(qty)
+  if type(qty) ~= "number" or qty <= 0 then
+    return nil
+  end
+  if qty <= FEW then
+    return string.format(L.goldSupplyFew, qty)
+  elseif qty >= MANY then
+    return string.format(L.goldSupplyMany, qty)
+  end
+  return string.format(L.goldSupply, qty)
+end
+
+-- Woher ein Preis kommt, in einem Satz (Tooltip)
+local function sourceLine(source, info)
+  if source == "scan" and info then
+    return string.format(L.goldSrcScan, Hub.ageText(info.seen, "goldStatusNone"))
+  end
+  return L.goldSrcAuctionator
+end
+
+-- Die Teile einer Zeile nach "·" zusammenfügen; fehlende Teile (nil) entfallen
+local function join(parts)
+  local out = {}
+  for i = 1, #parts do
+    if parts[i] then
+      out[#out + 1] = parts[i]
+    end
+  end
+  return table.concat(out, " · ")
+end
+
+-- Gibt es irgendeine Quelle für Marktpreise?
+local function hasPrices()
+  return Prices.hasFreshScan() or Compat.isAddOnLoaded("Auctionator")
+end
+
+---------------------------------------------------------------------------
+-- Daten der Abschnitte
+---------------------------------------------------------------------------
+
+local function charKeys()
+  local keys = {}
+  for key, rec in pairs(ns.db and ns.db.chars or {}) do
+    if type(rec) == "table" then
+      keys[#keys + 1] = key
+    end
+  end
+  local me = ns.charKey()
+  table.sort(keys, function(a, b)
+    if (a == me) ~= (b == me) then
+      return a == me
+    end
+    return a < b
+  end)
+  return keys
+end
+
+-- "Das hast du schon": Gegenstände (ungebunden) in Taschen und Bank aller bekannten Charaktere, die im Auktionshaus mehr bringen als beim Händler
+local function haveEntries()
+  local out, total = {}, 0
+  local minValue = ns.db and ns.db.settings.minValue or 10000
+  local items, order = {}, {}
+  for _, key in ipairs(charKeys()) do
+    local rec = ns.db.chars[key]
+    for _, container in ipairs({ "bags", "bank" }) do
+      for _, item in ipairs(rec[container] or {}) do
+        if type(item.id) == "number" and item.bound == false and not item.isQuestItem and not item.startsQuest then
+          local t = items[item.id]
+          if not t then
+            t = { count = 0, chars = {}, charOrder = {}, link = item.link }
+            items[item.id] = t
+            order[#order + 1] = item.id
+          end
+          local c = t.chars[key]
+          if not c then
+            c = { bags = 0, bank = 0 }
+            t.chars[key] = c
+            t.charOrder[#t.charOrder + 1] = key
+          end
+          local n = item.count or 1
+          t.count = t.count + n
+          c[container] = c[container] + n
+        end
+      end
+    end
+  end
+  for _, id in ipairs(order) do
+    local t = items[id]
+    local details = Compat.itemDetails(id)
+    local price, _, source, info = Compat.auctionPrice(id)
+    if details and price then
+      local net = Prices.net(price, t.count)
+      local vendorTotal = (details.sellPrice or 0) * t.count
+      if net > vendorTotal and net >= minValue then
+        local places = {}
+        local me = ns.charKey()
+        for _, key in ipairs(t.charOrder) do
+          local c = t.chars[key]
+          local parts = {}
+          if c.bags > 0 then
+            parts[#parts + 1] = string.format(L.goldPlaceBags, c.bags)
+          end
+          if c.bank > 0 then
+            parts[#parts + 1] = string.format(L.goldPlaceBank, c.bank)
+          end
+          local text = table.concat(parts, ", ")
+          if key ~= me then
+            local rec = ns.db.chars[key]
+            text = string.format(L.goldPlaceChar, rec.name or key, text)
+          end
+          if #places < 3 then
+            places[#places + 1] = text
+          end
+        end
+        total = total + 1
+        local trend = info and info.trend or "unknown"
+        out[#out + 1] = {
+          kind = "gold", id = id, name = details.name, icon = details.texture or Compat.itemIcon(id), quality = details.quality, link = t.link or details.link,
+          net = net, canShow = true,
+          title = string.format(L.goldHaveTitle, details.name, t.count),
+          where = string.format(L.goldHaveWhere, table.concat(places, "; "), money(price)),
+          reason = join({ string.format(L.goldHaveReason, money(net)), trendText(trend), info and supplyText(info.qty) or nil }),
+          tip = { L.goldTipHave, sourceLine(source, info) },
+        }
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.net ~= b.net then
+      return a.net > b.net
+    end
+    return a.id < b.id
+  end)
+  local shown = {}
+  for i = 1, math.min(#out, MAX_HAVE) do
+    shown[i] = out[i]
+  end
+  return shown, total
+end
+
+-- Der beste Stand je Sammelberuf über alle bekannten Charaktere: Beruf -> { rank, char }
+local function gatherSkills()
+  local best = {}
+  for _, key in ipairs(charKeys()) do
+    for _, profession in ipairs(ns.db.chars[key].professions or {}) do
+      local prof = Materials.professionOf(profession)
+      if prof and type(profession.rank) == "number" and (not best[prof] or profession.rank > best[prof].rank) then
+        best[prof] = { rank = profession.rank, char = key }
+      end
+    end
+  end
+  return best
+end
+
+-- "Das kannst du farmen": Rohstoffe, die zu den Sammelberufen und der Fertigkeit passen, nach Stückpreis
+local function farmEntries()
+  local skills = gatherSkills()
+  local any = next(skills) ~= nil
+  local out = {}
+  for _, material in ipairs(Materials.list) do
+    local skill = material.prof and skills[material.prof] or nil
+    if material.prof == nil or (skill and skill.rank >= material.skill) then
+      local price, _, source, info = Compat.auctionPrice(material.id)
+      local details = price and Compat.itemDetails(material.id) or nil
+      if price and details then
+        local where
+        if material.prof then
+          where = string.format(L.goldFarmWhere, L[Materials.PROFESSION_KEYS[material.prof]], material.skill, money(price))
+        else
+          where = string.format(L.goldFarmCloth, money(price))
+        end
+        out[#out + 1] = {
+          kind = "gold", id = material.id, name = details.name, icon = details.texture or Compat.itemIcon(material.id), quality = details.quality,
+          link = details.link, price = price,
+          title = details.name,
+          where = where,
+          reason = join({ trendText(info and info.trend or "unknown"), info and supplyText(info.qty) or nil }),
+          tip = { L.goldTipFarm, sourceLine(source, info) },
+        }
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.price ~= b.price then
+      return a.price > b.price
+    end
+    return a.id < b.id
+  end)
+  local shown = {}
+  for i = 1, math.min(#out, MAX_FARM) do
+    shown[i] = out[i]
+  end
+  return shown, any
+end
+
+-- Preis eines Gegenstands aus einer früheren Sitzung zu heutigen Preisen: eigener Preis, Scan, Auctionator, sonst der damalige Preis
+local function todayUnit(id, entry)
+  local own = ns.Farm.ownPrice(id)
+  if own then
+    return own
+  end
+  local sellable = entry.src ~= "vendor" and entry.src ~= "none"
+  if not sellable and not ns.inCombat() then
+    local details = Compat.itemDetails(id)
+    sellable = details ~= nil and details.bindType ~= 1 and details.bindType ~= 4 -- an sich gebundene Gegenstände gibt es nicht im Auktionshaus
+  end
+  if sellable then
+    local price = Compat.auctionPrice(id)
+    if price then
+      return price
+    end
+  end
+  return entry.unit or 0
+end
+
+-- Wert einer beendeten Sitzung zu heutigen Preisen, aufgeteilt nach Gebiet. Liefert { byZone, unknown, total }.
+local function sessionValue(s)
+  local skip = ns.db.farmIgnored or {}
+  local byZone, unknown = {}, 0
+  local function add(zone, amount)
+    if zone then
+      byZone[zone] = (byZone[zone] or 0) + amount
+    else
+      unknown = unknown + amount
+    end
+  end
+  for id, entry in pairs(s.loot or {}) do
+    if not skip[id] then
+      local unit = todayUnit(id, entry)
+      local count = entry.count or 0
+      local keep = count > 0 and math.max(0, count - (entry.sold or 0)) / count or 0
+      local named = 0
+      for zone, n in pairs(entry.zones or {}) do
+        add(zone, n * keep * unit)
+        named = named + n
+      end
+      add(nil, math.max(0, count - named) * keep * unit)
+    end
+  end
+  for id, entry in pairs(s.other and s.other.ids or {}) do
+    if not skip[id] then
+      add(nil, (entry.n or 0) * todayUnit(id, entry))
+    end
+  end
+  add(nil, s.other and s.other.restValue or 0)
+  -- Münzen und Verkäufe: nach Gebiet, was das Gebiet kennt; der Rest ist "unbekannt"
+  for _, pair in ipairs({ { s.coins or 0, s.coinsZ }, { s.vendor or 0, s.vendorZ } }) do
+    local total, zones = pair[1], pair[2] or {}
+    local named = 0
+    for zone, amount in pairs(zones) do
+      add(zone, amount)
+      named = named + amount
+    end
+    add(nil, math.max(0, total - named))
+  end
+  local total = unknown
+  for _, v in pairs(byZone) do
+    total = total + v
+  end
+  return { byZone = byZone, unknown = unknown, total = total }
+end
+
+-- "Aus deinen Farm-Sitzungen": je Gebiet (sonst je Sitzungsname) der Wert zu heutigen Preisen und Gold pro Stunde
+local function sessionEntries()
+  local groups, order = {}, {}
+  local function group(key, name)
+    local g = groups[key]
+    if not g then
+      g = { name = name, seconds = 0, value = 0, sessions = {}, count = 0 }
+      groups[key] = g
+      order[#order + 1] = key
+    end
+    return g
+  end
+  local function touch(g, s)
+    if not g.sessions[s.id] then
+      g.sessions[s.id] = true
+      g.count = g.count + 1
+    end
+  end
+  for _, s in ipairs(ns.Farm.list()) do
+    if s.state == "ended" then
+      local secs = ns.Farm.seconds(s)
+      local value = sessionValue(s)
+      local zsecs = s.zsecs or {}
+      local zsum = 0
+      for _, t in pairs(zsecs) do
+        zsum = zsum + t
+      end
+      if zsum <= 0 then
+        local g = group("n:" .. tostring(ns.Farm.displayName(s)), ns.Farm.displayName(s))
+        g.seconds, g.value = g.seconds + secs, g.value + value.total
+        touch(g, s)
+      else
+        local named = 0
+        for zone, t in pairs(zsecs) do
+          local g = group("z:" .. zone, zone)
+          g.seconds, g.value = g.seconds + t, g.value + (value.byZone[zone] or 0)
+          touch(g, s)
+          named = named + t
+        end
+        for zone, v in pairs(value.byZone) do
+          if not zsecs[zone] then
+            local g = group("z:" .. zone, zone)
+            g.value = g.value + v
+            touch(g, s)
+          end
+        end
+        -- Was kein Gebiet trägt (Verkäufe, Sonstiges), verteilt sich nach der Zeit auf die Gebiete der Sitzung
+        if named > 0 then
+          for zone, t in pairs(zsecs) do
+            local g = group("z:" .. zone, zone)
+            g.value = g.value + value.unknown * t / named
+          end
+        end
+      end
+    end
+  end
+  local out = {}
+  for _, key in ipairs(order) do
+    local g = groups[key]
+    local rate = g.seconds >= MIN_RATE_SECONDS and math.floor(g.value / g.seconds * 3600) or nil
+    local duration = ns.Farm.durationText(g.seconds)
+    local conf
+    if g.count == 1 then
+      conf = string.format(L.goldConfOne, duration)
+    elseif g.seconds < ROUGH_SECONDS then
+      conf = string.format(L.goldConfFew, g.count, duration)
+    else
+      conf = string.format(L.goldConfMany, g.count, duration)
+    end
+    out[#out + 1] = {
+      kind = "gold", icon = SESSION_ICON, rate = rate, value = math.floor(g.value), key = key,
+      title = g.name, -- Gebiet und Sitzungsname gehören dem Spiel bzw. dem Spieler
+      where = rate and string.format(L.goldSessWhere, money(rate)) or L.goldSessNoRate,
+      reason = join({ string.format(L.goldSessValue, money(math.floor(g.value))), conf }),
+      tip = { L.goldTipSess, conf },
+    }
+  end
+  table.sort(out, function(a, b)
+    if (a.rate or -1) ~= (b.rate or -1) then
+      return (a.rate or -1) > (b.rate or -1)
+    end
+    if a.value ~= b.value then
+      return a.value > b.value
+    end
+    return a.key < b.key
+  end)
+  local shown = {}
+  for i = 1, math.min(#out, MAX_SESS) do
+    shown[i] = out[i]
+  end
+  return shown, #out
+end
+
+---------------------------------------------------------------------------
+-- Liste (Einträge für Hub.collect)
+---------------------------------------------------------------------------
+
+function Page.collect(entries)
+  local data = Page.cache
+  if not (Scan.isRunning() and data) then
+    local have, haveTotal = haveEntries()
+    local farm, anyGatherer = farmEntries()
+    local sessions, sessionTotal = sessionEntries()
+    data = { have = have, haveTotal = haveTotal, farm = farm, anyGatherer = anyGatherer, sessions = sessions, sessionTotal = sessionTotal }
+    Page.cache = data
+  end
+  local priced = hasPrices()
+  local function noteAndRows(rows, emptyKey)
+    if #rows == 0 then
+      entries[#entries + 1] = { kind = "note", text = priced and L[emptyKey] or L.goldNoPrices }
+    end
+    for _, row in ipairs(rows) do
+      entries[#entries + 1] = row
+    end
+  end
+  entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.goldHeadHave, L.goldHeadHaveCaps), count = data.haveTotal }
+  entries[#entries + 1] = { kind = "note", text = L.goldHaveExplain }
+  noteAndRows(data.have, "goldHaveEmpty")
+  if data.haveTotal > #data.have then
+    entries[#entries + 1] = { kind = "more", count = data.haveTotal - #data.have }
+  end
+  entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadFarm, L.goldHeadFarmCaps), count = #data.farm }
+  entries[#entries + 1] = { kind = "note", text = L.goldFarmExplain }
+  if not data.anyGatherer then
+    entries[#entries + 1] = { kind = "note", text = L.goldFarmNoProf }
+  end
+  if #data.farm == 0 and data.anyGatherer then
+    entries[#entries + 1] = { kind = "note", text = priced and L.goldFarmEmpty or L.goldNoPrices }
+  elseif #data.farm == 0 and not priced then
+    entries[#entries + 1] = { kind = "note", text = L.goldNoPrices }
+  end
+  for _, row in ipairs(data.farm) do
+    entries[#entries + 1] = row
+  end
+  entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.goldHeadSess, L.goldHeadSessCaps), count = data.sessionTotal }
+  entries[#entries + 1] = { kind = "note", text = L.goldSessExplain }
+  if #data.sessions == 0 then
+    entries[#entries + 1] = { kind = "note", text = L.goldSessEmpty }
+  end
+  for _, row in ipairs(data.sessions) do
+    entries[#entries + 1] = row
+  end
+  return entries
+end
+
+---------------------------------------------------------------------------
+-- Zeilen (Hub.fillRow ruft das auf)
+---------------------------------------------------------------------------
+
+function Page.fill(row, entry)
+  row.icon:Show()
+  row.icon:SetTexture(entry.icon or GENERIC_ICON)
+  Theme.tintIcon(row.icon, entry.quality)
+  Hub.placeButtons(row, "default")
+  row.title:SetText(entry.title) -- Name aus dem Spiel, Gebiet oder Sitzungsname
+  row.where:SetText(entry.where or "")
+  row.reason:SetText(entry.reason or "")
+  local width = entry.canShow and 340 or 440
+  row.title:SetWidth(width)
+  row.where:SetWidth(width)
+  row.reason:SetWidth(width)
+  if entry.canShow then
+    row.show:ClearAllPoints()
+    row.show:SetWidth(78)
+    row.show:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.show.waymarkOffset = 0
+    setButtonText(row.show, L.goldBtnShow)
+    row.show:Show()
+  end
+  row.hideMode = "gold"
+end
+
+function Page.tooltip(entry)
+  if not entry.tip then
+    return nil
+  end
+  local lines = {}
+  if not entry.link then
+    lines[1] = entry.title or ""
+  end
+  for _, line in ipairs(entry.tip) do
+    lines[#lines + 1] = line
+  end
+  return lines, entry.link
+end
+
+-- Der Knopf "Zeigen": sucht den Gegenstand in den Taschen. Eingestellt wird im Auktionshaus immer vom Spieler.
+function Page.onButton(entry)
+  if entry and entry.name then
+    Hub.showItem({ title = entry.name })
+  end
+end
+
+---------------------------------------------------------------------------
+-- Kopf des Reiters
+---------------------------------------------------------------------------
+
+local function scanClick()
+  if Scan.isRunning() then
+    Scan.cancel()
+  else
+    Scan.start()
+  end
+  Hub.refresh()
+end
+
+function Page.build(page)
+  local layout = Hub.layout()
+  local h = CreateFrame("Frame", nil, page)
+  ui.head = h
+  h:SetSize(layout.rowW, 70)
+  h:Hide()
+  ui.status = makeText(h, "bodyStrong")
+  ui.status:SetWidth(layout.rowW - 170)
+  pcall(ui.status.SetWordWrap, ui.status, true)
+  pcall(ui.status.SetMaxLines, ui.status, 2)
+  ui.statusTip = CreateFrame("Frame", nil, h)
+  ui.statusTip:SetSize(layout.rowW - 170, 20)
+  ui.statusTip:EnableMouse(true)
+  attachTip(ui.statusTip, function()
+    return Page.statusTip()
+  end)
+  ui.scan = newButton(h, 160, 24, scanClick, "primary")
+  attachTip(ui.scan, function()
+    return Scan.isRunning() and L.goldTipCancel or L.goldTipScan
+  end)
+  ui.note = makeText(h, "note")
+  ui.note:SetWidth(layout.rowW)
+  pcall(ui.note.SetWordWrap, ui.note, true)
+  pcall(ui.note.SetMaxLines, ui.note, 3)
+end
+
+-- Stand der Preise: Satz und Erklärung
+function Page.statusLine()
+  local status = Prices.status()
+  if not (status and status.scanned) then
+    return L.goldStatusNone
+  end
+  local days = Prices.dayNumber(now()) - Prices.dayNumber(status.scanned)
+  if days <= 0 then
+    return string.format(L.goldStatusToday, timeOf(status.scanned))
+  elseif days == 1 then
+    return string.format(L.goldStatusYesterday, timeOf(status.scanned))
+  elseif now() - status.scanned > Prices.FRESH_SECONDS then
+    return string.format(L.goldStatusStale, days)
+  end
+  return string.format(L.goldStatusOld, days)
+end
+
+function Page.statusTip()
+  local status = Prices.status()
+  local lines = {}
+  if status and status.scanned then
+    lines[#lines + 1] = string.format(L.goldTipStatus, ns.formatNumber(status.count), status.seconds)
+  else
+    lines[#lines + 1] = L.goldTipScan
+  end
+  if status and status.try then
+    lines[#lines + 1] = string.format(L.goldTipStatusTry, ns.formatNumber(status.try.count))
+  end
+  return lines
+end
+
+-- Der Satz unter dem Stand: was gerade läuft oder was zu tun ist
+function Page.noteText()
+  local st = Scan.state
+  local parts = {}
+  local progress = Scan.progressText()
+  if progress then
+    parts[1] = progress
+  elseif st.phase == "done" then
+    parts[1] = string.format(L.goldScanDone, ns.formatNumber(st.count or 0), st.seconds or 0)
+  elseif not Scan.supported() then
+    parts[1] = L.goldNoApi
+  elseif Scan.open then
+    parts[1] = L.goldReady
+  else
+    parts[1] = L.goldNeedAH
+  end
+  local status = Prices.status()
+  if status and status.try and (not status.scanned or status.try.at >= status.scanned) and not progress then
+    parts[#parts + 1] = string.format(L.goldTipStatusTry, ns.formatNumber(status.try.count))
+  end
+  if Compat.isAddOnLoaded("Auctionator") and not Prices.hasFreshScan() then
+    parts[#parts + 1] = L.goldAuctionatorUntil
+  end
+  return table.concat(parts, " ")
+end
+
+local function textHeight(fs, min, max)
+  local height = fs:GetStringHeight()
+  if type(height) ~= "number" or height ~= height or height <= 0 then
+    height = min
+  end
+  return math.max(min, math.min(max, math.ceil(height)))
+end
+
+-- Ordnet den Kopf an und liefert seine Höhe (Hub.refresh setzt die Liste darunter)
+function Page.layout(top)
+  local h = ui.head
+  local rowW = Hub.layout().rowW
+  h:ClearAllPoints()
+  h:SetPoint("TOPLEFT", Hub.ui.page, "TOPLEFT", 16, top)
+  h:Show()
+  ui.status:SetText(Page.statusLine())
+  local statusH = textHeight(ui.status, 18, 34)
+  ui.status:SetHeight(statusH)
+  ui.status:ClearAllPoints()
+  ui.status:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -3)
+  ui.statusTip:SetHeight(statusH)
+  ui.statusTip:ClearAllPoints()
+  ui.statusTip:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -3)
+  local running = Scan.isRunning()
+  setButtonText(ui.scan, running and L.goldBtnCancel or L.goldBtnScan)
+  Compat.callMethod(ui.scan, "SetEnabled", running or Scan.canStart() == true)
+  ui.scan:ClearAllPoints()
+  ui.scan:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 0)
+  ui.note:SetText(Page.noteText())
+  local noteH = textHeight(ui.note, 14, 40)
+  ui.note:SetHeight(noteH)
+  ui.note:ClearAllPoints()
+  local y = math.max(26, statusH + 6)
+  ui.note:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -y)
+  local height = y + noteH + 4
+  h:SetHeight(height)
+  return height
+end
+
+function Page.hideHeader()
+  if ui.head then
+    ui.head:Hide()
+  end
+end
+
+function Page.applyTexts()
+  Page.cache = nil
+end
+
+-- Neue Preise, ein neuer Stand des Scans oder ein Sprachwechsel: der Reiter zeichnet sich neu (entprellt, nie im Kampf)
+local function refreshIfShown()
+  if Hub.currentTab() == "gold" then
+    Hub.scheduleRefresh()
+  end
+end
+
+Prices.addListener(function()
+  Page.cache = nil
+  refreshIfShown()
+end)
+Scan.addListener(refreshIfShown)
+ns.addHook("language", function()
+  Page.cache = nil
+end)

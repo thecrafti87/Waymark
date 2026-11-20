@@ -236,7 +236,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.9.2");
+  same("Version", env.ev("ns.version"), "0.10.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -258,7 +258,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.9\.2 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.10\.0 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -803,9 +803,9 @@ function zusatzStatisch() {
   same("toc: Lizenz", tocHeaders["X-License"], "All Rights Reserved");
   same("toc: SavedVariables", tocHeaders["SavedVariables"], "WaymarkDB");
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
-  const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
+  const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Farm/Session.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Farm/Session.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua", "Auction/Page.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -2156,7 +2156,7 @@ function korrekturE3_HinweisZentral(env) {
   env.openWin();
   const hints = env.ev("ns.Hub.ui.hints:GetText()");
   const count = (re) => (hints.match(re) || []).length;
-  same("E3: im Fenster steht der Hinweis genau einmal, der Auctionator-Hinweis auch", [count(/Ich kann gerade nicht erkennen/g), count(/Auctionator käme/g)], [1, 1]);
+  same("E3: im Fenster steht der Hinweis genau einmal, der Auctionator-Hinweis auch", [count(/Ich kann gerade nicht erkennen/g), count(/Reiter Gold\) oder nutze das Addon Auctionator/g)], [1, 1]);
   const lines = hints.split("\n");
   same("E3: der Hinweisbereich zeigt jeden Text höchstens einmal", new Set(lines).size, lines.length);
   env.clean("E3");
@@ -8535,7 +8535,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.9.2", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.10.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8701,7 +8701,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.9.2", env.ev("ns.version"), "0.9.2");
+  same("E1 Version 0.10.0", env.ev("ns.version"), "0.10.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -10834,6 +10834,347 @@ function ablaufF11_Nachbesserung(env) {
   env.clean("F11");
 }
 
+// ---------------------------------------------------------------------------
+// G (0.10.0): Auktionshaus-Scan, Preisspeicher, Reiter Gold
+// ---------------------------------------------------------------------------
+
+// Ein Auktionshaus mit n verschiedenen Gegenständen (Nummern 50001..) plus Sonderzeilen (doppelte Nummer, Menge 0, Preis 0)
+function ahInstall(env, n = 1190, page = 500) {
+  env.exec(`local rows = {}
+    for i = 1, ${n} do rows[i] = { 50000 + i, 100 * i, i % 7 + 1 } end
+    rows[#rows + 1] = { 50001, 300, 3 } rows[#rows + 1] = { 50001, 900, 1 } rows[#rows + 1] = { 59999, 500, 0 } rows[#rows + 1] = { 59998, 0, 4 }
+    Mock.installAuctionHouse({ rows = rows, page = ${page} })`);
+}
+const ahClick = (env, expr = "ns.Scan.start") => env.exec(`ns.Act.click(${expr})()`);
+const scanState = (env) => env.ev("{ phase = ns.Scan.state.phase, reason = ns.Scan.state.reason, count = ns.Scan.state.count, paused = ns.Scan.state.paused or false }");
+
+// G1: Preisspeicher: Verlauf, Trend, ein Eintrag je Tag, 14 Tage, Kappung, kompaktes Format
+function ablaufG1_Preisspeicher(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  same("G1 Markt = Realm und Fraktion", env.ev("ns.Prices.marketKey()"), "Testrealm|Horde");
+  same("G1 ohne Scan: nichts bekannt", [env.ev("ns.Prices.get(100) == nil"), env.ev("ns.Prices.status() == nil"), env.ev("ns.Prices.hasFreshScan()")], [true, true, false]);
+  const commit = (price) => env.exec(`ns.Prices.commit({ [100] = ${price}, [101] = 2000 }, { [100] = 3, [101] = 1 }, time(), 7)`);
+  const entry = () => env.ev("ns.db.auction.markets[ns.Prices.marketKey()].items[100]");
+  commit(1000);
+  same("G1 erster Scan: Preis, Menge, Zeitpunkt, ein Verlaufseintrag (Zahlenreihe)", [entry().length, entry()[0], entry()[1], typeof entry()[2]], [5, 1000, 3, "number"]);
+  same("G1 ein Eintrag allein: Trend unbekannt", env.ev("ns.Prices.get(100).trend"), "unknown");
+  commit(1100);
+  same("G1 derselbe Tag: der letzte Stand ersetzt den Eintrag (weiter ein Verlaufseintrag)", [entry().length, entry()[0], entry()[4]], [5, 1100, 1100]);
+  ok("G1 gespeichert sind nur Zahlen (keine Tabellen mit Textschlüsseln)", entry().every((v) => typeof v === "number"), entry());
+  env.exec("Mock.skipTime(86400)");
+  commit(1000);
+  env.exec("Mock.skipTime(86400)");
+  commit(1500);
+  same("G1 drei Tage: drei Einträge, Preis über dem Mittel der früheren Tage: steigt", [entry().length, env.ev("ns.Prices.get(100).trend")], [9, "up"]);
+  env.exec("Mock.skipTime(86400)");
+  commit(600);
+  same("G1 deutlich darunter: fällt", env.ev("ns.Prices.get(100).trend"), "down");
+  env.exec("Mock.skipTime(86400)");
+  commit(1100);
+  same("G1 innerhalb von 10 Prozent: stabil", env.ev("ns.Prices.get(100).trend"), "stable");
+  for (let i = 0; i < 20; i++) {
+    env.exec("Mock.skipTime(86400)");
+    commit(1000 + i);
+  }
+  same("G1 höchstens 14 Tage Verlauf (3 + 28 Zahlen)", entry().length, 31);
+  same("G1 der Verlauf behält die jüngsten Tage", entry()[30], 1019);
+  same("G1 Alter in Stunden und frisch", env.ev("{ ns.Prices.get(100).ageHours, ns.Prices.get(100).fresh }"), [0, true]);
+  env.exec("Mock.skipTime(8 * 86400)");
+  same("G1 nach 8 Tagen ist der Preis nicht mehr frisch (Compat.auctionPrice nimmt ihn nicht)", [env.ev("ns.Prices.get(100).fresh"), env.ev("ns.Prices.fresh(100) == nil"), env.ev("select(2, C.auctionPrice(100))")], [false, true, "absent"]);
+  same("G1 Erlös nach 5 Prozent Abzug", [env.ev("ns.Prices.net(90000, 5)"), env.ev("ns.Prices.net(10, 1)")], [427500, 9]);
+  // Kappung auf 20.000: die Gegenstände mit der ältesten Sichtung zuerst heraus
+  env.exec("ns.Prices.clear()");
+  env.exec("local p, q = {}, {} for i = 1, 10 do p[i] = 100 q[i] = 1 end ns.Prices.commit(p, q, time(), 1)");
+  env.exec("Mock.skipTime(60) local p, q = {}, {} for i = 1, 20000 do p[1000 + i] = 100 q[1000 + i] = 1 end ns.Prices.commit(p, q, time(), 1)");
+  same("G1 Kappung: genau 20.000 Gegenstände, die zehn ältesten sind weg", env.ev("(function() local n = 0 for _ in pairs(ns.db.auction.markets[ns.Prices.marketKey()].items) do n = n + 1 end return { n, ns.Prices.get(1) == nil, ns.Prices.get(10) == nil, ns.Prices.get(1001) ~= nil } end)()"), [20000, true, true, true]);
+  env.clean("G1");
+}
+
+// G2: Reihenfolge der Preisquellen: eigener Preis, eigener Scan, Auctionator, Händler
+function ablaufG2_Quellen(env) {
+  farmEnv(env);
+  const resolve = () => env.ev("(function() local price, source = ns.Prices.resolve(9001, 200) return { price, source } end)()");
+  same("G2 nur Händlerpreis", resolve(), [200, "vendor"]);
+  env.exec("Mock.enableAuctionator({ [9001] = 5000 })");
+  same("G2 Auctionator vor dem Händlerpreis", resolve(), [5000, "auctionator"]);
+  env.exec("ns.Prices.commit({ [9001] = 7000 }, { [9001] = 4 }, time(), 1)");
+  same("G2 der eigene Scan vor Auctionator", resolve(), [7000, "scan"]);
+  same("G2 Compat.auctionPrice nennt die Quelle", env.ev("select(3, C.auctionPrice(9001))"), "scan");
+  env.exec("ns.Farm.setOwnPrice(9001, 9000)");
+  same("G2 der eigene Preis des Spielers vor allem", resolve(), [9000, "own"]);
+  env.exec("ns.Farm.setOwnPrice(9001, nil) Mock.skipTime(8 * 86400)");
+  same("G2 ein Scan, der älter als 7 Tage ist, zählt nicht: Auctionator", resolve(), [5000, "auctionator"]);
+  env.exec("Mock.enableAuctionator({}, true)");
+  same("G2 Auctionator wirft einen Fehler: Händlerpreis, der Grund 'error' wird gemeldet", env.ev("(function() local price, source, _, why = ns.Prices.resolve(9001, 200) return { price, source, why } end)()"), [200, "vendor", "error"]);
+  // Die Farm-Sitzung nimmt die gemeinsame Funktion: Scan und Auctionator heißen beide "Auktionshaus"
+  env.exec("ns.Prices.commit({ [9002] = 18000 }, { [9002] = 2 }, time(), 1) ns.Farm.start()");
+  farmLoot(env, 9002, 2);
+  same("G2 Farm-Sitzung bewertet mit dem Scan und nennt die Quelle 'auction'", env.ev("(function() local e = ns.Farm.current().loot[9002] return { e.unit, e.src } end)()"), [18000, "auction"]);
+  // Tooltip: Preiszeile mit der Quelle, genauer als in der Farm-Sitzung
+  const lines = env.ev("Mock.hoverItem(9002)");
+  ok("G2 Tooltip nennt Preis und Quelle: eigener Scan, Alter", lines.some((l) => /Auktionshaus: .* je Stück \(eigener Scan, (gerade eben|vor \d+ \w+)\)/.test(l)), lines);
+  env.exec("Mock.enableAuctionator({ [9005] = 800 })");
+  const lines2 = env.ev("Mock.hoverItem(9005)");
+  ok("G2 Tooltip nennt Auctionator als Quelle", lines2.some((l) => /Auktionshaus: .* je Stück \(Auctionator\)/.test(l)), lines2);
+  // Schätze: "Wertvolles" rechnet mit dem Scan (Seidenballen 5 x 90000 statt Händler 50000)
+  env.exec("ns.Prices.commit({ [4001] = 90000 }, { [4001] = 3 }, time(), 1) ns.Treasures.invalidate()");
+  env.advance(1);
+  const reason = env.ev("(function() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 4001 then return f.reason end end end)()");
+  ok("G2 Wertvolles: Auktionspreis aus dem Scan", typeof reason === "string" && /Auktionspreis, 5 Stück/.test(reason), reason);
+  env.clean("G2");
+}
+
+// G3: der Scan: nur auf Klick, seitenweise und kumulativ, Drossel, Fortschritt, Ergebnis
+function ablaufG3_Scan(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  ahInstall(env);
+  same("G3 der Scan ist möglich (Schnittstelle da), das Auktionshaus ist aber zu", [env.ev("ns.Scan.supported()"), env.ev("ns.Scan.open")], [true, false]);
+  same("G3 ohne Klick startet nichts", [env.ev("ns.Scan.start()"), env.ev("Mock.ah.queries")], [false, 0]);
+  env.clearChat();
+  ahClick(env);
+  same("G3 Auktionshaus zu: auch ein Klick startet nichts, es kommt der Satz mit dem nächsten Schritt", [env.ev("Mock.ah.queries"), env.chat().includes("Geh zu einem Auktionator")], [0, true]);
+  // Beide Signale für "offen": der Merker zählt nur einen Wechsel
+  env.exec("Mock.scanChanges = 0 ns.Scan.addListener(function() Mock.scanChanges = Mock.scanChanges + 1 end)");
+  env.fire("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", 21);
+  env.exec("Mock.openAuction()");
+  same("G3 offen: Ereignis und Schnittstelle zugleich zählen einmal", [env.ev("ns.Scan.open"), env.ev("Mock.scanChanges")], [true, 1]);
+  same("G3 das Feld am Auktionshaus ist da, mit Knopf 'Preise scannen' (an)", [env.ev("ns.Scan.dock.frame:IsShown()"), env.ev("ns.Hub.buttonText(ns.Scan.dock.button)"), env.ev("ns.Scan.dock.button:IsEnabled()")], [true, "Preise scannen", true]);
+  // Ablauf von Hand: Seite für Seite
+  env.exec("Mock.ah.auto = false");
+  env.exec("local b = ns.Scan.dock.button b._scripts.OnClick(b)");
+  same("G3 der Klick im Feld startet die leere Suche (aus einem Klick)", [env.ev("Mock.ah.queries"), env.ev("Mock.ah.firstQueryClick"), env.ev("ns.Scan.isRunning()")], [1, true, true]);
+  same("G3 die Suche ist leer", env.ev("{ Mock.ah.query.searchString, #Mock.ah.query.sorts, #Mock.ah.query.filters, #Mock.ah.query.itemClassFilters }"), ["", 0, 0, 0]);
+  same("G3 vor der ersten Antwort: 'warte auf das Auktionshaus', Knopf heißt 'Abbrechen'", [env.ev("ns.Scan.progressText()"), env.ev("ns.Hub.buttonText(ns.Scan.dock.button)")], ["Scanne … warte auf das Auktionshaus", "Abbrechen"]);
+  env.exec("Mock.ahRespond()");
+  same("G3 erste Seite: 500 Gegenstände gelesen, der Fortschritt steht im Feld", [env.ev("ns.Scan.progressText()"), env.ev("ns.Scan.dock.status:GetText()")], ["Scanne … 500 Gegenstände gelesen", "Scanne … 500 Gegenstände gelesen"]);
+  same("G3 die nächste Anfrage ist 'mehr' (die Liste ist kumulativ)", [env.ev("Mock.ah.queries"), env.ev("Mock.ah.mores")], [1, 1]);
+  env.exec("Mock.ahRespond()");
+  same("G3 zweite Seite: nur das Neue zählt (1000 Gegenstände, nicht 1500)", env.ev("ns.Scan.progressText()"), "Scanne … 1.000 Gegenstände gelesen");
+  env.clearChat();
+  env.exec("Mock.ahRespond()");
+  const state = scanState(env);
+  same("G3 fertig: vollständig", [state.phase, state.count], ["done", 1190]);
+  ok("G3 Meldung 'Fertig: 1.190 verschiedene Gegenstände, N Sekunden.'", /Fertig: 1\.190 verschiedene Gegenstände, \d+ Sekunden\./.test(env.chat()), env.chat());
+  same("G3 niedrigster Preis und summierte Menge: 50001 hat 100 (nicht 300 oder 900) und 2+3+1 Stück", env.ev("{ ns.Prices.get(50001).price, ns.Prices.get(50001).qty }"), [100, 6]);
+  same("G3 Menge 0 und Preis 0 werden verworfen", [env.ev("ns.Prices.get(59999) == nil"), env.ev("ns.Prices.get(59998) == nil")], [true, true]);
+  same("G3 Stand: vollständig, Zahl der Gegenstände", env.ev("{ ns.Prices.status().count, ns.Prices.status().try == nil, ns.Prices.hasFreshScan() }"), [1190, true, true]);
+  same("G3 der Knopf im Feld heißt wieder 'Preise scannen'", env.ev("ns.Hub.buttonText(ns.Scan.dock.button)"), "Preise scannen");
+  // Selbstlauf mit Drossel
+  env.exec("Mock.ah.auto = true Mock.ah.throttled = true Mock.ah.queries = 0 Mock.ah.mores = 0");
+  ahClick(env);
+  env.advance(3);
+  same("G3 Drossel an: die Anfrage wartet", [env.ev("Mock.ah.queries"), env.ev("ns.Scan.isRunning()")], [0, true]);
+  env.exec("Mock.ah.throttled = false");
+  env.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY");
+  env.advance(1);
+  same("G3 Drossel frei: es geht sofort weiter", env.ev("Mock.ah.queries"), 1);
+  env.advance(5);
+  same("G3 Selbstlauf bis zum Ende", [scanState(env).phase, env.ev("Mock.ah.mores")], ["done", 2]);
+  same("G3 der Verlauf bekam keinen zweiten Eintrag am selben Tag", env.ev("#ns.db.auction.markets[ns.Prices.marketKey()].items[50001]"), 5);
+  // Schließen des Auktionshauses räumt das Feld weg
+  env.exec("Mock.closeAuction()");
+  same("G3 Auktionshaus zu: das Feld verschwindet", env.ev("ns.Scan.dock.frame:IsShown()"), false);
+  env.clean("G3");
+}
+
+// G4: Abbruch, Zeitlimit, Fehler, Schließen, Verkaufen-Reiter, Kampf, fremde Suche
+function ablaufG4_ScanGrenzen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  ahInstall(env, 1190, 500);
+  env.exec("Mock.openAuction()");
+  env.exec("ns.Prices.commit({ [50001] = 100 }, { [50001] = 2 }, time(), 4)");
+  const price = () => env.ev("ns.Prices.get(50001).price");
+  const scannedAt = env.ev("ns.Prices.status().scanned");
+  // Abbruch durch den Spieler: alte vollständige Daten bleiben
+  env.exec("Mock.ah.auto = false Mock.ah.rows[1][2] = 77");
+  env.clearChat();
+  ahClick(env);
+  env.exec("Mock.ahRespond()");
+  env.exec("ns.Scan.cancel()");
+  same("G4 Abbruch: Zustand 'failed', der Preis aus dem vollständigen Scan bleibt (nicht 77)", [scanState(env).phase, scanState(env).reason, price()], ["failed", "cancel", 100]);
+  same("G4 Abbruch: als unvollständig vermerkt (500 gelesen), der alte Stand unverändert", env.ev("{ ns.Prices.status().try.count, ns.Prices.status().scanned }"), [500, scannedAt]);
+  ok("G4 Abbruch: Meldung sagt, dass die alten Preise bleiben", env.chat().includes("Die alten Preise bleiben"), env.chat());
+  // Zeitlimit
+  env.exec("Mock.ah.silent = true");
+  ahClick(env);
+  env.advance(15);
+  same("G4 nach 15 Sekunden ohne Antwort läuft der Scan noch", env.ev("ns.Scan.isRunning()"), true);
+  env.advance(8);
+  same("G4 Zeitlimit 20 Sekunden: Abbruch", [scanState(env).phase, scanState(env).reason, price()], ["failed", "timeout", 100]);
+  // Fehler des Auktionshauses
+  env.exec("Mock.ah.silent = false");
+  ahClick(env);
+  env.fire("AUCTION_HOUSE_BROWSE_FAILURE");
+  same("G4 AUCTION_HOUSE_BROWSE_FAILURE beendet den Scan", [scanState(env).phase, scanState(env).reason], ["failed", "failure"]);
+  // Schließen mitten im Scan
+  ahClick(env);
+  env.exec("Mock.ahRespond() Mock.closeAuction()");
+  same("G4 Auktionshaus mitten im Scan geschlossen: Abbruch, alte Preise bleiben", [scanState(env).phase, scanState(env).reason, price()], ["failed", "closed", 100]);
+  env.exec("Mock.openAuction()");
+  // Die Anfrage selbst schlägt fehl
+  env.exec("local original = C_AuctionHouse.SendBrowseQuery C_AuctionHouse.SendBrowseQuery = function() error('boom') end Mock.originalSend = original");
+  ahClick(env);
+  same("G4 wirft das Spiel bei der Anfrage einen Fehler: Abbruch ohne Lua-Fehler", [scanState(env).phase, scanState(env).reason], ["failed", "error"]);
+  env.exec("C_AuctionHouse.SendBrowseQuery = Mock.originalSend");
+  // Fremde Suche: ohne laufenden Scan, und solange der Scan nicht auf eine Antwort wartet, wird nichts gelesen
+  env.exec("Mock.browseReads = 0");
+  env.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");
+  env.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED");
+  same("G4 fremde Suche ohne Scan: Waymark liest die Ergebnisliste nicht", env.ev("Mock.browseReads"), 0);
+  env.exec("Mock.ah.throttled = true");
+  ahClick(env);
+  env.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");
+  same("G4 fremde Suche im Scan, der noch nichts angefragt hat: ignoriert", env.ev("Mock.browseReads"), 0);
+  env.exec("ns.Scan.cancel() Mock.ah.throttled = false");
+  // Verkaufen-Reiter: Pause
+  env.exec("Mock.ahSell(true) Mock.ah.queries = 0");
+  ahClick(env);
+  env.advance(3);
+  same("G4 Verkaufen-Reiter sichtbar: keine Anfrage, Satz im Fortschritt", [env.ev("Mock.ah.queries"), env.ev("ns.Scan.progressText()"), scanState(env).paused], [0, "Pausiert, solange du im Verkaufen-Reiter bist.", "sell"]);
+  env.exec("Mock.ahSell(false)");
+  env.advance(2);
+  same("G4 Verkaufen-Reiter zu: der Scan geht weiter", [env.ev("Mock.ah.queries"), scanState(env).paused], [1, false]);
+  env.exec("ns.Scan.cancel() Mock.ah.queries = 0 Mock.ah.mores = 0 Mock.ah.shown = 0");
+  // Kampf: im Kampf wird nichts gelesen, danach geht es weiter
+  ahClick(env);
+  env.exec("Mock.setCombat(true)");
+  env.exec("Mock.browseReads = 0 Mock.ahRespond()");
+  env.advance(3);
+  same("G4 im Kampf: Ergebnisse werden nicht gelesen, keine neue Anfrage, Satz 'im Kampf'", [env.ev("Mock.browseReads"), env.ev("Mock.ah.mores"), env.ev("ns.Scan.progressText()")], [0, 0, "Pausiert, solange du im Kampf bist."]);
+  same("G4 im Kampf zeigt Waymark kein Feld", env.ev("ns.Scan.dock.frame:IsShown()"), false);
+  env.exec("Mock.setCombat(false)");
+  env.advance(3);
+  same("G4 nach dem Kampf: die Seite wird verarbeitet und es geht weiter", [env.ev("Mock.browseReads") >= 1, env.ev("Mock.ah.mores") >= 1, env.ev("ns.Scan.progressText()")], [true, true, "Scanne … 500 Gegenstände gelesen"]);
+  env.exec("ns.Scan.cancel()");
+  // Kampf und dann Schließen: Abbruch, nichts gelesen
+  ahClick(env);
+  env.exec("Mock.setCombat(true) Mock.closeAuction() Mock.browseReads = 0");
+  same("G4 im Kampf geschlossen: Abbruch", [scanState(env).phase, scanState(env).reason], ["failed", "closed"]);
+  env.exec("Mock.setCombat(false)");
+  env.clean("G4");
+}
+
+const sampleSessions = `
+  local f = ns.db.chars[ns.charKey()].farm or { sessions = {} } ns.db.chars[ns.charKey()].farm = f
+  local function past(id, name, zone, secs, coins, vendor, loot, zsecs, coinsZ)
+    f.sessions[#f.sessions + 1] = { id = id, name = name, zone = zone, started = 1795000000 + #f.sessions * 100000, day = "2026-11-18", state = "ended", acc = secs,
+      coins = coins, vendor = vendor, spent = 0, loot = loot or {}, zsecs = zsecs, coinsZ = coinsZ }
+  end
+  past("p1", "Gnomeregan Runde", "Gnomeregan", 5400, 1000, 0, { [9001] = { id = 9001, name = "Wolfsfell", count = 30, sold = 0, unit = 200, src = "vendor", zones = { Gnomeregan = 30 } } }, { Gnomeregan = 5400 }, { Gnomeregan = 1000 })
+  past("p2", "Gnomeregan Nacht", "Gnomeregan", 3600, 0, 0, { [9001] = { id = 9001, name = "Wolfsfell", count = 10, sold = 0, unit = 200, src = "vendor", zones = { Gnomeregan = 10 } } }, { Gnomeregan = 3600 })
+  past("p3", "Feralas Kräuter", "Feralas", 7200, 15000, 88000)
+`;
+
+// G5: Reiter Gold in allen Zuständen
+function ablaufG5_ReiterGold(env) {
+  farmEnv(env);
+  const T = "ns.GoldPage.ui";
+  const entries = () => env.ev("(function() local t = {} for i, e in ipairs(ns.Hub.entries()) do t[#t + 1] = { e.kind, e.title or e.text or '', e.net or false, e.rate or false } end return t end)()");
+  const goldRows = () => entries().filter((e) => e[0] === "gold");
+  env.exec("ns.Hub.show()");
+  same("G5 fünf Reiter, der fünfte heißt 'Gold'", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabGold)"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Gold", true]);
+  env.exec("ns.Hub.setTab('gold')");
+  env.advance(1);
+  same("G5 Reiter Gold: Einleitung, aktueller Reiter, Titel der Seite", [env.ev("ns.Hub.ui.intro:GetText()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Hier siehst du, was im Auktionshaus gerade Geld bringt. Scanne die Preise am Auktionshaus, dann ordne ich, was sich für dich lohnt.", "gold", false]);
+  // Zustand 1: kein Scan, keine Schnittstelle zum Auktionshaus (Fassung ohne C_AuctionHouse)
+  same("G5 ohne Scan: Stand 'Noch kein Scan'", env.ev(`${T}.status:GetText()`), "Noch kein Scan");
+  same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann Waymark das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
+  ok("G5 leere Zustände sagen, was zu tun ist (kein Preis)", entries().filter((e) => e[0] === "note").some((e) => /Noch keine Preise\. Scanne am Auktionshaus/.test(e[1])), entries());
+  same("G5 drei Abschnitte mit Überschriften", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Das hast du schon", "DAS HAST DU SCHON"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN"), caps("Aus deinen Farm-Sitzungen", "AUS DEINEN FARM-SITZUNGEN")]);
+  // Zustand 2: Schnittstelle da, Auktionshaus zu, mit Auctionator
+  ahInstall(env);
+  env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Hub.refresh()");
+  const note = env.ev(`${T}.note:GetText()`);
+  ok("G5 Auktionshaus zu: 'Geh zu einem Auktionator ...' und der Satz zu Auctionator", /^Geh zu einem Auktionator und öffne das Auktionshaus, dann kannst du hier scannen\./.test(note) && /Bis dahin rechne ich mit den Preisen aus Auctionator\.$/.test(note), note);
+  same("G5 Knopf aus, solange das Auktionshaus zu ist", env.ev(`${T}.scan:IsEnabled()`), false);
+  env.exec("Mock.openAuction()");
+  env.advance(1);
+  ok("G5 offen: Satz 'Das Auktionshaus ist offen', Knopf an", /^Das Auktionshaus ist offen\./.test(env.ev(`${T}.note:GetText()`)) && env.ev(`${T}.scan:IsEnabled()`) === true);
+  // "Das hast du schon": Auctionator-Preise, Mindestwert, Erlös nach Abzug
+  let rows = goldRows();
+  ok("G5 Das hast du schon (Auctionator): Seidenballen x5 mit Erlös nach Abzug 427500", rows.some((r) => r[1] === "Seidenballen x5" && r[2] === 427500), rows);
+  // Zustand 3: Scan fertig, frisch
+  env.exec("Mock.ah.auto = true");
+  env.exec("ns.Act.click(ns.Scan.start)()");
+  env.advance(8);
+  env.exec("ns.Prices.commit({ [4001] = 90000, [1001] = 200000, [6001] = 150, [2447] = 300, [765] = 250, [2449] = 500, [785] = 900, [2450] = 1200, [2453] = 1500, [9001] = 700 }, { [4001] = 3, [1001] = 150, [6001] = 400, [2447] = 80, [765] = 5, [2449] = 20, [785] = 30, [2450] = 2, [2453] = 9, [9001] = 120 }, time(), 12)");
+  env.exec(`for _, d in ipairs({ { 2447, 'Friedensblume' }, { 765, 'Silberblatt' }, { 2449, 'Erdwurzel' }, { 785, 'Maguskönigskraut' }, { 2450, 'Wilddorn' }, { 2453, 'Beulengras' } }) do Mock.defineItem(d[1], { name = d[2], quality = 1, sellPrice = 10, classID = 7 }) end`);
+  env.exec("ns.Hub.refresh()");
+  env.advance(1);
+  ok("G5 frisch: 'Preise von heute, HH:MM'", /^Preise von heute, \d\d:\d\d$/.test(env.ev(`${T}.status:GetText()`)), env.ev(`${T}.status:GetText()`));
+  rows = goldRows();
+  const have = rows.filter((r) => r[2] !== false);
+  same("G5 Das hast du schon: nach Erlös sortiert (Seide 427500, Bogen 190000); Eisenerz liegt unter dem Mindestwert", have.map((r) => [r[1], r[2]]), [["Seidenballen x5", 427500], ["Wolfsjäger-Bogen x1", 190000]]);
+  const farmNames = rows.filter((r) => r[2] === false && r[3] === false).map((r) => r[1]);
+  same("G5 Das kannst du farmen: Kräuterkunde 75 passt bis Wilddorn (70), nicht Beulengras (100); nach Preis", farmNames, ["Wilddorn", "Maguskönigskraut", "Erdwurzel", "Friedensblume", "Silberblatt"]);
+  same("G5 Das hast du schon: Zeile mit Zeigen-Knopf und Tooltip, Münzsymbole in der Zeile", [env.ev("ns.Hub.entries()[3].canShow"), env.ev("ns.Hub.entries()[3].reason").includes("Erlös nach 5 % Abzug: ")], [true, true]);
+  // Alter
+  env.exec("Mock.skipTime(3 * 86400) ns.Hub.refresh()");
+  same("G5 drei Tage alt: 'neuer Scan lohnt sich'", env.ev(`${T}.status:GetText()`), "Preise sind 3 Tage alt – neuer Scan lohnt sich");
+  env.exec("Mock.skipTime(6 * 86400) ns.Hub.refresh()");
+  same("G5 neun Tage alt: zu alt", env.ev(`${T}.status:GetText()`), "Preise sind 9 Tage alt – zu alt, ich rechne nicht mehr damit. Scanne neu.");
+  ok("G5 zu alter Scan: die Liste fällt auf Auctionator zurück (Seide weiter da), Auctionator-Satz im Kopf", goldRows().some((r) => r[1] === "Seidenballen x5") && /Bis dahin rechne ich mit den Preisen aus Auctionator/.test(env.ev(`${T}.note:GetText()`)), env.ev(`${T}.note:GetText()`));
+  // Ohne Berufe
+  env.exec("ns.Prices.commit({ [2447] = 300 }, { [2447] = 3 }, time(), 1) ns.db.chars[ns.charKey()].professions = {} ns.Hub.refresh()");
+  ok("G5 ohne Berufe: der Satz nennt den nächsten Schritt", entries().some((e) => e[0] === "note" && /^Du hast noch keinen Sammelberuf/.test(e[1])), entries());
+  // Farm-Sitzungen
+  same("G5 ohne Sitzungen: der leere Zustand nennt den nächsten Schritt", entries().filter((e) => e[0] === "note").some((e) => /^Starte im Reiter Farmen eine Sitzung/.test(e[1])), true);
+  env.exec("ns.Prices.commit({ [9001] = 700 }, { [9001] = 120 }, time(), 1)");
+  env.exec(sampleSessions);
+  env.exec("ns.Hub.refresh()");
+  const sess = entries().filter((e) => e[0] === "gold" && e[3] !== false);
+  same("G5 Aus deinen Farm-Sitzungen: nach Gold pro Stunde, je Gebiet bzw. Sitzungsname (Wolfsfell 700 statt 200)", sess.map((e) => [e[1], e[3]]), [["Feralas Kräuter", 51500], ["Gnomeregan", 11600]]);
+  const texts = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.rate then t[#t + 1] = e.reason end end return t end)()");
+  ok("G5 Zuversicht: eine Sitzung 'grobe Schätzung', zwei Sitzungen mit Dauer", /aus 1 Sitzung, 2 h 0 min – grobe Schätzung$/.test(texts[0]) && /aus 2 Sitzungen, 2 h 30 min$/.test(texts[1]), texts);
+  // Tooltip der Zeilen
+  env.exec("Mock.clearTip() local w = ns.Hub.ui.rows[3] w._scripts.OnEnter(w)");
+  ok("G5 Tooltips nennen die Herkunft (Quelle, Alter, Abzug)", env.ev("Mock.tipCalls()").some((c) => /Preis: |Abzug|Scan|Auctionator/.test(c)), env.ev("Mock.tipCalls()"));
+  // Aussehen: im Buch passen fünf Symbolknöpfe vor den Titel
+  const tabs = env.ev("(function() local t = {} for _, b in ipairs({ ns.Hub.ui.tabToday, ns.Hub.ui.tabStock, ns.Hub.ui.tabTreasures, ns.Hub.ui.tabFarm, ns.Hub.ui.tabGold }) do t[#t + 1] = b:IsShown() end return t end)()");
+  same("G5 fünf Reiterknöpfe sichtbar", tabs, [true, true, true, true, true]);
+  if (BOOK) {
+    same("G5 Buch: fünf Knöpfe (5 x 64 + 4 x 4) enden vor dem Titel", env.ev("96 + 5 * 64 + 4 * 4 <= ns.Skin.GEO.TITLE_X"), true);
+  }
+  // Englisch
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.refresh()");
+  same("G5 englisch: Reiter, Stand und Knopf", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabGold)"), /^Prices from today, \d\d:\d\d [AP]M$|^Prices are \d+ days old/.test(env.ev(`${T}.status:GetText()`)), env.ev(`ns.Hub.buttonText(${T}.scan)`)], ["Gold", true, "Scan prices"]);
+  env.clean("G5");
+}
+
+// G6: Diagnose, Dock-Feld, Version
+function ablaufG6_DiagnoseUndFeld(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  ahInstall(env);
+  env.exec("ns.Diagnose.run()");
+  const lines = env.ev("ns.db.diagnose.lines");
+  const line = (id) => lines.find((l) => l.id === id);
+  same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
+  same("G6 Version in Waymark.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.10.0", "0.10.0"]);
+  env.clean("G6");
+}
+
+// G7: ohne die Schnittstellen (Variante nothing): der Reiter sagt es, kein Fehler
+function ablaufG7_FastNichts(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  same("G7 ohne C_AuctionHouse: Scan nicht möglich, kein Fenster, kein Fehler", [env.ev("ns.Scan.supported()"), env.ev("ns.Scan.dock == nil")], [false, true]);
+  env.exec("ns.Hub.show() ns.Hub.setTab('gold')");
+  env.advance(1);
+  same("G7 der Reiter sagt, dass der Scan in diesem Spiel nicht geht (Knopf aus)", [env.ev("tostring(ns.GoldPage.ui.note:GetText())").startsWith("In diesem Spiel kann Waymark das Auktionshaus nicht scannen"), env.ev("ns.GoldPage.ui.scan:IsEnabled()")], [true, false]);
+  env.exec("ns.Act.click(ns.Scan.start)()");
+  same("G7 auch ein Klick startet nichts", env.ev("ns.Scan.isRunning()"), false);
+  env.clean("G7");
+}
+
 // F6: ohne die Schnittstellen (Variante nothing): kein Fehler, der Reiter sagt, was fehlt
 function ablaufF6_FastNichts(env) {
   env.boot();
@@ -11102,6 +11443,13 @@ const PLAN = [
   [ablaufF10_Abgleich, BOTH],
   [ablaufF11_Nachbesserung, BOTH],
   [ablaufF6_FastNichts, ["nothing"]],
+  [ablaufG1_Preisspeicher, BOTH],
+  [ablaufG2_Quellen, BOTH],
+  [ablaufG3_Scan, BOTH],
+  [ablaufG4_ScanGrenzen, BOTH],
+  [ablaufG5_ReiterGold, BOTH],
+  [ablaufG6_DiagnoseUndFeld, BOTH],
+  [ablaufG7_FastNichts, ["nothing"]],
 ];
 
 zusatzStatisch();

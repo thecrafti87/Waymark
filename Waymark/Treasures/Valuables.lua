@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 -- Regel "Wertvolles": ungebundene Gegenstände, die sich zu verkaufen lohnen.
--- Preis: Auctionator, wenn geladen, sonst der Händlerpreis. Mehrere Stapel desselben Gegenstands werden zusammengefasst.
+-- Preis (0.10.0, ns.Prices.resolve): dein eigener Preis, der eigene Scan des Auktionshauses, Auctionator (wenn geladen), sonst der Händlerpreis. Mehrere Stapel desselben Gegenstands werden zusammengefasst.
 -- Graue Gegenstände werden zu einem einzigen Fund "Plunder verkaufen" gebündelt.
 -- Angelegte Gegenstände (stehen nicht in Taschen) und Gegenstände, die "Bessere Ausrüstung" meldet, fehlen hier.
 
@@ -55,15 +55,14 @@ local function run(ctx)
   local finds = {}
   for _, id in ipairs(order) do
     local group = groups[id]
-    local price, why = Compat.auctionPrice(id)
-    local auction = price ~= nil
+    local price, source, _, why = ns.Prices.resolve(id, group.details.sellPrice)
+    local auction = source == "scan" or source == "auctionator"
     if why == "error" then
       auctionFailed = true
     end
-    price = price or group.details.sellPrice or 0
     local total = price * group.count
     if total >= minValue and total > 0 then
-      local key = auction and "valReasonAuction" or "valReasonVendor"
+      local key = auction and "valReasonAuction" or (source == "own" and "valReasonOwn" or "valReasonVendor")
       local score = 30 + math.min(30, math.floor(total / minValue * 5))
       finds[#finds + 1] = Treasures.newFind(RULE, id, group.first.item.link, group.first.where, {
         title = group.details.name,
@@ -88,7 +87,7 @@ local function run(ctx)
     })
   end
   local note
-  if not Compat.isAddOnLoaded("Auctionator") then
+  if not Compat.isAddOnLoaded("Auctionator") and not ns.Prices.hasFreshScan() then
     note = "hintNoAuctionator"
   elseif auctionFailed then
     note = "hintAuctionatorFailed"

@@ -195,6 +195,28 @@ local function stepAddons()
   end)
 end
 
+-- Auktionshaus (0.10.0): welche Funktionen, Ereignisse und Fenster es gibt (nur nachsehen, nichts anfragen)
+local function stepAuction()
+  for _, path in ipairs({ "C_AuctionHouse.SendBrowseQuery", "C_AuctionHouse.RequestMoreBrowseResults", "C_AuctionHouse.HasFullBrowseResults",
+    "C_AuctionHouse.GetBrowseResults", "C_AuctionHouse.IsThrottledMessageSystemReady", "Enum.PlayerInteractionType.Auctioneer",
+    "AuctionHouseFrame", "AuctionHouseFrame.ItemSellFrame", "AuctionHouseFrame.CommoditiesSellFrame" }) do
+    local kind = Compat.typeOf(path)
+    if kind == "nil" and string.find(path, "Frame%.") then
+      kind = type(Compat.rawPath(path)) -- Unterfenster hängen als Feld am Fenster (rawget)
+      kind = kind == "nil" and "nil" or kind
+    end
+    if kind == "nil" then
+      add("auction:" .. path, "missing", "nil")
+    else
+      add("auction:" .. path, "open", kind)
+    end
+  end
+  local events = ns.Scan and ns.Scan.eventStatus or {}
+  for _, event in ipairs(ns.Scan and ns.Scan.events or {}) do
+    add("auction:event:" .. event, events[event] and "open" or "missing", events[event] and "registered" or "unknown event")
+  end
+end
+
 -- Die Brücke zu RestedXP: nur lesen. Hält fest, welcher Weg geklappt hat.
 local function stepBridges()
   local info = ns.Bridges and ns.Bridges.restedxp()
@@ -268,6 +290,7 @@ local STEPS = {
   { "legacy", stepLegacy },
   { "build", stepBuild },
   { "addons", stepAddons },
+  { "auction", stepAuction },
   { "bridges", stepBridges },
   { "pawn", stepPawn },
   { "stats", stepItemStats },

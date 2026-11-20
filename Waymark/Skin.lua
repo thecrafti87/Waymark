@@ -95,10 +95,11 @@ Skin.TAB_ICONS = {
   stock = "Interface\\Icons\\INV_Scroll_03",
   treasures = "Interface\\Icons\\INV_Box_02",
   farm = "Interface\\Icons\\INV_Pick_02", -- 0.9.0 Spitzhacke; Annahme, im Spiel prüfen: dieses Symbol gibt es
+  gold = "Interface\\Icons\\INV_Misc_Coin_01", -- 0.10.0 Münze; Annahme, im Spiel prüfen: dieses Symbol gibt es
 }
 
 -- Maße des Buchs (Geometrie, die Hub.lua nutzt)
-Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330, RIGHT_X = 360, TITLE_X = 430 }
+Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330, RIGHT_X = 360, TITLE_X = 446 } -- 0.10.0: der Titel rückt für den fünften Reiter nach rechts
 
 -- Annahme, im Spiel prüfen: Textur der runden Maske für das Porträt (Datei aus dem Spiel; fehlt sie, bleibt das Porträt eckig)
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"

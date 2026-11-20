@@ -616,9 +616,17 @@ function Compat.inInstance()
   return inside, str(kind)
 end
 
--- Auktionspreis über Auctionator (nur zur Laufzeit gelesen, geschützt).
--- Liefert den Preis, oder nil und den Grund: "absent" (nicht geladen), "error" (Aufruf schlug fehl), "none" (kein Preis bekannt).
+-- Marktpreis eines Gegenstands (Kupfer je Stück), die EINE gemeinsame Stelle (0.10.0). Reihenfolge: der eigene Scan des Auktionshauses
+-- (ns.Prices, nicht älter als 7 Tage), dann Auctionator (nur zur Laufzeit gelesen, geschützt). Eigener Preis und Händlerpreis ergänzt
+-- ns.Prices.resolve. Liefert Preis, nil, Quelle ("scan" oder "auctionator") und bei "scan" die Angaben { price, qty, seen, ageHours, trend };
+-- ohne Preis: nil und den Grund: "absent" (weder Scan noch Auctionator), "error" (Aufruf von Auctionator schlug fehl), "none" (kein Preis bekannt).
 function Compat.auctionPrice(id)
+  if ns.Prices then
+    local entry = ns.Prices.fresh(id)
+    if entry then
+      return entry.price, nil, "scan", entry
+    end
+  end
   if not Compat.isAddOnLoaded("Auctionator") then
     return nil, "absent"
   end
@@ -632,9 +640,53 @@ function Compat.auctionPrice(id)
   end
   price = num(price)
   if price and price > 0 then
-    return price
+    return price, nil, "auctionator"
   end
   return nil, "none"
+end
+
+-- Das Auktionshaus (0.10.0): nur lesen und Anfragen schicken, nie kaufen, bieten oder verkaufen. Jeder Aufruf geschützt.
+-- Annahme, in Forever prüfen: C_AuctionHouse hat SendBrowseQuery, RequestMoreBrowseResults, HasFullBrowseResults, GetBrowseResults und
+-- IsThrottledMessageSystemReady wie in Retail (Warcraft Wiki: API C_AuctionHouse).
+Compat.ah = {}
+
+function Compat.ah.available()
+  return Compat.has("C_AuctionHouse.SendBrowseQuery") and Compat.has("C_AuctionHouse.RequestMoreBrowseResults")
+    and Compat.has("C_AuctionHouse.HasFullBrowseResults") and Compat.has("C_AuctionHouse.GetBrowseResults")
+end
+
+-- Darf eine Anfrage raus? Fehlt die Funktion oder ist der Wert unlesbar, gilt: ja (das Spiel lehnt sonst selbst ab)
+function Compat.ah.throttleReady()
+  local ok, ready = try("C_AuctionHouse.IsThrottledMessageSystemReady")
+  if not ok or isSecret(ready) or type(ready) ~= "boolean" then
+    return true
+  end
+  return ready
+end
+
+-- Leere Suche über alle Gegenstände. Liefert true, wenn der Aufruf lief.
+function Compat.ah.sendBrowseQuery(query)
+  local ok = try("C_AuctionHouse.SendBrowseQuery", query)
+  return ok == true
+end
+
+function Compat.ah.requestMore()
+  local ok = try("C_AuctionHouse.RequestMoreBrowseResults")
+  return ok == true
+end
+
+function Compat.ah.hasFull()
+  local ok, full = try("C_AuctionHouse.HasFullBrowseResults")
+  return ok and not isSecret(full) and full == true
+end
+
+-- Die (kumulative) Ergebnisliste oder nil
+function Compat.ah.browseResults()
+  local ok, list = try("C_AuctionHouse.GetBrowseResults")
+  if not ok or type(list) ~= "table" or isSecret(list) then
+    return nil
+  end
+  return list
 end
 
 ---------------------------------------------------------------------------

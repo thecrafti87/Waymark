@@ -1091,6 +1091,74 @@ const SCENES = [
     },
   },
   {
+    id: "gold",
+    title: "Reiter Gold und Feld am Auktionshaus (0.10.0)",
+    intro: "Der Reiter Gold: leer (noch kein Scan), nach einem Scan (Das hast du schon, Das kannst du farmen, Aus deinen Farm-Sitzungen), während des Scans (Fortschritt) und das kleine Feld am Auktionshaus. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      if (LOOK === "book") sampleCharacter(env);
+      const items = [
+        [7001, "Seidenballen", 3, 50000, 14, 90000, 3], [7002, "Wolfsjäger-Bogen", 3, 15000, 1, 200000, 2], [7003, "Runenverziertes Amulett der Ahnen", 4, 12000, 1, 450000, 1],
+        [7004, "Mondstein", 3, 5000, 6, 18000, 40], [7005, "Mithrilbarren", 2, 900, 22, 4200, 160], [7006, "Mondblume", 1, 40, 80, 250, 400],
+        [7007, "Dickes Leder", 1, 200, 30, 330, 120], [7008, "Feuerblüte", 1, 100, 12, 1900, 9],
+      ];
+      env.exec(items.map(([id, name, q, sell]) => `Mock.defineItem(${id}, { name = ${JSON.stringify(name)}, quality = ${q}, sellPrice = ${sell}, classID = 7 })`).join(" "));
+      env.exec(items.map(([id, , , , count], i) => `Mock.put(0, ${10 + i}, ${id}, ${count})`).join(" ") + " Mock.fire('BAG_UPDATE_DELAYED')");
+      env.exec(`for _, d in ipairs({ { 2447, 'Friedensblume' }, { 2449, 'Erdwurzel' }, { 785, 'Maguskönigskraut' }, { 2450, 'Wilddorn' }, { 3356, 'Königsblut' }, { 3818, 'Blassblatt' },
+        { 3821, 'Golddorn' }, { 8838, 'Sonnengras' }, { 13463, 'Traumblatt' }, { 13467, 'Eiskappe' } }) do Mock.defineItem(d[1], { name = d[2], quality = 1, sellPrice = 10, classID = 7 }) end`);
+      const only = ["WaymarkHubFrame"];
+      const stages = [];
+      env.exec("AuctionHouseFrame:SetSize(800, 520) AuctionHouseFrame:SetPoint('CENTER', UIParent, 'CENTER', 0, 60)");
+      const rows = 3400;
+      env.exec(`local rows = {} for i = 1, ${rows} do rows[i] = { 60000 + i, 100 + i * 7, i % 9 + 1 } end Mock.installAuctionHouse({ rows = rows, page = 500 })`);
+      env.advance(1);
+      env.exec("ns.Hub.show() ns.Hub.setTab('gold')");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: noch kein Scan, Auktionshaus zu (der nächste Schritt steht da)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold leer" }) });
+      // Scan fertig: Preise, Sitzungen
+      env.exec(`Mock.ah.auto = false
+        local p, q = {}, {}
+        local prices = { [7001] = { 90000, 3 }, [7002] = { 200000, 2 }, [7003] = { 450000, 1 }, [7004] = { 18000, 40 }, [7005] = { 4200, 160 }, [7006] = { 250, 400 }, [7007] = { 330, 120 }, [7008] = { 1900, 9 },
+          [2447] = { 320, 210 }, [2449] = { 540, 90 }, [785] = { 900, 30 }, [2450] = { 1250, 4 }, [3356] = { 2100, 18 }, [3818] = { 2900, 60 }, [3821] = { 6100, 120 }, [8838] = { 11800, 7 }, [13463] = { 28000, 5 }, [13467] = { 21000, 33 } }
+        for id, v in pairs(prices) do p[id], q[id] = v[1], v[2] end
+        ns.Prices.commit(p, q, time() - 86400, 14)
+        for id, v in pairs(prices) do p[id] = math.floor(v[1] * (id == 7004 and 0.8 or (id == 3821 and 1.3 or 1.02))) end
+        Mock.skipTime(3600 * 4)
+        ns.Prices.commit(p, q, time(), 14)
+        Mock.defineItem(9001, { name = "Wolfsfell", quality = 1, sellPrice = 200 })
+        Mock.defineItem(9002, { name = "Mondstein", quality = 3, sellPrice = 5000 })
+        local f = ns.db.chars[ns.charKey()].farm or { sessions = {} } ns.db.chars[ns.charKey()].farm = f
+        local function past(id, name, zone, secs, coins, vendor, loot, zsecs, coinsZ)
+          f.sessions[#f.sessions + 1] = { id = id, name = name, zone = zone, started = 1795000000 + #f.sessions * 100000, day = "2026-11-18", state = "ended", acc = secs,
+            coins = coins, vendor = vendor, spent = 0, loot = loot or {}, zsecs = zsecs, coinsZ = coinsZ }
+        end
+        past("p1", "Gnomeregan Runde", "Gnomeregan", 5400, 72000, 310000, { [7003] = { id = 7003, name = "Runenverziertes Amulett der Ahnen", quality = 4, count = 1, sold = 0, unit = 450000, src = "auction", zones = { Gnomeregan = 1 } } }, { Gnomeregan = 5400 }, { Gnomeregan = 72000 })
+        past("p2", "Gnomeregan Nacht", "Gnomeregan", 3600, 12000, 0, { [9001] = { id = 9001, name = "Wolfsfell", quality = 1, count = 30, sold = 0, unit = 200, src = "vendor", zones = { Gnomeregan = 30 } } }, { Gnomeregan = 3600 }, { Gnomeregan = 12000 })
+        past("p3", "Feralas Kräuter", "Feralas", 7200, 15000, 88000, { [3821] = { id = 3821, name = "Golddorn", quality = 1, count = 40, sold = 0, unit = 5800, src = "auction" } })
+        past("p4", "Brachland · 19.11.2026", "Brachland", 1500, 41000, 0, { [9001] = { id = 9001, name = "Wolfsfell", quality = 1, count = 14, sold = 0, unit = 200, src = "vendor" } })
+        ns.Hub.refresh()`);
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: nach einem Scan (Das hast du schon)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Scan" }) });
+      env.exec("ns.Hub.scrollTo(7)");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: weiter unten (Das kannst du farmen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold farmen" }) });
+      env.exec("ns.Hub.scrollTo(1000)");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: ganz unten (Aus deinen Farm-Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Sitzungen" }) });
+      // Scan läuft
+      env.exec("Mock.openAuction() ns.Hub.scrollTo(0) ns.Act.click(ns.Scan.start)() Mock.ahRespond() Mock.ahRespond()");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: der Scan läuft (Fortschritt, Knopf „Abbrechen“)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold scannt" }) });
+      stages.push({ title: "Feld am Auktionshaus während des Scans", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkAuctionDock"], title: "Feld scannt", padding: 30 }) });
+      env.exec("ns.Scan.cancel() ns.Hub.ui.frame:Hide()");
+      env.advance(1);
+      stages.push({ title: "Feld am Auktionshaus, bereit zum Scannen", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkAuctionDock"], title: "Feld bereit", padding: 30 }) });
+      return stages;
+    },
+  },
+  {
     id: "meldungen",
     title: "Meldungen, Menü, Rückfrage, Tracker, Minikarte",
     intro: "Kleine Elemente einzeln: Toast „Ziel erreicht“, Rechtsklick-Menü an der Leiste, Rückfragefeld, Tracker „Jetzt dran“ und der Minikarten-Knopf mit Tooltip.",

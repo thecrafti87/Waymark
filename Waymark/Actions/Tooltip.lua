@@ -1,6 +1,7 @@
 local ADDON, ns = ...
 
--- Tooltip-Zusatz (0.4.0): bis zu drei kurze Zeilen mit dem Wort "Waymark" davor an Gegenstands-Tooltips.
+-- Tooltip-Zusatz (0.4.0): bis zu drei kurze Zeilen mit dem Wort "Waymark" davor an Gegenstands-Tooltips. Dazu (0.10.0) eine Preiszeile, wenn
+-- Waymark einen Marktpreis kennt (eigener Scan oder Auctionator, Compat.auctionPrice) mit der Quelle.
 -- Der ganze Rückruf läuft geschützt: ein Fehler darf den Tooltip nie zerstören. Im Kampf wird nichts angehängt.
 -- Das Tooltip ändert nichts im Spiel (nur die eigene Anzeige), darum läuft es nicht über ns.Act.run.
 
@@ -164,6 +165,18 @@ local function learnOrListLine(id)
   return table.concat(parts, "; ")
 end
 
+-- Die Preiszeile: Marktpreis je Stück mit Quelle ("eigener Scan, vor 3 Stunden" / "Auctionator"), oder nil
+local function priceLine(id)
+  local price, _, source, info = Compat.auctionPrice(id)
+  if not price then
+    return nil
+  end
+  if source == "scan" and info then
+    return string.format(L.tipPriceScan, ns.formatMoney(price), ns.Hub.ageText(info.seen, "goldStatusNone"))
+  end
+  return string.format(L.tipPriceAuctionator, ns.formatMoney(price))
+end
+
 -- Die Zeilen für einen Gegenstand (ohne das Wort "Waymark")
 function Tooltip.linesFor(id, link)
   local lines = {}
@@ -174,6 +187,10 @@ function Tooltip.linesFor(id, link)
     if line and #lines < MAX_LINES then
       lines[#lines + 1] = line
     end
+  end
+  local price = priceLine(id)
+  if price then
+    lines[#lines + 1] = price -- 0.10.0: zusätzlich zu den bis zu drei Zeilen
   end
   return lines
 end

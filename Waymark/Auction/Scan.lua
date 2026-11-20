@@ -1,0 +1,492 @@
+local ADDON, ns = ...
+
+-- Auktionshaus-Scan (0.10.0): liest auf Klick des Spielers die Preise aller Gegenstände und gibt sie an ns.Prices (Preisspeicher).
+-- Gebaut ist es nur mit der öffentlichen Schnittstelle des Spiels (C_AuctionHouse, Warcraft Wiki); der Code ist ganz eigener Code.
+--
+-- Regeln: Start nur auf Klick (Act.click). Keine Schleife von selbst. Waymark kauft, bietet, verkauft und storniert nie. Im Kampf wird nichts
+-- gelesen (ein laufender Scan pausiert und geht danach weiter; ist das Auktionshaus dann zu, bricht er ab).
+-- Ablauf: eine leere Suche (SendBrowseQuery), dann RequestMoreBrowseResults, bis HasFullBrowseResults wahr ist. Die Ergebnisliste des Spiels
+-- ist kumulativ: nur das Neue wird verarbeitet. Je Gegenstand zählt der niedrigste Preis, die Mengen werden summiert.
+-- Nur solange der eigene Scan auf eine Antwort wartet, reagiert Waymark auf die Ergebnis-Ereignisse (der Spieler kann nebenher selbst suchen).
+-- Drossel: jede Anfrage nur, wenn IsThrottledMessageSystemReady wahr ist (sonst warten, höchstens ein Versuch je Sekunde); Zeitlimit je Seite 20 s.
+-- Pause, solange das Verkaufsfenster des Auktionshauses sichtbar ist (dort stören eigene Anfragen die Oberfläche des Spiels).
+-- Abbruch: das bisher Gelesene wird nicht gespeichert (es überschriebe vollständige Daten); der Versuch bleibt als "abgebrochen" vermerkt.
+-- C_AuctionHouse.ReplicateItems wird nicht benutzt.
+-- Alle Annahmen: in Forever prüfen (Ereignisnamen, Felder itemKey.itemID, minPrice, totalQuantity, Frame AuctionHouseFrame).
+
+local Compat = ns.Compat
+local L = ns.L
+local Theme = ns.Theme
+local Act = ns.Act
+local Prices = ns.Prices
+
+local Scan = { listeners = {}, eventStatus = {}, open = false, state = { phase = "idle" } }
+ns.Scan = Scan
+
+local PAGE_TIMEOUT = 20 -- Sekunden, die eine Anfrage auf Antwort wartet
+local RETRY_GAP = 1 -- Sekunden zwischen zwei Versuchen (Drossel, Pause)
+
+local EVENTS = {
+  "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+  "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE",
+  "AUCTION_HOUSE_THROTTLED_SYSTEM_READY",
+}
+Scan.events = EVENTS
+
+local function now()
+  return (type(time) == "function") and time() or 0
+end
+
+---------------------------------------------------------------------------
+-- Hörer
+---------------------------------------------------------------------------
+
+function Scan.addListener(fn)
+  if type(fn) == "function" then
+    Scan.listeners[#Scan.listeners + 1] = fn
+  end
+end
+
+local refreshDock
+
+local function changed()
+  refreshDock()
+  for _, fn in ipairs(Scan.listeners) do
+    ns.safe("scan:listener", fn)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Zustand
+---------------------------------------------------------------------------
+
+function Scan.supported()
+  return Compat.ah.available()
+end
+
+function Scan.isRunning()
+  return Scan.state.phase == "running"
+end
+
+-- Ist das Verkaufsfenster des Auktionshauses zu sehen? Annahme, in Forever prüfen: AuctionHouseFrame.ItemSellFrame und .CommoditiesSellFrame
+local function sellVisible()
+  return Act.gameShown("AuctionHouseFrame.ItemSellFrame") == true or Act.gameShown("AuctionHouseFrame.CommoditiesSellFrame") == true
+end
+
+-- Kann ein Scan starten? Liefert true oder false und einen Schlüssel in Locale.lua
+function Scan.canStart()
+  if Scan.isRunning() then
+    return false, "goldBusy"
+  end
+  if not Scan.supported() then
+    return false, "goldNoApi"
+  end
+  if not Scan.open then
+    return false, "goldNeedAH"
+  end
+  if ns.inCombat() then
+    return false, "restsInCombat"
+  end
+  return true
+end
+
+-- Der Satz zum Fortschritt (oder nil, wenn nichts läuft)
+function Scan.progressText()
+  local st = Scan.state
+  if st.phase ~= "running" then
+    return nil
+  end
+  if st.paused == "sell" then
+    return L.goldPausedSell
+  elseif st.paused == "combat" then
+    return L.goldPausedCombat
+  elseif (st.distinct or 0) == 0 then
+    return L.goldWaiting
+  end
+  return string.format(L.goldScanning, ns.formatNumber(st.distinct))
+end
+
+---------------------------------------------------------------------------
+-- Ablauf
+---------------------------------------------------------------------------
+
+local function schedule(delay)
+  ns.schedule("auctionScan", delay, function()
+    Scan.tick()
+  end)
+end
+
+local FAIL_KEYS = {
+  closed = "goldFailClosed", timeout = "goldFailTimeout", error = "goldFailError", failure = "goldFailFailure", cancel = "goldFailCancel",
+}
+
+-- Bricht ab. Das Gelesene wird nicht gespeichert; der Versuch bleibt vermerkt.
+function Scan.abort(reason)
+  local st = Scan.state
+  if st.phase ~= "running" then
+    return
+  end
+  st.phase = "failed"
+  st.reason = reason
+  Prices.recordTry(st.distinct or 0, now(), reason)
+  st.price, st.qty = nil, nil
+  ns.print(L[FAIL_KEYS[reason] or "goldFailError"])
+  changed()
+end
+
+function Scan.cancel()
+  Scan.abort("cancel")
+end
+
+local function finish()
+  local st = Scan.state
+  local seconds = math.max(0, now() - (st.startedAt or now()))
+  local count = Prices.commit(st.price, st.qty, now(), seconds)
+  st.phase, st.count, st.seconds = "done", count, seconds
+  st.price, st.qty = nil, nil
+  ns.print(string.format(L.goldScanDone, ns.formatNumber(count), seconds))
+  if ns.Treasures then
+    ns.Treasures.invalidate() -- die Schätze rechnen mit den neuen Preisen
+  end
+  changed()
+end
+
+-- Schickt die nächste Anfrage (erst die leere Suche, dann "mehr")
+local function send()
+  local st = Scan.state
+  local ok
+  if st.step == "query" then
+    ok = Compat.ah.sendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
+  else
+    ok = Compat.ah.requestMore()
+  end
+  if not ok then
+    Scan.abort("error")
+    return
+  end
+  st.awaiting = true
+  st.deadline = GetTime() + PAGE_TIMEOUT
+  schedule(RETRY_GAP)
+end
+
+-- Verarbeitet die Ergebnisse, die dazugekommen sind
+local function onResults()
+  local st = Scan.state
+  if st.phase ~= "running" or not st.awaiting then
+    return -- nur, solange der eigene Scan wartet
+  end
+  if ns.inCombat() then
+    st.missed = true -- im Kampf wird nichts gelesen; nach dem Kampf geholt
+    return
+  end
+  st.missed = nil
+  local list = Compat.ah.browseResults()
+  if not list then
+    Scan.abort("error")
+    return
+  end
+  for i = (st.processed or 0) + 1, #list do
+    local entry = list[i]
+    local key = type(entry) == "table" and not Compat.isSecret(entry) and entry.itemKey or nil
+    local id = type(key) == "table" and Compat.num(key.itemID) or nil
+    local price = type(entry) == "table" and Compat.num(entry.minPrice) or nil
+    local qty = type(entry) == "table" and Compat.num(entry.totalQuantity) or nil
+    if id and price and price > 0 and qty and qty > 0 then
+      local known = st.price[id]
+      if not known then
+        st.price[id], st.qty[id] = price, qty
+        st.distinct = st.distinct + 1
+      else
+        if price < known then
+          st.price[id] = price
+        end
+        st.qty[id] = st.qty[id] + qty
+      end
+    end
+  end
+  st.processed = #list
+  st.awaiting = false
+  st.step = "more"
+  if Compat.ah.hasFull() then
+    finish()
+    return
+  end
+  changed()
+  Scan.tick()
+end
+
+-- Der Takt (einmal je Sekunde, solange ein Scan läuft): Pausen, Drossel, Zeitlimit, nächste Anfrage
+function Scan.tick()
+  local st = Scan.state
+  if st.phase ~= "running" then
+    return
+  end
+  if not Scan.open then
+    Scan.abort("closed")
+    return
+  end
+  local pause
+  if ns.inCombat() then
+    pause = "combat"
+  elseif sellVisible() then
+    pause = "sell"
+  end
+  if pause then
+    if st.paused ~= pause then
+      st.paused = pause
+      changed()
+    end
+    schedule(RETRY_GAP)
+    return
+  end
+  if st.paused then
+    st.paused = nil
+    changed()
+  end
+  if st.awaiting then
+    if st.missed then
+      onResults()
+      return
+    end
+    if GetTime() > st.deadline then
+      Scan.abort("timeout")
+      return
+    end
+    schedule(RETRY_GAP)
+    return
+  end
+  if not Compat.ah.throttleReady() then
+    schedule(RETRY_GAP) -- die Drossel des Spiels: auf AUCTION_HOUSE_THROTTLED_SYSTEM_READY oder den nächsten Takt warten
+    return
+  end
+  send()
+end
+
+-- Startet den Scan. Nur aus einem Klick (Act.click); sonst wird nichts getan.
+function Scan.start()
+  if not Act.clicking then
+    Act.refused = Act.refused + 1
+    return false, "click"
+  end
+  local ok, why = Scan.canStart()
+  if not ok then
+    ns.print(L[why])
+    return false, why
+  end
+  Scan.state = { phase = "running", step = "query", processed = 0, distinct = 0, price = {}, qty = {}, startedAt = now() }
+  changed()
+  Scan.tick()
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Auktionshaus offen oder zu
+---------------------------------------------------------------------------
+
+-- AUCTION_HOUSE_SHOW und PLAYER_INTERACTION_MANAGER_FRAME_SHOW können beide feuern: der Merker setzt nur bei einem Wechsel
+local function setOpen(on)
+  on = on and true or false
+  if Scan.open == on then
+    return
+  end
+  Scan.open = on
+  if not on and Scan.isRunning() then
+    Scan.abort("closed")
+  end
+  changed()
+end
+
+local function isAuctioneer(kind)
+  local want = Compat.num(Compat.resolve("Enum.PlayerInteractionType.Auctioneer"))
+  return want ~= nil and Compat.num(kind) == want
+end
+
+local handlers = {}
+
+function handlers.AUCTION_HOUSE_SHOW()
+  setOpen(true)
+end
+
+function handlers.AUCTION_HOUSE_CLOSED()
+  setOpen(false)
+end
+
+function handlers.PLAYER_INTERACTION_MANAGER_FRAME_SHOW(kind)
+  if isAuctioneer(kind) then
+    setOpen(true)
+  end
+end
+
+function handlers.PLAYER_INTERACTION_MANAGER_FRAME_HIDE(kind)
+  if isAuctioneer(kind) then
+    setOpen(false)
+  end
+end
+
+function handlers.AUCTION_HOUSE_BROWSE_RESULTS_UPDATED()
+  onResults()
+end
+
+function handlers.AUCTION_HOUSE_BROWSE_RESULTS_ADDED()
+  onResults()
+end
+
+function handlers.AUCTION_HOUSE_BROWSE_FAILURE()
+  local st = Scan.state
+  if st.phase == "running" and st.awaiting then
+    Scan.abort("failure")
+  end
+end
+
+function handlers.AUCTION_HOUSE_THROTTLED_SYSTEM_READY()
+  local st = Scan.state
+  if st.phase == "running" and not st.awaiting then
+    ns.schedule("auctionScan", 0, function()
+      Scan.tick()
+    end)
+  end
+end
+
+local function startEvents()
+  if not Compat.has("CreateFrame") then
+    return
+  end
+  local made, frame = pcall(CreateFrame, "Frame")
+  if not made or type(frame) ~= "table" then
+    return
+  end
+  Scan.frame = frame
+  frame:SetScript("OnEvent", function(_, event, ...)
+    local handler = handlers[event]
+    if handler then
+      ns.safe("scan:" .. event, handler, ...)
+    end
+  end)
+  -- Annahme, in Forever prüfen: nicht jedes Ereignis gibt es; ein Fehlschlag ist hier kein Problem (die Diagnose zeigt es)
+  for _, event in ipairs(EVENTS) do
+    Scan.eventStatus[event] = pcall(frame.RegisterEvent, frame, event) and true or false
+  end
+end
+
+startEvents()
+
+ns.addHook("combatStart", function()
+  if Scan.dock then
+    Scan.dock.frame:Hide() -- im Kampf zeigt Waymark kein Feld
+  end
+  if Scan.isRunning() then
+    Scan.state.paused = "combat"
+  end
+end)
+
+ns.addHook("combatEnd", function()
+  if Scan.isRunning() then
+    Scan.tick()
+  end
+  refreshDock()
+end)
+
+-- Nach einem Ladebildschirm ist kein Auktionshaus offen
+ns.addHook("enterWorld", function()
+  if Scan.isRunning() then
+    Scan.abort("closed")
+  end
+  Scan.open = false
+  refreshDock()
+end)
+
+---------------------------------------------------------------------------
+-- Das kleine Feld am Auktionshaus
+---------------------------------------------------------------------------
+
+local DOCK_W, DOCK_H = 340, 112
+
+local function dockStatusLine()
+  local progress = Scan.progressText()
+  if progress then
+    return progress
+  end
+  local status = Prices.status()
+  if status and status.scanned then
+    return string.format(L.goldDockLast, ns.Hub.ageText(status.scanned, "goldDockNever"))
+  end
+  return L.goldDockNever
+end
+
+local function buildDock()
+  local frame = CreateFrame("Frame", "WaymarkAuctionDock", UIParent)
+  frame:SetSize(DOCK_W, DOCK_H)
+  pcall(frame.SetFrameStrata, frame, "HIGH")
+  frame:EnableMouse(true)
+  Theme.window(frame, { alpha = 0.95, dark = true })
+  local dock = { frame = frame }
+  dock.title = Theme.text(frame, "rowTitle")
+  dock.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -6)
+  dock.title:SetWidth(DOCK_W - 16)
+  dock.why = Theme.text(frame, "line")
+  dock.why:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -24)
+  dock.why:SetWidth(DOCK_W - 16)
+  dock.why:SetHeight(30)
+  pcall(dock.why.SetWordWrap, dock.why, true)
+  pcall(dock.why.SetMaxLines, dock.why, 2)
+  dock.status = Theme.text(frame, "line")
+  dock.status:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -58)
+  dock.status:SetWidth(DOCK_W - 16)
+  pcall(dock.status.SetMaxLines, dock.status, 1)
+  dock.button = Theme.button(frame, DOCK_W - 16, 22, Act.click(function()
+    ns.safe("scan:dockclick", function()
+      if Scan.isRunning() then
+        Scan.cancel()
+      else
+        Scan.start()
+      end
+    end)
+  end), "primary")
+  dock.button:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -80)
+  frame:Hide()
+  return dock
+end
+
+local function setButton(button, text)
+  if button.waymarkLabel then
+    button.waymarkLabel:SetText(text)
+  else
+    button:SetText(text)
+  end
+end
+
+-- Zeigt oder verbirgt das Feld und schreibt seine Texte. Nie im Kampf.
+function refreshDock()
+  if not Scan.open or ns.inCombat() or not Scan.supported() then
+    if Scan.dock then
+      Scan.dock.frame:Hide()
+    end
+    return
+  end
+  if not Scan.dock then
+    Scan.dock = buildDock()
+    local host = Compat.rawPath("AuctionHouseFrame")
+    local dock = Scan.dock
+    dock.frame:ClearAllPoints()
+    if type(host) == "table" then
+      -- unter dem Fenster des Auktionshauses, am linken Rand
+      dock.frame:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 0, -2)
+      Compat.callMethod(host, "HookScript", "OnHide", function()
+        dock.frame:Hide()
+      end)
+    else
+      dock.frame:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
+    end
+    pcall(dock.frame.SetClampedToScreen, dock.frame, true)
+  end
+  local dock = Scan.dock
+  dock.title:SetText(L.goldDockTitle)
+  dock.why:SetText(L.goldDockWhy)
+  dock.status:SetText(dockStatusLine())
+  local running = Scan.isRunning()
+  setButton(dock.button, running and L.goldBtnCancel or L.goldBtnScan)
+  Compat.callMethod(dock.button, "SetEnabled", running or Scan.canStart())
+  dock.frame:Show()
+end
+
+ns.addHook("language", refreshDock)
