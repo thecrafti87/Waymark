@@ -1570,6 +1570,14 @@ function M.installMerchantAndMail(opts)
     M.timerSeq = M.timerSeq + 1
     M.timers[#M.timers + 1] = { due = M.clockMs + 200, fn = function() M.fire("PLAYER_MONEY") M.fire("BAG_UPDATE_DELAYED") end, seq = M.timerSeq }
   end
+  -- Rückkauf-Plätze lesen (Annahme wie in Waymark: GetNumBuybackItems, GetBuybackItemInfo(platz) = Name, Symbol, Preis, Anzahl)
+  function GetNumBuybackItems() read() return W.merchantOpen and W.buyback and #W.buyback or 0 end
+  function GetBuybackItemInfo(index)
+    read()
+    local e = W.merchantOpen and W.buyback and W.buyback[index]
+    if not e then return nil end
+    return "Rückkauf " .. tostring(e.id), 134400, e.price, e.count or 1, 1, true
+  end
   function ClickSendMailItemButton(n)
     change("ClickSendMailItemButton")
     if not W.mailOpen or not W.sendTab then violation("Anhang ohne offenen Reiter Senden") return end

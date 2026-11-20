@@ -236,7 +236,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.9.0");
+  same("Version", env.ev("ns.version"), "0.9.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -258,7 +258,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.9\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.9\.1 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -8535,7 +8535,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.9.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.9.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8701,7 +8701,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.9.0", env.ev("ns.version"), "0.9.0");
+  same("E1 Version 0.9.1", env.ev("ns.version"), "0.9.1");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -10154,7 +10154,7 @@ function ablaufF5_Reiter(env) {
   const tipOf = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()").filter((c) => /^AddLine:/.test(c)).join("|"); };
   ok("F5 Zusammenfassung: Tooltip 'Gefarmt = Münzen + Verkauf beim Händler + Wert der Beute, die du noch hast.'", /Gefarmt = Münzen \+ Verkauf beim Händler \+ Wert der Beute, die du noch hast\./.test(tipOf("ns.FarmPage.ui.summaryTip")), tipOf("ns.FarmPage.ui.summaryTip"));
   ok("F5 Kachel Münzen: Tooltip nennt Quest-Belohnungen und Handel", /Gold, das du aufgehoben hast\. Auch Quest-Belohnungen und Handel zählen hier\./.test(tipOf("ns.FarmPage.ui.tiles[1]")));
-  ok("F5 Kachel Wert der Beute: Tooltip nennt die Reihenfolge der Preise", /dein eigener Preis, sonst Auktionshaus, sonst Händler\. Verkaufte Stücke zählen als Verkauf\./.test(tipOf("ns.FarmPage.ui.tiles[2]")));
+  ok("F5 Kachel Wert der Beute: Tooltip nennt die Reihenfolge der Preise", /dein eigener Preis, sonst Auktionshaus, sonst Händler\. Verschickte, versteigerte oder verbrauchte Stücke erkennt Waymark nicht./.test(tipOf("ns.FarmPage.ui.tiles[2]")));
   ok("F5 Kachel Verkauf beim Händler: Tooltip nennt auch frühere Dinge", /auch Dinge, die du schon vorher hattest\./.test(tipOf("ns.FarmPage.ui.tiles[3]")));
   ok("F5 die Zusammenfassung steht in der größten Schrift der Seite (mindestens 16 Punkt)", env.ev("(function() local f = _G[ns.FarmPage.ui.summary._inherits] if type(f) == 'table' and f.GetFont then return select(2, f:GetFont()) or 0 end return ns.FarmPage.ui.summary._inherits == 'GameFontNormalLarge' and 16 or 0 end)()") >= 16, env.ev("ns.FarmPage.ui.summary._inherits"));
   // Beute: sortiert nach Wert, mit Quelle als Wort
@@ -10385,6 +10385,162 @@ function ablaufF7_HaendlerRueckkauf(env) {
   same("F7 nach dem Kampf wird der Ort nachgetragen", env.ev("ns.Farm.current().zone"), "Brachland");
   env.exec("ns.Farm.stop()");
   env.clean("F7");
+}
+
+// F8 (0.9.1 nach der zweiten Prüfung): Verkauf nach Sitzungsende und über Sitzungen hinweg, Rückkauf (erneutes Öffnen, mehrere, fehlgeschlagen,
+// Altware), "Sonstiges" im Stand des Ziels, Merker beim Ladebildschirm, Hinweiszeile
+function ablaufF8_VerkaufRueckkauf(env) {
+  farmEnv(env);
+  const sess = (n) => `ns.Farm.list()[${n}]`; // 1 = die neueste
+  const sold = (n, id) => env.ev(`(function() local e = ${sess(n)}.loot[${id}] return e and e.sold or 0 end)()`);
+  const vendor = (n) => env.ev(`${sess(n)}.vendor`);
+  const goal = (mode, target) => env.ev(`(function() local g = ns.Goals.create({ id = "goldfarm", span = "today", target = ${target}, mode = ${mode ? JSON.stringify(mode) : "nil"} }) return g.uid end)()`);
+  const current = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == "${uid}" then return e.result.current end end end)()`);
+  const sell = (bag, slot, money) => { env.exec(`Mock.removeItem(${bag}, ${slot})`); farmMoney(env, money); env.advance(2); };
+  const gLoot = goal("loot", 500000);
+  const gPlain = goal(null, 500000);
+
+  // 1. Verkauf nach dem Beenden: die Beute zählt nicht mehr als "noch da", der Erlös (keine Sitzung läuft) steht nur im Ziel
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) ns.Farm.stop()");
+  same("F8 vor dem Verkauf zählt die Beute der beendeten Sitzung (5 x 200)", [farmStats(env, sess(1)).loot, current(gLoot)], [1000, 1000]);
+  env.exec("Mock.openMerchant({})");
+  sell(0, 9, 1000);
+  same("F8 Verkauf NACH dem Beenden: die Beute gilt als verkauft (sold 5), der Wert der Beute ist 0", [sold(1, 9001), farmStats(env, sess(1)).loot], [5, 0]);
+  same("F8 ohne laufende Sitzung zählt der Erlös nicht als Verkauf der Sitzung", vendor(1), 0);
+  same("F8 das Ziel mit Beutewert zählt nichts doppelt (1000 Erlös, die Beute ist weg)", [current(gLoot), current(gPlain)], [1000, 1000]);
+  env.exec("Mock.closeMerchant()");
+
+  // 2. Verkauf von Beute der Sitzung A, während Sitzung B läuft: neueste zuerst, Erlös bei B
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9002, 3);
+  env.exec("Mock.put(0, 10, 9002, 3) ns.Farm.stop() ns.Farm.start()");
+  farmLoot(env, 9002, 2);
+  env.exec("Mock.put(0, 11, 9002, 2) Mock.openMerchant({})");
+  sell(0, 10, 15000);
+  sell(0, 11, 10000);
+  same("F8 Verkauf während B läuft: von der neuesten Sitzung zuerst abgezogen (B 2, A 3)", [sold(1, 9002), sold(2, 9002)], [2, 3]);
+  same("F8 der Erlös zählt bei der laufenden Sitzung B, die Beute zählt bei keiner mehr", [vendor(1), vendor(2), farmStats(env, sess(1)).loot, farmStats(env, sess(2)).loot], [25000, 0, 0, 0]);
+  const all = (key) => env.ev(`(function() local st = ns.Farm.statsAll() return st.${key} end)()`);
+  same("F8 'Alle zusammen' zählt nichts doppelt (Verkauf 25000 + 1000 der ersten Sitzung ohne Erlös, Beute 0)", [all("lootValue"), all("vendor")], [0, 25000]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+
+  // 3. Rückkauf nach erneutem Öffnen des Händlers (die Preise der Rückkauf-Plätze sind beim Öffnen schon lesbar)
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 4);
+  env.exec("Mock.put(0, 12, 9001, 4) Mock.openMerchant({})");
+  sell(0, 12, 800);
+  env.exec("Mock.closeMerchant()");
+  same("F8 Rückkauf: vorher 4 verkauft, 800 Verkauf", [sold(1, 9001), vendor(1)], [4, 800]);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 4, price = 800 } } Mock.openMerchant({})");
+  env.exec("BuybackItem(1)");
+  env.advance(2);
+  same("F8 Rückkauf nach erneutem Öffnen: die Stücke zählen wieder, der Verkauf sinkt auf 0, keine Ausgabe", [sold(1, 9001), vendor(1), env.ev(`${sess(1)}.spent`)], [0, 0, 0]);
+  env.exec("Mock.closeMerchant()");
+
+  // 4. Drei Rückkäufe schnell hintereinander (ein Geldereignis für alle drei) und einzeln
+  env.exec("Mock.removeItem(0, 12)");
+  farmLoot(env, 9002, 1);
+  farmLoot(env, 9004, 3);
+  env.exec("Mock.put(0, 13, 9001, 4) Mock.put(0, 14, 9002, 1) Mock.put(0, 15, 9004, 3) Mock.openMerchant({})");
+  sell(0, 13, 800);
+  sell(0, 14, 5000);
+  sell(0, 15, 90);
+  same("F8 drei Verkäufe: 5890 Verkauf", vendor(1), 5890);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 4, price = 800 }, { id = 9002, count = 1, price = 5000 }, { id = 9004, count = 3, price = 90 } } ns.GoldFarm.readBuyback()");
+  env.exec("BuybackItem(1) BuybackItem(1) BuybackItem(1)");
+  env.advance(3);
+  same("F8 drei schnelle Rückkäufe: alles zurück, der Verkauf sinkt auf 0, keine Ausgabe", [vendor(1), env.ev(`${sess(1)}.spent`), sold(1, 9001), sold(1, 9002), sold(1, 9004)], [0, 0, 0, 0, 0]);
+  env.exec("Mock.removeItem(0, 13) Mock.removeItem(0, 14) Mock.removeItem(0, 15)");
+  env.exec("Mock.put(0, 13, 9001, 4) Mock.put(0, 14, 9002, 1)");
+  sell(0, 13, 800);
+  sell(0, 14, 5000);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 4, price = 800 }, { id = 9002, count = 1, price = 5000 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  env.advance(0.4);
+  env.exec("BuybackItem(1)");
+  env.advance(3);
+  same("F8 zwei Rückkäufe mit Pause dazwischen: beide erkannt (Verkauf 0, keine Ausgabe)", [vendor(1), env.ev(`${sess(1)}.spent`)], [0, 0]);
+  same("F8 es bleiben keine offenen Rückkäufe übrig", env.ev("#ns.GoldFarm.buybacks"), 0);
+  env.exec("Mock.closeMerchant()");
+
+  // 5. Fehlgeschlagener Rückkauf (zu wenig Geld) und danach ein normaler Kauf: der Kauf bleibt eine Ausgabe
+  env.exec("Mock.removeItem(0, 13) Mock.removeItem(0, 14)");
+  env.exec("Mock.world.buyback = { { id = 9001, count = 1, price = 1000 } } Mock.openMerchant({ { id = 9004, price = 300, quantity = 1, available = -1 } })");
+  const money = env.ev("Mock.world.player.money");
+  env.exec(`Mock.world.player.money = 10 BuybackItem(1) Mock.world.player.money = ${money}`); // der Klick scheitert (zu wenig Geld), es gibt kein Geldereignis
+  same("F8 ein Rückkauf-Klick ohne Geld: ein offener Rückkauf ist vorgemerkt", env.ev("#ns.GoldFarm.buybacks"), 1);
+  farmMoney(env, -300); // ein normaler Kauf
+  env.advance(2);
+  same("F8 der normale Kauf (300) danach bleibt eine Ausgabe, kein Rückkauf (der Preis passt nicht)", [env.ev(`${sess(1)}.spent`), vendor(1)], [300, 0]);
+  env.exec("Mock.closeMerchant()");
+  same("F8 beim Schließen des Händlers verfallen die offenen Rückkäufe", env.ev("#ns.GoldFarm.buybacks"), 0);
+
+  // 6. Rückkauf von Ware, die nie mitgezählt wurde: mindert weder den Verkauf der Sitzung noch das Ziel
+  env.exec("Mock.removeItem(0, 12) Mock.put(0, 20, 9001, 2) Mock.put(0, 21, 9005, 3)");
+  farmLoot(env, 9001, 2);
+  env.exec("Mock.openMerchant({})");
+  sell(0, 20, 400);
+  const vBefore = vendor(1);
+  const gBefore = current(gPlain);
+  env.exec("Mock.removeItem(0, 21) Mock.world.buyback = { { id = 9005, count = 3, price = 90 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  env.advance(3);
+  same("F8 Rückkauf von Altware (nie als Beute gezählt): Verkauf und Ziel bleiben", [vendor(1), current(gPlain)], [vBefore, gBefore]);
+  env.exec("Mock.closeMerchant()");
+
+  // 7. "Sonstiges" im Stand des Ziels: Ignorierliste und eigene Preise wirken gleich
+  env.exec("ns.Farm.stop()");
+  env.exec("Mock.defineItem(20001, { name = 'Alt A', quality = 1, sellPrice = 100 }) Mock.defineItem(20002, { name = 'Neu B', quality = 1, sellPrice = 150 })");
+  env.exec("ns.Farm.start() for i = 1, 300 do ns.Farm.addLoot(30000 + i, 1, nil) end ns.Farm.addLoot(20001, 2, nil)");
+  env.advance(2);
+  same("F8 ab 300 Gegenständen läuft der Rest als 'Sonstiges' (Alt A, 2 Stück)", env.ev("ns.Farm.current().other ~= nil and ns.Farm.current().other.ids[20001].n"), 2);
+  const gOther = goal("loot", 900000);
+  same("F8 ein neues Ziel nimmt das Sonstige von vorher nicht mit", current(gOther), 0);
+  env.exec("ns.Farm.ignore(20001) ns.Farm.addLoot(20002, 1, nil)");
+  env.advance(2);
+  same("F8 Sonstiges je Gegenstand gemerkt: Ignoriertes zählt nicht, das neue Stück zählt (150), nichts wird abgezogen", current(gOther), 150);
+  env.exec("ns.Farm.unignore(20001) ns.Farm.setOwnPrice(20002, 1000) ns.Farm.addLoot(20001, 1, nil)");
+  env.advance(2);
+  same("F8 ein eigener Preis wirkt im Sonstigen auch im Ziel (10 Silber, dazu ein neues Stück Alt A à 100)", current(gOther), 1100);
+  env.exec("ns.Farm.setOwnPrice(20002, nil) ns.Farm.stop()");
+
+  // 8. Ladebildschirm setzt alle vier Merker zurück
+  env.exec("ns.Farm.start() Mock.openMerchant({}) Mock.openMail(true) Mock.openTrade() Mock.openAuction()");
+  same("F8 vier Fenster offen: die Beutezählung ist gesperrt", env.ev("ns.Farm.lootBlocked()"), true);
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  same("F8 ein Ladebildschirm setzt Händler, Post, Handel und Auktionshaus zurück", [env.ev("ns.Farm.lootBlocked()"), env.ev("ns.GoldFarm.merchantOpen"), env.ev("ns.Snapshot.state.mailOpen")], [false, false, false]);
+  farmLoot(env, 9001, 1);
+  same("F8 danach zählt Beute wieder", env.ev(`(function() local e = ns.Farm.current().loot[9001] return e and e.count or 0 end)()`), 1);
+  env.exec("Mock.closeMerchant() Mock.closeMail() Mock.closeTrade() Mock.closeAuction()");
+
+  // 9. Hinweiszeile im Reiter, solange die Sperre aktiv ist und eine Sitzung läuft
+  env.exec("ns.Hub.show() ns.Hub.setTab('farm')");
+  env.advance(1);
+  const note = () => env.ev("{ ns.FarmPage.ui.note:IsShown(), ns.FarmPage.ui.note:GetText() }");
+  ok("F8 ohne offenes Fenster: keine Hinweiszeile zur Sperre", !/nicht gezählt/.test(note()[1] || ""), note());
+  env.exec("Mock.openMerchant({})");
+  env.advance(1);
+  ok("F8 Händler offen: 'Beute wird gerade nicht gezählt, weil Händler, Post, Handel oder Auktionshaus offen ist.'", note()[0] === true && /Beute wird gerade nicht gezählt, weil Händler, Post, Handel oder Auktionshaus offen ist\./.test(note()[1]), note());
+  env.exec("Mock.closeMerchant()");
+  env.advance(1);
+  ok("F8 Händler zu: die Hinweiszeile ist wieder weg", !/nicht gezählt/.test(note()[1] || ""), note());
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') Mock.openTrade()");
+  env.advance(1);
+  ok("F8 englisch: 'Loot isn't counted right now ...'", /Loot isn't counted right now because a vendor, mailbox, trade or auction house is open\./.test(note()[1]), note());
+  env.exec("Mock.closeTrade() ns.db.settings.language = 'de' ns.setLanguage('de')");
+
+  // 10. Ziele werten im Kampf nicht aus, erst nach dem Kampf
+  env.exec("Mock.countInvalidate = 0 Mock.oldInvalidate = ns.Goals.invalidate ns.Goals.invalidate = function(...) Mock.countInvalidate = Mock.countInvalidate + 1 return Mock.oldInvalidate(...) end");
+  env.exec("Mock.setCombat(true)");
+  env.advance(2);
+  env.exec("Mock.countInvalidate = 0 ns.Farm.changed()");
+  env.advance(2);
+  same("F8 im Kampf wertet die Farm-Sitzung die Ziele nicht aus", env.ev("Mock.countInvalidate"), 0);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  ok("F8 nach dem Kampf werden die Ziele ausgewertet", env.ev("Mock.countInvalidate") >= 1, env.ev("Mock.countInvalidate"));
+  env.exec("ns.Goals.invalidate = Mock.oldInvalidate ns.Hub.ui.frame:Hide() ns.Farm.stop()");
+  env.clean("F8");
 }
 
 // F6: ohne die Schnittstellen (Variante nothing): kein Fehler, der Reiter sagt, was fehlt
@@ -10650,6 +10806,7 @@ const PLAN = [
   [ablaufF4_NeuladenAusloggen, BOTH],
   [ablaufF5_Reiter, BOTH],
   [ablaufF7_HaendlerRueckkauf, BOTH],
+  [ablaufF8_VerkaufRueckkauf, BOTH],
   [ablaufF6_FastNichts, ["nothing"]],
 ];
 

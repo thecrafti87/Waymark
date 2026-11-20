@@ -826,10 +826,14 @@ end
 
 local function mailClosed()
   state.mailOpen = false
+  ns.runHooks("mailClosed") -- die Farm-Sitzung zeichnet ihren Hinweis "Beute wird gerade nicht gezählt" neu
 end
 
 -- Einloggen und Neuladen lesen alles; bloße Ladebildschirme nichts (jede Änderung meldet sich mit einem eigenen Ereignis)
 ns.addHook("enterWorld", function(start)
+  if state.mailOpen then
+    mailClosed() -- nach einem Ladebildschirm ist der Briefkasten zu (ein verpasstes Schließen darf nichts hängen lassen)
+  end
   if start then
     loginRead = true -- der Hinweis bei neuem Schatz ignoriert dieses Lesen
     Snapshot.request("basics", "equipped", "bags", "professions", "reputations", "quests", "questItems")

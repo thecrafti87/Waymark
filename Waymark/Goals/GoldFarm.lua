@@ -26,7 +26,8 @@ ns.GoldFarm = GoldFarm
 
 -- 0.9.0 Meldestelle: Wer den Geldstrom braucht (die Farm-Sitzung), hängt sich hier an, statt PLAYER_MONEY selbst zu lesen.
 -- fn(betrag, art): betrag ist immer positiv (Kupfer); art ist "loot" (aufgehobenes Gold), "vendor" (Verkauf beim Händler),
--- "other" (Post und anderes) oder "spend" (Ausgabe). Eigene Post ist schon abgezogen. Läuft nie im Kampf (process wartet bis danach).
+-- "other" (Post und anderes), "spend" (Ausgabe) oder "buyback" (Rückkauf beim Händler, ein Geldabgang, der einen Verkauf rückgängig macht).
+-- Eigene Post ist schon abgezogen. Läuft nie im Kampf (process wartet bis danach).
 function GoldFarm.addListener(fn)
   if type(fn) == "function" then
     GoldFarm.listeners[#GoldFarm.listeners + 1] = fn
@@ -55,23 +56,16 @@ end
 -- (Farm.lootSince gegen den Stand beim Anlegen, goal.lootBase), damit Ziel und Reiter Farmen dieselbe Zahl zeigen. Ändert sich etwas an
 -- den Sitzungen, meldet die Farm-Sitzung es hier, und die Ziele werden neu ausgewertet.
 function GoldFarm.lootChanged()
+  if ns.inCombat() then
+    ns.afterCombat(GoldFarm.lootChanged) -- im Kampf nichts auswerten lassen (die Ziele lesen den Spielstand)
+    return
+  end
   local key, today = ns.charKey(), ns.dayKey()
   for _, goal in ipairs(ns.db and ns.db.goals or {}) do
     if type(goal) == "table" and goal.id == "goldfarm" and goal.mode == "loot" and goal.char == key and goal.span == "today" and goal.day == today then
       Goals.scheduleInvalidate()
       return
     end
-  end
-end
-
--- Zurückkaufen beim Händler: Der Haken auf BuybackItem merkt vor, dass der nächste Geldabgang im offenen Händlerfenster ein Rückkauf ist
--- (kurz gültig). Der Rückkauf macht einen Verkauf rückgängig: Er zählt nicht als Ausgabe, und der Verkauf, der als verdient zählte,
--- wird abgezogen (nie unter 0).
-local BUYBACK_WINDOW = 5 -- Sekunden
-
-function GoldFarm.onBuyback()
-  if GoldFarm.merchantOpen then
-    GoldFarm.buyback = { at = (type(GetTime) == "function") and GetTime() or ((type(time) == "function") and time() or 0) }
   end
 end
 
@@ -89,6 +83,114 @@ end
 local function readMoney()
   local ok, value = Compat.try("GetMoney")
   return ok and Compat.num(value) or nil
+end
+
+-- Zurückkaufen beim Händler (0.9.1): Der Haken auf BuybackItem legt je Klick einen offenen Rückkauf an (mit Zeit und, wenn lesbar, dem
+-- Preis); jeder Geldabgang im offenen Händlerfenster nimmt einen davon weg und gilt dann als Rückkauf (keine Ausgabe). Offene Rückkäufe
+-- verfallen nach 5 Sekunden und beim Schließen des Händlers (ein fehlgeschlagener Rückkauf bleibt so nicht hängen). Ist der Preis lesbar,
+-- zählt ein Geldabgang nur dann als Rückkauf, wenn der Betrag passt (ein normaler Kauf kurz danach bleibt eine Ausgabe).
+-- Der Haken läuft erst NACH dem Klick, dann ist der Platz schon weg: Darum merkt sich Waymark die Preise der Rückkauf-Plätze vorab
+-- (beim Öffnen des Händlers, nach jedem Geldwechsel und nach jedem Klick; nie im Kampf).
+-- Annahme, im Spiel prüfen: GetNumBuybackItems und GetBuybackItemInfo(platz) gibt es; der Preis ist der dritte Wert (Name, Symbol, Preis).
+-- Ist der Preis nicht lesbar, gilt das alte Verhalten: der nächste Geldabgang gilt als Rückkauf.
+local BUYBACK_WINDOW = 5 -- Sekunden
+local MAX_BUYBACK_SLOTS = 12
+
+GoldFarm.buybacks = {} -- offene Rückkäufe { at, price }
+GoldFarm.buybackPrices = {} -- [Platz] = Preis (Kupfer)
+
+local function pruneBuybacks()
+  local list, kept, at = GoldFarm.buybacks, {}, clock()
+  for _, entry in ipairs(list) do
+    if at - entry.at <= BUYBACK_WINDOW then
+      kept[#kept + 1] = entry
+    end
+  end
+  GoldFarm.buybacks = kept
+  return kept
+end
+
+-- Liest die Preise der Rückkauf-Plätze (nur bei offenem Händler, nie im Kampf)
+function GoldFarm.readBuyback()
+  if ns.inCombat() or not GoldFarm.merchantOpen then
+    return
+  end
+  local prices = {}
+  local ok, count = Compat.try("GetNumBuybackItems")
+  count = ok and Compat.num(count) or nil
+  if count then
+    for slot = 1, math.min(count, MAX_BUYBACK_SLOTS) do
+      local info = Compat.pack(Compat.try("GetBuybackItemInfo", slot))
+      local price = info[1] and Compat.num(info[4]) or nil
+      if price then
+        prices[slot] = price
+      end
+    end
+  end
+  GoldFarm.buybackPrices = prices
+end
+
+function GoldFarm.onBuyback(slot)
+  if not GoldFarm.merchantOpen then
+    return
+  end
+  pruneBuybacks()
+  local price = type(slot) == "number" and GoldFarm.buybackPrices[slot] or nil
+  GoldFarm.buybacks[#GoldFarm.buybacks + 1] = { at = clock(), price = price }
+  if #GoldFarm.buybacks > MAX_BUYBACK_SLOTS then
+    table.remove(GoldFarm.buybacks, 1)
+  end
+  -- Der Platz ist weg, die folgenden rutschen nach: den Merker gleich so umschreiben, danach neu lesen
+  if type(slot) == "number" then
+    local shifted = {}
+    for key, value in pairs(GoldFarm.buybackPrices) do
+      if key < slot then
+        shifted[key] = value
+      elseif key > slot then
+        shifted[key - 1] = value
+      end
+    end
+    GoldFarm.buybackPrices = shifted
+  else
+    GoldFarm.buybackPrices = {}
+  end
+  ns.schedule("goldfarmBuyback", 0.3, GoldFarm.readBuyback)
+end
+
+-- Gehört dieser Geldabgang zu einem offenen Rückkauf? Dann wird der Rückkauf verbraucht.
+local function takeBuyback(amount)
+  local list = pruneBuybacks()
+  if #list == 0 then
+    return false
+  end
+  for index, entry in ipairs(list) do
+    if entry.price == amount then
+      table.remove(list, index)
+      return true
+    end
+  end
+  if #list > 1 then
+    -- Mehrere Rückkäufe, deren Geld als eine Änderung gemeldet wurde
+    local sum, allKnown = 0, true
+    for _, entry in ipairs(list) do
+      if entry.price then
+        sum = sum + entry.price
+      else
+        allKnown = false
+      end
+    end
+    if allKnown and sum == amount then
+      GoldFarm.buybacks = {}
+      return true
+    end
+  end
+  for index, entry in ipairs(list) do
+    if not entry.price then
+      table.remove(list, index) -- Preis nicht lesbar: wie bisher
+      return true
+    end
+  end
+  return false
 end
 
 local function record()
@@ -220,6 +322,30 @@ function GoldFarm.onTake(index)
   GoldFarm.pending = { amount = open + money, at = clock() }
 end
 
+-- Ein Rückkauf macht einen Verkauf rückgängig. Die Farm-Sitzung meldet, wie viel davon zu Beute gehört, die sie als verkauft geführt hat
+-- (nach dem Abgleich der Taschen); nur so weit mindert er das Ziel, und nie mehr, als das Ziel als Verkauf gezählt hat (0.9.1). Ware, die die
+-- Farm-Sitzung nie kannte oder die vor dem Anlegen des Ziels verkauft wurde, zieht also nichts ab.
+function GoldFarm.refundGoals(amount)
+  if type(amount) ~= "number" or amount <= 0 then
+    return
+  end
+  local key, today = ns.charKey(), ns.dayKey()
+  local found = false
+  for _, goal in ipairs(ns.db and ns.db.goals or {}) do
+    if type(goal) == "table" and goal.id == "goldfarm" and goal.char == key and goal.span == "today" and goal.day == today then
+      local cut = math.min(amount, goal.vendorGained or 0)
+      if cut > 0 then
+        goal.gained = math.max(0, (goal.gained or 0) - cut)
+        goal.vendorGained = (goal.vendorGained or 0) - cut
+        found = true
+      end
+    end
+  end
+  if found then
+    Goals.scheduleInvalidate()
+  end
+end
+
 -- Rechnet den Unterschied zum letzten Stand aus und verteilt Einnahmen auf Tagesbilanz und Ziele
 function GoldFarm.process()
   if ns.inCombat() then
@@ -254,18 +380,19 @@ function GoldFarm.process()
       end
     end
   end
-  local refund = 0 -- Rückkauf beim Händler: so viel Verkaufserlös ist wieder weg
+  local incomeKind
   if income > 0 then
-    emit(income, GoldFarm.classify())
+    incomeKind = GoldFarm.classify()
+    emit(income, incomeKind)
   elseif diff < 0 then
     local kind = "spend"
-    local bought = GoldFarm.buyback
-    GoldFarm.buyback = nil
-    if bought and GoldFarm.merchantOpen and clock() - bought.at <= BUYBACK_WINDOW then
-      kind = "buyback"
-      refund = -diff
+    if GoldFarm.merchantOpen and takeBuyback(-diff) then
+      kind = "buyback" -- das Ziel mindert erst refundGoals, wenn die Farm-Sitzung weiß, welche Beute zurückkam
     end
     emit(-diff, kind)
+  end
+  if GoldFarm.merchantOpen then
+    ns.schedule("goldfarmBuyback", 0.3, GoldFarm.readBuyback) -- die Rückkauf-Plätze haben sich durch Verkauf oder Rückkauf verschoben
   end
   local rec = record()
   if rec then
@@ -283,9 +410,9 @@ function GoldFarm.process()
       found = true
       if income > 0 then
         goal.gained = (goal.gained or 0) + income
-      end
-      if refund > 0 then
-        goal.gained = math.max(0, (goal.gained or 0) - refund)
+        if incomeKind == "vendor" then
+          goal.vendorGained = (goal.vendorGained or 0) + income -- so viel Verkauf hat dieses Ziel gezählt (so viel kann ein Rückkauf höchstens abziehen)
+        end
       end
     end
   end
@@ -357,6 +484,7 @@ Goals.register({
   end,
   init = function(goal)
     goal.gained = 0 -- ein Ziel, das um 21 Uhr angelegt wird, zählt erst ab 21 Uhr
+    goal.vendorGained = 0
     if goal.mode == "loot" and ns.Farm then
       goal.lootBase = ns.Farm.lootBaseline() -- und Beute von vorher zählt nicht mit
     end
@@ -386,11 +514,17 @@ end
 -- Händlerfenster auf oder zu (nur ein Merker für GoldFarm.classify, es wird nichts gelesen)
 function handlers.MERCHANT_SHOW()
   GoldFarm.merchantOpen = true
+  GoldFarm.buybacks = {}
+  GoldFarm.buybackPrices = {}
+  GoldFarm.readBuyback()
+  ns.schedule("goldfarmBuyback", 0.5, GoldFarm.readBuyback) -- die Liste der Rückkäufe ist beim Öffnen vielleicht noch nicht da
   ns.runHooks("merchantShow") -- die Farm-Sitzung merkt sich die Taschen vor dem Verkauf
 end
 
 function handlers.MERCHANT_CLOSED()
   GoldFarm.merchantOpen = false
+  GoldFarm.buybacks = {} -- ein fehlgeschlagener Rückkauf bleibt nicht hängen
+  GoldFarm.buybackPrices = {}
   ns.runHooks("merchantClosed")
 end
 
@@ -414,8 +548,8 @@ local function hookBuyback()
   if not Compat.has("hooksecurefunc") then
     return
   end
-  local function onCall()
-    ns.safe("goldfarm:buyback", GoldFarm.onBuyback)
+  local function onCall(slot)
+    ns.safe("goldfarm:buyback", GoldFarm.onBuyback, slot)
   end
   if Compat.has("BuybackItem") then
     pcall(hooksecurefunc, "BuybackItem", onCall)
@@ -457,6 +591,13 @@ end)
 
 -- Beim Einloggen und Neuladen nur den Ausgangsstand setzen
 ns.addHook("enterWorld", function(start)
+  -- Nach einem Ladebildschirm ist kein Händlerfenster mehr offen (ein verpasstes Schließen darf nichts hängen lassen)
+  if GoldFarm.merchantOpen then
+    GoldFarm.merchantOpen = false
+    ns.runHooks("merchantClosed")
+  end
+  GoldFarm.buybacks = {}
+  GoldFarm.buybackPrices = {}
   if start then
     GoldFarm.baseline()
   end

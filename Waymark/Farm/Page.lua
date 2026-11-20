@@ -934,6 +934,9 @@ function Page.layout(top)
   y = y + 26
   -- Hinweise: Ausgaben (zählen nicht mit), nicht lesbare Meldungen, Pause nach dem Ausloggen
   local notes = {}
+  if session and isCurrent and session.state == "running" and Farm.lootBlocked() then
+    notes[#notes + 1] = L.farmLootBlocked -- 0.9.1: sonst wundert sich der Spieler, warum nichts zählt
+  end
   if session and session.pausedBy == "logout" and isCurrent then
     notes[#notes + 1] = L.farmPausedLogout
   end
