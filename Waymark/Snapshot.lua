@@ -277,6 +277,135 @@ function readers.quests(rec)
   return true
 end
 
+-- Quest-Gegenstände und ihre Quests (0.8.1, Regel "Kann weg"). Das Spiel sagt beim Taschenlesen nur "ist ein Quest-Gegenstand", nicht zu welcher
+-- Quest er gehört. Darum ordnet Waymark ihn selbst zu, solange die Quest im Log steht:
+--   1. über die Ziele der Quests im Log (Zieltext "Wolfsfleisch: 3/8" oder "3/8 Wolfsfleisch" nennt den Gegenstandsnamen),
+--   2. über den Quest-Gegenstand zum Benutzen einer Quest (Knopf neben dem Questlog).
+-- Gespeichert wird je Charakter:
+--   questLogItems = { [itemID] = questID }  jetzt zu einer Quest im Log gehörend (wird bei jedem Lesen neu aufgebaut)
+--   questLogIDs   = { [questID] = Titel }   alle Quests, die gerade im Log stehen
+--   questItems    = { [itemID] = questID }  Gedächtnis: wozu ein Gegenstand einmal gehörte, auch wenn die Quest schon abgegeben ist
+--   questItemMeta = { [itemID] = { title, seq } }  Titel der Quest und laufende Nummer (älteste zuerst raus, höchstens 300)
+-- Kann das Log nicht gelesen werden, bleibt alles unberührt (die Regel sagt dann, dass sie nichts weiß).
+Snapshot.MAX_QUEST_ITEMS = 300
+
+local function trimText(text)
+  return (string.match(text, "^%s*(.-)%s*$"))
+end
+
+-- Die Namen, die ein Zieltext nennen kann (klein geschrieben): "Wolfsfleisch: 3/8" und "3/8 Wolfsfleisch" nennen beide "wolfsfleisch".
+-- Auf die Zahlen verlässt sich der Vergleich nicht, nur auf den Namen. Der ganze Text zählt auch (falls der Name selbst einen Doppelpunkt hat).
+local function objectiveNames(text)
+  local names = {}
+  local function add(value)
+    value = trimText(value or "")
+    if value ~= "" then
+      names[#names + 1] = value
+    end
+  end
+  local lower = string.lower(trimText(text))
+  add(lower)
+  local beforeColon = string.match(lower, "^(.*):[^:]*$")
+  add(beforeColon)
+  local noLeadingCount = string.gsub(lower, "^%d+%s*/%s*%d+%s+", "")
+  add(noLeadingCount)
+  local noTrailingCount = string.gsub(lower, "%s*%(?%d+%s*/%s*%d+%)?$", "")
+  add(noTrailingCount)
+  return names
+end
+Snapshot.objectiveNames = objectiveNames
+
+-- Merkt die Zuordnungen und kappt das Gedächtnis (älteste zuerst raus)
+local function rememberQuestItems(rec, current, titles)
+  rec.questItems = rec.questItems or {}
+  rec.questItemMeta = rec.questItemMeta or {}
+  rec.questSeq = rec.questSeq or 0
+  local added = false
+  for itemID, questID in pairs(current) do
+    rec.questSeq = rec.questSeq + 1
+    rec.questItems[itemID] = questID
+    rec.questItemMeta[itemID] = { title = titles[questID], seq = rec.questSeq }
+    added = true
+  end
+  if not added then
+    return
+  end
+  local count = 0
+  for _ in pairs(rec.questItems) do
+    count = count + 1
+  end
+  while count > Snapshot.MAX_QUEST_ITEMS do
+    local oldestID, oldestSeq
+    for itemID in pairs(rec.questItems) do
+      local meta = rec.questItemMeta[itemID]
+      local seq = type(meta) == "table" and meta.seq or 0
+      if oldestSeq == nil or seq < oldestSeq then
+        oldestID, oldestSeq = itemID, seq
+      end
+    end
+    if oldestID == nil then
+      break
+    end
+    rec.questItems[oldestID] = nil
+    rec.questItemMeta[oldestID] = nil
+    count = count - 1
+  end
+end
+Snapshot.rememberQuestItems = rememberQuestItems
+
+function readers.questItems(rec)
+  local log = Compat.questLogEntries(false)
+  if not log then
+    return false
+  end
+  local titles = {}
+  for _, entry in ipairs(log) do
+    titles[entry.questID] = entry.title
+  end
+  -- Quest-Gegenstände in den Taschen, die keine Quest starten, nach Namen (klein geschrieben)
+  local byName, any = {}, false
+  for _, item in ipairs(rec.bags or {}) do
+    if item.id and item.isQuestItem == true and not item.startsQuest then
+      local details = Compat.itemDetails(item.id)
+      if details and details.name then
+        local key = string.lower(trimText(details.name))
+        local list = byName[key]
+        if not list then
+          list = {}
+          byName[key] = list
+        end
+        list[#list + 1] = item.id
+        any = true
+      end
+    end
+  end
+  local current = {}
+  if any then
+    for _, entry in ipairs(log) do
+      -- Weg 2: der Quest-Gegenstand zum Benutzen
+      local special = Compat.questSpecialItem(entry.index)
+      if special and current[special] == nil then
+        current[special] = entry.questID
+      end
+      -- Weg 1: die Ziele der Quest
+      for _, text in ipairs(Compat.questObjectives(entry.questID, entry.index) or {}) do
+        for _, name in ipairs(objectiveNames(text)) do
+          for _, itemID in ipairs(byName[name] or {}) do
+            if current[itemID] == nil then
+              current[itemID] = entry.questID
+            end
+          end
+        end
+      end
+    end
+  end
+  rec.questLogItems = current
+  rec.questLogIDs = titles
+  rememberQuestItems(rec, current, titles)
+  rec.seen.questItems = now()
+  return true
+end
+
 -- Rezepte eines Berufsfensters: Schwierigkeit einheitlich "orange", "yellow", "green", "gray"
 -- Annahme, im Spiel prüfen: relativeDifficulty 0 = optimal, 1 = mittel, 2 = leicht, 3 = trivial
 local DIFFICULTY_MODERN = { [0] = "orange", [1] = "yellow", [2] = "green", [3] = "gray" }
@@ -543,7 +672,7 @@ end)
 ---------------------------------------------------------------------------
 
 local loginRead = false
-local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "quests", "recipes", "cooldowns" }
+local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "quests", "questItems", "recipes", "cooldowns" }
 local dirty = {}
 
 -- Liest alles, was vorgemerkt ist. Im Kampf wird auf Kampfende gewartet.
@@ -625,12 +754,12 @@ end
 ns.addHook("enterWorld", function(start)
   if start then
     loginRead = true -- der Hinweis bei neuem Schatz ignoriert dieses Lesen
-    Snapshot.request("basics", "equipped", "bags", "professions", "reputations", "quests")
+    Snapshot.request("basics", "equipped", "bags", "professions", "reputations", "quests", "questItems")
   end
 end)
 
 function handlers.BAG_UPDATE_DELAYED()
-  Snapshot.request("bags")
+  Snapshot.request("bags", "questItems")
   if state.bankOpen then
     Snapshot.request("bank")
   end
@@ -679,11 +808,17 @@ end
 
 -- Eine Quest wurde angenommen oder abgegeben: Quest-Starter neu prüfen
 function handlers.QUEST_ACCEPTED()
-  Snapshot.request("bags")
+  Snapshot.request("bags", "questItems")
 end
 
 function handlers.QUEST_TURNED_IN()
-  Snapshot.request("bags", "quests")
+  Snapshot.request("bags", "quests", "questItems")
+end
+
+-- Eine Quest verschwindet aus dem Log (abgegeben oder abgebrochen), 0.8.1: Waymark löscht nichts, liest das Log neu und rechnet die Liste
+-- "Kann weg" neu (das Lesen löst Treasures.invalidate aus). Annahme, im Spiel prüfen: das Ereignis heißt QUEST_REMOVED.
+function handlers.QUEST_REMOVED()
+  Snapshot.request("questItems")
 end
 
 function handlers.SKILL_LINES_CHANGED()

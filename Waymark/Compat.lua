@@ -237,6 +237,8 @@ Compat.apiList = {
   { "itemCount", modern = "C_Item.GetItemCount", alt = "GetItemCount" },
   { "questLogCount", modern = "C_QuestLog.GetNumQuestLogEntries", alt = "GetNumQuestLogEntries" },
   { "questLogEntry", modern = "C_QuestLog.GetInfo", alt = "GetQuestLogTitle" },
+  { "questObjectives", modern = "C_QuestLog.GetQuestObjectives", alt = "GetQuestLogLeaderBoard" },
+  { "questSpecialItem", modern = "C_QuestLog.GetQuestLogSpecialItemInfo", alt = "GetQuestLogSpecialItemInfo" },
   { "spellKnown", modern = "IsPlayerSpell", alt = "IsSpellKnown" },
   { "spellInfo", modern = "C_Spell.GetSpellInfo", alt = "GetSpellInfo" },
   { "pvpStats", single = "GetPVPSessionStats" },
@@ -723,11 +725,12 @@ end
 -- Meine Ziele (0.6.0)
 ---------------------------------------------------------------------------
 
--- Das Quest-Log: Liste { questID, title, isComplete } ohne Kopfzeilen. nil, wenn es keinen Weg gibt oder gerade Kampf ist.
+-- Liest das Quest-Log mit Platznummer (0.8.1): Liste { questID, title, index [, isComplete] } ohne Kopfzeilen. nil, wenn es keinen Weg
+-- gibt oder gerade Kampf ist. withDone = true fragt zusätzlich je Quest, ob sie erfüllt ist (isComplete).
 -- Annahme, im Spiel prüfen: neu C_QuestLog.GetNumQuestLogEntries und C_QuestLog.GetInfo(i) (Tabelle mit title, questID,
 -- isHeader), C_QuestLog.IsComplete(questID); alt GetNumQuestLogEntries und GetQuestLogTitle(i) (Titel, Stufe, Gruppe,
--- Kopfzeile, zugeklappt, erledigt (1 oder -1), Häufigkeit, questID).
-function Compat.questLog()
+-- Kopfzeile, zugeklappt, erledigt (1 oder -1), Häufigkeit, questID). Die Platznummer ist die Zahl i dieser Schleife.
+function Compat.questLogEntries(withDone)
   if type(ns.inCombat) == "function" and ns.inCombat() then
     return nil
   end
@@ -743,8 +746,12 @@ function Compat.questLog()
       if ok and type(info) == "table" and not isSecret(info) and flag(info.isHeader) == false then
         local questID, title = num(info.questID), str(info.title)
         if questID and title then
-          local okDone, done = try("C_QuestLog.IsComplete", questID)
-          out[#out + 1] = { questID = questID, title = title, isComplete = okDone and flag(done) == true or false }
+          local entry = { questID = questID, title = title, index = i }
+          if withDone then
+            local okDone, done = try("C_QuestLog.IsComplete", questID)
+            entry.isComplete = okDone and flag(done) == true or false
+          end
+          out[#out + 1] = entry
         end
       end
     else
@@ -752,12 +759,86 @@ function Compat.questLog()
       if r[1] then
         local title, isHeader, done, questID = str(r[2]), flag(r[5]), num(r[7]), num(r[9])
         if title and isHeader == false and questID then
-          out[#out + 1] = { questID = questID, title = title, isComplete = (done == 1) }
+          local entry = { questID = questID, title = title, index = i }
+          if withDone then
+            entry.isComplete = (done == 1)
+          end
+          out[#out + 1] = entry
         end
       end
     end
   end
   return out
+end
+
+-- Das Quest-Log: Liste { questID, title, isComplete } ohne Kopfzeilen. nil, wenn es keinen Weg gibt oder gerade Kampf ist.
+function Compat.questLog()
+  local entries = Compat.questLogEntries(true)
+  if not entries then
+    return nil
+  end
+  local out = {}
+  for i, entry in ipairs(entries) do
+    out[i] = { questID = entry.questID, title = entry.title, isComplete = entry.isComplete }
+  end
+  return out
+end
+
+-- Die Ziele einer Quest im Log, die einen Gegenstand verlangen (0.8.1, Regel "Kann weg"): Liste von Zieltexten (z. B. "Wolfsfleisch: 3/8")
+-- oder nil, wenn es keinen Weg gibt. Annahme, im Spiel prüfen: neu C_QuestLog.GetQuestObjectives(questID) liefert eine Liste von Tabellen mit
+-- text und type ("item" bei Gegenständen); alt GetQuestLogLeaderBoard(nummer, logPlatz) liefert Text, Art ("item") und erfüllt.
+function Compat.questObjectives(questID, logIndex)
+  if not num(questID) then
+    return nil
+  end
+  local ok, list = try("C_QuestLog.GetQuestObjectives", questID)
+  if ok and type(list) == "table" and not isSecret(list) then
+    local out = {}
+    for _, objective in ipairs(list) do
+      if type(objective) == "table" and not isSecret(objective) and str(objective.type) == "item" then
+        local text = str(objective.text)
+        if text and text ~= "" then
+          out[#out + 1] = text
+        end
+      end
+    end
+    return out
+  end
+  if num(logIndex) and Compat.has("GetQuestLogLeaderBoard") then
+    local out = {}
+    for i = 1, 20 do
+      local r = pack(try("GetQuestLogLeaderBoard", i, logIndex))
+      if r[1] ~= true then
+        break
+      end
+      local text, kind = str(r[2]), str(r[3])
+      if text == nil then
+        break -- Ende der Liste
+      end
+      if kind == "item" and text ~= "" then
+        out[#out + 1] = text
+      end
+    end
+    return out
+  end
+  return nil
+end
+
+-- Die Nummer des Quest-Gegenstands zum Benutzen einer Quest im Log (der Knopf neben dem Questlog) oder nil.
+-- Annahme, im Spiel prüfen: GetQuestLogSpecialItemInfo(logPlatz) liefert zuerst den Link des Gegenstands (die moderne Fassung
+-- C_QuestLog.GetQuestLogSpecialItemInfo vielleicht eine Tabelle mit itemID oder hyperlink).
+function Compat.questSpecialItem(logIndex)
+  if not num(logIndex) then
+    return nil
+  end
+  local kind, first = tryBoth("C_QuestLog.GetQuestLogSpecialItemInfo", "GetQuestLogSpecialItemInfo", logIndex)
+  if not kind or isSecret(first) then
+    return nil
+  end
+  if type(first) == "table" then
+    return num(first.itemID) or idFromLink(first.hyperlink or first.link)
+  end
+  return idFromLink(first)
 end
 
 -- Kennt der Spieler diesen Zauber? true/false oder nil (keine Schnittstelle oder geheimer Wert)

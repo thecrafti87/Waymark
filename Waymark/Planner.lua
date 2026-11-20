@@ -34,6 +34,7 @@ local TREASURE = {
   learn = { kind = "other", minutes = 1, benefit = 55 },
   send = { kind = "other", minutes = 5, benefit = 40 },
   craft = { kind = "craft", benefit = 50 },
+  discard = { kind = "other", minutes = 1, benefit = 20 }, -- 0.8.1 "Kann weg": Quest-Gegenstände aus den Taschen räumen
   sell = { kind = "sell" },
 }
 -- Welche Abschnitte des Bestands in dieser Sitzung gelesen sein müssen, damit "verschwunden" verlässlich ist
@@ -233,6 +234,7 @@ local function treasureCandidates(out, claimed)
   bundle("equip", "planTitleEquip", "planTitleEquipMany", "planTitleEquipPart", Timing.estimate("other", TREASURE.equip.minutes, true))
   bundle("learn", "planTitleLearn", "planTitleLearnMany", "planTitleLearnPart", Timing.estimate("other", TREASURE.learn.minutes, true))
   bundle("send", "planTitleSend", "planTitleSendMany", "planTitleSendPart", Timing.estimate("other", TREASURE.send.minutes, true))
+  bundle("discard", "planTitleDiscard", "planTitleDiscardMany", "planTitleDiscardPart", Timing.estimate("other", TREASURE.discard.minutes, true))
   if groups.sell and #groups.sell > 0 then
     local best, value = 30, 0
     for _, find in ipairs(groups.sell) do

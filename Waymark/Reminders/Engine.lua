@@ -212,7 +212,7 @@ function Reminders.summaryText()
   local finds = ns.Treasures and ns.Treasures.find() or {}
   local treasures = 0
   for _, find in ipairs(finds) do
-    if find.action ~= "shopping" then
+    if find.action ~= "shopping" and find.rule ~= "obsolete" then
       treasures = treasures + 1
     end
   end

@@ -233,10 +233,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.8.0");
+  same("Version", env.ev("ns.version"), "0.8.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -258,7 +258,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.8\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.8\.1 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -797,7 +797,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -902,7 +902,7 @@ function ablauf03Regeln(env) {
   prepareTreasures(env);
   let { finds, states } = findAll(env);
   const stateOf = (id) => states.find((s) => s.id === id);
-  same("Regeln in der Reihenfolge ihrer order", states.map((s) => s.id), ["questStarter", "gearUpgrade", "recipes", "materials", "valuables"]);
+  same("Regeln in der Reihenfolge ihrer order", states.map((s) => s.id), ["questStarter", "gearUpgrade", "recipes", "materials", "valuables", "obsolete"]);
 
   // 1. Quest-Starter
   const quest = byRule(finds, "questStarter");
@@ -1986,7 +1986,7 @@ function korrekturB_Tooltip(env) {
   env.exec(`Mock.openTradeSkill("Schmiedekunst", ${TRADE_RECIPES})`);
   env.advance(1);
   env.openWin();
-  const { finds } = findAll(env);
+  const finds = findAll(env).finds.filter((f) => f.rule !== "obsolete"); // "Kann weg" hat einen eigenen Abschnitt mit Überschrift
   const hover = (index) => {
     const offset = Math.min(index, Math.max(0, finds.length - 5));
     const row = index - offset + 1;
@@ -8512,7 +8512,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.8.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.8.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8669,7 +8669,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.8.0", env.ev("ns.version"), "0.8.0");
+  same("E1 Version 0.8.1", env.ev("ns.version"), "0.8.1");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9241,6 +9241,251 @@ function ablaufB5_Charakterseite(env) {
   e.clean("B5 Modern warm");
 }
 
+// ---------------------------------------------------------------------------
+// 0.8.1 Regel "Kann weg": Quest-Gegenstände ohne Quest im Log
+// ---------------------------------------------------------------------------
+
+const OBSOLETE_ITEMS = `
+  local d = Mock.defineItem
+  d(9101, { name = "Wolfsfleisch", questItem = true })
+  d(9102, { name = "Alte Münze", questItem = true })
+  d(9103, { name = "Verlorenes Amulett", questItem = true })
+  d(9104, { name = "Unbekannter Schlüssel", questItem = true })
+  d(9105, { name = "Spezialkiste", questItem = true })
+  d(9106, { name = "Brief des Boten", questItem = true, startsQuest = 9006 })
+  d(9107, { name = "Verkäufliche Rolle", classID = 12 })
+  d(9108, { name = "Gewöhnlicher Stein", sellPrice = 100 })
+`;
+
+// Quest-Log: 9001 (Ziel "Wolfsfleisch: 3/8"), 9002 (Ziel "2/5 Alte Münze"), 9003 (Ziel "Verlorenes Amulett: 0/1"), 9005 (Spezial-Gegenstand 9105)
+const OBSOLETE_LOG = `
+  Mock.questLogEntries = {
+    { title = "Kopfzeile", isHeader = true },
+    { title = "Wölfe jagen", questID = 9001, objectives = { { text = "Wolfsfleisch: 3/8" } } },
+    { title = "Münzen sammeln", questID = 9002, objectives = { { text = "2/5 Alte Münze" } } },
+    { title = "Das Amulett", questID = 9003, objectives = { { text = "Verlorenes Amulett: 0/1" } } },
+    { title = "Die Kiste", questID = 9005, special = 9105, objectives = { { text = "Kiste öffnen: 0/1", type = "object" } } },
+    { title = "Die Karte", questID = 778, objectives = { { text = "Zerknitterte Karte: 0/1" } } }, -- die Standard-Welt des Mocks hat diese Quest angenommen
+  }
+`;
+
+const kannWeg = (env) => byRule(findAll(env).finds, "obsolete");
+
+function kannWegBoot(env, opts = {}) {
+  env.boot({ opts });
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec(OBSOLETE_ITEMS + OBSOLETE_LOG + `
+    Mock.put(0, 1, 9101, 6) Mock.put(0, 2, 9102, 2) Mock.put(0, 3, 9103, 1) Mock.put(0, 4, 9104, 1)
+    Mock.put(0, 5, 9105, 1) Mock.put(0, 6, 9106, 1) Mock.put(0, 7, 9107, 1) Mock.put(0, 8, 9108, 3)
+  `);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+}
+
+function ablaufK1_KannWeg(env) {
+  kannWegBoot(env);
+  const rec = () => env.rec();
+  // 1. Alles gehört zu einer Quest im Log oder ist kein Quest-Gegenstand: nur der unbekannte Schlüssel und die Rolle (Klasse Quest) fallen auf
+  same("Kann weg: Gegenstände zu Quests im Log, Quest-Starter und gewöhnliche Dinge sind kein Fund",
+    titles(kannWeg(env)), ["Unbekannter Schlüssel", "Verkäufliche Rolle"]);
+  same("Kann weg: das Quest-Log wurde gelesen (Zuordnung über Ziel, Zahl vorn und Spezial-Gegenstand)",
+    [rec().questLogItems["9101"], rec().questLogItems["9102"], rec().questLogItems["9103"], rec().questLogItems["9105"], rec().questLogItems["9106"]], [9001, 9002, 9003, 9005, undefined]);
+  same("Kann weg: das Gedächtnis hat die Zuordnungen", [rec().questItems["9101"], rec().questItems["9102"], rec().questItems["9103"], rec().questItems["9105"]], [9001, 9002, 9003, 9005]);
+  same("Kann weg: das Gedächtnis merkt den Quest-Titel und eine laufende Nummer", [rec().questItemMeta["9101"].title, typeof rec().questItemMeta["9101"].seq], ["Wölfe jagen", "number"]);
+  same("Kann weg: alle Quests im Log sind gemerkt (ohne Kopfzeile)", Object.keys(rec().questLogIDs).sort(), ["778", "9001", "9002", "9003", "9005"]);
+  const guess = kannWeg(env).find((f) => f.title === "Unbekannter Schlüssel");
+  same("Kann weg: unbekannter Quest-Gegenstand ist 'vermutlich' (eigener Satz, kleinerer Wert, Aktion discard)",
+    [guess.reason, guess.score, guess.sure, guess.action, guess.canShow], ["Gehört zu keiner Quest in deinem Log. Prüf kurz, ob du ihn noch abgeben musst.", 15, false, "discard", true]);
+  same("Kann weg: Ort im Rucksack", [guess.where.container, guess.where.bag, guess.where.slot], ["bags", 0, 4]);
+  ok("Kann weg: ein Gegenstand der Klasse Quest ohne Kennzeichen zählt auch (nur 'vermutlich')",
+    kannWeg(env).some((f) => f.title === "Verkäufliche Rolle" && f.sure === false), kannWeg(env));
+  same("Kann weg: Regel steht zuletzt, ist 'ok' und nennt ihren Titel",
+    env.ev("(function() local _, st = ns.Treasures.find() local s = st[#st] if s.general then s = st[#st - 1] end return { s.id, s.state, s.titleKey } end)()"), ["obsolete", "ok", "ruleObsoleteTitle"]);
+
+  // 2. Mehrere Stapel desselben Gegenstands nur einmal
+  env.exec("Mock.put(1, 1, 9104, 2) Mock.put(1, 2, 9104, 1)");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  same("Kann weg: mehrere Stapel desselben Gegenstands sind ein Fund", kannWeg(env).filter((f) => f.title === "Unbekannter Schlüssel").length, 1);
+
+  // 3. Quest abgegeben: Fund 'sicher, abgeschlossen'
+  env.exec(`
+    Mock.completedQuests[9003] = true
+    table.remove(Mock.questLogEntries, 4)
+  `);
+  env.fire("QUEST_TURNED_IN", 9003);
+  env.advance(2);
+  const done = kannWeg(env).find((f) => f.title === "Verlorenes Amulett");
+  ok("Kann weg: Quest abgegeben, Gegenstand bleibt: sicher, 'ist abgeschlossen' mit Quest-Namen",
+    done && done.sure === true && done.reason === "Quest „Das Amulett“ ist abgeschlossen." && done.score === 20, done);
+  same("Kann weg: nach der Abgabe bleibt das Gedächtnis (nichts gelöscht)", rec().questItems["9103"], 9003);
+
+  // 4. Quest abgebrochen: Fund 'sicher, nicht mehr im Log'
+  env.exec(`table.remove(Mock.questLogEntries, 2)`);
+  env.fire("QUEST_REMOVED", 9001);
+  env.advance(2);
+  const gone = kannWeg(env).find((f) => f.title === "Wolfsfleisch");
+  ok("Kann weg: Quest abgebrochen: sicher, 'nicht mehr in deinem Questlog'",
+    gone && gone.sure === true && gone.reason === "Quest „Wölfe jagen“ ist nicht mehr in deinem Questlog." && gone.score === 20, gone);
+  same("Kann weg: Quest-Starter, Spezial-Gegenstand und Gegenstand zur Quest im Log bleiben kein Fund",
+    kannWeg(env).some((f) => ["Brief des Boten", "Spezialkiste", "Alte Münze"].includes(f.title)), false);
+
+  // 5. Verkäufliches nennt den Preis im Satz
+  env.exec(`Mock.defineItem(9101, { name = "Wolfsfleisch", questItem = true, sellPrice = 250 }) ns.Treasures.invalidate()`);
+  const priced = kannWeg(env).find((f) => f.title === "Wolfsfleisch");
+  ok("Kann weg: verkäuflich: Satz nennt den Händlerpreis für den ganzen Stapel (6 x 250 = 15 S)",
+    /Beim Händler verkaufen bringt 15 S\./.test(priced.reason), priced.reason);
+
+  // 6. Tooltip: nur die sichere Stufe
+  const tip = env.ev(`ns.Tooltip.linesFor(9103, Mock.link(9103))`);
+  same("Kann weg: Tooltip nennt bei der sicheren Stufe 'kann weg' mit Grund", tip.filter((l) => /kann weg/.test(l)), ["kann weg – Quest „Das Amulett“ ist abgeschlossen."]);
+  same("Kann weg: Tooltip schweigt bei 'vermutlich'", env.ev(`ns.Tooltip.linesFor(9104, Mock.link(9104))`).some((l) => /kann weg/.test(l)), false);
+
+  // 7. Planer: ein Kandidat 'aus den Taschen räumen' (klein)
+  const plan = env.ev("ns.Planner.plan()");
+  const all = [...plan.quick, ...plan.items, ...plan.rest];
+  ok("Kann weg: der Planer kennt einen Kandidaten 'aus den Taschen räumen' (klein, 1 Minute je Stück)",
+    all.some((c) => c.key === "treasure:discard" && c.minutes <= 4 && /aus den Taschen räumen/.test(c.title)), all.map((c) => [c.key, c.title]));
+  ok("Kann weg: die Zusammenfassung beim Einloggen zählt 'Kann weg' nicht als Schatz", (() => {
+    const text = env.ev("ns.Reminders.summaryText()");
+    return text === null || (/1 Schatz/.test(text) && !/Schätze/.test(text)); // der eine Schatz ist der Quest-Starter "Brief des Boten"
+  })(), env.ev("ns.Reminders.summaryText()"));
+
+  // 8. Gedächtnis: höchstens 300 Einträge, älteste zuerst raus
+  env.exec(`
+    local rec = ns.db.chars[ns.charKey()]
+    rec.questItems, rec.questItemMeta = {}, {}
+    for i = 1, 300 do rec.questItems[10000 + i] = 1 rec.questItemMeta[10000 + i] = { title = "Q", seq = i } end
+    rec.questSeq = 300
+    ns.Snapshot.rememberQuestItems(rec, { [99999] = 5, [99998] = 6 }, { [5] = "Neu", [6] = "Neu 2" })
+    local count = 0 for _ in pairs(rec.questItems) do count = count + 1 end
+    Mock.memoryCount = count
+  `);
+  same("Kann weg: Gedächtnis gekappt bei 300, die ältesten zuerst raus, die neuen drin",
+    [env.ev("Mock.memoryCount"), rec().questItems["10001"], rec().questItems["10002"], rec().questItems["10003"], rec().questItems["99999"], rec().questItems["99998"], rec().questItemMeta["10001"]],
+    [300, undefined, undefined, 1, 5, 6, undefined]);
+
+  // 9. Im Kampf wird nichts gelesen
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.fire("QUEST_REMOVED", 1);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.fire("QUEST_TURNED_IN", 1);
+  env.advance(2);
+  env.exec("ns.Treasures.invalidate() ns.Treasures.find()");
+  same("Kann weg: im Kampf liest Waymark weder Log noch Taschen noch Gegenstände", [env.reads(), env.ev("ns.Compat.questLogEntries()")], [reads, null]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+
+  // 10. Schalter aus: keine Funde, auch kein Tooltip; wieder an: die Funde sind da
+  env.exec("ns.db.settings.obsolete = false ns.Treasures.invalidate()");
+  same("Kann weg: Schalter aus, keine Funde und keine Tooltip-Zeile", [kannWeg(env).length, env.ev("ns.Tooltip.linesFor(9103, Mock.link(9103))").some((l) => /kann weg/.test(l))], [0, false]);
+  env.exec("ns.db.settings.obsolete = true ns.Treasures.invalidate()");
+  ok("Kann weg: Schalter wieder an, die Funde kommen zurück", kannWeg(env).length >= 2, kannWeg(env).length);
+
+  // 11. Bestandsdaten ohne Gedächtnis laufen; ohne gelesenes Log sagt die Regel ehrlich, dass sie nichts weiß
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.questItems, rec.questItemMeta = nil, nil ns.Treasures.invalidate()`);
+  ok("Kann weg: Bestandsdaten ohne Gedächtnis (questItems fehlt) laufen, alles 'vermutlich'", kannWeg(env).length >= 2 && kannWeg(env).every((f) => f.sure === false), kannWeg(env));
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.questLogItems, rec.questLogIDs = nil, nil ns.Treasures.invalidate()`);
+  const noLog = findAll(env);
+  const st = noLog.states.find((s) => s.id === "obsolete");
+  same("Kann weg: ohne gelesenes Log keine Funde und der Zustand nennt den Grund", [byRule(noLog.finds, "obsolete").length, st.state, st.reasonKey], [0, "unavailable", "reasonObsoleteNoLog"]);
+  env.clean("Kann weg");
+}
+
+// Wie K1, aber die Ziele kommen aus der anderen Schnittstelle (modern: ohne Ziel-Funktionen, nur der Spezial-Gegenstand der alten Fassung)
+function ablaufK1b_OhneZiele(env) {
+  kannWegBoot(env, env.variant === "modern" ? { noQuestObjectives: true } : {});
+  if (env.variant === "modern") {
+    same("Kann weg ohne Ziel-Schnittstelle: Compat liefert nichts", [env.ev("ns.Compat.questObjectives(9001, 2)"), env.ev("ns.Compat.questSpecialItem(5)")], [null, null]);
+    ok("Kann weg ohne Ziel-Schnittstelle: ohne Zuordnung ist alles 'vermutlich' (kein Fehler)", kannWeg(env).length >= 5 && kannWeg(env).every((f) => f.sure === false), titles(kannWeg(env)));
+  } else {
+    same("Kann weg alt: Ziele über GetQuestLogLeaderBoard, Spezial-Gegenstand über GetQuestLogSpecialItemInfo",
+      [env.ev("ns.Compat.questObjectives(9001, 2)"), env.ev("ns.Compat.questSpecialItem(5)")], [["Wolfsfleisch: 3/8"], 9105]);
+  }
+  env.clean("Kann weg ohne Ziele");
+}
+
+// Der Zieltext-Vergleich: Name vor dem letzten Doppelpunkt, Zahl vorn, Groß/klein egal
+function ablaufK1c_Zieltexte(env) {
+  env.boot();
+  env.advance(2);
+  const names = (text) => env.ev(`ns.Snapshot.objectiveNames(${JSON.stringify(text)})`);
+  ok("Zieltext 'Wolfsfleisch: 3/8' nennt den Namen", names("Wolfsfleisch: 3/8").includes("wolfsfleisch"), names("Wolfsfleisch: 3/8"));
+  ok("Zieltext '3/8 Wolfsfleisch' nennt den Namen", names("3/8 Wolfsfleisch").includes("wolfsfleisch"), names("3/8 Wolfsfleisch"));
+  ok("Zieltext 'WOLFSFLEISCH (3/8)' nennt den Namen, Groß/klein egal", names("WOLFSFLEISCH (3/8)").includes("wolfsfleisch"), names("WOLFSFLEISCH (3/8)"));
+  ok("Zieltext 'Eis: Kristall: 1/2' nimmt den Namen vor dem letzten Doppelpunkt (und den ganzen Text)",
+    names("Eis: Kristall: 1/2").includes("eis: kristall") && names("Eis: Kristall: 1/2").includes("eis: kristall: 1/2"), names("Eis: Kristall: 1/2"));
+  ok("Zieltext ohne Zahlen: Name bleibt", names("  Alter Schlüssel  ").includes("alter schlüssel"), names("  Alter Schlüssel  "));
+  env.clean("Kann weg Zieltexte");
+}
+
+// Der Reiter Schätze: Abschnitt 'Kann weg' mit Anzahl, leerer Zustand, Einstellung im Menü
+function ablaufK2_KannWegFenster(env) {
+  kannWegBoot(env);
+  env.exec(`table.remove(Mock.questLogEntries, 4) Mock.completedQuests[9003] = true Mock.removeItem(0, 6)`); // der Brief (Quest-Starter) soll nicht stören
+  env.fire("QUEST_TURNED_IN", 9003);
+  env.advance(2);
+  env.openWin("treasures");
+  env.advance(1);
+  // Alle Zeilen der Liste einsammeln, indem durchgeblättert wird: [Titel, Hinweis, Zahl im Balken]
+  const collectRows = () => {
+    const seen = [];
+    for (let offset = 0; offset < 12; offset++) {
+      const part = env.ev(`(function() ns.Hub.scrollTo(${offset}) local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then
+        out[#out + 1] = { r.title:GetText() or "", r.reason:GetText() or "", (r.section and r.section:IsShown()) and r.section.countText:GetText() or "" } end end return out end)()`);
+      for (const row of part) if (!seen.some((x) => x[0] === row[0] && x[1] === row[1])) seen.push(row);
+    }
+    return seen;
+  };
+  const rows = collectRows();
+  const head = rows.find((r) => /^(KANN WEG|Kann weg)/.test(r[0]));
+  ok("Kann weg: im Reiter Schätze steht ein eigener Abschnitt 'Kann weg'", !!head, rows);
+  same("Kann weg: der Abschnitt nennt die Anzahl (3 Funde)", BOOK ? head[2] : / \(3\)$/.test(head[0]), BOOK ? "3" : true);
+  ok("Kann weg: ohne Schatz-Funde steht der leere Zustand als Zeile oben (nicht als Text über der Liste)",
+    /Nichts gefunden|Bank und deinen Briefkasten/.test(rows[0][1]) && env.ev("ns.Hub.ui.empty:IsShown()") === false, rows[0]);
+  ok("Kann weg: der Satz 'wofür' steht unter der Überschrift", rows.some((r) => /Wegwerfen oder verkaufen machst du selbst/.test(r[1])), rows);
+  same("Kann weg: die drei Funde stehen mit Namen im Abschnitt", ["Verlorenes Amulett", "Unbekannter Schlüssel", "Verkäufliche Rolle"].map((t) => rows.some((r) => r[0] === t)), [true, true, true]);
+  // Die Einstellung im Menü: Satz 'wofür', an, Wechsel blendet den Abschnitt aus und ein
+  same("Kann weg: Einstellung im Menü ist an und hat einen Satz 'wofür'",
+    [env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.obsolete)"), env.ev("ns.Hub.ui.settings.whys.obsolete:GetText() == ns.L.setObsoleteWhy"), env.ev("ns.Hub.ui.settings.labels.obsolete:GetText()")],
+    [true, true, "Abschnitt „Kann weg“ zeigen"]);
+  env.exec("local b = ns.Hub.ui.settings.obsolete b._scripts.OnClick(b)");
+  env.advance(1);
+  same("Kann weg: Schalter aus: Einstellung gespeichert, Abschnitt weg, keine Funde", [env.ev("ns.db.settings.obsolete"), collectRows().some((r) => /^(KANN WEG|Kann weg)/.test(r[0])), kannWeg(env).length], [false, false, 0]);
+  env.exec("local b = ns.Hub.ui.settings.obsolete b._scripts.OnClick(b)");
+  env.advance(1);
+  ok("Kann weg: Schalter wieder an: der Abschnitt ist zurück", collectRows().some((r) => /^(KANN WEG|Kann weg)/.test(r[0])) && env.ev("ns.db.settings.obsolete") === true);
+  // Leerer Zustand: nichts mehr in den Taschen
+  env.exec("for slot = 1, 8 do Mock.removeItem(0, slot) end");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  const empty = collectRows();
+  ok("Kann weg: leerer Zustand sagt klar, dass alles in Ordnung ist",
+    empty.some((r) => r[1] === "Nichts gefunden – alle Quest-Gegenstände in deinen Taschen gehören zu Quests in deinem Log."), empty);
+  same("Kann weg: Zahl im leeren Abschnitt ist 0", BOOK ? empty.find((r) => /^KANN WEG|^Kann weg/.test(r[0]))[2] : / \(0\)$/.test(empty.find((r) => /^KANN WEG|^Kann weg/.test(r[0]))[0]), BOOK ? "0" : true);
+  // Englisch
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.refresh()");
+  const en = collectRows();
+  ok("Kann weg: englische Texte (Überschrift, leerer Zustand)", en.some((r) => /^(CAN GO|Can go)/.test(r[0])) && en.some((r) => /Nothing found – all quest items/.test(r[1])), en);
+  env.clean("Kann weg Fenster");
+}
+
+// Variante nothing: kein Quest-Log, keine Gegenstände: kein Fehler, ehrlicher Hinweis
+function ablaufK3_KannWegNichts(env) {
+  env.boot();
+  env.advance(2);
+  const { finds, states } = findAll(env);
+  const st = states.find((s) => s.id === "obsolete");
+  ok("Kann weg ohne Schnittstellen: keine Funde, Zustand 'nicht verfügbar' mit Grund", byRule(finds, "obsolete").length === 0 && st.state === "unavailable" && !!st.reasonKey, st);
+  env.openWin("treasures");
+  env.advance(1);
+  ok("Kann weg ohne Schnittstellen: der Hinweis unter der Liste nennt das Questlog, kein Abschnitt", /Questlog|quest log/.test(env.ev("ns.Hub.ui.hints:GetText()")) || st.reasonKey === "reasonNoData", env.ev("ns.Hub.ui.hints:GetText()"));
+  env.clean("Kann weg nothing");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -9471,6 +9716,11 @@ const PLAN = [
   [ablaufB3_Effekte, BOTH],
   [ablaufB4_LeisteBuch, BOTH],
   [ablaufB5_Charakterseite, [...BOTH, "nothing"]],
+  [ablaufK1_KannWeg, BOTH],
+  [ablaufK1b_OhneZiele, BOTH],
+  [ablaufK1c_Zieltexte, ["modern"]],
+  [ablaufK2_KannWegFenster, BOTH],
+  [ablaufK3_KannWegNichts, ["nothing"]],
 ];
 
 zusatzStatisch();

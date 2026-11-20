@@ -170,6 +170,35 @@ function sampleCharacter(env) {
     ns.XpBuffs.check()`);
 }
 
+// Beispieldaten für den Abschnitt "Kann weg" (0.8.1) im Reiter Schätze: zwei sichere Funde und ein vermuteter, die Regel steht mit ihrem Zustand in der Liste.
+// Legt sich um die jeweils geltende Fundliste (echte Regeln oder die Beispielfunde von sampleCharacter).
+function sampleObsolete(env) {
+  env.exec(`
+    Mock.defineItem(7201, { name = "Wolfsfleisch", quality = 1 })
+    Mock.defineItem(7202, { name = "Verlorenes Amulett", quality = 1, sellPrice = 1200 })
+    Mock.defineItem(7203, { name = "Zerrissene Karte", quality = 1 })
+    local L = ns.L
+    local where = function(slot) return { char = ns.charKey(), container = "bags", bag = 0, slot = slot } end
+    local finds = {
+      ns.Treasures.newFind("obsolete", 7202, nil, where(6), { title = "Verlorenes Amulett", score = 20, sure = true, action = "discard",
+        reason = string.format(L.obsoleteDone, "Das Amulett der Ahnen") .. " " .. string.format(L.obsoleteSell, ns.formatMoney(1200)) }),
+      ns.Treasures.newFind("obsolete", 7201, nil, where(5), { title = "Wolfsfleisch", score = 20, sure = true, action = "discard",
+        reason = string.format(L.obsoleteGone, "Wölfe jagen") }),
+      ns.Treasures.newFind("obsolete", 7203, nil, where(9), { title = "Zerrissene Karte", score = 15, sure = false, action = "discard", reason = L.obsoleteGuess }),
+    }
+    local base = ns.Treasures.find
+    ns.Treasures.find = function()
+      local baseFinds, baseStates = base()
+      local out, states = {}, {}
+      for _, f in ipairs(baseFinds) do if f.rule ~= "obsolete" then out[#out + 1] = f end end
+      for _, f in ipairs(finds) do out[#out + 1] = f end
+      for _, st in ipairs(baseStates) do if st.id ~= "obsolete" then states[#states + 1] = st end end
+      states[#states + 1] = { id = "obsolete", state = "ok", count = #finds, titleKey = "ruleObsoleteTitle", explainKey = "ruleObsoleteExplain" }
+      return out, states
+    end
+    ns.Treasures.invalidate()`);
+}
+
 // Die Beispielziele der Szenen "Meine Ziele": gestern 1 offen, heute 4, langfristig 3
 function sampleGoals(env) {
   const day1 = localEpoch(2026, 11, 19, 12);
@@ -899,6 +928,7 @@ const SCENES = [
       sampleGoals(env);
       env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
       if (LOOK === "book") sampleCharacter(env);
+      sampleObsolete(env);
       const only = ["WaymarkHubFrame"];
       const stages = [];
       env.exec("ns.Hub.show()");
@@ -912,6 +942,30 @@ const SCENES = [
       // Das Menü „…“ mit der Spalte „Allgemein“: Sprache und Aussehen mit dem Satz „Ein Wechsel gilt nach /reload“
       env.exec("ns.Hub.ui.goalMenu:Hide() ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
       stages.push({ title: "Menü „…“: Allgemein mit der Einstellung „Aussehen“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Menü Allgemein" }) });
+      return stages;
+    },
+  },
+  {
+    id: "kannweg",
+    title: "Schätze: Abschnitt „Kann weg“",
+    intro: "Der Reiter Schätze, bis zum Abschnitt „Kann weg“ geblättert (0.8.1): Quest-Gegenstände, deren Quest erledigt oder nicht mehr im Questlog ist, mit Grund. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleGoals(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      if (LOOK === "book") sampleCharacter(env);
+      sampleObsolete(env);
+      env.exec("ns.Hub.show() ns.Hub.setTab('treasures')");
+      env.advance(1);
+      // Bis die Überschrift "Kann weg" in der ersten Zeile steht (davor stehen je nach Aussehen andere Funde)
+      env.exec(`for offset = 0, 40 do ns.Hub.scrollTo(offset) local row = ns.Hub.ui.rows[1] local text = row and row:IsShown() and row.title:GetText() or ""
+        if string.find(text, "KANN WEG", 1, true) or string.find(text, "Kann weg", 1, true) then break end end`);
+      env.advance(1);
+      const stages = [{ title: "Reiter Schätze, Abschnitt „Kann weg“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Kann weg" }) }];
+      // Das Menü „…“ mit dem neuen Schalter
+      env.exec("ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
+      stages.push({ title: "Menü „…“: Schalter „Kann weg“ unter den Hilfen", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Menü Kann weg" }) });
       return stages;
     },
   },

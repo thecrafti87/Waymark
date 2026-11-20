@@ -23,6 +23,7 @@ Hub.ui = ui
 
 local WIDTH, HEIGHT = 580, 512
 local ROW_HEIGHT, ROW_COUNT, MAX_SHOWN = 54, 5, 200
+local MAX_OBSOLETE_SHOWN = 40 -- höchstens so viele Funde im Abschnitt "Kann weg"
 local LIST_TOP = -128
 local REASON_HEIGHT = 22 -- Höhe des Grund-Textes einer Zeile (Zauberbuch: 26, damit zwei Zeilen ganz sichtbar sind)
 local LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT -- so viel Platz hat die Liste; die Zeilen sind je nach Art unterschiedlich hoch (0.7.0)
@@ -436,13 +437,58 @@ local function collect()
         or string.format(L.learnedLine, L[KIND_KEYS[item.kind]], Planner.minutesText(item.avg), item.n) }
     end
   elseif state.tab == "treasures" then
-    local finds, states = Treasures.find()
-    state.finds = finds -- die Seite "Dein Charakter" nimmt dieselbe Liste (keine zweite Auswertung)
+    local allFinds, states = Treasures.find()
+    state.finds = allFinds -- die Seite "Dein Charakter" nimmt dieselbe Liste (keine zweite Auswertung)
+    -- "Kann weg" (0.8.1) hat einen eigenen Abschnitt unter den Schätzen; die übrigen Funde stehen oben
+    local finds, obsoleteFinds = {}, {}
+    for _, find in ipairs(allFinds) do
+      if find.rule == "obsolete" then
+        obsoleteFinds[#obsoleteFinds + 1] = find
+      else
+        finds[#finds + 1] = find
+      end
+    end
+    local obsoleteShown = false
+    if Treasures.obsoleteEnabled() then
+      for _, st in ipairs(states) do
+        if st.id == "obsolete" and st.state ~= "unavailable" then
+          obsoleteShown = true
+        end
+      end
+    end
+    -- Ohne Schatz-Funde, aber mit dem Abschnitt "Kann weg": der leere Zustand steht als Zeile oben (nicht als Text über der Liste)
+    local emptyKey
+    if #finds == 0 then
+      local me = ns.db and ns.db.chars[ns.charKey() or ""]
+      if not me or not me.seen or not me.seen.bank or not me.seen.mail then
+        emptyKey = "emptyOpen"
+      else
+        emptyKey = "emptyNothing"
+      end
+      if obsoleteShown then
+        entries[#entries + 1] = { kind = "note", text = L[emptyKey] }
+      else
+        ui.emptyKey = emptyKey
+      end
+    end
     for i = 1, math.min(#finds, MAX_SHOWN) do
       entries[#entries + 1] = { kind = "find", find = finds[i] }
     end
     if #finds > MAX_SHOWN then
       entries[#entries + 1] = { kind = "more", count = #finds - MAX_SHOWN }
+    end
+    if obsoleteShown then
+      entries[#entries + 1] = { kind = "heading", tone = "dark", text = headingText(L.obsoleteHeading, L.obsoleteHeadingCaps), count = #obsoleteFinds }
+      entries[#entries + 1] = { kind = "note", text = L.ruleObsoleteExplain }
+      if #obsoleteFinds == 0 then
+        entries[#entries + 1] = { kind = "note", text = L.obsoleteEmpty }
+      end
+      for i = 1, math.min(#obsoleteFinds, MAX_OBSOLETE_SHOWN) do
+        entries[#entries + 1] = { kind = "find", find = obsoleteFinds[i] }
+      end
+      if #obsoleteFinds > MAX_OBSOLETE_SHOWN then
+        entries[#entries + 1] = { kind = "more", count = #obsoleteFinds - MAX_OBSOLETE_SHOWN }
+      end
     end
     -- Unten: die Einkaufsliste (nur wenn die Hilfe an ist)
     if ns.Act.enabled("shopping") then
@@ -475,14 +521,6 @@ local function collect()
         hints[#hints + 1] = text -- allgemeiner Hinweis ohne Regelnamen
       else
         hints[#hints + 1] = string.format(L.hintLine, table.concat(byText[text], ", "), text)
-      end
-    end
-    if #finds == 0 then
-      local me = ns.db and ns.db.chars[ns.charKey() or ""]
-      if not me or not me.seen or not me.seen.bank or not me.seen.mail then
-        ui.emptyKey = "emptyOpen"
-      else
-        ui.emptyKey = "emptyNothing"
       end
     end
   else
@@ -905,11 +943,11 @@ local function fillTextRow(row, entry)
       -- Zauberbuch: farbiger Abschnittsbalken statt Überschrift mit Linie
       row.title:SetText(entry.text or "")
       row.title:SetAlpha(0) -- der Text bleibt, gezeigt wird der Balken
-      row.section:Set(entry.text or "", nil, entry.tone)
+      row.section:Set(entry.text or "", entry.count ~= nil and tostring(entry.count) or nil, entry.tone)
       row.section:Show()
       row.rule:Hide()
     else
-      row.title:SetText(entry.text or "")
+      row.title:SetText((entry.text or "") .. (entry.count and (" (" .. tostring(entry.count) .. ")") or ""))
       row.rule:SetShown(Theme.warm())
     end
   else
@@ -1705,6 +1743,14 @@ local function toggleTracker()
   Hub.refreshMenu()
 end
 
+-- Der Abschnitt "Kann weg" (0.8.1): an oder aus; die Funde verschwinden oder kommen sofort
+local function toggleObsolete()
+  settings().obsolete = (settings().obsolete == false)
+  Treasures.invalidate()
+  Hub.refreshMenu()
+  Hub.refresh()
+end
+
 local function toggleAct(name)
   ns.Act.setEnabled(name, not ns.Act.enabled(name)) -- die Hilfe selbst meldet den Wechsel weiter
   Hub.refreshMenu()
@@ -1769,6 +1815,9 @@ function Hub.refreshMenu()
   setChecked(set.tracker, settings().showTracker ~= false)
   setButtonText(set.unhide, string.format(L.menuUnhide, Treasures.ignoredCount()))
   setButtonText(set.diagnose, L.menuDiagnose)
+  set.labels.obsolete:SetText(L.setObsolete)
+  setChecked(set.obsolete, Treasures.obsoleteEnabled())
+  set.whys.obsolete:SetText(L.setObsoleteWhy)
   set.labels.effects:SetText(L.setEffects)
   setChecked(set.effects, Skin.effectsOn())
   set.whys.effects:SetText(L.setEffectsWhy)
@@ -1808,7 +1857,7 @@ local COLUMN_WIDTH = 360
 local function buildMenu()
   local panel = CreateFrame("Frame", nil, ui.frame)
   ui.menu = panel
-  panel:SetSize(COLUMN_WIDTH * 3 + 40, 452)
+  panel:SetSize(COLUMN_WIDTH * 3 + 40, 508)
   panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
   panel:EnableMouse(true)
@@ -1964,6 +2013,8 @@ local function buildMenu()
       toggleAct(name)
     end, nil, true)
   end
+  -- Schätze (0.8.1): der Abschnitt "Kann weg" an oder aus, mit Satz "wofür"
+  set.obsolete = checkRow("obsolete", toggleObsolete, "setObsoleteTip", true)
   -- Darstellung (0.8.0): Effekte an oder aus, mit Satz "wofür"
   y = y - 6
   set.effects = checkRow("effects", toggleEffects, "setEffectsTip", true)

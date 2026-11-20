@@ -1079,7 +1079,7 @@ M.defaultEvents = {
   "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "PLAYER_LEVEL_UP",
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_INBOX_UPDATE", "MAIL_SHOW",
   "MAIL_CLOSED", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
-  "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+  "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO", "UPDATE_INVENTORY_DURABILITY",
   "PLAYER_XP_UPDATE", "SPELLS_CHANGED", "PLAYER_PVP_KILLS_CHANGED",
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
@@ -1643,7 +1643,7 @@ local function installGoalsCommon()
   M.pvpKills = 0
   M.knownSpells = {}
   M.spellNames = {}
-  M.questLogEntries = {} -- { title, questID, isHeader, complete }
+  M.questLogEntries = {} -- { title, questID, isHeader, complete, objectives = { { text, type } }, special = itemID (Quest-Gegenstand zum Benutzen) }
   function UnitXP() read() return maybeSecret(W.player.xp) end
   function UnitXPMax() read() return maybeSecret(W.player.xpMax) end
   if not M.opts.noHonor then
@@ -1724,6 +1724,26 @@ local function installGoalsModern(opts)
     for _, e in ipairs(M.questLogEntries) do if e.questID == id then return e.complete == true end end
     return false
   end
+  -- 0.8.1 (Kann weg): Ziele einer Quest im Log und Quest-Gegenstand zum Benutzen
+  if not opts.noQuestObjectives then
+    C_QuestLog.GetQuestObjectives = function(id)
+      read()
+      for _, e in ipairs(M.questLogEntries) do
+        if e.questID == id then
+          local out = {}
+          for i, o in ipairs(e.objectives or {}) do out[i] = { text = o.text, type = o.type or "item", finished = false } end
+          return out
+        end
+      end
+      return {}
+    end
+    C_QuestLog.GetQuestLogSpecialItemInfo = function(index)
+      read()
+      local e = M.questLogEntries[index]
+      if e and e.special then return M.link(e.special) end
+      return nil
+    end
+  end
 end
 
 local function installGoalsAlt(opts)
@@ -1736,6 +1756,20 @@ local function installGoalsAlt(opts)
     if not e then return nil end
     -- Titel, Stufe, Gruppe, Kopfzeile, zugeklappt, erledigt (1 oder -1), Häufigkeit, questID
     return e.title, 10, 0, e.isHeader and true or nil, false, e.complete and 1 or -1, 1, e.questID
+  end
+  -- 0.8.1 (Kann weg): Ziele (Text, Art, erfüllt) und Quest-Gegenstand zum Benutzen
+  function GetQuestLogLeaderBoard(i, index)
+    read()
+    local e = M.questLogEntries[index or 0]
+    local o = e and e.objectives and e.objectives[i]
+    if not o then return nil end
+    return o.text, o.type or "item", false
+  end
+  function GetQuestLogSpecialItemInfo(index)
+    read()
+    local e = M.questLogEntries[index]
+    if e and e.special then return M.link(e.special), 100000 + e.special, 0, false end
+    return nil
   end
 end
 

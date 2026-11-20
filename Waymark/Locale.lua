@@ -40,6 +40,8 @@ local de = {
   ruleMaterialsExplain = "Rezepte, die noch Fertigkeit bringen und für die dein Vorrat in Taschen und Bank reicht. Mehrere Rezepte können dasselbe Material brauchen.",
   ruleValuablesTitle = "Wertvolles",
   ruleValuablesExplain = "Ungebundene Dinge, die sich zu verkaufen lohnen.",
+  ruleObsoleteTitle = "Kann weg",
+  ruleObsoleteExplain = "Quest-Gegenstände in deinen Taschen, deren Quest erledigt ist oder nicht mehr in deinem Questlog steht. Wegwerfen oder verkaufen machst du selbst.",
 
   -- Hinweise, wenn eine Prüfung nichts liefern kann (mit nächstem Schritt)
   reasonRuleFailed = "Diese Prüfung ist gerade nicht möglich. Mehr dazu zeigt /waymark diagnose.",
@@ -50,6 +52,7 @@ local de = {
   hintNoAuctionator = "Tipp: Mit dem Addon Auctionator käme der Auktionspreis dazu. Ohne es rechne ich mit dem Händlerpreis.",
   hintAuctionatorFailed = "Auctionator hat keinen Preis geliefert. Ich rechne mit dem Händlerpreis.",
   hintBoundUnknown = "Ich kann gerade nicht erkennen, welche Gegenstände an dich gebunden sind. Deshalb schlage ich nichts zum Verkaufen oder Verschicken vor.",
+  reasonObsoleteNoLog = "Ich kann dein Questlog gerade nicht lesen. Deshalb sage ich nichts dazu, welche Quest-Gegenstände weg können. Mehr dazu zeigt /waymark diagnose.",
 
   -- Orte
   whereBackpack = "Rucksack, Platz %d",
@@ -87,6 +90,11 @@ local de = {
   -- Quests, Rezepte, Material, Wertvolles
   questReason = "Startet die Quest „%s“, die du noch nicht angenommen hast.",
   questReasonGeneric = "Startet eine Quest, die du noch nicht angenommen hast.",
+  obsoleteDone = "Quest „%s“ ist abgeschlossen.",
+  obsoleteGone = "Quest „%s“ ist nicht mehr in deinem Questlog.",
+  obsoleteGuess = "Gehört zu keiner Quest in deinem Log. Prüf kurz, ob du ihn noch abgeben musst.",
+  obsoleteSell = "Beim Händler verkaufen bringt %s.",
+  obsoleteEmpty = "Nichts gefunden – alle Quest-Gegenstände in deinen Taschen gehören zu Quests in deinem Log.",
   recipeLearnable = "Du kannst dieses Rezept lernen (%s).",
   recipeNotYet = "Noch nicht lernbar, aufheben: es braucht %d Fertigkeit, du hast %d (%s).",
   recipeUnsure = "Du hast den Beruf %s. Ob du dieses Rezept schon kennst, sehe ich hier nicht.",
@@ -107,7 +115,7 @@ local de = {
   hubVersion = "Version %s",
   tabTreasures = "Schätze",
   tabStock = "Stand",
-  treasuresIntro = "Hier siehst du Dinge, die du schon besitzt, aber noch nicht nutzt: bessere Ausrüstung, Rezepte, Quest-Starter, Material und Wertvolles.",
+  treasuresIntro = "Hier siehst du Dinge, die du schon besitzt, aber noch nicht nutzt: bessere Ausrüstung, Rezepte, Quest-Starter, Material und Wertvolles. Unter „Kann weg“ stehen Quest-Gegenstände, die du nicht mehr brauchst.",
   stockIntro = "Hier siehst du, wo du stehst und was dir für deine Ziele noch fehlt. Mit „Ziel hinzufügen“ legst du ein eigenes Ziel an, zum Beispiel „heute 100 Gold farmen“. Es steht auch in der Leiste „Meine Ziele“ am Bildschirmrand. Darunter stehen deine Charaktere und wie aktuell ihre Daten sind.",
   btnShow = "Zeigen",
   btnHide = "Ausblenden",
@@ -321,6 +329,9 @@ local de = {
   planTitleEquipPart = "%d von %d Stücken anlegen",
   planTitleLearnPart = "%d von %d Rezepten lernen",
   planTitleSendPart = "%d von %d Stücken schicken",
+  planTitleDiscard = "%s aus den Taschen räumen",
+  planTitleDiscardMany = "%d Quest-Gegenstände aus den Taschen räumen",
+  planTitleDiscardPart = "%d von %d Quest-Gegenständen aus den Taschen räumen",
   confirmSwitch = "Du bist noch an „%s“. Stattdessen „%s“ beginnen?",
   btnSwitchYes = "Ja, wechseln",
   learnedLine = "%s: bei dir im Schnitt %s, %d Messungen",
@@ -459,6 +470,7 @@ local de = {
   tipBetterMine = "besser als dein Platz „%s“",
   tipBetterOther = "für %s besser (Platz „%s“)",
   tipCanLearn = "%s kann das lernen",
+  tipObsolete = "kann weg – %s",
   tipOnShoppingList = "steht auf deiner Einkaufsliste (%d)",
   toastOne = "Neuer Schatz: %s – %s",
   toastMany = "%d neue Schätze",
@@ -820,6 +832,8 @@ local de = {
   planOrderHeadingCaps = "DIE REIHENFOLGE",
   planTimeHeadingCaps = "SO SCHÄTZE ICH DIE ZEIT",
   shopHeadingCaps = "EINKAUFSLISTE",
+  obsoleteHeading = "Kann weg",
+  obsoleteHeadingCaps = "KANN WEG",
   goalsHeadingCaps = "DEINE ZIELE",
   charsHeadingCaps = "DEINE CHARAKTERE",
   planRestHeadingCaps = "PASST HEUTE NICHT MEHR HINEIN",
@@ -893,6 +907,9 @@ local de = {
   setEffects = "Effekte",
   setEffectsWhy = "Glanz, Leuchten und Funkeln. Aus, wenn dir das zu unruhig ist.",
   setEffectsTip = "Schaltet Glanz, Leuchten und Funkeln in Waymark an oder aus.",
+  setObsolete = "Abschnitt „Kann weg“ zeigen",
+  setObsoleteWhy = "Quest-Gegenstände in deinen Taschen, deren Quest erledigt ist oder nicht mehr in deinem Questlog steht. Wegwerfen oder verkaufen machst du selbst.",
+  setObsoleteTip = "Schaltet den Abschnitt „Kann weg“ im Reiter Schätze an oder aus. Waymark wirft oder verkauft nie selbst etwas.",
 }
 
 local en = {
@@ -930,6 +947,8 @@ local en = {
   ruleMaterialsExplain = "Recipes that still raise your skill and for which your supplies in bags and bank are enough. Several recipes can need the same materials.",
   ruleValuablesTitle = "Valuables",
   ruleValuablesExplain = "Unbound things that are worth selling.",
+  ruleObsoleteTitle = "Can go",
+  ruleObsoleteExplain = "Quest items in your bags whose quest is finished or no longer in your quest log. You throw them away or sell them yourself.",
 
   -- Hints when a check cannot deliver anything (with the next step)
   reasonRuleFailed = "This check is not possible right now. /waymark diagnose shows more.",
@@ -940,6 +959,7 @@ local en = {
   hintNoAuctionator = "Tip: with the Auctionator addon the auction price would be added. Without it I use the vendor price.",
   hintAuctionatorFailed = "Auctionator did not deliver a price. I use the vendor price.",
   hintBoundUnknown = "I cannot tell right now which items are bound to you. That is why I do not suggest anything to sell or send.",
+  reasonObsoleteNoLog = "I cannot read your quest log right now. That is why I do not say which quest items can go. /waymark diagnose shows more.",
 
   -- Places
   whereBackpack = "Backpack, slot %d",
@@ -977,6 +997,11 @@ local en = {
   -- Quests, recipes, materials, valuables
   questReason = "Starts the quest \"%s\" that you have not accepted yet.",
   questReasonGeneric = "Starts a quest that you have not accepted yet.",
+  obsoleteDone = "Quest \"%s\" is completed.",
+  obsoleteGone = "Quest \"%s\" is no longer in your quest log.",
+  obsoleteGuess = "Does not belong to any quest in your log. Check quickly whether you still have to hand it in.",
+  obsoleteSell = "Selling it to a vendor brings %s.",
+  obsoleteEmpty = "Nothing found – all quest items in your bags belong to quests in your log.",
   recipeLearnable = "You can learn this recipe (%s).",
   recipeNotYet = "Not learnable yet, keep it: it needs %d skill, you have %d (%s).",
   recipeUnsure = "You have the profession %s. I cannot see here whether you already know this recipe.",
@@ -997,7 +1022,7 @@ local en = {
   hubVersion = "Version %s",
   tabTreasures = "Treasures",
   tabStock = "Status",
-  treasuresIntro = "Here you see things you already own but are not using yet: better gear, recipes, quest starters, materials and valuables.",
+  treasuresIntro = "Here you see things you already own but are not using yet: better gear, recipes, quest starters, materials and valuables. Under \"Can go\" you see quest items you no longer need.",
   stockIntro = "Here you see where you stand and what is still missing for your goals. With \"Add a goal\" you create your own goal, for example \"farm 100 gold today\". It also appears in the \"My goals\" bar at the edge of the screen. Below are your characters and how up to date their data is.",
   btnShow = "Show",
   btnHide = "Hide",
@@ -1211,6 +1236,9 @@ local en = {
   planTitleEquipPart = "%d of %d pieces to put on",
   planTitleLearnPart = "%d of %d recipes to learn",
   planTitleSendPart = "%d of %d pieces to send",
+  planTitleDiscard = "Clear %s out of your bags",
+  planTitleDiscardMany = "Clear %d quest items out of your bags",
+  planTitleDiscardPart = "Clear %d of %d quest items out of your bags",
   confirmSwitch = "You are still on \"%s\". Start \"%s\" instead?",
   btnSwitchYes = "Yes, switch",
   learnedLine = "%s: on average %s for you, %d measurements",
@@ -1349,6 +1377,7 @@ local en = {
   tipBetterMine = "better than your \"%s\" slot",
   tipBetterOther = "better for %s (slot \"%s\")",
   tipCanLearn = "%s can learn this",
+  tipObsolete = "can go – %s",
   tipOnShoppingList = "is on your shopping list (%d)",
   toastOne = "New treasure: %s - %s",
   toastMany = "%d new treasures",
@@ -1710,6 +1739,8 @@ local en = {
   planOrderHeadingCaps = "THE ORDER",
   planTimeHeadingCaps = "HOW I ESTIMATE THE TIME",
   shopHeadingCaps = "SHOPPING LIST",
+  obsoleteHeading = "Can go",
+  obsoleteHeadingCaps = "CAN GO",
   goalsHeadingCaps = "YOUR GOALS",
   charsHeadingCaps = "YOUR CHARACTERS",
   planRestHeadingCaps = "DOES NOT FIT IN TODAY",
@@ -1783,6 +1814,9 @@ local en = {
   setEffects = "Effects",
   setEffectsWhy = "Shine, glow and sparkle. Turn off if this feels too busy.",
   setEffectsTip = "Turns shine, glow and sparkle in Waymark on or off.",
+  setObsolete = "Show the \"Can go\" section",
+  setObsoleteWhy = "Quest items in your bags whose quest is finished or no longer in your quest log. You throw them away or sell them yourself.",
+  setObsoleteTip = "Turns the \"Can go\" section on the Treasures tab on or off. Waymark never throws away or sells anything itself.",
 }
 
 ns.texts = { de = de, en = en }
