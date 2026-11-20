@@ -160,7 +160,7 @@ local function fillLoot(row, entry)
     row.icon:SetTexture(item.icon or Compat.itemIcon(item.id) or GENERIC_ICON)
     Theme.tintIcon(row.icon, item.quality)
     row.title:SetText(string.format(L.farmLootTitle, item.name or string.format(L.itemN, tostring(item.id)), item.count))
-    local line = string.format(L.farmLootLine, ns.formatMoney(item.value), sourceWord(item))
+    local line = string.format(L.farmLootLine, Theme.moneyText(item.value, false, 11), sourceWord(item))
     if item.sold > 0 then
       line = line .. " · " .. string.format(L.farmLootSold, item.sold)
     end
@@ -170,7 +170,7 @@ local function fillLoot(row, entry)
     row.icon:SetTexture(GENERIC_ICON)
     Theme.tintIcon(row.icon, nil)
     row.title:SetText(string.format(L.farmOtherTitle, other.count or 0))
-    row.where:SetText(ns.formatMoney(other.value or 0))
+    row.where:SetText(Theme.moneyText(other.value or 0, false, 11))
   end
   row.reason:SetText("")
   row.title:SetWidth(300)
@@ -736,7 +736,7 @@ function Page.build(page)
   end)
   ui.tiles = {}
   local tileW = math.floor((layout.rowW - 12) / 3)
-  for index = 1, 3 do
+  for index = 1, 5 do
     local tile = CreateFrame("Frame", nil, h)
     tile:SetSize(tileW, 34)
     tile.card = Theme.card(tile)
@@ -750,7 +750,7 @@ function Page.build(page)
     pcall(tile.value.SetMaxLines, tile.value, 1)
     tile:EnableMouse(true)
     attachTip(tile, function()
-      return L[({ "farmTipTileCoins", "farmTipTileLoot", "farmTipTileVendor" })[index]]
+      return L[({ "farmTipTileCoins", "farmTipTileLoot", "farmTipTileVendor", "farmTipTileItems", "farmTipTileItemsHour" })[index]]
     end)
     ui.tiles[index] = tile
   end
@@ -838,9 +838,11 @@ function Page.updateHeader()
   else
     ui.summary:SetText(string.format(L.farmSummaryNoRate, label, Farm.shortMoney(stats.total), Farm.durationText(stats.seconds)))
   end
-  ui.tiles[1].value:SetText(ns.formatMoney(stats.coins))
-  ui.tiles[2].value:SetText(ns.formatMoney(stats.lootValue))
-  ui.tiles[3].value:SetText(ns.formatMoney(stats.vendor))
+  ui.tiles[1].value:SetText(Theme.moneyText(stats.coins, false, 12))
+  ui.tiles[2].value:SetText(Theme.moneyText(stats.lootValue, false, 12))
+  ui.tiles[3].value:SetText(Theme.moneyText(stats.vendor, false, 12))
+  ui.tiles[4].value:SetText(ns.formatNumber(stats.itemCount or 0))
+  ui.tiles[5].value:SetText(stats.itemsPerHour and ns.formatNumber(stats.itemsPerHour) or L.farmDash)
 end
 
 -- Was das Spiel gerade nicht liefert (Liste von Namen); leer, wenn alles da ist. Annahme, im Spiel prüfen: GetMoney und die Textbausteine
@@ -905,10 +907,19 @@ function Page.layout(top)
   local y = sumH + 4
   local tileW = math.floor((rowW - 12) / 3)
   for index, tile in ipairs(ui.tiles) do
-    tile.name:SetText(L[({ "farmTileCoins", "farmTileLoot", "farmTileVendor" })[index]])
-    place(tile, (index - 1) * (tileW + 6), y)
+    tile.name:SetText(L[({ "farmTileCoins", "farmTileLoot", "farmTileVendor", "farmTileItems", "farmTileItemsHour" })[index]])
+    if index <= 3 then
+      place(tile, (index - 1) * (tileW + 6), y)
+    else
+      -- zweite Reihe: zwei breitere Kacheln
+      local half = math.floor((rowW - 6) / 2)
+      tile:SetSize(half, 34)
+      tile.name:SetWidth(half - 14)
+      tile.value:SetWidth(half - 14)
+      place(tile, (index - 4) * (half + 6), y + 38)
+    end
   end
-  y = y + 34 + 4
+  y = y + 34 + 4 + 38
   -- Knöpfe: links Pause/Weiter/Fortsetzen und Beenden/Zurück, rechts "Diese Sitzung / Alle zusammen"
   local mainText
   if isCurrent then

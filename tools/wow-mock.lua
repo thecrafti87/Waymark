@@ -1085,6 +1085,7 @@ M.defaultEvents = {
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
   "UNIT_MODEL_CHANGED", -- 0.8.0 (3D-Modell im Buch)
   "CHAT_MSG_LOOT", -- 0.9.0 (Farm-Sitzung)
+  "ZONE_CHANGED_NEW_AREA", -- 0.9.2 (Gebiete der Farm-Sitzung)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
 }
 

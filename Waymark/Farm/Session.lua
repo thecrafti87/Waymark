@@ -225,9 +225,57 @@ local function fillZone(id)
   if s and not s.zone then
     s.zone = Farm.zoneName()
     if s.zone then
+      s.zcur = s.zcur or s.zone
+      Farm.lastZone = s.zone
       Farm.changed()
     end
   end
+end
+
+-- Gebiete (0.9.2): Die Sitzung merkt sich, in welchem Gebiet sie gerade ist (zcur), seit wann (zmark, Zeitstempel) und wie lange sie in jedem
+-- war (zsecs). Beute, Münzen, Verkäufe und Ausgaben tragen das Gebiet mit (entry.zones, coinsZ, vendorZ, spentZ). Den Namen liest Waymark nie im
+-- Kampf; dort gilt das zuletzt bekannte Gebiet (Farm.lastZone). Annahme, im Spiel prüfen: ZONE_CHANGED_NEW_AREA kommt bei jedem Gebietswechsel.
+local function zoneAdd(s, upTo)
+  if s.zcur and s.zmark then
+    s.zsecs = s.zsecs or {}
+    s.zsecs[s.zcur] = (s.zsecs[s.zcur] or 0) + math.max(0, upTo - s.zmark)
+    s.zmark = upTo
+  end
+end
+
+local function switchZone(s, zone)
+  local at = now()
+  zoneAdd(s, at)
+  s.zcur = zone
+  s.zmark = s.zmark or at
+  Farm.changed()
+end
+
+-- Das aktuelle Gebiet: außerhalb des Kampfs frisch gelesen (ein Wechsel wird der laufenden Sitzung gemeldet), im Kampf das zuletzt bekannte
+function Farm.zoneNow()
+  if not ns.inCombat() then
+    local zone = Compat.zoneName()
+    if zone then
+      Farm.lastZone = zone
+      local s = Farm.current()
+      if s and s.state == "running" and s.zcur ~= zone then
+        switchZone(s, zone)
+      end
+    end
+  end
+  return Farm.lastZone
+end
+
+-- Sekunden je Gebiet (mit dem laufenden Abschnitt), ohne etwas zu verändern
+function Farm.zoneSeconds(s, at)
+  local out = {}
+  for zone, secs in pairs(s.zsecs or {}) do
+    out[zone] = secs
+  end
+  if s.state == "running" and s.zcur and s.zmark then
+    out[s.zcur] = (out[s.zcur] or 0) + math.max(0, (at or now()) - s.zmark)
+  end
+  return out
 end
 
 function Farm.start(opts)
@@ -244,7 +292,11 @@ function Farm.start(opts)
   local s = {
     id = newId(), zone = (not inFight) and Farm.zoneName() or nil, started = at, day = ns.dayKey(at), state = "running", seg = at, acc = 0,
     coins = 0, vendor = 0, spent = 0, loot = {}, unread = 0, auto = (opts and opts.auto) and true or nil,
+    zcur = (not inFight) and Farm.zoneName() or Farm.lastZone, zmark = at, zsecs = {},
   }
+  if s.zcur then
+    Farm.lastZone = s.zcur
+  end
   f.sessions[#f.sessions + 1] = s
   f.lastSeen = at
   ns.schedule("farmBeat", BEAT_SECONDS, beat)
@@ -264,6 +316,8 @@ function Farm.pause(reason)
   if not s or s.state ~= "running" then
     return false
   end
+  zoneAdd(s, now())
+  s.zmark = nil
   s.acc = Farm.seconds(s)
   s.seg = nil
   s.state = "paused"
@@ -281,6 +335,7 @@ function Farm.resume(fromAuto)
   end
   s.state = "running"
   s.seg = now()
+  s.zmark = s.seg
   s.pausedBy = nil
   s.autoPaused = nil
   s.auto = fromAuto and true or nil
@@ -289,6 +344,7 @@ function Farm.resume(fromAuto)
     f.lastSeen = s.seg
   end
   ns.schedule("farmBeat", BEAT_SECONDS, beat)
+  Farm.zoneNow()
   Farm.changed()
   return true
 end
@@ -299,6 +355,8 @@ function Farm.stop()
   if not s then
     return nil
   end
+  zoneAdd(s, now())
+  s.zmark = nil
   s.acc = Farm.seconds(s)
   s.seg = nil
   s.state = "ended"
@@ -323,12 +381,14 @@ function Farm.resumeSession(id)
   end
   s.state = "running"
   s.seg = now()
+  s.zmark = s.seg
   s.ended = nil
   local f = store()
   if f then
     f.lastSeen = s.seg
   end
   ns.schedule("farmBeat", BEAT_SECONDS, beat)
+  Farm.zoneNow()
   Farm.changed()
   return s
 end
@@ -349,6 +409,23 @@ function Farm.rename(id, text)
     return false, "farmErrNameLong"
   end
   s.name = text
+  Farm.changed()
+  return true
+end
+
+-- Setzt eine laufende oder pausierte Sitzung auf null: Zeit, Beute, Münzen, Verkäufe, Ausgaben und Gebiete (0.9.2). Start und Name bleiben.
+function Farm.reset(id)
+  local s = Farm.byId(id)
+  if not s or (s.state ~= "running" and s.state ~= "paused") then
+    return false
+  end
+  local at = now()
+  s.acc = 0
+  s.seg = (s.state == "running") and at or nil
+  s.zmark = (s.state == "running") and at or nil
+  s.zsecs, s.coinsZ, s.vendorZ, s.spentZ = {}, nil, nil, nil
+  s.coins, s.vendor, s.spent, s.unread = 0, 0, 0, 0
+  s.loot, s.other = {}, nil
   Farm.changed()
   return true
 end
@@ -395,6 +472,10 @@ function Farm.command(word)
     ns.print(Farm.pause() and L.farmPaused or L.farmNothingRunning)
   elseif word == "weiter" or word == "resume" then
     ns.print(Farm.resume() and L.farmResumed or L.farmNothingPaused)
+  elseif word == "fenster" or word == "window" then
+    if ns.FarmTiny then
+      ns.FarmTiny.toggle()
+    end
   elseif word == "stop" or word == "stopp" or word == "ende" or word == "beenden" then
     local s = Farm.stop()
     ns.print(s and string.format(L.farmStopped, Farm.displayName(s)) or L.farmNothingRunning)
@@ -506,6 +587,11 @@ function Farm.addLoot(id, count, link)
     s.loot[id] = entry
   end
   entry.count = entry.count + count
+  local zone = Farm.zoneNow()
+  if zone then
+    entry.zones = entry.zones or {}
+    entry.zones[zone] = (entry.zones[zone] or 0) + count
+  end
   Farm.changed()
   return true
 end
@@ -833,6 +919,11 @@ function Farm.onMoney(amount, kind)
   if kind == "vendor" then
     -- Der Abgleich der Beute läuft immer (auch ohne laufende Sitzung); der Erlös zählt nur, wenn eine Sitzung läuft
     if running then
+      local zone = Farm.zoneNow()
+      if zone then
+        running.vendorZ = running.vendorZ or {}
+        running.vendorZ[zone] = (running.vendorZ[zone] or 0) + amount
+      end
       running.vendor = (running.vendor or 0) + amount
       Farm.changed()
     end
@@ -848,10 +939,18 @@ function Farm.onMoney(amount, kind)
     Farm.reconcileSales()
     ns.schedule("farmReconcile", 1, Farm.reconcileSales)
   elseif running then
+    local zone = Farm.zoneNow()
+    local function book(field, key)
+      if zone then
+        running[field] = running[field] or {}
+        running[field][zone] = (running[field][zone] or 0) + amount
+      end
+      running[key] = (running[key] or 0) + amount
+    end
     if kind == "loot" then
-      running.coins = (running.coins or 0) + amount
+      book("coinsZ", "coins")
     elseif kind == "spend" then
-      running.spent = (running.spent or 0) + amount
+      book("spentZ", "spent")
     else
       return -- Post und anderes zählt nicht zur Sitzung
     end
@@ -938,11 +1037,13 @@ function Farm.stats(s, at)
   if Farm.settings().spend then
     total = total - spent
   end
-  local perHour
+  local perHour, itemsPerHour
   if seconds >= 60 then
-    perHour = math.floor(total * 3600 / seconds)
+    perHour = math.floor(total / seconds * 3600)
+    itemsPerHour = math.floor(h.itemCount / seconds * 3600)
   end
   return {
+    itemsPerHour = itemsPerHour,
     seconds = seconds, coins = s.coins or 0, vendor = s.vendor or 0, spent = spent, lootValue = h.lootValue, total = total, perHour = perHour,
     items = h.items, itemCount = h.itemCount, unread = s.unread or 0, other = h.other,
   }
@@ -966,6 +1067,99 @@ local function mergeOther(sum, other)
       into.unit, into.src = entry.unit, entry.src
     end
   end
+end
+
+-- Aufstellung je Gebiet (0.9.2): Liste { name, unknown, seconds, value, perHour }, nach Wert. Wert = Beute (ohne Ignoriertes, abzüglich
+-- Verkauftem) + Münzen + Verkauf (+ Ausgaben mit "Ausgaben abziehen") im Gebiet. Was kein Gebiet trägt (alte Sitzungen, Start im Kampf,
+-- "Sonstiges"), steht unter "Unbekannt". Der schwere Teil ist je Sitzung bis zur nächsten Änderung (Farm.rev) gemerkt, die Zeit rechnet jedes Mal neu.
+local zoneCache = setmetatable({}, { __mode = "k" })
+
+local function spreadByZone(map, total)
+  -- verteilt total nach map (Gebiet -> Anteil); ist die Summe größer als total (Rückkauf), wird heruntergerechnet; der Rest ist unbekannt
+  local out, sum = {}, 0
+  for _, v in pairs(map or {}) do
+    sum = sum + v
+  end
+  local factor = (sum > total and sum > 0) and (total / sum) or 1
+  local known = 0
+  for zone, v in pairs(map or {}) do
+    out[zone] = math.floor(v * factor)
+    known = known + out[zone]
+  end
+  return out, math.max(0, total - known)
+end
+
+local function zoneValues(s)
+  local cached = zoneCache[s]
+  if cached and cached.rev == Farm.rev then
+    return cached
+  end
+  local skip = ignored()
+  local value, unknown = {}, 0
+  local function add(zone, amount)
+    if zone then
+      value[zone] = (value[zone] or 0) + amount
+    else
+      unknown = unknown + amount
+    end
+  end
+  for id, entry in pairs(s.loot or {}) do
+    if not skip[id] then
+      local unit = unitOf(entry, id)
+      local count = entry.count or 0
+      local net = math.max(0, count - (entry.sold or 0))
+      local keep = count > 0 and net / count or 0
+      local named = 0
+      for zone, n in pairs(entry.zones or {}) do
+        add(zone, math.floor(n * keep * unit))
+        named = named + n
+      end
+      add(nil, math.floor(math.max(0, count - named) * keep * unit))
+    end
+  end
+  local _, otherValue = otherTotals(s.other, skip)
+  add(nil, otherValue)
+  for _, field in ipairs({ { "coins", "coinsZ", 1 }, { "vendor", "vendorZ", 1 }, { "spent", "spentZ", Farm.settings().spend and -1 or 0 } }) do
+    local parts, rest = spreadByZone(s[field[2]], s[field[1]] or 0)
+    for zone, amount in pairs(parts) do
+      add(zone, amount * field[3])
+    end
+    add(nil, rest * field[3])
+  end
+  cached = { rev = Farm.rev, value = value, unknown = unknown }
+  zoneCache[s] = cached
+  return cached
+end
+
+function Farm.zones(s, at)
+  local base = zoneValues(s)
+  local secs = Farm.zoneSeconds(s, at)
+  local total = Farm.seconds(s, at)
+  local list, named = {}, 0
+  local seen = {}
+  for zone in pairs(base.value) do
+    seen[zone] = true
+  end
+  for zone in pairs(secs) do
+    seen[zone] = true
+  end
+  for zone in pairs(seen) do
+    local t = math.floor(secs[zone] or 0)
+    named = named + t
+    local v = base.value[zone] or 0
+    list[#list + 1] = { name = zone, seconds = t, value = v, perHour = t >= 60 and math.floor(v / t * 3600) or nil }
+  end
+  table.sort(list, function(a, b)
+    if a.value ~= b.value then
+      return a.value > b.value
+    end
+    return a.name < b.name
+  end)
+  local rest = math.max(0, math.floor(total) - named)
+  if base.unknown ~= 0 or rest >= 2 or #list == 0 then
+    list[#list + 1] = { unknown = true, seconds = rest, value = base.unknown, perHour = rest >= 60 and math.floor(base.unknown / rest * 3600) or nil }
+  end
+  return list
 end
 
 -- Alle Sitzungen zusammen (Dauer, Münzen, Verkäufe, Beute nach Gegenstand zusammengelegt)
@@ -1258,6 +1452,11 @@ function Farm.durationText(seconds)
 end
 
 -- "1:32" (Stunden:Minuten ab einer Stunde) oder "12:05" (Minuten:Sekunden) für das kleine Fenster
+function Farm.clockHMS(seconds)
+  seconds = math.max(0, math.floor(tonumber(seconds) or 0))
+  return string.format("%d:%02d:%02d", math.floor(seconds / 3600), math.floor((seconds % 3600) / 60), seconds % 60)
+end
+
 function Farm.clockText(seconds)
   seconds = math.max(0, math.floor(tonumber(seconds) or 0))
   if seconds >= 3600 then
@@ -1296,6 +1495,15 @@ end
 function handlers.AUCTION_HOUSE_CLOSED()
   auctionOpen = false
   Farm.refreshLock()
+end
+
+-- Gebietswechsel (0.9.2): im Kampf erst danach lesen
+function handlers.ZONE_CHANGED_NEW_AREA()
+  if ns.inCombat() then
+    ns.afterCombat(Farm.zoneNow)
+  else
+    Farm.zoneNow()
+  end
 end
 
 function handlers.PLAYER_LOGOUT()
@@ -1363,6 +1571,8 @@ function Farm.afterLogin()
   end
   local upto = (type(f.lastSeen) == "number" and s.seg and f.lastSeen >= s.seg) and f.lastSeen or s.seg or now()
   s.acc = (s.acc or 0) + math.max(0, upto - (s.seg or upto))
+  zoneAdd(s, upto)
+  s.zmark = nil
   s.seg = nil
   s.state = "paused"
   s.pausedBy = "logout"
@@ -1402,6 +1612,7 @@ end)
 ns.addHook("mailUpdated", Farm.refreshLock)
 ns.addHook("mailClosed", Farm.refreshLock)
 ns.addHook("combatEnd", Farm.drain)
+ns.addHook("combatEnd", Farm.zoneNow)
 -- Beute-Ziele ("Gold farmen" mit Beutewert) rechnen aus den Sitzungen: bei jeder Änderung neu auswerten lassen
 Farm.addListener(function()
   if ns.GoldFarm and ns.GoldFarm.lootChanged then

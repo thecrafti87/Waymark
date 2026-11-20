@@ -145,6 +145,21 @@ local DARK_ROLE = {
 }
 Theme.DARK_ROLE = DARK_ROLE
 
+-- Farm-Fenster (0.9.2): Zustände, Liste und Bildlaufleiste. Das Fenster steht in allen Aussehen auf dunklem Grund; darum gelten diese Rollen
+-- überall als helle Farben (kein Eintrag in DARK_ROLE nötig).
+local function farmRoles(run, pause, done, track, thumb, alt, line)
+  return { farmRun = run, farmPause = pause, farmEnd = done, listTrack = track, listThumb = thumb, listAlt = alt, listLine = line }
+end
+for name, roles in pairs({
+  [WARM] = farmRoles(c(0.549, 0.757, 0.322), c(1, 0.82, 0.30), c(0.639, 0.580, 0.471), c(0, 0, 0, 0.35), c(0.851, 0.663, 0.247), c(0.941, 0.812, 0.478, 0.05), c(0.431, 0.353, 0.212, 0.6)),
+  [BOOK] = farmRoles(c(0.600, 0.850, 0.420), c(1, 0.82, 0.30), c(0.788, 0.714, 0.557), c(0, 0, 0, 0.35), c(0.780, 0.620, 0.280), c(0.941, 0.812, 0.478, 0.06), c(0.780, 0.620, 0.280, 0.5)),
+  [CLASSIC] = farmRoles(c(0.55, 0.9, 0.6), c(1, 0.82, 0), c(0.7, 0.7, 0.7), c(0, 0, 0, 0.5), c(0.6, 0.6, 0.7, 0.9), c(1, 1, 1, 0.05), c(0.5, 0.5, 0.5, 0.6)),
+}) do
+  for role, value in pairs(roles) do
+    name[role] = value
+  end
+end
+
 Theme.palettes = { book = BOOK, warm = WARM, classic = CLASSIC }
 
 ---------------------------------------------------------------------------
@@ -362,6 +377,17 @@ function Theme.qualityRGB(quality)
     return v[1], v[2], v[3]
   end
   return Theme.rgba("text")
+end
+
+-- Farbe der Qualität für Text auf dunklem Grund (r, g, b): die Farben der Gegenstandsnamen im Spiel, das Blau etwas heller, damit es lesbar bleibt
+local QUALITY_TEXT = {
+  [0] = c(0.62, 0.62, 0.62), [1] = c(1, 1, 1), [2] = c(0.12, 1, 0), [3] = c(0.30, 0.62, 1), [4] = c(0.78, 0.45, 1),
+  [5] = c(1, 0.50, 0), [6] = c(0.90, 0.80, 0.50), [7] = c(0.30, 0.80, 1),
+}
+
+function Theme.qualityTextRGB(quality)
+  local v = QUALITY_TEXT[quality or 1] or QUALITY_TEXT[1]
+  return v[1], v[2], v[3]
 end
 
 -- Klassenfarbe aus RAID_CLASS_COLORS (r, g, b); fehlt sie, die Farbe "headText". Annahme, im Spiel prüfen: RAID_CLASS_COLORS[token] mit r, g, b.
@@ -1414,4 +1440,73 @@ function Theme.badge(parent, size)
   end
   holder.face, holder.tick = face, tick
   return holder
+end
+
+---------------------------------------------------------------------------
+-- Geld mit Münzsymbolen (0.9.2)
+---------------------------------------------------------------------------
+
+-- Annahme, im Spiel prüfen: diese drei Münz-Grafiken gibt es in Forever (sie gehören zur Geld-Anzeige des Spiels). Der Text steht mit dem
+-- Einbettungszeichen |T...|t im Text und kommt hinter die Zahl. Lassen sie sich nicht benutzen, gilt die Schreibweise mit Buchstaben
+-- (G/S/K bzw. g/s/c, wie ns.formatMoney); Theme.setMoneyIcons(false) schaltet sie ab.
+Theme.MONEY_ICONS = {
+  gold = "Interface\\MoneyFrame\\UI-GoldIcon", silver = "Interface\\MoneyFrame\\UI-SilverIcon", copper = "Interface\\MoneyFrame\\UI-CopperIcon",
+}
+local moneyIcons = true
+
+function Theme.setMoneyIcons(on)
+  moneyIcons = on ~= false
+end
+
+function Theme.moneyIconsOn()
+  return moneyIcons
+end
+
+-- Geldbetrag (Kupfer) als Text. short: Summen und Raten, ab 1 Gold ohne Kupfer, ab 100 Gold nur Gold. Nullteile fehlen wie in ns.formatMoney.
+-- size: Kantenlänge der Symbole in Punkt (Schriftgröße).
+function Theme.moneyText(copper, short, size)
+  copper = math.floor(tonumber(copper) or 0)
+  if copper < 0 then
+    return "-" .. Theme.moneyText(-copper, short, size)
+  end
+  if short then
+    if copper >= 1000000 then
+      copper = math.floor(copper / 10000) * 10000
+    elseif copper >= 10000 then
+      copper = math.floor(copper / 100) * 100
+    end
+  end
+  local gold, silver, rest = math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100
+  local show = {}
+  if gold > 0 then
+    show[#show + 1] = { "gold", gold }
+  end
+  if silver > 0 or (gold > 0 and rest > 0) then
+    show[#show + 1] = { "silver", silver }
+  end
+  if rest > 0 or #show == 0 then
+    show[#show + 1] = { "copper", rest }
+  end
+  local L = ns.L
+  local out = {}
+  for _, part in ipairs(show) do
+    if moneyIcons then
+      size = size or 12
+      out[#out + 1] = string.format("%s|T%s:%d:%d:2:0|t", ns.formatNumber(part[2]), Theme.MONEY_ICONS[part[1]], size, size)
+    else
+      out[#out + 1] = string.format(L[({ gold = "moneyGold", silver = "moneySilver", copper = "moneyCopper" })[part[1]]], part[2])
+    end
+  end
+  return table.concat(out, " ")
+end
+
+-- Ein Geld-Feld: Text mit :set(kupfer, kurz). kind: Art der Schrift (Standard "line"); die Symbole passen sich der Schriftgröße an.
+function Theme.money(parent, kind, size)
+  local fs = Theme.text(parent, kind or "line")
+  local object = { text = fs }
+  function object.set(copper, short)
+    object.copper, object.short = copper, short
+    fs:SetText(Theme.moneyText(copper, short, size))
+  end
+  return object
 end

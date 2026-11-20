@@ -487,6 +487,10 @@ function wowHtml(text) {
       if (next === "T") {
         const end = s.indexOf("|t", i);
         if (end > 0) {
+          // Münzsymbole der Geld-Anzeige (0.9.2): ein runder Punkt in Gold, Silber oder Kupfer; andere Einbettungen entfallen
+          const tag = s.slice(i, end);
+          const coin = /Gold/i.test(tag) ? "#e8c24a" : /Silver/i.test(tag) ? "#c9ccd2" : /Copper/i.test(tag) ? "#c27a43" : null;
+          if (coin) out += `<i style="display:inline-block;width:0.8em;height:0.8em;border-radius:50%;background:${coin};box-shadow:0 0 0 1px rgba(0,0,0,.55);margin:0 0 0 2px;vertical-align:-1px"></i>`;
           i = end + 1;
           continue;
         }
@@ -1020,7 +1024,7 @@ const SCENES = [
       env.advance(1);
       stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (Frühere Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen früher" }) });
       env.exec("ns.Hub.scrollTo(0)");
-      stages.push({ title: "Kleines Fenster „Farm-Sitzung“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkFarmFrame"], title: "Farm klein", padding: 30 }) });
+      stages.push({ title: "Fenster „Farm-Sitzung“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkFarmFrame"], title: "Farm klein", padding: 30 }) });
       // Rechtsklick-Menü der Beute und Einstellungen
       env.exec("Mock.cursor = { 800, 450 } ns.FarmPage.openMenu(ns.Farm.stats(ns.Farm.current()).items[1])");
       stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame", "WaymarkFarmMenu"], title: "Farm Menü" }) });
@@ -1030,6 +1034,59 @@ const SCENES = [
       env.exec("ns.FarmPage.ui.settings.frame:Hide() ns.Farm.clearIgnored() ns.Farm.clearOwnPrices() ns.Farm.stop() ns.db.settings.farm.scope = 'all' ns.Hub.setTab('farm') ns.Hub.refresh() ns.Hub.scrollTo(0)");
       env.advance(1);
       stages.push({ title: "Reiter Farmen: Alle zusammen, keine Sitzung läuft (Startknopf neben der Summe)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen alle" }) });
+      return stages;
+    },
+  },
+  {
+    id: "farmfenster",
+    title: "Fenster „Farm-Sitzung“ (0.9.2)",
+    intro: "Das Fenster während einer Sitzung: Gebiet, Zustand und Uhr, Zahlenblock mit Münzsymbolen, Beuteliste (45 Stücke, 10 Zeilen, Mausrad) und die vier Knöpfe; dann die Ansicht „Gebiete“, eingeklappt und eine frische Sitzung ohne Beute. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      if (LOOK === "book") sampleCharacter(env);
+      const items = [
+        ["Düsterschneide", 4, 650000, 1], ["Blitzende Schuppe", 1, 5480, 10], ["Seidenstoff", 1, 5180, 28], ["Langer weicher Schweif", 1, 3224, 4],
+        ["Jazeraintarmschienen", 2, 3000, 1], ["Twilightkutte", 3, 2740, 1], ["Bussardflügel", 1, 1614, 6], ["Gespaltene Zunge", 1, 1596, 7],
+        ["Glänzender polierter Splitter", 1, 1430, 2], ["Gehärtetes Lederschild", 2, 1300, 1], ["Runenverzierter Armreif", 3, 9800, 1],
+        ["Wolfsfell", 1, 1100, 12], ["Mondstein", 3, 5000, 2], ["Leinenstoff", 1, 550, 41], ["Zerrissener Lappen", 0, 30, 18], ["Glitzernder Staub", 2, 900, 3],
+        ["Rostiger Dolch", 0, 120, 6], ["Spinnenseide", 1, 700, 9], ["Dunkler Kristall", 2, 2100, 2], ["Wollstoff", 1, 400, 33], ["Eberhauer", 1, 330, 15],
+        ["Bleicher Knochen", 0, 45, 22], ["Kräuterbündel", 1, 800, 8], ["Starkes Leder", 1, 640, 14], ["Silberner Ring", 2, 2600, 1], ["Verbeulter Helm", 0, 210, 3],
+        ["Feuerblume", 1, 1250, 5], ["Mondtau", 1, 90, 40], ["Zahn des Ebers", 1, 260, 11], ["Schimmernde Perle", 2, 3900, 2], ["Alte Münze", 0, 15, 30],
+        ["Schleimiger Klumpen", 0, 25, 20], ["Gelber Edelstein", 2, 1800, 3], ["Dornenranke", 1, 150, 17], ["Knochenmehl", 1, 70, 25], ["Verfaulter Pilz", 0, 10, 12],
+        ["Sturmglas", 2, 2400, 2], ["Eisenerz", 1, 500, 16], ["Kupferbarren", 1, 380, 19], ["Zähes Fleisch", 1, 60, 27], ["Federkiel", 1, 120, 9],
+        ["Wolfsfang", 1, 200, 10], ["Flickenteppich", 0, 35, 4], ["Verzauberter Splitter", 3, 7500, 1], ["Brauner Pilz", 1, 55, 13],
+      ];
+      env.exec(items.map(([name, q, price], i) => `Mock.defineItem(${9300 + i}, { name = ${JSON.stringify(name)}, quality = ${q}, sellPrice = ${price} })`).join(" "));
+      env.exec("Mock.zone = 'Flusslande' ns.Farm.start()");
+      env.advance(1);
+      const loot = (id, n) => env.exec(`Mock.fire("CHAT_MSG_LOOT", Mock.lootText(${id}, ${n}))`);
+      items.slice(0, 30).forEach(([, , , n], i) => loot(9300 + i, n));
+      env.exec(`Mock.world.player.money = Mock.world.player.money + 12800 Mock.fire("PLAYER_MONEY")`);
+      env.exec("Mock.skipTime(3900)");
+      env.exec("Mock.zone = 'Westfall' Mock.fire('ZONE_CHANGED_NEW_AREA')");
+      items.slice(30).forEach(([, , , n], i) => loot(9330 + i, n));
+      env.exec(`Mock.world.player.money = Mock.world.player.money + 4300 Mock.fire("PLAYER_MONEY")`);
+      env.exec("Mock.skipTime(2400)");
+      env.exec("Mock.zone = 'Flusslande' Mock.fire('ZONE_CHANGED_NEW_AREA')");
+      env.exec("Mock.skipTime(19)");
+      env.exec("ns.Farm.current().vendor = 25000 ns.Farm.setOwnPrice(9300, 700000) ns.Farm.changed()");
+      env.advance(1);
+      const only = ["WaymarkFarmFrame"];
+      const stages = [{ title: "Laufend, 45 Beutestücke (Liste nach Wert, Mausrad blättert)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmfenster", padding: 30 }) }];
+      env.exec("local b = ns.FarmTiny.ui.areasButton b._scripts.OnClick(b)");
+      env.advance(1);
+      stages.push({ title: "Ansicht „Gebiete“: Zeit, Wert und Gold pro Stunde je Gebiet", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmfenster Gebiete", padding: 30 }) });
+      env.exec("local b = ns.FarmTiny.ui.areasButton b._scripts.OnClick(b) ns.FarmTiny.ui.list._scripts.OnMouseWheel(ns.FarmTiny.ui.list, -1) ns.FarmTiny.ui.list._scripts.OnMouseWheel(ns.FarmTiny.ui.list, -1) ns.FarmTiny.ui.list._scripts.OnMouseWheel(ns.FarmTiny.ui.list, -1)");
+      env.advance(1);
+      stages.push({ title: "Pause, Liste ein Stück weiter geblättert", ...renderStage((env.exec("ns.Farm.pause()"), env.advance(1), env.ev("Mock.dumpUI()")), { only, title: "Farmfenster Pause", padding: 30 }) });
+      env.exec("ns.Farm.resume() ns.FarmTiny.ui.fold._scripts.OnClick(ns.FarmTiny.ui.fold)");
+      env.advance(1);
+      stages.push({ title: "Eingeklappt: eine Zeile", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmfenster eingeklappt", padding: 30 }) });
+      env.exec("ns.FarmTiny.ui.fold._scripts.OnClick(ns.FarmTiny.ui.fold) ns.Farm.stop() ns.Farm.start()");
+      env.advance(1);
+      stages.push({ title: "Frische Sitzung: leer (Satz mit dem nächsten Schritt)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmfenster leer", padding: 30 }) });
       return stages;
     },
   },

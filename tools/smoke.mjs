@@ -236,7 +236,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.9.1");
+  same("Version", env.ev("ns.version"), "0.9.2");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -258,7 +258,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.9\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.9\.2 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -8535,7 +8535,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.9.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.9.2", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8701,7 +8701,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.9.1", env.ev("ns.version"), "0.9.1");
+  same("E1 Version 0.9.2", env.ev("ns.version"), "0.9.2");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -10149,7 +10149,7 @@ function ablaufF5_Reiter(env) {
   ok("F5 oben groß: 'Gefarmt: ... · ... pro Stunde · 1 h 30 min'", /^Gefarmt: .* · .* pro Stunde · 1 h 30 min$/.test(sum), sum);
   same("F5 drei Kacheln: Münzen, Beute, Verkauf beim Händler",
     env.ev("{ ns.FarmPage.ui.tiles[1].name:GetText(), ns.FarmPage.ui.tiles[1].value:GetText(), ns.FarmPage.ui.tiles[2].name:GetText(), ns.FarmPage.ui.tiles[3].name:GetText(), ns.FarmPage.ui.tiles[3].value:GetText() }"),
-    ["Münzen", "2 G 50 S", "Wert der Beute", "Verkauf beim Händler", "0 K"]);
+    ["Münzen", "2|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t 50|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t", "Wert der Beute", "Verkauf beim Händler", "0|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t"]);
   // 0.9.0: Erklärungen an der Zusammenfassung und an jeder Kachel; die Zusammenfassung hat die größte Schrift der Seite
   const tipOf = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()").filter((c) => /^AddLine:/.test(c)).join("|"); };
   ok("F5 Zusammenfassung: Tooltip 'Gefarmt = Münzen + Verkauf beim Händler + Wert der Beute, die du noch hast.'", /Gefarmt = Münzen \+ Verkauf beim Händler \+ Wert der Beute, die du noch hast\./.test(tipOf("ns.FarmPage.ui.summaryTip")), tipOf("ns.FarmPage.ui.summaryTip"));
@@ -10158,9 +10158,9 @@ function ablaufF5_Reiter(env) {
   ok("F5 Kachel Verkauf beim Händler: Tooltip nennt auch frühere Dinge", /auch Dinge, die du schon vorher hattest\./.test(tipOf("ns.FarmPage.ui.tiles[3]")));
   ok("F5 die Zusammenfassung steht in der größten Schrift der Seite (mindestens 16 Punkt)", env.ev("(function() local f = _G[ns.FarmPage.ui.summary._inherits] if type(f) == 'table' and f.GetFont then return select(2, f:GetFont()) or 0 end return ns.FarmPage.ui.summary._inherits == 'GameFontNormalLarge' and 16 or 0 end)()") >= 16, env.ev("ns.FarmPage.ui.summary._inherits"));
   // Beute: sortiert nach Wert, mit Quelle als Wort
-  env.exec("ns.Hub.refresh()");
+  env.exec("ns.Hub.refresh() ns.Hub.scrollTo(1)"); // 0.9.2: der Kopf ist höher (zwei Kacheln mehr); die Überschrift blättert aus dem Bild
   const kinds = tab();
-  ok("F5 die Liste hat die Abschnitte Beute und Frühere Sitzungen und Beute-Karten", kinds.includes("heading") && kinds.filter((k) => k === "loot").length === 3, kinds);
+  ok("F5 die Liste hat die Abschnitte Beute und Frühere Sitzungen und Beute-Karten", kinds.filter((k) => k === "loot").length === 3, kinds);
   const lootTitles = env.ev("(function() local t = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' then t[#t + 1] = { r.title:GetText(), r.where:GetText() } end end return t end)()");
   same("F5 Beute nach Wert sortiert, mit Anzahl und Preisquelle als Wort", lootTitles.map((x) => x[0]), ["Mondstein ×2", "Wolfsfell ×10", "Zerrissener Lappen ×3"]);
   ok("F5 die Quelle steht als Wort da (nicht nur als Farbe)", /Händler$/.test(lootTitles[1][1]) && /Händler$/.test(lootTitles[0][1]), lootTitles);
@@ -10216,7 +10216,7 @@ function ablaufF5_Reiter(env) {
   env.exec("ns.FarmTiny.ui.pause._scripts.OnClick(ns.FarmTiny.ui.pause)");
   same("F5 der Pause-Knopf im kleinen Fenster pausiert und heißt dann Weiter", [env.ev("ns.Farm.current().state"), tiny()[2]], ["paused", "Weiter"]);
   env.exec("ns.FarmTiny.ui.pause._scripts.OnClick(ns.FarmTiny.ui.pause) ns.FarmTiny.ui.fold._scripts.OnClick(ns.FarmTiny.ui.fold)");
-  same("F5 einklappbar und merkbar (nur die Zeile bleibt)", [env.ev("ns.db.settings.farm.tinyCollapsed"), env.ev("ns.FarmTiny.ui.pause:IsShown()"), env.ev("ns.FarmTiny.ui.frame:GetHeight()")], [true, false, 28]);
+  same("F5 einklappbar und merkbar (nur die Zeile bleibt)", [env.ev("ns.db.settings.farm.tinyCollapsed"), env.ev("ns.FarmTiny.ui.body:IsShown()"), env.ev("ns.FarmTiny.ui.frame:GetHeight()")], [true, false, 28]);
   env.exec("ns.FarmTiny.ui.fold._scripts.OnClick(ns.FarmTiny.ui.fold) ns.FarmTiny.ui.frame:GetScript('OnDragStop')(ns.FarmTiny.ui.frame)");
   same("F5 der Platz wird gemerkt", env.ev("type(ns.db.settings.farm.tinyPos) == 'table'"), true);
   // Im Kampf: nur die Uhr
@@ -10243,7 +10243,7 @@ function ablaufF5_Reiter(env) {
   same("F5 die drei Knöpfe der Sitzung: Fortsetzen, Umbenennen, Löschen", env.ev("(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then return { ns.Hub.buttonText(r.show), ns.Hub.buttonText(r.down), ns.Hub.buttonText(r.hide) } end end end)()"), ["Fortsetzen", "Umbenennen", "Löschen"]);
   // Klick zeigt die Sitzung, Schalter Diese Sitzung / Alle zusammen
   env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then r._scripts.OnClick(r, "LeftButton") break end end end)()`);
-  env.exec("ns.Hub.scrollTo(0)"); // die Liste blieb an ihrer Stelle; die Beute der gezeigten Sitzung steht oben
+  env.exec("ns.Hub.scrollTo(1)"); // die Liste blieb an ihrer Stelle; die Beute der gezeigten Sitzung steht oben (0.9.2: ohne die Überschrift, der Kopf ist höher)
   same("F5 Klick auf die frühere Sitzung zeigt sie oben (mit Namen) und ihre Beute", [/^Brachland Wölfe: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), tab().filter((k) => k === "loot").length], [true, 3]);
   same("F5 der Kopf bietet 'Fortsetzen' und 'Zurück'", [env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.finish)")], ["Fortsetzen", "Zurück"]);
   env.exec("ns.FarmPage.ui.scopeAll._scripts.OnClick(ns.FarmPage.ui.scopeAll)");
@@ -10543,6 +10543,140 @@ function ablaufF8_VerkaufRueckkauf(env) {
   env.clean("F8");
 }
 
+// F9 (0.9.2): Fenster "Farm-Sitzung" mit Zahlenblock, Beuteliste, Münzsymbolen und Gebieten
+function ablaufF9_FarmFenster(env) {
+  farmEnv(env);
+  const T = "ns.FarmTiny.ui";
+  const click = (expr) => env.exec(`local b = ${expr} b._scripts.OnClick(b)`);
+  const txt = (expr) => env.ev(`${expr}:GetText()`);
+  same("F9 ohne Sitzung gibt es kein Fenster", env.ev("ns.FarmTiny.ui.frame == nil"), true);
+  env.exec("ns.Farm.start()");
+  env.advance(1);
+  same("F9 Aufbau: Fenster da, Titel, Gebiet, Zustand 'Läuft'", [env.ev(`${T}.frame:IsShown()`), txt(`${T}.parts.title`), txt(`${T}.zone`), txt(`${T}.state`)], [true, "Farm-Sitzung", "Brachland", "Läuft"]);
+  same("F9 Uhr als Stunden:Minuten:Sekunden", txt(`${T}.clock`), "0:00:00");
+  same("F9 die Beschriftungen der Blöcke und Knöpfe", env.ev(`{ ${T}.items.label:GetText(), ${T}.itemsHour.label:GetText(), ${T}.lootValue.label:GetText(), ${T}.goldHour.label:GetText(), ${T}.coins.label:GetText(), ns.Hub.buttonText(${T}.start), ns.Hub.buttonText(${T}.pause), ns.Hub.buttonText(${T}.reset), ns.Hub.buttonText(${T}.areasButton) }`),
+    ["Gegenstände", "Gegenstände / Stunde", "Wert der Beute", "Gold / Stunde", "Aufgehobenes Gold", "Stopp", "Pause", "Zurücksetzen", "Gebiete"]);
+  same("F9 leere Liste: Satz mit dem nächsten Schritt", [env.ev(`${T}.empty:IsShown()`), txt(`${T}.empty`)], [true, "Noch keine Beute. Plündere etwas, dann erscheint es hier."]);
+  same("F9 unter einer Minute keine Rate", [txt(`${T}.goldHour.value`), txt(`${T}.itemsHour.value`)], ["–", "–"]);
+  // Zahlen
+  farmMoney(env, 25000);
+  farmLoot(env, 9001, 10);
+  farmLoot(env, 9004, 2);
+  env.exec("Mock.skipTime(3600) ns.FarmTiny.tick()");
+  env.advance(1);
+  same("F9 Gegenstände: 12 Stück, 12 pro Stunde nach einer Stunde", [txt(`${T}.items.value`), txt(`${T}.itemsHour.value`)], ["12", "11"]); // 12 Stück in 1 h und 1 s: abgerundet 11
+  same("F9 Stats: Gegenstände pro Stunde", env.ev("ns.Farm.stats(ns.Farm.current()).itemsPerHour"), 11);
+  const hms = txt(`${T}.clock`);
+  ok("F9 Uhr nach einer Stunde 1:00:0x", /^1:00:0\d$/.test(hms), hms);
+  const gold = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12:2:0|t", silver = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t", copper = "|TInterface\\MoneyFrame\\UI-CopperIcon:12:12:2:0|t";
+  const gold14 = gold.replace(":12:12:", ":14:14:"), silver14 = silver.replace(":12:12:", ":14:14:"), copper14 = copper.replace(":12:12:", ":14:14:");
+  same("F9 aufgehobenes Gold mit Münzsymbolen: 2 Gold 50 Silber", txt(`${T}.coins.money.text`), `2${gold} 50${silver}`);
+  same("F9 Wert der Beute (2060 Kupfer) und Gold pro Stunde (kurz) mit Symbolen", [txt(`${T}.lootValue.value`), txt(`${T}.goldHour.value`)], [`20${silver14} 60${copper14}`, `2${gold14} 70${silver14}`]);
+  // Münz-Anzeige
+  same("F9 Münztext: kleiner Betrag mit Kupfer, 1 Gold 0 Silber 5 Kupfer behält das Silber", env.ev("{ ns.Theme.moneyText(1234), ns.Theme.moneyText(10005), ns.Theme.moneyText(0), ns.Theme.moneyText(-150), ns.Theme.moneyText(123456, true), ns.Theme.moneyText(12345678, true) }"),
+    [`12${silver} 34${copper}`, `1${gold} 0${silver} 5${copper}`, `0${copper}`, `-1${silver} 50${copper}`, `12${gold} 34${silver}`, `1.234${gold}`]);
+  env.exec("ns.Theme.setMoneyIcons(false)");
+  same("F9 ohne Münz-Grafiken: Buchstaben wie ns.formatMoney (de)", env.ev("{ ns.Theme.moneyText(1234), ns.Theme.moneyText(10005), ns.Theme.moneyText(123456, true) }"), ["12 S 34 K", "1 G 0 S 5 K", "12 G 34 S"]);
+  env.exec("ns.FarmTiny.refreshNow()");
+  same("F9 ohne Münz-Grafiken zeigt auch das Fenster Buchstaben", txt(`${T}.coins.money.text`), "2 G 50 S");
+  env.exec("ns.Theme.setMoneyIcons(true) ns.FarmTiny.refreshNow()");
+  // Beuteliste, Quellen, Rechtsklick
+  env.exec("Mock.enableAuctionator({ [9002] = 18000 })");
+  farmLoot(env, 9002, 1);
+  env.exec("ns.Farm.setOwnPrice(9004, 77)");
+  env.advance(1);
+  const rows = () => env.ev(`(function() local t = {} for i, r in ipairs(${T}.rows) do if r:IsShown() then t[#t + 1] = { r.name:GetText(), r.count:GetText(), r.src:GetText() } end end return t end)()`);
+  same("F9 Liste nach Wert: Mondstein (A), Wolfsfell x10 (H), Lappen x2 (E)", rows().map((r) => [/^Zerrissener L.*…$/.test(r[0]) ? "Zerrissener L…" : r[0], r[1], r[2]]), [["Mondstein", "", "A"], ["Wolfsfell", "x10", "H"], ["Zerrissener L…", "x2", "E"]]); // der Name wird auf die Breite gekürzt
+  const colors = env.ev(`(function() local t = {} for i = 1, 3 do local c = ${T}.rows[i].name._textColor or {} t[i] = { c[1] or c.r, c[2] or c.g, c[3] or c.b } end return t end)()`);
+  same("F9 Namen in Qualitätsfarbe (rare blau, gewöhnlich weiß, Plunder grau)", colors, [[0.3, 0.62, 1], [1, 1, 1], [0.62, 0.62, 0.62]]);
+  const tip = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()"); };
+  const tipA = tip(`${T}.rows[1]`);
+  ok("F9 Tooltip der Zeile: Gegenstand und Preisquelle ausgeschrieben", tipA.some((c) => /^SetHyperlink:/.test(c)) && tipA.some((c) => /A = Auktionshaus/.test(c)), tipA);
+  env.exec(`local r = ${T}.rows[2] r._scripts.OnClick(r, "RightButton")`);
+  same("F9 Rechtsklick auf eine Beutezeile öffnet das Menü mit dem Namen", [env.ev("ns.FarmPage.ui.menu.frame:IsShown()"), txt("ns.FarmPage.ui.menu.title")], [true, "Wolfsfell"]);
+  env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide()");
+  // Blättern
+  env.exec(`for i = 1, 15 do Mock.defineItem(9100 + i, { name = "Ding Nummer " .. i .. " mit sehr langem Namen für die Liste", quality = 2, sellPrice = 1000 * i }) Mock.fire("CHAT_MSG_LOOT", Mock.lootText(9100 + i, 1)) end`);
+  env.advance(1);
+  same("F9 Liste: 10 Zeilen sichtbar, Fußzeile '1–10 von 18 · Mausrad blättert'", [rows().length, txt(`${T}.footer`)], [10, "1–10 von 18 · Mausrad blättert"]);
+  ok("F9 lange Namen enden auf '…'", /…$/.test(rows()[1][0]), rows()[1]);
+  env.exec(`${T}.list._scripts.OnMouseWheel(${T}.list, -1)`);
+  same("F9 Mausrad blättert eine Zeile weiter", [txt(`${T}.footer`), env.ev(`${T}.sbThumb:IsShown()`)], ["2–11 von 18 · Mausrad blättert", true]);
+  env.exec(`for i = 1, 30 do ${T}.list._scripts.OnMouseWheel(${T}.list, -1) end`);
+  same("F9 Ende der Liste: 9–18 von 18", txt(`${T}.footer`), "9–18 von 18 · Mausrad blättert");
+  env.exec(`for i = 1, 30 do ${T}.list._scripts.OnMouseWheel(${T}.list, 1) end`);
+  same("F9 zurück nach oben", txt(`${T}.footer`), "1–10 von 18 · Mausrad blättert");
+  // Gebiete
+  env.exec("ns.Farm.reset(ns.Farm.current().id) ns.FarmTiny.refreshNow()");
+  same("F9 Zurücksetzen (Farm.reset): Zeit, Beute und Gold sind null, die Sitzung läuft weiter", env.ev("(function() local s = ns.Farm.current() local st = ns.Farm.stats(s) return { s.state, st.seconds < 3, st.total, st.itemCount } end)()"), ["running", true, 0, 0]);
+  farmMoney(env, 100);
+  farmLoot(env, 9001, 2);
+  env.exec("Mock.skipTime(600) Mock.zone = 'Tanaris' Mock.fire('ZONE_CHANGED_NEW_AREA')");
+  env.exec("Mock.skipTime(300)");
+  farmLoot(env, 9002, 1);
+  env.exec("ns.Farm.setOwnPrice(9002, nil)");
+  env.advance(1);
+  const zones = env.ev("(function() local t = {} for _, z in ipairs(ns.Farm.zones(ns.Farm.current())) do t[#t + 1] = { z.name or 'unbekannt', math.floor(z.seconds / 10) * 10, z.value, z.perHour or false } end return t end)()");
+  same("F9 Gebiete: Tanaris (300 s, 18000) zuerst, Brachland (600 s, 500); Zeit je Gebiet", zones.map((z) => [z[0], z[1], z[2]]), [["Tanaris", 300, 18000], ["Brachland", 600, 500]]);
+  ok("F9 Gold pro Stunde je Gebiet (Tanaris 216000, Brachland 3000)", zones[0][3] >= 215000 && zones[0][3] <= 216500 && zones[1][3] >= 2990 && zones[1][3] <= 3010, zones);
+  same("F9 das Fenster nennt das neue Gebiet", txt(`${T}.zone`), "Tanaris");
+  click(`${T}.areasButton`);
+  same("F9 Knopf 'Gebiete' schaltet um: Kopfzeile, zwei Zeilen, Knopf heißt 'Beute'", [env.ev(`${T}.zhead:IsShown()`), env.ev(`${T}.zrows[1]:IsShown()`), env.ev(`${T}.zrows[2]:IsShown()`), env.ev(`${T}.zrows[3]:IsShown()`), env.ev(`${T}.rows[1]:IsShown()`), env.ev(`ns.Hub.buttonText(${T}.areasButton)`)], [true, true, true, false, false, "Beute"]);
+  same("F9 Gebiete: Kopf Gebiet · Zeit · Wert · Gold / Std., erste Zeile Tanaris", [txt(`${T}.zhead.name`), txt(`${T}.zhead.time`), txt(`${T}.zhead.value`), txt(`${T}.zhead.rate`), txt(`${T}.zrows[1].name`), txt(`${T}.zrows[1].time`), txt(`${T}.zrows[2].name`)], ["Gebiet", "Zeit", "Wert", "Gold / Std.", "Tanaris", "5 min", "Brachland"]);
+  click(`${T}.areasButton`);
+  same("F9 nochmal klicken: wieder die Beute", [env.ev(`${T}.zhead:IsShown()`), env.ev(`${T}.rows[1]:IsShown()`)], [false, true]);
+  // Alte Sitzung ohne Gebietsdaten
+  env.exec(`ns.db.chars[ns.charKey()].farm.sessions[#ns.db.chars[ns.charKey()].farm.sessions + 1] = { id = "old1", name = "Alt", started = 1, state = "ended", acc = 7200, coins = 5000, vendor = 0, spent = 0, loot = {} }`);
+  same("F9 alte Sitzung: eine Zeile 'Unbekannt' mit der ganzen Zeit", env.ev("(function() local z = ns.Farm.zones(ns.Farm.byId('old1')) return { #z, z[1].unknown, z[1].seconds, z[1].value } end)()"), [1, true, 7200, 5000]);
+  // Zurücksetzen mit Rückfrage
+  click(`${T}.reset`);
+  same("F9 Zurücksetzen fragt zuerst nach; nichts ist weg", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("ns.Farm.stats(ns.Farm.current()).itemCount > 0")], [true, true]);
+  env.exec("ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
+  env.advance(1);
+  same("F9 nach dem Ja: alles auf null, Liste leer", [env.ev("ns.Farm.stats(ns.Farm.current()).itemCount"), env.ev(`${T}.empty:IsShown()`), txt(`${T}.items.value`)], [0, true, "0"]);
+  // Eingeklappt
+  env.exec("Mock.skipTime(120)");
+  click(`${T}.fold`);
+  same("F9 eingeklappt: nur die Zeile, Körper weg, 28 hoch, gemerkt", [env.ev(`${T}.body:IsShown()`), env.ev(`${T}.line:IsShown()`), env.ev(`${T}.frame:GetHeight()`), env.ev("ns.db.settings.farm.tinyCollapsed")], [false, true, 28, true]);
+  env.exec("ns.FarmTiny.tick()");
+  ok("F9 eingeklappt: Zeile 'Gold/h · Summe · Uhr'", /\/h · .* · 2:0\d$/.test(txt(`${T}.line`)), txt(`${T}.line`));
+  click(`${T}.fold`);
+  // Kampf: nur die Uhr
+  env.exec("Mock.setCombat(true)");
+  const r1 = env.reads();
+  env.exec("Mock.skipTime(60) ns.FarmTiny.tick() Mock.zone = 'Silithus' Mock.fire('ZONE_CHANGED_NEW_AREA')");
+  ok("F9 im Kampf: sichtbar, nur die Uhr läuft, nichts gelesen", env.ev(`${T}.frame:IsShown()`) === true && /^0:03:0\d$/.test(txt(`${T}.clock`)) && env.reads() === r1, [txt(`${T}.clock`), env.reads(), r1]);
+  same("F9 im Kampf bleibt das Gebiet stehen", env.ev("ns.Farm.current().zcur"), "Tanaris");
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("F9 nach dem Kampf wechselt das Gebiet", [env.ev("ns.Farm.current().zcur"), txt(`${T}.zone`)], ["Silithus", "Silithus"]);
+  // Pause, Stopp, Start, Schließen, Befehl
+  click(`${T}.pause`);
+  same("F9 Pause: Zustand 'Pause', Knopf 'Weiter'", [txt(`${T}.state`), env.ev(`ns.Hub.buttonText(${T}.pause)`)], ["Pause", "Weiter"]);
+  click(`${T}.pause`);
+  click(`${T}.start`);
+  same("F9 Stopp beendet die Sitzung (fragt nach dem Namen), das Fenster bleibt mit 'Beendet', Knopf 'Start'", [env.ev("ns.Farm.current() == nil"), env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev(`${T}.frame:IsShown()`), txt(`${T}.state`), env.ev(`ns.Hub.buttonText(${T}.start)`), env.ev(`${T}.pause:IsEnabled()`), env.ev(`${T}.reset:IsEnabled()`)], [true, true, true, "Beendet", "Start", false, false]);
+  env.exec("ns.GoalBar.ui.dialog.frame:Hide()");
+  click(`${T}.parts.close`);
+  same("F9 × schließt das Fenster", env.ev(`${T}.frame:IsShown()`), false);
+  env.exec("ns.Farm.command('fenster')");
+  same("F9 /wm farm fenster zeigt es wieder", env.ev(`${T}.frame:IsShown()`), true);
+  env.exec("ns.Farm.command('fenster')");
+  same("F9 und versteckt es wieder", env.ev(`${T}.frame:IsShown()`), false);
+  env.exec("ns.Farm.start()");
+  env.advance(1);
+  same("F9 die nächste Sitzung holt das Fenster zurück", [env.ev(`${T}.frame:IsShown()`), txt(`${T}.state`)], [true, "Läuft"]);
+  // Englisch
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en')");
+  env.advance(1);
+  same("F9 Englisch: Titel, Zustand, Beschriftungen, Knöpfe", env.ev(`{ ${T}.parts.title:GetText(), ${T}.state:GetText(), ${T}.itemsHour.label:GetText(), ${T}.goldHour.label:GetText(), ${T}.coins.label:GetText(), ns.Hub.buttonText(${T}.start), ns.Hub.buttonText(${T}.reset), ns.Hub.buttonText(${T}.areasButton), ${T}.empty:GetText() }`),
+    ["Farming session", "Running", "Items / hour", "Gold / hour", "Money looted", "Stop", "Reset", "Areas", "No loot yet. Loot something and it will show up here."]);
+  env.exec("ns.Theme.setMoneyIcons(false)");
+  same("F9 Englisch ohne Grafiken: g/s/c", env.ev("ns.Theme.moneyText(123456, true)"), "12g 34s");
+  env.exec("ns.Theme.setMoneyIcons(true)");
+  env.clean("F9");
+}
+
 // F6: ohne die Schnittstellen (Variante nothing): kein Fehler, der Reiter sagt, was fehlt
 function ablaufF6_FastNichts(env) {
   env.boot();
@@ -10807,6 +10941,7 @@ const PLAN = [
   [ablaufF5_Reiter, BOTH],
   [ablaufF7_HaendlerRueckkauf, BOTH],
   [ablaufF8_VerkaufRueckkauf, BOTH],
+  [ablaufF9_FarmFenster, BOTH],
   [ablaufF6_FastNichts, ["nothing"]],
 ];
 
