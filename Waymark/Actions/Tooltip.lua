@@ -164,22 +164,12 @@ local function learnOrListLine(id)
   return table.concat(parts, "; ")
 end
 
--- Zeile 4 (0.8.1): "kann weg – <Grund>", nur bei der sicheren Stufe der Regel "Kann weg" (der Grund nennt die Quest)
-local function obsoleteLine(id)
-  for _, find in ipairs((Treasures.find())) do
-    if find.rule == "obsolete" and find.itemID == id and find.sure == true and find.reason then
-      return string.format(L.tipObsolete, find.reason)
-    end
-  end
-  return nil
-end
-
 -- Die Zeilen für einen Gegenstand (ohne das Wort "Waymark")
 function Tooltip.linesFor(id, link)
   local lines = {}
   -- Nicht mit ipairs über eine Liste mit Lücken (nil) gehen: jede Zeile einzeln anfügen
-  local candidates = { otherCharsLine, gearLine, learnOrListLine, obsoleteLine }
-  for i = 1, 4 do
+  local candidates = { otherCharsLine, gearLine, learnOrListLine }
+  for i = 1, 3 do
     local line = candidates[i](id, link)
     if line and #lines < MAX_LINES then
       lines[#lines + 1] = line

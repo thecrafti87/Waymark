@@ -460,10 +460,18 @@ function ablauf07ItemDetailsNil(env) {
   env.boot({ opts: { itemsLoaded: false } });
   env.exec("ns.Reminders.setEnabled('loginSummary', false)"); // der Kurzbericht würde die Funde (und damit fehlende Gegenstände) selbst auswerten
   env.advance(2);
+  // Die Standard-Welt des Mocks hat die Quest 778 angenommen (ihr Quest-Gegenstand liegt in den Taschen), aber ein leeres Log: ein leeres Log bei
+  // bekannter offener Quest gilt als nicht gelesen (0.8.1 nach Prüfung). Hier das Log passend füllen, damit die Zählung der Auswertungen stabil ist.
+  env.exec("Mock.questLogEntries = { { title = 'Alte Quest', questID = 778 } }");
+  env.fire("QUEST_LOG_UPDATE");
+  env.advance(2);
   same("itemDetails ist nil, solange der Gegenstand nicht geladen ist", env.ev("C.itemDetails(1001)"), null);
   same("itemDetails nil über Link ebenfalls", env.ev("C.itemDetails(Mock.link(1001))"), null);
   same("Aufrufer merkt sich: Gegenstand fehlt noch", env.ev("C.pendingDetails"), true);
   ok("der Bestand (Taschen) funktioniert trotzdem", env.rec().bags.length === 8);
+  // Der Quest-Gegenstand 3002 (die Quest 778 ist angenommen) ist jetzt da, ohne Ereignis: sein Name fehlt dem Neulesen der Quest-Gegenstände nach
+  // der Nachlieferung nicht mehr (sonst bliebe zu Recht "Gegenstand fehlt noch" gesetzt)
+  env.exec("Mock.missing[3002] = nil");
   const base = env.invalidations();
   for (let i = 0; i < 4; i++) env.fire("GET_ITEM_INFO_RECEIVED", 6001, true);
   env.advance(0.5);
@@ -1065,6 +1073,11 @@ function ablauf07PreiseUndRezepte(env) {
 // Ablauf 7 (Rest): Regel wirft Fehler, andere laufen weiter; Gegenstand noch nicht geladen
 function ablauf07RegelFehler(env) {
   env.boot();
+  env.advance(2);
+  // Die Standard-Welt des Mocks hat die Quest 778 angenommen (ihr Quest-Gegenstand liegt in den Taschen), aber ein leeres Log: ein leeres Log bei
+  // bekannter offener Quest gilt als nicht gelesen (0.8.1 nach Prüfung). Hier das Log passend füllen, damit die Zählung der Auswertungen stabil ist.
+  env.exec("Mock.questLogEntries = { { title = 'Alte Quest', questID = 778 } }");
+  env.fire("QUEST_LOG_UPDATE");
   env.advance(2);
   prepareTreasures(env);
   env.exec(`ns.Treasures.register({ id = "kaputt", order = 5, titleKey = "ruleGearTitle", explainKey = "ruleGearExplain", run = function() error("Regel kaputt") end })`);
@@ -9271,6 +9284,9 @@ const OBSOLETE_LOG = `
 
 const kannWeg = (env) => byRule(findAll(env).finds, "obsolete");
 
+// Nimmt die Quest mit dieser Nummer aus dem Log des Mocks
+const dropQuest = (env, questID) => env.exec(`for i, e in ipairs(Mock.questLogEntries) do if e.questID == ${questID} then table.remove(Mock.questLogEntries, i) break end end`);
+
 function kannWegBoot(env, opts = {}) {
   env.boot({ opts });
   env.advance(2);
@@ -9297,12 +9313,18 @@ function ablaufK1_KannWeg(env) {
   same("Kann weg: alle Quests im Log sind gemerkt (ohne Kopfzeile)", Object.keys(rec().questLogIDs).sort(), ["778", "9001", "9002", "9003", "9005"]);
   const guess = kannWeg(env).find((f) => f.title === "Unbekannter Schlüssel");
   same("Kann weg: unbekannter Quest-Gegenstand ist 'vermutlich' (eigener Satz, kleinerer Wert, Aktion discard)",
-    [guess.reason, guess.score, guess.sure, guess.action, guess.canShow], ["Gehört zu keiner Quest in deinem Log. Prüf kurz, ob du ihn noch abgeben musst.", 15, false, "discard", true]);
+    [guess.reason, guess.score, guess.sure, guess.action, guess.canShow], ["Waymark findet keine Quest dazu in deinem Log. Prüf, ob du ihn noch brauchst, bevor du ihn wegwirfst.", 15, false, "discard", true]);
   same("Kann weg: Ort im Rucksack", [guess.where.container, guess.where.bag, guess.where.slot], ["bags", 0, 4]);
   ok("Kann weg: ein Gegenstand der Klasse Quest ohne Kennzeichen zählt auch (nur 'vermutlich')",
     kannWeg(env).some((f) => f.title === "Verkäufliche Rolle" && f.sure === false), kannWeg(env));
   same("Kann weg: Regel steht zuletzt, ist 'ok' und nennt ihren Titel",
     env.ev("(function() local _, st = ns.Treasures.find() local s = st[#st] if s.general then s = st[#st - 1] end return { s.id, s.state, s.titleKey } end)()"), ["obsolete", "ok", "ruleObsoleteTitle"]);
+
+  // 1b. Planer: "bitte prüfen" ist keine Aufgabe (nur sichere Funde kommen in den Plan)
+  const planGuessOnly = env.ev("ns.Planner.plan()");
+  const allGuessOnly = [...planGuessOnly.quick, ...planGuessOnly.items, ...planGuessOnly.rest];
+  ok("Kann weg: nur unsichere Funde ('bitte prüfen'): der Planer hat keinen Kandidaten 'aus den Taschen räumen'",
+    !allGuessOnly.some((c) => c.key === "treasure:discard"), allGuessOnly.map((c) => c.key));
 
   // 2. Mehrere Stapel desselben Gegenstands nur einmal
   env.exec("Mock.put(1, 1, 9104, 2) Mock.put(1, 2, 9104, 1)");
@@ -9319,7 +9341,7 @@ function ablaufK1_KannWeg(env) {
   env.advance(2);
   const done = kannWeg(env).find((f) => f.title === "Verlorenes Amulett");
   ok("Kann weg: Quest abgegeben, Gegenstand bleibt: sicher, 'ist abgeschlossen' mit Quest-Namen",
-    done && done.sure === true && done.reason === "Quest „Das Amulett“ ist abgeschlossen." && done.score === 20, done);
+    done && done.sure === true && done.reason === "Quest „Das Amulett“ ist abgeschlossen. Behalte ihn nur, falls eine Folgequest ihn braucht." && done.score === 20, done);
   same("Kann weg: nach der Abgabe bleibt das Gedächtnis (nichts gelöscht)", rec().questItems["9103"], 9003);
 
   // 4. Quest abgebrochen: Fund 'sicher, nicht mehr im Log'
@@ -9332,16 +9354,30 @@ function ablaufK1_KannWeg(env) {
   same("Kann weg: Quest-Starter, Spezial-Gegenstand und Gegenstand zur Quest im Log bleiben kein Fund",
     kannWeg(env).some((f) => ["Brief des Boten", "Spezialkiste", "Alte Münze"].includes(f.title)), false);
 
+  // 4b. Live-Frage: sagt das Spiel jetzt, dass der Charakter die Quest hat (das gespeicherte Log war veraltet), gibt es keinen Fund
+  env.exec("Mock.questLog[9001] = 7 ns.Treasures.invalidate()");
+  same("Kann weg: das Spiel sagt live 'Quest ist im Log' (Compat.onQuest true): kein Fund, auch wenn das gespeicherte Log die Quest nicht kennt",
+    [env.ev("ns.Compat.onQuest(9001)"), kannWeg(env).some((f) => f.title === "Wolfsfleisch")], [true, false]);
+  if (env.variant === "modern") {
+    env.exec("Mock.questLog[9001] = nil Mock.onQuest[9001] = true ns.Treasures.invalidate()");
+    same("Kann weg: C_QuestLog.IsOnQuest liefert true: kein Fund", kannWeg(env).some((f) => f.title === "Wolfsfleisch"), false);
+    env.exec("Mock.onQuest[9001] = 'error' ns.Treasures.invalidate()");
+    same("Kann weg: IsOnQuest wirft einen Fehler: Rückfall auf den Logplatz (nicht im Log), der Fund ist wieder sicher, kein Fehler nach außen",
+      [kannWeg(env).find((f) => f.title === "Wolfsfleisch")?.sure, env.ev("#Mock.luaErrors")], [true, 0]);
+  }
+  env.exec("Mock.questLog[9001] = nil Mock.onQuest[9001] = nil ns.Treasures.invalidate()");
+  ok("Kann weg: live nicht im Log: der Fund ist wieder sicher", kannWeg(env).find((f) => f.title === "Wolfsfleisch")?.sure === true, kannWeg(env));
+
   // 5. Verkäufliches nennt den Preis im Satz
   env.exec(`Mock.defineItem(9101, { name = "Wolfsfleisch", questItem = true, sellPrice = 250 }) ns.Treasures.invalidate()`);
   const priced = kannWeg(env).find((f) => f.title === "Wolfsfleisch");
   ok("Kann weg: verkäuflich: Satz nennt den Händlerpreis für den ganzen Stapel (6 x 250 = 15 S)",
     /Beim Händler verkaufen bringt 15 S\./.test(priced.reason), priced.reason);
 
-  // 6. Tooltip: nur die sichere Stufe
-  const tip = env.ev(`ns.Tooltip.linesFor(9103, Mock.link(9103))`);
-  same("Kann weg: Tooltip nennt bei der sicheren Stufe 'kann weg' mit Grund", tip.filter((l) => /kann weg/.test(l)), ["kann weg – Quest „Das Amulett“ ist abgeschlossen."]);
-  same("Kann weg: Tooltip schweigt bei 'vermutlich'", env.ev(`ns.Tooltip.linesFor(9104, Mock.link(9104))`).some((l) => /kann weg/.test(l)), false);
+  // 6. Tooltip: keine Zeile "kann weg" mehr (eine Folgequest könnte den Gegenstand noch brauchen), weder bei sicher noch bei bitte prüfen
+  same("Kann weg: der Tooltip hat keine Zeile 'kann weg' (sicherer Fund und vermuteter Fund)",
+    [9103, 9104].map((id) => env.ev(`ns.Tooltip.linesFor(${id}, Mock.link(${id}))`).some((l) => /kann weg|can go/i.test(l))), [false, false]);
+  same("Kann weg: der Text für die Tooltip-Zeile ist aus der Sprachdatei entfernt", env.ev("ns.L.tipObsolete"), "[tipObsolete]");
 
   // 7. Planer: ein Kandidat 'aus den Taschen räumen' (klein)
   const plan = env.ev("ns.Planner.plan()");
@@ -9395,6 +9431,129 @@ function ablaufK1_KannWeg(env) {
   env.clean("Kann weg");
 }
 
+
+// Hat die Quest live (Compat.onQuest) keine Antwort: höchstens 'bitte prüfen', nie 'sicher'
+function ablaufK4_OhneLiveAntwort(env) {
+  kannWegBoot(env, { noIsOnQuest: true, noTracking: true });
+  same("Kann weg ohne Live-Schnittstelle: Compat.onQuest weiß es nicht (nil)", env.ev("ns.Compat.onQuest(9001)"), null);
+  dropQuest(env, 9001);
+  env.fire("QUEST_REMOVED", 9001);
+  env.advance(2);
+  const gone = kannWeg(env).find((f) => f.title === "Wolfsfleisch");
+  ok("Kann weg: Quest aus dem Log, aber keine Live-Antwort: nur 'bitte prüfen' (nicht sicher, kleiner Wert, neuer Satz)",
+    gone && gone.sure === false && gone.score === 15 && /^Waymark findet keine Quest dazu in deinem Log\./.test(gone.reason), gone);
+  env.exec("Mock.completedQuests[9003] = true");
+  dropQuest(env, 9003);
+  env.fire("QUEST_TURNED_IN", 9003);
+  env.advance(2);
+  const done = kannWeg(env).find((f) => f.title === "Verlorenes Amulett");
+  ok("Kann weg: Quest abgeschlossen, aber keine Live-Antwort: ebenfalls nur 'bitte prüfen'", done && done.sure === false, done);
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Treasures.invalidate()");
+  same("Kann weg: englischer Satz für 'bitte prüfen'", kannWeg(env).find((f) => f.title === "Wolfsfleisch").reason,
+    "Waymark can't find a quest for it in your log. Check whether you still need it before you throw it away.");
+  env.clean("Kann weg ohne Live-Antwort");
+}
+
+// Leeres oder unvollständiges Quest-Log und QUEST_LOG_UPDATE
+function ablaufK5_LogUnvollstaendig(env) {
+  kannWegBoot(env);
+  const rec = () => env.rec();
+  const obsoleteState = () => findAll(env).states.find((s) => s.id === "obsolete");
+  same("Kann weg: Ausgangslage: Log gelesen, Regel läuft", [typeof rec().questLogItems, obsoleteState().state], ["object", "ok"]);
+
+  // Leeres Log, obwohl das Gedächtnis offene Quests kennt: gilt als nicht gelesen
+  env.exec("Mock.questLogEntries = {}");
+  env.fire("QUEST_LOG_UPDATE");
+  env.advance(2);
+  same("Kann weg: Log liefert 0 Quests, das Gedächtnis kennt offene Quests: Log gilt als nicht gelesen, Regel 'nicht verfügbar'",
+    [rec().questLogItems === undefined, rec().questLogIDs === undefined, obsoleteState().state, obsoleteState().reasonKey, kannWeg(env).length],
+    [true, true, "unavailable", "reasonObsoleteNoLog", 0]);
+  same("Kann weg: das Gedächtnis bleibt dabei erhalten", rec().questItems["9101"], 9001);
+  // QUEST_LOG_UPDATE liest das Log neu, sobald es da ist
+  env.exec(OBSOLETE_LOG);
+  env.fire("QUEST_LOG_UPDATE");
+  env.fire("QUEST_LOG_UPDATE");
+  env.fire("QUEST_LOG_UPDATE");
+  env.advance(2);
+  same("Kann weg: QUEST_LOG_UPDATE (entprellt) liest das Log neu: Zuordnung und Regel sind zurück", [rec().questLogItems["9101"], obsoleteState().state], [9001, "ok"]);
+
+  // Ein leeres Log ist in Ordnung, wenn alle gemerkten Quests abgeschlossen sind
+  env.exec("for _, id in ipairs({ 9001, 9002, 9003, 9005, 778 }) do Mock.completedQuests[id] = true end Mock.questLogEntries = {}");
+  env.fire("QUEST_LOG_UPDATE");
+  env.advance(2);
+  same("Kann weg: leeres Log, alle bekannten Quests abgeschlossen: das Log gilt als gelesen",
+    [typeof rec().questLogIDs, Object.keys(rec().questLogIDs).length, obsoleteState().state], ["object", 0, "ok"]);
+  ok("Kann weg: dann sind die Funde 'sicher, abgeschlossen'", kannWeg(env).some((f) => f.title === "Wolfsfleisch" && f.sure === true && /ist abgeschlossen/.test(f.reason)), kannWeg(env));
+  env.exec("for _, id in ipairs({ 9001, 9002, 9003, 9005, 778 }) do Mock.completedQuests[id] = nil end");
+  env.exec(OBSOLETE_LOG);
+  env.fire("QUEST_LOG_UPDATE");
+  env.advance(2);
+
+  // Ein Eintrag lässt sich nicht lesen: das ganze Log ist nil, der Stand bleibt unberührt, kein Fehler nach außen
+  const modern = env.variant === "modern";
+  env.exec(modern
+    ? "Mock.origInfo = C_QuestLog.GetInfo C_QuestLog.GetInfo = function(i) if i == 3 then error('kaputt') end return Mock.origInfo(i) end"
+    : "Mock.origInfo = GetQuestLogTitle GetQuestLogTitle = function(i) if i == 3 then error('kaputt') end return Mock.origInfo(i) end");
+  same("Kann weg: ein Log-Eintrag wirft einen Fehler: Compat.questLogEntries liefert nil (kein halbes Log)", env.ev("ns.Compat.questLogEntries(false)"), null);
+  dropQuest(env, 9001);
+  env.fire("QUEST_LOG_UPDATE");
+  env.advance(2);
+  same("Kann weg: dabei bleibt der gespeicherte Stand, kein Fehler nach außen", [rec().questLogItems["9101"], env.ev("#Mock.luaErrors")], [9001, 0]);
+  env.exec(modern ? "C_QuestLog.GetInfo = Mock.origInfo" : "GetQuestLogTitle = Mock.origInfo");
+  env.advance(1);
+  env.clean("Kann weg Log");
+}
+
+// Zuordnung nach Klasse und Quest-Nummer, Nachladen der Namen, Quest-Gegenstand zum Benutzen
+function ablaufK6_Zuordnung(env) {
+  kannWegBoot(env);
+  const rec = () => env.rec();
+  env.exec(`
+    Mock.defineItem(9109, { name = "Brief an Anna", questItem = true, startsQuest = 9008 })
+    Mock.activeQuests[9008] = true
+    Mock.put(1, 3, 9109, 1)
+    table.insert(Mock.questLogEntries, { title = "Die Rolle", questID = 9007, objectives = { { text = "Verkäufliche Rolle: 0/1" } } })
+  `);
+  env.fire("QUEST_ACCEPTED", 9007);
+  env.advance(2);
+  const letter = rec().bags.find((b) => b.id === 9109);
+  same("Starter einer schon angenommenen Quest: die Quest-Nummer steht am Taschenplatz, aber er 'startet' nichts mehr", [letter.questID, letter.startsQuest], [9008, undefined]);
+  same("Starter einer schon angenommenen Quest: als Zuordnung Gegenstand -> Quest genutzt, auch im Gedächtnis", [rec().questLogItems["9109"], rec().questItems["9109"]], [9008, 9008]);
+  ok("Starter einer schon angenommenen Quest: kein Fund bei 'Kann weg', auch nicht beim Quest-Starter",
+    !kannWeg(env).some((f) => f.title === "Brief an Anna") && !byRule(findAll(env).finds, "questStarter").some((f) => f.title === "Brief an Anna"), titles(findAll(env).finds));
+  same("Gegenstand der Klasse Quest ohne Kennzeichen wird über das Ziel zugeordnet (gleiche Bedingung wie die Regel)", rec().questLogItems["9107"], 9007);
+  ok("Gegenstand der Klasse Quest zu einer Quest im Log: kein Fund", !kannWeg(env).some((f) => f.title === "Verkäufliche Rolle"), titles(kannWeg(env)));
+
+  // Namen nachgeladen: die Quest-Gegenstände werden neu zugeordnet (entprellt, nie im Kampf)
+  env.exec(`Mock.reqLog = {} local orig = ns.Snapshot.request ns.Snapshot.request = function(...)
+    for i = 1, select('#', ...) do Mock.reqLog[#Mock.reqLog + 1] = (select(i, ...)) end return orig(...) end ns.Compat.pendingDetails = true`);
+  for (let i = 0; i < 3; i++) env.fire("GET_ITEM_INFO_RECEIVED", 9101, true);
+  env.advance(1.5);
+  same("Nachgeladener Gegenstandsname merkt 'questItems' zum Neulesen vor (genau einmal)", env.ev("Mock.reqLog").filter((n) => n === "questItems").length, 1);
+  env.exec("Mock.reqLog = {} ns.Compat.pendingDetails = true Mock.setCombat(true)");
+  env.fire("GET_ITEM_INFO_RECEIVED", 9101, true);
+  env.advance(1.5);
+  same("Nachgeladener Gegenstandsname im Kampf: nichts vorgemerkt", env.ev("Mock.reqLog").filter((n) => n === "questItems").length, 0);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+
+  // Quest-Gegenstand zum Benutzen: die alte globale Funktion zuerst, die moderne nur ohne sie; Unplausibles gilt als nichts
+  if (env.variant === "modern") {
+    env.exec(`GetQuestLogSpecialItemInfo = function() return Mock.link(9105) end
+      C_QuestLog.GetQuestLogSpecialItemInfo = function() error("moderne Fassung darf nicht gerufen werden") end`);
+    same("Spezial-Gegenstand: die alte globale Funktion hat Vorrang (die moderne wird dann nicht gerufen)", [env.ev("ns.Compat.questSpecialItem(5)"), env.ev("#Mock.luaErrors")], [9105, 0]);
+    env.exec("GetQuestLogSpecialItemInfo = nil");
+    const modernReturns = (code) => { env.exec(`C_QuestLog.GetQuestLogSpecialItemInfo = function() return ${code} end`); return env.ev("ns.Compat.questSpecialItem(5)"); };
+    same("Spezial-Gegenstand: ohne die globale Funktion zählt die moderne mit Link oder Tabelle", [modernReturns("Mock.link(9105)"), modernReturns("{ itemID = 9105 }")], [9105, 9105]);
+    same("Spezial-Gegenstand: Unplausibles (Zahl, Text ohne Link, Tabelle ohne Nummer, nichts) gilt als kein Gegenstand",
+      [modernReturns("12345"), modernReturns("'kaputt'"), modernReturns("{ foo = 1 }"), modernReturns("nil")], [null, null, null, null]);
+  } else {
+    env.exec("GetQuestLogSpecialItemInfo = function() return 12345 end");
+    same("Spezial-Gegenstand: Unplausibles der alten Funktion (Zahl statt Link) gilt als kein Gegenstand", env.ev("ns.Compat.questSpecialItem(5)"), null);
+  }
+  env.clean("Kann weg Zuordnung");
+}
+
 // Wie K1, aber die Ziele kommen aus der anderen Schnittstelle (modern: ohne Ziel-Funktionen, nur der Spezial-Gegenstand der alten Fassung)
 function ablaufK1b_OhneZiele(env) {
   kannWegBoot(env, env.variant === "modern" ? { noQuestObjectives: true } : {});
@@ -9443,7 +9602,14 @@ function ablaufK2_KannWegFenster(env) {
   const rows = collectRows();
   const head = rows.find((r) => /^(KANN WEG|Kann weg)/.test(r[0]));
   ok("Kann weg: im Reiter Schätze steht ein eigener Abschnitt 'Kann weg'", !!head, rows);
-  same("Kann weg: der Abschnitt nennt die Anzahl (3 Funde)", BOOK ? head[2] : / \(3\)$/.test(head[0]), BOOK ? "3" : true);
+  same("Kann weg: der Abschnitt nennt die Anzahl der sicheren Funde (1)", BOOK ? head[2] : / \(1\)$/.test(head[0]), BOOK ? "1" : true);
+  const check = rows.find((r) => /^(BITTE PRÜFEN|Bitte prüfen)/.test(r[0]));
+  ok("Kann weg: unsichere Funde stehen unter einem eigenen Unterabschnitt 'Bitte prüfen' mit eigener Anzahl (2) und eigenem Satz",
+    !!check && (BOOK ? check[2] === "2" : / \(2\)$/.test(check[0])) && rows.some((r) => r[1] === "Hier ist Waymark nicht sicher. Nichts davon ungeprüft wegwerfen."), rows);
+  const at = (title) => rows.findIndex((r) => r[0] === title);
+  const checkAt = rows.indexOf(check);
+  ok("Kann weg: erst der sichere Fund, dann der Unterabschnitt, darunter die unsicheren Funde",
+    at("Verlorenes Amulett") > rows.indexOf(head) && at("Verlorenes Amulett") < checkAt && at("Unbekannter Schlüssel") > checkAt && at("Verkäufliche Rolle") > checkAt, rows.map((r) => r[0]));
   ok("Kann weg: ohne Schatz-Funde steht der leere Zustand als Zeile oben (nicht als Text über der Liste)",
     /Nichts gefunden|Bank und deinen Briefkasten/.test(rows[0][1]) && env.ev("ns.Hub.ui.empty:IsShown()") === false, rows[0]);
   ok("Kann weg: der Satz 'wofür' steht unter der Überschrift", rows.some((r) => /Wegwerfen oder verkaufen machst du selbst/.test(r[1])), rows);
@@ -9458,6 +9624,12 @@ function ablaufK2_KannWegFenster(env) {
   env.exec("local b = ns.Hub.ui.settings.obsolete b._scripts.OnClick(b)");
   env.advance(1);
   ok("Kann weg: Schalter wieder an: der Abschnitt ist zurück", collectRows().some((r) => /^(KANN WEG|Kann weg)/.test(r[0])) && env.ev("ns.db.settings.obsolete") === true);
+  // Nur unsichere Funde: der Abschnitt 'Kann weg' sagt, dass nichts sicher weg kann
+  env.exec("Mock.removeItem(0, 3)");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  ok("Kann weg: nur unsichere Funde: der Abschnitt sagt 'Nichts, wovon Waymark sicher weiß, dass es weg kann.'",
+    collectRows().some((r) => r[1] === "Nichts, wovon Waymark sicher weiß, dass es weg kann."), collectRows());
   // Leerer Zustand: nichts mehr in den Taschen
   env.exec("for slot = 1, 8 do Mock.removeItem(0, slot) end");
   env.fire("BAG_UPDATE_DELAYED");
@@ -9465,11 +9637,17 @@ function ablaufK2_KannWegFenster(env) {
   const empty = collectRows();
   ok("Kann weg: leerer Zustand sagt klar, dass alles in Ordnung ist",
     empty.some((r) => r[1] === "Nichts gefunden – alle Quest-Gegenstände in deinen Taschen gehören zu Quests in deinem Log."), empty);
+  ok("Kann weg: ohne Funde gibt es keinen Unterabschnitt 'Bitte prüfen'", !empty.some((r) => /^(BITTE PRÜFEN|Bitte prüfen)/.test(r[0])), empty);
   same("Kann weg: Zahl im leeren Abschnitt ist 0", BOOK ? empty.find((r) => /^KANN WEG|^Kann weg/.test(r[0]))[2] : / \(0\)$/.test(empty.find((r) => /^KANN WEG|^Kann weg/.test(r[0]))[0]), BOOK ? "0" : true);
   // Englisch
   env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.refresh()");
   const en = collectRows();
   ok("Kann weg: englische Texte (Überschrift, leerer Zustand)", en.some((r) => /^(CAN GO|Can go)/.test(r[0])) && en.some((r) => /Nothing found – all quest items/.test(r[1])), en);
+  env.exec("Mock.put(0, 4, 9104, 1)");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  const enCheck = collectRows();
+  ok("Kann weg: englischer Unterabschnitt 'Please check' mit Satz", enCheck.some((r) => /^(PLEASE CHECK|Please check)/.test(r[0])) && enCheck.some((r) => r[1] === "Waymark isn't sure about these. Don't throw any of them away without checking."), enCheck);
   env.clean("Kann weg Fenster");
 }
 
@@ -9717,6 +9895,9 @@ const PLAN = [
   [ablaufB4_LeisteBuch, BOTH],
   [ablaufB5_Charakterseite, [...BOTH, "nothing"]],
   [ablaufK1_KannWeg, BOTH],
+  [ablaufK4_OhneLiveAntwort, BOTH],
+  [ablaufK5_LogUnvollstaendig, BOTH],
+  [ablaufK6_Zuordnung, BOTH],
   [ablaufK1b_OhneZiele, BOTH],
   [ablaufK1c_Zieltexte, ["modern"]],
   [ablaufK2_KannWegFenster, BOTH],

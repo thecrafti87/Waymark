@@ -209,6 +209,7 @@ Compat.apiList = {
   { "reagentLink", single = "GetTradeSkillReagentItemLink" },
   { "questDone", modern = "C_QuestLog.IsQuestFlaggedCompleted", alt = "IsQuestFlaggedCompleted" },
   { "questTitle", single = "C_QuestLog.GetTitleForQuestID" },
+  { "onQuest", modern = "C_QuestLog.IsOnQuest", alt = "GetQuestLogIndexByID" },
   { "questRequest", single = "C_QuestLog.RequestLoadQuestByID" },
   { "questLogIndex", modern = "C_QuestLog.GetLogIndexForQuestID", alt = "GetQuestLogIndexByID" },
   { "questWatch", single = "C_QuestLog.AddQuestWatch" },
@@ -541,6 +542,33 @@ function Compat.questTitle(questID)
   return str(title)
 end
 
+-- Hat der Charakter diese Quest gerade im Log? (0.8.1 nach Prüfung, Live-Frage vor jedem "nicht mehr im Log") true/false oder nil = unbekannt
+-- (keine Schnittstelle, Fehler, geheimer Wert, Kampf). Annahme, im Spiel prüfen: C_QuestLog.IsOnQuest(questID) liefert true/false; sonst
+-- C_QuestLog.GetLogIndexForQuestID bzw. GetQuestLogIndexByID: eine Zahl über 0 heißt "im Log", 0 oder nil heißt "nicht im Log".
+function Compat.onQuest(questID)
+  if not num(questID) then
+    return nil
+  end
+  if type(ns.inCombat) == "function" and ns.inCombat() then
+    return nil
+  end
+  local ok, value = try("C_QuestLog.IsOnQuest", questID)
+  if ok and not isSecret(value) and type(value) == "boolean" then
+    return value
+  end
+  local kind, index = tryBoth("C_QuestLog.GetLogIndexForQuestID", "GetQuestLogIndexByID", questID)
+  if not kind or isSecret(index) then
+    return nil
+  end
+  if index == nil then
+    return false
+  end
+  if type(index) == "number" then
+    return index > 0
+  end
+  return nil
+end
+
 -- Lässt das Spiel eine Quest verfolgen (nur wenn sie im Quest-Log steht). Alles geschützt.
 -- Annahme, im Spiel prüfen: C_SuperTrack.SetSuperTrackedQuestID, sonst C_QuestLog.AddQuestWatch, sonst AddQuestWatch.
 -- Liefert "super", "watch" oder nil (nicht im Log, keine Funktion, Fehler).
@@ -739,32 +767,53 @@ function Compat.questLogEntries(withDone)
   if not count then
     return nil
   end
+  -- Ein unvollständig gelesenes Log ist kein Log (0.8.1 nach Prüfung): Schlägt ein Eintrag fehl oder ist er unlesbar (oder gibt es mehr als
+  -- 100), liefert die Funktion nil, statt still weniger Quests zu nennen. Wer das Log liest, behauptet sonst vielleicht "Quest nicht mehr im Log".
+  if count > 100 then
+    return nil
+  end
   local out = {}
-  for i = 1, math.min(count, 100) do
+  for i = 1, count do
     if kind == "modern" then
       local ok, info = try("C_QuestLog.GetInfo", i)
-      if ok and type(info) == "table" and not isSecret(info) and flag(info.isHeader) == false then
+      if not ok or type(info) ~= "table" or isSecret(info) then
+        return nil
+      end
+      local isHeader = flag(info.isHeader)
+      if isHeader == nil then
+        return nil
+      end
+      if isHeader == false then
         local questID, title = num(info.questID), str(info.title)
-        if questID and title then
-          local entry = { questID = questID, title = title, index = i }
-          if withDone then
-            local okDone, done = try("C_QuestLog.IsComplete", questID)
-            entry.isComplete = okDone and flag(done) == true or false
-          end
-          out[#out + 1] = entry
+        if not questID or not title then
+          return nil
         end
+        local entry = { questID = questID, title = title, index = i }
+        if withDone then
+          local okDone, done = try("C_QuestLog.IsComplete", questID)
+          entry.isComplete = okDone and flag(done) == true or false
+        end
+        out[#out + 1] = entry
       end
     else
       local r = pack(try("GetQuestLogTitle", i))
-      if r[1] then
-        local title, isHeader, done, questID = str(r[2]), flag(r[5]), num(r[7]), num(r[9])
-        if title and isHeader == false and questID then
-          local entry = { questID = questID, title = title, index = i }
-          if withDone then
-            entry.isComplete = (done == 1)
-          end
-          out[#out + 1] = entry
+      if not r[1] then
+        return nil
+      end
+      local title, isHeader, done, questID = str(r[2]), flag(r[5]), num(r[7]), num(r[9])
+      if not title then
+        return nil
+      end
+      if not isHeader then
+        -- Alte Fassung: die Kopfzeile ist true, sonst nil oder false
+        if not questID then
+          return nil
         end
+        local entry = { questID = questID, title = title, index = i }
+        if withDone then
+          entry.isComplete = (done == 1)
+        end
+        out[#out + 1] = entry
       end
     end
   end
@@ -825,14 +874,29 @@ function Compat.questObjectives(questID, logIndex)
 end
 
 -- Die Nummer des Quest-Gegenstands zum Benutzen einer Quest im Log (der Knopf neben dem Questlog) oder nil.
--- Annahme, im Spiel prüfen: GetQuestLogSpecialItemInfo(logPlatz) liefert zuerst den Link des Gegenstands (die moderne Fassung
--- C_QuestLog.GetQuestLogSpecialItemInfo vielleicht eine Tabelle mit itemID oder hyperlink).
+-- Annahme, im Spiel prüfen: die alte globale GetQuestLogSpecialItemInfo(logPlatz) liefert zuerst den Link des Gegenstands. Nur wenn es diese
+-- Funktion nicht gibt, wird C_QuestLog.GetQuestLogSpecialItemInfo versucht: Ob sie wie die alte den Platz im Log nimmt (und nicht etwa die
+-- Quest-Nummer) und was sie liefert (Link oder Tabelle mit itemID/hyperlink), ist UNGEPRÜFT. Liefert sie etwas Unplausibles (keinen Link,
+-- keine Nummer), gilt das als "kein Gegenstand".
 function Compat.questSpecialItem(logIndex)
   if not num(logIndex) then
     return nil
   end
-  local kind, first = tryBoth("C_QuestLog.GetQuestLogSpecialItemInfo", "GetQuestLogSpecialItemInfo", logIndex)
-  if not kind or isSecret(first) then
+  local first
+  if Compat.has("GetQuestLogSpecialItemInfo") then
+    local ok, value = try("GetQuestLogSpecialItemInfo", logIndex)
+    if not ok then
+      return nil
+    end
+    first = value
+  else
+    local ok, value = try("C_QuestLog.GetQuestLogSpecialItemInfo", logIndex)
+    if not ok then
+      return nil
+    end
+    first = value
+  end
+  if first == nil or isSecret(first) then
     return nil
   end
   if type(first) == "table" then

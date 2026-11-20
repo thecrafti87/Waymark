@@ -193,7 +193,9 @@ local function treasureCandidates(out, claimed)
   local finds = Treasures.find()
   local groups = {}
   for _, find in ipairs(finds) do
-    if TREASURE[find.action or ""] and not claimed[Planner.findKey(find)] then
+    -- "Kann weg": nur sichere Funde kommen in den Plan; "bitte prüfen" ist keine Aufgabe, die Waymark empfiehlt
+    local planned = find.action ~= "discard" or find.sure == true
+    if planned and TREASURE[find.action or ""] and not claimed[Planner.findKey(find)] then
       groups[find.action] = groups[find.action] or {}
       table.insert(groups[find.action], find)
     end

@@ -478,16 +478,35 @@ local function collect()
       entries[#entries + 1] = { kind = "more", count = #finds - MAX_SHOWN }
     end
     if obsoleteShown then
-      entries[#entries + 1] = { kind = "heading", tone = "dark", text = headingText(L.obsoleteHeading, L.obsoleteHeadingCaps), count = #obsoleteFinds }
+      -- Sichere Funde zuerst, darunter der eigene Unterabschnitt "Bitte prüfen" (Waymark ist nicht sicher; Buch: Balken in Ocker)
+      local sureFinds, checkFinds = {}, {}
+      for _, find in ipairs(obsoleteFinds) do
+        if find.sure == true then
+          sureFinds[#sureFinds + 1] = find
+        else
+          checkFinds[#checkFinds + 1] = find
+        end
+      end
+      entries[#entries + 1] = { kind = "heading", tone = "dark", text = headingText(L.obsoleteHeading, L.obsoleteHeadingCaps), count = #sureFinds }
       entries[#entries + 1] = { kind = "note", text = L.ruleObsoleteExplain }
-      if #obsoleteFinds == 0 then
-        entries[#entries + 1] = { kind = "note", text = L.obsoleteEmpty }
+      if #sureFinds == 0 then
+        entries[#entries + 1] = { kind = "note", text = (#checkFinds == 0) and L.obsoleteEmpty or L.obsoleteNoneSure }
       end
-      for i = 1, math.min(#obsoleteFinds, MAX_OBSOLETE_SHOWN) do
-        entries[#entries + 1] = { kind = "find", find = obsoleteFinds[i] }
+      for i = 1, math.min(#sureFinds, MAX_OBSOLETE_SHOWN) do
+        entries[#entries + 1] = { kind = "find", find = sureFinds[i] }
       end
-      if #obsoleteFinds > MAX_OBSOLETE_SHOWN then
-        entries[#entries + 1] = { kind = "more", count = #obsoleteFinds - MAX_OBSOLETE_SHOWN }
+      if #sureFinds > MAX_OBSOLETE_SHOWN then
+        entries[#entries + 1] = { kind = "more", count = #sureFinds - MAX_OBSOLETE_SHOWN }
+      end
+      if #checkFinds > 0 then
+        entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.obsoleteCheckHeading, L.obsoleteCheckHeadingCaps), count = #checkFinds }
+        entries[#entries + 1] = { kind = "note", text = L.obsoleteCheckExplain }
+        for i = 1, math.min(#checkFinds, MAX_OBSOLETE_SHOWN) do
+          entries[#entries + 1] = { kind = "find", find = checkFinds[i] }
+        end
+        if #checkFinds > MAX_OBSOLETE_SHOWN then
+          entries[#entries + 1] = { kind = "more", count = #checkFinds - MAX_OBSOLETE_SHOWN }
+        end
       end
     end
     -- Unten: die Einkaufsliste (nur wenn die Hilfe an ist)

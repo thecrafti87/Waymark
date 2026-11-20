@@ -1079,7 +1079,7 @@ M.defaultEvents = {
   "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "PLAYER_LEVEL_UP",
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_INBOX_UPDATE", "MAIL_SHOW",
   "MAIL_CLOSED", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
-  "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+  "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_LOG_UPDATE", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO", "UPDATE_INVENTORY_DURABILITY",
   "PLAYER_XP_UPDATE", "SPELLS_CHANGED", "PLAYER_PVP_KILLS_CHANGED",
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
@@ -1638,6 +1638,17 @@ local function installIdentity()
   function GetMoney() read() return maybeSecret(W.player.money) end
 end
 
+-- 0.8.1 nach Prüfung: "Hat der Charakter die Quest im Log?" Standard: steht sie in M.questLogEntries (keine Kopfzeile) oder in M.questLog.
+-- Überschreibbar mit M.onQuest[questID] = true / false / "error" (die Schnittstelle wirft) / "unknown" (liefert nil)
+M.onQuest = {}
+local function questLogPosition(id)
+  for i, e in ipairs(M.questLogEntries or {}) do
+    if e.questID == id and not e.isHeader then return i end
+  end
+  return M.questLog and M.questLog[id] or nil
+end
+M.questLogPosition = questLogPosition
+
 -- 0.6.0 (Meine Ziele): Erfahrung, Ehre, Haken, Post nehmen. Ereignis PLAYER_MONEY kommt wie im Spiel erst kurz NACH dem Aufruf.
 local function installGoalsCommon()
   M.pvpKills = 0
@@ -1718,6 +1729,16 @@ local function installGoalsModern(opts)
     local e = M.questLogEntries[i]
     if not e then return nil end
     return { title = e.title, questID = e.questID, isHeader = e.isHeader == true }
+  end
+  if not opts.noIsOnQuest then
+    C_QuestLog.IsOnQuest = function(id)
+      read()
+      local forced = M.onQuest[id]
+      if forced == "error" then error("IsOnQuest: Fehler") end
+      if forced == "unknown" then return nil end
+      if forced ~= nil then return forced end
+      return questLogPosition(id) ~= nil
+    end
   end
   C_QuestLog.IsComplete = function(id)
     read()
@@ -2116,7 +2137,7 @@ local function installModern(opts)
   M.questLog = M.questLog or {}
   -- Verfolgung: nur Quests im Log (M.questLog[id] = Nummer im Log); opts.noTracking entfernt die Funktionen
   if not opts.noTracking then
-    C_QuestLog.GetLogIndexForQuestID = function(id) read() return M.questLog[id] end
+    C_QuestLog.GetLogIndexForQuestID = function(id) read() return questLogPosition(id) end
     C_QuestLog.AddQuestWatch = function(id)
       if opts.trackingError then error("AddQuestWatch: nicht erlaubt") end
       M.tracked[#M.tracked + 1] = "watch:" .. tostring(id)
@@ -2218,7 +2239,7 @@ local function installAlt(opts)
   M.tracked = {}
   M.questLog = M.questLog or {}
   if not opts.noTracking then
-    function GetQuestLogIndexByID(id) read() return M.questLog[id] or 0 end
+    function GetQuestLogIndexByID(id) read() return questLogPosition(id) or 0 end
     function AddQuestWatch(index)
       if opts.trackingError then error("AddQuestWatch: nicht erlaubt") end
       M.tracked[#M.tracked + 1] = "watch:" .. tostring(index)

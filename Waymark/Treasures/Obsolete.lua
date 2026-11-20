@@ -8,9 +8,12 @@ local ADDON, ns = ...
 -- Gegenstandsdaten und "Quest abgeschlossen?" (beides geschützt über Compat, nie im Kampf: die Engine wertet im Kampf nichts aus).
 --
 -- Drei Stufen je Fund (je ein eigener Text):
---   sicher     Quest bekannt und abgeschlossen                      -> "Quest „%s“ ist abgeschlossen."
---   sicher     Quest bekannt, nicht abgeschlossen, nicht im Log     -> "Quest „%s“ ist nicht mehr in deinem Questlog."
---   vermutlich Quest unbekannt (oder Abschluss nicht lesbar)        -> "Gehört zu keiner Quest in deinem Log. Prüf kurz ..."
+--   sicher        Quest bekannt und abgeschlossen                      -> "Quest „%s“ ist abgeschlossen. Behalte ihn nur, falls eine Folgequest ihn braucht."
+--   sicher        Quest bekannt, nicht abgeschlossen, nicht im Log     -> "Quest „%s“ ist nicht mehr in deinem Questlog."
+--   bitte prüfen  Quest unbekannt, Abschluss nicht lesbar oder die Live-Frage "hat der Charakter die Quest?" ohne Antwort
+--                                                                      -> "Waymark findet keine Quest dazu in deinem Log. Prüf, ob du ihn noch brauchst, ..."
+-- Vor jedem "sicher" fragt die Regel live (Compat.onQuest): Hat der Charakter die Quest doch im Log, gibt es keinen Fund; kommt keine Antwort,
+-- fällt der Fund auf "bitte prüfen". Im Zweifel nie "sicher": Waymark darf nie sagen, etwas könne weg, das Benni noch braucht.
 -- Kein Fund: Gegenstände, die eine Quest starten (das ist die Regel "Quest-Starter"), Gegenstände zu einer Quest im Log, Gegenstände ohne
 -- Quest-Kennzeichen, und Gegenstände, deren Name das Spiel noch nicht geliefert hat (dann beim nächsten Mal).
 --
@@ -30,6 +33,26 @@ local QUEST_CLASS = 12 -- Annahme, im Spiel prüfen: Gegenstandsklasse 12 = Ques
 function Treasures.obsoleteEnabled()
   local settings = ns.db and ns.db.settings
   return not (type(settings) == "table" and settings.obsolete == false)
+end
+
+-- Urteil über einen Gegenstand mit gemerkter Quest: liefert Grund und "sicher", oder nil, wenn die Quest live doch im Log steht (kein Fund)
+local function judge(questID, id, meta)
+  local title = Compat.questTitle(questID) or (type(meta[id]) == "table" and meta[id].title) or nil
+  local finished = Compat.questDone(questID)
+  -- Live-Frage vor "sicher": steht die Quest doch im Log (das gespeicherte Log war veraltet oder unvollständig), gibt es keinen Fund.
+  -- Keine Antwort (nil): höchstens "bitte prüfen".
+  local onQuest = Compat.onQuest(questID)
+  if onQuest == true then
+    return nil
+  end
+  if onQuest == false and title then
+    if finished == true then
+      return string.format(L.obsoleteDone, title), true
+    elseif finished == false then
+      return string.format(L.obsoleteGone, title), true
+    end
+  end
+  return L.obsoleteGuess, false
 end
 
 local function run(ctx)
@@ -53,23 +76,17 @@ local function run(ctx)
     if id and not done[id] and not item.startsQuest and inLogItems[id] == nil then
       local details = Compat.itemDetails(id)
       -- Ohne Namen (das Spiel hat den Gegenstand noch nicht geliefert) diesmal überspringen: kein Fund ohne Namen
-      if details then
-        local isQuest = item.isQuestItem == true or details.classID == QUEST_CLASS
-        if isQuest then
-          local questID = remembered[id]
-          -- Steht die Quest noch im Log, gehört der Gegenstand dazu (auch wenn der Zieltext ihn nicht genannt hat)
-          if not (questID and inLogIDs[questID] ~= nil) then
-            local reason, sure = L.obsoleteGuess, false
-            if questID then
-              local title = Compat.questTitle(questID) or (type(meta[id]) == "table" and meta[id].title) or nil
-              local finished = Compat.questDone(questID)
-              if title and finished == true then
-                reason, sure = string.format(L.obsoleteDone, title), true
-              elseif title and finished == false then
-                reason, sure = string.format(L.obsoleteGone, title), true
-              end
-            end
-            done[id] = true
+      -- (gleiche Bedingung wie beim Lesen in Snapshot.lua: Quest-Kennzeichen oder Gegenstandsklasse Quest)
+      if details and (item.isQuestItem == true or details.classID == QUEST_CLASS) then
+        local questID = remembered[id]
+        -- Steht die Quest noch im Log, gehört der Gegenstand dazu (auch wenn der Zieltext ihn nicht genannt hat)
+        if not (questID and inLogIDs[questID] ~= nil) then
+          done[id] = true
+          local reason, sure = L.obsoleteGuess, false
+          if questID then
+            reason, sure = judge(questID, id, meta)
+          end
+          if reason then
             if sure and type(details.sellPrice) == "number" and details.sellPrice > 0 then
               reason = reason .. " " .. string.format(L.obsoleteSell, ns.formatMoney(details.sellPrice * (item.count or 1)))
             end

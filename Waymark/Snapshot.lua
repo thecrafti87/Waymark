@@ -129,8 +129,13 @@ local function scanBags(bagList)
           if quest and quest.isQuestItem == true then
             entry.isQuestItem = true
           end
-          if quest and quest.questID and quest.questID > 0 and quest.isActive == false then
-            entry.startsQuest = quest.questID
+          if quest and quest.questID and quest.questID > 0 then
+            -- Die Quest-Nummer nennt das Spiel auch bei einer schon angenommenen Quest (isActive true): dann gehört der Gegenstand zu ihr
+            -- (readers.questItems nutzt das als Zuordnung). Nur bei isActive false startet er die Quest erst.
+            entry.questID = quest.questID
+            if quest.isActive == false then
+              entry.startsQuest = quest.questID
+            end
           end
           items[#items + 1] = entry
         end
@@ -353,21 +358,89 @@ local function rememberQuestItems(rec, current, titles)
 end
 Snapshot.rememberQuestItems = rememberQuestItems
 
+-- Gegenstandsklasse "Quest". Annahme, im Spiel prüfen: classID 12 (gleich in Treasures/Obsolete.lua; beide Stellen müssen dieselbe Bedingung nutzen)
+Snapshot.QUEST_CLASS = 12
+
+-- Sind schon Quests als offen bekannt (nicht abgeschlossen)? Aus dem Gedächtnis: Quests des letzten gelesenen Logs und Quests hinter den
+-- gemerkten Gegenständen. Ist das Log jetzt leer, obwohl solche Quests bekannt sind, hat das Spiel das Log wahrscheinlich noch nicht geliefert.
+local function knownOpenQuests(rec)
+  local seen = {}
+  local function open(questID)
+    if type(questID) ~= "number" or seen[questID] then
+      return false
+    end
+    seen[questID] = true
+    return Compat.questDone(questID) ~= true
+  end
+  if type(rec.questLogIDs) == "table" then
+    for questID in pairs(rec.questLogIDs) do
+      if open(questID) then
+        return true
+      end
+    end
+  end
+  if type(rec.questItems) == "table" then
+    for _, questID in pairs(rec.questItems) do
+      if open(questID) then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+-- Haben zwei Tabellen genau dieselben Schlüssel und Werte? (nil gilt als anders)
+local function sameMap(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then
+    return false
+  end
+  for key, value in pairs(a) do
+    if b[key] ~= value then
+      return false
+    end
+  end
+  for key in pairs(b) do
+    if a[key] == nil then
+      return false
+    end
+  end
+  return true
+end
+
 function readers.questItems(rec)
   local log = Compat.questLogEntries(false)
   if not log then
     return false
   end
+  -- Annahme: beim Einloggen ist das Log evtl. noch leer (QUEST_LOG_UPDATE kommt später). Ein leeres Log bei bekannten offenen Quests gilt als
+  -- nicht gelesen: der Stand dieses Charakters wird verworfen, die Regel "Kann weg" sagt dann ehrlich, dass sie das Log nicht lesen kann.
+  if #log == 0 and knownOpenQuests(rec) then
+    local had = rec.questLogItems ~= nil or rec.questLogIDs ~= nil
+    rec.questLogItems, rec.questLogIDs = nil, nil
+    return had
+  end
   local titles = {}
   for _, entry in ipairs(log) do
     titles[entry.questID] = entry.title
   end
-  -- Quest-Gegenstände in den Taschen, die keine Quest starten, nach Namen (klein geschrieben)
+  -- Quest-Gegenstände in den Taschen, die keine Quest starten, nach Namen (klein geschrieben). Gleiche Bedingung wie die Regel "Kann weg":
+  -- das Quest-Kennzeichen des Spiels ODER die Gegenstandsklasse Quest.
   local byName, any = {}, false
+  local current = {}
   for _, item in ipairs(rec.bags or {}) do
-    if item.id and item.isQuestItem == true and not item.startsQuest then
+    if item.id and not item.startsQuest then
+      -- Nennt das Spiel die Quest-Nummer (schon angenommene Quest), ist das die beste Zuordnung
+      if type(item.questID) == "number" and item.questID > 0 and current[item.id] == nil then
+        current[item.id] = item.questID
+      end
+      -- Nur zum Einordnen nach Klasse (Gegenstände ohne Quest-Kennzeichen) gefragt: ein noch nicht geladener Name setzt dann nicht das Merkzeichen
+      -- "Gegenstand fehlt noch" (das gehört den Auswertungen, die den Namen wirklich brauchen, wie der Regel "Kann weg" selbst)
+      local pending = Compat.pendingDetails
       local details = Compat.itemDetails(item.id)
-      if details and details.name then
+      if item.isQuestItem ~= true then
+        Compat.pendingDetails = pending
+      end
+      if details and details.name and (item.isQuestItem == true or details.classID == Snapshot.QUEST_CLASS) then
         local key = string.lower(trimText(details.name))
         local list = byName[key]
         if not list then
@@ -379,7 +452,6 @@ function readers.questItems(rec)
       end
     end
   end
-  local current = {}
   if any then
     for _, entry in ipairs(log) do
       -- Weg 2: der Quest-Gegenstand zum Benutzen
@@ -399,10 +471,16 @@ function readers.questItems(rec)
       end
     end
   end
+  local unchanged = sameMap(rec.questLogItems, current) and sameMap(rec.questLogIDs, titles)
   rec.questLogItems = current
   rec.questLogIDs = titles
   rememberQuestItems(rec, current, titles)
   rec.seen.questItems = now()
+  if unchanged then
+    -- Gleicher Stand wie zuvor (QUEST_LOG_UPDATE und Nachlieferungen kommen oft): keine neue Auswertung der Schätze anstoßen
+    Snapshot.sessionRead.questItems = true
+    return false
+  end
   return true
 end
 
@@ -818,6 +896,12 @@ end
 -- Eine Quest verschwindet aus dem Log (abgegeben oder abgebrochen), 0.8.1: Waymark löscht nichts, liest das Log neu und rechnet die Liste
 -- "Kann weg" neu (das Lesen löst Treasures.invalidate aus). Annahme, im Spiel prüfen: das Ereignis heißt QUEST_REMOVED.
 function handlers.QUEST_REMOVED()
+  Snapshot.request("questItems")
+end
+
+-- Das Log ändert sich oft und beim Einloggen kommt es erst spät (Annahme: beim Einloggen ist das Log evtl. noch leer): lesen, entprellt über
+-- dieselbe Stelle wie alle anderen Ereignisse (ns.schedule, nie im Kampf). Annahme, im Spiel prüfen: das Ereignis heißt QUEST_LOG_UPDATE.
+function handlers.QUEST_LOG_UPDATE()
   Snapshot.request("questItems")
 end
 

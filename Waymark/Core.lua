@@ -518,6 +518,10 @@ local function onItemInfoReceived()
   end
   ns.schedule("iteminfo", 1, function()
     Compat.pendingDetails = false
+    -- Namen und Gegenstandsklassen sind jetzt da: die Quest-Gegenstände der Taschen neu zuordnen (entprellt über Snapshot, nie im Kampf)
+    if ns.Snapshot and not ns.inCombat() then
+      ns.Snapshot.request("questItems")
+    end
     if ns.Treasures then
       ns.Treasures.invalidate()
     end
