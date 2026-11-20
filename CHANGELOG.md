@@ -2,6 +2,16 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.9.2 – 20.11.2026 – Neues Fenster „Farm-Sitzung“
+
+- Das kleine Fenster „Farm-Sitzung“ zeigt jetzt alles auf einen Blick: Gebiet, Zustand und Uhr, Gegenstände und Gegenstände pro Stunde, Wert der Beute und Gold pro Stunde, aufgehobenes Gold und die Beuteliste mit Anzahl, Wert und Preisquelle (H = Händler, A = Auktionshaus, E = eigener Preis). Mit dem Mausrad blätterst du durch die Liste.
+- Vier Knöpfe unten: Start/Stopp, Pause/Weiter, Zurücksetzen (mit Rückfrage) und Gebiete. „Gebiete“ zeigt je Gebiet die Zeit dort, den Wert und Gold pro Stunde.
+- Geld steht mit den Münzsymbolen des Spiels da, auch im Reiter „Farmen“. Dort gibt es zwei neue Kacheln: Gegenstände und Gegenstände pro Stunde.
+- Eingeklappt bleibt das Fenster eine Zeile. `/wm farm fenster` zeigt oder versteckt es.
+- Zahlen korrigiert: Eine beendete Sitzung behält ihren Wert, auch wenn du die Beute danach verkaufst (die Stücke sind dann als „später verkauft“ markiert). Sitzungen, die länger als 24 Stunden beendet sind, werden nicht mehr nachträglich geändert. Ein Rückkauf beim Händler mindert immer. Beim Verkaufen werden die Taschen nur noch einmal gelesen.
+- Bekannte Grenze: Verkaufst du Beute einer beendeten Sitzung, während eine neue läuft, zählt der Erlös bei der neuen. In „Alle zusammen“ steht dieser Wert dann zweimal.
+- Nur außerhalb des Spiels geprüft (Probelauf, 42.315 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: Münzsymbole, Gebietswechsel, Blättern in der Liste.
+
 ## 0.9.1 – 20.11.2026 – Farm-Sitzung: richtige Zahlen bei Verkauf und Rückkauf
 
 - Verkaufst du Beute erst nach dem Beenden oder Pausieren der Sitzung, zählt sie nicht mehr doppelt. Sie gilt dann als verkauft, auch im Ziel „Gold farmen“ mit Beutewert.
