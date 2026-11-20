@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waymark Design-Vorschau</title>
+<style>
+/* ------------------------------------------------------------------
+   Waymark Design-Vorschau (0.6.0, Stand 20.11.2026)
+   Nur Gestaltung: Maße in Spielpunkten = Pixel. Alles hier lässt sich
+   in WoW nachbauen (Farbflächen, Verläufe, eigene Texturen für runde
+   Ecken, Spiel-Schriften). Kein Weichzeichner, keine Schatten-Filter.
+   ------------------------------------------------------------------ */
+:root{ --acc:#d9a93f; --scale:1; --alpha:.9; }
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;background:#0b0d12;color:#ddd}
+
+/* Steuerleiste oben */
+.ctl{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:14px;align-items:center;
+  padding:10px 16px;background:#111419;border-bottom:1px solid #262b35;font-size:13px}
+.ctl b{color:#fff;font-size:14px;margin-right:6px}
+.ctl label{display:flex;align-items:center;gap:6px;color:#aab}
+.ctl .seg{display:flex;border:1px solid #333a47;border-radius:6px;overflow:hidden}
+.ctl .seg button{background:#181c24;color:#bbc;border:0;padding:6px 11px;cursor:pointer;font:inherit}
+.ctl .seg button.on{background:var(--acc);color:#05121c;font-weight:600}
+.ctl .act button{background:#1d2330;color:#dde;border:1px solid #333a47;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+.ctl .act button:hover{border-color:var(--acc)}
+.note{padding:8px 16px;font-size:12.5px;color:#8f99aa;background:#0f1218;border-bottom:1px solid #1d222b}
+
+/* Spielszene als Hintergrund */
+.scene{position:relative;min-height:880px;overflow:hidden;
+  background:
+   radial-gradient(ellipse at 30% 110%,#2b3b22 0,#1d2a18 35%,transparent 60%),
+   radial-gradient(ellipse at 80% 100%,#3a3322 0,transparent 55%),
+   linear-gradient(#5b7da3 0,#9fb7c9 38%,#7b8a6a 52%,#3d4a2c 70%,#222b1a 100%);}
+.scene.night{background:
+   radial-gradient(ellipse at 30% 110%,#14200f 0,transparent 60%),
+   linear-gradient(#0d1424 0,#1d2a44 40%,#20291c 60%,#0d120a 100%);}
+.scene .minimap{position:absolute;right:18px;top:14px;width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(#4a6a3a,#2a3a22);border:3px solid #6b5a33;opacity:.85}
+.scene .actionbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:3px}
+.scene .actionbar i{width:36px;height:36px;background:#222;border:1px solid #555;opacity:.85}
+.scene .chat{position:absolute;left:14px;bottom:60px;width:400px;height:150px;background:rgba(0,0,0,.25);
+  font:12px "Segoe UI";color:#ffd200;padding:6px;overflow:hidden}
+.scene .chat p{margin:2px 0}
+
+/* gemeinsame Bausteine, Werte kommen aus dem Thema */
+.ui{font-family:var(--font);transform:scale(var(--scale));transform-origin:top right}
+.win{position:absolute;color:var(--text)}
+.frame{background:var(--bg);border:var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+.title{font-family:var(--titlefont);color:var(--titlecol);font-size:var(--titlesize);letter-spacing:var(--titlespace);text-transform:var(--titlecase)}
+.muted{color:var(--muted)}
+.bar{height:var(--barh);background:var(--barbg);border-radius:var(--barrad);overflow:hidden;position:relative;border:var(--barborder)}
+.bar>span{display:block;height:100%;background:var(--barfill);border-radius:var(--barrad);transition:width .4s}
+.bar.done>span{background:var(--donefill)}
+.btn{font:inherit;font-size:11px;cursor:pointer;color:var(--btntext);background:var(--btnbg);border:var(--btnborder);border-radius:var(--btnrad);padding:2px 8px}
+.btn:hover{filter:brightness(1.25)}
+.btn.primary{background:var(--primbg);color:var(--primtext);border:var(--primborder)}
+.icon{width:18px;height:18px;border-radius:var(--iconrad);flex:none;display:grid;place-items:center;font-size:11px;border:var(--iconborder)}
+
+/* ---------------- Thema: Klassisch (wie jetzt) ---------------- */
+.t-classic{--font:"Arial Narrow",Arial,sans-serif;--titlefont:"Friz Quadrata TT",Georgia,serif;--titlecol:#ffd100;--titlesize:14px;--titlespace:0;--titlecase:none;
+  --text:#fff;--muted:#a0a0a0;--bg:rgba(0,0,0,var(--alpha));--border:2px solid #8a7a52;--radius:4px;--shadow:none;
+  --barh:6px;--barbg:#262626;--barrad:0;--barfill:#e3b400;--donefill:#1eb21e;--barborder:1px solid #000;
+  --btntext:#ffd100;--btnbg:linear-gradient(#7a1010,#3d0505);--btnborder:1px solid #aa8a3a;--btnrad:3px;
+  --primbg:linear-gradient(#7a1010,#3d0505);--primtext:#ffd100;--primborder:1px solid #d8b048;--iconrad:2px;--iconborder:1px solid #6a5a32;
+  --sec:#ffd100;--card:rgba(255,255,255,.04);--cardborder:1px solid #3a3326;--tile:#1a1610}
+/* ---------------- Thema: Modern dunkel (flach) ---------------- */
+.t-modern{--font:"Segoe UI",Arial,sans-serif;--titlefont:"Segoe UI",Arial,sans-serif;--titlecol:#fff;--titlesize:12px;--titlespace:.12em;--titlecase:uppercase;
+  --text:#e8eaee;--muted:#8a93a3;--bg:rgba(16,18,23,var(--alpha));--border:1px solid #262b35;--radius:0;--shadow:0 0 0 1px #000;
+  --barh:4px;--barbg:#252a33;--barrad:0;--barfill:var(--acc);--donefill:#3ccf6e;--barborder:0;
+  --btntext:#cfd5df;--btnbg:#1e232c;--btnborder:1px solid #2f3541;--btnrad:0;
+  --primbg:var(--acc);--primtext:#06121b;--primborder:1px solid var(--acc);--iconrad:0;--iconborder:0;
+  --sec:var(--acc);--card:#171a21;--cardborder:1px solid #232833;--tile:#171a21}
+/* ---------------- Thema: Karten (rund, farbig) ---------------- */
+.t-cards{--font:"Segoe UI",Arial,sans-serif;--titlefont:"Segoe UI",Arial,sans-serif;--titlecol:#fff;--titlesize:14px;--titlespace:0;--titlecase:none;
+  --text:#f1f2f6;--muted:#9aa3b5;--bg:linear-gradient(160deg,rgba(34,38,52,var(--alpha)),rgba(18,20,28,var(--alpha)));--border:1px solid rgba(255,255,255,.08);--radius:10px;--shadow:0 6px 18px rgba(0,0,0,.45);
+  --barh:8px;--barbg:rgba(255,255,255,.08);--barrad:6px;--barfill:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#fff));--donefill:linear-gradient(90deg,#2fbf71,#7be3a6);--barborder:0;
+  --btntext:#e6e9f0;--btnbg:rgba(255,255,255,.07);--btnborder:1px solid rgba(255,255,255,.1);--btnrad:6px;
+  --primbg:var(--acc);--primtext:#08131d;--primborder:0;--iconrad:6px;--iconborder:0;
+  --sec:#cfd6e4;--card:rgba(255,255,255,.045);--cardborder:1px solid rgba(255,255,255,.07);--tile:rgba(255,255,255,.05)}
+
+/* ---------------- Thema: Modern warm (Gold und Metall) – Wahl Benni 20.11.2026 ---------------- */
+.t-warm{--font:"Segoe UI",Arial,sans-serif;--titlefont:Georgia,"Friz Quadrata TT",serif;--titlecol:#f0cf7a;--titlesize:12px;--titlespace:.14em;--titlecase:uppercase;
+  --text:#efe6d4;--muted:#a39478;--bg:linear-gradient(180deg,rgba(28,22,15,var(--alpha)),rgba(16,12,8,var(--alpha)));
+  --border:1px solid #6e5a36;--radius:2px;--shadow:0 0 0 1px #000, inset 0 1px 0 rgba(240,207,122,.12);
+  --barh:5px;--barbg:#2a2117;--barrad:1px;--barfill:linear-gradient(90deg,#9c6b1e,var(--acc) 70%,#f6dc8e);--donefill:linear-gradient(90deg,#4f7a2a,#8cc152);--barborder:1px solid #000;
+  --btntext:#e9d9b4;--btnbg:linear-gradient(#3a2f20,#241c12);--btnborder:1px solid #6e5a36;--btnrad:2px;
+  --primbg:linear-gradient(#e2b552,#a8781f);--primtext:#1c1206;--primborder:1px solid #f0cf7a;--iconrad:2px;--iconborder:1px solid #5a4a2c;
+  --sec:var(--acc);--card:rgba(240,207,122,.04);--cardborder:1px solid #3d3122;--tile:linear-gradient(#251d14,#1a140d)}
+.t-warm .bar-head,.t-warm .wiz-head{background:linear-gradient(180deg,rgba(240,207,122,.10),transparent);border-bottom:1px solid #6e5a36}
+.t-warm .sec{letter-spacing:.12em;text-transform:uppercase;font-size:10px}
+.t-warm .goal{border-left:2px solid transparent}
+.t-warm .goal:hover{border-left-color:var(--acc);background:rgba(240,207,122,.05)}
+.t-warm .steps i.on{background:linear-gradient(90deg,#a8781f,#f0cf7a)}
+.t-warm .frame{outline:1px solid #2a2117;outline-offset:2px}
+
+/* Leiste Meine Ziele */
+#bar{right:190px;top:20px;width:260px}
+.bar-head{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:var(--border)}
+.t-cards .bar-head{border-bottom:1px solid rgba(255,255,255,.06)}
+.bar-head .title{flex:1}
+.hbtn{width:18px;height:18px;padding:0;display:grid;place-items:center;font-size:12px}
+.sec{display:flex;align-items:center;gap:6px;padding:7px 9px 3px;font-size:11px;font-weight:600;color:var(--sec);cursor:pointer;user-select:none}
+.t-modern .sec{letter-spacing:.1em;text-transform:uppercase;font-size:10px}
+.sec .cnt{color:var(--muted);font-weight:400}
+.goal{padding:5px 9px 6px;position:relative}
+.t-cards .goal{margin:4px 7px;padding:7px 8px;background:var(--card);border:var(--cardborder);border-radius:8px}
+.t-modern .goal{border-left:2px solid transparent}
+.t-modern .goal:hover{border-left-color:var(--acc);background:rgba(255,255,255,.03)}
+.goal .row1{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px}
+.goal .name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goal .val{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.goal.done .name{color:var(--muted)}
+.goal.done .val{color:#3ccf6e}
+.goal .detail{font-size:10.5px;color:var(--muted);margin-top:3px}
+.goal .tools{display:flex;gap:3px}
+.goal .tools .btn{padding:0 6px;font-size:11px;line-height:15px}
+.chk{width:15px;height:15px;border:1px solid var(--muted);border-radius:var(--iconrad);display:grid;place-items:center;font-size:11px;cursor:pointer}
+.chk.on{background:var(--donefill);border-color:transparent;color:#041}
+.carry{padding:4px 9px;display:flex;align-items:center;gap:6px;font-size:11.5px}
+.carry .name{flex:1}
+.bar-foot{padding:6px 9px 8px;font-size:10.5px;color:var(--muted)}
+.empty{padding:10px 12px 14px;font-size:12px;color:var(--muted);line-height:1.45}
+/* schmale Leiste */
+#bar.narrow{width:120px}
+#bar.narrow .goal .row1 .name,#bar.narrow .detail,#bar.narrow .tools,#bar.narrow .sec .cnt,#bar.narrow .carry{display:none}
+#bar.narrow .goal .row1{margin-bottom:2px}
+
+/* Toast */
+#toast{left:50%;top:150px;transform:translateX(-50%);padding:12px 22px 12px 14px;display:none;align-items:center;gap:12px;min-width:300px}
+#toast.show{display:flex;animation:pop .35s ease-out}
+#toast .big{width:38px;height:38px;font-size:20px}
+#toast .t1{font-size:11px;color:var(--sec);text-transform:uppercase;letter-spacing:.1em}
+#toast .t2{font-size:15px;margin-top:2px}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* Eingabe-Ablauf */
+#wiz{left:40px;top:20px;width:470px}
+.wiz-head{display:flex;align-items:center;padding:10px 12px;border-bottom:var(--border)}
+.t-cards .wiz-head{border-bottom:1px solid rgba(255,255,255,.06)}
+.wiz-head .title{flex:1}
+.steps{display:flex;gap:4px;padding:10px 12px 0}
+.steps i{flex:1;height:3px;background:var(--barbg);border-radius:2px}
+.steps i.on{background:var(--acc)}
+.t-classic .steps i.on{background:#ffd100}
+.wiz-body{padding:10px 12px 12px}
+.wiz-body h3{margin:0 0 2px;font-size:14px;font-weight:600}
+.wiz-body .sub{font-size:11.5px;color:var(--muted);margin-bottom:10px}
+.presets{display:flex;gap:6px;margin-bottom:10px;align-items:center;font-size:11px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tile{background:var(--tile);border:var(--cardborder);border-radius:var(--radius);padding:8px 4px 7px;text-align:center;cursor:pointer;font-size:11px;min-height:66px}
+.t-cards .tile{border-radius:8px}
+.tile .icon{width:26px;height:26px;margin:0 auto 5px;font-size:14px}
+.tile:hover,.tile.sel{border-color:var(--acc);outline:1px solid var(--acc)}
+.t-warm .tile:hover,.t-warm .tile.sel{border-color:var(--acc);outline-color:var(--acc)}
+.t-classic .tile:hover,.t-classic .tile.sel{border-color:#ffd100;outline-color:#ffd100}
+.tile.off{opacity:.35;cursor:not-allowed}
+.tile small{display:block;color:var(--muted);font-size:9.5px;margin-top:2px;line-height:1.2}
+.field{margin:8px 0}
+.field label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}
+.input{width:100%;background:rgba(0,0,0,.35);border:var(--btnborder);border-radius:var(--btnrad);color:var(--text);padding:5px 7px;font:inherit;font-size:12px}
+.sugg{display:flex;gap:5px;margin-top:5px}
+.live{font-size:11.5px;margin-top:8px;padding:6px 8px;background:var(--card);border:var(--cardborder);border-radius:var(--btnrad)}
+.spans{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
+.span{padding:10px;background:var(--tile);border:var(--cardborder);border-radius:var(--radius);cursor:pointer}
+.span.sel{border-color:var(--acc);outline:1px solid var(--acc)}
+.span b{display:block;font-size:13px}
+.span small{color:var(--muted);font-size:11px}
+.sentence{font-size:12.5px;padding:8px;border-left:3px solid var(--acc);background:var(--card)}
+.wiz-foot{display:flex;gap:6px;justify-content:flex-end;padding:10px 12px;border-top:var(--border)}
+.t-cards .wiz-foot{border-top:1px solid rgba(255,255,255,.06)}
+.wiz-foot .left{margin-right:auto}
+.wiz-foot .btn{font-size:12px;padding:4px 12px}
+
+/* Chatzeilen */
+.chatline{color:#7fd4ff}
+</style>
+</head>
+<body>
+
+<div class="ctl">
+  <b>Waymark · Design-Vorschau</b>
+  <label>Stil
+    <span class="seg" id="themeSeg">
+      <button data-t="t-classic">Klassisch (jetzt)</button>
+      <button data-t="t-modern">Modern dunkel</button>
+      <button data-t="t-warm" class="on">Modern warm</button>
+      <button data-t="t-cards">Karten</button>
+    </span>
+  </label>
+  <label>Akzent <input type="color" id="acc" value="#d9a93f"></label>
+  <label>Größe <input type="range" id="scale" min="0.7" max="1.5" step="0.05" value="1"></label>
+  <label>Deckkraft <input type="range" id="alpha" min="0.3" max="1" step="0.05" value="0.9"></label>
+  <label><input type="checkbox" id="night"> Nacht</label>
+  <span class="act">
+    <button id="loot">Beute: +18 g</button>
+    <button id="rep">Ruf: +450</button>
+    <button id="empty">Leer / Beispiel</button>
+  </span>
+</div>
+<div class="note">
+  Vorschau außerhalb des Spiels. Maße in Spielpunkten wie im Addon (Leiste 260 breit). Die drei Stile nutzen nur Mittel,
+  die WoW kann: Farbflächen, Verläufe, eigene Texturen für runde Ecken und Spiel-Schriften. Schriften hier sind Ersatz
+  (im Spiel z. B. Friz Quadrata, Arial Narrow). Klicken geht: Ziele, „+“/„−“, Häkchen, Abschnitte, Einklappen, Ablauf.
+</div>
+
+<div class="scene" id="scene">
+  <div class="minimap"></div>
+  <div class="actionbar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="chat" id="chat"><p>[Gilde] Thrall: Wer kommt mit nach Onyxia?</p></div>
+
+  <div class="ui t-warm" id="ui">
+    <!-- Eingabe-Ablauf -->
+    <div class="win frame" id="wiz"></div>
+    <!-- Leiste -->
+    <div class="win frame" id="bar"></div>
+    <!-- Toast -->
+    <div class="win frame" id="toast">
+      <div class="icon big" style="background:var(--donefill)">✓</div>
+      <div><div class="t1">Ziel erreicht</div><div class="t2" id="toastText"></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const fmt = n => n.toLocaleString('de-DE');
+const CAT = {
+  gold:{i:'●',c:'#e6b422',n:'Gold',w:'sparen oder heute farmen'},
+  rep:{i:'⚑',c:'#5aa0ff',n:'Ruf',w:'Stufe oder Punkte'},
+  prof:{i:'⚒',c:'#c98b4a',n:'Beruf',w:'Rang steigern'},
+  level:{i:'▲',c:'#9a7bff',n:'Stufe',w:'Stufe oder Erfahrung'},
+  items:{i:'■',c:'#3fc1a5',n:'Gegenstände',w:'sammeln und besitzen'},
+  quest:{i:'!',c:'#ffd100',n:'Quests',w:'Reihen und Zugänge'},
+  spell:{i:'✦',c:'#ff7ad9',n:'Fähigkeit',w:'lernen'},
+  honor:{i:'⚔',c:'#e05252',n:'Ehre',w:'Siege heute',off:true},
+  raid:{i:'☠',c:'#b0b6c2',n:'Raid',w:'diese Woche'},
+  free:{i:'✎',c:'#9fd36b',n:'Eigenes Ziel',w:'Zähler oder Häkchen'},
+};
+let goals, carry, collapsed = {long:false}, narrow = false, wizStep = 1, wizCat = 'gold', wizSpan = 'today';
+function sample(){
+  goals = [
+    {uid:1,span:'today',cat:'gold',name:'Heute 100 g farmen',cur:63,tgt:100,unit:'g',detail:'netto heute: +41 g'},
+    {uid:2,span:'today',cat:'rep',name:'Heute 3.000 Ruf: Donnerfels',cur:2100,tgt:3000,detail:'Wohlwollend 3.400 / 12.000'},
+    {uid:3,span:'today',cat:'free',name:'Schwarzlotus pflücken',cur:2,tgt:5,counter:true},
+    {uid:4,span:'today',cat:'free',name:'Flasks für Raid kaufen',check:true,on:false},
+    {uid:5,span:'long',cat:'quest',name:'Onyxia-Vorquest',cur:3,tgt:7,detail:'Schritt 4 von 7: Warlord Rend besiegen',fav:true},
+    {uid:6,span:'long',cat:'gold',name:'10.000 g sparen',cur:4325,tgt:10000,unit:'g'},
+    {uid:7,span:'long',cat:'prof',name:'Alchemie 300',cur:300,tgt:300},
+  ];
+  carry = [{uid:9,cat:'items',name:'Heute 20 Runenstoff'}];
+}
+sample();
+
+const ui = document.getElementById('ui');
+function pct(g){ return g.check ? (g.on?1:0) : Math.min(1, g.cur/g.tgt); }
+function valText(g){
+  if (g.check) return g.on ? 'erledigt' : 'offen';
+  if (g.unit==='g') return fmt(g.cur)+' g / '+fmt(g.tgt)+' g';
+  return fmt(g.cur)+' / '+fmt(g.tgt);
+}
+function icon(cat){ const c=CAT[cat]; return `<span class="icon" style="background:${c.c}22;color:${c.c}">${c.i}</span>`; }
+
+function renderBar(){
+  const el = document.getElementById('bar');
+  el.classList.toggle('narrow', narrow);
+  let h = `<div class="bar-head"><span class="title">Meine Ziele</span>
+    <button class="btn hbtn" title="Ziel hinzufügen" onclick="openWiz()">+</button>
+    <button class="btn hbtn" title="Leiste schmal/breit" onclick="narrow=!narrow;renderBar()">${narrow?'›':'‹'}</button>
+    <button class="btn hbtn" title="Leiste ausblenden">×</button></div>`;
+  if (!goals.length && !carry.length){
+    el.innerHTML = h + `<div class="empty">Noch keine Ziele. Mit „+“ legst du eins an, zum Beispiel „heute 100 Gold farmen“.</div>`;
+    return;
+  }
+  if (carry.length){
+    h += `<div class="sec">Gestern offen <span class="cnt">${carry.length}</span></div>`;
+    carry.forEach(c => h += `<div class="carry">${icon(c.cat)}<span class="name">${c.name}</span>
+      <button class="btn" onclick="resume(${c.uid})">Wieder aufnehmen</button><button class="btn" onclick="drop(${c.uid})">Weg</button></div>`);
+  }
+  for (const span of ['today','long']){
+    const list = goals.filter(g=>g.span===span).sort((a,b)=>(pct(a)>=1)-(pct(b)>=1) || (b.fav?1:0)-(a.fav?1:0));
+    if (!list.length) continue;
+    const done = list.filter(g=>pct(g)>=1).length;
+    h += `<div class="sec" onclick="collapsed.${span}=!collapsed.${span};renderBar()">${collapsed[span]?'▸':'▾'} ${span==='today'?'Heute':'Langfristig'} <span class="cnt">${done}/${list.length}</span></div>`;
+    if (collapsed[span]) continue;
+    for (const g of list){
+      const p = pct(g), d = p>=1;
+      let tools = '';
+      if (g.counter) tools = `<span class="tools"><button class="btn" onclick="cnt(${g.uid},-1)">−</button><button class="btn" onclick="cnt(${g.uid},1)">+</button></span>`;
+      if (g.check) tools = `<span class="chk ${g.on?'on':''}" onclick="tog(${g.uid})">${g.on?'✓':''}</span>`;
+      h += `<div class="goal ${d?'done':''}" title="Klick: im Hauptfenster öffnen · Rechtsklick: Favorit, Notiz, Zielwert, Entfernen">
+        <div class="row1">${icon(g.cat)}<span class="name">${g.fav?'★ ':''}${g.name}</span>
+        <span class="val">${narrow?Math.floor(p*100)+' %':valText(g)}</span>${tools}</div>
+        ${g.check?'':`<div class="bar ${d?'done':''}"><span style="width:${p*100}%"></span></div>`}
+        ${g.detail && !d ? `<div class="detail">${g.detail}</div>`:''}</div>`;
+    }
+  }
+  h += `<div class="bar-foot">Waymark 0.6.0</div>`;
+  el.innerHTML = h;
+}
+function find(u){ return goals.find(g=>g.uid===u); }
+function cnt(u,d){ const g=find(u); const was=pct(g)>=1; g.cur=Math.max(0,Math.min(g.tgt,g.cur+d)); check(g,was); }
+function tog(u){ const g=find(u); const was=g.on; g.on=!g.on; check(g,was); }
+function check(g,was){ renderBar(); if(!was && pct(g)>=1) toast(g.name); }
+function resume(u){ const c=carry.find(x=>x.uid===u); carry=carry.filter(x=>x!==c); goals.unshift({uid:Date.now(),span:'today',cat:c.cat,name:c.name,cur:0,tgt:20}); renderBar(); }
+function drop(u){ carry=carry.filter(x=>x.uid!==u); renderBar(); }
+let tt;
+function toast(name){
+  const t=document.getElementById('toast'); document.getElementById('toastText').textContent=name;
+  t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+  clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),3500);
+  chat('Waymark: Ziel erreicht – '+name);
+}
+function chat(s){ const c=document.getElementById('chat'); c.insertAdjacentHTML('beforeend',`<p class="chatline">${s}</p>`); c.scrollTop=1e9; }
+function bump(g,amount){ if(!g) return; const was=pct(g)>=1; const before=Math.floor(pct(g)*4);
+  g.cur=Math.min(g.tgt,g.cur+amount); const after=Math.floor(pct(g)*4);
+  if(after>before && after<4 && g.span==='today') chat(`Waymark: ${g.name} – ${after*25} % geschafft`);
+  check(g,was); }
+document.getElementById('loot').onclick=()=>bump(goals.find(g=>g.cat==='gold'&&g.span==='today'),18);
+document.getElementById('rep').onclick=()=>bump(goals.find(g=>g.cat==='rep'),450);
+document.getElementById('empty').onclick=()=>{ if(goals.length){goals=[];carry=[];} else sample(); renderBar(); };
+
+/* Eingabe-Ablauf */
+function openWiz(){ wizStep=1; renderWiz(); document.getElementById('wiz').style.display='block'; }
+function renderWiz(){
+  const el=document.getElementById('wiz'); const c=CAT[wizCat];
+  let body='';
+  if (wizStep===1){
+    body = `<h3>Was willst du erreichen?</h3><div class="sub">Wähle eine Art. Im nächsten Schritt legst du fest, wie viel.</div>
+    <div class="presets">Schnellstart: <button class="btn" onclick="wizCat='gold';wizSpan='today';wizStep=2;renderWiz()">Farmabend</button>
+      <button class="btn">Raidvorbereitung</button></div><div class="tiles">`+
+      Object.entries(CAT).map(([k,v])=>`<div class="tile ${k===wizCat?'sel':''} ${v.off?'off':''}" ${v.off?'title="Gerade nicht möglich: das Spiel liefert keine Ehre-Zahlen."':`onclick="wizCat='${k}';renderWiz()"`}>
+        <div class="icon" style="background:${v.c}22;color:${v.c}">${v.i}</div>${v.n}<small>${v.w}</small></div>`).join('')+`</div>`;
+  } else if (wizStep===2){
+    body = `<h3>${c.n}: wie viel?</h3><div class="sub">Trag eine Zahl ein oder nimm einen Vorschlag.</div>
+      ${wizCat==='rep'?`<div class="field"><label>Fraktion</label><input class="input" value="Donnerfels"></div>`:''}
+      <div class="field"><label>${wizCat==='gold'?'Betrag in Gold':'Zielwert'}</label><input class="input" id="amt" value="${wizCat==='gold'?100:3000}">
+      <div class="sugg">${(wizCat==='gold'?[50,100,250]:[1000,3000]).map(v=>`<button class="btn" onclick="document.getElementById('amt').value=${v}">${fmt(v)}</button>`).join('')}</div></div>
+      <div class="live">${wizCat==='rep'?'Du hast gerade <b>Wohlwollend 1.300 / 12.000</b>.':'Du hast gerade <b>4.325 g</b> auf diesem Charakter.'}</div>`;
+  } else {
+    const v=document.getElementById('amt')?.value||100;
+    body = `<h3>Für wann?</h3><div class="sub">Heute-Ziele zählen deinen Zuwachs, langfristige deinen Gesamtstand.</div>
+      <div class="spans"><div class="span ${wizSpan==='today'?'sel':''}" onclick="wizSpan='today';renderWiz()"><b>Heute</b><small>zählt, was du ab jetzt bis morgen früh 6 Uhr schaffst</small></div>
+      <div class="span ${wizSpan==='long'?'sel':''}" onclick="wizSpan='long';renderWiz()"><b>Langfristig</b><small>zählt deinen Gesamtstand, ohne Ablaufdatum</small></div></div>
+      <div class="sentence">${wizSpan==='today'?'Heute ':''}${wizCat==='gold'?fmt(+v)+' Gold '+(wizSpan==='today'?'farmen':'sparen'):fmt(+v)+' Ruf bei Donnerfels sammeln'}</div>
+      <div class="field"><label>Notiz (freiwillig)</label><input class="input" placeholder="z. B. für den Epic-Mount"></div>`;
+  }
+  el.innerHTML = `<div class="wiz-head"><span class="title">Ziel hinzufügen</span><span class="muted" style="font-size:11px">Schritt ${wizStep} von 3</span></div>
+    <div class="steps">${[1,2,3].map(i=>`<i class="${i<=wizStep?'on':''}"></i>`).join('')}</div>
+    <div class="wiz-body">${body}</div>
+    <div class="wiz-foot"><button class="btn left" onclick="document.getElementById('wiz').style.display='none'">Abbrechen</button>
+      ${wizStep>1?`<button class="btn" onclick="wizStep--;renderWiz()">Zurück</button>`:''}
+      <button class="btn primary" onclick="nextWiz()">${wizStep<3?'Weiter':'Ziel anlegen'}</button></div>`;
+}
+function nextWiz(){
+  if (wizStep<3){ wizStep++; renderWiz(); return; }
+  const c=CAT[wizCat]; goals.unshift({uid:Date.now(),span:wizSpan,cat:wizCat,name:document.querySelector('.sentence').textContent,cur:0,tgt:100,unit:wizCat==='gold'?'g':undefined});
+  document.getElementById('wiz').style.display='none'; renderBar();
+}
+
+/* Steuerung */
+document.querySelectorAll('#themeSeg button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#themeSeg button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
+  ui.className='ui '+b.dataset.t;
+});
+const root=document.documentElement.style;
+document.getElementById('acc').oninput=e=>root.setProperty('--acc',e.target.value);
+document.getElementById('scale').oninput=e=>root.setProperty('--scale',e.target.value);
+document.getElementById('alpha').oninput=e=>root.setProperty('--alpha',e.target.value);
+document.getElementById('night').onchange=e=>document.getElementById('scene').classList.toggle('night',e.target.checked);
+renderBar(); renderWiz();
+</script>
+</body>
+</html>
