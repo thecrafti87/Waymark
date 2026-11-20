@@ -60,7 +60,7 @@ local LABELS = {
   ["counter.target"] = "wizLblCounter", ["counter.text"] = "wizLblText", ["check.text"] = "wizLblText",
   ["faction"] = "wizLblFaction", ["profession"] = "wizLblProfession", ["item"] = "wizLblItem", ["quest"] = "wizLblQuest",
   ["chain"] = "wizLblChain", ["spell"] = "wizLblSpell", ["raid"] = "wizLblRaid", ["character"] = "wizLblChar",
-  ["unit"] = "wizLblUnit", ["mode"] = "wizLblMode", ["text"] = "wizLblText",
+  ["unit"] = "wizLblUnit", ["mode"] = "wizLblMode", ["text"] = "wizLblText", ["goldfarm.mode"] = "wizLblFarmMode",
 }
 
 local state = {
@@ -428,7 +428,7 @@ local function buildGoal()
     elseif key == "text" then
       goal.text = value
     elseif key == "mode" then
-      goal.mode = (value == "points") and "points" or nil
+      goal.mode = (value == "points") and "points" or ((value == "loot") and "loot" or nil)
     end
   end
   return goal
@@ -447,7 +447,7 @@ function Wizard.sentence()
   if id == "gold" then
     text = string.format(g.char == "*" and L.goalGoldCardAccount or L.goalGoldCard, ns.formatMoney(target))
   elseif id == "goldfarm" then
-    text = string.format(L.goalFarmCard, ns.formatMoney(target))
+    text = string.format(g.mode == "loot" and L.goalFarmLootCard or L.goalFarmCard, ns.formatMoney(target))
   elseif id == "reputation" then
     if span == "today" then
       text = string.format(L.goalRepToday, ns.formatNumber(target), name)
@@ -819,6 +819,8 @@ local function choicesFor(field)
     end
   elseif field.kind == "unit" then
     list = { { value = "levels", label = L.wizUnitLevels }, { value = "percent", label = L.wizUnitPercent } }
+  elseif field.kind == "mode" and state.id == "goldfarm" then
+    list = { { value = "coins", label = L.wizModeCoins }, { value = "loot", label = L.wizModeLoot } }
   elseif field.kind == "mode" then
     list = { { value = "standing", label = L.wizModeStanding }, { value = "points", label = L.wizModePoints } }
   elseif field.kind == "character" and field.allowAccount then
@@ -970,14 +972,19 @@ local function configureSlot(slot, field)
         setButtonText(button, choice.label)
         markSelected(button, state.vals[key] == choice.value)
         setEnabled(button, not inCombat())
-        button:SetWidth(kind == "character" and 220 or 104)
+        local wide = (kind == "character") and 220 or ((kind == "mode" and state.id == "goldfarm") and 228 or 104)
+        button:SetWidth(wide)
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", (number - 1) * ((kind == "character") and 228 or 108), -18)
+        button:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", (number - 1) * (wide + 4), -18)
         button:Show()
       end
     end
     if kind == "mode" then
-      slot.hint:SetText(state.vals[key] == "points" and L.wizModePointsWhy or L.wizModeStandingWhy)
+      if state.id == "goldfarm" then
+        slot.hint:SetText(state.vals[key] == "loot" and L.wizModeLootWhy or L.wizModeCoinsWhy)
+      else
+        slot.hint:SetText(state.vals[key] == "points" and L.wizModePointsWhy or L.wizModeStandingWhy)
+      end
       height = height + 18
     end
   elseif kind == "faction" or kind == "profession" or kind == "quest" or kind == "chain" or kind == "raid" or kind == "character" or kind == "item" then

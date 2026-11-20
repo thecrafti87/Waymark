@@ -333,6 +333,37 @@ function Theme.paintQuality(rim, quality)
   end
 end
 
+-- Rahmen eines Symbols in der Farbe der Qualität (Farm-Sitzung: Beute). quality nil oder gewöhnlich: der normale Rahmen. Zauberbuch: der Atlas-Rahmen
+-- wird eingefärbt; Modern warm und klassisch: die Fläche hinter dem Symbol. Setzt vorher alles zurück, was ein früherer Aufruf eingestellt hat
+-- (Zeilen werden wiederverwendet).
+function Theme.tintIcon(icon, quality)
+  local border = icon and icon.waymarkBorder
+  if not border then
+    return
+  end
+  local v = QUALITY[quality or -1]
+  if border.waymarkAtlas then
+    if v then
+      pcall(border.SetVertexColor, border, v[1], v[2], v[3], 1)
+    else
+      pcall(border.SetVertexColor, border, 1, 1, 1, 1)
+    end
+  elseif v then
+    Compat.solidColor(border, v[1], v[2], v[3], 1)
+  else
+    fill(border, "cardBorder")
+  end
+end
+
+-- Farbe der Qualität für Text (r, g, b); ohne Qualität die Farbe "text"
+function Theme.qualityRGB(quality)
+  local v = QUALITY[quality or -1]
+  if v then
+    return v[1], v[2], v[3]
+  end
+  return Theme.rgba("text")
+end
+
 -- Klassenfarbe aus RAID_CLASS_COLORS (r, g, b); fehlt sie, die Farbe "headText". Annahme, im Spiel prüfen: RAID_CLASS_COLORS[token] mit r, g, b.
 function Theme.classColor(token)
   local all = rawget(_G, "RAID_CLASS_COLORS")
@@ -1227,7 +1258,9 @@ function Theme.icon(parent, size, texture)
   if isWarm() then
     -- Zauberbuch: Rahmen aus dem Atlas (Skin.iconFrame); fehlt er, der Rand von "Modern warm"
     local border = Theme.book() and ns.Skin and ns.Skin.iconFrame(parent, icon, size >= 24 and 3 or 2) or nil
-    if not border then
+    if border then
+      border.waymarkAtlas = true
+    else
       border = newTex(parent, "BACKGROUND", 3)
       border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
       border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)

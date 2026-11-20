@@ -21,8 +21,53 @@ local Goals = ns.Goals
 
 local clamp01 = Goals.clamp01
 
-local GoldFarm = { lastMoney = nil, pending = nil, mailCache = {}, mailCount = nil }
+local GoldFarm = { lastMoney = nil, pending = nil, mailCache = {}, mailCount = nil, listeners = {}, merchantOpen = false }
 ns.GoldFarm = GoldFarm
+
+-- 0.9.0 Meldestelle: Wer den Geldstrom braucht (die Farm-Sitzung), hängt sich hier an, statt PLAYER_MONEY selbst zu lesen.
+-- fn(betrag, art): betrag ist immer positiv (Kupfer); art ist "loot" (aufgehobenes Gold), "vendor" (Verkauf beim Händler),
+-- "other" (Post und anderes) oder "spend" (Ausgabe). Eigene Post ist schon abgezogen. Läuft nie im Kampf (process wartet bis danach).
+function GoldFarm.addListener(fn)
+  if type(fn) == "function" then
+    GoldFarm.listeners[#GoldFarm.listeners + 1] = fn
+  end
+end
+
+-- Woher kam eine Einnahme? Händlerfenster offen: "vendor"; Briefkasten offen: "other"; sonst "loot".
+-- Annahme, im Spiel prüfen: Quest-Belohnungen und Handel zählen so als "loot" (das Spiel sagt es bei PLAYER_MONEY nicht).
+function GoldFarm.classify()
+  if GoldFarm.merchantOpen then
+    return "vendor"
+  end
+  if ns.Snapshot and ns.Snapshot.state and ns.Snapshot.state.mailOpen then
+    return "other"
+  end
+  return "loot"
+end
+
+local function emit(amount, kind)
+  for _, fn in ipairs(GoldFarm.listeners) do
+    ns.safe("goldfarm:listener", fn, amount, kind)
+  end
+end
+
+-- Beutewert (Farm-Sitzung): bei Zielen mit "Beute zählt mit" wächst der Stand um den Wert neuer Beute und sinkt, wenn Beute verkauft
+-- wurde (dann zählt sie als Gold). Gezählt wird ab dem Anlegen des Ziels, wie beim Gold. delta darf negativ sein.
+function GoldFarm.addLootValue(delta)
+  if type(delta) ~= "number" or delta ~= delta or delta == 0 then
+    return
+  end
+  local key, today, found = ns.charKey(), ns.dayKey(), false
+  for _, goal in ipairs(ns.db and ns.db.goals or {}) do
+    if type(goal) == "table" and goal.id == "goldfarm" and goal.char == key and goal.span == "today" and goal.day == today then
+      goal.lootGained = math.max(0, (goal.lootGained or 0) + delta)
+      found = true
+    end
+  end
+  if found then
+    Goals.scheduleInvalidate()
+  end
+end
 
 local OWN_MAIL_WINDOW = 5 -- Sekunden
 local MAX_FARM = 100000 * 10000 -- 100.000 Gold in Kupfer
@@ -203,6 +248,11 @@ function GoldFarm.process()
       end
     end
   end
+  if income > 0 then
+    emit(income, GoldFarm.classify())
+  elseif diff < 0 then
+    emit(-diff, "spend")
+  end
   local rec = record()
   if rec then
     local ledger = ledgerFor(rec, previous)
@@ -237,11 +287,12 @@ local function evaluate(goal, ctx)
     return { progress = 0, unavailable = "reasonGoalNoData" }
   end
   local target = goal.target or 1
-  local gained = goal.gained or 0
+  local withLoot = goal.mode == "loot" -- 0.9.0: Beute zählt mit ihrem Wert
+  local gained = (goal.gained or 0) + (withLoot and (goal.lootGained or 0) or 0)
   local result = {
     title = string.format(L.goalFarmCard, ns.formatMoney(target)), progress = clamp01(gained / target),
     done = gained >= target, steps = {},
-    summary = string.format(L.farmSummary, ns.formatMoney(gained), ns.formatMoney(target)),
+    summary = string.format(withLoot and L.farmSummaryLoot or L.farmSummary, ns.formatMoney(gained), ns.formatMoney(target)),
     valueText = ns.formatMoney(gained) .. " / " .. ns.formatMoney(target), current = gained, target = target,
   }
   -- Darunter klein: was heute unterm Strich dazukam (Einnahmen minus Ausgaben, auch Post von eigenen Charakteren)
@@ -284,7 +335,10 @@ Goals.register({
     goal.gained = 0 -- ein Ziel, das um 21 Uhr angelegt wird, zählt erst ab 21 Uhr
   end,
   fields = function()
-    return { { key = "target", kind = "money", default = 1000000, min = 10000, max = MAX_FARM, suggestions = { 500000, 1000000, 2500000 } } }
+    return {
+      { key = "target", kind = "money", default = 1000000, min = 10000, max = MAX_FARM, suggestions = { 500000, 1000000, 2500000 } },
+      { key = "mode", kind = "mode", default = "coins" }, -- 0.9.0: nur echtes Gold oder auch Beute mit ihrem Wert
+    }
   end,
   current = function(goal, ctx)
     local rec = ctx.chars[goal.char or ctx.myKey]
@@ -300,6 +354,17 @@ local handlers = {}
 
 function handlers.PLAYER_MONEY()
   GoldFarm.process()
+end
+
+-- Händlerfenster auf oder zu (nur ein Merker für GoldFarm.classify, es wird nichts gelesen)
+function handlers.MERCHANT_SHOW()
+  GoldFarm.merchantOpen = true
+  ns.runHooks("merchantShow") -- die Farm-Sitzung merkt sich die Taschen vor dem Verkauf
+end
+
+function handlers.MERCHANT_CLOSED()
+  GoldFarm.merchantOpen = false
+  ns.runHooks("merchantClosed")
 end
 
 

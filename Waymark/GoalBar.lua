@@ -271,9 +271,17 @@ local function buildMenu()
     end,
     note = askNote,
     target = askTarget,
+    loot = function(uid)
+      local goal = Goals.byUid(uid)
+      if goal then
+        Goals.update(uid, { loot = goal.mode ~= "loot" })
+        Hub.refresh()
+        Bar.refresh()
+      end
+    end,
     remove = askRemove,
   }
-  local entries = { { "favorite", "menuTipFavorite" }, { "note", "menuTipNote" }, { "target", "menuTipTarget" }, { "remove", "menuTipRemove" } }
+  local entries = { { "favorite", "menuTipFavorite" }, { "note", "menuTipNote" }, { "target", "menuTipTarget" }, { "loot", "menuTipLoot" }, { "remove", "menuTipRemove" } }
   for index, entry in ipairs(entries) do
     local name, tipKey = entry[1], entry[2]
     local button = newButton(m.frame, 194, 22, function()
@@ -284,6 +292,8 @@ local function buildMenu()
       end
     end)
     button:SetPoint("TOPLEFT", m.frame, "TOPLEFT", 8, -26 - (index - 1) * 24)
+    m.order = m.order or {}
+    m.order[index] = name
     attachTip(button, function()
       return L[tipKey]
     end)
@@ -310,7 +320,21 @@ function Bar.openMenu(uid)
   setButtonText(menu.items.note, L.menuNote)
   setButtonText(menu.items.target, L.menuTarget)
   setButtonText(menu.items.remove, L.menuRemove)
+  setButtonText(menu.items.loot, goal.mode == "loot" and L.menuLootOff or L.menuLootOn)
   Compat.callMethod(menu.items.target, "SetEnabled", targetEditable(goal, def))
+  -- 0.9.0: "Beute mit ihrem Wert" gibt es nur beim Ziel "Gold farmen"; sonst rücken die Knöpfe zusammen
+  local shown = 0
+  for _, name in ipairs(menu.order) do
+    local button = menu.items[name]
+    local visible = name ~= "loot" or goal.id == "goldfarm"
+    button:SetShown(visible)
+    if visible then
+      button:ClearAllPoints()
+      button:SetPoint("TOPLEFT", menu.frame, "TOPLEFT", 8, -26 - shown * 24)
+      shown = shown + 1
+    end
+  end
+  menu.frame:SetHeight(26 + shown * 24 + 8)
   menu.frame:ClearAllPoints()
   local x, y, scale = 500, 500, 1
   if Compat.has("GetCursorPosition") then

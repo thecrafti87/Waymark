@@ -976,6 +976,60 @@ const SCENES = [
     },
   },
   {
+    id: "farm",
+    title: "Reiter Farmen und kleines Fenster (0.9.0)",
+    intro: "Der Reiter Farmen im Hauptfenster: leer (Startknopf und Satz), mit laufender Sitzung (Zusammenfassung, Kacheln, Beute mit Wert und Quelle, Filter), mit früheren Sitzungen und angeklickter Sitzung, dazu das kleine Fenster „Farm-Sitzung“. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      if (LOOK === "book") sampleCharacter(env);
+      env.exec(`
+        Mock.defineItem(9001, { name = "Wolfsfell", quality = 1, sellPrice = 200 })
+        Mock.defineItem(9002, { name = "Mondstein", quality = 3, sellPrice = 5000 })
+        Mock.defineItem(9004, { name = "Zerrissener Lappen", quality = 0, sellPrice = 30 })
+        Mock.defineItem(9005, { name = "Glitzernder Staub", quality = 2, sellPrice = 0 })
+        Mock.defineItem(9006, { name = "Runenverziertes Amulett der Ahnen", quality = 4, sellPrice = 12000 })
+        Mock.defineItem(9007, { name = "Leinenstoff", quality = 1, sellPrice = 55 })
+        Mock.enableAuctionator({ [9002] = 18000, [9006] = 450000 })`);
+      const only = ["WaymarkHubFrame"];
+      const stages = [];
+      env.exec("ns.Hub.show() ns.Hub.setTab('farm')");
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: leer (Startknopf und Satz)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen leer" }) });
+      // Früher beendete Sitzungen
+      env.exec(`local f = ns.db.chars[ns.charKey()].farm or { sessions = {} } ns.db.chars[ns.charKey()].farm = f
+        local function past(id, name, zone, started, secs, coins, vendor, loot)
+          f.sessions[#f.sessions + 1] = { id = id, name = name, zone = zone, started = started, day = "2026-11-18", state = "ended", acc = secs, coins = coins, vendor = vendor, spent = 0, loot = loot or {} }
+        end
+        past("p1", "Gnomeregan Runde", "Gnomeregan", 1795000000, 5400, 72000, 310000, { [9006] = { id = 9006, name = "Runenverziertes Amulett der Ahnen", quality = 4, count = 1, sold = 0, unit = 450000, src = "auction" } })
+        past("p2", "Brachland · 19.11.2026", "Brachland", 1795080000, 2700, 41000, 0, { [9001] = { id = 9001, name = "Wolfsfell", quality = 1, count = 30, sold = 0, unit = 200, src = "vendor" } })
+        past("p3", "Feralas Kräuter", "Feralas", 1795160000, 7200, 15000, 88000)`);
+      // Laufende Sitzung mit Beute
+      env.exec(`ns.Farm.start()`);
+      env.exec(`Mock.world.player.money = Mock.world.player.money + 63400 Mock.fire("PLAYER_MONEY")`);
+      env.advance(1);
+      for (const [id, n] of [[9002, 2], [9006, 1], [9001, 24], [9007, 41], [9005, 3], [9004, 8]]) env.exec(`Mock.fire("CHAT_MSG_LOOT", Mock.lootText(${id}, ${n}))`);
+      env.exec(`Mock.world.player.money = Mock.world.player.money - 4000 Mock.fire("PLAYER_MONEY")`);
+      env.exec("Mock.skipTime(5520)");
+      env.advance(1);
+      env.exec("ns.Hub.setTab('farm') ns.Farm.changed()");
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: laufende Sitzung mit Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen läuft" }) });
+      env.exec("ns.Hub.scrollTo(1000)");
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (Frühere Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen früher" }) });
+      env.exec("ns.Hub.scrollTo(0)");
+      stages.push({ title: "Kleines Fenster „Farm-Sitzung“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkFarmFrame"], title: "Farm klein", padding: 30 }) });
+      // Rechtsklick-Menü der Beute und Einstellungen
+      env.exec("Mock.cursor = { 800, 450 } ns.FarmPage.openMenu(ns.Farm.stats(ns.Farm.current()).items[1])");
+      stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame", "WaymarkFarmMenu"], title: "Farm Menü" }) });
+      env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide() ns.FarmPage.openSettings()");
+      stages.push({ title: "Einstellungen des Reiters", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Farm Einstellungen" }) });
+      return stages;
+    },
+  },
+  {
     id: "meldungen",
     title: "Meldungen, Menü, Rückfrage, Tracker, Minikarte",
     intro: "Kleine Elemente einzeln: Toast „Ziel erreicht“, Rechtsklick-Menü an der Leiste, Rückfragefeld, Tracker „Jetzt dran“ und der Minikarten-Knopf mit Tooltip.",

@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Hub: das Fenster mit den Reitern "Heute" (Abendplaner), "Schätze" und "Stand" (Ziele und Charaktere), das Menü "…" und der Knopf an der Minikarte.
+-- Hub: das Fenster mit den Reitern "Heute" (Abendplaner), "Schätze", "Stand" (Ziele und Charaktere) und "Farmen" (0.9.0, Farm/Page.lua), das Menü "…" und der Knopf an der Minikarte.
 -- Das Fenster baut sich erst beim ersten Öffnen auf. Vorlagen des Spiels werden nur über pcall(CreateFrame, ...)
 -- genutzt; gibt es sie nicht, entsteht ein schlichtes eigenes Fenster. Im Kampf öffnet nichts.
 
@@ -30,7 +30,7 @@ local LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT -- so viel Platz hat die Liste; die Z
 local ROW_POOL = 12 -- so viele Zeilen werden höchstens gleichzeitig gezeigt (kurze Zeilen wie Überschriften brauchen wenig Platz)
 local NOTE_WIDTH = 430 -- Breite der Hinweiszeilen
 -- Feste Höhen je Art der Zeile (alles andere: ROW_HEIGHT; Hinweise und Schritte rechnen sich aus dem Text)
-local KIND_HEIGHT = { heading = 26, restheading = 26, carryall = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
+local KIND_HEIGHT = { loot = 40, heading = 26, restheading = 26, carryall = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
 local STEP_HEIGHT = 40 -- ein Schritt eines Ziels; mit Hinweis ROW_HEIGHT
 -- Zauberbuch (0.8.1): Zeilen sind Karten mit Symbol; ihre Höhe wächst mit dem Text (Titel bis 2, Grund bis 3 Zeilen, siehe bookFit).
 -- build() stellt die Werte für das Buch ein (schmalere Zeilen, mehr Abstand zu den Seitenrändern).
@@ -75,6 +75,7 @@ local function headingText(normal, caps)
   end
   return normal
 end
+Hub.headingText = headingText
 
 -- Ein Text (Art siehe Theme.lua: "body", "line", "note", "label", "rowTitle", "section" ...)
 local function makeText(parent, kind)
@@ -551,6 +552,9 @@ local function collect()
         hints[#hints + 1] = string.format(L.hintLine, table.concat(byText[text], ", "), text)
       end
     end
+  elseif state.tab == "farm" then
+    -- Reiter "Farmen": der Kopf steht fest darüber (Farm/Page.lua), hier die Beute und die früheren Sitzungen
+    ns.FarmPage.collect(entries)
   else
     -- Reiter "Stand": einmaliger Startvorschlag, die Ziele mit ihren Schritten, "Ziel hinzufügen", die Charaktere
     if Goals.seedIfNeeded() then
@@ -858,6 +862,16 @@ local function placeButtons(row, mode)
     row.star:SetWidth(62)
     row.star:SetPoint("RIGHT", row, "RIGHT", -174, 0)
     row.star.waymarkOffset = 174
+  elseif mode == "fsession" then
+    -- 0.9.0 frühere Sitzung: Fortsetzen, Umbenennen, Löschen
+    row.hide:SetWidth(66)
+    row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.down:SetWidth(90)
+    row.down:SetPoint("RIGHT", row, "RIGHT", -70, 0)
+    row.down.waymarkOffset = 70
+    row.show:SetWidth(80)
+    row.show:SetPoint("RIGHT", row, "RIGHT", -164, 0)
+    row.show.waymarkOffset = 164
   elseif mode == "carry" then
     row.hide:SetWidth(100)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
@@ -872,6 +886,8 @@ local function placeButtons(row, mode)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
   end
 end
+
+Hub.placeButtons = placeButtons
 
 -- Setzt alles zurück, was nur manche Arten von Zeilen verändern
 local function resetRow(row)
@@ -890,6 +906,7 @@ local function resetRow(row)
   end
   row.barBg:Hide()
   row.rule:Hide()
+  Theme.tintIcon(row.icon, nil) -- 0.9.0: der Rahmen in Qualitätsfarbe gilt nur für Beute
   if row.section then
     row.section:Hide()
   end
@@ -1143,7 +1160,7 @@ end
 
 -- Zauberbuch: Arten von Zeilen mit Unterlage (eine Karte: leicht dunklere, halbtransparente Fläche mit feiner Linie, row.card) und mit
 -- wachsender Höhe (bookLayout)
-local PLATE_KINDS = { find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
+local PLATE_KINDS = { loot = true, fsession = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
 
 -- Platz, den die sichtbaren Schaltflächen rechts in der Zeile brauchen (0 ohne Schaltflächen)
 local function buttonSpan(row)
@@ -1241,6 +1258,8 @@ local function fillRow(row, entry)
     fillRestHeading(row)
   elseif entry.kind == "gostand" then
     fillGoStandRow(row)
+  elseif entry.kind == "loot" or entry.kind == "fsession" then
+    ns.FarmPage.fill(row, entry)
   else
     fillMoreRow(row, entry)
   end
@@ -1284,6 +1303,8 @@ local function rowTooltip(row)
     lines[#lines + 1] = L.tipGoalCard
     lines[#lines + 1] = L.tipGoalRightClick
     return lines
+  elseif entry.kind == "loot" or entry.kind == "fsession" then
+    return ns.FarmPage.tooltip(entry)
   elseif entry.kind == "carry" then
     return { entry.item.title or "", L.carryExplain }
   elseif entry.kind == "plan" or entry.kind == "restitem" then
@@ -1387,6 +1408,10 @@ local function buildRow(index)
     if not entry then
       return
     end
+    if entry.kind == "fsession" then
+      ns.FarmPage.onButton(entry, "show")
+      return
+    end
     if row.hideMode == "goal" and entry.kind == "goal" then
       Goals.move(entry.entry.index, -1)
       Hub.refreshGoals()
@@ -1440,6 +1465,10 @@ local function buildRow(index)
   end)
   row.down = newRowButton(row, 24, 20, function()
     local entry = row.entry
+    if entry and entry.kind == "fsession" then
+      ns.FarmPage.onButton(entry, "down")
+      return
+    end
     if row.hideMode == "budget" then
       Planner.setBudget(60)
       Hub.refresh()
@@ -1451,6 +1480,10 @@ local function buildRow(index)
   row.hide = newRowButton(row, 100, 20, function()
     local entry = row.entry
     if not entry then
+      return
+    end
+    if entry.kind == "fsession" then
+      ns.FarmPage.onButton(entry, "hide")
       return
     end
     if row.hideMode == "forget" and entry.kind == "char" then
@@ -1499,7 +1532,9 @@ local function buildRow(index)
     return L.tipFavorite
   end)
   attachTip(row.show, function()
-    if row.hideMode == "carry" then
+    if row.hideMode == "fsession" then
+      return L.farmTipContinue
+    elseif row.hideMode == "carry" then
       return L.tipResume
     elseif row.hideMode == "goal" then
       return L.tipUp
@@ -1518,13 +1553,17 @@ local function buildRow(index)
     return L.tipShow
   end)
   attachTip(row.down, function()
-    if row.hideMode == "budget" then
+    if row.hideMode == "fsession" then
+      return L.farmTipRename
+    elseif row.hideMode == "budget" then
       return L.budgetTip
     end
     return L.tipDown
   end)
   attachTip(row.hide, function()
-    if row.hideMode == "forget" then
+    if row.hideMode == "fsession" then
+      return L.farmTipDelete
+    elseif row.hideMode == "forget" then
       return L.tipForget
     elseif row.hideMode == "goal" then
       return L.tipRemoveGoal
@@ -1567,6 +1606,8 @@ local function buildRow(index)
       elseif entry and entry.kind == "restheading" then
         state.restOpen = not state.restOpen
         Hub.refresh()
+      elseif entry and (entry.kind == "loot" or entry.kind == "fsession") then
+        ns.FarmPage.onClick(entry, button)
       end
     end)
   end)
@@ -1616,6 +1657,9 @@ end
 local function availHeight()
   if Theme.book() and state.listTop then
     return state.listTop - BOOK_LIST_END
+  end
+  if state.tab == "farm" and state.listTop then
+    return state.listTop + (HEIGHT - 40) -- Farmen: die Liste reicht bis kurz über den unteren Rand (es gibt keine Hinweise darunter)
   end
   return LIST_HEIGHT
 end
@@ -1695,6 +1739,8 @@ function Hub.introText()
     return L.todayIntro
   elseif state.tab == "treasures" then
     return L.treasuresIntro
+  elseif state.tab == "farm" then
+    return L.farmIntro
   end
   return L.stockIntro
 end
@@ -1734,7 +1780,7 @@ function Hub.scrollBy(delta)
 end
 
 -- Überschrift der rechten Seite (nach Reiter) und die festen Texte der Seiten des Buchs
-local TAB_TITLES = { today = "tabToday", treasures = "tabTreasures", stock = "tabStock" }
+local TAB_TITLES = { today = "tabToday", treasures = "tabTreasures", stock = "tabStock", farm = "tabFarm" }
 
 function Hub.applyBookTexts()
   if not ui.pageTitle then
@@ -1757,7 +1803,11 @@ function Hub.applyTexts()
   setButtonText(ui.tabToday, L.tabToday)
   setButtonText(ui.tabTreasures, L.tabTreasures)
   setButtonText(ui.tabStock, L.tabStock)
+  setButtonText(ui.tabFarm, L.tabFarm)
   ui.intro:SetText(Hub.introText())
+  if ns.FarmPage then
+    ns.FarmPage.applyTexts()
+  end
   ui.goalSearchHint:SetText(L.goalSearchHint)
   ui.hideDoneText:SetText(L.gsHideDone)
   Hub.refreshGoalMenu()
@@ -1792,6 +1842,8 @@ function Hub.refresh()
       ui.filterBar:ClearAllPoints()
       ui.filterBar:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, top)
       top = top - 30
+    elseif state.tab == "farm" then
+      top = top - ns.FarmPage.layout(top) - 6
     end
     state.listTop = top
     if ui.slider then
@@ -1804,6 +1856,21 @@ function Hub.refresh()
     if type(introHeight) == "number" and introHeight == introHeight and introHeight > 0 then
       state.listTop = math.max(LIST_TOP, -(64 + math.ceil(introHeight) + 10))
     end
+  elseif state.tab == "farm" then
+    local introHeight = ui.intro:GetStringHeight()
+    if type(introHeight) ~= "number" or introHeight ~= introHeight or introHeight <= 0 then
+      introHeight = 14
+    end
+    local top = -(64 + math.ceil(introHeight) + 8)
+    state.listTop = top - ns.FarmPage.layout(top) - 6
+  end
+  if state.tab ~= "farm" and ns.FarmPage then
+    ns.FarmPage.hideHeader()
+  end
+  -- Der Satz "N von M" steht bei Farmen unter der längeren Liste, sonst an der gewohnten Stelle (nur Modern warm und Klassisch)
+  if not Theme.book() then
+    ui.position:ClearAllPoints()
+    ui.position:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, state.tab == "farm" and -(HEIGHT - 36) or (LIST_TOP - LIST_HEIGHT - 4))
   end
   ui.hints:SetText(table.concat(hints, "\n"))
   if ui.emptyKey then
@@ -1873,8 +1940,31 @@ function Hub.setTab(name)
     Compat.callMethod(ui.tabToday, "SetEnabled", name ~= "today")
     Compat.callMethod(ui.tabTreasures, "SetEnabled", name ~= "treasures")
     Compat.callMethod(ui.tabStock, "SetEnabled", name ~= "stock")
+    Compat.callMethod(ui.tabFarm, "SetEnabled", name ~= "farm")
   end
   Hub.refresh()
+end
+
+-- Der gerade gezeigte Reiter ("today", "treasures", "stock", "farm")
+function Hub.currentTab()
+  return state.tab
+end
+
+-- Öffnet das Fenster (falls zu) und wechselt auf einen Reiter; im Kampf öffnet nichts
+function Hub.openTab(name)
+  if ns.inCombat() then
+    ns.print(L.restsInCombat)
+    return
+  end
+  Hub.show()
+  if ui.frame and ui.frame:IsShown() then
+    Hub.setTab(name)
+  end
+end
+
+-- Maße für Farm/Page.lua: Breite einer Zeile (je nach Aussehen)
+function Hub.layout()
+  return { rowW = ROW_W, textX = TEXT_X, book = Theme.book() }
 end
 
 ---------------------------------------------------------------------------
@@ -2604,12 +2694,16 @@ local function build()
   ui.tabStock = newButton(frame, tabW, tabH, function()
     Hub.setTab("stock")
   end, tabKind)
+  ui.tabFarm = newButton(frame, tabW, tabH, function()
+    Hub.setTab("farm")
+  end, tabKind)
   if book then
     -- Reiter als quadratische Symbolknöpfe im Kopf des Buchs, rechts neben dem Porträt
     ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 96, -3)
     ui.tabStock:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
     ui.tabTreasures:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
-    for _, pair in ipairs({ { ui.tabToday, "today" }, { ui.tabStock, "stock" }, { ui.tabTreasures, "treasures" } }) do
+    ui.tabFarm:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
+    for _, pair in ipairs({ { ui.tabToday, "today" }, { ui.tabStock, "stock" }, { ui.tabTreasures, "treasures" }, { ui.tabFarm, "farm" } }) do
       Skin.tab(pair[1], Skin.TAB_ICONS[pair[2]])
       Skin.raise(pair[1], frame)
     end
@@ -2617,6 +2711,7 @@ local function build()
     ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
     ui.tabTreasures:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
     ui.tabStock:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
+    ui.tabFarm:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
   end
 
   ui.intro = makeText(page, book and "intro" or "note")
@@ -2696,6 +2791,9 @@ local function build()
     end)
   end
 
+  if ns.FarmPage then
+    ns.FarmPage.build(page) -- 0.9.0: der Kopf des Reiters "Farmen"
+  end
   buildMenu()
   buildGoalMenu()
   buildConfirm()
@@ -2707,13 +2805,21 @@ local function build()
     Hub.scrollBy(-delta)
   end)
   -- Die Zeit im Kasten "Jetzt dran" läuft im 10-Sekunden-Takt weiter (wie im Tracker)
-  local waited = 0
+  local waited, waitedFarm = 0, 0
   frame:SetScript("OnUpdate", function(_, elapsed)
     waited = waited + (elapsed or 0)
     if waited >= 10 then
       waited = 0
       if state.tab == "today" and Planner.active() then
         ns.safe("hub:tick", Hub.refresh)
+      end
+    end
+    -- Farmen: die Zusammenfassung läuft jede Sekunde mit (nur Texte, die Liste wird nicht neu gebaut)
+    waitedFarm = waitedFarm + (elapsed or 0)
+    if waitedFarm >= 1 then
+      waitedFarm = 0
+      if state.tab == "farm" and ns.FarmPage then
+        ns.safe("hub:farmtick", ns.FarmPage.updateHeader)
       end
     end
   end)

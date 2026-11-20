@@ -1084,6 +1084,7 @@ M.defaultEvents = {
   "PLAYER_XP_UPDATE", "SPELLS_CHANGED", "PLAYER_PVP_KILLS_CHANGED",
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
   "UNIT_MODEL_CHANGED", -- 0.8.0 (3D-Modell im Buch)
+  "CHAT_MSG_LOOT", -- 0.9.0 (Farm-Sitzung)
 }
 
 function M.link(id)
@@ -2369,6 +2370,31 @@ end
 -- Einrichten
 ---------------------------------------------------------------------------
 
+-- 0.9.0 (Farm-Sitzung): Instanz, Zonenname und die Textbausteine der eigenen Beute (deutsch und englisch wie im Spiel)
+local function installFarm()
+  M.inInstance, M.instanceType, M.zone = false, "none", "Brachland"
+  function IsInInstance() read() return maybeSecret(M.inInstance), M.instanceType end
+  function GetRealZoneText() read() return M.zone end
+  if M.locale == "enUS" then
+    LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %s.", "You receive loot: %sx%d."
+    LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %s.", "You receive item: %sx%d."
+    LOOT_ITEM_CREATED_SELF, LOOT_ITEM_CREATED_SELF_MULTIPLE = "You create: %s.", "You create: %sx%d."
+  else
+    LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE = "Ihr erhaltet Beute: %s.", "Ihr erhaltet Beute: %sx%d."
+    LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE = "Ihr erhaltet Gegenstand: %s.", "Ihr erhaltet Gegenstand: %sx%d."
+    LOOT_ITEM_CREATED_SELF, LOOT_ITEM_CREATED_SELF_MULTIPLE = "Ihr stellt her: %s.", "Ihr stellt her: %sx%d."
+  end
+end
+
+-- Eine Beutemeldung wie im Spiel (kind: "loot" | "pushed" | "created"; count > 1 nimmt den Baustein "mehrere")
+function M.lootText(id, count, kind)
+  local name = ({ loot = "LOOT_ITEM_SELF", pushed = "LOOT_ITEM_PUSHED_SELF", created = "LOOT_ITEM_CREATED_SELF" })[kind or "loot"]
+  if count and count > 1 then
+    return string.format(_G[name .. "_MULTIPLE"], M.link(id), count)
+  end
+  return string.format(_G[name], M.link(id))
+end
+
 function M.setup(variant, opts)
   opts = opts or {}
   M.variant, M.opts = variant, opts
@@ -2444,6 +2470,7 @@ function M.setup(variant, opts)
   M.installForbidden()
   M.installMerchantAndMail(opts)
   installIssecret()
+  installFarm()
   C_Timer = { After = function(seconds, fn)
     if M.clickDepth > 0 then
       -- Ein im Klick vorgemerkter Zeitgeber gilt weiter als vom Klick ausgelöst

@@ -259,6 +259,8 @@ Compat.apiList = {
   { "sendMailItemLink", single = "GetSendMailItemLink" },
   { "clearCursor", single = "ClearCursor" },
   { "tooltipPostCall", single = "TooltipDataProcessor.AddTooltipPostCall" },
+  { "zoneName", single = "GetRealZoneText" },
+  { "inInstance", single = "IsInInstance" },
 }
 
 ---------------------------------------------------------------------------
@@ -588,6 +590,30 @@ function Compat.trackQuest(questID)
     return "watch"
   end
   return nil
+end
+
+-- Name der Zone (in einer Instanz: der Name der Instanz) oder nil. Annahme, im Spiel prüfen: GetRealZoneText liefert den Namen als Text.
+function Compat.zoneName()
+  local ok, name = try("GetRealZoneText")
+  name = ok and str(name) or nil
+  if name == "" then
+    return nil
+  end
+  return name
+end
+
+-- Ist der Spieler in einer Instanz? Liefert true/false und die Art ("party", "raid", "pvp", "arena", "scenario", "none") oder nil, wenn
+-- das Spiel es nicht sagt. Annahme, im Spiel prüfen: IsInInstance() liefert (inInstance, instanceType) wie in Retail.
+function Compat.inInstance()
+  local ok, inside, kind = try("IsInInstance")
+  if not ok then
+    return nil
+  end
+  inside = flag(inside)
+  if inside == nil then
+    return nil
+  end
+  return inside, str(kind)
 end
 
 -- Auktionspreis über Auctionator (nur zur Laufzeit gelesen, geschützt).

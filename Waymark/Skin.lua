@@ -94,6 +94,7 @@ Skin.TAB_ICONS = {
   today = "Interface\\Icons\\INV_Misc_PocketWatch_01",
   stock = "Interface\\Icons\\INV_Scroll_03",
   treasures = "Interface\\Icons\\INV_Box_02",
+  farm = "Interface\\Icons\\INV_Pick_02", -- 0.9.0 Spitzhacke; Annahme, im Spiel prüfen: dieses Symbol gibt es
 }
 
 -- Maße des Buchs (Geometrie, die Hub.lua nutzt)

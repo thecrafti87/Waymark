@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.8.2"
+ns.version = "0.9.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -328,7 +328,10 @@ local function defaults()
       actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true },
       reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, xpbuffs = true, loginSummary = true }, usePawn = false,
       goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, barCollapsed = false, hideDone = false,
-        milestones = true, celebrate = true, sound = true } },
+        milestones = true, celebrate = true, sound = true },
+      farm = { tiny = true, auto = false, spend = false, quality = 0, hideGrey = false, scope = "this", tinyCollapsed = false } },
+    farmPrices = {}, -- 0.9.0: eigene Preise je Gegenstand (Kupfer), gelten für alle Sitzungen dieses Kontos
+    farmIgnored = {}, -- 0.9.0: Gegenstände, die in der Farm-Sitzung nicht mitzählen
     shopping = {},
     dismissed = {},
     chars = {},
@@ -438,6 +441,7 @@ local function showHelp()
   ns.print(L.helpOpen)
   ns.print(L.helpGoal)
   ns.print(L.helpGoals)
+  ns.print(L.helpFarm)
   ns.print(L.helpDiagnose)
   ns.print(L.helpAtlas)
   ns.print(L.helpHelp)
@@ -458,6 +462,14 @@ function ns.handleSlash(message)
   elseif word == "ziele" or word == "goals" then
     -- Schaltet die Leiste "Meine Ziele" ein oder aus
     ns.GoalBar.toggle()
+  elseif word == "farm" then
+    -- Ohne Zusatz öffnet es den Reiter "Farmen" (startet nichts); "start", "pause", "stop" steuern die Sitzung
+    local arg = string.lower(string.match(tostring(message or ""), "^%s*%S+%s+(%S+)") or "")
+    if arg == "" then
+      ns.Hub.openTab("farm")
+    else
+      ns.Farm.command(arg)
+    end
   elseif word == "hilfe" or word == "help" then
     showHelp()
   else
@@ -489,6 +501,7 @@ function ns.applyBindingNames()
   _G.BINDING_HEADER_WAYMARK = L.bindingHeader
   _G.BINDING_NAME_WAYMARK_HUB = L.bindingHub
   _G.BINDING_NAME_WAYMARK_BAR = L.bindingBar
+  _G.BINDING_NAME_WAYMARK_FARM = L.bindingFarm
 end
 
 -- Was eine Taste auslöst. Läuft geschützt; im Kampf öffnet das Fenster nicht (Hub.toggle prüft das selbst).
@@ -498,6 +511,8 @@ function ns.runBinding(name)
       ns.Hub.toggle()
     elseif name == "bar" then
       ns.GoalBar.toggle()
+    elseif name == "farm" then
+      ns.Farm.toggle() -- starten, pausieren oder fortsetzen
     end
   end)
 end
@@ -525,6 +540,7 @@ local function onItemInfoReceived()
     if ns.Treasures then
       ns.Treasures.invalidate()
     end
+    runHooks("itemInfo") -- 0.9.0: die Farm-Sitzung trägt fehlende Preise nach
   end)
 end
 
@@ -564,7 +580,14 @@ function handlers.PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)
       ns.print(L.dbTooNew)
     end
   end
-  runHooks("enterWorld", start)
+  -- 0.9.0: das zweite Argument sagt, ob es ein echtes Einloggen war (nicht nur ein Neuladen oder ein Ladebildschirm)
+  local login
+  if isInitialLogin ~= nil or isReloadingUi ~= nil then
+    login = (isInitialLogin == true)
+  else
+    login = start
+  end
+  runHooks("enterWorld", start, login)
 end
 
 function handlers.PLAYER_REGEN_DISABLED()

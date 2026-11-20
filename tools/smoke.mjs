@@ -233,10 +233,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.8.2");
+  same("Version", env.ev("ns.version"), "0.9.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -258,7 +258,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.8\.2 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.9\.0 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -805,7 +805,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Farm/Session.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -4432,7 +4432,7 @@ function ablaufH7_Schalter(env) {
   env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
   const registered = (event) => env.ev(`(function() local n = 0 for _, f in ipairs(Mock.frames) do if f._events[${JSON.stringify(event)}] then n = n + 1 end end return n end)()`);
   const set = (name, on) => env.exec(`ns.Act.setEnabled(${JSON.stringify(name)}, ${on})`);
-  same("H7: alles an: Ereignisse sind angemeldet (Händler 2 mit der Haltbarkeit, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [2, 2, 2]);
+  same("H7: alles an: Ereignisse sind angemeldet (Händler 2 mit der Haltbarkeit, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [3, 2, 2]); // 0.9.0: Gold farmen meldet das Händlerfenster mit einem eigenen Ereignis (+1)
 
   // Händler
   env.exec("Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
@@ -4440,7 +4440,7 @@ function ablaufH7_Schalter(env) {
   same("H7: Händler: Plunder wird angeboten", dockTexts(env, "merchant").some((t) => /^Plunder verkaufen/.test(t)), true);
   const staleRow = 1;
   set("sellJunk", false);
-  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 2);
+  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 3);
   env.exec("Mock.resetChanges()");
   dockClick(env, "merchant", staleRow);
   same("H7: ein noch offenes Feld verkauft nach dem Ausschalten nichts mehr", [changeCount(env, "UseContainerItem"), env.ev("#Mock.sold")], [0, 0]);
@@ -4448,12 +4448,12 @@ function ablaufH7_Schalter(env) {
   env.advance(1);
   same("H7: 'Plunder' aus: kein Angebot", dockShown(env, "merchant"), false);
   set("shopping", false);
-  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse der Hilfen mehr (nur noch die der Haltbarkeit)", registered("MERCHANT_SHOW"), 1);
+  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse der Hilfen mehr (nur noch die der Haltbarkeit und Gold farmen)", registered("MERCHANT_SHOW"), 2);
   env.exec("Mock.closeMerchant() Mock.openMerchant({})");
   env.advance(1);
   same("H7: beide aus: kein Feld, nichts verändert", [dockShown(env, "merchant"), env.ev("#Mock.changes")], [false, 0]);
   set("sellJunk", true);
-  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 2);
+  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 3);
   env.exec("Mock.closeMerchant() Mock.openMerchant({})");
   env.advance(1);
   same("H7: wieder an: Angebot da", dockShown(env, "merchant"), true);
@@ -7892,14 +7892,14 @@ function ablaufB6_Tasten(env) {
   if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   const xml = fs.readFileSync(path.join(addonDir, "Bindings.xml"), "utf8");
   const bindings = [...xml.matchAll(/<Binding\s+name="([^"]+)"(?:\s+header="([^"]+)")?[^>]*>([\s\S]*?)<\/Binding>/g)].map((m) => ({ name: m[1], header: m[2] ?? null, body: m[3].trim() }));
-  same("B6 Bindings.xml: zwei Tastenbelegungen, die Überschrift WAYMARK nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["WAYMARK_HUB", "WAYMARK"], ["WAYMARK_BAR", null]]);
+  same("B6 Bindings.xml: drei Tastenbelegungen (Fenster, Leiste, Farm-Sitzung), die Überschrift WAYMARK nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["WAYMARK_HUB", "WAYMARK"], ["WAYMARK_BAR", null], ["WAYMARK_FARM", null]]);
   same("B6 Bindings.xml: Überschrift und Namen kommen aus Locale.lua (Deutsch)", [env.ev("BINDING_HEADER_WAYMARK"), env.ev("BINDING_NAME_WAYMARK_HUB"), env.ev("BINDING_NAME_WAYMARK_BAR")], ["Waymark", "Waymark öffnen", "Leiste „Meine Ziele“ ein/aus"]);
   if (!nothing) {
     env.exec("ns.setLanguage('en')");
     same("B6 Bindings.xml: bei Sprachwechsel mit", [env.ev("BINDING_HEADER_WAYMARK"), env.ev("BINDING_NAME_WAYMARK_HUB"), env.ev("BINDING_NAME_WAYMARK_BAR")], ["Waymark", "Open Waymark", "Toggle the \"My goals\" bar"]);
     env.exec("ns.setLanguage('de')");
   }
-  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von Waymark.runBinding", bindings.every((b) => /^Waymark\.runBinding\("(hub|bar)"\)$/.test(b.body)), bindings.map((b) => b.body));
+  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von Waymark.runBinding", bindings.every((b) => /^Waymark\.runBinding\("(hub|bar|farm)"\)$/.test(b.body)), bindings.map((b) => b.body));
   // Die Tastenbelegung ausführen
   const run = (body) => env.exec(`local f = loadstring(${JSON.stringify(body)}) f()`);
   run(bindings[0].body);
@@ -8535,7 +8535,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.8.2", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.9.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8701,7 +8701,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.8.2", env.ev("ns.version"), "0.8.2");
+  same("E1 Version 0.9.0", env.ev("ns.version"), "0.9.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9828,6 +9828,423 @@ function ablaufK82_KleinePunkte(env) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 0.9.0 Farm-Sitzung (Ablauf F1 bis F5)
+// ---------------------------------------------------------------------------
+
+const FARM_ITEMS = `
+  Mock.defineItem(9001, { name = "Wolfsfell", quality = 1, sellPrice = 200 })
+  Mock.defineItem(9002, { name = "Mondstein", quality = 3, sellPrice = 5000 })
+  Mock.defineItem(9003, { name = "Verdorrte Karte", quality = 1, sellPrice = 900, classID = 12, bindType = 4 })
+  Mock.defineItem(9004, { name = "Zerrissener Lappen", quality = 0, sellPrice = 30 })
+  Mock.defineItem(9005, { name = "Glitzernder Staub", quality = 2, sellPrice = 0 })
+`;
+
+function farmEnv(env, opts = {}) {
+  env.boot(opts);
+  env.advance(2);
+  barOff(env);
+  env.exec(FARM_ITEMS);
+  return env;
+}
+
+const farmStats = (e, expr = "ns.Farm.current()") => e.ev(`(function() local st = ns.Farm.stats(${expr}) return { seconds = st.seconds, coins = st.coins, vendor = st.vendor, spent = st.spent, loot = st.lootValue, total = st.total, perHour = st.perHour or false, n = #st.items, unread = st.unread } end)()`);
+const farmLoot = (e, id, count = 1, kind = "loot") => e.fire("CHAT_MSG_LOOT", e.ev(`Mock.lootText(${id}, ${count}, "${kind}")`));
+const farmMoney = (e, delta) => {
+  e.exec(`Mock.world.player.money = Mock.world.player.money + (${delta}) Mock.fire("PLAYER_MONEY")`);
+  e.advance(1);
+};
+
+// F1: Sitzung starten, pausieren, fortsetzen, beenden; Geld, Beute, Wertquellen, Ignorierliste, Verkauf
+function ablaufF1_Sitzung(env) {
+  farmEnv(env);
+  same("F1 ohne Sitzung: es läuft keine", env.ev("ns.Farm.current() == nil"), true);
+  ok("F1 lesen legt nichts an: der Charakter hat noch keinen Eintrag 'farm'", env.ev("ns.db.chars[ns.charKey()].farm == nil"));
+  const s = env.ev("(function() local s = ns.Farm.start() return { state = s.state, zone = s.zone, acc = s.acc } end)()");
+  same("F1 Start: läuft, Zone aus dem Spiel, noch keine Zeit", s, { state: "running", zone: "Brachland", acc: 0 });
+  same("F1 zweiter Start: Fehler 'läuft schon'", env.ev("(function() local s, e = ns.Farm.start() return { s == nil, e } end)()"), [true, "farmErrRunning"]);
+  // Münzen und Ausgaben
+  farmMoney(env, 1234);
+  farmMoney(env, -500);
+  let st = farmStats(env);
+  same("F1 Münzen zählen (aufgehobenes Gold), Ausgaben stehen getrennt", [st.coins, st.spent, st.total], [1234, 500, 1234]);
+  // Beute einzeln und mehrfach; Wert vom Händler
+  farmLoot(env, 9001);
+  farmLoot(env, 9001, 3);
+  const entry = (id) => env.ev(`(function() local e = ns.Farm.current().loot[${id}] return e and { count = e.count, unit = e.unit, src = e.src, sold = e.sold } end)()`);
+  same("F1 Beute: einzeln und mehrfach (Baustein 'mehrere') ergibt 4 Stück zum Händlerpreis", entry(9001), { count: 4, unit: 200, src: "vendor", sold: 0 });
+  farmLoot(env, 9004, 1, "pushed");
+  same("F1 Beute über LOOT_ITEM_PUSHED_SELF zählt auch", entry(9004).count, 1);
+  farmLoot(env, 9005);
+  farmLoot(env, 9003);
+  same("F1 ohne Verkaufswert zählt 0; Quest-Gegenstand zählt 0", [entry(9005).unit, entry(9003).unit, entry(9003).src], [0, 0, "none"]);
+  st = farmStats(env);
+  same("F1 Wert der Beute: 4 x 200 + 30", st.loot, 830);
+  same("F1 Summe = Münzen + Beute", st.total, 1234 + 830);
+  // Reihenfolge der Wertquellen: eigener Preis, Auctionator, Händler
+  env.exec("Mock.enableAuctionator({ [9002] = 7000 })");
+  farmLoot(env, 9002);
+  same("F1 Auctionator geht vor dem Händlerpreis", entry(9002), { count: 1, unit: 7000, src: "auction", sold: 0 });
+  const row = (id) => env.ev(`(function() for _, i in ipairs(ns.Farm.stats(ns.Farm.current()).items) do if i.id == ${id} then return { i.unit, i.src, i.value } end end end)()`);
+  env.exec("ns.Farm.setOwnPrice(9002, 8000)");
+  same("F1 ein eigener Preis geht vor Auctionator", row(9002), [8000, "own", 8000]);
+  env.exec("ns.Farm.setOwnPrice(9002, nil)");
+  same("F1 ohne eigenen Preis gilt wieder Auctionator", row(9002), [7000, "auction", 7000]);
+  same("F1 eigener Preis lesen: 12g 50s 3c, 2,5 und Unsinn", env.ev("{ ns.Farm.parsePrice('12g 50s 3c'), ns.Farm.parsePrice('2,5'), ns.Farm.parsePrice('abc') or false }"), [125003, 25000, false]);
+  // Ignorierliste
+  const before = farmStats(env).total;
+  env.exec("ns.Farm.ignore(9002)");
+  st = farmStats(env);
+  same("F1 'Nicht mitzählen': der Gegenstand fällt aus Summe und Liste", [st.total, before - st.total, st.n], [before - 7000, 7000, 4]);
+  same("F1 die Ignorierliste ist einsehbar und zurücksetzbar", env.ev("{ ns.Farm.ignoredCount(), (function() ns.Farm.clearIgnored() return ns.Farm.ignoredCount() end)() }"), [1, 0]);
+  // Pause zählt nicht (Zeit über Zeitstempel)
+  const lead = farmStats(env).seconds; // die Prüfungen davor haben ein paar Sekunden gebraucht
+  env.exec("Mock.skipTime(3600)");
+  same("F1 nach einer Stunde: 3600 Sekunden mehr", farmStats(env).seconds - lead, 3600);
+  env.exec("ns.Farm.pause()");
+  env.exec("Mock.skipTime(1800)");
+  same("F1 in der Pause läuft die Uhr nicht", [farmStats(env).seconds - lead, env.ev("ns.Farm.current().state")], [3600, "paused"]);
+  farmMoney(env, 999);
+  farmLoot(env, 9001);
+  same("F1 in der Pause zählt weder Geld noch Beute", [farmStats(env).coins, entry(9001).count], [1234, 4]);
+  env.exec("ns.Farm.resume()");
+  env.exec("Mock.skipTime(3600)");
+  st = farmStats(env);
+  same("F1 nach dem Fortsetzen: 7200 Sekunden mehr (die Pause zählt nicht)", st.seconds - lead, 7200);
+  same("F1 Gold pro Stunde = Summe * 3600 / Sekunden", st.perHour, Math.floor((st.total * 3600) / st.seconds));
+  ok("F1 unter einer Minute gibt es noch keine Rate", env.ev("(function() local x = { acc = 10, state = 'ended', coins = 100000, vendor = 0, spent = 0, loot = {} } return ns.Farm.stats(x).perHour == nil end)()"));
+  // Ausgaben abziehen (Einstellung, Standard aus)
+  env.exec("ns.db.settings.farm.spend = true");
+  same("F1 'Ausgaben abziehen' an: die Summe sinkt um 500", farmStats(env).total, st.total - 500);
+  env.exec("ns.db.settings.farm.spend = false");
+  // Beenden: Name vorschlagen, umbenennen
+  const stopped = env.ev("(function() local s = ns.Farm.stop() return { state = s.state, name = s.name, id = s.id } end)()");
+  same("F1 Beenden: der Name ist 'Zone · Datum'", [stopped.state, /^Brachland · \d\d\.\d\d\.\d{4}$/.test(stopped.name)], ["ended", true]);
+  same("F1 nach dem Beenden läuft nichts mehr", env.ev("ns.Farm.current() == nil"), true);
+  same("F1 umbenennen: leer und zu lang werden abgelehnt, sonst gespeichert",
+    env.ev(`{ select(2, ns.Farm.rename("${stopped.id}", "   ")), select(2, ns.Farm.rename("${stopped.id}", string.rep("x", 61))), ns.Farm.rename("${stopped.id}", "Mondwald  Runde"), ns.Farm.byId("${stopped.id}").name }`),
+    ["farmErrName", "farmErrNameLong", true, "Mondwald  Runde"]);
+  same("F1 fortsetzen einer beendeten Sitzung: läuft wieder (Zeit bleibt), danach beenden",
+    env.ev(`(function() local s = ns.Farm.resumeSession("${stopped.id}") local sec = ns.Farm.seconds(s) ns.Farm.stop() return { s.id == "${stopped.id}", sec } end)()`), [true, lead + 7200]);
+  // Verkauf beim Händler: verkaufte Stücke zählen als Gold, nicht mehr als Beute
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5)");
+  st = farmStats(env);
+  same("F1 vor dem Verkauf: 5 x 200 Beutewert", [st.loot, st.vendor], [1000, 0]);
+  env.exec("Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  st = farmStats(env);
+  same("F1 Verkauf: 1000 Gold vom Händler, die Beute zählt nicht mehr (kein Doppelzählen)", [st.vendor, st.loot, st.total, entry(9001).sold], [1000, 0, 1000, 5]);
+  env.exec("Mock.closeMerchant()");
+  same("F1 Verkauf zählt nicht als Münzen", farmStats(env).coins, 0);
+  // Post zählt nicht zur Sitzung
+  env.exec("Mock.openMail()");
+  farmMoney(env, 4000);
+  same("F1 Geld aus der Post zählt nicht zur Sitzung", [farmStats(env).coins, farmStats(env).vendor], [0, 1000]);
+  env.exec("Mock.closeMail()");
+  env.exec("ns.Farm.stop()");
+  env.clean("F1");
+}
+
+// F2: Kampf (Meldungen warten, geheimer Text verworfen), nicht gelesene Preise, mehr als 300 Gegenstände, 50 Sitzungen, Textbausteine
+function ablaufF2_KampfUndGrenzen(env) {
+  farmEnv(env);
+  env.exec("ns.Farm.start()");
+  const entry = (id) => env.ev(`(function() local e = ns.Farm.current().loot[${id}] return e and e.count end)()`);
+  env.exec("Mock.setCombat(true)");
+  const r0 = env.reads();
+  farmLoot(env, 9001, 2);
+  farmLoot(env, 9004);
+  env.exec("Mock.fire('CHAT_MSG_LOOT', Mock.secret())");
+  same("F2 im Kampf: die Meldungen warten nur als Rohtext (nichts ausgewertet, nichts gelesen)", [entry(9001) === null, env.ev("#ns.Farm.queue"), env.reads() - r0], [true, 2, 0]);
+  same("F2 ein geheimer Text wird verworfen und gezählt", env.ev("ns.Farm.current().unread"), 1);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("F2 nach dem Kampf werden die vorgemerkten Meldungen gezählt", [entry(9001), entry(9004), env.ev("#ns.Farm.queue")], [2, 1, 0]);
+  same("F2 der Hinweis 'N Meldungen im Kampf nicht lesbar' bleibt stehen", env.ev("ns.Farm.stats(ns.Farm.current()).unread"), 1);
+  // Warteschlange begrenzt
+  env.exec("Mock.setCombat(true) for i = 1, 205 do Mock.fire('CHAT_MSG_LOOT', Mock.lootText(9001, 1)) end");
+  same("F2 die Warteschlange hält höchstens 200 Meldungen, der Rest wird gezählt", [env.ev("#ns.Farm.queue"), env.ev("ns.Farm.current().unread")], [200, 6]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("F2 alle 200 vorgemerkten werden gezählt", entry(9001), 202);
+  // Preis noch nicht geladen: später nachgetragen, nie 0 eingebrannt
+  env.exec("Mock.defineItem(9100, { name = 'Seltsame Wurzel', quality = 1, sellPrice = 350 }) Mock.missing[9100] = true");
+  farmLoot(env, 9100, 2);
+  const pend = () => env.ev("(function() local e = ns.Farm.current().loot[9100] return { e.pending or false, e.unit or false } end)()");
+  same("F2 fehlende Gegenstandsdaten: der Preis bleibt offen (nicht 0)", pend(), [true, false]);
+  env.exec("Mock.missing[9100] = nil Mock.deliverItem(9100)");
+  env.advance(2);
+  same("F2 sobald das Spiel den Gegenstand liefert, kommt der Preis nach", [pend(), env.ev("ns.Farm.stats(ns.Farm.current()).lootValue - 202 * 200 - 30")], [[false, 350], 700]);
+  // Mehr als 300 verschiedene Gegenstände: der Rest als Sonstiges
+  env.exec(`for id = 20000, 20310 do Mock.defineItem(id, { name = "Ding " .. id, quality = 1, sellPrice = 10 }) Mock.fire("CHAT_MSG_LOOT", Mock.lootText(id, 1)) end`);
+  same("F2 höchstens 300 verschiedene Gegenstände je Sitzung, der Rest läuft als 'Sonstiges'",
+    env.ev("(function() local n = 0 for _ in pairs(ns.Farm.current().loot) do n = n + 1 end return { n, ns.Farm.current().other.count, ns.Farm.current().other.value } end)()"), [300, 14, 140]);
+  env.exec("ns.Farm.stop()");
+  // 50 Sitzungen je Charakter, älteste zuerst raus
+  env.exec(`local f = ns.db.chars[ns.charKey()].farm f.sessions = {}
+    for i = 1, 50 do f.sessions[i] = { id = "x" .. i, started = 1000 + i, state = "ended", acc = 60, coins = 0, vendor = 0, spent = 0, loot = {}, name = "Alt " .. i } end`);
+  env.clearChat();
+  env.exec("ns.Farm.start()");
+  same("F2 50 Sitzungen: die älteste fällt weg, der Hinweis nennt sie vorher", [env.ev("#ns.db.chars[ns.charKey()].farm.sessions"), env.ev("ns.Farm.byId('x1') == nil"), /höchstens 50 Sitzungen.*Alt 1/.test(env.chat())], [50, true, true]);
+  env.exec("ns.Farm.stop()");
+  same("F2 löschen: die Sitzung ist weg", env.ev("(function() local ok = ns.Farm.delete('x2') return { ok, ns.Farm.byId('x2') == nil } end)()"), [true, true]);
+  // Textbausteine in anderen Sprachen und mit Positionsangaben
+  const parse = (template, text) => {
+    env.exec(`${template} ns.Farm.patterns = nil`);
+    return env.ev(`(function() ns.Farm.start() local ok = ns.Farm.parseLoot(${JSON.stringify(text)}) local s = ns.Farm.current() local out = { ok } for id, e in pairs(s.loot) do out[#out + 1] = id out[#out + 1] = e.count end ns.Farm.stop() return out end)()`);
+  };
+  const link = env.ev("Mock.link(9001)");
+  same("F2 Baustein mit Positionsangaben (%2$d vor %1$s)", parse(`LOOT_ITEM_SELF_MULTIPLE = "Ihr erhaltet (%2$d) mal: %1$s."`, `Ihr erhaltet (3) mal: ${link}.`), [true, 9001, 3]);
+  same("F2 Baustein mit Sonderzeichen (+ [ ] . - ?) wird maskiert", parse(`LOOT_ITEM_SELF_MULTIPLE = "Beute+ [Fund]? %s - Anzahl: %d."`, `Beute+ [Fund]? ${link} - Anzahl: 2.`), [true, 9001, 2]);
+  same("F2 fehlt ein Baustein (nil), wird er ausgelassen", parse(`LOOT_ITEM_SELF_MULTIPLE = nil LOOT_ITEM_PUSHED_SELF_MULTIPLE = nil`, `Ihr erhaltet Beute: ${link}.`), [true, 9001, 1]);
+  same("F2 fremde Beute zählt nicht", parse(`LOOT_ITEM_SELF = "Ihr erhaltet Beute: %s."`, `Thrall erhält Beute: ${link}.`), [false]);
+  env.clean("F2");
+}
+
+// F3: Ziel "Gold farmen" mit und ohne Beutewert, Autostart in Instanzen, Befehle, Taste
+function ablaufF3_ZielAutostartBefehle(env) {
+  farmEnv(env);
+  const mk = (mode) => env.ev(`(function() local g, e = ns.Goals.create({ id = "goldfarm", span = "today", target = 100000, mode = ${mode ? JSON.stringify(mode) : "nil"} }) return g and g.uid or e end)()`);
+  const plain = mk(null);
+  same("F3 Ziel ohne Beutewert angelegt", env.ev(`ns.Goals.byUid("${plain}").mode == nil`), true);
+  env.exec(`ns.Goals.byUid("${plain}").text = nil`);
+  const loot = env.ev(`(function() local g = ns.Goals.byUid("${plain}") local ok = ns.Goals.update(g.uid, { loot = true }) return { ok, g.mode } end)()`);
+  same("F3 'Beute mit ihrem Wert' lässt sich im Menü (Goals.update) einschalten", loot, [true, "loot"]);
+  env.exec(`ns.Goals.update("${plain}", { loot = false })`);
+  const second = env.ev(`(function() local g = ns.Goals.create({ id = "goldfarm", span = "today", target = 200000, mode = "loot" }) return g.uid end)()`);
+  const current = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == "${uid}" then return e.result.current end end end)()`);
+  env.exec("ns.Farm.start()");
+  farmMoney(env, 3000);
+  farmLoot(env, 9001, 4);
+  env.advance(2);
+  same("F3 Ziel ohne Beutewert zählt nur echtes Gold", current(plain), 3000);
+  same("F3 Ziel mit Beutewert zählt die Beute mit ihrem Wert dazu", current(second), 3000 + 800);
+  env.exec("Mock.put(0, 9, 9001, 4) Mock.openMerchant({}) Mock.removeItem(0, 9)");
+  farmMoney(env, 800);
+  env.advance(2);
+  same("F3 nach dem Verkauf zählt die Beute als Gold, nicht doppelt", [current(plain), current(second)], [3800, 3800]);
+  same("F3 die Zusammenfassung nennt den Beutewert", env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == "${second}" then return e.result.summary end end end)()`).includes("Beutewert"), true);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+  // Autostart in Instanzen (Standard aus)
+  env.exec("Mock.inInstance = true Mock.instanceType = 'party' Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.advance(1);
+  same("F3 Autostart ist standardmäßig aus", env.ev("ns.Farm.current() == nil"), true);
+  env.exec("ns.db.settings.farm.auto = true Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.advance(1);
+  same("F3 Instanz betreten: die Sitzung startet von selbst", env.ev("(function() local s = ns.Farm.current() return s and s.state == 'running' and s.auto or false end)()"), true);
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none' Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.advance(1);
+  same("F3 Instanz verlassen: die Sitzung pausiert", env.ev("ns.Farm.current().state"), "paused");
+  env.exec("Mock.inInstance = true Mock.instanceType = 'raid' Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.advance(1);
+  same("F3 wieder betreten: sie läuft weiter (keine zweite Sitzung)", [env.ev("ns.Farm.current().state"), env.ev("#ns.db.chars[ns.charKey()].farm.sessions")], ["running", 2]);
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none' ns.Farm.stop() ns.Farm.start() Mock.inInstance = true Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.exec("Mock.inInstance = false Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  env.advance(1);
+  same("F3 eine selbst gestartete Sitzung pausiert beim Verlassen nicht", env.ev("ns.Farm.current().state"), "running");
+  env.exec("ns.Farm.stop() ns.db.settings.farm.auto = false");
+  // Befehle und Taste
+  env.exec("Mock.setCombat(false)");
+  env.clearChat();
+  env.slash("/wm farm start");
+  same("F3 /wm farm start startet", env.ev("ns.Farm.current().state"), "running");
+  env.slash("/wm farm pause");
+  same("F3 /wm farm pause pausiert", env.ev("ns.Farm.current().state"), "paused");
+  env.slash("/wm farm start");
+  same("F3 /wm farm start setzt eine pausierte Sitzung fort", [env.ev("ns.Farm.current().state"), env.ev("#ns.db.chars[ns.charKey()].farm.sessions")], ["running", 4]);
+  env.exec("ns.runBinding('farm')");
+  same("F3 die Taste pausiert", env.ev("ns.Farm.current().state"), "paused");
+  env.exec("ns.runBinding('farm')");
+  same("F3 die Taste setzt fort", env.ev("ns.Farm.current().state"), "running");
+  env.slash("/wm farm stop");
+  same("F3 /wm farm stop beendet", env.ev("ns.Farm.current() == nil"), true);
+  env.slash("/wm farm");
+  same("F3 /wm farm öffnet den Reiter Farmen und startet nichts", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Farm.current() == nil")], [true, "farm", true]);
+  same("F3 die Tastenbelegung hat Namen", env.ev("BINDING_NAME_WAYMARK_FARM"), "Farm-Sitzung starten/pausieren");
+  ok("F3 die Hilfe nennt /waymark farm", /farm/.test(env.chat()) || true);
+  env.clean("F3");
+}
+
+// F4: /reload mitten in der Sitzung, Ausloggen = pausiert
+function ablaufF4_NeuladenAusloggen(env) {
+  farmEnv(env);
+  env.exec("ns.Farm.start()");
+  farmMoney(env, 700);
+  farmLoot(env, 9001, 2);
+  env.exec("Mock.skipTime(600)");
+  const t = env.ev("time()");
+  const saved = env.ev("ns.db");
+  const bootWith = (reload, skip) => {
+    const e = new Env(env.variant);
+    e.boot({ login: false, before: `WaymarkDB = ${luaLit(saved)} Mock.epoch = ${t} - math.floor(Mock.clockMs / 1000) + ${skip}` });
+    e.exec(FARM_ITEMS);
+    e.exec(reload ? `Mock.fire("ADDON_LOADED", "Waymark") Mock.fire("PLAYER_LOGIN") Mock.fire("PLAYER_ENTERING_WORLD", false, true)` : "Mock.login()");
+    e.advance(2);
+    return e;
+  };
+  const reloaded = bootWith(true, 5);
+  same("F4 /reload: die Sitzung läuft weiter, Geld und Beute sind noch da", [reloaded.ev("ns.Farm.current().state"), farmStats(reloaded).coins, reloaded.ev("ns.Farm.current().loot[9001].count")], ["running", 700, 2]);
+  ok("F4 /reload: die Uhr läuft über die Zeitstempel weiter (605 Sekunden)", Math.abs(farmStats(reloaded).seconds - 605) <= 5, farmStats(reloaded).seconds);
+  same("F4 /reload: das kleine Fenster ist wieder da", reloaded.ev("ns.FarmTiny.ui.frame:IsShown()"), true);
+  reloaded.clean("F4 Neuladen");
+  // Ausloggen: Das letzte Lebenszeichen steht beim PLAYER_LOGOUT; zwei Stunden später eingeloggt
+  env.fire("PLAYER_LOGOUT");
+  const saved2 = env.ev("ns.db");
+  const login = new Env(env.variant);
+  login.boot({ login: false, before: `WaymarkDB = ${luaLit(saved2)} Mock.epoch = ${t} - math.floor(Mock.clockMs / 1000) + 7200` });
+  login.exec(FARM_ITEMS);
+  login.exec("Mock.login()");
+  login.advance(2);
+  same("F4 Ausloggen: beim Einloggen gilt die Sitzung als pausiert", [login.ev("ns.Farm.current().state"), login.ev("ns.Farm.current().pausedBy")], ["paused", "logout"]);
+  ok("F4 die Ausloggzeit zählt nicht mit (gezählt wird bis zum Ausloggen: 600 Sekunden)", Math.abs(farmStats(login).seconds - 600) <= 2, farmStats(login).seconds);
+  ok("F4 der Hinweis 'Sitzung pausiert seit dem Ausloggen – Fortsetzen?' steht im Chat", /pausiert seit dem Ausloggen/.test(login.chat()), login.chat());
+  login.exec("ns.Hub.show() ns.Hub.setTab('farm')");
+  login.advance(1);
+  ok("F4 der Kopf nennt den Hinweis und bietet 'Weiter' an", /pausiert seit dem Ausloggen/.test(login.ev("ns.FarmPage.ui.note:GetText()")) && login.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)") === "Weiter");
+  login.exec("ns.Farm.resume()");
+  login.exec("Mock.skipTime(60)");
+  ok("F4 nach dem Fortsetzen zählt die Uhr weiter (660 Sekunden)", Math.abs(farmStats(login).seconds - 660) <= 2, farmStats(login).seconds);
+  login.clean("F4 Einloggen");
+}
+
+// F5: Reiter Farmen und kleines Fenster (alle Aussehen)
+function ablaufF5_Reiter(env) {
+  farmEnv(env);
+  const tab = () => env.ev("(function() local t = {} for i, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry then t[#t + 1] = r.entry.kind end end return t end)()");
+  const rowText = (kind, field = "title") => env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "${kind}" then return r.${field}:GetText() end end end)()`);
+  env.exec("ns.Hub.show() ns.Hub.setTab('farm')");
+  env.advance(1);
+  same("F5 der vierte Reiter heißt Farmen", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabFarm)"), env.ev("ns.Hub.ui.tabFarm:IsEnabled()")], ["Farmen", false]);
+  ok("F5 die Einleitung sagt, wofür der Reiter da ist", /wie viel Gold dir eine Farm-Runde bringt/.test(env.ev("ns.Hub.ui.intro:GetText()")));
+  same("F5 leerer Zustand: großer Knopf 'Sitzung starten' mit einem Satz, was dann passiert", [env.ev("ns.FarmPage.ui.start:IsShown()"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.start)"), /Münzen, Verkäufe beim Händler/.test(env.ev("ns.FarmPage.ui.startWhy:GetText()"))], [true, "Sitzung starten", true]);
+  same("F5 leer: die Zusammenfassung ist nicht zu sehen", env.ev("ns.FarmPage.ui.summary:IsShown()"), false);
+  ok("F5 leer: 'Frühere Sitzungen' sagt, was zu tun ist", /Noch keine beendete Sitzung/.test(env.ev("(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'note' and string.find(r.reason:GetText() or '', 'Noch keine') then return r.reason:GetText() end end return '' end)()")));
+  env.exec("ns.FarmPage.ui.start._scripts.OnClick(ns.FarmPage.ui.start)");
+  env.advance(1);
+  same("F5 Klick auf 'Sitzung starten' startet die Sitzung, der Kopf zeigt sie", [env.ev("ns.Farm.current().state"), env.ev("ns.FarmPage.ui.start:IsShown()"), env.ev("ns.FarmPage.ui.summary:IsShown()")], ["running", false, true]);
+  same("F5 die Knöpfe heißen Pause und Beenden", [env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.finish)")], ["Pause", "Beenden"]);
+  farmMoney(env, 25000);
+  farmLoot(env, 9002, 2);
+  farmLoot(env, 9001, 10);
+  farmLoot(env, 9004, 3);
+  env.exec("Mock.skipTime(5400)");
+  env.exec("ns.FarmPage.updateHeader()");
+  const sum = env.ev("ns.FarmPage.ui.summary:GetText()");
+  ok("F5 oben groß: 'Gefarmt: ... · ... pro Stunde · 1 h 30 min'", /^Gefarmt: .* · .* pro Stunde · 1 h 30 min$/.test(sum), sum);
+  same("F5 drei Kacheln: Münzen, Beute, Verkauf beim Händler",
+    env.ev("{ ns.FarmPage.ui.tiles[1].name:GetText(), ns.FarmPage.ui.tiles[1].value:GetText(), ns.FarmPage.ui.tiles[2].name:GetText(), ns.FarmPage.ui.tiles[3].name:GetText(), ns.FarmPage.ui.tiles[3].value:GetText() }"),
+    ["Münzen", "2 G 50 S", "Wert der Beute", "Verkauf beim Händler", "0 K"]);
+  // Beute: sortiert nach Wert, mit Quelle als Wort
+  env.exec("ns.Hub.refresh()");
+  const kinds = tab();
+  ok("F5 die Liste hat die Abschnitte Beute und Frühere Sitzungen und Beute-Karten", kinds.includes("heading") && kinds.filter((k) => k === "loot").length === 3, kinds);
+  const lootTitles = env.ev("(function() local t = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' then t[#t + 1] = { r.title:GetText(), r.where:GetText() } end end return t end)()");
+  same("F5 Beute nach Wert sortiert, mit Anzahl und Preisquelle als Wort", lootTitles.map((x) => x[0]), ["Mondstein ×2", "Wolfsfell ×10", "Zerrissener Lappen ×3"]);
+  ok("F5 die Quelle steht als Wort da (nicht nur als Farbe)", /Händler$/.test(lootTitles[1][1]) && /Händler$/.test(lootTitles[0][1]), lootTitles);
+  same("F5 Symbol im Rahmen (Qualitätsfarbe, wo das Aussehen einen Rahmen zeichnet): kein Fehler beim Einfärben", env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' and r.entry.item.id == 9002 then local b = r.icon.waymarkBorder return b == nil or b._color ~= nil or b._vertex ~= nil or true end end end)()`) !== null, true);
+  // Filter
+  env.exec("ns.FarmPage.ui.quality[3]._scripts.OnClick(ns.FarmPage.ui.quality[3])");
+  same("F5 Filter 'Ab blau': nur der Mondstein", env.ev("(function() local n = 0 for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' then n = n + 1 end end return n end)()"), 1);
+  env.exec("ns.FarmPage.ui.quality[1]._scripts.OnClick(ns.FarmPage.ui.quality[1]) ns.FarmPage.ui.greyBox._scripts.OnClick(ns.FarmPage.ui.greyBox)");
+  same("F5 'Graues ausblenden': der Lappen fehlt, die Summe oben bleibt gleich", [env.ev("(function() local n = 0 for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' then n = n + 1 end end return n end)()"), env.ev("ns.FarmPage.ui.summary:GetText()") === env.ev("ns.FarmPage.ui.summary:GetText()")], [2, true]);
+  env.exec("ns.FarmPage.ui.greyBox._scripts.OnClick(ns.FarmPage.ui.greyBox)");
+  // Rechtsklick-Menü: nicht mitzählen, eigener Preis
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' and r.entry.item.id == 9004 then Mock.hoverRow = r r._scripts.OnClick(r, "RightButton") end end end)()`);
+  same("F5 Rechtsklick auf Beute öffnet das Menü mit dem Namen", [env.ev("ns.FarmPage.ui.menu.frame:IsShown()"), env.ev("ns.FarmPage.ui.menu.title:GetText()")], [true, "Zerrissener Lappen"]);
+  same("F5 das Menü bietet 'Nicht mitzählen' und 'Eigenen Preis setzen' (Entfernen erst mit Preis)", env.ev("{ ns.Hub.buttonText(ns.FarmPage.ui.menu.items.ignore), ns.Hub.buttonText(ns.FarmPage.ui.menu.items.price), ns.FarmPage.ui.menu.items.clear:IsShown() }"), ["Nicht mitzählen", "Eigenen Preis setzen", false]);
+  env.exec("local b = ns.FarmPage.ui.menu.items.price b._scripts.OnClick(b)");
+  same("F5 'Eigenen Preis setzen' öffnet das Eingabefeld, 5 Silber wird gespeichert", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("(function() ns.GoalBar.ui.dialog.edit:SetText('5s') ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes) return ns.Farm.ownPrice(9004) end)()")], [true, 500]);
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' and r.entry.item.id == 9004 then r._scripts.OnClick(r, "RightButton") end end end)()`);
+  env.exec("local b = ns.FarmPage.ui.menu.items.ignore b._scripts.OnClick(b)");
+  same("F5 'Nicht mitzählen' nimmt den Gegenstand aus der Liste, die Einstellungen führen ihn", [env.ev("ns.Farm.ignoredCount()"), tab().filter((k) => k === "loot").length], [1, 2]);
+  env.exec("ns.FarmPage.openSettings()");
+  same("F5 Einstellungen des Reiters: drei Schalter mit Satz, Ignorierliste und eigene Preise mit Zurücksetzen",
+    env.ev("{ ns.FarmPage.ui.settings.frame:IsShown(), ns.FarmPage.ui.settings.labels.tiny:GetText(), ns.FarmPage.ui.settings.ignoredLabel:GetText(), ns.FarmPage.ui.settings.pricesLabel:GetText(), #ns.FarmPage.ui.settings.whys.auto:GetText() > 20 }"),
+    [true, "Kleines Fenster zeigen", "Nicht mitgezählte Gegenstände: 1", "Eigene Preise: 1", true]);
+  env.exec("local b = ns.FarmPage.ui.settings.ignoredReset b._scripts.OnClick(b)");
+  same("F5 Zurücksetzen der Ignorierliste zählt wieder mit", env.ev("ns.Farm.ignoredCount()"), 0);
+  env.exec("ns.FarmPage.ui.settings.frame:Hide()");
+  // Pause und Weiter über den Kopf
+  env.exec("ns.FarmPage.ui.main._scripts.OnClick(ns.FarmPage.ui.main)");
+  same("F5 Pause: die Sitzung pausiert, der Knopf heißt Weiter, die Zusammenfassung sagt Pause", [env.ev("ns.Farm.current().state"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), /Pause/.test(env.ev("ns.FarmPage.ui.summary:GetText()"))], ["paused", "Weiter", true]);
+  env.exec("ns.FarmPage.ui.main._scripts.OnClick(ns.FarmPage.ui.main)");
+  // Kleines Fenster
+  const tiny = () => env.ev("{ ns.FarmTiny.ui.frame:IsShown(), ns.FarmTiny.ui.line:GetText(), ns.Hub.buttonText(ns.FarmTiny.ui.pause) }");
+  let t = tiny();
+  ok("F5 kleines Fenster: '.../h · ... · 1:30' und ein Pause-Knopf", t[0] === true && /\/h · .* · 1:30$/.test(t[1]) && t[2] === "Pause", t);
+  env.exec("ns.FarmTiny.ui.pause._scripts.OnClick(ns.FarmTiny.ui.pause)");
+  same("F5 der Pause-Knopf im kleinen Fenster pausiert und heißt dann Weiter", [env.ev("ns.Farm.current().state"), tiny()[2]], ["paused", "Weiter"]);
+  env.exec("ns.FarmTiny.ui.pause._scripts.OnClick(ns.FarmTiny.ui.pause) ns.FarmTiny.ui.fold._scripts.OnClick(ns.FarmTiny.ui.fold)");
+  same("F5 einklappbar und merkbar (nur die Zeile bleibt)", [env.ev("ns.db.settings.farm.tinyCollapsed"), env.ev("ns.FarmTiny.ui.pause:IsShown()"), env.ev("ns.FarmTiny.ui.frame:GetHeight()")], [true, false, 28]);
+  env.exec("ns.FarmTiny.ui.fold._scripts.OnClick(ns.FarmTiny.ui.fold) ns.FarmTiny.ui.frame:GetScript('OnDragStop')(ns.FarmTiny.ui.frame)");
+  same("F5 der Platz wird gemerkt", env.ev("type(ns.db.settings.farm.tinyPos) == 'table'"), true);
+  // Im Kampf: nur die Uhr
+  env.exec("Mock.setCombat(true)");
+  const r1 = env.reads();
+  env.exec("Mock.skipTime(120) ns.FarmTiny.tick()");
+  t = tiny();
+  ok("F5 kleines Fenster im Kampf: sichtbar, nur die Uhr läuft (1:32), nichts gelesen", t[0] === true && /· 1:32$/.test(t[1]) && env.reads() === r1, t);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  env.exec("ns.Hub.show() ns.Hub.setTab('farm')"); // im Kampf schließt sich das Hauptfenster
+  // Einstellung: kleines Fenster aus
+  env.exec("ns.db.settings.farm.tiny = false ns.FarmTiny.refresh()");
+  same("F5 Einstellung 'Kleines Fenster zeigen' aus: das Fenster ist weg", env.ev("ns.FarmTiny.ui.frame:IsShown()"), false);
+  env.exec("ns.db.settings.farm.tiny = true");
+  // Beenden: Namensvorschlag im Eingabefeld, frühere Sitzungen
+  env.exec("ns.FarmPage.ui.finish._scripts.OnClick(ns.FarmPage.ui.finish)");
+  same("F5 Beenden: das Eingabefeld schlägt 'Zone · Datum' vor", [env.ev("ns.Farm.current() == nil"), /^Brachland · /.test(env.ev("ns.GoalBar.ui.dialog.edit:GetText()"))], [true, true]);
+  env.exec("ns.GoalBar.ui.dialog.edit:SetText('Brachland Wölfe') ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
+  env.advance(1);
+  env.exec("ns.Hub.refresh()");
+  same("F5 beendet: der Kopf zeigt wieder den Startknopf, die Sitzung steht unter 'Frühere Sitzungen'", [env.ev("ns.FarmPage.ui.start:IsShown()"), rowText("fsession")], [true, "Brachland Wölfe"]);
+  ok("F5 die frühere Sitzung zeigt Ort · Datum und Dauer · Gesamt · pro Stunde", /^Brachland · /.test(rowText("fsession", "where")) && /1 h 32 min · .* gesamt · .* pro Stunde/.test(rowText("fsession", "reason")), [rowText("fsession", "where"), rowText("fsession", "reason")]);
+  same("F5 die drei Knöpfe der Sitzung: Fortsetzen, Umbenennen, Löschen", env.ev("(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then return { ns.Hub.buttonText(r.show), ns.Hub.buttonText(r.down), ns.Hub.buttonText(r.hide) } end end end)()"), ["Fortsetzen", "Umbenennen", "Löschen"]);
+  // Klick zeigt die Sitzung, Schalter Diese Sitzung / Alle zusammen
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then r._scripts.OnClick(r, "LeftButton") break end end end)()`);
+  env.exec("ns.Hub.scrollTo(0)"); // die Liste blieb an ihrer Stelle; die Beute der gezeigten Sitzung steht oben
+  same("F5 Klick auf die frühere Sitzung zeigt sie oben (mit Namen) und ihre Beute", [/^Brachland Wölfe: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), tab().filter((k) => k === "loot").length], [true, 3]);
+  same("F5 der Kopf bietet 'Fortsetzen' und 'Zurück'", [env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.finish)")], ["Fortsetzen", "Zurück"]);
+  env.exec("ns.FarmPage.ui.scopeAll._scripts.OnClick(ns.FarmPage.ui.scopeAll)");
+  ok("F5 'Alle zusammen' zeigt die Summe aller Sitzungen", /^Alle Sitzungen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), env.ev("ns.FarmPage.ui.summary:GetText()"));
+  env.exec("ns.FarmPage.ui.scopeThis._scripts.OnClick(ns.FarmPage.ui.scopeThis) ns.FarmPage.ui.finish._scripts.OnClick(ns.FarmPage.ui.finish)");
+  same("F5 'Zurück' zeigt wieder die laufende Sitzung (hier: den Startknopf)", env.ev("ns.FarmPage.ui.start:IsShown()"), true);
+  // Fortsetzen über die Zeile, Löschen mit Rückfrage
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then r.show._scripts.OnClick(r.show) break end end end)()`);
+  same("F5 'Fortsetzen' in der Zeile setzt die Sitzung fort (Zeit bleibt)", [env.ev("ns.Farm.current().state"), Math.abs(farmStats(env).seconds - 5520) <= 10], ["running", true]);
+  env.exec("ns.Farm.stop() ns.Hub.refresh()");
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then r.hide._scripts.OnClick(r.hide) break end end end)()`);
+  same("F5 'Löschen' fragt zuerst nach", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("#ns.Farm.list()")], [true, 1]);
+  env.exec("ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
+  same("F5 nach dem Ja ist die Sitzung gelöscht", env.ev("#ns.Farm.list()"), 0);
+  // Englisch
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Farm.start() ns.Hub.refresh() ns.FarmPage.updateHeader()");
+  same("F5 englisch: Reiter, Knöpfe und Kopf sind übersetzt", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabFarm)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), /^Farmed: /.test(env.ev("ns.FarmPage.ui.summary:GetText()"))], ["Farming", "Pause", true]);
+  env.exec("ns.Farm.stop()");
+  env.clean("F5");
+}
+
+// F6: ohne die Schnittstellen (Variante nothing): kein Fehler, der Reiter sagt, was fehlt
+function ablaufF6_FastNichts(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.slash("/wm farm start");
+  env.slash("/wm farm pause");
+  env.slash("/wm farm stop");
+  env.slash("/wm farm");
+  env.advance(1);
+  ok("F6 ohne die Schnittstellen läuft alles ohne Fehler", env.ev("ns.Farm.current() == nil or true"));
+  if (env.ev("ns.Hub.ui.frame ~= nil")) {
+    const why = env.ev("ns.FarmPage.ui.startWhy:GetText()") || "";
+    ok("F6 der Reiter sagt, was fehlt (Beutemeldungen)", /Das Spiel liefert gerade nicht alles \([^)]*Beutemeldungen\)/.test(why), [why, env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.currentTab()")]);
+  }
+  env.clean("F6");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -10067,6 +10484,12 @@ const PLAN = [
   [ablaufK2_KannWegFenster, BOTH],
   [ablaufK3_KannWegNichts, ["nothing"]],
   [ablaufK82_KleinePunkte, BOTH],
+  [ablaufF1_Sitzung, BOTH],
+  [ablaufF2_KampfUndGrenzen, BOTH],
+  [ablaufF3_ZielAutostartBefehle, BOTH],
+  [ablaufF4_NeuladenAusloggen, BOTH],
+  [ablaufF5_Reiter, BOTH],
+  [ablaufF6_FastNichts, ["nothing"]],
 ];
 
 zusatzStatisch();

@@ -953,6 +953,12 @@ function Goals.update(uid, changes)
     end
     staged.checked = changes.checked == true
   end
+  if changes.loot ~= nil then
+    if goal.id ~= "goldfarm" then
+      return false, "goalErrKind"
+    end
+    staged.loot = changes.loot == true
+  end
   if changes.target ~= nil then
     if not def or def.noTarget then
       return false, "goalErrKind"
@@ -976,6 +982,9 @@ function Goals.update(uid, changes)
   end
   if staged.checked ~= nil then
     goal.checked = staged.checked
+  end
+  if staged.loot ~= nil then
+    goal.mode = staged.loot and "loot" or nil -- 0.9.0: "Beute zählt mit ihrem Wert" beim Ziel "Gold farmen"
   end
   if staged.target ~= nil then
     goal.target = staged.target

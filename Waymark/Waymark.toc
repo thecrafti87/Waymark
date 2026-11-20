@@ -2,7 +2,7 @@
 ## Title: Waymark
 ## Notes: Finds treasures you already own: items in your bags, bank and mail that you are not using yet.
 ## Notes-deDE: Findet Schätze, die du schon besitzt: Dinge in Taschen, Bank und Post, die du noch nicht nutzt.
-## Version: 0.8.2
+## Version: 0.9.0
 ## Author: BeZi-Film
 ## X-License: All Rights Reserved
 ## SavedVariables: WaymarkDB
@@ -38,6 +38,7 @@ Goals\Spell.lua
 Goals\Honor.lua
 Goals\Raid.lua
 Goals\Free.lua
+Farm\Session.lua
 Bridges.lua
 Actions\Dock.lua
 Actions\Shopping.lua
@@ -55,7 +56,9 @@ Reminders\XpBuffs.lua
 Timing.lua
 Planner.lua
 Tracker.lua
+Farm\Tiny.lua
 Hub.lua
 Character.lua
 GoalBar.lua
 GoalWizard.lua
+Farm\Page.lua
