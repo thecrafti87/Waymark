@@ -1030,7 +1030,8 @@ end
 -- Spiel die Taschen gar nicht hergibt. Spart die Frage je Gegenstand bei jedem Geldereignis am Händler. Bank und Post zählen nicht.
 function Compat.bagCounts()
   local counts, available = {}, false
-  for bag = 0, Compat.globalNumber("NUM_BAG_SLOTS", 4) do
+  -- 0.10.0: auch die Reagenzientasche. Annahme, im Spiel prüfen: sie zählt als Behälter nach den Taschen (NUM_BAG_SLOTS + 1) und NUM_REAGENTBAG_SLOTS gibt es (sonst 0)
+  for bag = 0, Compat.globalNumber("NUM_BAG_SLOTS", 4) + Compat.globalNumber("NUM_REAGENTBAG_SLOTS", 0) do
     local slots = Compat.numSlots(bag)
     if slots then
       available = true

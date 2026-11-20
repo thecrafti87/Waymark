@@ -750,7 +750,7 @@ end
 
 local function containerItem(bag, slot)
   read()
-  if (bag == -1 or bag >= 5) and not W.bankOpen then
+  if (bag == -1 or bag >= 5 + (_G.NUM_REAGENTBAG_SLOTS or 0)) and not W.bankOpen then
     violation("Bank gelesen, obwohl sie zu ist (Behälter " .. tostring(bag) .. ")")
     return nil
   end
@@ -2086,7 +2086,7 @@ local function installModern(opts)
   C_Container = {
     GetContainerNumSlots = function(bag)
       read()
-      if (bag == -1 or bag >= 5) and not W.bankOpen then
+      if (bag == -1 or bag >= 5 + (_G.NUM_REAGENTBAG_SLOTS or 0)) and not W.bankOpen then
         violation("Bank-Plätze gelesen, obwohl die Bank zu ist (Behälter " .. tostring(bag) .. ")")
       end
       return W.bagSize[bag] or 0

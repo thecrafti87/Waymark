@@ -420,6 +420,7 @@ function Farm.reset(id)
     return false
   end
   local at = now()
+  s.id = newId() -- 0.10.0: neue Nummer, damit der Stand eines Ziels "Gold farmen mit Beutewert" nicht an der alten Beute hängt
   s.acc = 0
   s.seg = (s.state == "running") and at or nil
   s.zmark = (s.state == "running") and at or nil
@@ -918,6 +919,10 @@ function Farm.reconcileSales()
               entry.sold = (entry.sold or 0) + take
             else
               entry.soldLater = (entry.soldLater or 0) + take
+              if Farm.current() and Farm.current().state == "running" then
+                -- 0.10.0: den Erlös hat die laufende Sitzung schon als Verkauf; "Alle zusammen" zählt diese Stücke darum als verkauft (soldPaid)
+                entry.soldPaid = (entry.soldPaid or 0) + take
+              end
             end
             left = left - take
             changed = true
@@ -936,7 +941,9 @@ function Farm.reconcileSales()
           local back = math.min(left, soldTotal(entry))
           local fromSold = math.min(back, entry.sold or 0)
           entry.sold = (entry.sold or 0) - fromSold
-          entry.soldLater = math.max(0, (entry.soldLater or 0) - (back - fromSold))
+          local laterBack = back - fromSold
+          entry.soldPaid = math.max(0, (entry.soldPaid or 0) - laterBack) -- soldPaid zuerst zurückbuchen (es ist ein Teil von soldLater)
+          entry.soldLater = math.max(0, (entry.soldLater or 0) - laterBack)
           left = left - back
           restoredBy[s] = (restoredBy[s] or 0) + back
           changed = true
@@ -1243,7 +1250,7 @@ function Farm.statsAll()
           sum.loot[id] = into
         end
         into.count = into.count + (entry.count or 0)
-        into.sold = into.sold + (entry.sold or 0)
+        into.sold = into.sold + (entry.sold or 0) + (entry.soldPaid or 0)
         into.soldLater = (into.soldLater or 0) + (entry.soldLater or 0)
         into.pending = into.pending or entry.pending
         if entry.unit and (not into.unit or into.unit == 0) then

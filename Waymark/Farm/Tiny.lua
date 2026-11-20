@@ -162,16 +162,18 @@ local function buildRows(list)
     row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
     row.name = Theme.text(row, "line")
     row.name:SetPoint("LEFT", row, "LEFT", 26, 0)
-    row.name:SetWidth(102)
+    row.name:SetWidth(96)
     pcall(row.name.SetMaxLines, row.name, 1)
     row.count = Theme.text(row, "note")
     row.count:SetJustifyH("RIGHT")
-    row.count:SetPoint("LEFT", row, "LEFT", 128, 0)
-    row.count:SetWidth(26)
+    row.count:SetPoint("LEFT", row, "LEFT", 122, 0)
+    row.count:SetWidth(36) -- 0.10.0: breit genug für "x1000"
     row.money = Theme.money(row, "line", 12)
     row.money.text:SetJustifyH("RIGHT")
-    row.money.text:SetPoint("LEFT", row, "LEFT", 156, 0)
-    row.money.text:SetWidth(88)
+    row.money.text:SetPoint("LEFT", row, "LEFT", 160, 0)
+    row.money.text:SetWidth(84)
+    pcall(row.money.text.SetMaxLines, row.money.text, 1)
+    pcall(row.money.text.SetWordWrap, row.money.text, false)
     row.src = Theme.text(row, "note")
     row.src:SetJustifyH("CENTER")
     row.src:SetPoint("LEFT", row, "LEFT", 248, 0)
@@ -336,7 +338,7 @@ local function build()
     return L.farmTipTileLoot
   end, true)
   ui.goldHour = newBlock(body, x2, 116, half, function()
-    return L.farmTipWinGoldHour
+    return string.format(L.farmTipWinGoldHour, settings().spend and L.farmSpendOnSentence or L.farmSpendOffSentence)
   end, true)
   local function moneyRow(y, tipKey)
     local row = CreateFrame("Frame", nil, body)
@@ -570,12 +572,12 @@ local function writeLoot(s)
     row.item, row.other = item, (other and (other.count or 0) > 0) and other or nil
     row:SetShown(item ~= nil or row.other ~= nil)
     if item then
-      row.icon:SetTexture(item.icon or Compat.itemIcon(item.id) or GENERIC_ICON)
+      row.icon:SetTexture(item.icon or ((not ns.inCombat()) and Compat.itemIcon(item.id)) or GENERIC_ICON) -- im Kampf liest Waymark kein Symbol
       Theme.tintIcon(row.icon, item.quality)
-      fitText(row.name, item.name or string.format(L.itemN, tostring(item.id)), 100) -- der Name kommt aus dem Spiel
+      fitText(row.name, item.name or string.format(L.itemN, tostring(item.id)), 94) -- der Name kommt aus dem Spiel
       row.name:SetTextColor(Theme.qualityTextRGB(item.quality))
       row.count:SetText(item.count > 1 and string.format(L.farmWinCount, item.count) or "")
-      row.money.set(item.value, false)
+      row.money.set(item.value, item.value >= 10000) -- ab 1 Gold ohne Kupfer, damit nichts umbricht
       local source = (not item.pending) and SOURCE[item.src or ""] or nil
       row.src:SetText(item.pending and "…" or (source and L[source[2]] or ""))
       Theme.textColor(row.src, source and source[3] or "muted")
@@ -585,7 +587,7 @@ local function writeLoot(s)
       fitText(row.name, string.format(L.farmOtherTitle, row.other.count or 0), 100)
       Theme.textColor(row.name, "text")
       row.count:SetText("")
-      row.money.set(row.other.value or 0, false)
+      row.money.set(row.other.value or 0, (row.other.value or 0) >= 10000)
       row.src:SetText("")
     end
   end
@@ -619,7 +621,7 @@ function Tiny.drawList(s)
   ui.empty:SetShown(not areas and total == 0)
   ui.empty:SetText(L.farmWinEmpty)
   if areas then
-    ui.footer:SetText(L.farmWinAreasNote)
+    ui.footer:SetText(string.format(L.farmWinAreasNote, settings().spend and L.farmSpendOnTag or L.farmSpendOffTag))
   elseif total == 0 then
     ui.footer:SetText("")
   elseif total <= visible then
@@ -668,7 +670,7 @@ function Tiny.update()
     end
   end
   local stats = cached.stats
-  if not inCombat then
+  do -- 0.10.0: Zustand und Beschriftungen sind nur Addon-Daten und werden auch im Kampf geschrieben (sonst bleibt "Stopp" stehen)
     local state = (not live) and "farmStateEnd" or (s.state == "paused" and "farmStatePause" or "farmStateRun")
     ui.state:SetText(L[state])
     Theme.textColor(ui.state, (not live) and "farmEnd" or (s.state == "paused" and "farmPause" or "farmRun"))
@@ -691,7 +693,9 @@ function Tiny.update()
     Compat.callMethod(ui.pause, "SetEnabled", live)
     Compat.callMethod(ui.reset, "SetEnabled", live)
     Tiny.layout()
-    Tiny.drawList(s)
+    if not inCombat then
+      Tiny.drawList(s) -- nur die Liste liest die Zahlen der Sitzung
+    end
   end
   writeClock(s)
 end
@@ -724,9 +728,15 @@ function Tiny.toggle()
     return true
   end
   ui.dismissedId = nil
-  if not ui.endedId and not ns.Farm.current() then
-    local newest = ns.Farm.list()[1]
-    ui.endedId = newest and newest.id or nil
+  if settings().tiny == false then
+    ns.print(L.farmWinOffNote) -- 0.10.0: sonst tut der Befehl scheinbar nichts
+    return false
+  end
+  if not pick() then
+    local newest = ns.Farm.list()[1] -- 0.10.0: gibt es nichts zu zeigen, die neueste Sitzung nehmen
+    if newest and newest.state == "ended" then
+      ui.endedId = newest.id
+    end
   end
   if not pick() then
     ns.print(L.farmHelpWindow)
