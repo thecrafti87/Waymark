@@ -385,7 +385,7 @@ local KINDS = {
   status = { ARIAL, 12, "error", "GameFontNormal" },
   -- Zauberbuch (0.8.0): Überschriften der Seiten und Name des Charakters in MORPHEUS (Rückfall FRIZQT), Zahlen in ARIALN
   -- Zauberbuch: Schrift auf farbigem oder dunklem Grund (Balken, Kopf des Buchs, Meldung) mit dunklem Schatten; sonst hat die Schrift auf
-  -- Pergament nur einen hellen, ganz zarten Schatten (siehe ensureFonts). 6. Eintrag "dark" = dunkler Schatten.
+  -- Pergament keinen Schatten (0.8.1: der helle Schatten wirkte im Spiel wie ein Lichthof). 6. Eintrag "dark" = dunkler Schatten.
   band = { FRIZ, 10, "bandText", "GameFontNormal", nil, "dark" },
   bandCount = { ARIAL, 10, "bandText", "GameFontHighlightSmall", nil, "dark" },
   bookHead = { FRIZ, 13, "headText", "GameFontNormal", nil, "dark" },
@@ -460,7 +460,8 @@ local fontLook -- für welches Aussehen die Schriften eingestellt sind (nil: nur
 local function ensureFonts()
   -- Die Wahl des Aussehens steht erst mit den gespeicherten Daten fest (lookName gibt davor "warm" zurück, ohne es zu merken). Wer vorher
   -- eine Schrift braucht, bekommt die vorläufige; sie wird neu eingestellt, sobald die Daten da sind (die Schriften sind benannte Objekte,
-  -- alle Texte folgen von selbst). Ohne das blieben die Schriften des Zauberbuchs hell (Farben von "warm") auf dem Pergament.
+  -- alle Texte folgen von selbst). Reine Absicherung: Im Spiel entstehen die Fenster erst nach dem Laden der Daten. Die blasse Schrift in
+  -- 0.8.0 kam vom dunkleren echten Pergament, der zu hellen Zweitfarbe und dem hellen Schatten, nicht von dieser Reihenfolge.
   local look = lookName()
   if fontNames and fontLook == look and ns.db then
     return

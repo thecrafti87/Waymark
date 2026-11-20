@@ -877,6 +877,11 @@ local function resetRow(row)
   row.where:SetWidth(250)
   row.reason:SetWidth(250)
   row.reason:SetHeight(REASON_HEIGHT)
+  if Theme.book() then
+    -- bookLayout setzt feste Höhen; an wiederverwendeten Zeilen dürfen sie nicht hängen bleiben (0 = Höhe nach Text)
+    row.title:SetHeight(0)
+    row.where:SetHeight(0)
+  end
   row.barBg:Hide()
   row.rule:Hide()
   if row.section then
@@ -1169,6 +1174,7 @@ local function bookLayout(row, entry)
       fs:SetHeight(minHeight)
       return 0
     end
+    fs:SetHeight(0) -- erst frei messen, sonst misst GetStringHeight evtl. nur die alte, gekürzte Höhe (Annahme, im Spiel prüfen)
     local height = fs:GetStringHeight()
     if type(height) ~= "number" or height ~= height or height <= 0 then
       height = minHeight

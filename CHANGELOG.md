@@ -2,6 +2,17 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.8.1 – 21.11.2026 – „Kann weg“ und besser lesbares Zauberbuch
+
+- Neu im Reiter „Schätze“: Abschnitt „Kann weg“. Er zeigt Quest-Gegenstände in deinen Taschen, deren Quest abgeschlossen ist oder nicht mehr in deinem Questlog steht, jeweils mit Grund und, wenn möglich, dem Preis beim Händler. Wegwerfen oder verkaufen machst du selbst, Waymark löscht nie etwas.
+- Darunter „Bitte prüfen“: Quest-Gegenstände, zu denen Waymark keine Quest in deinem Log findet. Hier ist Waymark nicht sicher, also nichts davon ungeprüft wegwerfen.
+- Waymark merkt sich dafür je Charakter, welcher Gegenstand zu welcher Quest gehört. Abschaltbar im Menü „…“ unter Hilfen („Kann weg“).
+- Zauberbuch besser lesbar (nach dem ersten Test im Spiel): dunkle, größere Schrift auf dem Pergament, kräftigere Farben für „fehlt“ und „aktiv“, Titel und Fußzeilen liegen nicht mehr unter dem Rahmen.
+- Leiste „Meine Ziele“, „Jetzt dran“ und Meldungen haben im Zauberbuch einen dunklen, deckenden Grund mit heller Schrift.
+- Die weißen Blöcke in den Balken sind weg: Der Glanz ist nur noch zu sehen, während er über den Balken läuft.
+- Jede Zeile in den Listen ist eine Karte mit Symbol. Lange Texte brechen um, statt abgeschnitten zu werden. Der gewählte Zeit-Knopf im Reiter „Heute“ ist klar markiert.
+- Im Spiel bestätigt (Test 0.8.0): Die Spielgrafiken, das Porträt, das 3D-Modell und die Symbole gibt es in Forever. Noch zu prüfen: die Erkennung bei „Kann weg“, der bewegte Glanz, die neuen Symbole in den Listen. Probelauf: 38.236 Prüfpunkte, 0 Fehler.
+
 ## 0.8.0 – 20.11.2026 – Neues Aussehen „Zauberbuch“
 
 - Das Hauptfenster ist jetzt ein aufgeschlagenes Buch wie das Zauberbuch im Spiel: Pergamentseiten, Metallrahmen, oben links dein Porträt, daneben die Reiter Heute, Stand und Schätze als Symbolknöpfe. Waymark nutzt dafür die Grafiken, die das Spiel selbst mitbringt.
