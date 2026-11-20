@@ -428,6 +428,9 @@ local ALLOWED = {
     SetMaxLetters SetTextInsets Insert]])),
   AnimationGroup = {},
 }
+-- Fortschrittsbalken (kein Teil der Prüfungen: das Addon baut bisher keinen; der Frame-Spiegel kennt ihn)
+ALLOWED.StatusBar = union(FRAME, list([[SetStatusBarTexture GetStatusBarTexture SetStatusBarColor SetMinMaxValues
+  GetMinMaxValues SetValue GetValue SetOrientation SetValueStep SetReverseFill SetFillStyle]]))
 
 -- Geschützt gilt nur der direkte Aufruf pcall(obj.Methode, obj, ...) (auch über Compat.callMethod):
 -- dann ist der Aufrufer der Methode pcall selbst. Ganze pcall(function() ... end)-Blöcke zählen nicht.
@@ -482,9 +485,14 @@ local frameMT = {
 }
 
 local function newObject(kind, name)
-  return setmetatable({
+  local object = setmetatable({
     _type = kind, _name = name, _events = {}, _scripts = {}, _shown = true, _text = "",
   }, frameMT)
+  if M.capture then
+    M.seq = M.seq + 1
+    object._seq = M.seq
+  end
+  return object
 end
 
 function frameMethods:RegisterEvent(event)
@@ -607,17 +615,19 @@ function frameMethods:LockHighlight() self._locked = true end
 function frameMethods:UnlockHighlight() self._locked = false end
 function frameMethods:IsEnabled() return self._enabled ~= false end
 
-function frameMethods:CreateFontString(name)
+function frameMethods:CreateFontString(name, layer, inherits)
   local fs = newObject("FontString", name)
   fs._parent = self
   if name then _G[name] = fs end
+  if M.capture then M.captureRegion(self, fs, layer or "OVERLAY", nil, inherits) end
   return fs
 end
 
-function frameMethods:CreateTexture(name)
+function frameMethods:CreateTexture(name, layer, inherits, sublevel)
   local tex = newObject("Texture", name)
   tex._parent = self
   if name then _G[name] = tex end
+  if M.capture then M.captureRegion(self, tex, layer or "ARTWORK", sublevel, inherits) end
   return tex
 end
 
@@ -647,11 +657,18 @@ end
 local function installTooltip(tip)
   tip._lines = {}
   tip._calls = {}
-  function tip:SetOwner(owner) self._calls[#self._calls + 1] = "SetOwner" end
-  function tip:AddLine(text)
+  function tip:SetOwner(owner, anchor)
+    self._calls[#self._calls + 1] = "SetOwner"
+    if M.capture then self._owner, self._anchorMode = owner, anchor end
+  end
+  function tip:AddLine(text, r, g, b, wrap)
     self._calls[#self._calls + 1] = "AddLine:" .. tostring(text)
     self._added = self._added or {}
     self._added[#self._added + 1] = text
+    if M.capture then
+      self._rich = self._rich or {}
+      self._rich[#self._added] = { r = r, g = g, b = b, wrap = wrap }
+    end
   end
   function tip:GetItem()
     if not self._item then return nil end
@@ -663,6 +680,7 @@ local function installTooltip(tip)
   function tip:Hide() self._shown = false self._calls[#self._calls + 1] = "Hide" end
   function tip:ClearLines()
     self._calls[#self._calls + 1] = "ClearLines"
+    if M.capture then self._added, self._rich = nil, nil end
     for i = 1, self._n or 0 do
       if self._name then _G[self._name .. "TextLeft" .. i] = nil end
     end
@@ -694,7 +712,208 @@ local function createFrame(kind, name, parent, template)
   M.frames[#M.frames + 1] = frame
   if name then _G[name] = frame end
   if kind == "GameTooltip" then installTooltip(frame) end
+  if M.capture then
+    frame._template = type(template) == "string" and template or nil
+    frame._origin = M.origin()
+  end
   return frame
+end
+
+---------------------------------------------------------------------------
+-- Zeichenhilfen für den Frame-Spiegel (tools/render-ui.mjs)
+-- Alles hier läuft nur, wenn M.capture an ist (Mock.renderAids()). Die Prüfungen schalten es nie ein,
+-- für sie verhalten sich alle Methoden wie vorher.
+---------------------------------------------------------------------------
+
+M.capture = false
+M.seq = 0
+
+-- Datei und Zeile im Addon, aus der ein Aufruf kommt (für den Mausüber-Hinweis im Spiegel)
+function M.origin()
+  local fallback
+  for level = 3, 12 do
+    local info = dbg.getinfo(level, "Sl")
+    if not info then break end
+    if info.source and string.find(info.source, "^@Waymark/") then
+      local where = string.sub(info.source, 2) .. ":" .. tostring(info.currentline)
+      if not string.find(info.source, "Compat.lua", 1, true) then return where end -- Compat.callMethod ist nur der Mittler
+      fallback = fallback or where
+    end
+  end
+  return fallback
+end
+
+function M.captureRegion(frame, region, layer, sublevel, inherits)
+  frame._regions = frame._regions or {}
+  frame._regions[#frame._regions + 1] = region
+  region._layer, region._sub = layer, sublevel or 0
+  region._origin = M.origin()
+  if inherits and type(inherits) == "string" then
+    local font = _G[inherits]
+    if type(font) == "table" and font._isFont then region._fontObject = font end
+    region._template = inherits
+  end
+end
+
+local function colorOf(a, b, c, d)
+  if type(a) == "table" then
+    return { a.r or a[1] or 1, a.g or a[2] or 1, a.b or a[3] or 1, a.a or a[4] or 1 }
+  end
+  return { a or 1, b or 1, c or 1, d or 1 }
+end
+
+-- SetPoint in allen Formen: (punkt) (punkt, x, y) (punkt, bezug) (punkt, bezug, bezugspunkt) (punkt, bezug, bezugspunkt, x, y) (punkt, bezug, x, y)
+function frameMethods:SetPoint(point, rel, relPoint, x, y)
+  if not M.capture then return end
+  if type(rel) == "number" then
+    x, y, rel, relPoint = rel, relPoint, nil, nil
+  elseif type(relPoint) == "number" then
+    x, y, relPoint = relPoint, x, nil
+  end
+  if type(rel) == "string" then rel = _G[rel] end
+  self._points = self._points or {}
+  local entry = { point = point, rel = rel, relPoint = relPoint or point, x = x or 0, y = y or 0 }
+  for i, old in ipairs(self._points) do
+    if old.point == point then self._points[i] = entry return end -- derselbe Punkt wird ersetzt
+  end
+  self._points[#self._points + 1] = entry
+end
+function frameMethods:ClearAllPoints() if M.capture then self._points, self._allPoints = nil, nil end end
+function frameMethods:SetAllPoints(rel)
+  if not M.capture then return end
+  if rel == nil or rel == true then rel = self._parent end
+  self._points, self._allPoints = nil, rel or true
+end
+function frameMethods:SetFrameLevel(level) if M.capture then self._level = level end end
+function frameMethods:SetAlpha(alpha) if M.capture then self._alpha = alpha end end
+function frameMethods:SetDrawLayer(layer, sub) if M.capture then self._layer, self._sub = layer, sub or 0 end end
+function frameMethods:SetClipsChildren(flag) if M.capture then self._clips = flag and true or false end end
+function frameMethods:SetVertexColor(r, g, b, a) if M.capture then self._vertex = colorOf(r, g, b, a) end end
+function frameMethods:SetTexCoord(...) if M.capture then self._texCoord = { ... } end end
+function frameMethods:SetAtlas(atlas) if M.capture then self._atlas = atlas end end
+function frameMethods:SetDesaturated(flag) if M.capture then self._desat = flag and true or false end end
+function frameMethods:SetBlendMode(mode) if M.capture then self._blend = mode end end
+function frameMethods:SetGradient(orientation, a, b, c, d, e, f)
+  if not M.capture then return end
+  if type(a) == "table" then
+    self._gradient = { orientation = orientation, colorOf(a), colorOf(b) } -- neue Form: zwei Farb-Objekte
+  else
+    self._gradient = { orientation = orientation, { a, b, c, 1 }, { d, e, f, 1 } } -- alte Form
+  end
+end
+function frameMethods:SetBackdrop(info) if M.capture then self._bd = info or false end end
+function frameMethods:SetBackdropColor(r, g, b, a) if M.capture then self._bdColor = colorOf(r, g, b, a) end end
+function frameMethods:SetBackdropBorderColor(r, g, b, a) if M.capture then self._bdBorder = colorOf(r, g, b, a) end end
+function frameMethods:SetTextColor(r, g, b, a) if M.capture then self._textColor = colorOf(r, g, b, a) end end
+function frameMethods:SetJustifyH(value) if M.capture then self._justifyH = value end end
+function frameMethods:SetJustifyV(value) if M.capture then self._justifyV = value end end
+function frameMethods:SetFont(path, size, flags) if M.capture then self._fontPath, self._fontSize, self._fontFlags = path, size, flags end end
+function frameMethods:SetFontObject(font)
+  if not M.capture then return end
+  if type(font) == "string" then font = _G[font] end
+  if type(font) == "table" then self._fontObject = font end
+end
+function frameMethods:SetNormalFontObject(font) frameMethods.SetFontObject(self, font) end
+function frameMethods:SetOrientation(value) if M.capture then self._orientation = value end end
+function frameMethods:SetStatusBarTexture(tex) if M.capture then self._barTexture = tex end end
+function frameMethods:SetStatusBarColor(r, g, b, a) if M.capture then self._barColor = colorOf(r, g, b, a) end end
+
+-- Schriften und Farb-Objekte, wie das Spiel sie kennt (Werte nach bestem Wissen über die Standard-Oberfläche)
+function M.renderAids()
+  M.capture = true
+  local function font(name, path, size, r, g, b)
+    local object = { _isFont = true, name = name, path = path, size = size, color = { r, g, b, 1 } }
+    function object:GetFont() return self.path, self.size, "" end
+    function object:GetTextColor() return self.color[1], self.color[2], self.color[3], 1 end
+    _G[name] = object
+  end
+  local FRIZ, ARIAL = "Fonts\\FRIZQT__.TTF", "Fonts\\ARIALN.TTF"
+  font("GameFontNormal", FRIZ, 12, 1, 0.82, 0)
+  font("GameFontNormalSmall", FRIZ, 10, 1, 0.82, 0)
+  font("GameFontNormalLarge", FRIZ, 16, 1, 0.82, 0)
+  font("GameFontNormalHuge", FRIZ, 20, 1, 0.82, 0)
+  font("GameFontHighlight", FRIZ, 12, 1, 1, 1)
+  font("GameFontHighlightSmall", FRIZ, 10, 1, 1, 1)
+  font("GameFontHighlightLarge", FRIZ, 16, 1, 1, 1)
+  font("GameFontDisable", FRIZ, 12, 0.5, 0.5, 0.5)
+  font("GameFontDisableSmall", FRIZ, 10, 0.5, 0.5, 0.5)
+  font("GameFontGreen", FRIZ, 12, 0.1, 1, 0.1)
+  font("GameFontRed", FRIZ, 12, 1, 0.1, 0.1)
+  font("ChatFontNormal", ARIAL, 14, 1, 1, 1)
+  font("NumberFontNormal", ARIAL, 14, 1, 1, 1)
+  font("SystemFont_Small", ARIAL, 12, 1, 1, 1)
+  font("SystemFont_Shadow_Small", ARIAL, 12, 1, 1, 1)
+  font("GameTooltipText", FRIZ, 12, 1, 1, 1)
+  font("GameTooltipHeaderText", FRIZ, 14, 1, 0.82, 0)
+  function CreateColor(r, g, b, a)
+    local color = { r = r, g = g, b = b, a = a or 1 }
+    function color:GetRGB() return self.r, self.g, self.b end
+    function color:GetRGBA() return self.r, self.g, self.b, self.a end
+    return color
+  end
+end
+
+-- Die aktuelle Oberfläche als Daten: alle Rahmen und ihre Regionen (Texturen, Texte) mit allem, was zum Zeichnen gebraucht wird
+function M.dumpUI()
+  local ids = {}
+  local order = {}
+  for _, frame in ipairs(M.frames) do
+    order[#order + 1] = frame
+    for _, region in ipairs(frame._regions or {}) do order[#order + 1] = region end
+  end
+  for index, o in ipairs(order) do ids[o] = index end
+  local function reg(o)
+    if type(o) ~= "table" then return nil end
+    return ids[o]
+  end
+  local function visible(o)
+    local guard = 0
+    while o and guard < 60 do
+      if o._shown == false then return false end
+      o = o._parent
+      guard = guard + 1
+    end
+    return true
+  end
+  local out = {}
+  for index, o in ipairs(order) do
+    local isRegion = o._type == "FontString" or o._type == "Texture"
+    local node = {
+      id = index, kind = o._type, name = o._name, template = o._template, region = isRegion or nil,
+      parent = reg(o._parent), shown = o._shown, visible = visible(o), seq = o._seq or index,
+      w = o._w, h = o._h, scale = o._scale, alpha = o._alpha, strata = o._strata, level = o._level,
+      layer = o._layer, sub = o._sub, origin = o._origin, clips = o._clips or nil,
+      text = (type(o._text) == "string" and o._text ~= "") and o._text or nil,
+      textColor = o._textColor, justifyH = o._justifyH, justifyV = o._justifyV, wordWrap = o._wordWrap, maxLines = o._maxLines,
+      color = o._color, texture = o._texture, atlas = o._atlas, texCoord = o._texCoord, vertex = o._vertex,
+      gradient = o._gradient, desat = o._desat, blend = o._blend,
+      bd = o._bd or nil, bdColor = o._bdColor, bdBorder = o._bdBorder,
+      checked = o._checked, enabled = o._enabled, mouse = o._mouse or nil, locked = o._locked or nil,
+      selected = o.waymarkSelected or nil,
+      min = o._min, max = o._max, value = o._value, barTexture = o._barTexture, barColor = o._barColor,
+      orientation = o._orientation, thumb = reg(o._thumb),
+      allPoints = (o._allPoints == true) and 0 or reg(o._allPoints),
+    }
+    local font = o._fontObject
+    if font or o._fontPath then
+      node.font = { path = o._fontPath or (font and font.path), size = o._fontSize or (font and font.size), color = font and font.color, name = font and font.name, flags = o._fontFlags }
+    end
+    if o._points then
+      node.points = {}
+      for i, p in ipairs(o._points) do
+        node.points[i] = { p = p.point, rel = reg(p.rel), rp = p.relPoint, x = p.x, y = p.y }
+      end
+    end
+    if o._type == "GameTooltip" and o._added and #o._added > 0 and o._shown then
+      node.tip = { lines = o._added, rich = o._rich, owner = reg(o._owner), anchor = o._anchorMode }
+    end
+    local scripts = {}
+    for name in pairs(o._scripts or {}) do scripts[#scripts + 1] = name end
+    table.sort(scripts)
+    if #scripts > 0 then node.scripts = scripts end
+    out[#out + 1] = node
+  end
+  return { nodes = out }
 end
 
 ---------------------------------------------------------------------------

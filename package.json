@@ -9,7 +9,8 @@
     "smoke": "node tools/smoke.mjs",
     "check:lua51": "node tools/check-lua51.mjs",
     "check:locale": "node tools/check-locale.mjs",
-    "package": "node tools/package.mjs"
+    "package": "node tools/package.mjs",
+    "spiegel": "node tools/render-ui.mjs"
   },
   "devDependencies": {
     "fengari": "^0.1.4"

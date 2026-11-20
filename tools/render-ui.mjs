@@ -1,0 +1,947 @@
+// Frame-Spiegel: lässt den ECHTEN Addon-Code im Probelauf (fengari + tools/wow-mock.lua) die Fenster mit Beispieldaten öffnen
+// und zeichnet daraus HTML-Dateien (design/spiegel/*.html), die im Browser so nah wie möglich wie im Spiel aussehen.
+//
+// Das ist ein Werkzeug für Gestaltung, keine Prüfung: es gehört nicht zu "npm run check".
+//
+//   npm run spiegel                 alle Szenen auf Deutsch nach design/spiegel/
+//   node tools/render-ui.mjs --lang en          Englisch nach design/spiegel/en/
+//   node tools/render-ui.mjs --only leiste,hub  nur diese Szenen
+//   node tools/render-ui.mjs --out <Ordner>     anderer Zielordner
+//
+// Ablauf: Mock mit Zeichenhilfen (Mock.renderAids) -> Addon laden -> Szene herstellen -> Mock.dumpUI() liefert alle Rahmen und
+// Regionen mit Ankern, Größen, Farben und Texten -> Layout-Auflöser macht daraus absolute Rechtecke (UIParent = 1600 x 900,
+// Ursprung unten links wie in WoW) -> HTML mit absolut positionierten Elementen in Zeichenreihenfolge.
+//
+// Grenzen (stehen auch in jeder Datei unten): keine echten Blizzard-Texturen (Ersatzflächen), Schriftbreite geschätzt,
+// keine Animationen, keine Mausüber-Zustände des Spiels.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import fengari from "fengari";
+
+const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..");
+const addonDir = path.join(root, "Waymark");
+
+const args = process.argv.slice(2);
+const argValue = (name, fallback) => {
+  const i = args.indexOf(name);
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
+};
+const LANG = argValue("--lang", "de");
+const ONLY = argValue("--only", "").split(",").map((s) => s.trim()).filter(Boolean);
+const OUT = path.resolve(root, argValue("--out", LANG === "de" ? "design/spiegel" : `design/spiegel/${LANG}`));
+const SCREEN = { w: 1600, h: 900 };
+
+// ---------------------------------------------------------------------------
+// Lua-Umgebung (kleine Fassung der Hilfen aus tools/smoke.mjs)
+// ---------------------------------------------------------------------------
+
+const tocText = fs.readFileSync(path.join(addonDir, "Waymark.toc"), "utf8");
+const tocFiles = tocText.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => l.replace(/\\/g, "/"));
+const VERSION = (/^##\s*Version:\s*(.*)$/m.exec(tocText) || [])[1]?.trim() || "?";
+
+function luaLit(v) {
+  if (v === null || v === undefined) return "nil";
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (typeof v === "string") return JSON.stringify(v);
+  if (Array.isArray(v)) return "{" + v.map(luaLit).join(", ") + "}";
+  return "{" + Object.entries(v).map(([k, x]) => `[${/^\d+$/.test(k) ? k : JSON.stringify(k)}] = ${luaLit(x)}`).join(", ") + "}";
+}
+
+class Env {
+  constructor() {
+    this.L = lauxlib.luaL_newstate();
+    lualib.luaL_openlibs(this.L);
+    this.run(fs.readFileSync(path.join(here, "wow-mock.lua"), "utf8"), "@tools/wow-mock.lua");
+  }
+
+  run(code, chunk = "=snippet") {
+    const L = this.L;
+    const buf = to_luastring(code);
+    let status = lauxlib.luaL_loadbuffer(L, buf, buf.length, to_luastring(chunk));
+    if (status === lua.LUA_OK) status = lua.lua_pcall(L, 0, 1, 0);
+    if (status !== lua.LUA_OK) {
+      const message = to_jsstring(lua.lua_tostring(L, -1));
+      lua.lua_pop(L, 1);
+      throw new Error(message);
+    }
+    let result = null;
+    if (lua.lua_type(L, -1) === lua.LUA_TSTRING) result = to_jsstring(lua.lua_tostring(L, -1));
+    lua.lua_pop(L, 1);
+    return result;
+  }
+
+  exec(code) {
+    this.run("local ns = Mock.ns; local C = ns.Compat; " + code, "=exec");
+  }
+
+  ev(expression) {
+    return JSON.parse(this.run(`local ns = Mock.ns; local C = ns.Compat; return Mock.json(${expression})`, "=ev"));
+  }
+
+  advance(seconds) {
+    this.exec(`Mock.advance(${seconds})`);
+  }
+
+  // Richtet den Mock (Variante "modern", also wie Forever) mit Zeichenhilfen ein, lädt alle Addon-Dateien und loggt ein
+  boot() {
+    this.exec(`Mock.setup("modern", { locale = ${JSON.stringify(LANG === "en" ? "enUS" : "deDE")} })`);
+    this.exec("Mock.renderAids()");
+    // Spielbildschirm und Minikarte (der Mock gibt beiden keine Größe)
+    this.exec(`UIParent._w, UIParent._h = ${SCREEN.w}, ${SCREEN.h}
+      Minimap:SetSize(140, 140) Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -24, -24)`);
+    for (const file of tocFiles) {
+      const src = fs.readFileSync(path.join(addonDir, file), "utf8");
+      lua.lua_pushstring(this.L, to_luastring(src));
+      lua.lua_setglobal(this.L, to_luastring("__src"));
+      this.run(`Mock.loadAddonFile(${JSON.stringify("Waymark/" + file)}, __src)`, "=load");
+    }
+    this.exec("Mock.login()");
+    if (LANG === "en") this.exec("ns.db.settings.language = 'en' ns.setLanguage('en')");
+    this.advance(2);
+  }
+
+  close() {
+    lua.lua_close(this.L);
+  }
+}
+
+const localEpoch = (y, m, d, h, min = 0) => Math.floor(new Date(y, m - 1, d, h, min).getTime() / 1000);
+const setTime = (env, epoch) => env.exec(`Mock.epoch = ${epoch} - math.floor(Mock.clockMs / 1000)`);
+
+function make(env, fields) {
+  const r = env.ev(`(function() local g, e = ns.Goals.create(${luaLit(fields)}) return { goal = g, err = e } end)()`);
+  if (!r.goal) warn(`Beispielziel nicht angelegt: ${JSON.stringify(fields)} -> ${r.err}`);
+  return r.goal;
+}
+
+const sceneWarnings = []; // Texte, die am Ende genannt werden
+function warn(text) {
+  if (!sceneWarnings.includes(text)) sceneWarnings.push(text);
+}
+
+// Ein Charakter mit Beispieldaten für alle Szenen (deutsch, Variante "modern")
+function sampleWorld(env) {
+  env.exec(`
+    Mock.defineItem(6001, { name = "Mondblume", quality = 1 })
+    local rec = ns.db.chars[ns.charKey()]
+    rec.level = 60 rec.faction = "Horde" rec.money = 32000000
+    rec.reputations = { { name = "Donnerfels", factionID = 81, standing = 5, value = 1200, min = 0, max = 6000 },
+      { name = "Orgrimmar", factionID = 76, standing = 6, value = 3400, min = 0, max = 12000 } }
+    rec.professions = { { name = "Alchemie", rank = 225, max = 300 }, { name = "Kräuterkunde", rank = 300, max = 300 },
+      { name = "Angeln", rank = 150, max = 300, secondary = true } }
+    rec.questsDone = {}
+    rec.seen = rec.seen or {}
+    ns.db.raidNames = { ["Geschmolzener Kern"] = true }
+    ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "MAGE", level = 20, money = 1000, seen = { bags = time() } }
+    ns.Goals.invalidate()`);
+}
+
+// Die Beispielziele der Szenen "Meine Ziele": gestern 1 offen, heute 4, langfristig 3
+function sampleGoals(env) {
+  const day1 = localEpoch(2026, 11, 19, 12);
+  const day2 = localEpoch(2026, 11, 20, 7);
+  const evening = localEpoch(2026, 11, 20, 19, 30);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  setTime(env, day1);
+  const old = make(env, { id: "counter", span: "today", text: "Kräuter sammeln", target: 10 });
+  if (old) env.exec(`ns.Goals.byUid(${JSON.stringify(old.uid)}).count = 4`);
+  setTime(env, day2);
+  env.exec("ns.Goals.rollover()");
+  setTime(env, evening);
+  const farm = make(env, { id: "goldfarm", span: "today", target: 1000000 });
+  if (farm) env.exec(`ns.Goals.byUid(${JSON.stringify(farm.uid)}).gained = 630000`);
+  const rep = make(env, { id: "reputation", span: "today", param: 81, target: 3000 });
+  if (rep) env.exec("ns.db.chars[ns.charKey()].reputations[1].value = 3300");
+  const counter = make(env, { id: "counter", span: "today", text: "Mondblumen sammeln", target: 5 });
+  if (counter) env.exec(`ns.Goals.byUid(${JSON.stringify(counter.uid)}).count = 2`);
+  make(env, { id: "check", span: "today", text: "Post leeren" });
+  make(env, { id: "questchain", span: "long", param: "onyxia_horde" });
+  env.exec("ns.db.chars[ns.charKey()].questsDone = { [4903] = true, [4941] = true, [4974] = true }");
+  make(env, { id: "gold", span: "long", char: "*", target: 100000000 });
+  const prof = make(env, { id: "profession", span: "long", param: "Alchemie", target: 300 });
+  if (prof) env.exec("ns.db.chars[ns.charKey()].professions[1].rank = 300");
+  env.exec("ns.Goals.invalidate() ns.GoalBar.refresh()");
+  env.advance(2);
+  env.exec("ns.GoalBar.refresh()");
+}
+
+// ---------------------------------------------------------------------------
+// Layout-Auflöser: Anker -> absolute Rechtecke (x links, y UNTEN, y wächst nach oben wie in WoW)
+// ---------------------------------------------------------------------------
+
+const STRATA = { BACKGROUND: 0, LOW: 1, MEDIUM: 2, HIGH: 3, DIALOG: 4, FULLSCREEN: 5, FULLSCREEN_DIALOG: 6, TOOLTIP: 7 };
+const LAYER = { BACKGROUND: 0, BORDER: 1, ARTWORK: 2, OVERLAY: 3, HIGHLIGHT: 4 };
+const H_OF = { TOPLEFT: "L", LEFT: "L", BOTTOMLEFT: "L", TOP: "C", CENTER: "C", BOTTOM: "C", TOPRIGHT: "R", RIGHT: "R", BOTTOMRIGHT: "R" };
+const V_OF = { TOPLEFT: "T", TOP: "T", TOPRIGHT: "T", LEFT: "M", CENTER: "M", RIGHT: "M", BOTTOMLEFT: "B", BOTTOM: "B", BOTTOMRIGHT: "B" };
+const CHAR_WIDTH = 0.55; // Schätzung der Zeichenbreite in Schriftgrößen
+const LINE_HEIGHT = 1.2;
+
+const stripCodes = (text) =>
+  String(text).replace(/\|c[0-9a-fA-F]{8}/g, "").replace(/\|r/g, "").replace(/\|T[^|]*\|t/g, "").replace(/\|H[^|]*\|h/g, "").replace(/\|h/g, "").replace(/\|n/g, "\n").replace(/\|\|/g, "|");
+
+class Layout {
+  constructor(nodes) {
+    this.nodes = nodes;
+    this.byId = new Map(nodes.map((n) => [n.id, n]));
+    this.root = nodes.find((n) => n.name === "UIParent");
+    this.rects = new Map();
+    this.busy = new Set();
+    this.scales = new Map();
+    this.warnings = [];
+  }
+
+  warn(text) {
+    if (!this.warnings.includes(text)) this.warnings.push(text);
+  }
+
+  label(n) {
+    return `${n.name || n.kind}${n.origin ? " (" + n.origin + ")" : ""}`;
+  }
+
+  parentOf(n) {
+    if (n === this.root) return null;
+    return (n.parent != null ? this.byId.get(n.parent) : null) || this.root;
+  }
+
+  scale(n) {
+    if (this.scales.has(n.id)) return this.scales.get(n.id);
+    let s = 1;
+    if (n !== this.root) {
+      const parent = this.parentOf(n);
+      s = (n.region ? 1 : (n.scale ?? 1)) * (parent ? this.scale(parent) : 1);
+    }
+    this.scales.set(n.id, s);
+    return s;
+  }
+
+  fontSize(n) {
+    return n.font?.size || 12;
+  }
+
+  // Größe eines Textes: Breite nach Zeichenzahl, bei Umbruch auf die verfügbare Breite
+  textMetrics(n, width) {
+    const size = this.fontSize(n) * this.scale(n);
+    const lines = stripCodes(n.text || "").split("\n");
+    const widest = Math.max(...lines.map((l) => [...l].length)) * CHAR_WIDTH * size;
+    let count = 0;
+    for (const line of lines) {
+      const w = [...line].length * CHAR_WIDTH * size;
+      count += n.wordWrap !== false && width ? Math.max(1, Math.ceil(w / Math.max(width, 1))) : 1;
+    }
+    if (n.maxLines) count = Math.min(count, n.maxLines);
+    return { width: widest, height: count * size * LINE_HEIGHT, lines: count };
+  }
+
+  // Löst eine Achse aus Ankerpunkten auf. cons: [{ k: "L"|"C"|"R" (oder T/M/B), v }], size: bekannte Größe oder null.
+  // Gibt { start, size, derived } zurück; start ist die kleinere Koordinate (links bzw. unten).
+  solve(cons, size, lo, mid, hi) {
+    const a = cons.find((c) => c.k === lo);
+    const b = cons.find((c) => c.k === hi);
+    const c = cons.find((x) => x.k === mid);
+    if (a && b) return { start: Math.min(a.v, b.v), size: Math.abs(b.v - a.v), derived: true };
+    if (size != null) {
+      if (a) return { start: a.v, size };
+      if (b) return { start: b.v - size, size };
+      if (c) return { start: c.v - size / 2, size };
+    }
+    if (c && (a || b)) {
+      const o = a || b;
+      const half = Math.abs(c.v - o.v);
+      return { start: c.v - half, size: half * 2, derived: true };
+    }
+    return null;
+  }
+
+  rect(n) {
+    if (this.rects.has(n.id)) return this.rects.get(n.id);
+    if (this.busy.has(n.id)) {
+      this.warn(`Zyklus bei den Ankern: ${this.label(n)}`);
+      return null;
+    }
+    this.busy.add(n.id);
+    let result = null;
+    try {
+      result = this.compute(n);
+    } finally {
+      this.busy.delete(n.id);
+    }
+    this.rects.set(n.id, result);
+    return result;
+  }
+
+  compute(n) {
+    const es = this.scale(n);
+    if (n === this.root) return { x: 0, y: 0, w: SCREEN.w, h: SCREEN.h };
+    if (n.allPoints != null) {
+      const target = n.allPoints === 0 ? this.parentOf(n) : this.byId.get(n.allPoints);
+      const r = target && this.rect(target);
+      if (!r) {
+        this.warn(`SetAllPoints auf unauflösbaren Bezug: ${this.label(n)}`);
+        return null;
+      }
+      return { ...r };
+    }
+    const holder = n.region && n.parent != null ? this.byId.get(n.parent) : null;
+    if ((!n.points || n.points.length === 0) && holder && holder.thumb === n.id && n.w != null && n.h != null) {
+      // Griff eines Schiebereglers: das Spiel setzt ihn selbst an die Stelle des Werts
+      const pr = this.rect(holder);
+      if (!pr) return null;
+      const w = n.w * es;
+      const h = n.h * es;
+      const frac = holder.max > holder.min ? Math.max(0, Math.min(1, ((holder.value ?? holder.min) - holder.min) / (holder.max - holder.min))) : 0;
+      if (String(holder.orientation).toUpperCase() === "HORIZONTAL") return { x: pr.x + frac * (pr.w - w), y: pr.y + (pr.h - h) / 2, w, h };
+      return { x: pr.x + (pr.w - w) / 2, y: pr.y + pr.h - h - frac * (pr.h - h), w, h };
+    }
+    if (!n.points || n.points.length === 0) {
+      if (n.visible && (n.text || n.color || n.texture != null || n.gradient || n.atlas)) this.warn(`ohne Anker, wird im Spiel nicht gezeigt: ${this.label(n)}`);
+      return null;
+    }
+    const xs = [];
+    const ys = [];
+    for (const p of n.points) {
+      const relNode = p.rel != null ? this.byId.get(p.rel) : this.parentOf(n);
+      if (!relNode) {
+        this.warn(`Anker auf unbekannten Bezug: ${this.label(n)}`);
+        return null;
+      }
+      const rr = this.rect(relNode);
+      if (!rr) {
+        this.warn(`Anker auf Region ohne Rechteck: ${this.label(n)} -> ${this.label(relNode)}`);
+        return null;
+      }
+      const rp = p.rp || p.p;
+      const rx = rr.x + { L: 0, C: rr.w / 2, R: rr.w }[H_OF[rp] || "C"];
+      const ry = rr.y + { B: 0, M: rr.h / 2, T: rr.h }[V_OF[rp] || "M"];
+      xs.push({ k: H_OF[p.p] || "C", v: rx + (p.x || 0) * es });
+      ys.push({ k: V_OF[p.p] || "M", v: ry + (p.y || 0) * es });
+    }
+    let w = n.w != null ? n.w * es : null;
+    let h = n.h != null ? n.h * es : null;
+    let X = this.solve(xs, w, "L", "C", "R");
+    const isText = n.kind === "FontString";
+    if (!X && isText && n.text) {
+      w = this.textMetrics(n, null).width;
+      X = this.solve(xs, w, "L", "C", "R");
+    }
+    if (!X) X = { start: xs[0].v, size: w ?? 0 };
+    if (isText && n.text && h == null) {
+      h = this.textMetrics(n, X.size).height;
+    }
+    let Y = this.solve(ys, h, "B", "M", "T");
+    if (!Y) Y = { start: ys[0].v - (ys[0].k === "T" ? 0 : 0), size: h ?? 0 };
+    if (!Y.derived && h == null && !isText) {
+      // Höhe unbekannt und nur ein Anker: die Fläche hängt am Ankerpunkt
+      Y = { start: ys[0].k === "T" ? ys[0].v : ys[0].v, size: 0 };
+    }
+    return { x: X.start, y: Y.start, w: X.size, h: Y.size };
+  }
+
+  strata(n) {
+    if (n.region) return this.strata(this.parentOf(n));
+    if (n.strata && STRATA[n.strata] != null) return STRATA[n.strata];
+    if (n === this.root) return STRATA.MEDIUM;
+    return this.strata(this.parentOf(n));
+  }
+
+  level(n) {
+    if (n.region) return this.level(this.parentOf(n));
+    if (n.level != null) return n.level;
+    if (n === this.root) return 0;
+    return this.level(this.parentOf(n)) + 1;
+  }
+
+  alpha(n) {
+    let a = 1;
+    for (let cur = n, guard = 0; cur && guard < 60; cur = this.parentOf(cur), guard++) a *= cur.alpha ?? 1;
+    return a;
+  }
+
+  // Rechteck, auf das Kinder zugeschnitten werden (nächster Vorfahr, der Kinder beschneidet; ScrollFrames immer)
+  clipOf(n) {
+    let clip = null;
+    for (let cur = this.parentOf(n), guard = 0; cur && guard < 60; cur = this.parentOf(cur), guard++) {
+      if (cur.clips || cur.kind === "ScrollFrame") {
+        const r = this.rect(cur);
+        if (r) clip = clip ? intersect(clip, r) : r;
+      }
+    }
+    return clip;
+  }
+}
+
+function intersect(a, b) {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const x2 = Math.min(a.x + a.w, b.x + b.w);
+  const y2 = Math.min(a.y + a.h, b.y + b.h);
+  return { x, y, w: Math.max(0, x2 - x), h: Math.max(0, y2 - y) };
+}
+
+// ---------------------------------------------------------------------------
+// HTML zeichnen
+// ---------------------------------------------------------------------------
+
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const num = (v) => Math.round(v * 100) / 100;
+const rgba = (c, extraAlpha = 1) => {
+  const [r, g, b, a = 1] = c;
+  return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${num(a * extraAlpha)})`;
+};
+
+// Wow-Text in HTML: Farbcodes |cAARRGGBB ... |r, |n, ||, Texturen/Links entfernt
+function wowHtml(text) {
+  let out = "";
+  let open = 0;
+  const s = String(text);
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "|") {
+      const next = s[i + 1];
+      if (next === "c" && /^[0-9a-fA-F]{8}/.test(s.slice(i + 2, i + 10))) {
+        const hex = s.slice(i + 4, i + 10);
+        out += `<span style="color:#${hex}">`;
+        open++;
+        i += 9;
+        continue;
+      }
+      if (next === "r") {
+        if (open > 0) {
+          out += "</span>";
+          open--;
+        }
+        i += 1;
+        continue;
+      }
+      if (next === "n") {
+        out += "<br>";
+        i += 1;
+        continue;
+      }
+      if (next === "|") {
+        out += "|";
+        i += 1;
+        continue;
+      }
+      if (next === "T") {
+        const end = s.indexOf("|t", i);
+        if (end > 0) {
+          i = end + 1;
+          continue;
+        }
+      }
+      if (next === "H") {
+        const end = s.indexOf("|h", i + 2);
+        if (end > 0) {
+          i = end + 1;
+          continue;
+        }
+      }
+      if (next === "h") {
+        i += 1;
+        continue;
+      }
+    }
+    if (s[i] === "\n") out += "<br>";
+    else out += esc(s[i]);
+  }
+  return out + "</span>".repeat(open);
+}
+
+const fontFamily = (p) => (/ARIALN/i.test(p || "") ? "'Arial Narrow',Arial,sans-serif" : "Georgia,'Times New Roman',serif");
+
+// Texturpfad -> Ersatzfläche. Liefert { css, label } oder null, wenn der Pfad nicht erkannt wird.
+function textureStand(tex, vertex, ctx) {
+  const t = String(tex);
+  const tint = vertex ? rgba(vertex) : null;
+  if (/WHITE8X8/i.test(t)) return { css: `background:${tint || "#fff"}` };
+  const icon = /Interface[\\/]Icons[\\/](.+)$/i.exec(t);
+  if (icon) {
+    const name = icon[1].split("_").filter((part) => !/^(INV|Trade|Spell|Ability|Misc|Item|Weapon|Armor|Potion|Food|\d+)$/i.test(part))[0] || icon[1];
+    let hash = 0;
+    for (const ch of icon[1]) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    const hue = hash % 360;
+    return { css: `background:linear-gradient(135deg,hsl(${hue},45%,42%),hsl(${hue},45%,24%));border:1px solid #000;color:#fff;font:600 11px Georgia,serif;display:grid;place-items:center`, text: name[0]?.toUpperCase() || "?" };
+  }
+  if (/UI-CheckBox-Up|UI-CheckBox-Down/i.test(t)) return { css: "background:#1b140d;border:2px solid #8a7a52;border-radius:3px;box-sizing:border-box" };
+  if (/UI-CheckBox-Check/i.test(t)) return { css: "color:#ffd100;font:700 18px Georgia,serif;display:grid;place-items:center", text: "✓" };
+  if (/UI-Panel-Button|UI-DialogBox-Button|Buttons[\\/]UI-Panel/i.test(t)) return { css: BUTTON_CSS };
+  if (/DialogFrame|UI-DialogBox|Tooltips[\\/]UI-Tooltip|UI-Panel-Background|ChatFrame/i.test(t)) return { css: "background:#17120d;border:1px solid #7d6a3c;box-sizing:border-box" };
+  if (/Interface[\\/]Buttons[\\/]/i.test(t)) return { css: "background:#3a3a46;border:1px solid #777;box-sizing:border-box", label: t.split(/[\\/]/).pop() };
+  ctx.warn(`Textur nicht nachgebaut (graue Ersatzfläche): ${t}`);
+  return { css: "background:repeating-linear-gradient(45deg,#555 0 4px,#444 4px 8px);opacity:.8", label: t.split(/[\\/]/).pop() };
+}
+
+const BUTTON_CSS = "background:linear-gradient(#8a2216,#4a0e08);border:1px solid #a98a3a;border-radius:3px;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(255,210,100,.25)";
+const TEMPLATE_FRAME = /^(BasicFrameTemplate|BasicFrameTemplateWithInset|ButtonFrameTemplate|DialogBoxFrame|UIPanelDialogTemplate|PortraitFrameTemplate|SimplePanelTemplate)$/;
+
+// Baut aus den aufgelösten Knoten die HTML-Elemente einer Bühne.
+// opts.only: Frame-Namen, deren Teilbaum gezeigt wird (sonst alles Sichtbare); opts.title; opts.padding
+function renderStage(dump, opts = {}) {
+  if (process.env.SPIEGEL_DUMP) {
+    // Zum Suchen von Fehlern: die rohen Knoten jeder Bühne als JSON ablegen
+    fs.mkdirSync(process.env.SPIEGEL_DUMP, { recursive: true });
+    fs.writeFileSync(path.join(process.env.SPIEGEL_DUMP, `${String(opts.title).replace(/[^\wäöüÄÖÜß-]+/g, "_")}.json`), JSON.stringify(dump.nodes));
+  }
+  const lay = new Layout(dump.nodes);
+  const { nodes } = lay;
+  const roots = (opts.only || []).map((name) => nodes.find((n) => n.name === name)).filter(Boolean);
+  for (const name of opts.only || []) if (!nodes.some((n) => n.name === name)) lay.warn(`Bühne "${opts.title}": Frame ${name} nicht gefunden`);
+  const inFocus = (n) => {
+    if (roots.length === 0) return true;
+    for (let cur = n, guard = 0; cur && guard < 60; cur = lay.parentOf(cur), guard++) if (roots.includes(cur)) return true;
+    return false;
+  };
+
+  const items = [];
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const extend = (r) => {
+    minX = Math.min(minX, r.x);
+    minY = Math.min(minY, r.y);
+    maxX = Math.max(maxX, r.x + r.w);
+    maxY = Math.max(maxY, r.y + r.h);
+  };
+
+  const drawable = [];
+  for (const n of nodes) {
+    if (n === lay.root || !n.visible || !inFocus(n)) continue;
+    if (n.region && n.layer === "HIGHLIGHT") continue; // nur beim Darüberfahren
+    if (n.kind === "GameTooltip") continue;
+    drawable.push(n);
+  }
+
+  for (const n of drawable) {
+    const r = lay.rect(n);
+    if (!r) continue;
+    const es = lay.scale(n);
+    const parent = lay.parentOf(n);
+    const frameTpl = n.template && !n.region ? n.template : null;
+    const isMinimap = n.name === "Minimap";
+    const draws = !!(n.color || n.texture != null || n.atlas || n.gradient || n.text || n.bd || n.bdColor || frameTpl || n.barColor || n.kind === "StatusBar" || isMinimap);
+    if (!draws) continue;
+    if ((r.w <= 0 || r.h <= 0) && !(n.region && n.kind === "FontString" && n.text)) {
+      lay.warn(`Größe 0, nichts zu zeichnen: ${lay.label(n)}`);
+      continue;
+    }
+    if (r.x + r.w < -20 || r.x > SCREEN.w + 20 || r.y + r.h < -20 || r.y > SCREEN.h + 20) lay.warn(`weit außerhalb des Bildschirms: ${lay.label(n)} bei ${Math.round(r.x)},${Math.round(r.y)}`);
+    const alpha = lay.alpha(n);
+    const sortKey = [lay.strata(n.region ? parent : n), lay.level(n.region ? parent : n), (n.region ? parent : n).seq, n.region ? 1 + (LAYER[n.layer] ?? 2) : 0, n.region ? n.sub || 0 : 0, n.seq];
+    items.push({ n, r, es, alpha, sortKey, parent });
+    extend(r);
+    if (n.kind === "FontString" && n.text) {
+      // Text ragt bei zu großer Schätzung über das Rechteck: für den Ausschnitt egal
+    }
+  }
+  items.sort((a, b) => {
+    for (let i = 0; i < a.sortKey.length; i++) if (a.sortKey[i] !== b.sortKey[i]) return a.sortKey[i] - b.sortKey[i];
+    return 0;
+  });
+
+  // Tooltip(s)
+  const tips = [];
+  for (const n of nodes) {
+    if (!n.tip || !n.visible) continue;
+    if (roots.length && !inFocus(n) && !opts.withTooltip) continue;
+    const owner = n.tip.owner != null ? lay.byId.get(n.tip.owner) : null;
+    const or = owner && lay.rect(owner);
+    const lines = n.tip.lines.map((text, i) => ({ text, rich: n.tip.rich?.[i + 1] || {} }));
+    const size = 12;
+    let width = 0;
+    let height = 16;
+    for (const line of lines) {
+      const w = [...stripCodes(line.text)].length * CHAR_WIDTH * size;
+      const wrap = line.rich.wrap ? Math.max(1, Math.ceil(w / 300)) : 1;
+      width = Math.max(width, Math.min(w, line.rich.wrap ? 300 : w));
+      height += wrap * size * LINE_HEIGHT + 2;
+    }
+    width += 20;
+    let x = 1200;
+    let y = 100;
+    const mode = n.tip.anchor || "ANCHOR_RIGHT";
+    if (or) {
+      if (mode === "ANCHOR_RIGHT") [x, y] = [or.x + or.w, or.y + or.h];
+      else if (mode === "ANCHOR_LEFT") [x, y] = [or.x - width, or.y + or.h];
+      else if (mode === "ANCHOR_TOP") [x, y] = [or.x + or.w / 2 - width / 2, or.y + or.h];
+      else if (mode === "ANCHOR_BOTTOM") [x, y] = [or.x + or.w / 2 - width / 2, or.y - height];
+      else if (mode === "ANCHOR_TOPLEFT") [x, y] = [or.x, or.y + or.h];
+      else if (mode === "ANCHOR_BOTTOMRIGHT") [x, y] = [or.x + or.w, or.y - height];
+      else if (mode === "ANCHOR_CURSOR") [x, y] = [or.x + or.w / 2, or.y + or.h / 2];
+      else [x, y] = [or.x + or.w, or.y + or.h];
+    }
+    tips.push({ x, y, w: width, h: height, lines });
+    extend({ x, y, w: width, h: height });
+  }
+
+  if (!isFinite(minX)) {
+    lay.warn(`Bühne "${opts.title}": nichts zu zeichnen`);
+    return { html: "", w: 200, h: 60, cropX: 0, cropTop: 0, warnings: lay.warnings, count: 0 };
+  }
+  const pad = opts.padding ?? 14;
+  const crop = { x: Math.floor(minX - pad), y: Math.floor(minY - pad), w: Math.ceil(maxX - minX + 2 * pad), h: Math.ceil(maxY - minY + 2 * pad) };
+  const top = SCREEN.h - (crop.y + crop.h); // HTML-Oberkante des Ausschnitts, vom Bildschirm-Oberrand
+  const px = (v) => `${num(v)}px`;
+  const place = (r) => `left:${px(r.x - crop.x)};top:${px(SCREEN.h - (r.y + r.h) - top)};width:${px(r.w)};height:${px(r.h)}`;
+
+  const out = [];
+  let z = 1;
+  for (const { n, r, es, alpha, parent } of items) {
+    const info = esc([n.name || "", n.kind + (n.template ? ":" + n.template : ""), n.origin || "", `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.w)}x${Math.round(r.h)}`, n.text ? n.text.slice(0, 60) : ""].join(" | "));
+    let style = `${place(r)};z-index:${z++}`;
+    if (alpha < 0.999) style += `;opacity:${num(alpha)}`;
+    const clip = lay.clipOf(n);
+    if (clip) {
+      const c = intersect(clip, r);
+      if (c.w < r.w - 0.5 || c.h < r.h - 0.5 || c.x > r.x + 0.5 || c.y > r.y + 0.5) {
+        const left = Math.max(0, c.x - r.x);
+        const bottom = Math.max(0, c.y - r.y);
+        const right = Math.max(0, r.x + r.w - (c.x + c.w));
+        const topC = Math.max(0, r.y + r.h - (c.y + c.h));
+        style += `;clip-path:inset(${px(topC)} ${px(right)} ${px(bottom)} ${px(left)})`;
+      }
+    }
+    let cls = n.region ? (n.kind === "Texture" ? "n t" : "n s") : "n f";
+    let inner = "";
+    let css = "";
+
+    if (n.name === "Minimap") {
+      out.push(`<div class="n scenery" style="${place(r)};z-index:0;border-radius:50%;background:radial-gradient(#4f7340,#2c3d24);border:3px solid #6b5a33;opacity:.9" data-a="Minimap (nur Kulisse)"></div>`);
+    }
+
+    if (n.kind === "Texture") {
+      if (n.gradient) {
+        const [c1, c2] = n.gradient;
+        const dir = String(n.gradient.orientation).toUpperCase() === "HORIZONTAL" ? "to right" : "to top";
+        css = `background:linear-gradient(${dir},${rgba(c1)},${rgba(c2)})`;
+      } else if (n.color) {
+        css = `background:${rgba(n.color)}`;
+      } else if (n.texture != null) {
+        const st = typeof n.texture === "number" ? { css: "background:repeating-linear-gradient(45deg,#555 0 4px,#444 4px 8px);opacity:.8", label: "#" + n.texture } : textureStand(n.texture, n.vertex, lay);
+        css = st.css;
+        if (st.text) inner = esc(st.text);
+        if (st.label) inner = `<i class="lbl">${esc(st.label)}</i>`;
+      } else if (n.atlas) {
+        css = "background:repeating-linear-gradient(45deg,#556 0 4px,#445 4px 8px);opacity:.8";
+        inner = `<i class="lbl">${esc(n.atlas)}</i>`;
+        lay.warn(`Atlas nicht nachgebaut (Ersatzfläche): ${n.atlas}`);
+      }
+      if (n.desat) css += ";filter:grayscale(1)";
+    } else if (n.kind === "FontString") {
+      const fs = (n.font?.size || 12) * es;
+      const color = n.textColor || n.font?.color || [1, 1, 1, 1];
+      const justify = (n.justifyH || "CENTER").toLowerCase();
+      const v = n.justifyV || "MIDDLE";
+      const metrics = lay.textMetrics(n, r.w);
+      // Schätzt die Schätzung einen Einzeiler, wird nicht umbrochen (die Ersatzschrift darf nicht allein deshalb umbrechen)
+      const wrap = n.wordWrap !== false && metrics.lines > 1;
+      css = `font:${n.font?.flags && /BOLD/i.test(n.font.flags) ? "700 " : ""}${px(fs)}/${LINE_HEIGHT} ${fontFamily(n.font?.path)};color:${rgba(color)};text-align:${justify};display:flex;flex-direction:column;justify-content:${v === "TOP" ? "flex-start" : v === "BOTTOM" ? "flex-end" : "center"};white-space:${wrap ? "normal" : "nowrap"}`;
+      if (/FRIZ/i.test(n.font?.path || "") || n.font?.name) css += ";text-shadow:1px 1px 0 #000";
+      let spanStyle = "";
+      if (n.maxLines === 1) spanStyle = ' style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"';
+      else if (n.maxLines > 1) spanStyle = ` style="display:-webkit-box;-webkit-line-clamp:${n.maxLines};-webkit-box-orient:vertical;overflow:hidden"`;
+      inner = `<span${spanStyle}>${wowHtml(n.text || "")}</span>`;
+      if (n.w == null && n.points && n.points.length === 1 && !n.maxLines) css += ";overflow:visible"; // Breite war nur geschätzt: nichts abschneiden
+    } else {
+      // Frames: Vorlage, Hintergrund, Rand, Balken, Beschriftung
+      const parts = [];
+      const tpl = n.template || "";
+      if (TEMPLATE_FRAME.test(tpl)) {
+        parts.push("background:linear-gradient(#2d241a,#18120c);border:2px solid #8f7c4a;border-radius:4px;box-sizing:border-box;box-shadow:0 4px 18px rgba(0,0,0,.6),inset 0 0 0 1px #000");
+        inner += `<i class="inset" style="left:8px;right:8px;top:${Math.min(28, r.h / 3)}px;bottom:8px"></i><i class="x" style="right:4px;top:4px"></i>`;
+      } else if (/^UIPanelButtonTemplate/.test(tpl) || /Button.*Template/.test(tpl) && n.kind === "Button" && !/Check/.test(tpl)) {
+        parts.push(BUTTON_CSS);
+        if (n.enabled === false) parts.push("filter:grayscale(1) brightness(.7)");
+        const label = n.text ? wowHtml(n.text) : "";
+        inner += `<span class="lab" style="color:${n.enabled === false ? "#8a8a8a" : "#ffd100"};font-size:${px(12 * es)}">${label}</span>`;
+        if (n.locked || n.selected) parts.push("box-shadow:inset 0 0 0 2px #ffd100");
+      } else if (/^InputBoxTemplate/.test(tpl)) {
+        parts.push("background:rgba(0,0,0,.55);border:1px solid #5b5340;border-radius:3px;box-sizing:border-box");
+        inner += `<span class="lab" style="left:6px;justify-content:flex-start;font:14px ${fontFamily(n.font?.path || "ARIALN")};color:#fff;text-align:left">${wowHtml(n.text || "")}</span>`;
+      } else if (/^UICheckButtonTemplate/.test(tpl)) {
+        parts.push("background:#1b140d;border:2px solid #8a7a52;border-radius:3px;box-sizing:border-box");
+        if (n.checked) inner += `<span class="lab" style="color:#ffd100;font:700 ${px(Math.min(22, r.h))} Georgia,serif">✓</span>`;
+      } else if (tpl && !/BackdropTemplate/.test(tpl)) {
+        lay.warn(`Vorlage nicht nachgebaut: ${tpl}`);
+      }
+      if (n.bd || n.bdColor || n.bdBorder) {
+        const bgFile = n.bd?.bgFile ? String(n.bd.bgFile) : "";
+        const bg = n.bdColor ? rgba(n.bdColor) : /WHITE8X8/i.test(bgFile) ? "#fff" : bgFile ? "rgba(16,14,20,.92)" : "transparent";
+        const edge = n.bd?.edgeSize ? Math.max(1, n.bd.edgeSize) : 1;
+        const border = n.bdBorder ? rgba(n.bdBorder) : n.bd?.edgeFile ? "#7d6a3c" : "transparent";
+        parts.push(`background:${bg};border:${px(edge)} solid ${border};box-sizing:border-box`);
+      }
+      if (n.kind === "StatusBar") {
+        const frac = n.max > n.min ? Math.max(0, Math.min(1, ((n.value ?? n.min) - n.min) / (n.max - n.min))) : 0;
+        parts.push("background:rgba(0,0,0,.5);border:1px solid #000;box-sizing:border-box");
+        inner += `<i class="fill" style="width:${num(frac * 100)}%;background:${rgba(n.barColor || [0.1, 0.8, 0.2, 1])}"></i>`;
+      }
+      if ((n.kind === "Button" || n.kind === "EditBox") && n.text && !tpl) {
+        inner += `<span class="lab">${wowHtml(n.text)}</span>`;
+      }
+      css = parts.join(";");
+      cls += ` k-${n.kind}`;
+    }
+    out.push(`<div class="${cls}" style="${style};${css}" data-a="${info}">${inner}</div>`);
+  }
+
+  for (const t of tips) {
+    const html = t.lines.map((line, i) => {
+      const c = line.rich.r != null ? `color:${rgba([line.rich.r, line.rich.g, line.rich.b, 1])}` : i === 0 ? "color:#fff" : "color:#ffd100";
+      return `<div style="${c}">${wowHtml(line.text)}</div>`;
+    }).join("");
+    out.push(`<div class="n tip" style="left:${px(t.x - crop.x)};top:${px(SCREEN.h - (t.y + t.h) - top)};width:${px(t.w)};z-index:${z++}" data-a="GameTooltip">${html}</div>`);
+  }
+  return { html: out.join("\n"), w: crop.w, h: crop.h, cropX: crop.x, cropTop: top, warnings: lay.warnings, count: out.length };
+}
+
+// ---------------------------------------------------------------------------
+// Szenen
+// ---------------------------------------------------------------------------
+
+const BAR = "ns.GoalBar";
+const WZ = "ns.GoalWizard";
+
+// Jede Szene liefert Bühnen: { title, note?, ...renderStage-Ergebnis }
+const SCENES = [
+  {
+    id: "leiste",
+    title: "Leiste „Meine Ziele“",
+    intro: "Die Leiste am rechten Rand mit Beispielzielen: Gestern offen, Heute, Langfristig. Daneben dieselbe Leiste schmal (eingeklappt) und leer.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleGoals(env);
+      const stages = [];
+      const only = ["WaymarkGoalBar"];
+      stages.push({ title: "Mit Zielen (Beispieldaten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Leiste" }) });
+      // schmal: eingeklappt
+      env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+      stages.push({ title: "Eingeklappt (schmal), mit Zielen", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Leiste schmal" }) });
+      env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+      // leer
+      env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.GoalBar.refresh()");
+      stages.push({ title: "Leer: der nächste Schritt wird genannt", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Leiste leer" }) });
+      env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+      stages.push({ title: "Leer und schmal", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Leiste leer schmal" }) });
+      return stages;
+    },
+  },
+  {
+    id: "ablauf",
+    title: "Eingabe-Ablauf „Neues Ziel“",
+    intro: "Der Ablauf in drei Schritten: 1 Was willst du erreichen? 2 Einzelheiten (hier: Ruf, heute) 3 Für wann? mit Kontrollsatz.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      const only = ["WaymarkGoalWizard"];
+      const click = (expr) => env.exec(`local b = ${WZ}.ui.${expr} b._scripts.OnClick(b)`);
+      const stages = [];
+      env.exec(`${WZ}.open()`);
+      stages.push({ title: "Schritt 1", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Ablauf 1" }) });
+      click("tileList[2]"); // Ruf: heute vorbelegt
+      stages.push({ title: "Schritt 2 (Ruf, heute)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Ablauf 2" }) });
+      click("next");
+      stages.push({ title: "Schritt 3", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Ablauf 3" }) });
+      return stages;
+    },
+  },
+  {
+    id: "hub",
+    title: "Hauptfenster",
+    intro: "Das Hauptfenster in den Reitern Stand (mit den Beispielzielen), Heute (Abendplaner), Schätze und den Einstellungen „Meine Ziele“.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleGoals(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      const only = ["WaymarkHubFrame"];
+      const stages = [];
+      env.exec("ns.Hub.show()");
+      for (const [tab, label] of [["stock", "Reiter Stand"], ["today", "Reiter Heute (Abendplaner)"], ["treasures", "Reiter Schätze"]]) {
+        env.exec(`ns.Hub.setTab(${JSON.stringify(tab)})`);
+        env.advance(1);
+        stages.push({ title: label, ...renderStage(env.ev("Mock.dumpUI()"), { only, title: label }) });
+      }
+      env.exec("ns.Hub.openGoalMenu()");
+      stages.push({ title: "Einstellungen „Meine Ziele“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Einstellungen" }) });
+      return stages;
+    },
+  },
+  {
+    id: "meldungen",
+    title: "Meldungen, Menü, Rückfrage, Tracker, Minikarte",
+    intro: "Kleine Elemente einzeln: Toast „Ziel erreicht“, Rechtsklick-Menü an der Leiste, Rückfragefeld, Tracker „Jetzt dran“ und der Minikarten-Knopf mit Tooltip.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleGoals(env);
+      const stages = [];
+      env.exec(`ns.Toast.goal(${JSON.stringify(LANG === "en" ? "Goal reached: Gather moonflowers" : "Ziel erreicht: Mondblumen sammeln")})`);
+      stages.push({ title: "Toast „Ziel erreicht“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkGoalToast"], title: "Toast", padding: 30 }) });
+      env.advance(8);
+      // Rechtsklick-Menü an einem Heute-Ziel
+      const uid = env.ev(`(function() for _, g in ipairs(ns.db.goals) do if g.text == "Mondblumen sammeln" then return g.uid end end end)()`);
+      env.exec("Mock.cursor = { 1380, 500 }");
+      env.exec(`${BAR}.openMenu(${JSON.stringify(uid)})`);
+      stages.push({ title: "Rechtsklick-Menü an der Leiste", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkGoalBar", "WaymarkGoalMenu"], title: "Menü" }) });
+      env.exec(`${BAR}.ui.menu.frame:Hide() if ${BAR}.ui.menu.catcher then ${BAR}.ui.menu.catcher:Hide() end`);
+      // Rückfragefeld (Ziel entfernen)
+      env.exec(`${BAR}.dialog({ text = ns.L.menuRemove and "Ziel „Mondblumen sammeln“ wirklich entfernen?" or "?", hint = "Das lässt sich nicht rückgängig machen.", edit = false, yes = ns.L.btnOk, onYes = function() end })`);
+      stages.push({ title: "Rückfragefeld", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkGoalDialog"], title: "Rückfrage" }) });
+      env.exec(`${BAR}.ui.dialog.frame:Hide()`);
+      // Rückfragefeld mit Eingabe
+      env.exec(`${BAR}.dialog({ text = "Notiz zum Ziel", hint = "Zum Beispiel: nur in den Pestländern.", edit = true, value = "Vor dem Raid", yes = ns.L.btnOk, onYes = function() end })`);
+      stages.push({ title: "Rückfragefeld mit Eingabe", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkGoalDialog"], title: "Rückfrage mit Eingabe" }) });
+      env.exec(`${BAR}.ui.dialog.frame:Hide()`);
+      // Tracker "Jetzt dran"
+      env.exec("local item = ns.Planner.plan().items[1] if item then ns.Planner.start(item.key) end Mock.skipTime(7 * 60) ns.Tracker.update()");
+      stages.push({ title: "Tracker „Jetzt dran“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkTrackerFrame"], title: "Tracker", padding: 30 }) });
+      // Minikarten-Knopf mit Tooltip
+      const mini = env.ev(`(function() for i, f in ipairs(Mock.frames) do if f._parent == Minimap and f._type == "Button" then return i end end end)()`);
+      if (mini) {
+        env.exec(`local b = Mock.frames[${mini}] local s = b._scripts.OnEnter if s then s(b) end`);
+        stages.push({ title: "Minikarten-Knopf mit Tooltip", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["Minimap"], title: "Minikarte", withTooltip: true, padding: 30 }) });
+      } else {
+        warn("Minikarten-Knopf nicht gefunden");
+      }
+      return stages;
+    },
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Seiten schreiben
+// ---------------------------------------------------------------------------
+
+const CSS = `
+:root{--acc:#d9a93f}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d12;color:#ddd;font-family:"Segoe UI",system-ui,sans-serif}
+.ctl{position:sticky;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:10px 16px;background:#111419;border-bottom:1px solid #262b35;font-size:13px}
+.ctl b{color:#fff;font-size:14px}.ctl a{color:var(--acc)}
+.ctl label{display:flex;align-items:center;gap:6px;color:#aab}
+.ctl select{background:#181c24;color:#ddd;border:1px solid #333a47;border-radius:4px;padding:2px 4px}
+#hover{margin-left:auto;font:12px ui-monospace,Consolas,monospace;color:#9fb3c8;max-width:55%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.intro{padding:10px 16px;font-size:13px;color:#8f99aa;border-bottom:1px solid #1d222b}
+.stagewrap{padding:16px}
+.stagewrap h2{font:600 13px "Segoe UI";color:#cfd6e2;margin:0 0 6px}
+.stage{position:relative;overflow:hidden;border:1px solid #2a303c;border-radius:4px;margin-bottom:6px}
+.stage .bg{position:absolute;inset:0}
+.stage .inner{position:absolute;inset:0}
+.stage .box{position:absolute;left:0;top:0;transform-origin:0 0}
+.n{position:absolute;box-sizing:border-box}
+.n.s>span{display:block}
+.n.f .lab{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;text-shadow:1px 1px 0 #000}
+.n .lbl{font:9px ui-monospace,Consolas,monospace;color:#cbd;position:absolute;left:1px;bottom:0;max-width:100%;overflow:hidden;white-space:nowrap}
+.n .inset{position:absolute;background:rgba(0,0,0,.35);border:1px solid #3a2f1c}
+.n .x{position:absolute;width:20px;height:20px;background:linear-gradient(#a23224,#5b130c);border:1px solid #c9a24a;border-radius:3px}
+.n .x::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;color:#ffd100;font:700 16px Georgia}
+.n .fill{position:absolute;left:0;top:0;bottom:0}
+.n.tip{background:rgba(10,10,20,.93);border:1px solid #7a6a40;border-radius:3px;padding:8px 10px;font:12px/1.2 Georgia,serif;text-shadow:1px 1px 0 #000}
+.n.t.has-icon{display:grid;place-items:center}
+body.frames .n.f{outline:1px dashed rgba(0,230,255,.8);outline-offset:-1px}
+body.frames .n.s{outline:1px dotted rgba(255,80,220,.75);outline-offset:-1px}
+body.frames .n.t{outline:1px dotted rgba(255,220,0,.6);outline-offset:-1px}
+.warn{margin:4px 16px 14px;font-size:12px;color:#c9a56a}
+.warn ul{margin:2px 0 0 18px;padding:0}
+footer{padding:14px 16px 40px;font-size:12px;color:#7d8798;border-top:1px solid #1d222b}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;padding:16px}
+.cards a{display:block;padding:14px;border:1px solid #2a303c;border-radius:6px;background:#12161d;color:#dde;text-decoration:none}
+.cards a:hover{border-color:var(--acc)}.cards small{display:block;color:#8f99aa;margin-top:4px}
+`;
+
+const SCENE_BG = `radial-gradient(ellipse at 30% 110%,#2b3b22 0,#1d2a18 35%,transparent 60%),radial-gradient(ellipse at 80% 100%,#3a3322 0,transparent 55%),linear-gradient(#5b7da3 0,#9fb7c9 38%,#7b8a6a 52%,#3d4a2c 70%,#222b1a 100%)`;
+
+const SCRIPT = `
+const body=document.body,hover=document.getElementById('hover');
+document.getElementById('frames').addEventListener('change',e=>body.classList.toggle('frames',e.target.checked));
+document.getElementById('zoom').addEventListener('change',e=>{document.querySelectorAll('.stage').forEach(s=>{const z=+e.target.value;const b=s.querySelector('.box');b.style.transform='scale('+z+')';s.style.width=(s.dataset.w*z)+'px';s.style.height=(s.dataset.h*z)+'px'})});
+document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-a]');hover.textContent=t?t.dataset.a:''});
+document.getElementById('zoom').dispatchEvent(new Event('change'));
+`;
+
+const NOT_CAN = `Was der Spiegel nicht kann: echte Blizzard-Texturen (Knöpfe, Rahmen, Symbole sind Ersatzflächen), die genaue Schriftbreite (Friz Quadrata wird als Georgia gezeichnet, Textbreiten sind geschätzt), Animationen, Darüberfahren und Drücken, Schriftglättung des Spiels, UI-Skalierung des Spielers. Er zeigt, was der Code baut (Anker, Größen, Farben, Texte, Reihenfolge) – ob es im Spiel genauso aussieht, muss weiter im Spiel geprüft werden.`;
+
+function pageHtml({ title, intro, stages, back = true }) {
+  const stageHtml = stages.map((s) => {
+    const warnings = s.warnings?.length ? `<div class="warn">Hinweise zum Zeichnen:<ul>${s.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "";
+    return `<section class="stagewrap"><h2>${esc(s.title)}</h2>
+<div class="stage" data-w="${s.w}" data-h="${s.h}" style="width:${s.w}px;height:${s.h}px"><div class="box" style="width:${s.w}px;height:${s.h}px">
+<div class="bg" style="background:${SCENE_BG};background-size:${SCREEN.w}px ${SCREEN.h}px;background-position:${-s.cropX}px ${-s.cropTop}px"></div>
+<div class="inner">
+${s.html}
+</div></div></div>${warnings}</section>`;
+  }).join("\n");
+  return `<!doctype html>
+<html lang="${LANG}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waymark Spiegel – ${esc(title)}</title>
+<style>${CSS}</style>
+</head>
+<body>
+<div class="ctl"><b>Waymark Spiegel</b>${back ? '<a href="index.html">Übersicht</a>' : ""}
+<label><input type="checkbox" id="frames"> Rahmen der Frames zeigen</label>
+<label>Zoom <select id="zoom"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
+<span id="hover">Mit der Maus über ein Teil fahren: Name, Art, Datei:Zeile, Maße</span></div>
+<div class="intro">${esc(title)} – ${esc(intro)} Version ${esc(VERSION)}, Sprache ${LANG}.</div>
+${stageHtml}
+<footer>${esc(NOT_CAN)}</footer>
+<script>${SCRIPT}</script>
+</body></html>
+`;
+}
+
+function indexHtml(done) {
+  const date = new Date().toISOString().slice(0, 10);
+  const cards = done.map((s) => `<a href="${s.id}.html"><b>${esc(s.title)}</b><small>${esc(s.intro)}</small></a>`).join("\n");
+  return `<!doctype html>
+<html lang="${LANG}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Waymark Spiegel</title><style>${CSS}</style></head>
+<body>
+<div class="ctl"><b>Waymark Spiegel</b><span>Version ${esc(VERSION)} · Stand ${date} · Sprache ${LANG}</span></div>
+<div class="intro">Die echten Fenster des Addons, im Probelauf mit Beispieldaten geöffnet und als HTML gezeichnet. Neu bauen mit <code>npm run spiegel</code>.</div>
+<div class="cards">
+${cards}
+</div>
+<footer>${esc(NOT_CAN)}</footer>
+</body></html>
+`;
+}
+
+// ---------------------------------------------------------------------------
+// Lauf
+// ---------------------------------------------------------------------------
+
+fs.mkdirSync(OUT, { recursive: true });
+const done = [];
+const allWarnings = [];
+for (const scene of SCENES) {
+  if (ONLY.length && !ONLY.includes(scene.id)) continue;
+  const env = new Env();
+  let stages;
+  try {
+    stages = scene.build(env);
+  } finally {
+    env.close();
+  }
+  for (const s of stages) for (const w of s.warnings || []) allWarnings.push(`${scene.id}/${s.title}: ${w}`);
+  fs.writeFileSync(path.join(OUT, `${scene.id}.html`), pageHtml({ title: scene.title, intro: scene.intro, stages }), "utf8");
+  done.push(scene);
+  console.log(`  ${scene.id}.html: ${stages.length} Bühnen, ${stages.reduce((a, s) => a + s.count, 0)} Teile`);
+}
+if (!ONLY.length || ONLY.length === SCENES.length) {
+  fs.writeFileSync(path.join(OUT, "index.html"), indexHtml(done), "utf8");
+}
+console.log(`Spiegel geschrieben: ${OUT}`);
+for (const f of fs.readdirSync(OUT).filter((f) => f.endsWith(".html"))) console.log("  " + path.join(OUT, f));
+const warnings = [...sceneWarnings.map((w) => "Szene: " + w), ...allWarnings];
+console.log(`Warnungen: ${warnings.length}`);
+for (const w of warnings.slice(0, 40)) console.log("  - " + w);
+if (warnings.length > 40) console.log(`  ... und ${warnings.length - 40} weitere`);
