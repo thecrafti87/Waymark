@@ -118,6 +118,9 @@ local function buildDialog()
   frame:SetScript("OnHide", function()
     d.onYes = nil
   end)
+  if type(UISpecialFrames) == "table" then
+    table.insert(UISpecialFrames, "WaymarkGoalDialog") -- Esc schließt das Feld
+  end
   frame:Hide()
   return d
 end
@@ -242,6 +245,13 @@ local function buildMenu()
   pcall(m.frame.SetFrameStrata, m.frame, "FULLSCREEN_DIALOG")
   m.frame:EnableMouse(true)
   makeBackground(m.frame, 0.05, 0.05, 0.08, 0.98)
+  -- Esc oder jedes andere Schließen des Menüs nimmt auch das Klick-Fangfeld weg
+  m.frame:SetScript("OnHide", function()
+    m.catcher:Hide()
+  end)
+  if type(UISpecialFrames) == "table" then
+    table.insert(UISpecialFrames, "WaymarkGoalMenu")
+  end
   m.title = makeText(m.frame, "GameFontNormal")
   m.title:SetPoint("TOPLEFT", m.frame, "TOPLEFT", 8, -8)
   m.title:SetWidth(194)
@@ -596,7 +606,10 @@ local function fillCarry(row, item)
   row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -12)
   row.tipA, row.tipB = L.tipResume, L.tipCarryDrop
   row.act.a = function()
-    Goals.resume(item.uid)
+    local goal, err = Goals.resume(item.uid)
+    if not goal then
+      ns.print(L[err] or L.goalErrParam) -- zum Beispiel "Im Kampf geht das nicht"
+    end
     Bar.refresh()
   end
   row.act.b = function()
@@ -609,7 +622,7 @@ local function fillCarry(row, item)
 end
 
 -- Zeilen der Leiste: { kind = "head" | "goal" | "carry" | "carryall" | "note", ... }
-local function buildLines()
+local function buildLines(narrow)
   local lines = {}
   local set = settings()
   local hideDone = set.hideDone == true
@@ -666,7 +679,7 @@ local function buildLines()
     add(today)
   end
   if #long > 0 then
-    local collapsed = set.longCollapsed == true
+    local collapsed = set.longCollapsed == true and not narrow -- die schmale Leiste zeigt alle Ziele
     lines[#lines + 1] = { kind = "head", text = collapsed and string.format(L.barLongCollapsed, #long) or L.spanLong, toggle = true,
       tip = L.barTipLong }
     if not collapsed then
@@ -677,9 +690,9 @@ local function buildLines()
     lines[#lines + 1] = { kind = "note", text = string.format(L.barMoreGoals, hidden) }
   end
   if #list == 0 and #carry == 0 then
-    lines[#lines + 1] = { kind = "empty", text = L.barEmpty }
+    lines[#lines + 1] = { kind = "empty", text = L.barEmpty, narrowText = L.barNarrowEmpty }
   elseif #today + #long == 0 and #list > 0 then
-    lines[#lines + 1] = { kind = "empty", text = L.barAllDone }
+    lines[#lines + 1] = { kind = "empty", text = L.barAllDone, narrowText = L.barNarrowDone }
   end
   return lines, today, long
 end
@@ -730,15 +743,52 @@ function Bar.render()
     return
   end
   local narrow = flag("barCollapsed", false)
-  local lines = buildLines()
+  local lines = buildLines(narrow)
   local y = HEAD + 4
   local used = 0
   frame:SetWidth(narrow and NARROW or WIDTH)
   if narrow then
     -- schmale Leiste: ein Symbol und Prozent je Ziel
     local count = 0
+    local carryCount = #Goals.carryOver()
+    local function plainRow(text, tip, onClick, height)
+      local row = rowAt(used + 1)
+      if not row then
+        return
+      end
+      used = used + 1
+      resetRow(row)
+      row:SetWidth(NARROW - 12)
+      row:SetHeight(height)
+      row.title:SetWidth(NARROW - 12)
+      pcall(row.title.SetMaxLines, row.title, 2)
+      row.title:SetText(text)
+      row.title:SetTextColor(0.85, 0.85, 0.85)
+      row.tip = function()
+        return tip
+      end
+      row.onClick = onClick
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -y)
+      row:Show()
+      y = y + height + 4
+    end
+    local function openStock()
+      Hub.show()
+      Hub.setTab("stock")
+    end
+    if carryCount > 0 then
+      -- "Gestern offen" als Zahl-Zeile: ein Klick zeigt die Ziele im Fenster
+      plainRow(string.format(L.barNarrowCarry, carryCount), { L.carryHeading, L.carryExplain }, openStock, 16)
+    end
     for _, line in ipairs(lines) do
-      if line.kind == "goal" then
+      if line.kind == "empty" then
+        plainRow(line.narrowText or line.text, line.text, function()
+          if ns.GoalWizard then
+            ns.GoalWizard.open()
+          end
+        end, 28)
+      elseif line.kind == "goal" then
         local row = rowAt(used + 1)
         if row then
           used = used + 1
@@ -753,7 +803,7 @@ function Bar.render()
       end
     end
     if count == 0 then
-      y = y + 4
+      y = y + 2
     end
   else
     for _, line in ipairs(lines) do
@@ -833,6 +883,8 @@ function Bar.applyTexts()
   ui.title:SetShown(not narrow)
   ui.add:SetShown(not narrow)
   ui.close:SetShown(not narrow)
+  ui.gear:SetShown(not narrow)
+  ui.header:SetWidth(narrow and NARROW or WIDTH)
 end
 
 local function build()
@@ -856,7 +908,7 @@ local function build()
   ui.header:SetScript("OnDragStop", savePosition)
   ui.title = makeText(ui.header, "GameFontNormal")
   ui.title:SetPoint("LEFT", ui.header, "LEFT", 8, 0)
-  ui.title:SetWidth(120)
+  ui.title:SetWidth(100)
   ui.close = newButton(frame, 22, 18, function()
     settings().bar = false
     Bar.applySettings()
@@ -877,6 +929,14 @@ local function build()
   end)
   ui.add:SetPoint("RIGHT", ui.collapse, "LEFT", -2, 0)
   setButtonText(ui.add, "+")
+  ui.gear = newButton(frame, 22, 18, function()
+    Hub.openGoalMenu()
+  end)
+  ui.gear:SetPoint("RIGHT", ui.add, "LEFT", -2, 0)
+  setButtonText(ui.gear, "...")
+  attachTip(ui.gear, function()
+    return L.barTipSettings
+  end)
   attachTip(ui.add, function()
     return L.barTipAdd
   end)
@@ -952,6 +1012,34 @@ function Bar.scheduleRefresh()
 end
 
 Goals.addListener(Bar.scheduleRefresh)
+
+-- Meldungen brauchen eine Auswertung, auch wenn Leiste und Fenster zu sind: Solange eine Meldung an ist und es offene Ziele gibt,
+-- wertet ein eigener, entprellter Hörer die Ziele aus (höchstens einmal je Sekunde, nie im Kampf; sonst danach, einmal).
+function Bar.watch()
+  if ns.inCombat() then
+    ns.afterCombat(Bar.watch)
+    return
+  end
+  Goals.list() -- die Auswertung löst die Haken goalDone und goalMilestone aus
+end
+
+local function watching()
+  if not (flag("celebrate", true) or flag("sound", true) or flag("milestones", true)) then
+    return false
+  end
+  for _, goal in ipairs(ns.db and type(ns.db.goals) == "table" and ns.db.goals or {}) do
+    if type(goal) == "table" and not goal.announced then
+      return true
+    end
+  end
+  return false
+end
+
+Goals.addListener(function()
+  if watching() then
+    ns.schedule("goalwatch", 1, Bar.watch)
+  end
+end)
 
 ns.addHook("init", function()
   Bar.applySettings(true)

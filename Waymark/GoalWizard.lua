@@ -506,9 +506,10 @@ local function setEnabled(button, enabled)
   Compat.callMethod(button, "SetEnabled", enabled)
 end
 
-local function goStep(step)
+local function goStep(step, notice)
   state.step = step
   state.general = nil
+  state.notice = notice
   render()
 end
 
@@ -749,14 +750,22 @@ end
 -- Umschalt-Klick auf einen Gegenstand oder Zauber im Spiel setzt einen Link ein. Annahme, im Spiel prüfen:
 -- ChatEdit_InsertLink gibt es und wird bei Umschalt-Klick auf Gegenstände und Zauberbuch-Einträge aufgerufen
 -- (HandleModifiedItemClick ruft es auf). Wir hängen uns nur mit hooksecurefunc dran und tun nichts, wenn keines unserer Felder den Fokus hat.
+local lastInserted, lastInsertedAt = nil, 0
+
 local function onInsertLink(link)
   if type(link) ~= "string" then
+    return
+  end
+  -- Beide Haken (ChatEdit_InsertLink und ChatFrameUtil.InsertLink) können für denselben Klick laufen: nur einmal einfügen
+  local now = (type(GetTime) == "function") and GetTime() or 0
+  if link == lastInserted and now - lastInsertedAt < 0.2 then
     return
   end
   for _, box in ipairs(ui.editBoxes or {}) do
     local ok, focused = Compat.callMethod(box, "HasFocus")
     local okShown, visible = Compat.callMethod(box, "IsVisible")
     if ok and focused == true and okShown and visible == true then
+      lastInserted, lastInsertedAt = link, now
       Compat.callMethod(box, "Insert", link)
       return
     end
@@ -764,10 +773,18 @@ local function onInsertLink(link)
 end
 
 local function hookLinks()
-  if Compat.has("hooksecurefunc") and Compat.has("ChatEdit_InsertLink") then
-    pcall(hooksecurefunc, "ChatEdit_InsertLink", function(link)
-      ns.safe("wizard:link", onInsertLink, link)
-    end)
+  if not Compat.has("hooksecurefunc") then
+    return
+  end
+  local function handler(link)
+    ns.safe("wizard:link", onInsertLink, link)
+  end
+  if Compat.has("ChatEdit_InsertLink") then
+    pcall(hooksecurefunc, "ChatEdit_InsertLink", handler)
+  end
+  -- Annahme, im Spiel prüfen: neuere Fassungen haben ChatFrameUtil.InsertLink (ChatEdit_InsertLink ruft es oder wird dadurch ersetzt)
+  if Compat.has("ChatFrameUtil.InsertLink") then
+    pcall(hooksecurefunc, _G.ChatFrameUtil, "InsertLink", handler)
   end
 end
 
@@ -880,7 +897,7 @@ local function newSlot(index)
     local button
     button = newButton(slot.frame, 104, 22, function()
       local choice = button.choice
-      if not choice or not slot.field then
+      if not choice or not slot.field or inCombat() then
         return
       end
       local field = slot.field
@@ -901,7 +918,7 @@ local function newSlot(index)
     local button
     button = newButton(slot.frame, 150, 20, function()
       local suggestion = button.suggestion
-      if suggestion and slot.field then
+      if suggestion and slot.field and not inCombat() then
         state.vals[slot.field.key] = tostring(suggestion.value)
         clearError(slot.field.key)
         render()
@@ -950,6 +967,7 @@ local function configureSlot(slot, field)
         button.choice = choice
         setButtonText(button, choice.label)
         markSelected(button, state.vals[key] == choice.value)
+        setEnabled(button, not inCombat())
         button:SetWidth(kind == "character" and 220 or 104)
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", (number - 1) * ((kind == "character") and 228 or 108), -18)
@@ -976,6 +994,7 @@ local function configureSlot(slot, field)
       height = height + 18
     end
   elseif kind == "spell" then
+    Compat.callMethod(slot.edit, "SetMaxLetters", 255) -- ein Zauberbuch-Link ist länger als eine Zahl
     slot.edit:SetWidth(CONTENT_W - 8)
     slot.edit:Show()
     slot.syncing = true
@@ -984,6 +1003,7 @@ local function configureSlot(slot, field)
     slot.hint:SetText(L.wizTipSpell)
     height = height + 18
   elseif kind == "text" then
+    Compat.callMethod(slot.edit, "SetMaxLetters", 400) -- 120 sichtbare Zeichen, Links brauchen mehr
     slot.edit:SetWidth(CONTENT_W - 8)
     slot.edit:Show()
     slot.syncing = true
@@ -993,6 +1013,7 @@ local function configureSlot(slot, field)
     height = height + 18
   else
     -- Zahl: Eingabefeld und Vorschläge
+    Compat.callMethod(slot.edit, "SetMaxLetters", 9)
     slot.edit:SetWidth(160)
     slot.edit:Show()
     slot.syncing = true
@@ -1004,6 +1025,7 @@ local function configureSlot(slot, field)
       if button then
         button.suggestion = suggestion
         setButtonText(button, suggestion.label)
+        setEnabled(button, not inCombat())
         button:Show()
       end
     end
@@ -1057,6 +1079,7 @@ local function renderStep2()
       button.id = id
       setButtonText(button, L[Goals.defs[id].titleKey])
       markSelected(button, id == state.id)
+      setEnabled(button, not inCombat())
       button:Show()
     else
       button:Hide()
@@ -1160,6 +1183,7 @@ render = function()
   setEnabled(ui.back, not combat)
   setEnabled(ui.next, not combat)
   ui.status:SetText(combat and L.goalErrCombat or (state.status and L[state.status]) or "")
+  ui.notice:SetText((state.step == 2 and state.notice) or "")
 end
 Wizard.render = render
 
@@ -1199,12 +1223,35 @@ local function setSpan(span)
   if state.span == span or not (state.offered[state.id] or {})[span] then
     return
   end
+  local before = {}
+  for _, field in ipairs(state.fields) do
+    before[field.key] = specOf(field)
+  end
   state.span = span
   state.noteError, state.general = nil, nil
   loadFields()
-  syncValues()
+  -- Ändern sich dadurch die Felder (zum Beispiel Stufe statt Punkte), geht es mit einem Hinweis zurück zu Schritt 2
+  local changed = false
+  local count = 0
+  for _, field in ipairs(state.fields) do
+    count = count + 1
+    if before[field.key] ~= specOf(field) then
+      changed = true
+    end
+  end
+  for _ in pairs(before) do
+    count = count - 1
+  end
+  if count ~= 0 then
+    changed = true
+  end
+  syncValues() -- was gleich bleibt (Fraktion, Beruf), behält seinen Wert
   Wizard.updateLive()
-  render()
+  if changed then
+    goStep(2, string.format(L.wizSpanChanged, span == "today" and L.spanToday or L.spanLong))
+  else
+    render()
+  end
 end
 
 -- Von Schritt 2 nach 3: die Eingaben prüfen (derselbe Wortlaut wie bei Goals.create), erst dann weiter
@@ -1447,7 +1494,7 @@ local function build()
   for index = 1, 3 do
     local button = newButton(ui.content, 150, 22, function()
       local id = ui.kinds[index].id
-      if id and id ~= state.id then
+      if id and id ~= state.id and not inCombat() then
         chooseDef(id)
         render()
       end
@@ -1536,6 +1583,11 @@ local function build()
   ui.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 46)
   ui.status:SetWidth(CONTENT_W)
   ui.status:SetTextColor(1, 0.35, 0.3)
+  ui.notice = makeText(frame)
+  ui.notice:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 74)
+  ui.notice:SetWidth(CONTENT_W)
+  ui.notice:SetTextColor(1, 0.82, 0)
+  pcall(ui.notice.SetWordWrap, ui.notice, true)
   ui.back = newButton(frame, 110, 24, goBack)
   ui.back:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 14)
   ui.next = newButton(frame, 150, 24, onNext)
@@ -1592,6 +1644,7 @@ function Wizard.open()
   state.step, state.cat, state.id, state.span = 1, nil, nil, nil
   state.fields, state.vals, state.names, state.sig, state.errors = {}, {}, {}, {}, {}
   state.general, state.noteError, state.status, state.note = nil, nil, nil, ""
+  state.notice = nil
   state.live, state.liveInfo, state.picker = nil, nil, nil
   ui.noteEdit:SetText("")
   Wizard.refreshAvail()
@@ -1613,6 +1666,10 @@ ns.addHook("combatEnd", function()
   if ui.frame and ui.frame:IsShown() then
     if state.step == 1 then
       Wizard.refreshAvail()
+    elseif state.step == 2 then
+      loadFields()
+      syncValues()
+      Wizard.updateLive()
     end
     render()
   end

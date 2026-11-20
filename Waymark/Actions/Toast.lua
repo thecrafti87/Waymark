@@ -242,6 +242,7 @@ end)
 local goalUi
 local goalQueue = {}
 local goalShowing = false
+local goalCurrent -- der Text, der gerade zu sehen ist
 local goalGeneration = 0
 
 local function buildGoalToast()
@@ -290,6 +291,7 @@ local function finishGoalToast(generation)
     goalUi.frame:Hide()
   end
   goalShowing = false
+  goalCurrent = nil
   if #goalQueue > 0 then
     showNextGoal()
   end
@@ -308,6 +310,7 @@ showNextGoal = function()
     Toast.goalUi = goalUi
   end
   local text = table.remove(goalQueue, 1)
+  goalCurrent = text
   goalUi.text:SetText(text)
   goalUi.frame:Show()
   goalShowing = true
@@ -332,6 +335,10 @@ end
 
 ns.addHook("combatStart", function()
   if goalUi then
+    if goalShowing and goalCurrent then
+      table.insert(goalQueue, 1, goalCurrent) -- der gezeigte Toast kommt nach dem Kampf noch einmal
+    end
+    goalCurrent = nil
     goalUi.frame:Hide()
     goalGeneration = goalGeneration + 1
     goalShowing = false

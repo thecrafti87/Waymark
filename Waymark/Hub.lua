@@ -1131,7 +1131,10 @@ local function buildRow(index)
       Goals.move(entry.entry.index, -1)
       Hub.refreshGoals()
     elseif row.hideMode == "carry" and entry.kind == "carry" then
-      Goals.resume(entry.item.uid)
+      local goal, err = Goals.resume(entry.item.uid)
+      if not goal then
+        ns.print(L[err] or L.goalErrParam)
+      end
       Hub.refreshGoals()
     elseif row.hideMode == "budget" then
       Planner.setBudget(30)
@@ -1961,10 +1964,10 @@ local function buildGoalMenu()
 end
 
 function Hub.openGoalMenu()
-  if not ui.frame then
-    Hub.show()
+  if not (ui.frame and ui.frame:IsShown()) then
+    Hub.show() -- das Feld gehört zum Hauptfenster (im Kampf öffnet es nicht)
   end
-  if not ui.goalMenu then
+  if not (ui.frame and ui.frame:IsShown()) or not ui.goalMenu then
     return
   end
   ui.goalMenu:Show()

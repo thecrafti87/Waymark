@@ -566,14 +566,23 @@ end
 function frameMethods:GetName() return self._name end
 function frameMethods:GetParent() return self._parent end
 function frameMethods:SetParent(parent) self._parent = parent end
+function frameMethods:SetMaxLetters(n) self._maxLetters = n end
+local function clip(self, text)
+  -- Wie im Spiel: ein Eingabefeld nimmt höchstens SetMaxLetters Zeichen an (hier Bytes, die Prüfungen nutzen großzügige Grenzen)
+  if self._type == "EditBox" and self._maxLetters and self._maxLetters > 0 and type(text) == "string" and #text > self._maxLetters then
+    return string.sub(text, 1, self._maxLetters)
+  end
+  return text
+end
 function frameMethods:SetText(text)
   local old = self._text
+  text = clip(self, text)
   self._text = text
   -- Wie im Spiel: ein Eingabefeld meldet jede Änderung (auch aus dem Code, dann mit userInput = false)
   if self._type == "EditBox" and old ~= text and self._scripts.OnTextChanged then self._scripts.OnTextChanged(self, false) end
 end
 function frameMethods:Insert(text)
-  self._text = (self._text or "") .. text
+  self._text = clip(self, (self._text or "") .. text)
   if self._scripts.OnTextChanged then self._scripts.OnTextChanged(self, true) end
 end
 function frameMethods:SetFocus() self._focus = true end
@@ -1287,13 +1296,15 @@ local function installGoalsCommon()
   if not M.opts.noHonor then
     function GetPVPSessionStats() read() return maybeSecret(M.pvpKills), 0 end
   end
-  function hooksecurefunc(name, hook)
-    local original = _G[name]
-    if type(original) ~= "function" then error("hooksecurefunc: " .. tostring(name) .. " ist keine Funktion") end
+  function hooksecurefunc(name, hook, third)
+    -- zwei Schreibweisen: hooksecurefunc("Name", fn) und hooksecurefunc(Tabelle, "Name", fn)
+    local holder, key = _G, name
+    if type(name) == "table" then holder, key, hook = name, hook, third end
+    local original = holder[key]
+    if type(original) ~= "function" then error("hooksecurefunc: " .. tostring(key) .. " ist keine Funktion") end
     M.hooked = M.hooked or {}
-    M.hooked[#M.hooked + 1] = name
-    _G[name] = function(...)
-      local result = { n = select("#", ...) }
+    M.hooked[#M.hooked + 1] = key
+    holder[key] = function(...)
       local packed = { original(...) }
       hook(...)
       return unpack_(packed)
@@ -1438,6 +1449,10 @@ local function installCommon()
   function PlaySound(id) M.sounds[#M.sounds + 1] = id end
   function IsShiftKeyDown() return M.shift end
   function ChatEdit_InsertLink(link) M.insertedLinks[#M.insertedLinks + 1] = link return false end
+  -- Annahme für Forever: neuere Fassungen haben ChatFrameUtil.InsertLink (Waymark hakt beide, nur wenn sie da sind)
+  if not M.opts.noChatFrameUtil then
+    ChatFrameUtil = { InsertLink = function(link) M.insertedLinks[#M.insertedLinks + 1] = link return false end }
+  end
   function OpenAllBags() M.bagsOpened = (M.bagsOpened or 0) + 1 end
   Minimap = createFrame("Frame", "Minimap")
   TRADE_SKILLS = "Berufe"

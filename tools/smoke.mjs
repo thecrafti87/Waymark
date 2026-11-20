@@ -61,7 +61,8 @@ function same(text, actual, expected) {
 // Schaltet die Leiste "Meine Ziele" aus (die Abläufe aus früheren Fassungen messen, wann etwas gelesen oder ausgewertet wird:
 // eine offene Leiste wertet die Ziele bei jeder Änderung des Bestands aus, höchstens einmal je Sekunde. Eigene Abläufe prüfen das mit Leiste.)
 function barOff(env) {
-  env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+  // Auch die Meldungen aus: sie lassen die Ziele im Hintergrund auswerten (eigener Hörer, siehe B3)
+  env.exec("ns.db.settings.goals.bar = false ns.db.settings.goals.celebrate = false ns.db.settings.goals.sound = false ns.db.settings.goals.milestones = false ns.GoalBar.applySettings()");
 }
 
 // ---------------------------------------------------------------------------
@@ -6989,10 +6990,8 @@ function ablaufB1a_AblaufKategorien(env) {
   w.tile("reputation");
   w.next(); // 1000 Punkte, Schritt 3
   w.span3("long");
-  same("B1 Ruf: im Schritt 3 auf Langfristig wechseln lädt die Felder neu (Stufe statt Punkte)", [w.span(), w.step()], ["long", 3]);
-  ok("B1 Ruf: der Satz folgt dem Zeitraum", /^Langfristig: Donnerfels: /.test(w.sentence()), w.sentence());
-  w.back();
-  same("B1 Ruf langfristig: zurück zu Schritt 2 mit Fraktion, Modus und Stufenwahl", [w.step(), w.slotShown(1), w.slotShown(2), w.slotShown(3)], [2, true, true, true]);
+  same("B1 Ruf: im Schritt 3 auf Langfristig wechseln ändert die Felder (Stufe statt Punkte): zurück zu Schritt 2 mit Hinweissatz", [w.span(), w.step(), env.ev(`${WZ}.ui.notice:GetText()`)], ["long", 2, "Für „Langfristig“ gelten andere Angaben (zum Beispiel eine Stufe statt Punkte). Prüfe sie und klicke auf „Weiter“."]);
+  same("B1 Ruf langfristig: Fraktion bleibt, dazu Modus und Stufenwahl", [w.slotSelectText(1), w.slotShown(1), w.slotShown(2), w.slotShown(3)], ["Donnerfels", true, true, true]);
   w.choice(2, 2); // Modus: Rufpunkte insgesamt
   same("B1 Ruf nach Punkten: der Zielwert ist jetzt eine Zahl, vorbelegt mit 3000", [env.ev(`${WZ}.state.vals.mode`), env.ev(`${WZ}.ui.slots[3].edit:IsShown()`), env.ev(`${WZ}.ui.slots[3].edit:GetText()`)], ["points", true, "3000"]);
   w.text(3, "9000");
@@ -7002,7 +7001,6 @@ function ablaufB1a_AblaufKategorien(env) {
   w.tile("reputation");
   w.next();
   w.span3("long");
-  w.back();
   w.choice(3, 2); // Stufe Wohlwollend (6)
   w.next();
   ok("B1 Ruf nach Stufe: Satz mit Stufenname", /^Langfristig: Donnerfels: (Wohlwollend|Stufe 6)$/.test(w.sentence()), w.sentence());
@@ -7666,6 +7664,7 @@ function ablaufB3_Meldungen(env) {
   env.exec("ns.Hub.ui.frame:Hide()");
   // Kampf: der Toast wartet
   env.exec("ns.db.settings.goals.sound = true");
+  env.advance(6);
   const g4 = make(env, { id: "check", span: "today", text: "Viertes" }).goal;
   env.exec("Mock.setCombat(true)");
   env.exec(`ns.Toast.goal("Ziel erreicht: Test im Kampf")`);
@@ -7687,7 +7686,7 @@ function ablaufB3_Meldungen(env) {
 // B3: Hinweis beim Einloggen, wenn Ziele von gestern offen sind
 function ablaufB3b_LoginHinweis(env) {
   const carry = (n) => `WaymarkDB = { schema = 1, carryOver = { ${Array.from({ length: n }, (_, i) => `{ id = "counter", uid = "g1-${i}", char = "Waldläufer-Testrealm", span = "today", day = "2020-01-01", text = "Alt ${i}", target = 3, count = 0, created = 1 }`).join(", ")} } }`;
-  for (const [n, pattern] of [[2, /2 Ziele von gestern sind noch offen\. \/wm ziele/], [1, /1 Ziel von gestern ist noch offen\. \/wm ziele/]]) {
+  for (const [n, pattern] of [[2, /2 Ziele von gestern sind noch offen\. Mit \/wm findest du sie im Reiter Stand\./], [1, /1 Ziel von gestern ist noch offen\. Mit \/wm findest du es im Reiter Stand\./]]) {
     const e = new Env(env.variant);
     e.boot({ before: carry(n) });
     e.advance(8);
@@ -7848,8 +7847,8 @@ function ablaufB6_Tasten(env) {
   env.advance(2);
   if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   const xml = fs.readFileSync(path.join(addonDir, "Bindings.xml"), "utf8");
-  const bindings = [...xml.matchAll(/<Binding\s+name="([^"]+)"\s+header="([^"]+)"[^>]*>([\s\S]*?)<\/Binding>/g)].map((m) => ({ name: m[1], header: m[2], body: m[3].trim() }));
-  same("B6 Bindings.xml: zwei Tastenbelegungen unter der Überschrift WAYMARK", bindings.map((b) => [b.name, b.header]), [["WAYMARK_HUB", "WAYMARK"], ["WAYMARK_BAR", "WAYMARK"]]);
+  const bindings = [...xml.matchAll(/<Binding\s+name="([^"]+)"(?:\s+header="([^"]+)")?[^>]*>([\s\S]*?)<\/Binding>/g)].map((m) => ({ name: m[1], header: m[2] ?? null, body: m[3].trim() }));
+  same("B6 Bindings.xml: zwei Tastenbelegungen, die Überschrift WAYMARK nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["WAYMARK_HUB", "WAYMARK"], ["WAYMARK_BAR", null]]);
   same("B6 Bindings.xml: Überschrift und Namen kommen aus Locale.lua (Deutsch)", [env.ev("BINDING_HEADER_WAYMARK"), env.ev("BINDING_NAME_WAYMARK_HUB"), env.ev("BINDING_NAME_WAYMARK_BAR")], ["Waymark", "Waymark öffnen", "Leiste „Meine Ziele“ ein/aus"]);
   if (!nothing) {
     env.exec("ns.setLanguage('en')");
@@ -7935,7 +7934,7 @@ function ablaufB7_Texte(env) {
     same(`B7 ${lang}: eingeklappte Leiste: keine Lücken`, brokenTexts(env), []);
     env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
     const bar = env.ev(`(function() local t = {} for _, r in ipairs(${BAR}.ui.rows) do if r:IsShown() then t[#t + 1] = { r.title:GetText(), r.value:GetText(), r.detail:GetText() } end end return t end)()`);
-    ok(`B7 ${lang}: die Texte der Leiste haben keine Lücken`, bar.every((row) => row.every((t) => !/^\[[%w_]+\]$/.test(t) && !/%[sd]/.test(t))), bar);
+    ok(`B7 ${lang}: die Texte der Leiste haben keine Lücken`, bar.every((row) => row.every((t) => !/^\[[\w_]+\]$/.test(t) && !/%[sd]/.test(t))), bar);
   }
   // Im Code steht kein sichtbarer Text: nur Zeichen ("+", "-", "X", ...) und Schlüssel
   for (const file of ["GoalBar.lua", "GoalWizard.lua"]) {
@@ -7943,10 +7942,317 @@ function ablaufB7_Texte(env) {
     const literals = [...code.matchAll(/Set(?:Text|FormattedText)\(\s*"([^"]*)"/g)].map((m) => m[1]);
     same(`B7 ${file}: SetText mit einem Text im Code nur für Zeichen`, literals.filter((t) => t !== "" && !/^[+\-X]$/.test(t)), []);
     const buttons = [...code.matchAll(/setButtonText\([^,]+,\s*"([^"]*)"\)/g)].map((m) => m[1]);
-    same(`B7 ${file}: Knopfbeschriftungen im Code nur Zeichen`, buttons.filter((t) => !/^[+\-X]$/.test(t)), []);
+    same(`B7 ${file}: Knopfbeschriftungen im Code nur Zeichen`, buttons.filter((t) => !/^([+\-X]|\.\.\.)$/.test(t)), []);
   }
   noForbidden(env, "B7");
   env.clean("B7 Texte");
+}
+
+
+// ---------------------------------------------------------------------------
+// Nachbesserung 0.6.0 Teil B nach der Prüfung
+// ---------------------------------------------------------------------------
+
+// Eingabefelder: Höchstlänge je Art, beide Link-Haken ohne doppeltes Einfügen
+function ablaufC1_Eingabefelder(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  const max = (i) => env.ev(`${WZ}.ui.slots[${i}].edit._maxLetters`);
+  w.open();
+  w.tile("profession");
+  same("C1 Zahlenfeld: höchstens 9 Zeichen", max(2), 9);
+  w.text(2, "123456789012");
+  same("C1 Zahlenfeld: 12 Ziffern werden auf 9 gekürzt (der Mock setzt SetMaxLetters durch)", env.ev(`${WZ}.ui.slots[2].edit:GetText()`), "123456789");
+  w.cancel();
+  w.open();
+  w.tile("free");
+  same("C1 Textfeld (eigenes Ziel): 400 Zeichen", max(1), 400);
+  const long = "y".repeat(300);
+  w.text(1, long);
+  same("C1 Textfeld: ein langer Text bleibt ganz im Feld", env.ev(`#${WZ}.ui.slots[1].edit:GetText()`), 300);
+  w.text(1, "z".repeat(450));
+  same("C1 Textfeld: über 400 wird gekürzt", env.ev(`#${WZ}.ui.slots[1].edit:GetText()`), 400);
+  w.cancel();
+  w.open();
+  w.tile("spell");
+  same("C1 Zauberfeld: 255 Zeichen", max(1), 255);
+  const link = "|cff71d5ff|Hspell:1459:0|h[Feuerblitz]|h|r";
+  env.exec(`${WZ}.ui.slots[1].edit:SetFocus() ChatEdit_InsertLink(${JSON.stringify(link)})`);
+  same("C1 Zauberfeld: der ganze Link passt hinein (nicht auf 9 Zeichen gekürzt)", env.ev(`${WZ}.ui.slots[1].edit:GetText()`), link);
+  w.next(); w.next();
+  same("C1 Zauber aus dem Link angelegt", [w.last().id, w.last().param], ["spell", 1459]);
+  // Beide Haken (ChatEdit_InsertLink und ChatFrameUtil.InsertLink): ein Klick, ein Link
+  w.open();
+  w.tile("spell");
+  env.advance(1);
+  env.exec(`${WZ}.ui.slots[1].edit:SetFocus() ChatEdit_InsertLink(${JSON.stringify(link)}) ChatFrameUtil.InsertLink(${JSON.stringify(link)})`);
+  same("C1 beide Haken für denselben Klick: der Link steht nur einmal im Feld", env.ev(`${WZ}.ui.slots[1].edit:GetText()`), link);
+  env.advance(1);
+  env.exec(`${WZ}.ui.slots[1].edit:SetText("") ChatFrameUtil.InsertLink(${JSON.stringify(link)})`);
+  same("C1 auch ChatFrameUtil.InsertLink allein fügt ein", env.ev(`${WZ}.ui.slots[1].edit:GetText()`), link);
+  w.cancel();
+  // ohne ChatFrameUtil geht es weiter
+  const e2 = new Env(env.variant);
+  e2.boot({ opts: { noChatFrameUtil: true } });
+  e2.advance(2);
+  barOff(e2);
+  wizardWorld(e2);
+  const w2 = wiz(e2);
+  w2.open();
+  w2.tile("spell");
+  e2.exec(`${WZ}.ui.slots[1].edit:SetFocus() ChatEdit_InsertLink(${JSON.stringify(link)})`);
+  same("C1 ohne ChatFrameUtil: ChatEdit_InsertLink genügt", e2.ev(`${WZ}.ui.slots[1].edit:GetText()`), link);
+  e2.clean("C1 ohne ChatFrameUtil");
+  noForbidden(env, "C1");
+  env.clean("C1 Eingabefelder");
+}
+
+// Zeitraumwechsel in Schritt 3: bleiben die Felder gleich, bleibt es bei Schritt 3; sonst zurück mit Hinweis, Werte bleiben
+function ablaufC2_Zeitraumwechsel(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  w.open();
+  w.tile("profession");
+  w.text(2, "7");
+  w.next();
+  w.span3("long");
+  same("C2 gleiche Felder (Beruf heute und langfristig): es bleibt bei Schritt 3, der Wert bleibt", [w.span(), w.step(), env.ev(`${WZ}.state.vals.target`), env.ev(`${WZ}.ui.notice:GetText()`)], ["long", 3, "7", ""]);
+  w.cancel();
+  w.open();
+  w.tile("level");
+  w.next();
+  w.span3("long");
+  same("C2 Stufe heute -> langfristig: die Einheit fällt weg, zurück zu Schritt 2 mit Hinweis", [w.span(), w.step(), /^Für „Langfristig“ gelten andere Angaben/.test(env.ev(`${WZ}.ui.notice:GetText()`))], ["long", 2, true]);
+  w.next();
+  same("C2 danach weiter zu Schritt 3, der Hinweis ist weg", [w.step(), env.ev(`${WZ}.ui.notice:GetText()`)], [3, ""]);
+  w.span3("today");
+  same("C2 und wieder zurück zu 'Heute': Schritt 2 mit Hinweis 'Heute'", [w.step(), /„Heute“/.test(env.ev(`${WZ}.ui.notice:GetText()`))], [2, true]);
+  w.back();
+  same("C2 Zurück löscht den Hinweis (Schritt 1)", [w.step(), env.ev(`${WZ}.ui.notice:GetText()`)], [1, ""]);
+  // Fraktion bleibt beim Wechsel erhalten
+  env.exec("ns.setLanguage('de')");
+  w.tile("reputation");
+  w.select(1);
+  w.pick(2);
+  const chosen = w.slotSelectText(1);
+  w.next();
+  w.span3("long");
+  same("C2 Ruf: die gewählte Fraktion bleibt beim Wechsel des Zeitraums", [w.slotSelectText(1), chosen, w.step()], [chosen, chosen, 2]);
+  env.clean("C2 Zeitraumwechsel");
+}
+
+// Kampf in Schritt 2: Art-, Wahl- und Vorschlagsknöpfe aus, Handler ignorieren Klicks, nach dem Kampf neu geladen
+function ablaufC3_KampfSchritt2(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  w.open();
+  w.tile("gold");
+  w.kind(2); // Gold farmen: Vorschläge
+  const sugg = () => env.ev(`${WZ}.ui.slots[1].sugg[1]:IsEnabled()`);
+  same("C3 vor dem Kampf sind Art- und Vorschlagsknöpfe an", [sugg(), env.ev(`${WZ}.ui.kinds[1]:IsEnabled()`)], [true, true]);
+  env.exec("Mock.setCombat(true)");
+  same("C3 im Kampf: Art- und Vorschlagsknöpfe sind aus", [sugg(), env.ev(`${WZ}.ui.kinds[1]:IsEnabled()`), env.ev(`${WZ}.ui.kinds[2]:IsEnabled()`)], [false, false, false]);
+  const reads = env.reads();
+  w.sugg(1, 1);
+  w.kind(1);
+  same("C3 im Kampf: ein Klick auf Vorschlag und Art ändert nichts", [env.ev(`${WZ}.ui.slots[1].edit:GetText()`), w.id()], ["100", "goldfarm"]);
+  same("C3 im Kampf nichts gelesen", env.reads(), reads);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("C3 nach dem Kampf sind die Knöpfe wieder an", [sugg(), env.ev(`${WZ}.ui.kinds[1]:IsEnabled()`)], [true, true]);
+  w.cancel();
+  // Wahlknöpfe (Einheit der Stufe) im Kampf
+  w.open();
+  w.tile("level");
+  env.exec("Mock.setCombat(true)");
+  same("C3 im Kampf: auch die Wahlknöpfe (Einheit) sind aus", env.ev(`${WZ}.ui.slots[1].choices[2]:IsEnabled()`), false);
+  w.choice(1, 2);
+  same("C3 im Kampf: ein Klick auf die Einheit ändert nichts", env.ev(`${WZ}.state.vals.param`), "levels");
+  env.exec(`Mock.fieldCalls = 0 local f = ns.Goals.fields ns.Goals.fields = function(...) Mock.fieldCalls = Mock.fieldCalls + 1 return f(...) end Mock.setCombat(false)`);
+  env.advance(2);
+  ok("C3 nach dem Kampf in Schritt 2: die Felder werden neu geladen", env.ev("Mock.fieldCalls") >= 1, env.ev("Mock.fieldCalls"));
+  same("C3 und die Wahlknöpfe sind wieder an", env.ev(`${WZ}.ui.slots[1].choices[2]:IsEnabled()`), true);
+  noForbidden(env, "C3");
+  env.clean("C3 Kampf Schritt 2");
+}
+
+// Meldungen brauchen keine offene Leiste und kein offenes Fenster: ein eigener, entprellter Hörer wertet aus
+function ablaufC4_Auswertung(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.db.goals = {} ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.Goals.invalidate()");
+  same("C4 Leiste aus, Fenster zu", [env.ev(`${BAR}.ui.frame:IsShown()`), env.ev("ns.Hub.ui.frame == nil or not ns.Hub.ui.frame:IsShown()")], [false, true]);
+  const g = make(env, { id: "counter", span: "today", text: "Im Hintergrund", target: 4 }).goal;
+  env.advance(2);
+  env.clearChat();
+  env.exec(`ns.Goals.update(${JSON.stringify(g.uid)}, { count = 1 })`); // kein manuelles list()
+  env.advance(0.5);
+  ok("C4 entprellt: nach einer halben Sekunde noch nichts", !/geschafft/.test(env.chat()), env.chat());
+  env.advance(1);
+  ok("C4 ohne Leiste und Fenster kommt die Chatzeile (25 Prozent)", /Heute: Im Hintergrund – 25 % geschafft/.test(env.chat()), env.chat());
+  env.exec(`ns.Goals.update(${JSON.stringify(g.uid)}, { count = 4 })`);
+  env.advance(2);
+  ok("C4 erreicht: Toast und Ton kommen auch ohne Leiste und Fenster", env.ev("ns.Toast.goalUi ~= nil and ns.Toast.goalUi.text:GetText()") === "Ziel erreicht: Im Hintergrund" && env.ev("#Mock.sounds") === 1, [env.ev("ns.Toast.goalUi and ns.Toast.goalUi.text:GetText()"), env.ev("#Mock.sounds")]);
+  // höchstens einmal je Sekunde
+  env.exec(`Mock.evals = 0 local d = ns.Goals.defs.counter local e = d.evaluate d.evaluate = function(...) Mock.evals = Mock.evals + 1 return e(...) end`);
+  const h = make(env, { id: "counter", span: "long", text: "Noch offen", target: 50 }).goal;
+  env.exec("Mock.evals = 0 for i = 1, 20 do ns.Goals.invalidate() end");
+  env.advance(0.4);
+  same("C4 zwanzig invalidate in kurzer Zeit: noch keine Auswertung", env.ev("Mock.evals"), 0);
+  env.advance(1);
+  same("C4 danach genau eine Auswertung je Ziel (zwei Ziele)", env.ev("Mock.evals"), 2);
+  // Kampf: nichts, danach einmal
+  env.exec("Mock.evals = 0 Mock.setCombat(true) ns.Goals.invalidate()");
+  const reads = env.reads();
+  env.advance(3);
+  same("C4 im Kampf keine Auswertung, keine Lesezugriffe", [env.ev("Mock.evals"), env.reads()], [0, reads]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  ok("C4 nach dem Kampf einmal", env.ev("Mock.evals") === 2, env.ev("Mock.evals"));
+  // alles aus: keine Auswertung im Hintergrund
+  env.exec("ns.db.settings.goals.celebrate = false ns.db.settings.goals.sound = false ns.db.settings.goals.milestones = false Mock.evals = 0 ns.Goals.invalidate()");
+  env.advance(3);
+  same("C4 alle Meldungen aus, Leiste aus, Fenster zu: nichts wird ausgewertet", env.ev("Mock.evals"), 0);
+  // keine offenen Ziele: auch nichts
+  env.exec("ns.db.settings.goals.celebrate = true ns.db.goals = {} Mock.evals = 0 ns.Goals.invalidate()");
+  env.advance(3);
+  same("C4 ohne Ziele wird nichts ausgewertet", env.ev("Mock.evals"), 0);
+  noForbidden(env, "C4");
+  env.clean("C4 Auswertung");
+}
+
+// Leiste: Esc, Zahnrad, Kopfbreite, schmale Leiste mit Gestern offen und leerem Zustand, Fehler beim Wiederaufnehmen
+function ablaufC5_LeisteDetails(env) {
+  env.boot();
+  env.advance(2);
+  const day1 = localEpoch(2026, 11, 19, 12);
+  const day2 = localEpoch(2026, 11, 20, 7);
+  setTime(env, day1);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  make(env, { id: "counter", span: "today", text: "Von gestern", target: 5 });
+  make(env, { id: "check", span: "long", text: "Langes Ziel" });
+  barRefresh(env);
+  // Esc
+  env.exec(`${BAR}.openMenu(ns.db.goals[1].uid)`);
+  ok("C5 Menü und Rückfragefeld stehen in UISpecialFrames (Esc schließt)", env.ev("(function() local m, d = false, false for _, n in ipairs(UISpecialFrames) do if n == 'WaymarkGoalMenu' then m = true end end return m end)()") === true);
+  env.exec(`${BAR}.ui.menu.frame:Hide()`);
+  same("C5 schließt das Menü (Esc), geht auch das Klick-Fangfeld weg", env.ev(`${BAR}.ui.menu.catcher:IsShown()`), false);
+  env.exec(`${BAR}.dialog({ text = "x", yes = "y", onYes = function() end })`);
+  ok("C5 das Rückfragefeld ist in UISpecialFrames", env.ev("(function() for _, n in ipairs(UISpecialFrames) do if n == 'WaymarkGoalDialog' then return true end end return false end)()") === true);
+  env.exec(`${BAR}.ui.dialog.frame:Hide()`);
+  // Zahnrad
+  same("C5 Kopfzeile: Zahnrad '...' neben '+'", env.ev(`ns.Hub.buttonText(${BAR}.ui.gear)`), "...");
+  env.exec(`${BAR}.ui.gear._scripts.OnClick(${BAR}.ui.gear)`);
+  same("C5 das Zahnrad öffnet die Einstellungen 'Meine Ziele' (Hauptfenster mit dem Feld)", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.ui.goalMenu:IsShown()")], [true, true]);
+  env.exec(`Mock.clearTip() local g = ${BAR}.ui.gear g._scripts.OnEnter(g)`);
+  ok("C5 das Zahnrad erklärt sich im Tooltip", env.ev("Mock.tipCalls()").some((x) => /Öffnet die Einstellungen für „Meine Ziele“/.test(x)));
+  env.exec("ns.Hub.ui.frame:Hide()");
+  // Kopfbreite
+  env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+  same("C5 eingeklappt: die Kopfzeile ist ebenfalls schmal, das Zahnrad weg", [env.ev(`${BAR}.ui.header._w`), env.ev(`${BAR}.ui.gear:IsShown()`)], [64, false]);
+  // schmal: langfristig eingeklappt wirkt nicht, alle Ziele sichtbar
+  env.exec("ns.db.settings.goals.longCollapsed = true");
+  barRefresh(env);
+  same("C5 schmale Leiste: 'Langfristig eingeklappt' wirkt nicht, beide Ziele stehen da", barRows(env).map((r) => r.pct), ["0 %", "0 %"]);
+  env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+  same("C5 breit: 'Langfristig' bleibt eingeklappt", barRows(env).some((r) => r.title === "Langfristig (1)"), true);
+  env.exec("ns.db.settings.goals.longCollapsed = false");
+  same("C5 breit: Kopfzeile wieder breit", env.ev(`${BAR}.ui.header._w`), 260);
+  // Gestern offen in der schmalen Leiste
+  setTime(env, day2);
+  env.exec("ns.Goals.rollover()");
+  env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+  let rows = barRows(env);
+  same("C5 schmale Leiste: 'Gestern offen' als Zahl-Zeile", rows.map((r) => r.title)[0], "Gestern 1");
+  barClick(env, rows[0].i);
+  same("C5 ein Klick auf die Zahl-Zeile zeigt 'Gestern offen' im Fenster (Reiter Stand)", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.introText() == ns.L.stockIntro")], [true, true]);
+  env.exec("ns.Hub.ui.frame:Hide()");
+  // leerer Zustand schmal
+  env.exec("ns.Goals.dismissCarry(ns.Goals.carryOver()[1].uid) ns.db.goals = {} ns.Goals.invalidate()");
+  barRefresh(env);
+  same("C5 schmale Leiste ohne Ziele: kurzer leerer Zustand", barRows(env).map((r) => r.title), ["Keine Ziele"]);
+  barClick(env, barRows(env)[0].i);
+  same("C5 ...der Klick öffnet den Ablauf", env.ev(`${WZ}.ui.frame:IsShown()`), true);
+  env.exec(`${WZ}.ui.frame:Hide()`);
+  make(env, { id: "check", span: "long", text: "Fertig" });
+  env.exec(`ns.Goals.update(ns.db.goals[1].uid, { checked = true }) ns.db.settings.goals.hideDone = true ${BAR}.refresh()`);
+  same("C5 schmale Leiste, alles erledigt und ausgeblendet: 'Alles fertig'", barRows(env).map((r) => r.title), ["Alles fertig"]);
+  env.exec(`ns.db.settings.goals.hideDone = false ${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+  // Wiederaufnehmen scheitert im Kampf: ein Satz sagt es
+  setTime(env, localEpoch(2026, 11, 20, 12));
+  make(env, { id: "counter", span: "today", text: "Kampfziel", target: 3 });
+  setTime(env, localEpoch(2026, 11, 21, 7));
+  env.exec("ns.Goals.rollover()");
+  barRefresh(env);
+  const carryRow = barRows(env).find((r) => r.btnAText === "Wieder aufnehmen");
+  env.exec("Mock.setCombat(true)");
+  env.clearChat();
+  barClick(env, carryRow.i, "btnA");
+  same("C5 'Wieder aufnehmen' im Kampf: die Leiste nennt den Grund, das Ziel bleibt in 'Gestern offen'", [/Im Kampf geht das nicht/.test(env.chat()), env.ev("#ns.Goals.carryOver()")], [true, 1]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  // im Hauptfenster ebenso
+  env.openWin("stock");
+  const row = focus(env, "e.kind == 'carry'");
+  env.exec("Mock.setCombat(true)");
+  env.clearChat();
+  env.exec(`local r = ns.Hub.ui.rows[${row}] r.show._scripts.OnClick(r.show)`);
+  same("C5 'Wieder aufnehmen' im Hauptfenster im Kampf: derselbe Satz", [/Im Kampf geht das nicht/.test(env.chat()), env.ev("#ns.Goals.carryOver()")], [true, 1]);
+  env.exec("Mock.setCombat(false)");
+  noForbidden(env, "C5");
+  env.clean("C5 Leiste");
+}
+
+// Der gezeigte Toast kommt nach dem Kampf noch einmal
+function ablaufC6_ToastKampf(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`ns.Toast.goal("Ziel erreicht: Mitten im Kampf")`);
+  same("C6 der Toast steht da", [env.ev("ns.Toast.goalUi.frame:IsShown()"), env.ev("ns.Toast.goalUi.text:GetText()")], [true, "Ziel erreicht: Mitten im Kampf"]);
+  env.exec("Mock.setCombat(true)");
+  same("C6 Kampfbeginn: der Toast verschwindet", env.ev("ns.Toast.goalUi.frame:IsShown()"), false);
+  env.advance(8);
+  same("C6 im Kampf bleibt er weg", env.ev("ns.Toast.goalUi.frame:IsShown()"), false);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("C6 nach dem Kampf kommt derselbe Toast noch einmal", [env.ev("ns.Toast.goalUi.frame:IsShown()"), env.ev("ns.Toast.goalUi.text:GetText()"), env.ev("ns.Toast.goalShows")], [true, "Ziel erreicht: Mitten im Kampf", 2]);
+  env.advance(6);
+  same("C6 danach verschwindet er wie gewohnt", env.ev("ns.Toast.goalUi.frame:IsShown()"), false);
+  env.clean("C6 Toast im Kampf");
+}
+
+// Y3 mit offener Leiste: wie oft wird ausgewertet?
+function ablaufY3b_WelleMitLeiste(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.advance(30);
+  env.exec("ns.Act.setEnabled('toast', false) ns.db.goals = { { id = 'gold', char = ns.charKey(), target = 100000000 } } ns.Goals.invalidate()");
+  same("Y3b die Leiste ist offen", env.ev(`${BAR}.ui.frame:IsShown()`), true);
+  env.advance(3);
+  env.exec(`Mock.runs = { snapshot = 0, treasures = 0, goals = 0, planner = 0, hub = 0, renders = 0 }
+    local s = ns.Snapshot.flush ns.Snapshot.flush = function(...) Mock.runs.snapshot = Mock.runs.snapshot + 1 return s(...) end
+    local def = ns.Goals.defs.gold local g = def.evaluate def.evaluate = function(...) Mock.runs.goals = Mock.runs.goals + 1 return g(...) end
+    local p = ns.Planner.plan ns.Planner.plan = function(...) Mock.runs.planner = Mock.runs.planner + 1 return p(...) end
+    local h = ns.Hub.refresh ns.Hub.refresh = function(...) Mock.runs.hub = Mock.runs.hub + 1 return h(...) end
+    local r = ns.GoalBar.render ns.GoalBar.render = function(...) Mock.runs.renders = Mock.runs.renders + 1 return r(...) end`);
+  env.exec("Mock.put(0, 13, 4001, 1) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(10);
+  const runs = env.ev("Mock.runs");
+  same("Y3b offene Leiste, ein Taschen-Ereignis: ein Bestands-Lauf, genau eine Auswertung des Ziels, eine Zeichnung, kein Planer, kein Fenster", [runs.snapshot, runs.goals, runs.renders, runs.planner, runs.hub], [1, 1, 1, 0, 0]);
+  env.exec("Mock.runs.goals = 0 Mock.runs.renders = 0 for i = 1, 5 do Mock.put(0, 14, 4001, 1) Mock.fire('BAG_UPDATE_DELAYED') end");
+  env.advance(10);
+  ok("Y3b fünf Taschen-Ereignisse hintereinander: höchstens eine Auswertung und eine Zeichnung je Welle", env.ev("Mock.runs.goals") <= 1 && env.ev("Mock.runs.renders") <= 1, env.ev("Mock.runs"));
+  env.clean("Y3b Welle mit Leiste");
 }
 
 const PLAN = [
@@ -8155,6 +8461,13 @@ const PLAN = [
   [ablaufB5_Einstellungen, [...BOTH, "nothing"]],
   [ablaufB6_Tasten, [...BOTH, "nothing"]],
   [ablaufB7_Texte, [...BOTH, "nothing"]],
+  [ablaufC1_Eingabefelder, BOTH],
+  [ablaufC2_Zeitraumwechsel, BOTH],
+  [ablaufC3_KampfSchritt2, BOTH],
+  [ablaufC4_Auswertung, BOTH],
+  [ablaufC5_LeisteDetails, BOTH],
+  [ablaufC6_ToastKampf, BOTH],
+  [ablaufY3b_WelleMitLeiste, BOTH],
 ];
 
 zusatzStatisch();

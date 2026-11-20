@@ -616,8 +616,8 @@ local de = {
   tipResume = "Legt dieses Ziel als neues Heute-Ziel an, mit demselben Zielwert. Gezählt wird ab jetzt.",
   tipResumeAll = "Nimmt alle offenen Ziele von gestern wieder auf.",
   tipCarryDrop = "Wirft dieses Ziel von gestern weg.",
-  carryHintOne = "1 Ziel von gestern ist noch offen. /wm ziele",
-  carryHintMany = "%d Ziele von gestern sind noch offen. /wm ziele",
+  carryHintOne = "1 Ziel von gestern ist noch offen. Mit /wm findest du es im Reiter Stand.",
+  carryHintMany = "%d Ziele von gestern sind noch offen. Mit /wm findest du sie im Reiter Stand.",
   goalDoneToast = "Ziel erreicht: %s",
   goalMilestoneLine = "Heute: %s – %d %% geschafft",
 
@@ -803,6 +803,11 @@ local de = {
   wizRaidConfirm = "„Raidbereit“ und die Onyxia-Questreihe deiner Fraktion anlegen?",
   wizRaidConfirmHint = "Beide Ziele gelten langfristig. Was du schon hast, bleibt, wie es ist.",
   wizRaidDone = "Raidvorbereitung angelegt: „Raidbereit“ und die Onyxia-Questreihe.",
+  wizSpanChanged = "Für „%s“ gelten andere Angaben (zum Beispiel eine Stufe statt Punkte). Prüfe sie und klicke auf „Weiter“.",
+  barTipSettings = "Öffnet die Einstellungen für „Meine Ziele“: Leiste sperren, Größe, Deckkraft und Meldungen.",
+  barNarrowCarry = "Gestern %d",
+  barNarrowEmpty = "Keine Ziele",
+  barNarrowDone = "Alles fertig",
 }
 
 local en = {
@@ -1416,8 +1421,8 @@ local en = {
   tipResume = "Creates this goal again as a new Today goal with the same target. Counting starts now.",
   tipResumeAll = "Takes up all open goals from yesterday again.",
   tipCarryDrop = "Throws this goal from yesterday away.",
-  carryHintOne = "1 goal from yesterday is still open. /wm goals",
-  carryHintMany = "%d goals from yesterday are still open. /wm goals",
+  carryHintOne = "1 goal from yesterday is still open. Use /wm to find it in the Status tab.",
+  carryHintMany = "%d goals from yesterday are still open. Use /wm to find them in the Status tab.",
   goalDoneToast = "Goal reached: %s",
   goalMilestoneLine = "Today: %s - %d %% done",
 
@@ -1603,6 +1608,11 @@ local en = {
   wizRaidConfirm = "Add \"Raid ready\" and the Onyxia quest chain of your faction?",
   wizRaidConfirmHint = "Both goals are long term. Whatever you already have stays as it is.",
   wizRaidDone = "Raid preparation added: \"Raid ready\" and the Onyxia quest chain.",
+  wizSpanChanged = "\"%s\" needs different entries (for example a standing instead of points). Check them and click \"Next\".",
+  barTipSettings = "Opens the settings for \"My goals\": lock the bar, size, opacity and messages.",
+  barNarrowCarry = "Yesterday %d",
+  barNarrowEmpty = "No goals",
+  barNarrowDone = "All done",
 }
 
 ns.texts = { de = de, en = en }

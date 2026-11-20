@@ -3,7 +3,7 @@
   <Binding name="WAYMARK_HUB" header="WAYMARK">
     Waymark.runBinding("hub")
   </Binding>
-  <Binding name="WAYMARK_BAR" header="WAYMARK">
+  <Binding name="WAYMARK_BAR">
     Waymark.runBinding("bar")
   </Binding>
 </Bindings>
