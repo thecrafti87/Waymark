@@ -712,6 +712,16 @@ function Tiny.tick()
   end
 end
 
+-- Zurücksetzen gibt der Sitzung eine neue Nummer: ein weggeklicktes Fenster wandert mit
+function Tiny.moveDismissed(oldId, newId)
+  if oldId and ui.dismissedId == oldId then
+    ui.dismissedId = newId
+  end
+  if oldId and ui.endedId == oldId then
+    ui.endedId = newId
+  end
+end
+
 -- Schließen mit × (kommt bei der nächsten Sitzung wieder)
 function Tiny.dismiss()
   local s = ui.session

@@ -3,8 +3,13 @@ local ADDON, ns = ...
 -- Preisspeicher (0.10.0): die Preise, die Waymark aus einem eigenen Scan des Auktionshauses kennt, mit kurzem Verlauf.
 -- Nur eigener Code; gelesen wird allein die öffentliche Schnittstelle des Spiels (siehe Scan.lua).
 --
--- Gespeichert wird kontoweit (WaymarkDB.auction.markets[Markt].items[Gegenstand]) und klein: je Gegenstand EINE Zahlenreihe
---   { Preis, Menge, Zeitpunkt, Tag1, Preis1, Tag2, Preis2, ... }   (Preis in Kupfer je Stück, Tag = laufende Tagesnummer)
+-- Gespeichert wird kontoweit (WaymarkDB.auction.markets[Markt].items[Gegenstand]) und klein: je Gegenstand EIN Text
+--   "Preis;Menge;Zeitpunkt|Tag:Preis,Tag:Preis,..."   (Preis in Kupfer je Stück, Zeitpunkt in Sekunden, Tag = kleine laufende Tagesnummer
+--   seit 2020-01-01, siehe DAY_BASE). Lesen und Schreiben nur über decode und encode.
+-- Geschätzte Größe: bei vollem Verlauf (14 Tage) etwa 120 bis 180 Byte je Gegenstand, also bei 20.000 Gegenständen höchstens rund 3 MB je
+-- Markt in der Datei (die frühere Zahlenliste brauchte gut das Dreifache, im Speicher wegen der Tabelle je Gegenstand noch mehr).
+-- Die Fassung 0.10.0 (Commit b1b3d1f) speicherte eine Zahlenliste { Preis, Menge, Zeitpunkt, Tag, Preis, ... }; decode liest sie noch und
+-- Prices.maintain wandelt sie beim Einloggen um. Märkte ohne Scan seit 30 Tagen löscht Prices.maintain ebenfalls.
 -- Der Verlauf hat höchstens einen Eintrag je Tag (Tageswechsel 6 Uhr, ns.dayKey) und höchstens 14 Tage. Höchstens 20.000 Gegenstände; darüber
 -- fallen die mit der ältesten Sichtung zuerst heraus.
 -- Markt = Realm und Fraktion. Annahme, in Forever prüfen: ein Auktionshaus gehört zu Realm und Fraktion (ein neutrales Auktionshaus
@@ -19,6 +24,8 @@ ns.Prices = Prices
 local MAX_ITEMS = 20000
 local MAX_DAYS = 14
 local FRESH_SECONDS = 7 * 86400 -- ältere Preise zählen nicht mehr
+local MARKET_KEEP_SECONDS = 30 * 86400 -- ein Markt ohne Scan seit 30 Tagen wird beim Einloggen gelöscht
+local DAY_BASE = 18262 -- Tagesnummer von 2020-01-01 (Tage seit 1970): so bleiben die Tagesnummern im Text vierstellig
 local TREND_LIMIT = 0.10 -- ab 10 % Abstand zum Mittel der früheren Tage steigt oder fällt ein Preis
 
 -- Auktionshaus-Abzug: 5 %. Annahme, in Forever prüfen (Retail: 5 % bei 12 Stunden bis 48 Stunden Laufzeit, Classic: 5 % bis 15 %).
@@ -102,19 +109,67 @@ function Prices.dayNumber(stamp)
 end
 
 ---------------------------------------------------------------------------
+-- Format eines Eintrags
+---------------------------------------------------------------------------
+
+local function num0(n)
+  return string.format("%.0f", n)
+end
+
+-- Text (oder die alte Zahlenliste) -> price, qty, stamp, hist (Liste von { Tag, Preis }, älteste zuerst); nil bei Unbrauchbarem
+local function decode(e)
+  if type(e) == "table" then
+    if type(e[1]) ~= "number" then
+      return nil
+    end
+    local hist = {}
+    for i = 4, #e - 1, 2 do
+      if type(e[i]) == "number" and type(e[i + 1]) == "number" then
+        hist[#hist + 1] = { e[i] - DAY_BASE, e[i + 1] }
+      end
+    end
+    return e[1], e[2] or 0, e[3] or 0, hist
+  end
+  if type(e) ~= "string" then
+    return nil
+  end
+  local head, tail = string.match(e, "^([^|]*)|?(.*)$")
+  local p, q, t = string.match(head or "", "^(%-?%d+%.?%d*);(%-?%d+);(%-?%d+)$")
+  p = tonumber(p)
+  if not p then
+    return nil
+  end
+  local hist = {}
+  for day, price in string.gmatch(tail or "", "(%-?%d+):(%-?%d+%.?%d*)") do
+    hist[#hist + 1] = { tonumber(day), tonumber(price) }
+  end
+  return p, tonumber(q) or 0, tonumber(t) or 0, hist
+end
+
+local function encode(price, qty, stamp, hist)
+  local parts = {}
+  for i = 1, #hist do
+    parts[i] = num0(hist[i][1]) .. ":" .. num0(hist[i][2])
+  end
+  return num0(price) .. ";" .. num0(qty) .. ";" .. num0(stamp) .. "|" .. table.concat(parts, ",")
+end
+
+Prices.decode, Prices.encode = decode, encode
+
+---------------------------------------------------------------------------
 -- Lesen
 ---------------------------------------------------------------------------
 
--- Zeitreihe -> "up", "down", "stable" oder "unknown": der heutige Preis gegen das Mittel der früheren Tage (Schwelle 10 %)
-function Prices.trend(entry)
-  local pairsCount = math.floor((#entry - 3) / 2)
-  if pairsCount < 2 then
+-- Verlauf -> "up", "down", "stable" oder "unknown": der heutige Preis gegen das Mittel der früheren Tage (Schwelle 10 %)
+local function trendOf(hist)
+  local n = #hist
+  if n < 2 then
     return "unknown"
   end
-  local current = entry[3 + pairsCount * 2]
+  local current = hist[n][2]
   local earlier = 0
-  for i = 1, pairsCount - 1 do
-    earlier = earlier + entry[3 + i * 2] / (pairsCount - 1) -- erst teilen, dann addieren
+  for i = 1, n - 1 do
+    earlier = earlier + hist[i][2] / (n - 1) -- erst teilen, dann addieren
   end
   if type(current) ~= "number" or earlier <= 0 then
     return "unknown"
@@ -128,16 +183,25 @@ function Prices.trend(entry)
   return "stable"
 end
 
+-- Eintrag (Text oder alte Liste) -> Trend
+function Prices.trend(entry)
+  local price, _, _, hist = decode(entry)
+  if not price then
+    return "unknown"
+  end
+  return trendOf(hist)
+end
+
 -- Was der Scan zu einem Gegenstand weiß: { price, qty, seen, ageHours, fresh, trend } oder nil
 function Prices.get(id)
   local m = market(false)
-  local e = m and m.items[id]
-  if type(e) ~= "table" or type(e[1]) ~= "number" then
+  local price, qty, seen, hist = decode(m and m.items[id])
+  if not price then
     return nil
   end
-  local age = math.max(0, now() - (e[3] or 0))
+  local age = math.max(0, now() - seen)
   return {
-    price = e[1], qty = e[2] or 0, seen = e[3] or 0, ageHours = math.floor(age / 3600), fresh = age <= FRESH_SECONDS, trend = Prices.trend(e),
+    price = price, qty = qty, seen = seen, ageHours = math.floor(age / 3600), fresh = age <= FRESH_SECONDS, trend = trendOf(hist),
     source = "scan",
   }
 end
@@ -219,23 +283,18 @@ function Prices.commit(price, qty, stamp, seconds)
   local count = 0
   for id, p in pairs(price) do
     count = count + 1
-    local e = m.items[id]
-    if type(e) ~= "table" then
-      e = { p, qty[id] or 0, stamp }
-      m.items[id] = e
+    local _, _, _, hist = decode(m.items[id])
+    hist = hist or {}
+    local last = hist[#hist]
+    if last and last[1] == day - DAY_BASE then
+      last[2] = p -- derselbe Tag: der letzte Stand ersetzt den Eintrag
     else
-      e[1], e[2], e[3] = p, qty[id] or 0, stamp
+      hist[#hist + 1] = { day - DAY_BASE, p }
     end
-    local len = #e
-    if len >= 5 and e[len - 1] == day then
-      e[len] = p -- derselbe Tag: der letzte Stand ersetzt den Eintrag
-    else
-      e[len + 1], e[len + 2] = day, p
+    while #hist > MAX_DAYS do
+      table.remove(hist, 1)
     end
-    while #e - 3 > MAX_DAYS * 2 do
-      table.remove(e, 4)
-      table.remove(e, 4)
-    end
+    m.items[id] = encode(p, qty[id] or 0, stamp, hist)
   end
   m.scanned, m.count, m.seconds, m.try = stamp, count, seconds or 0, nil
   -- Obergrenze: die mit der ältesten Sichtung zuerst heraus
@@ -246,7 +305,8 @@ function Prices.commit(price, qty, stamp, seconds)
   if total > MAX_ITEMS then
     local order = {}
     for id, e in pairs(m.items) do
-      order[#order + 1] = { id, type(e) == "table" and e[3] or 0 }
+      local _, _, seen = decode(e)
+      order[#order + 1] = { id, seen or 0 }
     end
     table.sort(order, function(a, b)
       if a[2] ~= b[2] then
@@ -270,6 +330,32 @@ function Prices.recordTry(count, stamp, reason)
   end
   changed()
 end
+
+-- Beim Einloggen: alte Listenform (0.10.0, Commit b1b3d1f) in den Text umwandeln und Märkte ohne Scan seit 30 Tagen löschen
+function Prices.maintain()
+  local db = ns.db
+  if type(db) ~= "table" or type(db.auction) ~= "table" or type(db.auction.markets) ~= "table" then
+    return
+  end
+  local at = now()
+  for key, m in pairs(db.auction.markets) do
+    local last = type(m) == "table" and math.max(type(m.scanned) == "number" and m.scanned or 0, type(m.try) == "table" and type(m.try.at) == "number" and m.try.at or 0) or 0
+    if type(m) ~= "table" or (at > 0 and last < at - MARKET_KEEP_SECONDS) then
+      db.auction.markets[key] = nil
+    elseif type(m.items) == "table" then
+      for id, e in pairs(m.items) do
+        if type(e) == "table" then
+          local price, qty, stamp, hist = decode(e)
+          m.items[id] = price and encode(price, qty, stamp, hist) or nil
+        end
+      end
+    end
+  end
+end
+
+ns.addHook("enterWorld", function()
+  Prices.maintain()
+end)
 
 -- Alles vergessen (nur für den Probelauf)
 function Prices.clear()

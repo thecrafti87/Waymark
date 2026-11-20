@@ -73,12 +73,16 @@ local function supplyText(qty)
   return string.format(L.goldSupply, qty)
 end
 
--- Woher ein Preis kommt, in einem Satz (Tooltip)
-local function sourceLine(source, info)
-  if source == "scan" and info then
-    return string.format(L.goldSrcScan, Hub.ageText(info.seen, "goldStatusNone"))
+-- Gegenstandsklassen Waffe (2) und Rüstung (4): hier fasst der Scan Varianten mit Zusatz ("… des Bären") zum niedrigsten Preis zusammen
+local CLASS_WEAPON, CLASS_ARMOR = 2, 4
+
+-- Woher ein Preis kommt, in einem Satz (Tooltip); bei Ausrüstung kommt ein Hinweis dazu (details: Compat.itemDetails oder nil)
+local function sourceLine(source, info, details)
+  local line = (source == "scan" and info) and string.format(L.goldSrcScan, Hub.ageText(info.seen, "goldStatusNone")) or L.goldSrcAuctionator
+  if details and (details.classID == CLASS_WEAPON or details.classID == CLASS_ARMOR) then
+    line = line .. " " .. L.goldSrcGearNote
   end
-  return L.goldSrcAuctionator
+  return line
 end
 
 -- Die Teile einer Zeile nach "·" zusammenfügen; fehlende Teile (nil) entfallen
@@ -183,7 +187,7 @@ local function haveEntries()
           title = string.format(L.goldHaveTitle, details.name, t.count),
           where = string.format(L.goldHaveWhere, table.concat(places, "; "), money(price)),
           reason = join({ string.format(L.goldHaveReason, money(net)), trendText(trend), info and supplyText(info.qty) or nil }),
-          tip = { L.goldTipHave, sourceLine(source, info) },
+          tip = { L.goldTipHave, sourceLine(source, info, details) },
         }
       end
     end
@@ -238,7 +242,7 @@ local function farmEntries()
           title = details.name,
           where = where,
           reason = join({ trendText(info and info.trend or "unknown"), info and supplyText(info.qty) or nil }),
-          tip = { L.goldTipFarm, sourceLine(source, info) },
+          tip = { L.goldTipFarm, sourceLine(source, info, details) },
         }
       end
     end
@@ -256,21 +260,23 @@ local function farmEntries()
   return shown, any
 end
 
--- Preis eines Gegenstands aus einer früheren Sitzung zu heutigen Preisen: eigener Preis, Scan, Auctionator, sonst der damalige Preis
+-- Preis eines Gegenstands aus einer früheren Sitzung zu heutigen Preisen: eigener Preis; sonst bei Scan oder Auctionator der höhere von
+-- Auktionserlös (nach 5 % Abzug, Prices.FEE) und Händlerpreis; sonst der damalige Preis
 local function todayUnit(id, entry)
   local own = ns.Farm.ownPrice(id)
   if own then
     return own
   end
+  local details = (not ns.inCombat()) and Compat.itemDetails(id) or nil
   local sellable = entry.src ~= "vendor" and entry.src ~= "none"
-  if not sellable and not ns.inCombat() then
-    local details = Compat.itemDetails(id)
-    sellable = details ~= nil and details.bindType ~= 1 and details.bindType ~= 4 -- an sich gebundene Gegenstände gibt es nicht im Auktionshaus
+  if not sellable and details then
+    sellable = details.bindType ~= 1 and details.bindType ~= 4 -- an sich gebundene Gegenstände gibt es nicht im Auktionshaus
   end
   if sellable then
     local price = Compat.auctionPrice(id)
     if price then
-      return price
+      local vendor = (details and details.sellPrice) or (entry.src == "vendor" and entry.unit) or 0
+      return math.max(math.floor(price * Prices.FEE + 0.5), vendor) -- auf ganze Kupfer gerundet
     end
   end
   return entry.unit or 0
@@ -581,7 +587,7 @@ function Page.statusTip()
     lines[#lines + 1] = L.goldTipScan
   end
   if status and status.try then
-    lines[#lines + 1] = string.format(L.goldTipStatusTry, ns.formatNumber(status.try.count))
+    lines[#lines + 1] = string.format(status.scanned and L.goldTipStatusTry or L.goldTipStatusTryFirst, ns.formatNumber(status.try.count))
   end
   return lines
 end
@@ -604,7 +610,7 @@ function Page.noteText()
   end
   local status = Prices.status()
   if status and status.try and (not status.scanned or status.try.at >= status.scanned) and not progress then
-    parts[#parts + 1] = string.format(L.goldTipStatusTry, ns.formatNumber(status.try.count))
+    parts[#parts + 1] = string.format(status.scanned and L.goldTipStatusTry or L.goldTipStatusTryFirst, ns.formatNumber(status.try.count))
   end
   if Compat.isAddOnLoaded("Auctionator") and not Prices.hasFreshScan() then
     parts[#parts + 1] = L.goldAuctionatorUntil

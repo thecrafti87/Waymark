@@ -420,7 +420,11 @@ function Farm.reset(id)
     return false
   end
   local at = now()
+  local oldId = s.id
   s.id = newId() -- 0.10.0: neue Nummer, damit der Stand eines Ziels "Gold farmen mit Beutewert" nicht an der alten Beute hängt
+  if ns.FarmTiny and ns.FarmTiny.moveDismissed then
+    ns.FarmTiny.moveDismissed(oldId, s.id) -- ein weggeklicktes Fenster bleibt auch nach dem Zurücksetzen weg
+  end
   s.acc = 0
   s.seg = (s.state == "running") and at or nil
   s.zmark = (s.state == "running") and at or nil

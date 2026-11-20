@@ -643,7 +643,8 @@ end
 
 local function textLines(self)
   local text = type(self._text) == "string" and self._text or ""
-  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|n", "\n")
+  -- Eingebettete Symbole (|T...|t) zählen wie zwei Zeichen (etwa eine Schriftgröße breit), nicht wie ihr langer Pfad; Gegenstandslinks (|H...|h) nur mit ihrem Text
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T[^|]*|t", "  "):gsub("|H[^|]*|h", ""):gsub("|h", ""):gsub("|n", "\n")
   local size = fontSizeOf(self)
   local lines = 0
   local widest = 0
@@ -1239,6 +1240,8 @@ function M.installAuctionHouse(opts)
     HasFullBrowseResults = function() read() return ah.shown >= #ah.rows end,
     GetBrowseResults = function() read() M.browseReads = (M.browseReads or 0) + 1 return results() end,
     IsThrottledMessageSystemReady = function() read() return not ah.throttled end,
+    SearchForFavorites = function() ah.favorites = (ah.favorites or 0) + 1 end,
+    SendSearchQuery = function() ah.itemSearches = (ah.itemSearches or 0) + 1 end,
   }
   for _, event in ipairs({ "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" }) do
     M.knownEvents[event] = true

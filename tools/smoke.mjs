@@ -10856,18 +10856,23 @@ function ablaufG1_Preisspeicher(env) {
   same("G1 Markt = Realm und Fraktion", env.ev("ns.Prices.marketKey()"), "Testrealm|Horde");
   same("G1 ohne Scan: nichts bekannt", [env.ev("ns.Prices.get(100) == nil"), env.ev("ns.Prices.status() == nil"), env.ev("ns.Prices.hasFreshScan()")], [true, true, false]);
   const commit = (price) => env.exec(`ns.Prices.commit({ [100] = ${price}, [101] = 2000 }, { [100] = 3, [101] = 1 }, time(), 7)`);
-  const entry = () => env.ev("ns.db.auction.markets[ns.Prices.marketKey()].items[100]");
+  const raw = () => env.ev("ns.db.auction.markets[ns.Prices.marketKey()].items[100]");
+  // der Text "Preis;Menge;Zeitpunkt|Tag:Preis,..." -> { Preis, Menge, Zeitpunkt, Verlaufseinträge }
+  const entry = () => {
+    const m = /^(\d+);(\d+);(\d+)\|(.*)$/.exec(raw());
+    return m ? { price: +m[1], qty: +m[2], stamp: +m[3], hist: m[4] === "" ? [] : m[4].split(",").map((x) => x.split(":").map(Number)) } : null;
+  };
   commit(1000);
-  same("G1 erster Scan: Preis, Menge, Zeitpunkt, ein Verlaufseintrag (Zahlenreihe)", [entry().length, entry()[0], entry()[1], typeof entry()[2]], [5, 1000, 3, "number"]);
+  same("G1 erster Scan: ein Text je Gegenstand mit Preis, Menge, Zeitpunkt und einem Verlaufseintrag", [typeof raw(), entry().hist.length, entry().price, entry().qty, typeof entry().stamp], ["string", 1, 1000, 3, "number"]);
+  ok("G1 die Tagesnummer im Text ist klein (laufende Nummer, vierstellig)", entry().hist[0][0] > 1000 && entry().hist[0][0] < 9999, raw());
   same("G1 ein Eintrag allein: Trend unbekannt", env.ev("ns.Prices.get(100).trend"), "unknown");
   commit(1100);
-  same("G1 derselbe Tag: der letzte Stand ersetzt den Eintrag (weiter ein Verlaufseintrag)", [entry().length, entry()[0], entry()[4]], [5, 1100, 1100]);
-  ok("G1 gespeichert sind nur Zahlen (keine Tabellen mit Textschlüsseln)", entry().every((v) => typeof v === "number"), entry());
+  same("G1 derselbe Tag: der letzte Stand ersetzt den Eintrag (weiter ein Verlaufseintrag)", [entry().hist.length, entry().price, entry().hist[0][1]], [1, 1100, 1100]);
   env.exec("Mock.skipTime(86400)");
   commit(1000);
   env.exec("Mock.skipTime(86400)");
   commit(1500);
-  same("G1 drei Tage: drei Einträge, Preis über dem Mittel der früheren Tage: steigt", [entry().length, env.ev("ns.Prices.get(100).trend")], [9, "up"]);
+  same("G1 drei Tage: drei Einträge, Preis über dem Mittel der früheren Tage: steigt", [entry().hist.length, env.ev("ns.Prices.get(100).trend")], [3, "up"]);
   env.exec("Mock.skipTime(86400)");
   commit(600);
   same("G1 deutlich darunter: fällt", env.ev("ns.Prices.get(100).trend"), "down");
@@ -10878,8 +10883,8 @@ function ablaufG1_Preisspeicher(env) {
     env.exec("Mock.skipTime(86400)");
     commit(1000 + i);
   }
-  same("G1 höchstens 14 Tage Verlauf (3 + 28 Zahlen)", entry().length, 31);
-  same("G1 der Verlauf behält die jüngsten Tage", entry()[30], 1019);
+  same("G1 höchstens 14 Tage Verlauf", entry().hist.length, 14);
+  same("G1 der Verlauf behält die jüngsten Tage", entry().hist[13][1], 1019);
   same("G1 Alter in Stunden und frisch", env.ev("{ ns.Prices.get(100).ageHours, ns.Prices.get(100).fresh }"), [0, true]);
   env.exec("Mock.skipTime(8 * 86400)");
   same("G1 nach 8 Tagen ist der Preis nicht mehr frisch (Compat.auctionPrice nimmt ihn nicht)", [env.ev("ns.Prices.get(100).fresh"), env.ev("ns.Prices.fresh(100) == nil"), env.ev("select(2, C.auctionPrice(100))")], [false, true, "absent"]);
@@ -10974,7 +10979,7 @@ function ablaufG3_Scan(env) {
   same("G3 Drossel frei: es geht sofort weiter", env.ev("Mock.ah.queries"), 1);
   env.advance(5);
   same("G3 Selbstlauf bis zum Ende", [scanState(env).phase, env.ev("Mock.ah.mores")], ["done", 2]);
-  same("G3 der Verlauf bekam keinen zweiten Eintrag am selben Tag", env.ev("#ns.db.auction.markets[ns.Prices.marketKey()].items[50001]"), 5);
+  same("G3 der Verlauf bekam keinen zweiten Eintrag am selben Tag", env.ev("select(2, ns.Prices.decode(ns.db.auction.markets[ns.Prices.marketKey()].items[50001])) and #select(4, ns.Prices.decode(ns.db.auction.markets[ns.Prices.marketKey()].items[50001]))"), 1);
   // Schließen des Auktionshauses räumt das Feld weg
   env.exec("Mock.closeAuction()");
   same("G3 Auktionshaus zu: das Feld verschwindet", env.ev("ns.Scan.dock.frame:IsShown()"), false);
@@ -11071,6 +11076,151 @@ const sampleSessions = `
   past("p3", "Feralas Kräuter", "Feralas", 7200, 15000, 88000)
 `;
 
+// G9 (0.10.0, nach der Prüfung): fremde Suche, Obergrenzen, kein Zeitgeber
+function ablaufG9a_FremdeSucheUndGrenzen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  ahInstall(env, 1190, 500);
+  env.exec("Mock.openAuction()");
+  env.exec("Mock.ah.auto = false");
+  const failed = () => scanState(env);
+  // (1a) fremde Suche, solange der Scan auf die erste Antwort wartet
+  env.clearChat();
+  ahClick(env);
+  same("G9 der eigene Aufruf gilt nicht als fremde Suche (Scan läuft)", env.ev("ns.Scan.isRunning()"), true);
+  same("G9 im Feld steht während des Scans 'Bitte such währenddessen nicht selbst.'", env.ev("ns.Scan.dock.why:GetText()"), "Bitte such währenddessen nicht selbst.");
+  env.exec("C_AuctionHouse.SendBrowseQuery({ searchString = 'Seide', sorts = {}, filters = {}, itemClassFilters = {} })");
+  same("G9 fremde Suche beim Warten: Abbruch 'foreign', nichts als vollständig gespeichert", [failed().phase, failed().reason, env.ev("ns.Prices.status().scanned == nil")], ["failed", "foreign", true]);
+  ok("G9 die Meldung sagt, was zu tun ist", env.chat().includes("Du hast selbst gesucht – der Scan wurde abgebrochen. Starte ihn danach neu."), env.chat());
+  // (1b) zwischen zwei Seiten, andere Suchfunktionen
+  ahClick(env);
+  env.exec("Mock.ahRespond()");
+  env.exec("C_AuctionHouse.SearchForFavorites({})");
+  same("G9 fremde Suche zwischen zwei Seiten (SearchForFavorites): Abbruch", [failed().phase, failed().reason], ["failed", "foreign"]);
+  ahClick(env);
+  env.exec("C_AuctionHouse.SendSearchQuery({ itemID = 5 }, {}, false)");
+  same("G9 fremde Suche (SendSearchQuery): Abbruch", [failed().phase, failed().reason], ["failed", "foreign"]);
+  // ohne laufenden Scan tut ein Aufruf nichts
+  env.exec("Mock.ah.shown = 0 Mock.ah.queries = 0");
+  env.exec("C_AuctionHouse.SendBrowseQuery({})");
+  same("G9 ohne Scan stört die eigene Suche des Spielers nichts (kein neuer Abbruch, nur der alte Zustand)", [failed().reason, env.ev("ns.Scan.isRunning()")], ["foreign", false]);
+  // (1c) die Liste wird kürzer als das schon Verarbeitete
+  ahClick(env);
+  env.exec("Mock.ahRespond()");
+  env.exec("Mock.ah.shown = 100");
+  env.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED");
+  same("G9 Liste kürzer als das Verarbeitete: Abbruch, nichts gespeichert", [failed().phase, failed().reason, env.ev("ns.Prices.status().scanned == nil")], ["failed", "foreign", true]);
+  // (2) drei Antworten ohne neue Zeilen
+  env.clearChat();
+  env.exec("Mock.ah.shown = 0 Mock.ah.page = 500");
+  ahClick(env);
+  env.exec("Mock.ahRespond() Mock.ah.page = 0");
+  env.exec("Mock.ahRespond()");
+  env.exec("Mock.ahRespond()");
+  same("G9 zwei leere Antworten: der Scan läuft noch", env.ev("ns.Scan.isRunning()"), true);
+  env.exec("Mock.ahRespond()");
+  same("G9 drei leere Antworten in Folge: Abbruch 'nomore'", [failed().phase, failed().reason], ["failed", "nomore"]);
+  ok("G9 Meldung: keine weiteren Ergebnisse", env.chat().includes("Das Auktionshaus liefert keine weiteren Ergebnisse."), env.chat());
+  // (2) Gesamtgrenze Seiten
+  env.exec("Mock.ah.page = 1 Mock.ah.shown = 0 Mock.ah.auto = true");
+  ahClick(env);
+  env.advance(200);
+  same("G9 mehr als 500 Seiten: Abbruch 'limit'", [failed().phase, failed().reason], ["failed", "limit"]);
+  // (2) Gesamtgrenze Zeit: 10 Minuten (die Drossel hält den Scan fest)
+  env.exec("Mock.ah.page = 500 Mock.ah.shown = 0 Mock.ah.auto = false Mock.ah.throttled = true");
+  ahClick(env);
+  env.advance(590);
+  same("G9 nach 590 Sekunden läuft der Scan noch", env.ev("ns.Scan.isRunning()"), true);
+  env.advance(20);
+  same("G9 nach mehr als 10 Minuten: Abbruch 'limit'", [failed().phase, failed().reason], ["failed", "limit"]);
+  env.exec("Mock.ah.throttled = false");
+  // (7) kein Zeitgeber: der Scan bricht sauber ab
+  env.exec("ns.after = function() return false end");
+  ahClick(env);
+  same("G9 ohne Zeitgeber: sauberer Abbruch 'notimer', keine Endlosschleife", [failed().phase, failed().reason], ["failed", "notimer"]);
+  env.clean("G9a");
+}
+
+// G9: Feld am Auktionshaus ohne Fenster, Speicherformat, Märkte nach 30 Tagen
+function ablaufG9b_FeldUndSpeicher(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  ahInstall(env, 50, 500);
+  // (3) Feld ohne Fenster: versteckt; später verankert
+  env.exec("AuctionHouseFrame = nil");
+  env.fire("AUCTION_HOUSE_SHOW");
+  same("G9 ohne Fenster des Auktionshauses: das Feld bleibt versteckt (nicht in der Bildschirmmitte)", [env.ev("ns.Scan.dock ~= nil"), env.ev("ns.Scan.dock.frame:IsShown()"), env.ev("ns.Scan.dock.anchored == nil")], [true, false, true]);
+  env.exec("AuctionHouseFrame = CreateFrame('Frame', 'AuctionHouseFrame') AuctionHouseFrame:Show()");
+  env.advance(1);
+  same("G9 das Fenster ist da: einen Frame später ist das Feld verankert und sichtbar", [env.ev("ns.Scan.dock.anchored == AuctionHouseFrame"), env.ev("ns.Scan.dock.frame:IsShown()")], [true, true]);
+  // das Fenster wird später geladen und beim nächsten Auffrischen (Öffnen) gefunden
+  env.exec("Mock.fire('AUCTION_HOUSE_CLOSED') AuctionHouseFrame = nil Mock.fire('AUCTION_HOUSE_SHOW')");
+  same("G9 erneut ohne Fenster: versteckt, nicht mehr verankert", [env.ev("ns.Scan.dock.frame:IsShown()"), env.ev("ns.Scan.dock.anchored == nil")], [false, true]);
+  env.exec("AuctionHouseFrame = CreateFrame('Frame', 'AuctionHouseFrame') AuctionHouseFrame:Show() Mock.fire('AUCTION_HOUSE_CLOSED') Mock.fire('AUCTION_HOUSE_SHOW')");
+  same("G9 beim nächsten Auffrischen wird am neuen Fenster verankert", [env.ev("ns.Scan.dock.anchored == AuctionHouseFrame"), env.ev("ns.Scan.dock.frame:IsShown()")], [true, true]);
+
+  // (4) Speicherformat: alt -> neu, Größe, Märkte nach 30 Tagen
+  env.exec("ns.Prices.clear()");
+  env.exec(`local key = ns.Prices.marketKey()
+    local t = time()
+    local day = ns.Prices.dayNumber(t)
+    local old = { 1000, 3, t }
+    for i = 13, 0, -1 do old[#old + 1] = day - i old[#old + 1] = 1000 + i * 40 end
+    ns.db.auction = { markets = {
+      [key] = { scanned = t, count = 1, seconds = 2, items = { [100] = old, [101] = { 500, 1, t } } },
+      ["Alt|Horde"] = { scanned = t - 31 * 86400, items = { [1] = { 1, 1, t } } },
+      ["Neu|Horde"] = { scanned = t - 29 * 86400, items = { [1] = { 1, 1, t } } },
+      ["Versuch|Horde"] = { try = { at = t - 40 * 86400, count = 5, reason = 'cancel' }, items = {} },
+    } }
+    Mock.oldLen = #old`);
+  same("G9 alte Listenform wird noch gelesen (vor dem Umwandeln)", [env.ev("ns.Prices.get(100).price"), env.ev("ns.Prices.get(100).trend")], [1000, "down"]);
+  env.exec("ns.Prices.maintain()");
+  const raw = env.ev("ns.db.auction.markets[ns.Prices.marketKey()].items[100]");
+  same("G9 nach dem Umwandeln: ein Text je Gegenstand", [typeof raw, env.ev("type(ns.db.auction.markets[ns.Prices.marketKey()].items[101])")], ["string", "string"]);
+  ok("G9 Format 'Preis;Menge;Zeit|Tag:Preis,...' mit 14 Verlaufseinträgen", /^1000;3;\d+\|(\d+:\d+,){13}\d+:\d+$/.test(raw), raw);
+  ok("G9 der Text ist kurz (unter 200 Zeichen bei vollem Verlauf, die Liste hatte 31 Zahlen)", raw.length < 200 && env.ev("Mock.oldLen") === 31, [raw.length, env.ev("Mock.oldLen")]);
+  same("G9 Preis, Menge und Trend nach dem Umwandeln gleich", [env.ev("ns.Prices.get(100).price"), env.ev("ns.Prices.get(100).qty"), env.ev("ns.Prices.get(100).trend")], [1000, 3, "down"]);
+  same("G9 Märkte ohne Scan seit 30 Tagen sind weg, jüngere bleiben", env.ev("{ ns.db.auction.markets['Alt|Horde'] == nil, ns.db.auction.markets['Neu|Horde'] ~= nil, ns.db.auction.markets['Versuch|Horde'] == nil }"), [true, true, true]);
+  same("G9 der eigene Markt bleibt", env.ev("ns.db.auction.markets[ns.Prices.marketKey()] ~= nil"), true);
+  env.exec("ns.Prices.maintain()");
+  same("G9 zweites Umwandeln ändert nichts", env.ev("ns.db.auction.markets[ns.Prices.marketKey()].items[100]"), raw);
+  // ein neuer Scan schreibt weiter im Textformat und kürzt auf 14 Tage
+  env.exec("Mock.skipTime(86400) ns.Prices.commit({ [100] = 2000 }, { [100] = 9 }, time(), 1)");
+  const raw2 = env.ev("ns.db.auction.markets[ns.Prices.marketKey()].items[100]");
+  ok("G9 neuer Scan: Text mit 14 Tagen, neuester Preis 2000", /^2000;9;\d+\|(\d+:\d+,){13}\d+:2000$/.test(raw2), raw2);
+  // beim Einloggen läuft die Pflege (Haken enterWorld)
+  env.exec("ns.db.auction.markets['Alt2|Horde'] = { scanned = time() - 50 * 86400, items = {} }");
+  env.fire("PLAYER_ENTERING_WORLD", false, false);
+  same("G9 beim Einloggen (PLAYER_ENTERING_WORLD) räumt die Pflege alte Märkte weg", env.ev("ns.db.auction.markets['Alt2|Horde'] == nil"), true);
+  env.clean("G9b");
+}
+
+// G9: Abzug bei Gold pro Stunde, weggeklicktes Farm-Fenster nach dem Zurücksetzen
+function ablaufG9c_AbzugUndFenster(env) {
+  farmEnv(env);
+  env.exec("ns.Prices.commit({ [9001] = 1000 }, { [9001] = 5 }, time(), 1)");
+  env.exec(sampleSessions);
+  env.exec("ns.Hub.show() ns.Hub.setTab('gold')");
+  env.advance(1);
+  const field = (name) => env.ev(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.title == 'Gnomeregan' then return e.${name} end end end)()`);
+  // (5) der höhere von Auktionserlös nach 5 Prozent Abzug und Händlerpreis
+  same("G9 Gold pro Stunde: Wolfsfell zu 1000 nach 5 Prozent Abzug = 950 ((1000 + 40 x 950) / 9000 x 3600)", field("rate"), Math.floor(((1000 + 40 * 950) / 9000) * 3600));
+  ok("G9 Text sagt: Auktionspreise nach 5 % Abzug", /Auktionspreise nach 5 % Abzug/.test(field("where")), field("where"));
+  env.exec("ns.Prices.commit({ [9001] = 100 }, { [9001] = 5 }, time(), 1) Mock.defineItem(9001, { name = 'Wolfsfell', quality = 1, sellPrice = 400 }) ns.GoldPage.cache = nil ns.Hub.refresh()");
+  same("G9 Gold pro Stunde: der Händlerpreis (400) schlägt den Erlös nach Abzug (95)", field("rate"), Math.floor(((1000 + 40 * 400) / 9000) * 3600));
+  // (8) weggeklicktes Fenster wandert beim Zurücksetzen mit
+  env.exec("ns.Farm.start()");
+  env.exec("ns.FarmTiny.refreshNow()");
+  same("G9 das kleine Fenster ist da", env.ev("ns.FarmTiny.ui.frame:IsShown()"), true);
+  env.exec("ns.FarmTiny.dismiss()");
+  same("G9 weggeklickt: das Fenster ist zu", env.ev("ns.FarmTiny.ui.frame:IsShown()"), false);
+  env.exec("ns.Farm.reset(ns.Farm.current().id) ns.FarmTiny.refreshNow()");
+  same("G9 nach dem Zurücksetzen bleibt es weg (die Markierung ging auf die neue Sitzungsnummer)", env.ev("ns.FarmTiny.ui.frame:IsShown()"), false);
+  env.clean("G9c");
+}
+
 // G5: Reiter Gold in allen Zuständen
 function ablaufG5_ReiterGold(env) {
   farmEnv(env);
@@ -11129,7 +11279,7 @@ function ablaufG5_ReiterGold(env) {
   env.exec(sampleSessions);
   env.exec("ns.Hub.refresh()");
   const sess = entries().filter((e) => e[0] === "gold" && e[3] !== false);
-  same("G5 Aus deinen Farm-Sitzungen: nach Gold pro Stunde, je Gebiet bzw. Sitzungsname (Wolfsfell 700 statt 200)", sess.map((e) => [e[1], e[3]]), [["Feralas Kräuter", 51500], ["Gnomeregan", 11600]]);
+  same("G5 Aus deinen Farm-Sitzungen: nach Gold pro Stunde, je Gebiet bzw. Sitzungsname (Wolfsfell 700 nach 5 Prozent Abzug = 665 statt 200)", sess.map((e) => [e[1], e[3]]), [["Feralas Kräuter", 51500], ["Gnomeregan", 11040]]);
   const texts = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.rate then t[#t + 1] = e.reason end end return t end)()");
   ok("G5 Zuversicht: eine Sitzung 'grobe Schätzung', zwei Sitzungen mit Dauer", /aus 1 Sitzung, 2 h 0 min – grobe Schätzung$/.test(texts[0]) && /aus 2 Sitzungen, 2 h 30 min$/.test(texts[1]), texts);
   // Tooltip der Zeilen
@@ -11450,6 +11600,9 @@ const PLAN = [
   [ablaufG5_ReiterGold, BOTH],
   [ablaufG6_DiagnoseUndFeld, BOTH],
   [ablaufG7_FastNichts, ["nothing"]],
+  [ablaufG9a_FremdeSucheUndGrenzen, BOTH],
+  [ablaufG9b_FeldUndSpeicher, BOTH],
+  [ablaufG9c_AbzugUndFenster, BOTH],
 ];
 
 zusatzStatisch();

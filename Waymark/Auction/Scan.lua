@@ -10,6 +10,10 @@ local ADDON, ns = ...
 -- Nur solange der eigene Scan auf eine Antwort wartet, reagiert Waymark auf die Ergebnis-Ereignisse (der Spieler kann nebenher selbst suchen).
 -- Drossel: jede Anfrage nur, wenn IsThrottledMessageSystemReady wahr ist (sonst warten, höchstens ein Versuch je Sekunde); Zeitlimit je Seite 20 s.
 -- Pause, solange das Verkaufsfenster des Auktionshauses sichtbar ist (dort stören eigene Anfragen die Oberfläche des Spiels).
+-- Sucht der Spieler währenddessen selbst, ersetzt das Spiel die Liste: Waymark hängt sich per hooksecurefunc an SendBrowseQuery,
+-- SearchForFavorites und SendSearchQuery; ein Aufruf, den nicht der eigene Scan macht (Merker Scan.ownCall), bricht den Scan ab ("foreign").
+-- Zusätzlich bricht er ab, wenn die Liste kürzer wird als das schon Verarbeitete. Obergrenzen: 3 Antworten ohne neue Zeilen in Folge,
+-- höchstens 10 Minuten und 500 Seiten. Ohne Zeitgeber (kein C_Timer, kein Ersatz) bricht der Scan ab statt sich selbst aufzurufen.
 -- Abbruch: das bisher Gelesene wird nicht gespeichert (es überschriebe vollständige Daten); der Versuch bleibt als "abgebrochen" vermerkt.
 -- C_AuctionHouse.ReplicateItems wird nicht benutzt.
 -- Alle Annahmen: in Forever prüfen (Ereignisnamen, Felder itemKey.itemID, minPrice, totalQuantity, Frame AuctionHouseFrame).
@@ -25,6 +29,9 @@ ns.Scan = Scan
 
 local PAGE_TIMEOUT = 20 -- Sekunden, die eine Anfrage auf Antwort wartet
 local RETRY_GAP = 1 -- Sekunden zwischen zwei Versuchen (Drossel, Pause)
+local MAX_EMPTY = 3 -- so viele Antworten in Folge ohne neue Zeilen, dann Abbruch
+local MAX_SECONDS = 600 -- Gesamtgrenze: 10 Minuten
+local MAX_PAGES = 500 -- Gesamtgrenze: Seiten (Antworten)
 
 local EVENTS = {
   "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
@@ -110,14 +117,9 @@ end
 -- Ablauf
 ---------------------------------------------------------------------------
 
-local function schedule(delay)
-  ns.schedule("auctionScan", delay, function()
-    Scan.tick()
-  end)
-end
-
 local FAIL_KEYS = {
   closed = "goldFailClosed", timeout = "goldFailTimeout", error = "goldFailError", failure = "goldFailFailure", cancel = "goldFailCancel",
+  foreign = "goldFailForeign", nomore = "goldFailNoMore", limit = "goldFailLimit", notimer = "goldFailNoTimer",
 }
 
 -- Bricht ab. Das Gelesene wird nicht gespeichert; der Versuch bleibt vermerkt.
@@ -138,6 +140,24 @@ function Scan.cancel()
   Scan.abort("cancel")
 end
 
+-- Plant den nächsten Takt. Gibt es keinen Zeitgeber, führt ns.schedule die Funktion sofort aus: das erkennt der Merker, und der Scan bricht
+-- ab, statt sich in einer Schleife selbst aufzurufen.
+local function schedule(delay)
+  local immediate = true
+  local noTimer = false
+  ns.schedule("auctionScan", delay, function()
+    if immediate then
+      noTimer = true
+      return
+    end
+    Scan.tick()
+  end)
+  immediate = false
+  if noTimer then
+    Scan.abort("notimer")
+  end
+end
+
 local function finish()
   local st = Scan.state
   local seconds = math.max(0, now() - (st.startedAt or now()))
@@ -155,11 +175,13 @@ end
 local function send()
   local st = Scan.state
   local ok
+  Scan.ownCall = true -- die Haken an den Such-Funktionen sollen den eigenen Aufruf nicht für eine fremde Suche halten
   if st.step == "query" then
     ok = Compat.ah.sendBrowseQuery({ searchString = "", sorts = {}, filters = {}, itemClassFilters = {} })
   else
     ok = Compat.ah.requestMore()
   end
+  Scan.ownCall = false
   if not ok then
     Scan.abort("error")
     return
@@ -185,13 +207,20 @@ local function onResults()
     Scan.abort("error")
     return
   end
-  for i = (st.processed or 0) + 1, #list do
+  local before = st.processed or 0
+  if #list < before then
+    Scan.abort("foreign") -- die Liste ist kürzer geworden: das Spiel hat sie ersetzt (der Spieler hat selbst gesucht)
+    return
+  end
+  for i = before + 1, #list do
     local entry = list[i]
     local key = type(entry) == "table" and not Compat.isSecret(entry) and entry.itemKey or nil
     local id = type(key) == "table" and Compat.num(key.itemID) or nil
     local price = type(entry) == "table" and Compat.num(entry.minPrice) or nil
     local qty = type(entry) == "table" and Compat.num(entry.totalQuantity) or nil
     if id and price and price > 0 and qty and qty > 0 then
+      -- Annahme: Varianten gleicher Nummer (z. B. "… des Bären") werden zum niedrigsten Preis zusammengefasst; grüne Ausrüstung wird damit
+      -- eher unterschätzt.
       local known = st.price[id]
       if not known then
         st.price[id], st.qty[id] = price, qty
@@ -207,8 +236,18 @@ local function onResults()
   st.processed = #list
   st.awaiting = false
   st.step = "more"
+  st.pages = (st.pages or 0) + 1
+  st.empty = (#list == before) and (st.empty or 0) + 1 or 0
   if Compat.ah.hasFull() then
     finish()
+    return
+  end
+  if st.empty >= MAX_EMPTY then
+    Scan.abort("nomore")
+    return
+  end
+  if st.pages >= MAX_PAGES then
+    Scan.abort("limit")
     return
   end
   changed()
@@ -223,6 +262,10 @@ function Scan.tick()
   end
   if not Scan.open then
     Scan.abort("closed")
+    return
+  end
+  if type(GetTime) == "function" and st.clock and GetTime() - st.clock > MAX_SECONDS then
+    Scan.abort("limit")
     return
   end
   local pause
@@ -273,11 +316,43 @@ function Scan.start()
     ns.print(L[why])
     return false, why
   end
-  Scan.state = { phase = "running", step = "query", processed = 0, distinct = 0, price = {}, qty = {}, startedAt = now() }
+  Scan.hookSearches()
+  Scan.state = {
+    phase = "running", step = "query", processed = 0, distinct = 0, price = {}, qty = {}, startedAt = now(),
+    clock = (type(GetTime) == "function") and GetTime() or nil, pages = 0, empty = 0,
+  }
   changed()
   Scan.tick()
   return true
 end
+
+---------------------------------------------------------------------------
+-- Fremde Suche des Spielers
+---------------------------------------------------------------------------
+
+local SEARCH_CALLS = { "SendBrowseQuery", "SearchForFavorites", "SendSearchQuery" }
+local hooked = {}
+
+-- Hängt sich (einmal je Funktion) an die Such-Funktionen des Spiels: ein Aufruf, der nicht vom eigenen Scan kommt, bricht ihn ab.
+-- Aufgerufen beim Laden und vor jedem Scan (Annahme: die Tabelle C_AuctionHouse kann später erscheinen; fehlende Funktionen sind kein Fehler).
+function Scan.hookSearches()
+  if not Compat.has("hooksecurefunc") or type(C_AuctionHouse) ~= "table" then
+    return
+  end
+  for _, name in ipairs(SEARCH_CALLS) do
+    if not hooked[name] and type(C_AuctionHouse[name]) == "function" then
+      local ok = pcall(hooksecurefunc, C_AuctionHouse, name, function()
+        if Scan.ownCall or not Scan.isRunning() then
+          return
+        end
+        ns.safe("scan:foreign", Scan.abort, "foreign")
+      end)
+      hooked[name] = ok and true or nil
+    end
+  end
+end
+
+Scan.hookSearches()
 
 ---------------------------------------------------------------------------
 -- Auktionshaus offen oder zu
@@ -455,8 +530,33 @@ local function setButton(button, text)
   end
 end
 
--- Zeigt oder verbirgt das Feld und schreibt seine Texte. Nie im Kampf.
-function refreshDock()
+-- Das Fenster des Auktionshauses wird vom Spiel erst bei Bedarf geladen. Verankert das Feld am Fenster, sobald es da ist (und nur dann neu,
+-- wenn es ein anderes Fenster ist), und hängt einmal den OnHide-Haken an. Liefert true, wenn das Feld am Fenster hängt.
+local function anchorDock(dock)
+  local host = Compat.rawPath("AuctionHouseFrame")
+  if type(host) ~= "table" then
+    dock.anchored = nil
+    return false
+  end
+  if dock.anchored ~= host then
+    dock.frame:ClearAllPoints()
+    dock.frame:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 0, -2) -- unter dem Fenster des Auktionshauses, am linken Rand
+    pcall(dock.frame.SetClampedToScreen, dock.frame, true)
+    dock.anchored = host
+    dock.hooks = dock.hooks or {}
+    if not dock.hooks[host] then
+      dock.hooks[host] = true
+      Compat.callMethod(host, "HookScript", "OnHide", function()
+        dock.frame:Hide()
+      end)
+    end
+  end
+  return true
+end
+
+-- Zeigt oder verbirgt das Feld und schreibt seine Texte. Nie im Kampf. Ohne Fenster des Auktionshauses bleibt das Feld versteckt (nicht in der
+-- Bildschirmmitte); ein Frame später wird noch einmal nachgesehen, ob das Fenster inzwischen geladen ist.
+local function doRefreshDock(retry)
   if not Scan.open or ns.inCombat() or not Scan.supported() then
     if Scan.dock then
       Scan.dock.frame:Hide()
@@ -465,28 +565,30 @@ function refreshDock()
   end
   if not Scan.dock then
     Scan.dock = buildDock()
-    local host = Compat.rawPath("AuctionHouseFrame")
-    local dock = Scan.dock
-    dock.frame:ClearAllPoints()
-    if type(host) == "table" then
-      -- unter dem Fenster des Auktionshauses, am linken Rand
-      dock.frame:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 0, -2)
-      Compat.callMethod(host, "HookScript", "OnHide", function()
-        dock.frame:Hide()
-      end)
-    else
-      dock.frame:SetPoint("CENTER", UIParent, "CENTER", 0, -200)
-    end
-    pcall(dock.frame.SetClampedToScreen, dock.frame, true)
   end
   local dock = Scan.dock
-  dock.title:SetText(L.goldDockTitle)
-  dock.why:SetText(L.goldDockWhy)
-  dock.status:SetText(dockStatusLine())
+  local wasAnchored = dock.anchored ~= nil
+  local anchored = anchorDock(dock)
+  if not wasAnchored and not retry then
+    ns.after(0, function()
+      doRefreshDock(true)
+    end)
+  end
+  if not anchored then
+    dock.frame:Hide()
+    return
+  end
   local running = Scan.isRunning()
+  dock.title:SetText(L.goldDockTitle)
+  dock.why:SetText(running and L.goldDockNoSearch or L.goldDockWhy)
+  dock.status:SetText(dockStatusLine())
   setButton(dock.button, running and L.goldBtnCancel or L.goldBtnScan)
   Compat.callMethod(dock.button, "SetEnabled", running or Scan.canStart())
   dock.frame:Show()
+end
+
+function refreshDock()
+  doRefreshDock(false)
 end
 
 ns.addHook("language", refreshDock)
