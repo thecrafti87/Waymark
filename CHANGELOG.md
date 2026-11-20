@@ -2,6 +2,17 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.7.0 – 20.11.2026 – Neues Aussehen „Modern warm“
+
+- Alle Waymark-Fenster haben ein neues Aussehen: dunkles Braun, Gold und warme Farben statt der grauen WoW-Standardfenster. Das betrifft das Hauptfenster, die Leiste „Meine Ziele“, die Eingabe „Neues Ziel“, die Meldung „Ziel erreicht“ und „Jetzt dran“.
+- Neue Einstellung „Aussehen“ im Menü „…“ unter Allgemein: „Modern warm“ (Standard) oder „Klassisch“ (wie bis 0.6.0). Ein Wechsel gilt nach /reload.
+- Leiste „Meine Ziele“: Lange Zielnamen werden nicht mehr abgeschnitten, bis zu zwei Zeilen. Die Zahl steht bei Bedarf darunter. „Als Nächstes“ hat bis zu zwei Zeilen. Neben jedem Ziel steht ein Symbol für die Zielart.
+- „Jetzt dran“ wächst mit dem Text. Nichts liegt mehr übereinander.
+- Hauptfenster: Die Hinweise stehen vollständig da, große Leerflächen gibt es nicht mehr. Das Suchfeld hat den Platzhalter „Ziele durchsuchen“.
+- Wenn du mit der Maus über Knöpfe oder Zeilen fährst, werden sie hervorgehoben.
+- Für Entwickler: `npm run spiegel` zeichnet die echten Fenster als HTML (design/spiegel/). Mit `-- --look classic` auch im klassischen Aussehen.
+- Nur außerhalb des Spiels geprüft (Probelauf, 32.206 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: Schriften und die Zeichen × ‹ ›, Farbverläufe, Hover.
+
 ## 0.6.0 – 20.11.2026
 
 - Reiter „Stand“: eigene Ziele frei eintragen. Jedes Ziel gibt es für „Heute“ oder „Langfristig“. Heute zählt, was du ab jetzt bis morgen früh schaffst; ein neuer Tag beginnt um 6 Uhr.
