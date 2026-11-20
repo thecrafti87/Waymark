@@ -2,6 +2,26 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.9.0 – 20.11.2026 – Farm-Sitzung: Gold pro Stunde und Beute mit Wert
+
+- Neuer Reiter „Farmen“: Starte eine Sitzung, farme, und sieh, wie viel Gold die Runde bringt. Oben steht groß „Gefarmt“, Gold pro Stunde und die Dauer, darunter Münzen, Wert der Beute und Verkauf beim Händler. Pause zählt nicht mit.
+- Beuteliste mit Wert je Gegenstand. Der Preis kommt von deinem eigenen Preis, sonst aus Auctionator (wenn installiert), sonst vom Händler, und die Quelle steht dabei. Per Rechtsklick: „Nicht mitzählen“ und „Eigenen Preis setzen“. Beides lässt sich in den Einstellungen des Reiters einsehen und einzeln zurücknehmen.
+- Frühere Sitzungen mit Ort, Datum, Dauer und Gold pro Stunde: fortsetzen, umbenennen, löschen. Ansicht „Alle zusammen“.
+- Kleines Fenster „Farm-Sitzung“ am Bildschirmrand mit Gold pro Stunde und Pause-Knopf. Befehle `/wm farm`, `/wm farm start|pause|stop` und eine Tastenbelegung.
+- Auf Wunsch startet die Sitzung von selbst beim Betreten eines Dungeons oder Schlachtzugs (Standard aus).
+- Ziel „Gold farmen“: neue Wahl „Auch Beute mit Wert“. Dann zählt Beute schon, bevor sie verkauft ist.
+- Gezählt wird nicht: Hergestelltes, Käufe beim Händler, Post, Handel und Auktionshaus. Zurückkaufen beim Händler zählt nicht doppelt. Im Kampf wird nichts ausgewertet, die Beute wird danach nachgetragen.
+- Nur außerhalb des Spiels geprüft (Probelauf, 41.803 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: ob die Beutemeldungen erkannt werden, Händler und Rückkauf, Start in Instanzen. Quest-Belohnungen und Handel zählen bisher als Münzen.
+
+## 0.8.2 – 20.11.2026 – Kleine Verbesserungen am Zauberbuch
+
+- Im Buch erreichst du den letzten Eintrag einer Liste jetzt mit einem Mal Scrollen.
+- Leiste „Meine Ziele“: Der leere Teil der Balken ist sichtbar. Abschnitte, die sich einklappen lassen, zeigen ein kleines Dreieck.
+- Leiste, „Jetzt dran“, „Neues Ziel“ und Menüs haben im Zauberbuch einheitliche Goldrahmen mit Eckzierden.
+- EXP-Buffs: Der Tag wechselt jetzt wie überall um 6 Uhr. Eine heute schon weggeklickte Erinnerung kann deshalb einmal wiederkommen. Lederverarbeitung wird in jeder Spielsprache erkannt.
+- Hinweistexte auf Pergament sind dunkler. Bei „Deckkraft“ steht im Zauberbuch, dass die Leiste immer gut deckend bleibt.
+- Nur außerhalb des Spiels geprüft. Im Spiel noch zu prüfen: Dreiecke, Eckzierden, Bildlauf, Erkennung der Lederverarbeitung.
+
 ## 0.8.1 – 20.11.2026 – „Kann weg“ und besser lesbares Zauberbuch
 
 - Neu im Reiter „Schätze“: Abschnitt „Kann weg“. Er zeigt Quest-Gegenstände in deinen Taschen, deren Quest abgeschlossen ist oder nicht mehr in deinem Questlog steht, jeweils mit Grund und, wenn möglich, dem Preis beim Händler. Wegwerfen oder verkaufen machst du selbst, Waymark löscht nie etwas.
