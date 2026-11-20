@@ -10,16 +10,19 @@ local ADDON, ns = ...
 -- ausgewertet; ein geheimer Text wird verworfen und gezählt ("N Meldungen im Kampf nicht lesbar").
 --
 -- Wert der Beute je Gegenstand: eigener Preis, dann Auctionator (Compat.auctionPrice), dann Händlerpreis (Compat.itemDetails).
--- Quest-Gegenstände zählen 0. Verkauft der Spieler Beute beim Händler, zählt sie als Gold (Verkauf), nicht mehr als Beute.
+-- Quest-Gegenstände zählen 0. Verkauft der Spieler Beute beim Händler, zählt sie als Gold (Verkauf), nicht mehr als Beute. Kauft er sie
+-- zurück, zählt sie wieder als Beute (der Rückkauf mindert den Verkauf). Hergestelltes zählt nicht als Beute.
+-- Zahlen: Farm.stats rechnet nur neu, wenn sich etwas geändert hat (Farm.changed zählt Farm.rev hoch); die Uhr rechnet nur Zeit.
 
 local Compat = ns.Compat
 local L = ns.L
 
-local Farm = { listeners = {}, queue = {}, patterns = nil, snapshot = nil }
+local Farm = { listeners = {}, queue = {}, patterns = nil, snapshot = nil, rev = 0 }
 ns.Farm = Farm
 
 local MAX_SESSIONS = 50
 local MAX_LOOT = 300 -- verschiedene Gegenstände je Sitzung, der Rest wird als "Sonstiges" summiert
+local MAX_OTHER_IDS = 1000 -- so viele Gegenstände merkt sich "Sonstiges" einzeln (damit Ignoriertes und späte Preise stimmen); der Rest läuft als Summe
 local MAX_QUEUE = 200
 local MAX_NAME = 60
 local BEAT_SECONDS = 30
@@ -91,7 +94,13 @@ function Farm.addListener(fn)
   end
 end
 
+-- Die Zahlen sind veraltet (die Zwischenspeicher von Farm.stats und Farm.statsAll verfallen)
+function Farm.invalidate()
+  Farm.rev = (Farm.rev or 0) + 1
+end
+
 function Farm.changed()
+  Farm.invalidate()
   for _, fn in ipairs(Farm.listeners) do
     ns.safe("farm:listener", fn)
   end
@@ -210,6 +219,17 @@ local function beat()
 end
 
 -- Startet eine neue Sitzung. Liefert sie oder nil und einen Fehler-Schlüssel. opts.auto: von der Instanz-Erkennung gestartet.
+-- Trägt den Ort nach, wenn die Sitzung im Kampf gestartet wurde (im Kampf liest Waymark keinen Zonennamen)
+local function fillZone(id)
+  local s = Farm.byId(id)
+  if s and not s.zone then
+    s.zone = Farm.zoneName()
+    if s.zone then
+      Farm.changed()
+    end
+  end
+end
+
 function Farm.start(opts)
   local f = store(true)
   if not f then
@@ -220,13 +240,20 @@ function Farm.start(opts)
   end
   trim(f)
   local at = now()
+  local inFight = ns.inCombat()
   local s = {
-    id = newId(), zone = Farm.zoneName(), started = at, day = ns.dayKey(at), state = "running", seg = at, acc = 0,
+    id = newId(), zone = (not inFight) and Farm.zoneName() or nil, started = at, day = ns.dayKey(at), state = "running", seg = at, acc = 0,
     coins = 0, vendor = 0, spent = 0, loot = {}, unread = 0, auto = (opts and opts.auto) and true or nil,
   }
   f.sessions[#f.sessions + 1] = s
   f.lastSeen = at
   ns.schedule("farmBeat", BEAT_SECONDS, beat)
+  if inFight then
+    local id = s.id
+    ns.afterCombat(function()
+      fillZone(id)
+    end)
+  end
   Farm.changed()
   return s
 end
@@ -409,20 +436,14 @@ local function lookup(id)
 end
 
 -- Preis und Quelle eines Eintrags: ein eigener Preis geht vor
-local function unitOf(entry)
-  local own = prices()[entry.id]
+local function unitOf(entry, id)
+  local own = prices()[id or entry.id]
   if type(own) == "number" then
     return own, "own"
   end
   return entry.unit or 0, entry.src
 end
 Farm.unitOf = unitOf
-
-local function notifyValue(delta)
-  if delta ~= 0 and ns.GoldFarm and ns.GoldFarm.addLootValue then
-    ns.GoldFarm.addLootValue(delta)
-  end
-end
 
 local QUALITY_OF_COLOR = { ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5 }
 
@@ -453,17 +474,34 @@ function Farm.addLoot(id, count, link)
     for _ in pairs(s.loot) do
       distinct = distinct + 1
     end
-    local unit, src, pending, details = lookup(id)
     if distinct >= MAX_LOOT then
-      -- Mehr als 300 verschiedene Gegenstände: der Rest läuft als "Sonstiges" in einer Summe
-      s.other = s.other or { count = 0, value = 0 }
-      s.other.count = s.other.count + count
-      local value = (unit or 0) * count
-      s.other.value = s.other.value + value
-      notifyValue(ignored()[id] and 0 or value)
+      -- Mehr als 300 verschiedene Gegenstände: der Rest läuft als "Sonstiges". Es merkt sich Anzahl und Preis je Gegenstand (bis 1000),
+      -- damit "Nicht mitzählen", eigene Preise und nachgeladene Preise auch dort wirken; darüber hinaus nur eine Summe.
+      local other = s.other
+      if type(other) ~= "table" then
+        other = { ids = {}, restCount = 0, restValue = 0 }
+        s.other = other
+      end
+      local seen = other.ids[id]
+      if seen then
+        seen.n = seen.n + count
+      else
+        local unit, src, pending = lookup(id)
+        local tracked = 0
+        for _ in pairs(other.ids) do
+          tracked = tracked + 1
+        end
+        if tracked < MAX_OTHER_IDS then
+          other.ids[id] = { n = count, unit = unit, src = src, pending = pending or nil }
+        else
+          other.restCount = other.restCount + count
+          other.restValue = other.restValue + (unit or 0) * count
+        end
+      end
       Farm.changed()
       return true
     end
+    local unit, src, pending, details = lookup(id)
     entry = { id = id, count = 0, sold = 0, unit = unit, src = src, pending = pending or nil, link = link }
     entry.name = type(link) == "string" and string.match(link, "|h%[(.-)%]|h") or nil
     entry.quality = qualityFromLink(link)
@@ -472,10 +510,6 @@ function Farm.addLoot(id, count, link)
     s.loot[id] = entry
   end
   entry.count = entry.count + count
-  if not ignored()[id] then
-    local unit = unitOf(entry)
-    notifyValue(unit * count)
-  end
   Farm.changed()
   return true
 end
@@ -498,9 +532,17 @@ function Farm.reprice()
         entry.pending = nil
         entry.unit, entry.src = unit, src
         fillFromDetails(entry, details)
-        if not ignored()[id] and not prices()[id] then
-          notifyValue(math.max(0, entry.count - (entry.sold or 0)) * (unit or 0))
-        end
+        changed = true
+      end
+    end
+  end
+  -- Auch "Sonstiges" trägt Preise nach (nie mit 0 festgeschrieben)
+  for id, entry in pairs(s.other and s.other.ids or {}) do
+    if entry.pending then
+      local unit, src, pending = lookup(id)
+      if not pending then
+        entry.pending = nil
+        entry.unit, entry.src = unit, src
         changed = true
       end
     end
@@ -544,11 +586,11 @@ end
 Farm.buildPattern = buildPattern
 
 -- Die Muster der eigenen Beute, "mehrere" zuerst (sonst schluckt das einfache Muster das "x3"). Annahme, im Spiel prüfen: diese Globalen
--- gibt es in Forever wie in Retail (LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE, LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE,
--- LOOT_ITEM_CREATED_SELF, LOOT_ITEM_CREATED_SELF_MULTIPLE); fehlt ein Baustein, wird er ausgelassen.
+-- gibt es in Forever wie in Retail (LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE, LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE);
+-- fehlt ein Baustein, wird er ausgelassen. Hergestelltes (LOOT_ITEM_CREATED_SELF…) zählt bewusst nicht als Beute.
 local TEMPLATES = {
-  "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF_MULTIPLE",
-  "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF", "LOOT_ITEM_CREATED_SELF",
+  "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE",
+  "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF",
 }
 
 local function patterns()
@@ -620,9 +662,24 @@ function Farm.drain()
   end
 end
 
+-- Händler, Briefkasten, Handel und Auktionshaus offen? Dann zählt keine Beutemeldung (Käufe, Post und Handel sind keine Beute).
+-- Annahme, im Spiel prüfen: Käufe, Post, Handel und Auktionshaus erzeugen eine „Ihr erhaltet“-Meldung (CHAT_MSG_LOOT).
+local tradeOpen, auctionOpen = false, false
+
+function Farm.lootBlocked()
+  if ns.GoldFarm and ns.GoldFarm.merchantOpen then
+    return true
+  end
+  local snapState = ns.Snapshot and ns.Snapshot.state
+  if snapState and snapState.mailOpen then
+    return true
+  end
+  return tradeOpen or auctionOpen
+end
+
 local function onLootMessage(text)
   local s = Farm.current()
-  if not s or s.state ~= "running" then
+  if not s or s.state ~= "running" or Farm.lootBlocked() then
     return
   end
   if Compat.isSecret(text) then
@@ -684,9 +741,6 @@ function Farm.reconcileSales()
         if sold > 0 then
           entry.sold = (entry.sold or 0) + sold
           snap.sold[id] = (snap.sold[id] or 0) + sold
-          if not ignored()[id] then
-            notifyValue(-sold * unitOf(entry))
-          end
           changed = true
         end
       else
@@ -694,9 +748,6 @@ function Farm.reconcileSales()
         if back > 0 then
           entry.sold = math.max(0, (entry.sold or 0) - back)
           snap.sold[id] = (snap.sold[id] or 0) - back
-          if not ignored()[id] then
-            notifyValue(back * unitOf(entry))
-          end
           changed = true
         end
       end
@@ -718,6 +769,12 @@ function Farm.onMoney(amount, kind)
   elseif kind == "vendor" then
     s.vendor = (s.vendor or 0) + amount
     Farm.reconcileSales()
+  elseif kind == "buyback" then
+    -- Zurückgekauft: der Rückkauf mindert den Verkauf (er ist keine Ausgabe), die Gegenstände zählen wieder als Beute. Die Taschen sind
+    -- beim Geldereignis vielleicht noch nicht aktuell: darum gleich und kurz danach (und beim Schließen des Händlers) abgleichen.
+    s.vendor = math.max(0, (s.vendor or 0) - amount)
+    Farm.reconcileSales()
+    ns.schedule("farmReconcile", 1, Farm.reconcileSales)
   elseif kind == "spend" then
     s.spent = (s.spent or 0) + amount
   else
@@ -734,15 +791,35 @@ end
 -- Auswertung
 ---------------------------------------------------------------------------
 
--- Zahlen einer Sitzung: { seconds, coins, vendor, spent, lootValue, total, perHour, items, itemCount, unread }
--- items: Liste { id, name, link, icon, quality, count, net, sold, unit, src, value, pending }, nach Wert sortiert
-function Farm.stats(s, at)
-  local seconds = Farm.seconds(s, at)
+-- "Sonstiges" einer Sitzung: Anzahl und Wert (ohne Ignoriertes; eigene Preise gelten auch hier). Liefert Anzahl und Wert.
+local function otherTotals(o, skip)
+  if type(o) ~= "table" then
+    return 0, 0
+  end
+  local count, value = o.restCount or 0, o.restValue or 0
+  for id, entry in pairs(o.ids or {}) do
+    if not skip[id] then
+      local unit = unitOf(entry, id)
+      count = count + (entry.n or 0)
+      value = value + (entry.n or 0) * unit
+    end
+  end
+  return count, value
+end
+
+-- Der schwere Teil der Zahlen (Beuteliste, Beutewert), je Sitzung gemerkt, bis sich etwas ändert (Farm.rev). Die Zeit wird nie gemerkt.
+local heavyCache = setmetatable({}, { __mode = "k" })
+
+local function heavy(s)
+  local cached = heavyCache[s]
+  if cached and cached.rev == Farm.rev then
+    return cached
+  end
   local skip = ignored()
   local items, lootValue, itemCount = {}, 0, 0
   for id, entry in pairs(s.loot or {}) do
     if not skip[id] then
-      local unit, src = unitOf(entry)
+      local unit, src = unitOf(entry, id)
       local net = math.max(0, (entry.count or 0) - (entry.sold or 0))
       local value = net * unit
       lootValue = lootValue + value
@@ -762,13 +839,26 @@ function Farm.stats(s, at)
     end
     return a.id < b.id
   end)
-  local other = s.other
-  if other then
-    lootValue = lootValue + (other.value or 0)
-    itemCount = itemCount + (other.count or 0)
+  local other
+  local otherCount, otherValue = otherTotals(s.other, skip)
+  if otherCount > 0 then
+    other = { count = otherCount, value = otherValue }
+    lootValue = lootValue + otherValue
+    itemCount = itemCount + otherCount
   end
+  cached = { rev = Farm.rev, items = items, lootValue = lootValue, itemCount = itemCount, other = other }
+  heavyCache[s] = cached
+  return cached
+end
+
+-- Zahlen einer Sitzung: { seconds, coins, vendor, spent, lootValue, total, perHour, items, itemCount, unread, other }
+-- items: Liste { id, name, link, icon, quality, count, net, sold, unit, src, value, pending }, nach Wert sortiert (nicht verändern)
+-- other: "Sonstiges" { count, value } oder nil. total kann negativ sein (mit "Ausgaben abziehen").
+function Farm.stats(s, at)
+  local seconds = Farm.seconds(s, at)
+  local h = heavy(s)
   local spent = s.spent or 0
-  local total = (s.coins or 0) + (s.vendor or 0) + lootValue
+  local total = (s.coins or 0) + (s.vendor or 0) + h.lootValue
   if Farm.settings().spend then
     total = total - spent
   end
@@ -777,38 +867,64 @@ function Farm.stats(s, at)
     perHour = math.floor(total * 3600 / seconds)
   end
   return {
-    seconds = seconds, coins = s.coins or 0, vendor = s.vendor or 0, spent = spent, lootValue = lootValue, total = total, perHour = perHour,
-    items = items, itemCount = itemCount, unread = s.unread or 0, other = other,
+    seconds = seconds, coins = s.coins or 0, vendor = s.vendor or 0, spent = spent, lootValue = h.lootValue, total = total, perHour = perHour,
+    items = h.items, itemCount = h.itemCount, unread = s.unread or 0, other = h.other,
   }
+end
+
+local allCache -- { rev, sum }: die zusammengelegte Beute aller Sitzungen, bis sich etwas ändert
+
+local function mergeOther(sum, other)
+  sum.other = sum.other or { ids = {}, restCount = 0, restValue = 0 }
+  sum.other.restCount = sum.other.restCount + (other.restCount or 0)
+  sum.other.restValue = sum.other.restValue + (other.restValue or 0)
+  for id, entry in pairs(other.ids or {}) do
+    local into = sum.other.ids[id]
+    if not into then
+      into = { n = 0, unit = entry.unit, src = entry.src }
+      sum.other.ids[id] = into
+    end
+    into.n = into.n + (entry.n or 0)
+    into.pending = into.pending or entry.pending
+    if entry.unit and (not into.unit or into.unit == 0) then
+      into.unit, into.src = entry.unit, entry.src
+    end
+  end
 end
 
 -- Alle Sitzungen zusammen (Dauer, Münzen, Verkäufe, Beute nach Gegenstand zusammengelegt)
 function Farm.statsAll()
-  local sum = { acc = 0, state = "ended", coins = 0, vendor = 0, spent = 0, loot = {}, unread = 0 }
-  for _, s in ipairs(Farm.list()) do
+  local sessions = Farm.list()
+  if not allCache or allCache.rev ~= Farm.rev then
+    local sum = { acc = 0, state = "ended", coins = 0, vendor = 0, spent = 0, loot = {}, unread = 0 }
+    for _, s in ipairs(sessions) do
+      sum.coins = sum.coins + (s.coins or 0)
+      sum.vendor = sum.vendor + (s.vendor or 0)
+      sum.spent = sum.spent + (s.spent or 0)
+      sum.unread = sum.unread + (s.unread or 0)
+      for id, entry in pairs(s.loot or {}) do
+        local into = sum.loot[id]
+        if not into then
+          into = { id = id, name = entry.name, link = entry.link, icon = entry.icon, quality = entry.quality, unit = entry.unit, src = entry.src, count = 0, sold = 0 }
+          sum.loot[id] = into
+        end
+        into.count = into.count + (entry.count or 0)
+        into.sold = into.sold + (entry.sold or 0)
+        into.pending = into.pending or entry.pending
+        if entry.unit and (not into.unit or into.unit == 0) then
+          into.unit, into.src = entry.unit, entry.src
+        end
+      end
+      if s.other then
+        mergeOther(sum, s.other)
+      end
+    end
+    allCache = { rev = Farm.rev, sum = sum }
+  end
+  local sum = allCache.sum
+  sum.acc = 0 -- nur die Zeit wird jedes Mal neu gezählt
+  for _, s in ipairs(sessions) do
     sum.acc = sum.acc + Farm.seconds(s)
-    sum.coins = sum.coins + (s.coins or 0)
-    sum.vendor = sum.vendor + (s.vendor or 0)
-    sum.spent = sum.spent + (s.spent or 0)
-    sum.unread = sum.unread + (s.unread or 0)
-    for id, entry in pairs(s.loot or {}) do
-      local into = sum.loot[id]
-      if not into then
-        into = { id = id, name = entry.name, link = entry.link, icon = entry.icon, quality = entry.quality, unit = entry.unit, src = entry.src, count = 0, sold = 0 }
-        sum.loot[id] = into
-      end
-      into.count = into.count + (entry.count or 0)
-      into.sold = into.sold + (entry.sold or 0)
-      into.pending = into.pending or entry.pending
-      if entry.unit and (not into.unit or into.unit == 0) then
-        into.unit, into.src = entry.unit, entry.src
-      end
-    end
-    if s.other then
-      sum.other = sum.other or { count = 0, value = 0 }
-      sum.other.count = sum.other.count + (s.other.count or 0)
-      sum.other.value = sum.other.value + (s.other.value or 0)
-    end
   end
   return Farm.stats(sum), sum
 end
@@ -824,13 +940,68 @@ function Farm.lootValueOfDay(day)
   return total
 end
 
+-- Beute für Ziele ("Gold farmen" mit Beutewert): Das Ziel merkt sich beim Anlegen (oder beim Einschalten der Option) den Stand der Beute
+-- jeder Sitzung (Farm.lootBaseline); gezählt wird, was seitdem dazukam und noch nicht verkauft ist (Farm.lootSince). Es rechnet aus den
+-- Sitzungen selbst: "Nicht mitzählen", eigene Preise und gelöschte Sitzungen wirken, Ziel und Reiter zeigen dieselbe Zahl.
+-- Verkäufe gehören immer zur Beute derselben Sitzung (reconcileSales); in einer Sitzung, die schon beim Anlegen Beute hatte, stammt das
+-- Verkaufte zuerst aus diesem Bestand von vorher, nur der Rest mindert die neue Beute.
+function Farm.lootBaseline()
+  local base = { s = {}, o = {} }
+  for _, s in ipairs(Farm.list()) do
+    local items = {}
+    for id, entry in pairs(s.loot or {}) do
+      items[id] = { entry.count or 0, entry.sold or 0 }
+    end
+    base.s[s.id] = items
+    local _, value = otherTotals(s.other, {})
+    base.o[s.id] = value
+  end
+  return base
+end
+
+function Farm.lootSince(base)
+  base = type(base) == "table" and base or {}
+  local baseSessions = type(base.s) == "table" and base.s or {}
+  local baseOther = type(base.o) == "table" and base.o or {}
+  local skip = ignored()
+  local value = 0
+  for _, s in ipairs(Farm.list()) do
+    local baseItems = baseSessions[s.id] or {}
+    for id, entry in pairs(s.loot or {}) do
+      if not skip[id] then
+        local b = baseItems[id]
+        local baseCount, baseSold = b and b[1] or 0, b and b[2] or 0
+        local fresh = math.max(0, (entry.count or 0) - baseCount)
+        local oldStock = math.max(0, baseCount - baseSold)
+        local soldFresh = math.max(0, ((entry.sold or 0) - baseSold) - oldStock)
+        value = value + math.max(0, fresh - soldFresh) * (unitOf(entry, id))
+      end
+    end
+    local _, otherValue = otherTotals(s.other, skip)
+    value = value + math.max(0, otherValue - (baseOther[s.id] or 0))
+  end
+  return value
+end
+
 ---------------------------------------------------------------------------
 -- Ignorierliste und eigene Preise (gelten für alle Sitzungen dieses Kontos)
 ---------------------------------------------------------------------------
 
-function Farm.ignore(id)
+-- Nicht mitzählen. Name und Symbol merkt sich die Liste gleich mit (so steht der Gegenstand später in den Einstellungen mit Namen da).
+function Farm.ignore(id, name, icon)
   if type(id) == "number" then
-    ignored()[id] = true
+    if name or icon then
+      ignored()[id] = { name = name, icon = icon }
+    else
+      ignored()[id] = true
+    end
+    Farm.changed()
+  end
+end
+
+function Farm.unignore(id)
+  if ignored()[id] then
+    ignored()[id] = nil
     Farm.changed()
   end
 end
@@ -848,6 +1019,57 @@ function Farm.clearIgnored()
     ns.db.farmIgnored = {}
   end
   Farm.changed()
+end
+
+-- Name und Symbol eines Gegenstands für die Listen in den Einstellungen: aus den Sitzungen, sonst aus dem Spiel (nie im Kampf)
+local function itemInfo(id, saved)
+  local name, icon = type(saved) == "table" and saved.name or nil, type(saved) == "table" and saved.icon or nil
+  if not (name and icon) then
+    for _, s in ipairs(Farm.list()) do
+      local entry = s.loot and s.loot[id]
+      if entry then
+        name, icon = name or entry.name, icon or entry.icon
+        break
+      end
+    end
+  end
+  if not (name and icon) and not ns.inCombat() then
+    local details = Compat.itemDetails(id)
+    name = name or (details and details.name)
+    icon = icon or (details and details.texture) or Compat.itemIcon(id)
+  end
+  return name, icon
+end
+
+local function byName(a, b)
+  if (a.name or "") ~= (b.name or "") then
+    return (a.name or "") < (b.name or "")
+  end
+  return a.id < b.id
+end
+
+-- Die Liste der nicht mitgezählten Gegenstände: { id, name, icon }, nach Name
+function Farm.ignoredList()
+  local out = {}
+  for id, saved in pairs(ignored()) do
+    local name, icon = itemInfo(id, saved)
+    out[#out + 1] = { id = id, name = name or string.format(L.itemN, tostring(id)), icon = icon }
+  end
+  table.sort(out, byName)
+  return out
+end
+
+-- Die Liste der eigenen Preise: { id, name, icon, price }, nach Name
+function Farm.priceList()
+  local out = {}
+  for id, price in pairs(prices()) do
+    if type(price) == "number" then
+      local name, icon = itemInfo(id)
+      out[#out + 1] = { id = id, name = name or string.format(L.itemN, tostring(id)), icon = icon, price = price }
+    end
+  end
+  table.sort(out, byName)
+  return out
 end
 
 -- Eigener Preis je Stück in Kupfer; nil oder 0 entfernt ihn
@@ -909,13 +1131,22 @@ end
 
 -- Geldbetrag kurz für Summen und Raten: ab 100 Gold nur Gold, ab 1 Gold auf Silber genau, darunter genau (Kupfer ist bei "pro Stunde" Rauschen)
 function Farm.shortMoney(copper)
-  copper = math.max(0, math.floor(tonumber(copper) or 0))
+  copper = math.floor(tonumber(copper) or 0)
+  if copper < 0 then
+    return "-" .. Farm.shortMoney(-copper) -- ein Minus (mit "Ausgaben abziehen") steht da, statt als 0 zu erscheinen
+  end
   if copper >= 1000000 then
     return ns.formatMoney(math.floor(copper / 10000) * 10000)
   elseif copper >= 10000 then
     return ns.formatMoney(math.floor(copper / 100) * 100)
   end
   return ns.formatMoney(copper)
+end
+
+-- Preis in allen drei Münzen für das Eingabefeld ("12 G 50 S 3 K" / "12g 50s 3c"); Farm.parsePrice liest ihn wieder
+function Farm.priceText(copper)
+  copper = math.max(0, math.floor(tonumber(copper) or 0))
+  return string.format(L.farmPriceFmt, math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100)
 end
 
 -- "1 h 32 min" oder "12 min" oder "unter 1 min"
@@ -946,6 +1177,24 @@ local handlers = {}
 
 function handlers.CHAT_MSG_LOOT(text)
   onLootMessage(text)
+end
+
+-- Handelsfenster und Auktionshaus: nur Merker, damit Handel und Käufe nicht als Beute zählen (es wird nichts gelesen).
+-- Annahme, im Spiel prüfen: diese vier Ereignisse gibt es in Forever (Anmeldung mit pcall; fehlt eins, bleibt der Merker aus).
+function handlers.TRADE_SHOW()
+  tradeOpen = true
+end
+
+function handlers.TRADE_CLOSED()
+  tradeOpen = false
+end
+
+function handlers.AUCTION_HOUSE_SHOW()
+  auctionOpen = true
+end
+
+function handlers.AUCTION_HOUSE_CLOSED()
+  auctionOpen = false
 end
 
 function handlers.PLAYER_LOGOUT()
@@ -1022,6 +1271,7 @@ function Farm.afterLogin()
 end
 
 ns.addHook("enterWorld", function(start, login)
+  tradeOpen, auctionOpen = false, false -- nach einem Ladebildschirm ist keins dieser Fenster mehr offen
   if start and login then
     Farm.afterLogin()
   end
@@ -1041,5 +1291,11 @@ ns.addHook("merchantClosed", function()
   Farm.snapshot = nil
 end)
 ns.addHook("combatEnd", Farm.drain)
+-- Beute-Ziele ("Gold farmen" mit Beutewert) rechnen aus den Sitzungen: bei jeder Änderung neu auswerten lassen
+Farm.addListener(function()
+  if ns.GoldFarm and ns.GoldFarm.lootChanged then
+    ns.GoldFarm.lootChanged()
+  end
+end)
 ns.addHook("itemInfo", Farm.reprice)
 ns.addHook("language", Farm.changed)

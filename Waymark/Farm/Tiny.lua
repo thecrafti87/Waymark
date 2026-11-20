@@ -16,7 +16,7 @@ local ui = {}
 Tiny.ui = ui
 
 local WIDTH, FULL_HEIGHT, FOLDED_HEIGHT = 250, 74, 28
-local cached = { per = "–", total = "" }
+local cached = { total = 0 } -- die letzten Zahlen der Sitzung (Kupfer); die Rate rechnet jede Sekunde aus Summe und Zeit
 
 local function settings()
   return ns.Farm.settings()
@@ -90,6 +90,7 @@ local function build()
       elseif s then
         ns.Farm.resume()
       end
+      Tiny.refreshNow() -- ein Klick zeigt sich sofort (nicht erst im nächsten Takt)
     end)
   end, "small")
   ui.pause:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 8, 7)
@@ -126,9 +127,15 @@ local function setLabel(button, text)
   end
 end
 
--- Schreibt die Zeile "41 G/h · 63 G · 1:32" (die Geldteile aus dem Zwischenspeicher, die Uhr frisch)
+-- Schreibt die Zeile "41 G/h · 63 G · 1:32": die Summe aus dem Zwischenspeicher, die Uhr und die Rate frisch gerechnet (nur Zeit und Summe,
+-- nichts aus dem Spiel). Unter einer Minute gibt es noch keine Rate.
 local function writeLine(s)
-  ui.line:SetText(string.format(L.farmTinyLine, cached.per, cached.total, ns.Farm.clockText(ns.Farm.seconds(s))))
+  local seconds = ns.Farm.seconds(s)
+  local per = L.farmDash
+  if seconds >= 60 then
+    per = ns.Farm.shortMoney(math.floor(cached.total * 3600 / seconds))
+  end
+  ui.line:SetText(string.format(L.farmTinyLine, per, ns.Farm.shortMoney(cached.total), ns.Farm.clockText(seconds)))
 end
 
 -- Liest die Zahlen der Sitzung neu (nie im Kampf) und schreibt alles
@@ -138,26 +145,20 @@ function Tiny.update()
     return
   end
   if not ns.inCombat() then
-    local stats = ns.Farm.stats(s)
-    cached.per = stats.perHour and ns.Farm.shortMoney(stats.perHour) or "–"
-    cached.total = ns.Farm.shortMoney(stats.total)
+    cached.total = ns.Farm.stats(s).total
     ui.caption:SetText(s.state == "paused" and L.farmTinyCaptionPaused or L.farmTinyCaption)
     setLabel(ui.pause, s.state == "paused" and L.farmBtnResume or L.farmBtnPause)
   end
   writeLine(s)
 end
 
--- Jede Sekunde: im Kampf nur die Uhr
+-- Jede Sekunde nur die Uhr (und die Rate daraus); die Zahlen der Sitzung kommen bei einer Änderung (Tiny.refresh)
 function Tiny.tick()
   local s = currentSession()
   if not ui.frame or not s or not ui.frame:IsShown() then
     return
   end
-  if ns.inCombat() then
-    writeLine(s)
-  else
-    Tiny.update()
-  end
+  writeLine(s)
 end
 
 -- Zeigt oder verbirgt das Fenster je nach Sitzung und Einstellung
@@ -178,13 +179,47 @@ function Tiny.refresh()
   ui.frame:Show()
 end
 
+-- Änderungen der Sitzung kommen oft hintereinander (jede Beute, jede Münze): höchstens alle 0,5 Sekunden neu zeichnen. Die erste Änderung
+-- zeichnet sofort, die folgenden warten gebündelt auf den nächsten Takt.
+local REFRESH_GAP = 0.5
+local lastRefresh
+
+local function clock()
+  if type(GetTime) == "function" then
+    return GetTime()
+  end
+  return (type(time) == "function") and time() or 0
+end
+
+function Tiny.requestRefresh()
+  local at = clock()
+  if lastRefresh and at - lastRefresh < REFRESH_GAP then
+    ns.schedule("farmTinyRefresh", REFRESH_GAP - (at - lastRefresh), function()
+      if ns.inCombat() then
+        ns.afterCombat(Tiny.requestRefresh)
+        return
+      end
+      lastRefresh = clock()
+      Tiny.refresh()
+    end)
+    return
+  end
+  lastRefresh = at
+  Tiny.refresh()
+end
+
+function Tiny.refreshNow()
+  lastRefresh = clock()
+  Tiny.refresh()
+end
+
 ns.Farm.addListener(function()
   if ns.inCombat() then
     -- Im Kampf bleibt die Anzeige stehen, wie sie ist; nach dem Kampf wird sie neu gesetzt (ein Fenster, das neu entstehen müsste, kommt dann)
-    ns.afterCombat(Tiny.refresh)
+    ns.afterCombat(Tiny.requestRefresh)
     return
   end
-  Tiny.refresh()
+  Tiny.requestRefresh()
 end)
 ns.addHook("enterWorld", function(start)
   if start then

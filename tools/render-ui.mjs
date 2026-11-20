@@ -1024,8 +1024,12 @@ const SCENES = [
       // Rechtsklick-Menü der Beute und Einstellungen
       env.exec("Mock.cursor = { 800, 450 } ns.FarmPage.openMenu(ns.Farm.stats(ns.Farm.current()).items[1])");
       stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame", "WaymarkFarmMenu"], title: "Farm Menü" }) });
-      env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide() ns.FarmPage.openSettings()");
-      stages.push({ title: "Einstellungen des Reiters", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Farm Einstellungen" }) });
+      env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide() ns.Farm.ignore(9004) ns.Farm.ignore(9005) ns.Farm.setOwnPrice(9007, 120) ns.Farm.setOwnPrice(9001, 310) ns.FarmPage.openSettings()");
+      stages.push({ title: "Einstellungen des Reiters (Ignorierliste und eigene Preise einsehbar)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Farm Einstellungen" }) });
+      // "Alle zusammen" ohne laufende Sitzung: Summe und Startknopf
+      env.exec("ns.FarmPage.ui.settings.frame:Hide() ns.Farm.clearIgnored() ns.Farm.clearOwnPrices() ns.Farm.stop() ns.db.settings.farm.scope = 'all' ns.Hub.setTab('farm') ns.Hub.refresh() ns.Hub.scrollTo(0)");
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: Alle zusammen, keine Sitzung läuft (Startknopf neben der Summe)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen alle" }) });
       return stages;
     },
   },

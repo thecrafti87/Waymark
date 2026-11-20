@@ -1085,6 +1085,7 @@ M.defaultEvents = {
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
   "UNIT_MODEL_CHANGED", -- 0.8.0 (3D-Modell im Buch)
   "CHAT_MSG_LOOT", -- 0.9.0 (Farm-Sitzung)
+  "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
 }
 
 function M.link(id)
@@ -1173,6 +1174,12 @@ function M.closeMerchant()
   if MerchantFrame then MerchantFrame:Hide() end
   M.fire("MERCHANT_CLOSED")
 end
+
+-- Handelsfenster und Auktionshaus: nur die Ereignisse (Waymark merkt sich damit, dass keine Beute gezählt wird)
+function M.openTrade() M.fire("TRADE_SHOW") end
+function M.closeTrade() M.fire("TRADE_CLOSED") end
+function M.openAuction() M.fire("AUCTION_HOUSE_SHOW") end
+function M.closeAuction() M.fire("AUCTION_HOUSE_CLOSED") end
 
 -- Zeigt den Tooltip eines Gegenstands und liefert die Zeilen, die Addons angehängt haben.
 -- Ein Fehler im Rückruf zerstört im Spiel den Tooltip: hier wird er als Lua-Fehler gezählt.
@@ -1546,6 +1553,22 @@ function M.installMerchantAndMail(opts)
     W.bags[bag][slot] = { id = e.id, count = quantity, bound = false }
     M.bought[#M.bought + 1] = { id = e.id, count = quantity }
     moneyChanged()
+  end
+  -- Rückkauf beim offenen Händler (nur für den Spieler; Waymark ruft das nie auf, es hängt sich per hooksecurefunc daran).
+  -- Mock.world.buyback = { { id, count, price } }: der Gegenstand kommt in die erste freie Tasche, der Preis geht vom Geld ab.
+  function BuybackItem(index)
+    local e = W.merchantOpen and W.buyback and W.buyback[index]
+    if not e then return end
+    if W.player.money < e.price then return end
+    local bag, slot = firstFreeBagSlot()
+    if not bag then return end
+    W.player.money = W.player.money - e.price
+    W.bags[bag] = W.bags[bag] or {}
+    W.bags[bag][slot] = { id = e.id, count = e.count or 1, bound = false }
+    table.remove(W.buyback, index)
+    -- Wie im Spiel kommt das Geldereignis erst nach dem Aufruf (nach dem Haken auf BuybackItem)
+    M.timerSeq = M.timerSeq + 1
+    M.timers[#M.timers + 1] = { due = M.clockMs + 200, fn = function() M.fire("PLAYER_MONEY") M.fire("BAG_UPDATE_DELAYED") end, seq = M.timerSeq }
   end
   function ClickSendMailItemButton(n)
     change("ClickSendMailItemButton")

@@ -51,21 +51,27 @@ local function emit(amount, kind)
   end
 end
 
--- Beutewert (Farm-Sitzung): bei Zielen mit "Beute zählt mit" wächst der Stand um den Wert neuer Beute und sinkt, wenn Beute verkauft
--- wurde (dann zählt sie als Gold). Gezählt wird ab dem Anlegen des Ziels, wie beim Gold. delta darf negativ sein.
-function GoldFarm.addLootValue(delta)
-  if type(delta) ~= "number" or delta ~= delta or delta == 0 then
-    return
-  end
-  local key, today, found = ns.charKey(), ns.dayKey(), false
+-- Beutewert (Farm-Sitzung): bei Zielen mit "Beute zählt mit" rechnet die Auswertung den Wert der Beute aus den Sitzungen selbst
+-- (Farm.lootSince gegen den Stand beim Anlegen, goal.lootBase), damit Ziel und Reiter Farmen dieselbe Zahl zeigen. Ändert sich etwas an
+-- den Sitzungen, meldet die Farm-Sitzung es hier, und die Ziele werden neu ausgewertet.
+function GoldFarm.lootChanged()
+  local key, today = ns.charKey(), ns.dayKey()
   for _, goal in ipairs(ns.db and ns.db.goals or {}) do
-    if type(goal) == "table" and goal.id == "goldfarm" and goal.char == key and goal.span == "today" and goal.day == today then
-      goal.lootGained = math.max(0, (goal.lootGained or 0) + delta)
-      found = true
+    if type(goal) == "table" and goal.id == "goldfarm" and goal.mode == "loot" and goal.char == key and goal.span == "today" and goal.day == today then
+      Goals.scheduleInvalidate()
+      return
     end
   end
-  if found then
-    Goals.scheduleInvalidate()
+end
+
+-- Zurückkaufen beim Händler: Der Haken auf BuybackItem merkt vor, dass der nächste Geldabgang im offenen Händlerfenster ein Rückkauf ist
+-- (kurz gültig). Der Rückkauf macht einen Verkauf rückgängig: Er zählt nicht als Ausgabe, und der Verkauf, der als verdient zählte,
+-- wird abgezogen (nie unter 0).
+local BUYBACK_WINDOW = 5 -- Sekunden
+
+function GoldFarm.onBuyback()
+  if GoldFarm.merchantOpen then
+    GoldFarm.buyback = { at = (type(GetTime) == "function") and GetTime() or ((type(time) == "function") and time() or 0) }
   end
 end
 
@@ -248,10 +254,18 @@ function GoldFarm.process()
       end
     end
   end
+  local refund = 0 -- Rückkauf beim Händler: so viel Verkaufserlös ist wieder weg
   if income > 0 then
     emit(income, GoldFarm.classify())
   elseif diff < 0 then
-    emit(-diff, "spend")
+    local kind = "spend"
+    local bought = GoldFarm.buyback
+    GoldFarm.buyback = nil
+    if bought and GoldFarm.merchantOpen and clock() - bought.at <= BUYBACK_WINDOW then
+      kind = "buyback"
+      refund = -diff
+    end
+    emit(-diff, kind)
   end
   local rec = record()
   if rec then
@@ -269,6 +283,9 @@ function GoldFarm.process()
       found = true
       if income > 0 then
         goal.gained = (goal.gained or 0) + income
+      end
+      if refund > 0 then
+        goal.gained = math.max(0, (goal.gained or 0) - refund)
       end
     end
   end
@@ -288,7 +305,14 @@ local function evaluate(goal, ctx)
   end
   local target = goal.target or 1
   local withLoot = goal.mode == "loot" -- 0.9.0: Beute zählt mit ihrem Wert
-  local gained = (goal.gained or 0) + (withLoot and (goal.lootGained or 0) or 0)
+  local lootValue = 0
+  if withLoot and ns.Farm then
+    if type(goal.lootBase) ~= "table" then
+      goal.lootBase = ns.Farm.lootBaseline() -- ohne Merker (alte Daten) zählt nichts von vorher mit
+    end
+    lootValue = ns.Farm.lootSince(goal.lootBase)
+  end
+  local gained = (goal.gained or 0) + lootValue
   local result = {
     title = string.format(L.goalFarmCard, ns.formatMoney(target)), progress = clamp01(gained / target),
     done = gained >= target, steps = {},
@@ -333,6 +357,9 @@ Goals.register({
   end,
   init = function(goal)
     goal.gained = 0 -- ein Ziel, das um 21 Uhr angelegt wird, zählt erst ab 21 Uhr
+    if goal.mode == "loot" and ns.Farm then
+      goal.lootBase = ns.Farm.lootBaseline() -- und Beute von vorher zählt nicht mit
+    end
   end,
   fields = function()
     return {
@@ -382,6 +409,23 @@ local function hookMail()
   end
 end
 
+-- Annahme, im Spiel prüfen: BuybackItem (oder C_MerchantFrame.BuybackItem) gibt es und lässt sich mit hooksecurefunc verfolgen
+local function hookBuyback()
+  if not Compat.has("hooksecurefunc") then
+    return
+  end
+  local function onCall()
+    ns.safe("goldfarm:buyback", GoldFarm.onBuyback)
+  end
+  if Compat.has("BuybackItem") then
+    pcall(hooksecurefunc, "BuybackItem", onCall)
+  end
+  local merchantApi = rawget(_G, "C_MerchantFrame")
+  if type(merchantApi) == "table" and type(merchantApi.BuybackItem) == "function" then
+    pcall(hooksecurefunc, merchantApi, "BuybackItem", onCall)
+  end
+end
+
 local function startEvents()
   if not Compat.has("CreateFrame") then
     return
@@ -404,6 +448,7 @@ end
 
 startEvents()
 ns.addHook("init", hookMail)
+ns.addHook("init", hookBuyback)
 -- Snapshot.lua meldet, wenn der Briefkasten aufgeht oder sich ändert (so braucht Gold farmen keine eigenen Post-Ereignisse).
 -- Gelesen wird kurz danach und nur, wenn der Briefkasten dann noch offen ist (cacheMail prüft das).
 ns.addHook("mailUpdated", function()

@@ -57,6 +57,9 @@ end
 function Page.data()
   local session, isCurrent = Page.viewed()
   if scope() == "all" then
+    if not session and #Farm.list() == 0 then
+      return nil, nil, nil, false -- noch keine Sitzung: der leere Zustand mit dem großen Startknopf
+    end
     local stats = Farm.statsAll()
     return stats, L.farmLblAll, session, isCurrent
   end
@@ -139,7 +142,7 @@ end
 ---------------------------------------------------------------------------
 
 local function moneyOrDash(value)
-  return value and Farm.shortMoney(value) or "–"
+  return value and Farm.shortMoney(value) or L.farmDash
 end
 
 local function sourceWord(item)
@@ -277,15 +280,10 @@ local function askDelete(id)
   })
 end
 
-local function priceText(copper)
-  copper = math.floor(tonumber(copper) or 0)
-  return string.format("%dg %ds %dc", math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100)
-end
-
 local function askPrice(item)
   dialog({
     text = string.format(L.farmDlgPrice, item.name or string.format(L.itemN, tostring(item.id))), hint = L.farmDlgPriceHint, edit = true,
-    value = priceText(item.unit), yes = L.btnSave,
+    value = Farm.priceText(item.unit), yes = L.btnSave,
     onYes = function(text)
       local copper = Farm.parsePrice(text)
       if not copper then
@@ -357,7 +355,7 @@ local function buildMenu()
   m.items = {}
   local actions = {
     ignore = function(item)
-      Farm.ignore(item.id)
+      Farm.ignore(item.id, item.name, item.icon)
       Hub.refresh()
     end,
     price = askPrice,
@@ -448,6 +446,7 @@ end
 ---------------------------------------------------------------------------
 
 local function settingsChanged()
+  Farm.invalidate() -- "Ausgaben abziehen" ändert die Summen
   Page.refreshSettings()
   if ns.FarmTiny then
     ns.FarmTiny.refresh()
@@ -460,6 +459,29 @@ local CHECKS = {
   { "auto", "farmSetAuto", "farmSetAutoWhy", false },
   { "spend", "farmSetSpend", "farmSetSpendWhy", false },
 }
+
+local LIST_ROWS = 4 -- so viele Zeilen zeigt jede Liste; der Rest rückt nach, wenn oben welche wegfallen
+
+-- Füllt eine Liste (Nicht mitgezählt / Eigene Preise): Symbol, Name, bei Preisen der Preis, ein Knopf je Zeile
+local function fillList(list, entries, buttonText)
+  for index, row in ipairs(list.rows) do
+    local entry = entries[index]
+    row.frame:SetShown(entry ~= nil)
+    if entry then
+      row.entry = entry
+      row.icon:SetTexture(entry.icon or GENERIC_ICON)
+      row.name:SetText(entry.name) -- der Name kommt aus dem Spiel
+      row.price:SetText(entry.price and Farm.priceText(entry.price) or "")
+      setButtonText(row.button, buttonText)
+    end
+  end
+  list.empty:SetShown(#entries == 0)
+  local more = #entries - #list.rows
+  list.more:SetShown(more > 0)
+  if more > 0 then
+    list.more:SetText(string.format(L.farmSetMore, more))
+  end
+end
 
 function Page.refreshSettings()
   local p = ui.settings
@@ -476,20 +498,83 @@ function Page.refreshSettings()
     end
     setChecked(p.checks[entry[1]], value == true)
   end
-  p.ignoredLabel:SetText(string.format(L.farmSetIgnored, Farm.ignoredCount()))
-  p.ignoredWhy:SetText(L.farmSetIgnoredWhy)
-  setButtonText(p.ignoredReset, L.farmSetReset)
-  p.pricesLabel:SetText(string.format(L.farmSetPrices, Farm.ownPriceCount()))
-  p.pricesWhy:SetText(L.farmSetPricesWhy)
-  setButtonText(p.pricesReset, L.farmSetReset)
+  local ignoredList, priceList = Farm.ignoredList(), Farm.priceList()
+  p.ignored.label:SetText(string.format(L.farmSetIgnored, #ignoredList))
+  p.ignored.why:SetText(L.farmSetIgnoredWhy)
+  p.ignored.empty:SetText(L.farmSetIgnoredEmpty)
+  fillList(p.ignored, ignoredList, L.farmBtnCountAgain)
+  p.prices.label:SetText(string.format(L.farmSetPrices, #priceList))
+  p.prices.why:SetText(L.farmSetPricesWhy)
+  p.prices.empty:SetText(L.farmSetPricesEmpty)
+  fillList(p.prices, priceList, L.farmBtnPriceRemove)
+  setButtonText(p.resetAll, L.farmSetResetAll)
   setButtonText(p.close, L.btnClose)
+end
+
+local function askResetAll()
+  dialog({
+    text = L.farmDlgResetAll, hint = L.farmDlgResetAllHint, edit = false, yes = L.farmBtnResetYes,
+    onYes = function()
+      Farm.clearIgnored()
+      Farm.clearOwnPrices()
+      settingsChanged()
+    end,
+  })
+end
+
+-- Baut eine Liste: Überschrift mit Zahl, Satz "wofür", leerer Zustand, bis zu LIST_ROWS Zeilen und ein Hinweis auf weitere. Liefert die Liste
+-- und die Höhe, die sie braucht. onRemove(entry) läuft beim Klick auf den Knopf einer Zeile.
+local function buildList(frame, top, withPrice, onRemove)
+  local list = { rows = {} }
+  list.label = makeText(frame, "bodyStrong")
+  list.label:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, top)
+  list.label:SetWidth(436)
+  list.why = makeText(frame, "note")
+  list.why:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, top - 18)
+  list.why:SetWidth(436)
+  list.why:SetHeight(28)
+  pcall(list.why.SetWordWrap, list.why, true)
+  pcall(list.why.SetMaxLines, list.why, 2)
+  local rowsTop = top - 48
+  list.empty = makeText(frame, "line")
+  list.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, rowsTop - 2)
+  list.empty:SetWidth(436)
+  for index = 1, LIST_ROWS do
+    local row = { frame = CreateFrame("Frame", nil, frame) }
+    row.frame:SetSize(436, 22)
+    row.frame:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, rowsTop - (index - 1) * 24)
+    row.icon = row.frame:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(20, 20)
+    row.icon:SetPoint("LEFT", row.frame, "LEFT", 0, 0)
+    pcall(row.icon.SetTexCoord, row.icon, 0.08, 0.92, 0.08, 0.92)
+    row.name = makeText(row.frame, "bodyStrong")
+    row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+    row.name:SetWidth(withPrice and 180 or 290)
+    pcall(row.name.SetMaxLines, row.name, 1)
+    row.price = makeText(row.frame, "line")
+    row.price:SetPoint("LEFT", row.name, "RIGHT", 4, 0)
+    row.price:SetWidth(100)
+    pcall(row.price.SetMaxLines, row.price, 1)
+    row.button = newButton(row.frame, 124, 20, function()
+      if row.entry then
+        onRemove(row.entry)
+      end
+    end, "small")
+    row.button:SetPoint("RIGHT", row.frame, "RIGHT", 0, 0)
+    row.frame:Hide()
+    list.rows[index] = row
+  end
+  list.more = makeText(frame, "note")
+  list.more:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, rowsTop - LIST_ROWS * 24)
+  list.more:SetWidth(436)
+  return list, 48 + LIST_ROWS * 24 + 16
 end
 
 local function buildSettings()
   local frame = CreateFrame("Frame", "WaymarkFarmSettings", Hub.ui.frame)
   local p = { frame = frame, checks = {}, labels = {}, whys = {} }
   ui.settings = p
-  frame:SetSize(420, 380)
+  frame:SetSize(460, 600)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(frame.SetFrameStrata, frame, "DIALOG")
   frame:EnableMouse(true)
@@ -514,39 +599,32 @@ local function buildSettings()
     Compat.callMethod(box, "SetHitRectInsets", 0, -300, 0, 0)
     local label = makeText(frame, "bodyStrong")
     label:SetPoint("LEFT", box, "RIGHT", 6, 0)
-    label:SetWidth(370)
+    label:SetWidth(410)
     p.labels[name] = label
     p.checks[name] = box
     local why = makeText(frame, "note")
     why:SetPoint("TOPLEFT", frame, "TOPLEFT", 36, y - 22)
-    why:SetWidth(370)
+    why:SetWidth(410)
     why:SetHeight(30)
     pcall(why.SetWordWrap, why, true)
     pcall(why.SetMaxLines, why, 2)
     p.whys[name] = why
-    y = y - 62
-  end
-  local function resetRow(labelName, whyName, buttonName, onClick)
-    p[labelName] = makeText(frame, "bodyStrong")
-    p[labelName]:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, y)
-    p[labelName]:SetWidth(270)
-    p[buttonName] = newButton(frame, 110, 22, onClick)
-    p[buttonName]:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, y + 3)
-    p[whyName] = makeText(frame, "note")
-    p[whyName]:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, y - 20)
-    p[whyName]:SetWidth(396)
-    p[whyName]:SetHeight(30)
-    pcall(p[whyName].SetWordWrap, p[whyName], true)
-    pcall(p[whyName].SetMaxLines, p[whyName], 2)
     y = y - 58
   end
-  resetRow("ignoredLabel", "ignoredWhy", "ignoredReset", function()
-    Farm.clearIgnored()
+  local used
+  p.ignored, used = buildList(frame, y - 4, false, function(entry)
+    Farm.unignore(entry.id)
     settingsChanged()
   end)
-  resetRow("pricesLabel", "pricesWhy", "pricesReset", function()
-    Farm.clearOwnPrices()
+  y = y - 4 - used
+  p.prices, used = buildList(frame, y - 4, true, function(entry)
+    Farm.setOwnPrice(entry.id, nil)
     settingsChanged()
+  end)
+  p.resetAll = newButton(frame, 160, 22, askResetAll)
+  p.resetAll:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 10)
+  attachTip(p.resetAll, function()
+    return L.farmTipResetAll
   end)
   p.close = newButton(frame, 120, 22, function()
     frame:Hide()
@@ -643,11 +721,19 @@ function Page.build(page)
   pcall(ui.startWhy.SetWordWrap, ui.startWhy, true)
   pcall(ui.startWhy.SetMaxLines, ui.startWhy, 3)
   -- Läuft eine Sitzung (oder wird eine frühere gezeigt)
-  ui.summary = makeText(h, "heading")
+  -- Die wichtigste Zahl der Seite: die größte Schrift (Art "hero")
+  ui.summary = makeText(h, "hero")
   ui.summary:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
   ui.summary:SetWidth(layout.rowW)
   pcall(ui.summary.SetWordWrap, ui.summary, true)
   pcall(ui.summary.SetMaxLines, ui.summary, 2)
+  ui.summaryTip = CreateFrame("Frame", nil, h)
+  ui.summaryTip:SetSize(layout.rowW, 24)
+  ui.summaryTip:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 0)
+  ui.summaryTip:EnableMouse(true)
+  attachTip(ui.summaryTip, function()
+    return L.farmTipSummary
+  end)
   ui.tiles = {}
   local tileW = math.floor((layout.rowW - 12) / 3)
   for index = 1, 3 do
@@ -662,6 +748,10 @@ function Page.build(page)
     tile.value:SetPoint("TOPLEFT", tile, "TOPLEFT", 8, -17)
     tile.value:SetWidth(tileW - 14)
     pcall(tile.value.SetMaxLines, tile.value, 1)
+    tile:EnableMouse(true)
+    attachTip(tile, function()
+      return L[({ "farmTipTileCoins", "farmTipTileLoot", "farmTipTileVendor" })[index]]
+    end)
     ui.tiles[index] = tile
   end
   ui.main = newButton(h, 100, 22, mainButton, "primary")
@@ -774,11 +864,15 @@ function Page.layout(top)
   h:SetPoint("TOPLEFT", Hub.ui.page, "TOPLEFT", 16, top)
   h:Show()
   local live = stats ~= nil
-  for _, widget in ipairs({ ui.start, ui.startWhy }) do
-    widget:SetShown(not live)
-  end
-  for _, widget in ipairs({ ui.summary, ui.main, ui.finish, ui.scopeThis, ui.scopeAll, ui.note, ui.greyBox, ui.greyText }) do
+  -- "Alle zusammen" ohne laufende oder gezeigte Sitzung: die Summe steht da, und statt Pause/Beenden gibt es den Startknopf in der Knopfzeile
+  local noSession = live and session == nil
+  ui.start:SetShown(not live or noSession)
+  ui.startWhy:SetShown(not live)
+  for _, widget in ipairs({ ui.summary, ui.summaryTip, ui.scopeThis, ui.scopeAll, ui.note, ui.greyBox, ui.greyText }) do
     widget:SetShown(live)
+  end
+  for _, widget in ipairs({ ui.main, ui.finish }) do
+    widget:SetShown(live and not noSession)
   end
   for _, tile in ipairs(ui.tiles) do
     tile:SetShown(live)
@@ -793,6 +887,8 @@ function Page.layout(top)
   setButtonText(ui.settingsBtn, L.farmBtnSettings)
   local rowW = Hub.layout().rowW
   if not live then
+    ui.start:SetSize(230, 32)
+    place(ui.start, 0, 0)
     place(ui.settingsBtn, rowW - 120, 5)
     local why = textHeight(ui.startWhy, 14, 44)
     ui.startWhy:SetHeight(why)
@@ -803,8 +899,9 @@ function Page.layout(top)
   end
   -- Zusammenfassung, Kacheln, Knöpfe, Hinweis, Filter
   Page.updateHeader()
-  local sumH = textHeight(ui.summary, 18, 36)
+  local sumH = textHeight(ui.summary, 24, 46)
   ui.summary:SetHeight(sumH)
+  ui.summaryTip:SetHeight(sumH)
   local y = sumH + 4
   local tileW = math.floor((rowW - 12) / 3)
   for index, tile in ipairs(ui.tiles) do
@@ -828,6 +925,10 @@ function Page.layout(top)
   Compat.callMethod(ui.main, "SetEnabled", isCurrent or Farm.current() == nil)
   place(ui.main, 0, y)
   place(ui.finish, 104, y)
+  if noSession then
+    ui.start:SetSize(150, 22)
+    place(ui.start, 0, y)
+  end
   place(ui.scopeAll, rowW - 106, y)
   place(ui.scopeThis, rowW - 106 * 2 - 4, y)
   y = y + 26

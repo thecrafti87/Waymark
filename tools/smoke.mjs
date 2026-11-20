@@ -6206,7 +6206,7 @@ function ablaufA4_GoldFarmen(env) {
   same("A4: auch AutoLootMailItem von einem eigenen Charakter zählt nicht", gained(), [29500]);
   rec = env.rec();
   same("A4: die abgezogene eigene Post steht in der Tagesbilanz", rec.ledger.ownMail, 4000 + 2500 + 700);
-  same("A4: der Haken liegt auf beiden Funktionen des Spiels", env.ev("Mock.hooked").sort(), ["AutoLootMailItem", "TakeInboxMoney"]);
+  same("A4: der Haken liegt auf beiden Funktionen des Spiels", env.ev("Mock.hooked").sort(), ["AutoLootMailItem", "BuybackItem", "TakeInboxMoney"]); // 0.9.0: dazu der Rückkauf beim Händler (BuybackItem)
   // Eigene Post, aber das Geld kommt erst nach dem Fenster von 5 Sekunden: zählt als normale Einnahme
   env.exec("Mock.closeMail()");
   env.exec(`ns.GoldFarm.pending = { amount = 4000, at = GetTime() - 10 }`);
@@ -9981,7 +9981,20 @@ function ablaufF2_KampfUndGrenzen(env) {
   // Mehr als 300 verschiedene Gegenstände: der Rest als Sonstiges
   env.exec(`for id = 20000, 20310 do Mock.defineItem(id, { name = "Ding " .. id, quality = 1, sellPrice = 10 }) Mock.fire("CHAT_MSG_LOOT", Mock.lootText(id, 1)) end`);
   same("F2 höchstens 300 verschiedene Gegenstände je Sitzung, der Rest läuft als 'Sonstiges'",
-    env.ev("(function() local n = 0 for _ in pairs(ns.Farm.current().loot) do n = n + 1 end return { n, ns.Farm.current().other.count, ns.Farm.current().other.value } end)()"), [300, 14, 140]);
+    env.ev("(function() local n = 0 for _ in pairs(ns.Farm.current().loot) do n = n + 1 end local o = ns.Farm.stats(ns.Farm.current()).other return { n, o.count, o.value } end)()"), [300, 14, 140]);
+  // 0.9.0: "Sonstiges" kennt die Gegenstände einzeln: Ignoriertes zählt nicht mit, eigene Preise gelten, späte Preise kommen nach
+  const other = () => env.ev("(function() local o = ns.Farm.stats(ns.Farm.current()).other return { o.count, o.value } end)()");
+  env.exec("ns.Farm.ignore(20310)");
+  same("F2 Sonstiges: ein ignorierter Gegenstand fällt heraus (13 Stück, 130)", other(), [13, 130]);
+  env.exec("ns.Farm.clearIgnored() ns.Farm.setOwnPrice(20309, 1000)");
+  same("F2 Sonstiges: ein eigener Preis gilt auch dort", other(), [14, 140 + 990]);
+  env.exec("ns.Farm.setOwnPrice(20309, nil)");
+  env.exec("Mock.defineItem(20400, { name = 'Spätes Ding', quality = 1, sellPrice = 70 }) Mock.missing[20400] = true");
+  farmLoot(env, 20400, 3);
+  same("F2 Sonstiges: ein noch nicht geladener Preis wird nicht mit 0 festgeschrieben", [other(), env.ev("ns.Farm.current().other.ids[20400].pending")], [[17, 140], true]);
+  env.exec("Mock.missing[20400] = nil Mock.deliverItem(20400)");
+  env.advance(2);
+  same("F2 Sonstiges: der Preis kommt nach, sobald das Spiel den Gegenstand liefert", [other(), env.ev("ns.Farm.current().other.ids[20400].pending")], [[17, 140 + 210], null]);
   env.exec("ns.Farm.stop()");
   // 50 Sitzungen je Charakter, älteste zuerst raus
   env.exec(`local f = ns.db.chars[ns.charKey()].farm f.sessions = {}
@@ -10137,6 +10150,13 @@ function ablaufF5_Reiter(env) {
   same("F5 drei Kacheln: Münzen, Beute, Verkauf beim Händler",
     env.ev("{ ns.FarmPage.ui.tiles[1].name:GetText(), ns.FarmPage.ui.tiles[1].value:GetText(), ns.FarmPage.ui.tiles[2].name:GetText(), ns.FarmPage.ui.tiles[3].name:GetText(), ns.FarmPage.ui.tiles[3].value:GetText() }"),
     ["Münzen", "2 G 50 S", "Wert der Beute", "Verkauf beim Händler", "0 K"]);
+  // 0.9.0: Erklärungen an der Zusammenfassung und an jeder Kachel; die Zusammenfassung hat die größte Schrift der Seite
+  const tipOf = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()").filter((c) => /^AddLine:/.test(c)).join("|"); };
+  ok("F5 Zusammenfassung: Tooltip 'Gefarmt = Münzen + Verkauf beim Händler + Wert der Beute, die du noch hast.'", /Gefarmt = Münzen \+ Verkauf beim Händler \+ Wert der Beute, die du noch hast\./.test(tipOf("ns.FarmPage.ui.summaryTip")), tipOf("ns.FarmPage.ui.summaryTip"));
+  ok("F5 Kachel Münzen: Tooltip nennt Quest-Belohnungen und Handel", /Gold, das du aufgehoben hast\. Auch Quest-Belohnungen und Handel zählen hier\./.test(tipOf("ns.FarmPage.ui.tiles[1]")));
+  ok("F5 Kachel Wert der Beute: Tooltip nennt die Reihenfolge der Preise", /dein eigener Preis, sonst Auktionshaus, sonst Händler\. Verkaufte Stücke zählen als Verkauf\./.test(tipOf("ns.FarmPage.ui.tiles[2]")));
+  ok("F5 Kachel Verkauf beim Händler: Tooltip nennt auch frühere Dinge", /auch Dinge, die du schon vorher hattest\./.test(tipOf("ns.FarmPage.ui.tiles[3]")));
+  ok("F5 die Zusammenfassung steht in der größten Schrift der Seite (mindestens 16 Punkt)", env.ev("(function() local f = _G[ns.FarmPage.ui.summary._inherits] if type(f) == 'table' and f.GetFont then return select(2, f:GetFont()) or 0 end return ns.FarmPage.ui.summary._inherits == 'GameFontNormalLarge' and 16 or 0 end)()") >= 16, env.ev("ns.FarmPage.ui.summary._inherits"));
   // Beute: sortiert nach Wert, mit Quelle als Wort
   env.exec("ns.Hub.refresh()");
   const kinds = tab();
@@ -10161,11 +10181,29 @@ function ablaufF5_Reiter(env) {
   env.exec("local b = ns.FarmPage.ui.menu.items.ignore b._scripts.OnClick(b)");
   same("F5 'Nicht mitzählen' nimmt den Gegenstand aus der Liste, die Einstellungen führen ihn", [env.ev("ns.Farm.ignoredCount()"), tab().filter((k) => k === "loot").length], [1, 2]);
   env.exec("ns.FarmPage.openSettings()");
-  same("F5 Einstellungen des Reiters: drei Schalter mit Satz, Ignorierliste und eigene Preise mit Zurücksetzen",
-    env.ev("{ ns.FarmPage.ui.settings.frame:IsShown(), ns.FarmPage.ui.settings.labels.tiny:GetText(), ns.FarmPage.ui.settings.ignoredLabel:GetText(), ns.FarmPage.ui.settings.pricesLabel:GetText(), #ns.FarmPage.ui.settings.whys.auto:GetText() > 20 }"),
+  const P = "ns.FarmPage.ui.settings";
+  same("F5 Einstellungen des Reiters: drei Schalter mit Satz, zwei Listen mit Zahl",
+    env.ev(`{ ${P}.frame:IsShown(), ${P}.labels.tiny:GetText(), ${P}.ignored.label:GetText(), ${P}.prices.label:GetText(), #${P}.whys.auto:GetText() > 20 }`),
     [true, "Kleines Fenster zeigen", "Nicht mitgezählte Gegenstände: 1", "Eigene Preise: 1", true]);
-  env.exec("local b = ns.FarmPage.ui.settings.ignoredReset b._scripts.OnClick(b)");
-  same("F5 Zurücksetzen der Ignorierliste zählt wieder mit", env.ev("ns.Farm.ignoredCount()"), 0);
+  ok("F5 Einstellungen: 'Sitzung startet von selbst beim Betreten eines Dungeons oder Schlachtzugs'", /Dungeons oder Schlachtzugs$/.test(env.ev(`${P}.labels.auto:GetText()`)));
+  ok("F5 Einstellungen: 'Ausgaben abziehen' sagt, dass jeder Geldabgang zählt (auch Flug, Post, eigene Charaktere)", /jeder Geldabgang/.test(env.ev(`${P}.whys.spend:GetText()`)) && /Flug/.test(env.ev(`${P}.whys.spend:GetText()`)) && /eigene Charaktere/.test(env.ev(`${P}.whys.spend:GetText()`)));
+  same("F5 Liste der nicht mitgezählten Gegenstände: Name und Knopf 'Wieder mitzählen', keine zweite Zeile",
+    env.ev(`{ ${P}.ignored.rows[1].name:GetText(), ns.Hub.buttonText(${P}.ignored.rows[1].button), ${P}.ignored.rows[1].frame:IsShown(), ${P}.ignored.rows[2].frame:IsShown(), ${P}.ignored.empty:IsShown() }`),
+    ["Zerrissener Lappen", "Wieder mitzählen", true, false, false]);
+  same("F5 Liste der eigenen Preise: Name, Preis und Knopf 'Preis entfernen'",
+    env.ev(`{ ${P}.prices.rows[1].name:GetText(), ${P}.prices.rows[1].price:GetText(), ns.Hub.buttonText(${P}.prices.rows[1].button) }`),
+    ["Zerrissener Lappen", "0 G 5 S 0 K", "Preis entfernen"]);
+  env.exec(`local b = ${P}.ignored.rows[1].button b._scripts.OnClick(b)`);
+  same("F5 'Wieder mitzählen' nimmt den Gegenstand aus der Liste; der leere Zustand sagt es",
+    env.ev(`{ ns.Farm.ignoredCount(), ${P}.ignored.empty:IsShown(), ${P}.ignored.empty:GetText() }`), [0, true, "Du zählst gerade alles mit."]);
+  env.exec(`local b = ${P}.prices.rows[1].button b._scripts.OnClick(b)`);
+  same("F5 'Preis entfernen' löscht den eigenen Preis; der leere Zustand nennt den nächsten Schritt",
+    env.ev(`{ ns.Farm.ownPriceCount(), ${P}.prices.empty:IsShown(), ${P}.prices.empty:GetText() }`), [0, true, "Du hast keine eigenen Preise gesetzt. Rechtsklick auf eine Beute-Zeile setzt einen."]);
+  env.exec("ns.Farm.ignore(9004) ns.Farm.setOwnPrice(9004, 500) ns.FarmPage.refreshSettings()");
+  env.exec(`local b = ${P}.resetAll b._scripts.OnClick(b)`);
+  same("F5 'Alles zurücksetzen' fragt zuerst nach (nichts ist schon weg)", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("{ ns.Farm.ignoredCount(), ns.Farm.ownPriceCount() }")], [true, [1, 1]]);
+  env.exec("ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
+  same("F5 nach dem Ja ist alles zurückgesetzt", env.ev("{ ns.Farm.ignoredCount(), ns.Farm.ownPriceCount() }"), [0, 0]);
   env.exec("ns.FarmPage.ui.settings.frame:Hide()");
   // Pause und Weiter über den Kopf
   env.exec("ns.FarmPage.ui.main._scripts.OnClick(ns.FarmPage.ui.main)");
@@ -10209,7 +10247,7 @@ function ablaufF5_Reiter(env) {
   same("F5 Klick auf die frühere Sitzung zeigt sie oben (mit Namen) und ihre Beute", [/^Brachland Wölfe: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), tab().filter((k) => k === "loot").length], [true, 3]);
   same("F5 der Kopf bietet 'Fortsetzen' und 'Zurück'", [env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.finish)")], ["Fortsetzen", "Zurück"]);
   env.exec("ns.FarmPage.ui.scopeAll._scripts.OnClick(ns.FarmPage.ui.scopeAll)");
-  ok("F5 'Alle zusammen' zeigt die Summe aller Sitzungen", /^Alle Sitzungen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), env.ev("ns.FarmPage.ui.summary:GetText()"));
+  ok("F5 'Alle zusammen' zeigt die Summe aller Sitzungen", /^Alle zusammen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), env.ev("ns.FarmPage.ui.summary:GetText()"));
   env.exec("ns.FarmPage.ui.scopeThis._scripts.OnClick(ns.FarmPage.ui.scopeThis) ns.FarmPage.ui.finish._scripts.OnClick(ns.FarmPage.ui.finish)");
   same("F5 'Zurück' zeigt wieder die laufende Sitzung (hier: den Startknopf)", env.ev("ns.FarmPage.ui.start:IsShown()"), true);
   // Fortsetzen über die Zeile, Löschen mit Rückfrage
@@ -10220,11 +10258,133 @@ function ablaufF5_Reiter(env) {
   same("F5 'Löschen' fragt zuerst nach", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("#ns.Farm.list()")], [true, 1]);
   env.exec("ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
   same("F5 nach dem Ja ist die Sitzung gelöscht", env.ev("#ns.Farm.list()"), 0);
+  // 0.9.0: "Alle zusammen" ohne laufende oder gezeigte Sitzung: die Summe steht da, und der Startknopf auch
+  const headShown = () => env.ev("{ ns.FarmPage.ui.start:IsShown(), ns.FarmPage.ui.main:IsShown(), ns.FarmPage.ui.finish:IsShown(), ns.FarmPage.ui.summary:IsShown() }");
+  env.exec("ns.db.settings.farm.scope = 'all' ns.Hub.refresh()");
+  same("F5 'Alle zusammen' ohne jede Sitzung: der leere Zustand mit dem großen Startknopf", headShown(), [true, false, false, false]);
+  env.exec("ns.Farm.start() ns.Farm.stop() ns.Hub.refresh()");
+  same("F5 'Alle zusammen' mit früheren Sitzungen, aber ohne laufende: Summe und Startknopf, kein Pause/Beenden/Fortsetzen", headShown(), [true, false, false, true]);
+  ok("F5 die Summe aller Sitzungen steht oben ('Alle zusammen: ...')", /^Alle zusammen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), env.ev("ns.FarmPage.ui.summary:GetText()"));
+  env.exec("ns.FarmPage.ui.start._scripts.OnClick(ns.FarmPage.ui.start)");
+  same("F5 der Startknopf startet die Sitzung; dann stehen Pause und Beenden da und der Startknopf nicht mehr", [env.ev("ns.Farm.current().state"), ...headShown()], ["running", false, true, true, true]);
+  env.exec("ns.Farm.stop() ns.db.settings.farm.scope = 'this' ns.Hub.refresh()");
   // Englisch
   env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Farm.start() ns.Hub.refresh() ns.FarmPage.updateHeader()");
   same("F5 englisch: Reiter, Knöpfe und Kopf sind übersetzt", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabFarm)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), /^Farmed: /.test(env.ev("ns.FarmPage.ui.summary:GetText()"))], ["Farming", "Pause", true]);
   env.exec("ns.Farm.stop()");
   env.clean("F5");
+}
+
+// F7 (0.9.0 nach der Prüfung): kein Beutezählen bei Händler, Post, Handel und Auktionshaus; Hergestelltes zählt nicht; Rückkauf; Ziel mit
+// Beutewert rechnet aus den Sitzungen; Zahlen nur bei Änderung; Start im Kampf; negative Summe
+function ablaufF7_HaendlerRueckkauf(env) {
+  farmEnv(env);
+  env.exec("ns.Farm.start()");
+  const count = (id) => env.ev(`(function() local e = ns.Farm.current().loot[${id}] return e and e.count or 0 end)()`);
+  farmLoot(env, 9001, 2, "created");
+  same("F7 Hergestelltes zählt nicht als Beute", count(9001), 0);
+  farmLoot(env, 9001, 1);
+  same("F7 gefundene Beute zählt", count(9001), 1);
+  const blocked = (open, close) => {
+    env.exec(open);
+    farmLoot(env, 9001, 1, "pushed");
+    const during = count(9001);
+    env.exec(close);
+    return during;
+  };
+  same("F7 Händler offen: die Meldung eines Kaufs zählt nicht als Beute", blocked("Mock.openMerchant({})", "Mock.closeMerchant()"), 1);
+  same("F7 Briefkasten offen: Post-Anhänge zählen nicht als Beute", blocked("Mock.openMail()", "Mock.closeMail()"), 1);
+  same("F7 Handelsfenster offen: Handel zählt nicht als Beute", blocked("Mock.openTrade()", "Mock.closeTrade()"), 1);
+  same("F7 Auktionshaus offen: Käufe zählen nicht als Beute", blocked("Mock.openAuction()", "Mock.closeAuction()"), 1);
+  farmLoot(env, 9001, 1);
+  same("F7 sind alle Fenster zu, zählt Beute wieder", count(9001), 2);
+  env.exec("Mock.openTrade() Mock.fire('PLAYER_ENTERING_WORLD', false, false)");
+  farmLoot(env, 9001, 1);
+  same("F7 nach einem Ladebildschirm gilt das Handelsfenster als zu", count(9001), 3);
+  env.exec("ns.Farm.stop()");
+  // Rückkauf beim Händler
+  const goal = (mode, target) => env.ev(`(function() local g = ns.Goals.create({ id = "goldfarm", span = "today", target = ${target}, mode = ${mode ? JSON.stringify(mode) : "nil"} }) return g.uid end)()`);
+  const plain = goal(null, 100000);
+  const withLoot = goal("loot", 200000);
+  const current = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == "${uid}" then return e.result.current end end end)()`);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({}) Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.advance(2);
+  let st = farmStats(env);
+  same("F7 Verkauf: 1000 Verkauf, die Beute zählt nicht mehr (nichts doppelt)", [st.vendor, st.loot, st.total], [1000, 0, 1000]);
+  same("F7 Ziele nach dem Verkauf: 1000 Gold, mit und ohne Beutewert (die Beute aus der Sitzung davor zählt nicht)", [current(plain), current(withLoot)], [1000, 1000]);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 } } BuybackItem(1)");
+  env.advance(2);
+  st = farmStats(env);
+  same("F7 Zurückkaufen: der Rückkauf mindert den Verkauf (keine Ausgabe), die Beute zählt wieder", [st.vendor, st.spent, st.loot, st.total], [0, 0, 1000, 1000]);
+  same("F7 Ziele nach dem Rückkauf: der Verkauf zählt nicht mehr als verdient, die Beute zählt (nie doppelt, nie unter 0)", [current(plain), current(withLoot)], [0, 1000]);
+  farmMoney(env, -300);
+  st = farmStats(env);
+  same("F7 eine Reparatur beim selben Händler bleibt eine Ausgabe", [st.spent, st.vendor, current(plain)], [300, 0, 0]);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 1, price = 50 } } BuybackItem(1)");
+  env.advance(2);
+  same("F7 ein Rückkauf über dem Verkauf macht den Verkauf nicht negativ", [farmStats(env).vendor, current(plain)], [0, 0]);
+  env.exec("Mock.closeMerchant()");
+  // Ziel mit Beutewert rechnet aus den Sitzungen
+  const late = goal("loot", 300000);
+  same("F7 ein neues Ziel nimmt nichts von vorher mit (Beute und Gold)", current(late), 0);
+  farmLoot(env, 9001, 2);
+  env.advance(2);
+  same("F7 neue Beute zählt ab dem Anlegen, ältere Ziele zählen mit", [current(late), current(withLoot)], [400, 1400]);
+  env.exec(`ns.Goals.update("${plain}", { loot = true })`);
+  env.advance(1);
+  same("F7 Option später einschalten: nichts von vorher, nur Neues", current(plain), 0);
+  farmLoot(env, 9001, 1);
+  env.advance(2);
+  same("F7 danach zählt neue Beute mit", [current(plain), current(late)], [200, 600]);
+  env.exec("ns.Farm.ignore(9001)");
+  env.advance(2);
+  same("F7 'Nicht mitzählen' wirkt auch im Ziel", [current(plain), current(late)], [0, 0]);
+  env.exec("ns.Farm.clearIgnored() ns.Farm.setOwnPrice(9001, 1000)");
+  env.advance(2);
+  same("F7 ein eigener Preis wirkt auch im Ziel (neue Stück à 10 Silber)", [current(plain), current(late)], [1000, 3000]);
+  env.exec("ns.Farm.setOwnPrice(9001, nil)");
+  env.advance(2);
+  same("F7 Ziel und Reiter zeigen dieselbe Beute (8 Stück zu 200)", [current(withLoot), farmStats(env).loot], [1600, 1600]);
+  env.exec(`local id = ns.Farm.current().id ns.Farm.stop() ns.Farm.delete(id)`);
+  env.advance(2);
+  same("F7 eine gelöschte Sitzung nimmt ihre Beute aus dem Ziel", [current(late), current(plain)], [0, 0]);
+  // Zahlen nur bei Änderung
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 2);
+  const cached = env.ev("(function() local s = ns.Farm.current() local a = ns.Farm.stats(s) local b = ns.Farm.stats(s) local x = ns.Farm.statsAll() local y = ns.Farm.statsAll() return { a.items == b.items, x.items == y.items } end)()");
+  same("F7 ohne Änderung kommen die Zahlen aus dem Zwischenspeicher (Sitzung und alle zusammen)", cached, [true, true]);
+  const fresh = env.ev("(function() local s = ns.Farm.current() local a = ns.Farm.stats(s) Mock.fire('CHAT_MSG_LOOT', Mock.lootText(9001, 1)) local b = ns.Farm.stats(s) return { a.items == b.items, b.lootValue - a.lootValue } end)()");
+  same("F7 bei einer Änderung wird neu gerechnet", fresh, [false, 200]);
+  env.exec("ns.db.settings.farm.spend = true ns.Farm.invalidate()");
+  same("F7 negative Summe bei 'Ausgaben abziehen': mit Minus, nicht als 0", env.ev("{ ns.Farm.shortMoney(-1500), ns.Farm.shortMoney(1500) }"), ["-15 S", "15 S"]);
+  farmMoney(env, -50000);
+  env.exec("ns.Hub.show() ns.Hub.setTab('farm')");
+  env.advance(1);
+  ok("F7 die Summe steht im Reiter mit Minus", /^Gefarmt: -/.test(env.ev("ns.FarmPage.ui.summary:GetText()")), env.ev("ns.FarmPage.ui.summary:GetText()"));
+  env.exec("ns.db.settings.farm.spend = false ns.Farm.invalidate() ns.Hub.ui.frame:Hide()");
+  // Kleines Fenster: jede Sekunde nur die Uhr, Änderungen gebündelt
+  env.advance(1);
+  env.exec("Mock.statsCalls = 0 local old = ns.Farm.stats ns.Farm.stats = function(...) Mock.statsCalls = Mock.statsCalls + 1 return old(...) end ns.FarmTiny.tick() ns.FarmTiny.tick() ns.Farm.stats = old");
+  same("F7 das kleine Fenster rechnet jede Sekunde nur die Uhr (keine Zahlen der Sitzung)", env.ev("Mock.statsCalls"), 0);
+  env.advance(1);
+  env.exec("Mock.refreshes = 0 Mock.oldRefresh = ns.FarmTiny.refresh ns.FarmTiny.refresh = function(...) Mock.refreshes = Mock.refreshes + 1 return Mock.oldRefresh(...) end");
+  env.exec("for i = 1, 10 do Mock.fire('CHAT_MSG_LOOT', Mock.lootText(9001, 1)) end");
+  same("F7 viele Änderungen auf einmal: das kleine Fenster zeichnet nur einmal sofort", env.ev("Mock.refreshes"), 1);
+  env.advance(1);
+  same("F7 und danach einmal gebündelt (höchstens alle 0,5 Sekunden)", env.ev("Mock.refreshes"), 2);
+  env.exec("ns.FarmTiny.refresh = Mock.oldRefresh");
+  // Start im Kampf: kein Zonenname, wird nach dem Kampf nachgetragen
+  env.exec("ns.Farm.stop()");
+  env.exec("Mock.setCombat(true) ns.Farm.start()");
+  same("F7 Start im Kampf: der Ort bleibt leer (im Kampf liest Waymark keinen Zonennamen)", env.ev("ns.Farm.current().zone"), null);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("F7 nach dem Kampf wird der Ort nachgetragen", env.ev("ns.Farm.current().zone"), "Brachland");
+  env.exec("ns.Farm.stop()");
+  env.clean("F7");
 }
 
 // F6: ohne die Schnittstellen (Variante nothing): kein Fehler, der Reiter sagt, was fehlt
@@ -10489,6 +10649,7 @@ const PLAN = [
   [ablaufF3_ZielAutostartBefehle, BOTH],
   [ablaufF4_NeuladenAusloggen, BOTH],
   [ablaufF5_Reiter, BOTH],
+  [ablaufF7_HaendlerRueckkauf, BOTH],
   [ablaufF6_FastNichts, ["nothing"]],
 ];
 

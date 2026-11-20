@@ -984,7 +984,13 @@ function Goals.update(uid, changes)
     goal.checked = staged.checked
   end
   if staged.loot ~= nil then
-    goal.mode = staged.loot and "loot" or nil -- 0.9.0: "Beute zählt mit ihrem Wert" beim Ziel "Gold farmen"
+    -- 0.9.0: "Beute zählt mit ihrem Wert" beim Ziel "Gold farmen". Beim Einschalten zählt nur Beute ab jetzt (Stand merken).
+    if staged.loot and goal.mode ~= "loot" and ns.Farm and ns.Farm.lootBaseline then
+      goal.lootBase = ns.Farm.lootBaseline()
+    elseif not staged.loot then
+      goal.lootBase = nil
+    end
+    goal.mode = staged.loot and "loot" or nil
   end
   if staged.target ~= nil then
     goal.target = staged.target
