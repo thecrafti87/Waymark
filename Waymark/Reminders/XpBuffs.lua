@@ -28,7 +28,10 @@ local TICK_SECONDS = 60 -- leiser Zeitgeber
 local MIN_GAP = 5 -- Sekunden zwischen zwei Prüfungen nach Ereignissen
 local REST_ICON = "Interface\\Icons\\Spell_Nature_Sleep" -- Annahme, im Spiel prüfen: dieses Symbol gibt es
 local FALLBACK_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+-- Lederverarbeitung erkennt Waymark an der Nummer der Fertigkeit (SkillLine 165, sprachunabhängig; Annahme, im Spiel prüfen, dass die
+-- Berufsdaten die Nummer liefern). Liefert das Spiel keine Nummer, bleibt der Namensvergleich als Rückfall:
 -- Annahme, im Spiel prüfen: so heißt der Beruf Lederverarbeitung in der Sprache des Spiels (Waymark merkt nur die Namen)
+local LEATHER_SKILL_LINE = 165
 local LEATHER_NAMES = {
   ["leatherworking"] = true, ["lederverarbeitung"] = true, ["travail du cuir"] = true, ["peletería"] = true,
   ["conciatura"] = true, ["couraria"] = true, ["кожевничество"] = true,
@@ -76,7 +79,13 @@ end
 local function leatherSkilled(rec)
   for _, profession in ipairs(type(rec) == "table" and type(rec.professions) == "table" and rec.professions or {}) do
     local name = type(profession) == "table" and type(profession.name) == "string" and string.lower(profession.name) or nil
-    if name and LEATHER_NAMES[name] and (tonumber(profession.rank) or 0) >= TENT_LEATHER then
+    local isLeather
+    if type(profession) == "table" and tonumber(profession.id) then
+      isLeather = tonumber(profession.id) == LEATHER_SKILL_LINE
+    else
+      isLeather = name ~= nil and LEATHER_NAMES[name] == true
+    end
+    if isLeather and (tonumber(profession.rank) or 0) >= TENT_LEATHER then
       return true
     end
   end
@@ -383,7 +392,7 @@ local function run(ctx)
     return {}
   end
   local out = {}
-  local day = math.floor(ctx.now / 86400) -- gilt für den Tag: die nächste Erinnerung erscheint morgen wieder
+  local day = ns.dayKey(ctx.now) -- gilt für den Tag (beginnt um 6 Uhr Ortszeit, wie bei den Zielen): die nächste Erinnerung erscheint morgen wieder
   if state.food == false then
     out[#out + 1] = {
       key = "xpbuffs:food:" .. ctx.me .. ":" .. day, text = string.format(L.remindXpFood),

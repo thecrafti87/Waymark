@@ -180,8 +180,9 @@ end
 
 local function addLines(tooltip, id, link)
   local lines = Tooltip.linesFor(id, link)
+  local r, g, b = ns.Theme.rgba("tipAccent") -- Farbe der Zeilen von Waymark im Tooltip (Rolle in Theme.lua)
   for _, line in ipairs(lines) do
-    Compat.callMethod(tooltip, "AddLine", L.tipPrefix .. " " .. line, 0.6, 0.8, 1, true)
+    Compat.callMethod(tooltip, "AddLine", L.tipPrefix .. " " .. line, r, g, b, true)
   end
 end
 

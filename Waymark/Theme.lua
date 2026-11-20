@@ -46,6 +46,10 @@ local WARM = {
   detail = c(0.639, 0.580, 0.471), soft = c(0.639, 0.580, 0.471), plain = c(0.937, 0.902, 0.831),
   dim = c(0.639, 0.580, 0.471), body2 = c(0.937, 0.902, 0.831),
   barBg = c(0.165, 0.129, 0.090), barEdge = c(0, 0, 0),
+  -- Balkengrund auf dunklem Grund (0.8.2): etwas heller als der Fenstergrund, mit feinem Rand
+  dkBarBg = c(0.298, 0.231, 0.141), dkBarEdge = c(0.620, 0.500, 0.280),
+  -- Zeilen in Tooltips des Spiels (der GameTooltip ist immer dunkel): Text, Zweitzeile, "besser"
+  tipText = c(1, 1, 1), tipMuted = c(0.8, 0.8, 0.8), tipBetter = c(0.4, 1, 0.4), tipAccent = c(0.6, 0.8, 1),
   barFrom = c(0.659, 0.471, 0.122), barTo = c(0.941, 0.812, 0.478),
   doneFrom = c(0.310, 0.478, 0.165), doneTo = c(0.549, 0.757, 0.322), doneText = c(0.549, 0.757, 0.322),
   btnTop = c(0.227, 0.184, 0.125), btnBottom = c(0.141, 0.110, 0.071), btnText = c(0.914, 0.851, 0.706),
@@ -73,6 +77,8 @@ local CLASSIC = {
   detail = c(0.6, 0.6, 0.6), soft = c(0.75, 0.75, 0.75), plain = c(0.85, 0.85, 0.85),
   dim = c(0.5, 0.5, 0.5), body2 = c(0.9, 0.9, 0.9),
   barBg = c(0.15, 0.15, 0.18, 0.9), barEdge = c(0, 0, 0, 0),
+  dkBarBg = c(0.15, 0.15, 0.18, 0.9), dkBarEdge = c(0, 0, 0, 0), -- klassisch bleibt wie 0.6.0 (Rolle nur der Vollständigkeit halber)
+  tipText = c(1, 1, 1), tipMuted = c(0.8, 0.8, 0.8), tipBetter = c(0.4, 1, 0.4), tipAccent = c(0.6, 0.8, 1),
   barFrom = c(0.9, 0.75, 0.2), barTo = c(0.9, 0.75, 0.2),
   doneFrom = c(0.25, 0.75, 0.35), doneTo = c(0.25, 0.75, 0.35), doneText = c(0.55, 0.9, 0.6),
   btnTop = c(0.2, 0.2, 0.25, 0.9), btnBottom = c(0.2, 0.2, 0.25, 0.9), btnText = c(1, 0.82, 0),
@@ -105,12 +111,14 @@ local BOOK = {
   detail = c(0.190, 0.115, 0.050), soft = c(0.190, 0.115, 0.050), plain = c(0.050, 0.026, 0.008),
   dim = c(0.190, 0.115, 0.050), body2 = c(0.050, 0.026, 0.008),
   barBg = c(0.200, 0.140, 0.075), barEdge = c(0, 0, 0),
+  dkBarBg = c(0.298, 0.231, 0.141), dkBarEdge = c(0.620, 0.500, 0.280), -- Balkengrund auf dunklem Grund (Leiste, Tracker, Meldungen), 0.8.2
+  tipText = c(1, 1, 1), tipMuted = c(0.8, 0.8, 0.8), tipBetter = c(0.4, 1, 0.4), tipAccent = c(0.6, 0.8, 1),
   barFrom = c(0.690, 0.470, 0.110), barTo = c(0.949, 0.780, 0.300),
   doneFrom = c(0.250, 0.450, 0.140), doneTo = c(0.480, 0.720, 0.260), doneText = c(0.078, 0.220, 0.050),
   btnTop = c(0.400, 0.286, 0.141), btnBottom = c(0.251, 0.169, 0.078), btnText = c(0.973, 0.910, 0.753),
   primTop = c(0.980, 0.820, 0.400), primBottom = c(0.820, 0.620, 0.200), primText = c(0.110, 0.063, 0.016),
   card = c(0.200, 0.120, 0.030, 0.12), cardBorder = c(0.290, 0.188, 0.075, 0.70), hover = c(0.949, 0.780, 0.300, 0.26),
-  error = c(0.360, 0.040, 0.030), hint = c(0.400, 0.055, 0.030), live = c(0.050, 0.150, 0.380),
+  error = c(0.360, 0.040, 0.030), hint = c(0.340, 0.045, 0.025), live = c(0.050, 0.150, 0.380),
   tileName = c(0.050, 0.026, 0.008), tileNameOff = c(0.190, 0.115, 0.050), tileWhy = c(0.190, 0.115, 0.050), tileWhyOff = c(0.190, 0.115, 0.050),
   inputBg = c(0.980, 0.940, 0.820, 0.70), sliderBg = c(0.200, 0.140, 0.075, 0.60), sliderThumb = c(0.470, 0.300, 0.050),
   flatBtn = c(0.400, 0.286, 0.141), flatBtnOn = c(0.620, 0.431, 0.110), flatInput = c(0.980, 0.940, 0.820, 0.70), flatBox = c(0.980, 0.940, 0.820, 0.70),
@@ -577,6 +585,26 @@ function Theme.setWindowAlpha(parts, alpha)
   end
 end
 
+-- Kleine Eckzierden (Zauberbuch): an jeder Ecke ein Winkel aus zwei Strichen, innen an der feinen zweiten Linie. Eigene Formen aus Flächen,
+-- keine Atlanten. Liefert die acht Flächen.
+local function newCorners(frame, layer, sub, inset, length, thickness, role, alpha)
+  local out = {}
+  local function piece(point, w, h)
+    local tex = newTex(frame, layer, sub)
+    tex:SetSize(w, h)
+    local dx = (point == "TOPLEFT" or point == "BOTTOMLEFT") and inset or -inset
+    local dy = (point == "TOPLEFT" or point == "TOPRIGHT") and -inset or inset
+    tex:SetPoint(point, frame, point, dx, dy)
+    fill(tex, role, alpha)
+    out[#out + 1] = tex
+  end
+  for _, point in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+    piece(point, length, thickness)
+    piece(point, thickness, length)
+  end
+  return out
+end
+
 -- Gibt einem Frame das Aussehen eines Fensters. opts: alpha, popup (Menü, Rückfrage), head (Kopfzeile mit Glanz), title (Titeltext),
 -- close (Schließen-Knopf), onClose, template (das Fenster bringt sein Aussehen schon mit: nichts zeichnen), titleX, titleY,
 -- noOrnament (Zauberbuch: ohne die feine Zierlinie innen).
@@ -608,6 +636,9 @@ function Theme.window(frame, opts)
       if Theme.book() and not opts.noOrnament then
         -- Zauberbuch: eine zweite, feine Linie in Gold innen (Zierrand)
         parts.ornament = newEdges(frame, "BORDER", 2, 3, 1, parts.dark and "dkEdge" or "accent", 0.45)
+        -- 0.8.2: alle kleinen Fenster im Buch (Leiste, Tracker, Assistent, Menüs, Rückfragen) tragen denselben Rahmen: feine doppelte Linie
+        -- mit Eckzierden
+        parts.corners = newCorners(frame, "BORDER", 3, 3, 9, 2, parts.dark and "goldEdge" or "border", parts.dark and 0.9 or 1)
       end
       if opts.head then
         parts.head = newTex(frame, "BACKGROUND", -2)
@@ -656,6 +687,7 @@ function Theme.window(frame, opts)
   parts.setAlpha = function(alpha)
     Theme.setWindowAlpha(parts, alpha)
   end
+  frame.waymarkWin = parts -- der Probelauf prüft damit Rahmen und Eckzierden aller Fenster
   return parts
 end
 
@@ -1067,10 +1099,13 @@ function Theme.bar(parent, width, height, opts)
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetSize(width, height)
   local warm = isWarm()
+  -- Auf dunklem Grund (Modern warm überall, Zauberbuch auf Leiste, Tracker und Meldungen) gilt ein hellerer Balkengrund mit feinem Rand
+  local dark = warm and (not Theme.book() or onDark(parent))
+  bar.waymarkDark = dark or nil
   if warm then
     bar.edge = newTex(bar, "BACKGROUND", -4)
     bar.edge:SetAllPoints(bar)
-    fill(bar.edge, "barEdge")
+    fill(bar.edge, dark and "dkBarEdge" or "barEdge")
     bar.track = newTex(bar, "BACKGROUND", -3)
     bar.track:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
     bar.track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -1, 1)
@@ -1078,7 +1113,7 @@ function Theme.bar(parent, width, height, opts)
     bar.track = newTex(bar, "BACKGROUND", -3)
     bar.track:SetAllPoints(bar)
   end
-  fill(bar.track, "barBg")
+  fill(bar.track, dark and "dkBarBg" or "barBg")
   bar.fill = newTex(bar, "ARTWORK", 1)
   local inset = warm and 1 or 0
   bar.inner = width - 2 * inset

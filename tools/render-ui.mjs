@@ -938,6 +938,11 @@ const SCENES = [
         env.advance(1);
         stages.push({ title: label, ...renderStage(env.ev("Mock.dumpUI()"), { only, title: label }) });
       }
+      // 0.8.2: ganz nach unten geblättert, der letzte Eintrag ist ganz zu sehen
+      env.exec("ns.Hub.setTab('stock') ns.Hub.scrollTo(1000)");
+      env.advance(1);
+      stages.push({ title: "Reiter Stand, ganz nach unten geblättert (0.8.2)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Reiter Stand unten" }) });
+      env.exec("ns.Hub.scrollTo(0)");
       env.exec("ns.Hub.openGoalMenu()");
       stages.push({ title: "Einstellungen „Meine Ziele“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Einstellungen" }) });
       // Das Menü „…“ mit der Spalte „Allgemein“: Sprache und Aussehen mit dem Satz „Ein Wechsel gilt nach /reload“

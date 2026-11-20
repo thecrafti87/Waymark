@@ -131,8 +131,9 @@ local function showTip(owner, lines, link)
   if link then
     call(GameTooltip, "SetHyperlink", link)
   end
+  local r, g, b = Theme.rgba("tipText")
   for _, line in ipairs(lines) do
-    call(GameTooltip, "AddLine", line, 1, 1, 1, true)
+    call(GameTooltip, "AddLine", line, r, g, b, true)
   end
   call(GameTooltip, "Show")
 end
@@ -767,6 +768,11 @@ local function fillRoleRow(row, entry)
   row.title:SetText("")
   row.where:SetText("")
   row.reason:SetWidth(300)
+  if Theme.book() then
+    -- 0.8.2: eine wiederverwendete Zeile behielt die Anker der vorigen Karte (der Satz stand dann über der Zeile, mitten auf der Karte darüber)
+    row.reason:ClearAllPoints()
+    row.reason:SetPoint("TOPLEFT", row, "TOPLEFT", 12, -10)
+  end
   if not rec or not role then
     row.reason:SetText("")
     return
@@ -1694,15 +1700,23 @@ function Hub.introText()
 end
 
 function Hub.scrollTo(offset)
-  local limit = maxOffset()
   offset = math.floor(offset)
   if offset < 0 then
     offset = 0
-  elseif offset > limit then
-    offset = limit
   end
-  state.offset = offset
-  Hub.renderRows()
+  -- 0.8.2: Im Zauberbuch wächst eine Karte erst beim Zeichnen auf ihre wahre Höhe (bis etwa 100); bis dahin zählt maxOffset mit einem
+  -- Schätzwert. Wer ans Ende blättert, bekommt es deshalb nach dem Zeichnen noch einmal gerechnet (höchstens ein paar Durchgänge), damit
+  -- der letzte Eintrag mit EINEM Bildlauf ganz zu sehen ist.
+  local wantEnd = offset >= maxOffset()
+  for _ = 1, 8 do
+    local limit = maxOffset()
+    local applied = wantEnd and limit or math.min(offset, limit)
+    state.offset = applied
+    Hub.renderRows()
+    if not Theme.book() or maxOffset() == limit then
+      break
+    end
+  end
 end
 
 -- Die Einträge der Liste (für den Probelauf)
@@ -2276,7 +2290,11 @@ function Hub.refreshGoalMenu()
       value = entry[6]
     end
     panel.labels[entry[1]]:SetText(L[entry[2]])
-    panel.whys[entry[1]]:SetText(L[entry[3]])
+    local why = L[entry[3]]
+    if entry[1] == "barAlpha" and Theme.book() then
+      why = why .. " " .. L.gsAlphaBook -- 0.8.2: im Zauberbuch hält Theme.window den Grund der Leiste deckend; der Regler wirkt dort nur wenig
+    end
+    panel.whys[entry[1]]:SetText(why)
     if panel.sliders[entry[1]] then
       Compat.callMethod(panel.sliders[entry[1]], "SetValue", value)
     end
@@ -2291,7 +2309,8 @@ end
 local function buildGoalMenu()
   local panel = CreateFrame("Frame", nil, ui.frame)
   ui.goalMenu = panel
-  panel:SetSize(COLUMN_WIDTH * 2 + 32, 376)
+  local extra = Theme.book() and 28 or 0 -- Zauberbuch: der Satz zur Deckkraft braucht zwei Zeilen mehr
+  panel:SetSize(COLUMN_WIDTH * 2 + 32, 376 + extra)
   panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
   panel:EnableMouse(true)
@@ -2306,9 +2325,10 @@ local function buildGoalMenu()
     local text = makeText(panel, "note")
     text:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 24, y)
     text:SetWidth(COLUMN_WIDTH - 40)
-    text:SetHeight(26)
+    local longer = name == "barAlpha" and extra > 0
+    text:SetHeight(longer and 26 + extra or 26)
     pcall(text.SetWordWrap, text, true)
-    pcall(text.SetMaxLines, text, 2)
+    pcall(text.SetMaxLines, text, longer and 4 or 2)
     panel.whys[name] = text
   end
   -- Spalte 1: Leiste (zeigen, sperren, Größe, Deckkraft, zurücksetzen), Spalte 2: Anzeige und Meldungen
@@ -2366,7 +2386,7 @@ local function buildGoalMenu()
         panel.values[name]:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 280, y - 2)
         panel.values[name]:SetWidth(60)
         why(x, y - 26, name)
-        y = y - 62
+        y = y - 62 - (name == "barAlpha" and extra or 0)
       end
     end
     if column == 1 then

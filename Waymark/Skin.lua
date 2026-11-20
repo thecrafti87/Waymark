@@ -677,6 +677,36 @@ function Skin.section(parent, text, count, tone)
   holder.countText = Theme.text(holder, "bandCount")
   holder.countText:SetJustifyH("RIGHT")
   holder.countText:SetPoint("RIGHT", holder, "RIGHT", -8, 0)
+  -- Zeichen für einklappbare Abschnitte (0.8.2): ein kleines Dreieck links (zu: nach rechts, offen: nach unten), aus vier Flächen selbst
+  -- gezeichnet (keine Schriftzeichen, die in FRIZQT fehlen könnten, und kein Atlas). holder:SetFold(nil | "open" | "closed")
+  holder.caret = {}
+  for index = 1, 4 do
+    local tex = newTex(holder, "OVERLAY", 2)
+    Theme.fill(tex, "bandText", 0.95)
+    tex:Hide()
+    holder.caret[index] = tex
+  end
+  holder.SetFold = function(self, state)
+    self.fold = state
+    local shown = state == "open" or state == "closed"
+    for index, tex in ipairs(self.caret) do
+      tex:SetShown(shown)
+      if shown then
+        tex:ClearAllPoints()
+        local size = 10 - (index - 1) * 3 -- 10, 7, 4, 1: eine Spitze aus vier Stufen
+        if state == "open" then
+          tex:SetSize(size, 2) -- Spitze nach unten: Zeilen von oben nach unten schmaler
+          tex:SetPoint("TOP", self, "LEFT", 11, 4 - (index - 1) * 2)
+        else
+          tex:SetSize(2, size) -- Spitze nach rechts: Spalten von links nach rechts niedriger
+          tex:SetPoint("LEFT", self, "LEFT", 7 + (index - 1) * 2, 0)
+        end
+      end
+    end
+    self.label:ClearAllPoints()
+    self.label:SetPoint("LEFT", self, "LEFT", shown and 22 or 10, 0)
+    self.label:SetPoint("RIGHT", self, "RIGHT", -60, 0)
+  end
   holder.Set = function(self, newText, newCount, newTone)
     local role = TONES[newTone or "green"] or TONES.green
     Theme.gradient(self.body, "HORIZONTAL", role, role, 1, 0.95)
@@ -837,10 +867,14 @@ function Skin.barEffects(bar, progress, done, fillWidth)
       pcall(group.SetScript, group, "OnPlay", function()
         fx.shine:Show()
       end)
+      -- 0.8.2: stoppt die Gruppe ohne barEffects (zum Beispiel beim Verstecken des Fensters), gilt der Glanz als nicht laufend; der nächste
+      -- Aufruf startet ihn dann wieder (sonst blieb er nach einem Stopp von außen für immer aus)
       pcall(group.SetScript, group, "OnStop", function()
+        fx.playing = false
         shineHide(fx)
       end)
       pcall(group.SetScript, group, "OnFinished", function()
+        fx.playing = false
         shineHide(fx)
       end)
       fx.group, fx.sweep = group, sweep

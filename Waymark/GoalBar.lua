@@ -754,7 +754,7 @@ local function buildLines(narrow)
     else
       local collapsed = set.xpCollapsed == true
       lines[#lines + 1] = { kind = "head", tone = "green", text = warm and L.xpHeadCaps or string.format(L.xpHead, count), count = warm and count or nil, toggle = true,
-        toggleKey = "xpCollapsed", tip = L.xpHeadTip }
+        toggleKey = "xpCollapsed", fold = collapsed and "closed" or "open", tip = { L.xpHeadTip, L.tipFoldSection } }
       if not collapsed then
         for _, info in ipairs(xpRows) do
           lines[#lines + 1] = { kind = "xp", info = info }
@@ -829,7 +829,7 @@ local function buildLines(narrow)
       longText = string.format(warm and L.barLongCollapsedCaps or L.barLongCollapsed, #long)
     end
     lines[#lines + 1] = { kind = "head", tone = "blue", text = longText, count = (warm and not collapsed) and doneCount(long) or nil, toggle = true,
-      tip = L.barTipLong }
+      fold = collapsed and "closed" or "open", tip = { L.barTipLong, L.tipFoldSection } }
     if not collapsed then
       add(long)
     end
@@ -979,6 +979,7 @@ function Bar.render()
           row.title:SetAlpha(0) -- der Text bleibt (Probelauf, Tooltip), gezeigt wird der Balken
           row.value:SetAlpha(0)
           row.section:Set(line.text, line.count, line.tone)
+          row.section:SetFold(line.toggle and line.fold or nil) -- Dreieck: zu (nach rechts) oder offen (nach unten), nur bei einklappbaren Abschnitten
           row.section:Show()
         end
         local tip = line.tip

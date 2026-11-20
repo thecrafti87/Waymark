@@ -76,6 +76,12 @@ local function slotName(slot)
   return L[SLOT_DEFS[slot][2]]
 end
 
+-- Eine Zeile im Tooltip in einer Rolle des Satzes aus Theme.lua (tipText, tipMuted, tipBetter)
+local function tipLine(text, role)
+  local r, g, b = Theme.rgba(role)
+  Compat.callMethod(GameTooltip, "AddLine", text, r, g, b, true)
+end
+
 -- Tooltip eines Platzes: der echte Gegenstands-Tooltip, sonst der Name des Platzes; dazu der Hinweis auf bessere Ausrüstung
 local function showSlotTip(button)
   if not GameTooltip then
@@ -89,15 +95,15 @@ local function showSlotTip(button)
   end
   if not done then
     call(GameTooltip, "ClearLines")
-    call(GameTooltip, "AddLine", slotName(button.slot), 1, 1, 1, true)
+    tipLine(slotName(button.slot), "tipText")
     if not button.hasItem then
-      call(GameTooltip, "AddLine", L.bookSlotEmpty, 0.8, 0.8, 0.8, true)
+      tipLine(L.bookSlotEmpty, "tipMuted")
     end
   end
   local better = button.better
   if better then
-    call(GameTooltip, "AddLine", string.format(L.bookSlotBetter, better.title or "?", Hub.whereText(better.where)), 0.4, 1, 0.4, true)
-    call(GameTooltip, "AddLine", L.bookSlotBetterClick, 0.8, 0.8, 0.8, true)
+    tipLine(string.format(L.bookSlotBetter, better.title or "?", Hub.whereText(better.where)), "tipBetter")
+    tipLine(L.bookSlotBetterClick, "tipMuted")
   end
   call(GameTooltip, "Show")
 end

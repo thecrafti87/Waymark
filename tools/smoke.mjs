@@ -236,7 +236,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.8.1");
+  same("Version", env.ev("ns.version"), "0.8.2");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -258,7 +258,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.8\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.8\.2 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -8535,7 +8535,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.8.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.8.2", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8648,6 +8648,15 @@ function zusatzFarben() {
     });
   }
   same("keine Farbzahlen in SetColorTexture, SetTextColor, SetVertexColor, SetGradient und Verwandten außerhalb von Theme.lua", funde, []);
+  // 0.8.2: auch Tooltip-Zeilen (AddLine mit r, g, b) tragen keine Farbzahlen mehr; die Farben stehen als Rollen in Theme.lua (tipText, tipMuted, tipBetter)
+  const tipFunde = [];
+  for (const file of tocFiles) {
+    if (file === "Theme.lua") continue;
+    fs.readFileSync(path.join(addonDir, file), "utf8").split("\n").forEach((line, index) => {
+      if (/\bAddLine\b[^\n]*,\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*[,)]/.test(line.replace(/--.*$/, ""))) tipFunde.push(`${file}:${index + 1}: ${line.trim()}`);
+    });
+  }
+  same("keine Farbzahlen in Tooltip-Zeilen (AddLine) außerhalb von Theme.lua", tipFunde, []);
   const theme = fs.readFileSync(path.join(addonDir, "Theme.lua"), "utf8");
   ok("Theme.lua nennt die Farbnamen der Vorgabe (bgTop, border, accent, doneTo, primTop ...)", ["bgTop", "bgBottom", "border", "outline", "sheenTop", "title", "accent", "muted", "barBg", "barFrom", "barTo", "doneFrom", "doneTo", "btnTop", "btnBottom", "btnText", "primTop", "primBottom", "primText", "cardBorder", "hover", "error", "hint"].every((n) => new RegExp(`\\b${n}\\s*=`).test(theme)));
   const others = tocFiles.filter((f) => f !== "Theme.lua").map((f) => fs.readFileSync(path.join(addonDir, f), "utf8")).join("\n");
@@ -8692,7 +8701,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.8.1", env.ev("ns.version"), "0.8.1");
+  same("E1 Version 0.8.2", env.ev("ns.version"), "0.8.2");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -8701,7 +8710,7 @@ function ablaufE1_ExpBuffs(env) {
   same("E1 Erinnerungen: Essen (Planer-Art 'other', 1 Minute, hoher Nutzen) und der Schlafsack-Hinweis ohne Planer-Art", rem.map((r) => [r.text, r.kind ?? null, r.minutes ?? null, r.benefit ?? null, r.forMe]), [
     ["Dir fehlt der EXP-Bonus durch Essen: Kochessen mit EXP-Bonus essen (+5 % Erfahrung).", "other", 1, 70, true],
     ["Schlafsack fehlt – Questreihe ab Stufe 14 (Start Westfall/Brachland) gibt bis zu +3 % Erfahrung.", null, null, null, true]]);
-  same("E1 Schlüssel enthalten Charakter und Tag", env.ev(`(function() for _, r in ipairs(ns.Reminders.list()) do if r.source == 'xpbuffs' and string.find(r.key, 'xpbuffs:food:' .. ns.charKey() .. ':' .. math.floor(time() / 86400), 1, true) == 1 then return true end end return false end)()`), true);
+  same("E1 Schlüssel enthalten Charakter und Tag", env.ev(`(function() for _, r in ipairs(ns.Reminders.list()) do if r.source == 'xpbuffs' and string.find(r.key, 'xpbuffs:food:' .. ns.charKey() .. ':' .. ns.dayKey(time()), 1, true) == 1 then return true end end return false end)()`), true);
   // Essen aktiv
   env.exec(`Mock.setAura(${XP.food}, 720, 1)`);
   xpCheck(env);
@@ -8757,6 +8766,24 @@ function ablaufE1_ExpBuffs(env) {
   env.exec("Mock.world.player.rested = 50");
   xpCheck(env);
   same("E1 5 % Erholung: kein Zelt-Hinweis mehr", [xpRows(env).rows.find((r) => r.id === "rested").detail ?? null, xpRem(env).filter((r) => /Lagerzelt/.test(r.text)).length], [null, 0]);
+  // 0.8.2: Lederverarbeitung über die Nummer der Fertigkeit (SkillLine 165), sprachunabhängig; ohne Nummer gilt der Name als Rückfall
+  env.exec("Mock.world.player.rested = nil");
+  const tentCount = (professions) => {
+    env.exec(`ns.db.chars[${JSON.stringify(key)}].professions = ${professions}`);
+    xpCheck(env);
+    return xpRem(env).filter((r) => /Lagerzelt/.test(r.text)).length;
+  };
+  same("E1 Nummer 165 zählt als Lederverarbeitung, auch mit fremdem Namen (Annahme: das Spiel liefert die Nummer)", tentCount(`{ { name = "Kürschnerei", rank = 20, maxRank = 75, id = 165 } }`), 1);
+  same("E1 eine andere Nummer mit dem Namen 'Lederverarbeitung' zählt nicht (die Nummer geht vor)", tentCount(`{ { name = "Lederverarbeitung", rank = 20, maxRank = 75, id = 185 } }`), 0);
+  same("E1 ohne Nummer gilt der Name als Rückfall", tentCount(`{ { name = "Lederverarbeitung", rank = 20, maxRank = 75 } }`), 1);
+  same("E1 Nummer 165, aber Rang 19: kein Hinweis", tentCount(`{ { name = "Kürschnerei", rank = 19, maxRank = 75, id = 165 } }`), 0);
+  // 0.8.2: der Tag der Erinnerung beginnt um 6 Uhr Ortszeit (ns.dayKey), nicht um 0 Uhr UTC
+  const foodKey = (hour) => {
+    env.exec(`Mock.realTime = Mock.realTime or time local stamp = ${Math.floor(new Date(2026, 10, 20, hour, 30).getTime() / 1000)} time = function() return stamp end ns.Reminders.invalidate()`);
+    return env.ev(`(function() for _, r in ipairs(ns.Reminders.list()) do if r.source == 'xpbuffs' and string.find(r.key, 'xpbuffs:food:', 1, true) == 1 then return string.sub(r.key, -10) end end return false end)()`);
+  };
+  same("E1 Tag der Essens-Erinnerung beginnt um 6 Uhr Ortszeit: 5:30 gehört zum Vortag, 6:30 zum neuen Tag (ns.dayKey)", [foodKey(5), foodKey(6), foodKey(23)], ["2026-11-19", "2026-11-20", "2026-11-20"]);
+  env.exec("time = Mock.realTime ns.Reminders.invalidate()");
   // Englisch
   env.exec("Mock.world.player.rested = nil ns.db.settings.language = 'en' ns.setLanguage('en')");
   xpCheck(env);
@@ -9693,6 +9720,111 @@ function ablaufK3_KannWegNichts(env) {
   env.clean("Kann weg nothing");
 }
 
+// 0.8.2: kleine Punkte aus den Prüfungen (Bildlauf im Buch, Balkengrund auf Dunkel, Einklapp-Zeichen, Eckzierden, Hinweis-Farbe, Deckkraft-Satz, Glanz-Neustart)
+function ablaufK82_KleinePunkte(env) {
+  if (env.variant === "nothing") return;
+  const e = bookEnv(env.variant);
+  // 1. Bildlauf im Buch: viele hohe Karten, ganz nach unten blättern. Der letzte Eintrag ist mit EINEM Bildlauf ganz zu sehen (Schätzwert 62 < echte Höhe).
+  e.exec(`for i = 1, 14 do ns.Goals.create({ id = "counter", span = "long", text = "Ziel Nummer " .. i .. " mit einem sehr langen Titel, der in der Karte auf mehrere Zeilen umbricht und sie hoch macht", target = 10 }) end ns.Goals.invalidate() ns.Hub.show() ns.Hub.setTab('stock')`);
+  const bottom = () => e.ev(`(function() local shown, last, sum, tallest = 0, nil, 0, 0 for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then shown = shown + 1 last = r.entry sum = sum + r:GetHeight() tallest = math.max(tallest, r:GetHeight()) end end
+    local entries = ns.Hub.entries() return { ns.Hub.offset() + shown == #entries, last == entries[#entries], ns.Hub.offset(), tallest > 62, sum } end)()`);
+  // Je ein weiterer Zweitcharakter mit langem Namen macht die Karten am Ende der Liste höher als der Schätzwert: mehrere Längen der Liste prüfen
+  const atEnd = [];
+  for (let i = 1; i <= 24; i++) {
+    e.exec(`local r = {} for k, v in pairs(ns.db.chars[ns.charKey()]) do r[k] = v end r.name = 'Zweitcharakter ' .. string.rep('abcde ', ${(i * 5) % 11 + 1}) ns.db.chars['Zweit${i}-Testrealm'] = r ns.Hub.refresh() ns.Hub.scrollTo(0) ns.Hub.scrollTo(1000)`);
+    const b = bottom();
+    atEnd.push([i, b[0], b[1], b[4], b[2]]);
+  }
+  same("K82 Bildlauf im Buch: bei jeder Länge der Liste zeigt EIN Blättern ans Ende den letzten Eintrag ganz (Karten höher als der Schätzwert 62)", atEnd.map((r) => [r[1], r[2]]), atEnd.map(() => [true, true]));
+  // Die Schätzung zu klein machen (alle Karten der letzten Einträge zählen erst mit 20): das ist der Fehler von 0.8.1, der Bildlauf rechnet nach dem Zeichnen neu
+  e.exec("ns.Hub.refresh() local n = #ns.Hub.entries() for i = math.max(1, n - 9), n do local en = ns.Hub.entries()[i] if en.kind == 'char' or en.kind == 'goal' then en.height = 20 end end ns.Hub.scrollTo(0) ns.Hub.scrollTo(1000)");
+  const stale = bottom();
+  same("K82 Bildlauf im Buch: auch wenn die Schätzung für die letzten Karten viel zu klein war, zeigt EIN Blättern ans Ende den letzten Eintrag ganz", [stale[0], stale[1]], [true, true]);
+  e.exec("ns.Hub.scrollTo(1000)");
+  const first = bottom(); if (false) console.log("DBG", JSON.stringify(first), JSON.stringify(e.ev("(function() local t = {} for i, en in ipairs(ns.Hub.entries()) do t[#t+1] = en.height or -1 end return t end)()")), e.ev("ns.Hub.ui.slider._max"), e.ev("(function() local t = {} for i, en in ipairs(ns.Hub.entries()) do t[#t+1] = en.kind end return table.concat(t, \",\") end)()"), e.ev("#ns.Goals.list()"));
+  same("K82 Bildlauf im Buch: ein einziges Blättern ans Ende zeigt den letzten Eintrag (Karten sind höher als 62)", [first[0], first[1], first[3]], [true, true, true]);
+  e.exec("ns.Hub.scrollBy(1)");
+  const second = bottom();
+  same("K82 Bildlauf im Buch: ein weiterer Schritt nach unten ändert nichts mehr (nicht zweimal blättern)", [second[0], second[1], second[2]], [true, true, first[2]]);
+  e.exec("ns.Hub.scrollTo(0) ns.Hub.scrollBy(1000)");
+  same("K82 Bildlauf im Buch: auch mit dem Mausrad-Schritt (scrollBy) ans Ende", [bottom()[0], bottom()[1]], [true, true]);
+  e.exec("ns.Hub.scrollTo(1000)");
+  same("K82 Bildlauf im Buch: der Regler endet genau am gezeigten Ende", e.ev("ns.Hub.ui.slider._max == ns.Hub.offset()"), true);
+  // 2. Balkengrund auf Dunkel: Leiste und Tracker nehmen dkBarBg und dkBarEdge, das Buch (Pergament) bleibt bei barBg
+  e.exec("ns.GoalBar.applySettings() ns.GoalBar.refresh()");
+  const barRow = e.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj and row.barObj.waymarkDark then return { row.barObj.waymarkDark, row.barObj.track._color, row.barObj.edge._color } end end end)()`);
+  same("K82 Leiste: leerer Balkengrund auf dunklem Grund ist die Rolle dkBarBg mit feinem Rand dkBarEdge", barRow, [true, e.ev("ns.Theme.c('dkBarBg')"), e.ev("ns.Theme.c('dkBarEdge')")]);
+  same("K82 Hauptfenster (Pergament): der Balken bleibt bei barBg", e.ev(`(function() local bar = ns.Hub.ui.rows[1].barObj return { bar.waymarkDark or false, bar.track._color } end)()`), [false, e.ev("ns.Theme.c('barBg')")]);
+  const bars = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+    local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+    local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
+    local T = ns.Theme
+    return { ratio(T.c("dkBarBg"), T.c("dkBgTop")), ratio(T.c("dkBarBg"), T.c("dkBgBottom")), ratio(T.c("dkBarEdge"), T.c("dkBgTop")) } end)()`);
+  ok("K82 Balkengrund hebt sich vom dunklen Fenstergrund ab (mindestens 1,4 : 1, der Rand 2,5 : 1)", bars[0] >= 1.4 && bars[1] >= 1.4 && bars[2] >= 2.5, bars);
+  // 3. Einklapp-Zeichen in der Leiste: Dreieck links, nur bei einklappbaren Abschnitten, zu = nach rechts, offen = nach unten
+  const heads = () => e.ev(`(function() local out = {} for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.section and row.section:IsShown() then
+    local n = 0 for _, t in ipairs(row.section.caret) do if t:IsShown() then n = n + 1 end end
+    out[#out + 1] = { row.title:GetText(), row.section.fold or false, n, row.section.caret[1]._w, row.section.caret[1]._h, row.tip and row.tip()[2] } end end return out end)()`);
+  const h1 = heads();
+  same("K82 Leiste: nur 'Langfristig' (einklappbar) zeigt das Dreieck, offen", h1.map((h) => [h[0], h[1], h[2]]), [["LANGFRISTIG", "open", 4]]);
+  same("K82 Leiste: Dreieck offen ist eine Spitze nach unten aus vier Zeilen (10 breit, 2 hoch), der Tooltip trägt den Satz", [h1[0][3], h1[0][4], h1[0][5]], [10, 2, "Klicken klappt den Abschnitt ein/aus."]);
+  e.exec("local row for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.section and r.section:IsShown() and r.title:GetText() == 'LANGFRISTIG' then row = r end end row._scripts.OnClick(row, 'LeftButton')");
+  const h2 = heads();
+  same("K82 Leiste: nach dem Klick ist der Abschnitt zu, das Dreieck zeigt nach rechts (2 breit, 10 hoch)", [h2[0][1], h2[0][2], h2[0][3], h2[0][4]], ["closed", 4, 2, 10]);
+  e.exec("local row for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.section and r.section:IsShown() and r.title:GetText():find('LANGFRISTIG') then row = r end end row._scripts.OnClick(row, 'LeftButton')");
+  same("K82 Leiste: noch ein Klick klappt wieder auf", heads()[0][1], "open");
+  // 8. Rahmen der kleinen Fenster im Buch: doppelte Linie plus Eckzierden (acht Flächen)
+  e.exec("ns.GoalWizard.open() ns.Hub.openGoalMenu() ns.Hub.ui.menu:Show() ns.Hub.ui.confirm:Show()");
+  e.exec("ns.Planner.active = function() return { title = 'Test', startedAt = time(), kind = 'quest', char = ns.charKey() } end ns.Tracker.refresh()");
+  const frames = { Assistent: "ns.GoalWizard.ui.frame", Leiste: "ns.GoalBar.ui.frame", Tracker: "ns.Tracker.ui.frame", Menü: "ns.Hub.ui.menu", Rückfrage: "ns.Hub.ui.confirm", Einstellungen: "ns.Hub.ui.goalMenu" };
+  for (const [name, expr] of Object.entries(frames)) {
+    same(`K82 ${name}: Rahmen mit feiner zweiter Linie und acht Eckzierden`, e.ev(`(function() local w = ${expr}.waymarkWin return { w ~= nil and w.ornament ~= nil, w ~= nil and w.corners ~= nil and #w.corners } end)()`), [true, 8]);
+  }
+  same("K82 Eckzierden: auf Dunkel in Gold (goldEdge), auf Pergament in der Randfarbe border", [e.ev("ns.GoalBar.ui.win.corners[1]._color").slice(0, 3), e.ev("ns.GoalWizard.ui.win.corners[1]._color").slice(0, 3)],
+    [e.ev("ns.Theme.c('goldEdge')").slice(0, 3), e.ev("ns.Theme.c('border')").slice(0, 3)]);
+  // 7. Hinweis-Farbe auf allen Gründen des Buchs
+  const hint = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+    local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+    local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
+    local T = ns.Theme local out = {} for _, ground in ipairs({ "bgTop", "bgBottom", "parchment" }) do out[#out + 1] = ratio(T.c("hint"), T.c(ground)) end return out end)()`);
+  ok("K82 Rolle 'hint' hat auf bgTop, bgBottom und parchment mindestens 4,5 : 1", hint.every((r) => r >= 4.5), hint);
+  // 9. Deckkraft-Regler: im Zauberbuch ein zusätzlicher Satz
+  e.exec("ns.Hub.refreshGoalMenu()");
+  same("K82 Einstellungen: im Zauberbuch nennt der Satz zur Deckkraft, dass die Leiste gut deckend bleibt", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("Im Aussehen Zauberbuch bleibt die Leiste immer gut deckend, damit die Schrift lesbar ist."), true);
+  same("K82 Einstellungen: die anderen Sätze bleiben unverändert (Größe)", e.ev("ns.Hub.ui.goalMenu.whys.barScale:GetText() == ns.L.gsScaleWhy"), true);
+  e.exec("ns.setLanguage('en') ns.Hub.refreshGoalMenu()");
+  same("K82 Einstellungen englisch: der Satz zur Deckkraft im Zauberbuch", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("In the Spellbook look the bar always stays mostly opaque so the text remains readable."), true);
+  e.exec("ns.setLanguage('de')");
+  // 6. Tooltip-Farben stehen als Rollen im Theme
+  same("K82 Tooltip-Zeilen im Charakterfenster: Farben kommen aus Theme (tipText, tipMuted, tipBetter)", [e.ev("ns.Theme.c('tipText')"), e.ev("ns.Theme.c('tipMuted')"), e.ev("ns.Theme.c('tipBetter')")], [[1, 1, 1, 1], [0.8, 0.8, 0.8, 1], [0.4, 1, 0.4, 1]]);
+  e.exec("local b = ns.CharacterPage.ui.slots[2] GameTooltip._added = nil b._scripts.OnEnter(b)");
+  ok("K82 Tooltip leerer Platz funktioniert weiter mit den Rollen", e.ev("GameTooltip._added")?.[1] === "Noch leer.", e.ev("GameTooltip._added"));
+  // 10. Glanz-Neustart: stoppt die Animationsgruppe von außen (OnStop), startet der nächste Aufruf den Glanz wieder
+  e.exec("Mock.animPlays = 0 ns.db.settings.effects = true ns.Hub.refresh()");
+  const fxInfo = e.ev(`(function() for _, row in ipairs(ns.Hub.ui.rows) do local fx = row:IsShown() and row.barObj and row.barObj.waymarkFx if fx and fx.group then return { true, fx.playing } end end return { false } end)()`);
+  if (fxInfo[0]) {
+    e.exec(`for _, row in ipairs(ns.Hub.ui.rows) do local fx = row:IsShown() and row.barObj and row.barObj.waymarkFx if fx and fx.group then Mock.fxRow = row break end end
+      local fx = Mock.fxRow.barObj.waymarkFx fx.group._scripts.OnStop(fx.group)`);
+    same("K82 Glanz: OnStop setzt 'läuft' zurück", e.ev("Mock.fxRow.barObj.waymarkFx.playing"), false);
+    e.exec("Mock.animPlays = 0 local bar = Mock.fxRow.barObj ns.Skin.barEffects(bar, 0.5, false, 80)");
+    same("K82 Glanz: der nächste Aufruf startet die Animation wieder", [e.ev("Mock.animPlays"), e.ev("Mock.fxRow.barObj.waymarkFx.playing")], [1, true]);
+    e.exec("local fx = Mock.fxRow.barObj.waymarkFx fx.group._scripts.OnFinished(fx.group)");
+    same("K82 Glanz: auch OnFinished setzt 'läuft' zurück", e.ev("Mock.fxRow.barObj.waymarkFx.playing"), false);
+  } else {
+    ok("K82 Glanz: es gibt einen Balken mit Animationsgruppe", false, fxInfo);
+  }
+  e.clean("K82");
+  // Modern warm und klassisch: kein Eckschmuck; warm nimmt den hellen Balkengrund (dunkler Grund), klassisch bleibt wie 0.6.0
+  for (const look of ["warm", "classic"]) {
+    const w = neuerMock(env.variant, look);
+    w.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh() ns.Hub.show()`);
+    same(`K82 ${look}: keine Eckzierden an der Leiste`, w.ev("ns.GoalBar.ui.win.corners == nil"), true);
+    const bar = w.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj and row.barObj:IsShown() then return { row.barObj.waymarkDark or false, row.barObj.track._color } end end end)()`);
+    same(`K82 ${look}: Balkengrund auf der Leiste`, bar, look === "warm" ? [true, w.ev("ns.Theme.c('dkBarBg')")] : [false, w.ev("ns.Theme.c('barBg')")]);
+    w.clean("K82 " + look);
+  }
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -9931,6 +10063,7 @@ const PLAN = [
   [ablaufK1c_Zieltexte, ["modern"]],
   [ablaufK2_KannWegFenster, BOTH],
   [ablaufK3_KannWegNichts, ["nothing"]],
+  [ablaufK82_KleinePunkte, BOTH],
 ];
 
 zusatzStatisch();

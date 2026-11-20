@@ -616,19 +616,20 @@ end
 ---------------------------------------------------------------------------
 
 -- Liest eine Fertigkeits-Zeile, egal ob das Spiel eine Tabelle oder Einzelwerte liefert.
--- Liefert name, isHeader, rank, maxRank.
+-- Liefert name, isHeader, rank, maxRank, skillLineID (nil, wenn das Spiel keine Nummer liefert).
 local function skillLineFields(a, ...)
   if type(a) == "table" then
     if isSecret(a) then
       return nil
     end
     local header = flag(a.isHeader)
+    -- 5. Wert: die Nummer der Fertigkeit (Annahme, im Spiel prüfen: Feld skillLineID), sprachunabhängig
     return str(a.skillLineName or a.name), header,
-      num(a.skillLineRank or a.skillRank or a.rank), num(a.skillLineMaxRank or a.skillMaxRank or a.maxRank)
+      num(a.skillLineRank or a.skillRank or a.rank), num(a.skillLineMaxRank or a.skillMaxRank or a.maxRank), num(a.skillLineID)
   end
   -- Einzelwerte: Name, Kopfzeile, aufgeklappt, Rang, Zusatzpunkte, Modifikator, Höchstrang
   local isHeader, expanded, rank, temp, modifier, maxRank = ...
-  return str(a), flag(isHeader), num(rank), num(maxRank)
+  return str(a), flag(isHeader), num(rank), num(maxRank), nil
 end
 
 local function readSkillLines(numPath, infoPath)
@@ -648,7 +649,7 @@ local function readSkillLines(numPath, infoPath)
   for i = 1, n do
     local r = pack(try(infoPath, i))
     if r[1] then
-      local name, isHeader, rank, maxRank = skillLineFields(unpack(r, 2, r.n))
+      local name, isHeader, rank, maxRank, lineId = skillLineFields(unpack(r, 2, r.n))
       -- Ist unklar, ob es eine Kopfzeile ist (geheimer Wert), lassen wir die Zeile aus
       if name and isHeader ~= nil then
         if isHeader then
@@ -657,7 +658,7 @@ local function readSkillLines(numPath, infoPath)
             inSecondary = (type(SECONDARY_SKILLS) == "string" and name == SECONDARY_SKILLS)
           end
         elseif inProfessions then
-          out[#out + 1] = { name = name, rank = rank or 0, maxRank = maxRank or 0, secondary = inSecondary or nil }
+          out[#out + 1] = { name = name, rank = rank or 0, maxRank = maxRank or 0, secondary = inSecondary or nil, id = lineId }
         end
       end
     end
@@ -680,7 +681,8 @@ local function readProfessionsList()
         if name then
           -- Annahme, im Spiel prüfen: GetProfessions liefert Beruf 1, Beruf 2, Archäologie, Angeln, Kochen, (Erste Hilfe);
           -- ab der dritten Stelle sind es sekundäre Fertigkeiten, wie unter der Kopfzeile "Sekundäre Fertigkeiten"
-          out[#out + 1] = { name = name, rank = num(info[4]) or 0, maxRank = num(info[5]) or 0, secondary = (i - 1 >= 3) or nil }
+          -- Annahme, im Spiel prüfen: die 8. Rückgabe von GetProfessionInfo ist die Nummer der Fertigkeit (skillLine)
+          out[#out + 1] = { name = name, rank = num(info[4]) or 0, maxRank = num(info[5]) or 0, secondary = (i - 1 >= 3) or nil, id = num(info[8]) }
         end
       end
     end
