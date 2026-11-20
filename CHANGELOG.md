@@ -2,7 +2,7 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
-## 0.8.1 – 21.11.2026 – „Kann weg“ und besser lesbares Zauberbuch
+## 0.8.1 – 20.11.2026 – „Kann weg“ und besser lesbares Zauberbuch
 
 - Neu im Reiter „Schätze“: Abschnitt „Kann weg“. Er zeigt Quest-Gegenstände in deinen Taschen, deren Quest abgeschlossen ist oder nicht mehr in deinem Questlog steht, jeweils mit Grund und, wenn möglich, dem Preis beim Händler. Wegwerfen oder verkaufen machst du selbst, Waymark löscht nie etwas.
 - Darunter „Bitte prüfen“: Quest-Gegenstände, zu denen Waymark keine Quest in deinem Log findet. Hier ist Waymark nicht sicher, also nichts davon ungeprüft wegwerfen.
