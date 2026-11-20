@@ -318,6 +318,173 @@ iframe.old{width:100%;height:930px;border:0;background:#0b0d12}
 .d-c .tr{display:flex;align-items:center;gap:9px;padding:4px 0;font-size:13.5px;font-weight:600}
 .d-c .tr .pr{margin-left:auto;color:var(--em2);font-weight:700}
 .d-c .tr .ico{width:22px;height:22px;font-size:10px}
+
+/* =====================================================================
+   D  KOMBINATION = aufgeschlagenes Zauberbuch
+   Rahmen/Ecken/Zierlinien aus A, Pergament aus B, Glanz/Glut/Funkeln aus C
+   ===================================================================== */
+.d-d{--g1:#f6e2a0;--g2:#d8b25a;--g3:#8d6a22;--ink:#3a2210;--pm:#5e4126;--red:#8b2c1c;--grn:#1f5a14;--em2:#ffc56a;
+  --noise:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .18  0 0 0 0 .06  0 0 0 .3 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+  background:radial-gradient(ellipse at 20% 0,#2a2114 0,transparent 55%),radial-gradient(ellipse at 90% 100%,#241b10 0,transparent 55%),#0e0b08;font-family:"Alegreya Sans",serif;color:var(--ink)}
+.d-d.wrap{padding-top:44px;grid-template-columns:870px 262px;gap:34px}
+.d-d .frame{background:repeating-linear-gradient(92deg,rgba(255,255,255,.025) 0 2px,transparent 2px 7px),linear-gradient(145deg,#3d2b1b,#1d130b 60%,#2b1d11);border:2px solid #0b0603;border-radius:9px;
+  box-shadow:inset 0 0 0 1px #8d6a22,inset 0 0 0 5px #20150b,inset 0 0 0 6px rgba(216,178,90,.45),0 16px 36px rgba(0,0,0,.6)}
+.d-d .co{width:38px;height:38px;color:var(--g2);filter:drop-shadow(0 0 3px rgba(216,178,90,.45))}
+.d-d .wh{position:relative;justify-content:center;height:40px;padding:0 16px}
+.d-d .wh .ttl{flex:none;font:700 15px "Cormorant SC",serif;letter-spacing:.2em;color:var(--g1);text-shadow:0 1px 0 #000,0 0 12px rgba(216,178,90,.4)}
+.d-d .wb{position:absolute;right:16px;top:9px;display:flex;gap:5px}
+.d-d .rb{width:22px;height:22px;display:grid;place-items:center;font:700 13px "Mulish";color:#ffe9b8;background:linear-gradient(#d4472f,#7a1f12);border:1px solid var(--g2);border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 0 1px #000;cursor:pointer;transition:box-shadow .2s,filter .2s}
+.d-d .rb:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 0 0 1px #000,0 0 12px rgba(255,130,40,.9);filter:brightness(1.2)}
+/* Porträt und Reiter */
+.d-d .pbadge{position:absolute;left:-14px;top:-26px;width:92px;height:92px;border-radius:50%;z-index:6;background:radial-gradient(circle at 40% 30%,#7b6842,#241a0e 75%);
+  box-shadow:0 0 0 2px #0b0603,0 0 0 5px var(--g2),0 0 0 6px #0b0603,0 0 0 8px var(--g3),0 6px 16px rgba(0,0,0,.7),0 0 18px rgba(216,178,90,.4);overflow:hidden}
+.d-d .pbadge svg{width:100%;height:100%;display:block}
+.d-d .ptabs{position:absolute;left:92px;top:-2px;display:flex;gap:7px;z-index:5}
+.d-d .ptab{width:46px;height:46px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;color:#d6c9a8;
+  background:radial-gradient(circle at 35% 28%,#4a3a22,#150e07 80%);border:2px solid #8d6a22;border-radius:4px;box-shadow:0 0 0 1px #000,inset 0 0 8px rgba(0,0,0,.8);transition:box-shadow .25s,border-color .25s,color .25s}
+.d-d .ptab svg{width:20px;height:20px;fill:currentColor}
+.d-d .ptab span{font:700 9.5px "Mulish";letter-spacing:.03em}
+.d-d .ptab:hover{border-color:var(--em2);color:#fff;box-shadow:0 0 0 1px #000,0 0 14px rgba(255,130,40,.8)}
+.d-d .ptab.on{border-color:var(--g1);color:var(--g1);box-shadow:0 0 0 1px #000,0 0 16px rgba(255,190,70,.85),inset 0 0 10px rgba(255,190,70,.35)}
+/* Buch */
+.d-d .book{position:relative;display:grid;grid-template-columns:1fr 1fr;margin:8px 18px 18px;min-height:650px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}
+.d-d .book::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:54px;margin-left:-27px;pointer-events:none;z-index:3;
+  background:linear-gradient(90deg,transparent,rgba(60,34,10,.4) 38%,rgba(25,12,2,.85) 50%,rgba(60,34,10,.4) 62%,transparent)}
+.d-d .pg{position:relative;padding:22px 30px 44px;background:var(--noise),radial-gradient(ellipse at 50% 38%,#e5d3a3,#ccb584 88%),#cdb685}
+.d-d .pg.l{border-radius:12px 0 0 12px;box-shadow:inset 14px 0 18px -10px rgba(70,40,10,.6),inset -26px 0 26px -14px rgba(40,22,6,.55),inset 0 0 0 1px rgba(60,35,10,.5)}
+.d-d .pg.r{border-radius:0 12px 12px 0;box-shadow:inset -14px 0 18px -10px rgba(70,40,10,.6),inset 26px 0 26px -14px rgba(40,22,6,.55),inset 0 0 0 1px rgba(60,35,10,.5)}
+.d-d .pg.l::before,.d-d .pg.r::before{content:"";position:absolute;top:8px;bottom:8px;width:8px;pointer-events:none;background:radial-gradient(circle at 0 50%,#241709 0 3.2px,transparent 3.8px) 0 0/8px 15px}
+.d-d .pg.l::before{left:-1px}
+.d-d .pg.r::before{right:-1px;transform:scaleX(-1)}
+.d-d .ph{margin:0;font:700 27px "Cormorant SC",serif;letter-spacing:.05em;color:var(--ink);text-shadow:0 1px 0 rgba(255,245,210,.5);line-height:1.1}
+.d-d .zl{display:flex;align-items:center;gap:8px;margin:4px 0 10px;color:#8a6420}
+.d-d .zl i{flex:1;height:1px;background:linear-gradient(90deg,#8a6420,transparent)}
+.d-d .zl i:first-child{background:linear-gradient(270deg,#8a6420,transparent)}
+.d-d .pf{position:absolute;left:20px;right:20px;bottom:12px;text-align:center;font:italic 12px "Alegreya Sans";color:var(--pm)}
+.d-d .srch{position:absolute;top:24px;right:78px;width:150px;height:24px;display:flex;align-items:center;gap:6px;padding:0 8px;background:linear-gradient(#2a1c10,#1a1109);border:1px solid #8d6a22;border-radius:3px;box-shadow:inset 0 2px 4px #000;font:12px "Mulish";color:#c9bb97}
+.d-d .srch svg{width:12px;height:12px;fill:none;stroke:#d8b25a;stroke-width:2}
+.d-d .rib{position:absolute;top:-9px;right:26px;width:32px;height:92px;z-index:5;background:linear-gradient(90deg,#7a1f12,#c8402a 45%,#7a1f12);clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:inset 0 0 0 2px rgba(216,178,90,.5);filter:drop-shadow(1px 3px 2px rgba(0,0,0,.5))}
+.d-d .rib b{position:absolute;left:5px;top:44px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fbeab0,#d8b25a 55%,#8d6a22);box-shadow:0 0 0 1px #3a2608,0 0 8px rgba(255,190,70,.6);display:grid;place-items:center;font:700 12px "Cormorant SC";color:#3a2608}
+/* farbige Abschnittsbalken */
+.d-d .cbar{display:flex;align-items:center;gap:8px;margin:9px -6px 4px;padding:3px 10px;font:700 14.5px "Cormorant SC",serif;letter-spacing:.07em;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.6);border-top:1px solid rgba(255,235,180,.55);border-bottom:1px solid rgba(0,0,0,.4);box-shadow:0 1px 3px rgba(40,22,6,.4)}
+.d-d .cbar::before{content:"";width:6px;height:6px;background:#fff;transform:rotate(45deg);opacity:.85;flex:none}
+.d-d .cbar.g{background:linear-gradient(90deg,#2f6a22,#47892f 50%,#2f6a22)}
+.d-d .cbar.o{background:linear-gradient(90deg,#8f6418,#b58426 50%,#8f6418)}
+.d-d .cbar.b{background:linear-gradient(90deg,#2d5a96,#4478b8 50%,#2d5a96)}
+.d-d .cbar.r{background:linear-gradient(90deg,#8b2c1c,#ad3b27 50%,#8b2c1c)}
+.d-d .cbar.k{background:linear-gradient(90deg,#4a3320,#6a4a2d 50%,#4a3320)}
+/* Symbolrahmen wie Aktionsleisten-Knopf */
+.d-d .sym{width:36px;height:36px;flex:none;display:grid;place-items:center;position:relative;background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--gem,#d8b25a) 55%,#2a1d0e),#130d07 78%);
+  border:2px solid #c39a45;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,inset 0 0 8px rgba(0,0,0,.85),0 0 8px color-mix(in srgb,var(--gem,#d8b25a) 50%,transparent);color:#fff;font-size:16px;transition:box-shadow .25s,border-color .25s}
+.d-d .sym::after{content:"";position:absolute;inset:2px;background:linear-gradient(135deg,rgba(255,255,255,.34),transparent 42%);pointer-events:none}
+.d-d .sym>span{position:relative;z-index:1;text-shadow:0 1px 2px #000}
+.d-d .sym.sm{width:26px;height:26px;font-size:12px}
+.d-d .sym.lg{width:58px;height:58px;font-size:28px;border-color:var(--g1)}
+.d-d .sym svg{width:62%;height:62%;fill:currentColor;position:relative;z-index:1}
+/* Einträge */
+.d-d .rows{display:flex;flex-direction:column}
+.d-d .row{display:flex;align-items:center;gap:9px;padding:4px 4px;margin:0 -4px;border-radius:3px;font-size:15px;color:var(--ink);transition:background .25s,box-shadow .25s}
+.d-d .row .v{margin-left:auto;font-weight:700;font-size:13.5px}
+.d-d .v.red{color:var(--red)}.d-d .v.grn{color:var(--grn)}.d-d .v.blu{color:#244f86}
+.d-d .row:hover,.d-d .ent:hover{background:linear-gradient(90deg,rgba(255,130,40,.28),rgba(255,160,70,.06));box-shadow:inset 0 -1px 0 rgba(255,140,50,.5),0 0 14px rgba(255,130,40,.3)}
+.d-d .row:hover .sym,.d-d .ent:hover .sym{border-color:var(--g1);box-shadow:0 0 0 1px #000,inset 0 0 8px rgba(0,0,0,.85),0 0 16px rgba(255,130,40,.85)}
+.d-d .ent{display:flex;gap:10px;padding:5px 6px 7px;margin:2px -6px;border-radius:3px;position:relative;transition:background .25s,box-shadow .25s}
+.d-d .ent .main2{flex:1;min-width:0}
+.d-d .eh{display:flex;align-items:center;gap:8px;padding:2px 8px;background:rgba(70,40,10,.2);border-left:3px solid var(--gem);border-radius:2px}
+.d-d .en{flex:1;min-width:0;font:700 15.5px "Alegreya Sans";white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.d-d .ev{font-size:13px;font-weight:700;color:var(--pm);font-variant-numeric:tabular-nums;white-space:nowrap}
+.d-d .ent.done .en{color:var(--pm)}
+.d-d .ed{font-size:13px;color:var(--pm);margin:3px 0 0 3px;font-style:italic}
+.d-d .tube{position:relative;height:10px;margin:5px 0 0 3px;border-radius:6px;background:#2b1b0e;border:1px solid #5a4220;box-shadow:inset 0 2px 4px #000}
+.d-d .fill{display:block;height:100%;width:var(--p);border-radius:5px;position:relative;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent 40%),linear-gradient(90deg,color-mix(in srgb,var(--gem) 45%,#2a0800),var(--gem) 65%,color-mix(in srgb,var(--gem) 55%,#fff));box-shadow:0 0 10px var(--gem)}
+.d-d .fill::after{content:"";position:absolute;top:0;bottom:0;width:26%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);animation:shine 4.8s linear infinite;animation-delay:-1.4s}
+.d-d .ent:hover::after{content:"";position:absolute;left:50px;right:20px;bottom:1px;height:14px;pointer-events:none;background:radial-gradient(circle,#ff7a1f 0 1.4px,transparent 1.9px) 10% 90%/46px 14px,radial-gradient(circle,#d9480f 0 1.2px,transparent 1.7px) 40% 60%/58px 14px,radial-gradient(circle,#ff9a3a 0 1.2px,transparent 1.7px) 70% 80%/38px 14px;animation:embers 1.6s linear infinite}
+@keyframes embers{from{transform:translateY(0);opacity:1}to{transform:translateY(-9px);opacity:.1}}
+.d-d .sparks{position:absolute;top:50%;left:var(--p);width:0;height:0}
+.d-d .sparks b{position:absolute;left:-1px;top:-1px;width:3px;height:3px;border-radius:50%;background:#fff3c8;box-shadow:0 0 5px 1px #ff9a3a;animation:spark 1.9s ease-out infinite}
+.d-d .sparks b:nth-child(1){animation-delay:-.2s;--dx:-6px}.d-d .sparks b:nth-child(2){animation-delay:-.9s;--dx:5px}.d-d .sparks b:nth-child(3){animation-delay:-1.5s;--dx:12px}
+@keyframes spark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),-20px) scale(.2);opacity:0}}
+.d-d .seal{width:24px;height:24px;color:#2a1a04;font-size:12px}
+.d-d .seal svg{filter:drop-shadow(0 0 5px rgba(255,200,80,.9))}
+.d-d .warn .sym{border-style:dashed;border-color:#e0a23a;background:#2b1a09;color:#f3c26a;--gem:#e0a23a}
+.d-d .rbar{height:10px;margin:5px 0 0 3px;border-radius:6px;background:#2b1b0e;border:1px solid #5a4220;box-shadow:inset 0 2px 4px #000;overflow:hidden;position:relative}
+.d-d .rbar .x{position:absolute;left:0;top:0;bottom:0;width:var(--x);background:linear-gradient(180deg,rgba(255,255,255,.55),transparent 40%),linear-gradient(90deg,#a8781f,#f6e2a0);box-shadow:0 0 8px rgba(216,178,90,.8)}
+.d-d .rbar .r{position:absolute;top:0;bottom:0;left:var(--x);right:0;background:linear-gradient(180deg,rgba(255,255,255,.4),transparent 45%),linear-gradient(90deg,#2d6fd6,#74b4ff);overflow:hidden;box-shadow:0 0 10px rgba(80,150,255,.6)}
+.d-d .rbar .r::after{content:"";position:absolute;top:0;bottom:0;width:26%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);animation:shine 5.2s linear infinite;animation-delay:-2.2s}
+.d-d .rbar.rest .x{background:linear-gradient(180deg,rgba(255,255,255,.4),transparent 45%),linear-gradient(90deg,#2d6fd6,#74b4ff);box-shadow:0 0 8px rgba(80,150,255,.7)}
+/* Charakterseite */
+.d-d .paper{display:flex;gap:10px;margin:6px 0 10px;align-items:stretch}
+.d-d .slots{display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.d-d .slot{width:42px;height:42px;position:relative;display:grid;place-items:center;border:2px solid #c39a45;border-radius:3px;color:#f3e6c0;cursor:pointer;background:radial-gradient(circle at 35% 28%,color-mix(in srgb,var(--q) 55%,#241a0d),#120c06 80%);
+  box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000,inset 0 0 8px rgba(0,0,0,.8),0 0 8px color-mix(in srgb,var(--q) 45%,transparent);transition:box-shadow .25s,border-color .25s}
+.d-d .slot::before{content:"";position:absolute;inset:2px;background:linear-gradient(135deg,rgba(255,255,255,.3),transparent 42%);pointer-events:none}
+.d-d .slot svg{width:25px;height:25px;fill:currentColor;position:relative}
+.d-d .slot:hover{border-color:var(--g1);box-shadow:0 0 0 1px #000,inset 0 0 8px rgba(0,0,0,.8),0 0 16px rgba(255,130,40,.9)}
+.d-d .slot.empty{border:2px dashed #b9791c;background:rgba(30,18,6,.55);color:#e8b24a;animation:glow 2.6s ease-in-out infinite}
+.d-d .slot.empty::before{display:none}
+.d-d .slot.empty svg{opacity:.6}
+@keyframes glow{0%,100%{box-shadow:inset 0 0 8px rgba(0,0,0,.8),0 0 5px rgba(224,162,58,.35)}50%{box-shadow:inset 0 0 8px rgba(0,0,0,.8),0 0 16px rgba(255,170,60,.9)}}
+.d-d .slot .up{position:absolute;right:-7px;top:-7px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9ef3c0,#27c978 55%,#0d6b3c);border:1px solid #06220f;display:grid;place-items:center;z-index:2;box-shadow:0 0 8px rgba(61,220,132,.9)}
+.d-d .slot .up svg{width:10px;height:10px;fill:#06220f}
+.d-d .portrait{flex:1;position:relative;min-height:240px;border:1px solid var(--g3);background:radial-gradient(ellipse at 50% 38%,#6b5a3c,#2a1f12 78%),#1a120a;box-shadow:inset 0 0 0 3px #130e09,inset 0 0 0 4px rgba(216,178,90,.55),inset 0 0 30px rgba(0,0,0,.7),0 0 0 2px #8d6a22}
+.d-d .portrait svg.fig{position:absolute;inset:12px 8px 20px;width:calc(100% - 16px);height:calc(100% - 32px)}
+.d-d .portrait .pco{position:absolute;width:22px;height:22px;color:var(--g2)}
+.d-d .portrait .pco.tl{top:1px;left:1px}.d-d .portrait .pco.tr{top:1px;right:1px;transform:scaleX(-1)}.d-d .portrait .pco.bl{bottom:1px;left:1px;transform:scaleY(-1)}.d-d .portrait .pco.br{bottom:1px;right:1px;transform:scale(-1,-1)}
+.d-d .portrait .mark{position:absolute;left:0;right:0;bottom:5px;text-align:center;font:600 10.5px "Mulish";color:#dccfae}
+.d-d .who{text-align:center}
+.d-d .who .n{font:700 23px "Cormorant SC",serif;letter-spacing:.07em;color:var(--ink);line-height:1.1}
+.d-d .who .l{font-size:15px;color:var(--pm);margin-bottom:5px;font-weight:500}
+.d-d .xpc{display:flex;justify-content:space-between;font-size:12.5px;color:var(--pm);margin-top:3px;font-weight:600}
+.d-d .gold{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:6px;font:700 17px "Cormorant SC";color:var(--ink);letter-spacing:.05em}
+.d-d .gold i{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c0,#e3b542 55%,#8a5d00);box-shadow:0 0 7px rgba(255,170,40,.8),0 0 0 1px #5a3c00}
+.d-d .legend{display:flex;gap:14px;margin-top:6px;font-size:12px;color:var(--pm);line-height:1.25}
+.d-d .legend span{display:flex;gap:6px;align-items:flex-start;flex:1}
+.d-d .legend em{flex:none;width:13px;height:13px;margin-top:1px;border-radius:2px}
+.d-d .legend em.e1{border:1.5px dashed #b9791c}
+.d-d .legend em.e2{border-radius:50%;background:radial-gradient(circle at 35% 30%,#9ef3c0,#27c978 55%,#0d6b3c)}
+/* Stand und Schätze */
+.d-d .card{padding:10px 13px 11px;margin-bottom:10px;background:rgba(70,40,10,.14);border:1px solid #8a6a3e;box-shadow:inset 0 0 0 3px rgba(255,245,210,.25)}
+.d-d .card h5{margin:0 0 6px;font:700 16px "Cormorant SC";letter-spacing:.09em;color:var(--ink)}
+.d-d .big{font:700 34px "Cormorant SC",serif;color:var(--ink);line-height:1}
+.d-d .stp2{display:flex;gap:9px;align-items:center;font-size:14.5px;padding:3px 0}
+.d-d .stp2 i{flex:none;width:13px;height:13px;border:1px solid #8a6420;transform:rotate(45deg) scale(.8);background:rgba(255,245,210,.4)}
+.d-d .stp2 i.on{background:radial-gradient(circle,#fff3c0,#d8b25a)}
+.d-d .rp{display:none}.d-d .rp.on{display:block}
+.d-d .sbx{position:absolute;right:11px;top:112px;bottom:50px;width:5px;border-radius:3px;background:rgba(60,35,10,.22)}
+.d-d .sbx::after{content:"";position:absolute;left:0;right:0;top:0;height:46%;border-radius:3px;background:linear-gradient(90deg,#8d6a22,#d8b25a)}
+/* Meldung */
+.d-d .toastbox{margin-top:30px}
+.d-d .toast{position:relative;width:540px;padding:10px;animation:toastglow 2.6s ease-in-out infinite}
+@keyframes toastglow{0%,100%{filter:drop-shadow(0 0 6px rgba(216,178,90,.3))}50%{filter:drop-shadow(0 0 22px rgba(255,190,70,.85))}}
+.d-d .tin{position:relative;display:flex;align-items:center;gap:18px;padding:14px 24px 14px 18px;border-radius:5px;background:var(--noise),radial-gradient(ellipse at 50% 40%,#e5d3a3,#ccb584 88%);box-shadow:inset 0 0 26px rgba(70,40,10,.55),inset 0 0 0 1px rgba(60,35,10,.5)}
+.d-d .toast .sym{--gem:#27c978}
+.d-d .toast .t1{font:700 22px "Cormorant SC",serif;letter-spacing:.12em;color:var(--ink)}
+.d-d .toast .t2{font-size:17px;font-weight:700;margin-top:1px;color:var(--ink)}
+.d-d .toast .t3{font-size:13.5px;color:var(--pm);font-style:italic;margin-top:2px}
+.d-d .rain{position:absolute;left:0;right:0;top:-8px;height:110px;pointer-events:none;overflow:visible}
+.d-d .rain b{position:absolute;bottom:14px;width:4px;height:4px;border-radius:50%;background:#fff1c4;box-shadow:0 0 6px 1px #ff9a3a;animation:rain 2.4s ease-out infinite}
+@keyframes rain{0%{transform:translate(0,0);opacity:.1}12%{opacity:1}100%{transform:translate(var(--dx),-85px);opacity:0}}
+.d-d .twk{position:absolute;width:18px;height:18px;color:#fff3c8;filter:drop-shadow(0 0 4px #e0801a) drop-shadow(0 0 2px #7a4a0a);animation:twk 2s ease-in-out infinite;pointer-events:none;z-index:4}
+@keyframes twk{0%,100%{transform:scale(1) rotate(0);opacity:1}50%{transform:scale(.55) rotate(45deg);opacity:.5}}
+/* Ziele-Leiste */
+.d-d .bar .book{display:block;grid-template-columns:none;min-height:0;margin:2px 12px 14px}
+.d-d .bar .pg{border-radius:10px;padding:14px 14px 34px}
+.d-d .bar .pg::before{left:-1px;top:8px;bottom:8px}
+.d-d .bar .book::after{display:none}
+.d-d .bar .eh{flex-wrap:wrap}
+.d-d .bar .ev{margin-left:auto;font-size:12px}
+.d-d .bar .en{flex:1 1 auto;min-width:0}
+.d-d .bar .ph{font-size:21px}
+.d-d .bar .ent{padding:4px 4px 6px}
+.d-d .bar .sym{width:30px;height:30px}
+.d-d .bar .en{font-size:14.5px}
+.d-d .bar .row{font-size:14px;padding:3px 3px}
+.d-d .bar .cbar{font-size:13.5px;margin:7px -4px 3px}
+.d-d .bar .pf{left:10px;right:10px;font-size:11.5px}
+@media (prefers-reduced-motion:reduce){
+  .d-d .sparks,.d-d .rain,.d-d .twk,.d-d .ent:hover::after{display:none}
+  .d-d .fill::after,.d-d .rbar .r::after{display:none}
+}
 </style>
 </head>
 <body>
@@ -354,8 +521,9 @@ iframe.old{width:100%;height:930px;border:0;background:#0b0d12}
 
 <div class="top">
   <h1>Waymark – Entwürfe „eleganter und verspielter“</h1>
-  <p>Das sind <b>Entwürfe im Browser, nicht das Spiel</b>. Drei neue Richtungen zum Vergleich mit „Modern warm“ (heute). Alle Maße wie im Addon (Leiste 260 breit); Schriften kommen hier von Google Fonts und stehen als Ersatz für Spielschriften (siehe Kasten je Richtung). Klicken geht: „+“/„−“, Reiter, Kacheln, „Meldung erneut zeigen“.</p>
+  <p>Das sind <b>Entwürfe im Browser, nicht das Spiel</b>. Vier neue Richtungen zum Vergleich (D kombiniert A, B und C) mit „Modern warm“ (heute). Alle Maße wie im Addon (Leiste 260 breit); Schriften kommen hier von Google Fonts und stehen als Ersatz für Spielschriften (siehe Kasten je Richtung). Klicken geht: „+“/„−“, Reiter, Kacheln, „Meldung erneut zeigen“.</p>
   <div class="tabs" id="tabs">
+    <button data-d="d">D · Kombination (Zauberbuch)</button>
     <button data-d="w">Modern warm (heute)</button>
     <button data-d="a">A · Goldfiligran</button>
     <button data-d="b">B · Abenteuer-Tagebuch</button>
@@ -489,10 +657,124 @@ const GAME = {
    eff:'mittel (ca. 6 Texturen, mehrere kleine Animationen, Funken-Logik)',
    font:'Ersetzt im Addon: Marcellus → FRIZQT__.TTF; Mulish → ARIALN.TTF.'}
 };
+/* ===== Richtung D: aufgeschlagenes Zauberbuch ===== */
+const DG = {gold:'●',rep:'⚑',quest:'!',prof:'◆',level:'▲',items:'■',free:'◆',honor:'✕',spell:'✦',raid:'◆'};
+const SPIEL = ' · Spielsymbol (Platzhalter)';
+function dsym(cat,cls=''){ const c=CAT[cat]; return `<span class="sym ${cls}" style="--gem:${c.c}" title="${c.n}${SPIEL}"><span>${DG[cat]}</span></span>`; }
+const GL = {
+  helm:'<path d="M4 15a8 8 0 0 1 16 0v5h-4v-4H8v4H4z"/>',
+  neck:'<path d="M5 3c0 9 3 12 7 12s7-3 7-12h-2c0 7-2 10-5 10s-5-3-5-10z"/><circle cx="12" cy="19" r="3.4"/>',
+  shoulder:'<path d="M2 17C2 9 6 5 12 5s10 4 10 12l-5 3c0-5-2-8-5-8s-5 3-5 8z"/>',
+  back:'<path d="M7 3h10l4 18H3z"/>',
+  chest:'<path d="M3 6l5-3c1 2 7 2 8 0l5 3-3 6-2-1v10H8V11l-2 1z"/>',
+  hands:'<path d="M6 21v-7L4 9l2-1 2 3V3h2v8V2h2v9V3h2v9V4h2v9l2-3 2 1-3 8v3z"/>',
+  belt:'<path d="M2 8h20v8H2z"/><path d="M9 6h6v12H9z" fill="none" stroke="currentColor" stroke-width="2"/>',
+  legs:'<path d="M6 2h12l2 20h-6l-2-12-2 12H4z"/>',
+  boots:'<path d="M7 2h7v10l7 4v6H5V2z"/>',
+  ring:'<path d="M12 8a7 7 0 1 0 .01 0zm0 3a4 4 0 1 1-.01 0z" fill-rule="evenodd"/><path d="M9 2h6l1 5H8z"/>'
+};
+const UP = '<span class="up" title="Besser als dein Gegenstand"><svg viewBox="0 0 10 10"><path d="M5 0l5 6H6.5v4h-3V6H0z"/></svg></span>';
+function slot(n,g,q,o=''){
+  const t = o==='empty' ? `${n}: Hier fehlt etwas – Waymark hat einen Schatz dafür` : o==='up' ? `${n}: Waymark kennt etwas Besseres für diesen Platz${SPIEL}` : `${n}${SPIEL}`;
+  return `<div class="slot ${o==='empty'?'empty':''}" style="--q:${q}" title="${t}"><svg viewBox="0 0 24 24">${GL[g]}</svg>${o==='up'?UP:''}</div>`;
+}
+const Q={g:'#2db03a',b:'#2f7de0',p:'#a335ee'};
+const silhouette = `<svg class="fig" viewBox="0 0 160 230" aria-hidden="true"><defs><linearGradient id="gSil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a5738"/><stop offset="1" stop-color="#17100a"/></linearGradient><radialGradient id="gHalo" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#ffcf80" stop-opacity=".35"/><stop offset="1" stop-color="#ffcf80" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="80" cy="110" rx="78" ry="104" fill="url(#gHalo)"/>
+  <g fill="url(#gSil)" stroke="#d8b25a" stroke-opacity=".75" stroke-width="1.3" stroke-linejoin="round">
+    <path d="M62 78q18 10 36 0l26 8q14 6 14 22l-2 36h-14l-2-30-2 44-6 60H92l-8-56h-8l-8 56H48l-6-60-2-44-2 30H24l-2-36q0-16 14-22z"/>
+    <circle cx="80" cy="48" r="19"/>
+    <path d="M60 46q0-26 20-26t20 26h-6q-2-12-14-12T66 46z"/>
+    <ellipse cx="34" cy="88" rx="14" ry="9"/><ellipse cx="126" cy="88" rx="14" ry="9"/>
+    <path d="M138 70l5 4-1 72-4 4-4-4 1-72z"/>
+  </g></svg>`;
+const bust = `<svg viewBox="0 0 92 92" aria-hidden="true"><defs><linearGradient id="gBust" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a7448"/><stop offset="1" stop-color="#2a1f12"/></linearGradient></defs><circle cx="46" cy="40" r="15" fill="url(#gBust)"/><path d="M14 92q0-26 20-30l12 6 12-6q20 4 20 30z" fill="url(#gBust)"/><path d="M31 38q0-18 15-18t15 18h-5q-2-9-10-9t-10 9z" fill="#3a2a14"/></svg>`;
+const tabGl = {heute:'<path d="M12 2l2.6 6.4L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.6z"/>',stand:'<path d="M3 20h18v2H3zM5 11h3v8H5zM10.5 5h3v14h-3zM16 8h3v11h-3z"/>',schatz:'<path d="M3 9a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v1H3zM3 12h8v2h2v-2h8v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'};
+function dpf(t){ return `<div class="pf">${t}</div>`; }
+function dzl(){ return `<div class="zl"><i></i><svg width="60" height="16" style="color:#8a6420"><use href="#dvA"/></svg><i></i></div>`; }
+function dtube(g){ const p=pct(g), pp=(p*100).toFixed(1)+'%'; return `<div class="tube"><span class="fill" style="--p:${pp}"></span>${p>0&&p<1?`<span class="sparks" style="--p:${pp}"><b></b><b></b><b></b></span>`:''}</div>`; }
+function dent(g,warn){
+  const p=pct(g), done=p>=1, c=CAT[g.cat];
+  let right = done ? seal('a') : valText(g);
+  let bar = g.check ? '' : dtube(g);
+  if(g.check) right = g.on?'erledigt':'offen';
+  return `<div class="ent ${done?'done':''} ${warn?'warn':''}" style="--gem:${c.c}">${dsym(g.cat,'')}<div class="main2"><div class="eh"><span class="en">${g.fav?'★ ':''}${g.name}</span><span class="ev">${right}</span></div>${bar}${g.detail&&!done?`<div class="ed">${g.detail}</div>`:''}</div></div>`;
+}
+const G = { farm:goals[0], rep:goals[1], lotus:goals[2], flask:goals[3], ony:goals[4], save:goals[5], alch:goals[6] };
+function buffsLeft(){
+  const ic = p=>`<span class="sym sm" style="--gem:#d8b25a" title="Spielsymbol (Platzhalter)"><svg viewBox="0 0 24 24">${p}</svg></span>`;
+  const food = ic('<path d="M15 3a6 6 0 0 1 1 11l-4 4-2 3-3-3 3-2 4-4A6 6 0 0 1 15 3z"/>');
+  const bag = `<span class="sym sm warn" title="Spielsymbol (Platzhalter)"><svg viewBox="0 0 24 24"><path d="M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/></svg></span>`;
+  const moon = ic('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/>');
+  return `<div class="cbar k">EXP-Buffs</div><div class="rows">
+    <div class="row" title="Essen: mehr Erfahrung, solange der Bonus läuft">${food}<span>Essen +5 %</span><span class="v grn">noch 12 min aktiv</span></div>
+    <div class="row warn" title="Ein Schlafsack bringt Erholung unterwegs">${bag}<span>Schlafsack fehlt</span><span class="v red">nicht im Beutel</span></div>
+    <div class="row" title="Erholung: zusätzliche Erfahrung für getötete Gegner">${moon}<div style="flex:1"><div style="display:flex"><span>Ausgeruht</span><span class="v blu">85 % einer Stufe</span></div><div class="rbar rest" style="margin-left:0"><span class="x" style="--x:85%"></span></div></div></div></div>`;
+}
+function charPage(){
+  return `<div class="pg l"><h2 class="ph">Dein Charakter</h2>${dzl()}
+    <div class="paper"><div class="slots">${slot('Kopf','helm',Q.b)}${slot('Hals','neck',Q.p)}${slot('Schulter','shoulder',Q.g)}${slot('Rücken','back',Q.b)}${slot('Brust','chest',Q.p)}</div>
+      <div class="portrait" title="Platzhalter für das 3D-Modell deines Charakters">${['tl','tr','bl','br'].map(p=>`<svg class="pco ${p}" viewBox="0 0 44 44"><use href="#corA"/></svg>`).join('')}${silhouette}<div class="mark">Platzhalter für dein 3D-Modell</div></div>
+      <div class="slots">${slot('Hände','hands',Q.b,'up')}${slot('Taille','belt',Q.g)}${slot('Beine','legs',Q.b)}${slot('Füße','boots',Q.g,'empty')}${slot('Ring','ring',Q.p)}</div></div>
+    <div class="who"><div class="n" translate="no">Ordi Zbroz</div><div class="l">Stufe 34 · Krieger</div></div>
+    <div class="rbar" style="margin-left:0;height:12px"><span class="x" style="--x:61%"></span><span class="r" style="--x:61%"></span></div>
+    <div class="xpc"><span>Erfahrung 61 %</span><span>Blau = Bonus durch Ausgeruht</span></div>
+    <div class="gold"><i></i>4.325 g</div>
+    <div class="legend"><span><em class="e1"></em>Gestrichelt: Hier fehlt etwas – Waymark hat einen Schatz dafür.</span><span><em class="e2"></em>Grüner Pfeil: Es gibt etwas Besseres.</span></div>
+    ${buffsLeft()}
+    ${dpf('Maus drüber für Details · Klick auf einen Platz zeigt passende Schätze')}</div>`;
+}
+function rHeute(){
+  return `<div class="cbar g">Läuft gut • 2</div>${dent(G.farm)}${dent(G.alch)}
+    <div class="cbar o">Es fehlt etwas • 1</div>${dent(G.flask,true)}
+    <div class="cbar b">Langfristig • 2</div>${dent(G.ony)}${dent(G.save)}
+    <div class="cbar r">Noch nicht • 74</div><div class="row">${dsym('honor','sm')}<span>Heute 10 Siege auf dem Schlachtfeld</span><span class="v red">Gerade nicht möglich</span></div>`;
+}
+function rStand(){
+  return `<div class="card"><h5>Stand heute</h5><div class="big">+41 g</div><div style="font-size:13.5px;color:var(--pm);margin:3px 0 4px">von 100 g Tagesziel</div>${dtube({cat:'gold',cur:63,tgt:100})}</div>
+   <div class="card"><h5>Abendplaner</h5><div class="stp2"><i class="on"></i>Beutel leeren</div><div class="stp2"><i class="on"></i>Schlachtfeld-Runde</div><div class="stp2"><i></i>2 Aufträge in Donnerfels</div><div class="stp2"><i></i>Waren in die Auktion</div></div>`;
+}
+function rSchatz(){
+  const rows=[['items','Runenstoffballen','12 g'],['spell','Arkanes Kristall','48 g'],['gold','Seidenstoffballen','9 g'],['items','Mondstoff','31 g']];
+  return `<div class="cbar g">Jetzt verkaufen • 4</div><div class="rows">${rows.map(r=>`<div class="row">${dsym(r[0])}<span>${r[1]}</span><span class="v grn">${r[2]}</span></div>`).join('')}</div>`;
+}
+function dmain(){
+  const tabs=[['heute','Heute'],['stand','Stand'],['schatz','Schätze']];
+  return `<section class="win frame main" data-book>${corners('a')}
+   <div class="pbadge" title="Dein Porträt (im Spiel: rundes Charakter-Porträt)">${bust}</div>
+   <div class="ptabs">${tabs.map((t,i)=>`<div class="ptab ${i===0?'on':''}" data-t="${t[0]}" title="${t[1]}${SPIEL}" role="button"><svg viewBox="0 0 24 24">${tabGl[t[0]]}</svg><span>${t[1]}</span></div>`).join('')}</div>
+   <header class="wh"><h2 class="ttl">Waymark</h2><div class="wb"><span class="rb" title="Hilfe">?</span><span class="rb" title="Schließen">×</span></div></header>
+   <div class="book">${charPage()}
+    <div class="pg r"><div class="rib" title="Lesezeichen: Dein Hauptziel"><b>W</b></div><h2 class="ph">Meine Ziele</h2>
+     <div class="srch"><svg viewBox="0 0 12 12"><circle cx="5" cy="5" r="3.6"/><path d="M8 8l3.4 3.4"/></svg>Suchen …</div>${dzl()}
+     <div class="rp on" data-p="heute">${rHeute()}</div><div class="rp" data-p="stand">${rStand()}</div><div class="rp" data-p="schatz">${rSchatz()}</div>
+     <div class="sbx"></div>${dpf('Maus drüber für Details · Rechtsklick zum Ausblenden')}</div>
+   </div></section>`;
+}
+function dbar(){
+  return `<section class="win frame bar">${corners('a')}<header class="wh"><h2 class="ttl">Meine Ziele</h2><div class="wb"><span class="rb" title="Neues Ziel">+</span><span class="rb" title="Schließen">×</span></div></header>
+   <div class="book"><div class="pg l">${buffsLeft()}
+    <div class="cbar g">Heute</div>${dent(G.farm)}
+    <div class="cbar b">Langfristig</div>${dent(G.ony)}${dent(G.alch)}
+    ${dpf('Maus drüber für Details')}</div></div></section>`;
+}
+function dtoast(){
+  const rain=Array.from({length:26},(_,i)=>`<b style="left:${(i*37+11)%100}%;--dx:${((i*53)%40)-20}px;animation-delay:${-(i*0.37%2.4).toFixed(2)}s;animation-duration:${(1.8+(i%5)*.3).toFixed(1)}s"></b>`).join('');
+  const star=(s)=>`<svg class="twk" style="${s}" viewBox="0 0 20 20"><path d="M10 0l2 8 8 2-8 2-2 8-2-8-8-2 8-2z" fill="currentColor"/></svg>`;
+  return `<section class="win frame toast" data-toast>${corners('a')}<div class="tin"><div class="rain">${rain}</div>${star('left:70px;top:-6px')}${star('right:40px;top:-2px;animation-delay:-.7s')}${star('left:150px;bottom:-4px;animation-delay:-1.3s')}${star('right:120px;bottom:-5px;animation-delay:-.4s')}
+   <span class="sym lg" style="--gem:#27c978" title="Spielsymbol (Platzhalter)"><span>✓</span></span><div><div class="t1">Ziel erreicht</div><div class="t2">Alchemie 300</div><div class="t3">Rang gemeistert – gut gebraut!</div></div></div></section>`;
+}
+function dscene(){
+  return `<div class="wrap scene d-d"><div class="col">${dmain()}<div class="toastbox">${dtoast()}</div></div><div class="col">${dbar()}</div></div>`;
+}
+GAME.d={t:'D · Kombination (Zauberbuch)',ok:['Charakterbild: echtes 3D-Modell des eigenen Charakters über ein Modell-Fenster der Spiel-Schnittstelle (PlayerModel mit SetUnit("player"), mit der Maus drehbar); Rückfall auf das runde 2D-Porträt (SetPortraitTexture). Die Ausrüstungsplätze zeigen die echten Gegenstandssymbole. Im Spiel noch ungeprüft.','Symbole: echte Spielsymbole über die Symbol-Nummern des Spiels; Waymark liefert keine eigenen Bilder davon mit. Die Symbolrahmen mit Goldrand sind eigene Texturen.','Texturen: eigene, selbst gezeichnete .tga-Dateien für Filigranrahmen, Ecken, Zierlinien, Pergament (zwei Seiten, Falz), Lesezeichen, Porträtring, Symbolrahmen, Glanz, Funken – etwa 10 bis 12 Stück.'],
+ part:['Das Spiel bringt eigene Zauberbuch-Grafiken mit. Ob Waymark sie zur Laufzeit nutzen darf und ob es sie in Forever gibt, ist ungeprüft – sonst eigene .tga-Texturen.','Gewellte Seitenränder und der Schatten am Falz gehen nur als fertige Textur, nicht dynamisch.','Funkeln, Glut beim Überfahren und Glanz an Balken: kleine Animationen. Bei „Bewegung reduzieren“ nur statischer Glanz.'],
+ eff:'groß (Vorschlag in zwei Schritten: erst Rahmen, Pergament und Symbole, dann die Charakteransicht mit 3D-Modell und Ausrüstungsplätzen)',
+ font:'Ersetzt im Addon: Cormorant SC → FRIZQT__.TTF (Friz Quadrata) für Überschriften; Alegreya Sans → ARIALN.TTF für Text.'};
 const root=document.getElementById('dirs');
-['a','b','c'].forEach(d=>{
+['d','a','b','c'].forEach(d=>{
   const g=GAME[d];
-  root.insertAdjacentHTML('beforeend',`<div class="dir" id="dir-${d}">${scene(d)}
+  root.insertAdjacentHTML('beforeend',`<div class="dir" id="dir-${d}">${d==='d'?dscene():scene(d)}
    <div class="game"><h3>So ginge es im Spiel – ${g.t}</h3><div class="g3">
     <div><h4>Machbar</h4><ul>${g.ok.map(x=>`<li>${x}</li>`).join('')}</ul></div>
     <div><h4>Nur angedeutet</h4><ul>${g.part.map(x=>`<li>${x}</li>`).join('')}</ul></div>
@@ -500,12 +782,13 @@ const root=document.getElementById('dirs');
     <div class="fonts">${g.font}</div></div></div>`);
 });
 function show(){
-  const h=(location.hash||'#a').slice(1);
+  const h=(location.hash||'#d').slice(1);
   document.querySelectorAll('.dir').forEach(e=>e.classList.toggle('on',e.id==='dir-'+h));
   document.querySelectorAll('#tabs button[data-d]').forEach(b=>b.classList.toggle('on',b.dataset.d===h));
 }
 document.querySelectorAll('#tabs button[data-d]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.d;});
 addEventListener('hashchange',show); show();
+document.querySelectorAll('.ptab').forEach(t=>t.onclick=()=>{const k=t.dataset.t;document.querySelectorAll('.ptab').forEach(x=>x.classList.toggle('on',x===t));document.querySelectorAll('.rp').forEach(x=>x.classList.toggle('on',x.dataset.p===k));});
 document.getElementById('replay').onclick=()=>{
   document.querySelectorAll('[data-toast]').forEach(t=>{t.style.animation='none';void t.offsetWidth;t.style.animation='';});
   document.querySelectorAll('.dir.on .fill').forEach(f=>{f.style.animation='none';void f.offsetWidth;f.style.animation='';});
