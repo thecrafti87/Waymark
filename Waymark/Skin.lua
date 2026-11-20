@@ -869,6 +869,7 @@ function Skin.barEffects(bar, progress, done, fillWidth)
       end)
       -- 0.8.2: stoppt die Gruppe ohne barEffects (zum Beispiel beim Verstecken des Fensters), gilt der Glanz als nicht laufend; der nächste
       -- Aufruf startet ihn dann wieder (sonst blieb er nach einem Stopp von außen für immer aus)
+      -- Annahme, im Spiel prüfen: OnStop feuert auch beim Verstecken des Fensters
       pcall(group.SetScript, group, "OnStop", function()
         fx.playing = false
         shineHide(fx)

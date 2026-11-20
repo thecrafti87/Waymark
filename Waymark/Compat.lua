@@ -681,7 +681,7 @@ local function readProfessionsList()
         if name then
           -- Annahme, im Spiel prüfen: GetProfessions liefert Beruf 1, Beruf 2, Archäologie, Angeln, Kochen, (Erste Hilfe);
           -- ab der dritten Stelle sind es sekundäre Fertigkeiten, wie unter der Kopfzeile "Sekundäre Fertigkeiten"
-          -- Annahme, im Spiel prüfen: die 8. Rückgabe von GetProfessionInfo ist die Nummer der Fertigkeit (skillLine)
+          -- Annahme, im Spiel prüfen: der 7. Rückgabewert von GetProfessionInfo ist die Nummer der Fertigkeit (skillLine; hier info[8], weil info[1] das Ergebnis von pcall ist)
           out[#out + 1] = { name = name, rank = num(info[4]) or 0, maxRank = num(info[5]) or 0, secondary = (i - 1 >= 3) or nil, id = num(info[8]) }
         end
       end

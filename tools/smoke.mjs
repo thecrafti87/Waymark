@@ -8774,7 +8774,7 @@ function ablaufE1_ExpBuffs(env) {
     return xpRem(env).filter((r) => /Lagerzelt/.test(r.text)).length;
   };
   same("E1 Nummer 165 zählt als Lederverarbeitung, auch mit fremdem Namen (Annahme: das Spiel liefert die Nummer)", tentCount(`{ { name = "Kürschnerei", rank = 20, maxRank = 75, id = 165 } }`), 1);
-  same("E1 eine andere Nummer mit dem Namen 'Lederverarbeitung' zählt nicht (die Nummer geht vor)", tentCount(`{ { name = "Lederverarbeitung", rank = 20, maxRank = 75, id = 185 } }`), 0);
+  same("E1 der Name 'Lederverarbeitung' gilt immer als Rückfall, auch wenn eine andere Nummer kommt", tentCount(`{ { name = "Lederverarbeitung", rank = 20, maxRank = 75, id = 185 } }`), 1);
   same("E1 ohne Nummer gilt der Name als Rückfall", tentCount(`{ { name = "Lederverarbeitung", rank = 20, maxRank = 75 } }`), 1);
   same("E1 Nummer 165, aber Rang 19: kein Hinweis", tentCount(`{ { name = "Kürschnerei", rank = 19, maxRank = 75, id = 165 } }`), 0);
   // 0.8.2: der Tag der Erinnerung beginnt um 6 Uhr Ortszeit (ns.dayKey), nicht um 0 Uhr UTC
@@ -9767,7 +9767,7 @@ function ablaufK82_KleinePunkte(env) {
     out[#out + 1] = { row.title:GetText(), row.section.fold or false, n, row.section.caret[1]._w, row.section.caret[1]._h, row.tip and row.tip()[2] } end end return out end)()`);
   const h1 = heads();
   same("K82 Leiste: nur 'Langfristig' (einklappbar) zeigt das Dreieck, offen", h1.map((h) => [h[0], h[1], h[2]]), [["LANGFRISTIG", "open", 4]]);
-  same("K82 Leiste: Dreieck offen ist eine Spitze nach unten aus vier Zeilen (10 breit, 2 hoch), der Tooltip trägt den Satz", [h1[0][3], h1[0][4], h1[0][5]], [10, 2, "Klicken klappt den Abschnitt ein/aus."]);
+  same("K82 Leiste: Dreieck offen ist eine Spitze nach unten aus vier Zeilen (10 breit, 2 hoch), der Tooltip trägt den Hinweis nur einmal", [h1[0][3], h1[0][4], h1[0][5]], [10, 2, null]);
   e.exec("local row for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.section and r.section:IsShown() and r.title:GetText() == 'LANGFRISTIG' then row = r end end row._scripts.OnClick(row, 'LeftButton')");
   const h2 = heads();
   same("K82 Leiste: nach dem Klick ist der Abschnitt zu, das Dreieck zeigt nach rechts (2 breit, 10 hoch)", [h2[0][1], h2[0][2], h2[0][3], h2[0][4]], ["closed", 4, 2, 10]);
@@ -9820,7 +9820,10 @@ function ablaufK82_KleinePunkte(env) {
     w.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh() ns.Hub.show()`);
     same(`K82 ${look}: keine Eckzierden an der Leiste`, w.ev("ns.GoalBar.ui.win.corners == nil"), true);
     const bar = w.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj and row.barObj:IsShown() then return { row.barObj.waymarkDark or false, row.barObj.track._color } end end end)()`);
-    same(`K82 ${look}: Balkengrund auf der Leiste`, bar, look === "warm" ? [true, w.ev("ns.Theme.c('dkBarBg')")] : [false, w.ev("ns.Theme.c('barBg')")]);
+    same(`K82 ${look}: Balkengrund auf der Leiste bleibt barBg (nur das Zauberbuch hat den helleren Grund auf Dunkel)`, bar, [false, w.ev("ns.Theme.c('barBg')")]);
+    if (look === "warm") {
+      same("K82 warm: Theme.bar nutzt weiter barBg und barEdge", w.ev(`(function() local bar = ns.Theme.bar(UIParent, 100, 5) return { bar.track._color, bar.edge._color } end)()`), [w.ev("ns.Theme.c('barBg')"), w.ev("ns.Theme.c('barEdge')")]);
+    }
     w.clean("K82 " + look);
   }
 }

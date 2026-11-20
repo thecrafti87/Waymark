@@ -754,7 +754,7 @@ local function buildLines(narrow)
     else
       local collapsed = set.xpCollapsed == true
       lines[#lines + 1] = { kind = "head", tone = "green", text = warm and L.xpHeadCaps or string.format(L.xpHead, count), count = warm and count or nil, toggle = true,
-        toggleKey = "xpCollapsed", fold = collapsed and "closed" or "open", tip = { L.xpHeadTip, L.tipFoldSection } }
+        toggleKey = "xpCollapsed", fold = collapsed and "closed" or "open", tip = { L.xpHeadTip } }
       if not collapsed then
         for _, info in ipairs(xpRows) do
           lines[#lines + 1] = { kind = "xp", info = info }
@@ -829,7 +829,7 @@ local function buildLines(narrow)
       longText = string.format(warm and L.barLongCollapsedCaps or L.barLongCollapsed, #long)
     end
     lines[#lines + 1] = { kind = "head", tone = "blue", text = longText, count = (warm and not collapsed) and doneCount(long) or nil, toggle = true,
-      fold = collapsed and "closed" or "open", tip = { L.barTipLong, L.tipFoldSection } }
+      fold = collapsed and "closed" or "open", tip = { L.barTipLong } }
     if not collapsed then
       add(long)
     end

@@ -46,8 +46,8 @@ local WARM = {
   detail = c(0.639, 0.580, 0.471), soft = c(0.639, 0.580, 0.471), plain = c(0.937, 0.902, 0.831),
   dim = c(0.639, 0.580, 0.471), body2 = c(0.937, 0.902, 0.831),
   barBg = c(0.165, 0.129, 0.090), barEdge = c(0, 0, 0),
-  -- Balkengrund auf dunklem Grund (0.8.2): etwas heller als der Fenstergrund, mit feinem Rand
-  dkBarBg = c(0.298, 0.231, 0.141), dkBarEdge = c(0.620, 0.500, 0.280),
+  -- Modern warm: wie barBg/barEdge (der hellere Balkengrund auf Dunkel gilt nur im Zauberbuch)
+  dkBarBg = c(0.165, 0.129, 0.090), dkBarEdge = c(0, 0, 0),
   -- Zeilen in Tooltips des Spiels (der GameTooltip ist immer dunkel): Text, Zweitzeile, "besser"
   tipText = c(1, 1, 1), tipMuted = c(0.8, 0.8, 0.8), tipBetter = c(0.4, 1, 0.4), tipAccent = c(0.6, 0.8, 1),
   barFrom = c(0.659, 0.471, 0.122), barTo = c(0.941, 0.812, 0.478),
@@ -1099,8 +1099,8 @@ function Theme.bar(parent, width, height, opts)
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetSize(width, height)
   local warm = isWarm()
-  -- Auf dunklem Grund (Modern warm überall, Zauberbuch auf Leiste, Tracker und Meldungen) gilt ein hellerer Balkengrund mit feinem Rand
-  local dark = warm and (not Theme.book() or onDark(parent))
+  -- Auf dunklem Grund gilt ein hellerer Balkengrund mit feinem Rand; nur im Zauberbuch (Leiste, Tracker, Meldungen). Modern warm bleibt wie 0.7.x.
+  local dark = Theme.book() and onDark(parent)
   bar.waymarkDark = dark or nil
   if warm then
     bar.edge = newTex(bar, "BACKGROUND", -4)

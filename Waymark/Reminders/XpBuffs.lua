@@ -79,12 +79,8 @@ end
 local function leatherSkilled(rec)
   for _, profession in ipairs(type(rec) == "table" and type(rec.professions) == "table" and rec.professions or {}) do
     local name = type(profession) == "table" and type(profession.name) == "string" and string.lower(profession.name) or nil
-    local isLeather
-    if type(profession) == "table" and tonumber(profession.id) then
-      isLeather = tonumber(profession.id) == LEATHER_SKILL_LINE
-    else
-      isLeather = name ~= nil and LEATHER_NAMES[name] == true
-    end
+    -- Nummer der Fertigkeit, der Name gilt immer als Rückfall (auch wenn eine Nummer kommt)
+    local isLeather = (type(profession) == "table" and tonumber(profession.id) == LEATHER_SKILL_LINE) or (name ~= nil and LEATHER_NAMES[name] == true)
     if isLeather and (tonumber(profession.rank) or 0) >= TENT_LEATHER then
       return true
     end
