@@ -772,6 +772,9 @@ const SCENES = [
       }
       env.exec("ns.Hub.openGoalMenu()");
       stages.push({ title: "Einstellungen „Meine Ziele“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Einstellungen" }) });
+      // Das Menü „…“ mit der Spalte „Allgemein“: Sprache und Aussehen mit dem Satz „Ein Wechsel gilt nach /reload“
+      env.exec("ns.Hub.ui.goalMenu:Hide() ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
+      stages.push({ title: "Menü „…“: Allgemein mit der Einstellung „Aussehen“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Menü Allgemein" }) });
       return stages;
     },
   },

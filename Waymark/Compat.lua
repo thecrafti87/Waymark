@@ -810,7 +810,13 @@ end
 local WHITE_TEXTURE = "Interface\\Buttons\\WHITE8X8"
 
 local function solidColor(tex, r, g, b, a)
-  if not pcall(tex.SetColorTexture, tex, r, g, b, a) then
+  if pcall(tex.SetColorTexture, tex, r, g, b, a) then
+    -- Annahme, im Spiel prüfen: war auf der Textur vorher ein Verlauf (SetGradient), kann ein Rest der Färbung bleiben.
+    -- Darum die Färbung auf Weiß zurücksetzen; die Farbe selbst kommt von SetColorTexture.
+    if type(tex.SetVertexColor) == "function" then
+      pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)
+    end
+  else
     pcall(tex.SetTexture, tex, WHITE_TEXTURE)
     pcall(tex.SetVertexColor, tex, r, g, b, a)
   end

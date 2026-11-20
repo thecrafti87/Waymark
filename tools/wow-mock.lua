@@ -871,7 +871,7 @@ function frameMethods:SetFrameLevel(level) if M.capture then self._level = level
 function frameMethods:SetAlpha(alpha) if M.capture then self._alpha = alpha end end
 function frameMethods:SetDrawLayer(layer, sub) if M.capture then self._layer, self._sub = layer, sub or 0 end end
 function frameMethods:SetClipsChildren(flag) if M.capture then self._clips = flag and true or false end end
-function frameMethods:SetVertexColor(r, g, b, a) if M.capture then self._vertex = colorOf(r, g, b, a) end end
+function frameMethods:SetVertexColor(r, g, b, a) self._vertexRaw = { r, g, b, a } if M.capture then self._vertex = colorOf(r, g, b, a) end end
 function frameMethods:SetTexCoord(...) if M.capture then self._texCoord = { ... } end end
 function frameMethods:SetAtlas(atlas) if M.capture then self._atlas = atlas end end
 function frameMethods:SetDesaturated(flag) if M.capture then self._desat = flag and true or false end end

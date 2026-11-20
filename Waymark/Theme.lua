@@ -21,6 +21,10 @@ local WHITE = "Interface\\Buttons\\WHITE8X8"
 local FRIZ, ARIAL = "Fonts\\FRIZQT__.TTF", "Fonts\\ARIALN.TTF"
 local HEAD = 26 -- Höhe der Kopfzeile eines Fensters
 
+-- Sonderzeichen für Knöpfe. Annahme, im Spiel prüfen: ARIALN.TTF (Schrift der Knöpfe) enthält × (U+00D7), ‹ (U+2039) und › (U+203A).
+-- Fehlt eines, zeigt Forever ein Kästchen; dann hier gegen "x", "<" und ">" tauschen (die einzige Stelle).
+Theme.CLOSE, Theme.PREV, Theme.NEXT = "×", "‹", "›" -- × ‹ ›
+
 local function c(r, g, b, a)
   return { r, g, b, a or 1 }
 end
@@ -69,7 +73,7 @@ local CLASSIC = {
   card = c(0, 0, 0, 0), cardBorder = c(0, 0, 0, 0), hover = c(1, 1, 1, 0.05),
   error = c(1, 0.35, 0.3), hint = c(1, 0.82, 0), live = c(0.5, 0.8, 1),
   tileName = c(1, 0.82, 0), tileNameOff = c(0.5, 0.5, 0.5), tileWhy = c(0.85, 0.85, 0.85), tileWhyOff = c(0.6, 0.5, 0.5),
-  inputBg = c(0.1, 0.1, 0.14, 0.95), sliderBg = c(0.1, 0.1, 0.12, 0.8), sliderThumb = c(0.6, 0.6, 0.7, 0.9),
+  inputBg = c(0.1, 0.1, 0.14, 0.95), sliderBg = c(0.1, 0.1, 0.12, 0.7), sliderThumb = c(0.6, 0.6, 0.7, 0.9),
   flatBtn = c(0.2, 0.2, 0.25, 0.9), flatBtnOn = c(0.2, 0.4, 0.65, 1), flatInput = c(0.1, 0.1, 0.14, 0.95), flatBox = c(0.2, 0.2, 0.25, 0.9),
   flatTick = c(0.3, 0.8, 0.4, 1), toastGoal = c(0.04, 0.12, 0.06),
   whereText = c(1, 1, 1), noteText = c(1, 1, 1), valueText = c(1, 1, 1),
@@ -340,7 +344,7 @@ function Theme.window(frame, opts)
     if warm then
       parts.close = Theme.button(frame, 18, 18, close, "icon")
       parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -5, -4)
-      parts.close:SetText("×") -- Zeichen ×
+      parts.close:SetText(Theme.CLOSE)
     else
       parts.close = Theme.button(frame, 22, 22, close, "normal")
       parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
@@ -613,18 +617,17 @@ function Theme.edit(parent, width)
   if isWarm() then
     box = CreateFrame("EditBox", nil, parent)
     box:SetSize(width, 22)
-    box.waymarkEdge = newTex(box, "BACKGROUND", -4)
-    box.waymarkEdge:SetAllPoints(box)
-    fill(box.waymarkEdge, "border")
+    -- Rand als vier 1-px-Linien, Fläche nur inputBg (halb durchsichtig, bleibt dunkel; kein bronzefarbener Block)
+    box.waymarkEdges = newEdges(box, "BORDER", 0, 0, 1, "border")
     box.waymarkBg = newTex(box, "BACKGROUND", -3)
     box.waymarkBg:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1)
     box.waymarkBg:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -1, 1)
     fill(box.waymarkBg, "inputBg")
     box:HookScript("OnEditFocusGained", function(self)
-      fill(self.waymarkEdge, "accent")
+      edgeColor(self.waymarkEdges, "accent")
     end)
     box:HookScript("OnEditFocusLost", function(self)
-      fill(self.waymarkEdge, "border")
+      edgeColor(self.waymarkEdges, "border")
     end)
     Compat.callMethod(box, "SetFontObject", Theme.font("input"))
   else
@@ -649,11 +652,11 @@ end
 local function paintCheck(box)
   local on = box.waymarkTick:IsShown() == true
   local hover = box.waymarkHover
-  fill(box.waymarkEdge, hover and "accent" or "muted")
+  edgeColor(box.waymarkEdges, hover and "accent" or "muted")
   if on then
     gradient(box.waymarkFace, "VERTICAL", "doneFrom", "doneTo")
   else
-    fill(box.waymarkFace, "inputBg")
+    fill(box.waymarkFace, "inputBg") -- dunkle Fläche, nur der 1-px-Rand ist hell
   end
 end
 
@@ -664,8 +667,7 @@ function Theme.check(parent)
   if isWarm() then
     button = CreateFrame("Button", nil, parent)
     button:SetSize(14, 14)
-    button.waymarkEdge = newTex(button, "BACKGROUND", -4)
-    button.waymarkEdge:SetAllPoints(button)
+    button.waymarkEdges = newEdges(button, "BORDER", 0, 0, 1, "muted")
     button.waymarkFace = newTex(button, "BACKGROUND", -3)
     button.waymarkFace:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
     button.waymarkFace:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
@@ -928,10 +930,11 @@ function Theme.steps(parent, n, width)
 end
 
 -- Regler (Schieberegler): dunkle Fläche und ein eigener Griff
-function Theme.slider(slider, thumbWidth, thumbHeight)
+-- classicAlpha (optional): Deckkraft der Flaeche bei "classic" (0.6.0: Liste 0.7, Regler im Menue 0.8)
+function Theme.slider(slider, thumbWidth, thumbHeight, classicAlpha)
   local bg = newTex(slider, "BACKGROUND", 0)
   bg:SetAllPoints(slider)
-  fill(bg, "sliderBg")
+  fill(bg, "sliderBg", (not isWarm()) and classicAlpha or nil)
   local thumb = newTex(slider, "OVERLAY", 0)
   thumb:SetSize(thumbWidth, thumbHeight)
   fill(thumb, "sliderThumb")

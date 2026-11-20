@@ -3470,7 +3470,7 @@ function ablaufP10_FensterHeute(env) {
   stubSteps(env, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }, { g: 1, key: "b", kind: "craft", benefit: 50, est: 10, title: "Schritt B" }, { g: 2, key: "k", kind: "other", benefit: 70, est: 1, title: "Kleinkram" }]);
   env.exec("ns.Hub.refresh()");
   const entries = env.ev("ns.Hub.entries()");
-  ok("P10 3 Kandidaten: Block 'Schnell erledigt', dann 'Die Reihenfolge', dann die Summe", entries.some((e) => e.kind === "heading" && e.text === "Schnell erledigt") && entries.some((e) => e.kind === "heading" && e.text === "Die Reihenfolge") && entries.some((e) => e.kind === "note" && /^Zusammen etwa 26 von 60 Minuten\.$/.test(e.text)), entries.filter((e) => e.text).map((e) => e.text));
+  ok("P10 3 Kandidaten: Block 'Schnell erledigt', dann 'Die Reihenfolge', dann die Summe", entries.some((e) => e.kind === "heading" && e.text === caps("Schnell erledigt", "SCHNELL ERLEDIGT")) && entries.some((e) => e.kind === "heading" && e.text === caps("Die Reihenfolge", "DIE REIHENFOLGE")) && entries.some((e) => e.kind === "note" && /^Zusammen etwa 26 von 60 Minuten\.$/.test(e.text)), entries.filter((e) => e.text).map((e) => e.text));
   const first = focus(env, "e.kind == 'plan' and e.number == 1");
   ok("P10: nummerierte Zeile mit Titel, 'warum jetzt', Minuten und den Schaltflächen 'Los' und 'Heute nicht'", /^1\. /.test(rowText(first, "title")) && /Für dein Ziel/.test(rowText(first, "reason")) && /^etwa \d+ Minuten$/.test(rowText(first, "where")) && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${first}].show)`) === "Los" && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${first}].hide)`) === "Heute nicht", [rowText(first, "title"), rowText(first, "reason"), rowText(first, "where")]);
   if (!nothing) {
@@ -3512,7 +3512,7 @@ function ablaufP10_FensterHeute(env) {
   env.exec("ns.Hub.scrollTo(1000)");
   ok("P10: ganz unten steht 'So schätze ich die Zeit'", env.ev("(function() local e = ns.Hub.entries() return e[#e].kind == 'note' end)()") === true);
   const restRow = focus(env, "e.kind == 'restheading'");
-  same("P10: 'Passt heute nicht mehr hinein' ist eingeklappt", [rowText(restRow, "title"), env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return true end end return false end)()")], ["Passt heute nicht mehr hinein", false]);
+  same("P10: 'Passt heute nicht mehr hinein' ist eingeklappt", [rowText(restRow, "title"), env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return true end end return false end)()")], [caps("Passt heute nicht mehr hinein", "PASST HEUTE NICHT MEHR HINEIN"), false]);
   env.exec(`local r = ns.Hub.ui.rows[${restRow}] r._scripts.OnClick(r)`);
   const restItem = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return e.candidate.restReason end end return nil end)()");
   ok("P10: aufgeklappt stehen die Zeilen mit Grund 'dauert etwa N Minuten'", /^dauert etwa \d+ Minuten$/.test(restItem), restItem);
@@ -4072,7 +4072,7 @@ function ablaufH2_Einkauf(env) {
   same("H2: auf der Liste steht er nicht noch einmal als Fund", byRule(finds, "materials").filter((f) => f.action === "shopping").length, 0);
   const shopRow = focus(env, "e.kind == 'shop'");
   ok("H2: Schätze zeigt unten die Einkaufsliste mit Menge", shopRow > 0 && env.ev(`ns.Hub.ui.rows[${shopRow}].title:GetText()`) === "Mithrilbarren × 4", shopRow);
-  same("H2: Abschnitt mit Überschrift und Erklärung", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'heading' and e.text == ns.L.shopHeading then n = n + 1 end end return n end)()"), 1);
+  same("H2: Abschnitt mit Überschrift und Erklärung", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'heading' and e.text == (ns.Theme.warm() and ns.L.shopHeadingCaps or ns.L.shopHeading) then n = n + 1 end end return n end)()"), 1);
 
   // Menge sinkt mit dem Bestand
   env.exec("Mock.put(0, 13, 6003, 3) Mock.fire('BAG_UPDATE_DELAYED')");
@@ -7851,7 +7851,7 @@ function ablaufB5_Einstellungen(env) {
   // Wechsel der Sprache beschriftet neu
   if (!nothing) {
     env.exec("ns.setLanguage('en')");
-    same("B5 englische Beschriftung", [env.ev("ns.Hub.ui.goalMenu.heading:GetText()"), env.ev("ns.Hub.ui.goalMenu.labels.sound:GetText()"), env.ev("ns.Hub.buttonText(ns.Hub.ui.goalMenu.reset)")], ["My goals", "Sound when a goal is reached", "Reset the bar to its original place"]);
+    same("B5 englische Beschriftung", [env.ev("ns.Hub.ui.goalMenu.heading:GetText()"), env.ev("ns.Hub.ui.goalMenu.labels.sound:GetText()"), env.ev("ns.Hub.buttonText(ns.Hub.ui.goalMenu.reset)")], [caps("My goals", "MY GOALS"), "Sound when a goal is reached", "Reset the bar to its original place"]);
   }
   env.exec("ns.Hub.ui.frame:Hide()");
   same("B5 mit dem Hauptfenster schließt auch das Feld", env.ev("ns.Hub.ui.goalMenu:IsShown()"), false);
@@ -8439,6 +8439,9 @@ function ablaufT3_Verlauf(env) {
   e.exec("Mock.mode = ns.Compat.gradient(Mock.tex, 'VERTICAL', { 0.1, 0.2, 0.3, 1 }, { 0.5, 0.6, 0.7, 0.5 })");
   same("T3 Verlauf: modern mit SetGradient und CreateColor, sonst SetGradientAlpha", e.ev("Mock.mode"), modern ? "gradient" : "alpha");
   same("T3 Verlauf: die Textur trägt den Verlauf (unten zuerst)", [e.ev("Mock.tex._gradient.orientation"), e.ev("Mock.tex._gradient.from[1]"), e.ev("Mock.tex._gradient.to[1]")], ["VERTICAL", 0.1, 0.5]);
+  // Fläche nach Verlauf: die Färbung wird auf Weiß zurückgesetzt (Annahme, im Spiel prüfen)
+  e.exec("Mock.tex:SetVertexColor(0.3, 0.3, 0.3, 0.5) ns.Compat.solidColor(Mock.tex, 0.2, 0.4, 0.6, 1)");
+  same("T3 Fläche nach Verlauf: Färbung zurück auf Weiß, Farbe bleibt", [e.ev("Mock.tex._vertexRaw[1]"), e.ev("Mock.tex._vertexRaw[4]"), e.ev("Mock.tex._color[2]")], [1, 1, 0.4]);
   // beide Wege fehlen
   e.exec("Mock.missingMethods = { ['Texture:SetGradient'] = true, ['Texture:SetGradientAlpha'] = true } CreateColor = nil");
   e.exec("Mock.tex2 = Mock.tex:GetParent():CreateTexture(nil, 'BACKGROUND') Mock.mode2 = ns.Compat.gradient(Mock.tex2, 'HORIZONTAL', { 0.2, 0.2, 0.2, 1 }, { 0.4, 0.4, 0.4, 1 })");
@@ -8528,12 +8531,85 @@ function ablaufT5_Layout(env) {
   }
 }
 
+// T8 (nach der Prüfung): Hover bleibt neben dem Tooltip bestehen, Platzhalter und Ränder der Eingabefelder, Hinweiszeilen
+function ablaufT8_NachPruefung(env) {
+  for (const look of LOOKS) {
+    const e = neuerMock(env.variant, look);
+    const tag = `T8 ${look}`;
+    const warm = look === "warm";
+    e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kurz", target = 10 })
+      ns.Goals.create({ id = "check", span = "today", text = "Post leeren" })
+      ns.Goals.invalidate() ns.GoalBar.refresh()`);
+    const tips = () => e.ev("#Mock.tipCalls()");
+    const fire = (expr, name) => e.exec(`local o = ${expr} o._scripts.${name}(o)`);
+    // Leistenzeile (Ziel): OnEnter zeigt Hover und Tooltip, OnLeave nimmt beides weg
+    const rowIndex = e.ev(`(function() for i, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.onClick and r.tip and not r.waymarkNoHover then return i end end return 0 end)()`);
+    ok(`${tag}: die Leiste hat eine anklickbare Zeile`, rowIndex > 0, rowIndex);
+    const ROW = `ns.GoalBar.ui.rows[${rowIndex}]`;
+    e.exec("Mock.clearTip()");
+    fire(ROW, "OnEnter");
+    if (warm) {
+      same(`${tag}: Leistenzeile OnEnter: Hover sichtbar`, [e.ev(`${ROW}.waymarkHoverFill:IsShown()`), e.ev(`${ROW}.waymarkHoverEdge:IsShown()`)], [true, true]);
+    }
+    ok(`${tag}: Leistenzeile OnEnter: der Tooltip erscheint trotzdem`, tips() > 0, tips());
+    fire(ROW, "OnLeave");
+    if (warm) {
+      same(`${tag}: Leistenzeile OnLeave: Hover weg`, [e.ev(`${ROW}.waymarkHoverFill:IsShown()`), e.ev(`${ROW}.waymarkHoverEdge:IsShown()`)], [false, false]);
+    }
+    // Knopf der Kopfzeile (Theme-Knopf mit Tooltip)
+    const GEAR = "ns.GoalBar.ui.add";
+    e.exec("Mock.clearTip()");
+    fire(GEAR, "OnEnter");
+    if (warm) {
+      same(`${tag}: Theme-Knopf OnEnter: Hover (waymarkHover) ist gesetzt`, e.ev(`${GEAR}.waymarkHover`), true);
+    }
+    ok(`${tag}: Theme-Knopf OnEnter: der Tooltip erscheint trotzdem`, tips() > 0, tips());
+    fire(GEAR, "OnLeave");
+    if (warm) {
+      same(`${tag}: Theme-Knopf OnLeave: Hover weg`, e.ev(`${GEAR}.waymarkHover`), false);
+    }
+    // Kästchen eines Häkchen-Ziels
+    const checkRow = e.ev(`(function() for i, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.check:IsShown() then return i end end return 0 end)()`);
+    ok(`${tag}: ein Häkchen-Ziel zeigt sein Kästchen`, checkRow > 0, checkRow);
+    const CHECK = `ns.GoalBar.ui.rows[${checkRow}].check`;
+    e.exec("Mock.clearTip()");
+    fire(CHECK, "OnEnter");
+    if (warm) {
+      same(`${tag}: Kästchen OnEnter: Hover gesetzt`, e.ev(`${CHECK}.waymarkHover`), true);
+    }
+    ok(`${tag}: Kästchen OnEnter: der Tooltip erscheint trotzdem`, tips() > 0, tips());
+    fire(CHECK, "OnLeave");
+    if (warm) {
+      same(`${tag}: Kästchen OnLeave: Hover weg`, e.ev(`${CHECK}.waymarkHover`), false);
+    }
+    // Hauptfenster: Suchfeld mit Platzhalter am Feld selbst, Rand als vier Linien, Listenzeilen mit Hover
+    e.exec("ns.Hub.show() ns.Hub.setTab('stock')");
+    same(`${tag}: der Platzhalter 'Ziele durchsuchen' hängt am Eingabefeld (Ebene OVERLAY legt Theme.text fest)`, e.ev("ns.Hub.ui.goalSearchHint:GetParent() == ns.Hub.ui.goalSearch"), true);
+    if (warm) {
+      same(`${tag}: Eingabefeld: Rand aus vier Linien, Fläche nur inputBg`, [e.ev("ns.Hub.ui.goalSearch.waymarkEdges ~= nil"), e.ev("ns.Hub.ui.goalSearch.waymarkEdge == nil")], [true, true]);
+      same(`${tag}: Hub-Zeilen haben den Hover (Fläche und Kante)`, e.ev("ns.Hub.ui.rows[1].waymarkHoverFill ~= nil and ns.Hub.ui.rows[1].waymarkHoverEdge ~= nil"), true);
+      same(`${tag}: Eingabefeld: Fokus färbt den Rand um`, (() => {
+        e.exec("local b = ns.Hub.ui.goalSearch b._scripts.OnEditFocusGained(b)");
+        const focus = e.ev("ns.Hub.ui.goalSearch.waymarkEdges.top._color[1]");
+        e.exec("local b = ns.Hub.ui.goalSearch b._scripts.OnEditFocusLost(b)");
+        const lost = e.ev("ns.Hub.ui.goalSearch.waymarkEdges.top._color[1]");
+        return focus !== lost;
+      })(), true);
+    }
+    // Hinweiszeilen im Reiter Heute: die Höhe des Textes folgt der Zeilenhöhe
+    e.exec("ns.Hub.setTab('today')");
+    const notes = e.ev(`(function() local t = {} for i, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "note" then t[#t + 1] = { h = r._h, rh = r.reason._h } end end return t end)()`);
+    ok(`${tag}: Hinweiszeilen: der Text ist mindestens so hoch wie die Zeile minus 4`, Array.isArray(notes) && notes.every((n) => n.rh >= n.h - 4), notes);
+    e.clean(tag);
+  }
+}
+
 // T6: keine Farbzahlen außerhalb von Theme.lua (statische Prüfung über die Quelldateien)
 function zusatzFarben() {
   context = { variant: "statisch", flow: "zusatzFarben" };
   const FARB_AUFRUFE = /\b(?:SetColorTexture|SetTextColor|SetVertexColor|SetGradientAlpha|SetGradient|colorTexture|makeBackground|solidColor|SetBackdropColor|SetBackdropBorderColor)\b[^\n]*?[(,]\s*-?\d+(?:\.\d+)?\s*[,)]/;
   // Ausnahmen mit Begründung: die weiße Grundfläche, die ein Verlauf einfärbt, ist kein Farbwert des Aussehens
-  const AUSNAHMEN = [["Compat.lua", "solidColor(tex, 1, 1, 1, 1)", "weiße Grundfläche unter einem Verlauf"]];
+  const AUSNAHMEN = [["Compat.lua", "solidColor(tex, 1, 1, 1, 1)", "weiße Grundfläche unter einem Verlauf"], ["Compat.lua", "pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)", "Färbung nach einer Fläche auf Weiß zurücksetzen (Rest eines Verlaufs)"]];
   const funde = [];
   for (const file of tocFiles) {
     if (file === "Theme.lua") continue;
@@ -8782,6 +8858,7 @@ const PLAN = [
   [ablaufT4_AussehenEinstellung, [...BOTH, "nothing"]],
   [ablaufT5_Layout, [...BOTH, "nothing"]],
   [ablaufT7_Einblenden, BOTH],
+  [ablaufT8_NachPruefung, BOTH],
 ];
 
 zusatzStatisch();

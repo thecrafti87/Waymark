@@ -1460,6 +1460,11 @@ local function build()
     ui.stepText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -14)
   end
   ui.close = win.close
+  if not warm and ui.close then
+    -- klassisch wie 0.6.0: der Schliessen-Knopf sitzt bei -8/-8
+    ui.close:ClearAllPoints()
+    ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
+  end
   ui.steps = Theme.steps(frame, 3, CONTENT_W) -- Schrittanzeige (klassisch unsichtbar: dort steht "Schritt 1 von 3")
   ui.steps:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -31)
   ui.heading = makeText(frame, "heading")

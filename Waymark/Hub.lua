@@ -56,6 +56,15 @@ local function makeFrame(kind, name, parent, templates)
   return CreateFrame(kind, name, parent), nil
 end
 
+-- Text einer Abschnittsueberschrift: bei "warm" in Grossbuchstaben (eigener Eintrag mit Caps am Ende, nicht string.upper: das zerstoert ae, oe, ue
+-- in UTF-8), bei "classic" in normaler Schreibweise
+local function headingText(normal, caps)
+  if Theme.warm() then
+    return caps
+  end
+  return normal
+end
+
 -- Ein Text (Art siehe Theme.lua: "body", "line", "note", "label", "rowTitle", "section" ...)
 local function makeText(parent, kind)
   return Theme.text(parent, kind)
@@ -125,7 +134,7 @@ end
 
 -- Hängt einen Tooltip an ein Teil; textFn liefert die Zeilen (Liste oder Text)
 local function attachTip(widget, textFn)
-  widget:SetScript("OnEnter", function(self)
+  local function onEnter(self)
     local text, link = textFn()
     if type(text) == "string" then
       text = { text }
@@ -133,8 +142,18 @@ local function attachTip(widget, textFn)
     if text then
       showTip(self, text, link)
     end
-  end)
-  widget:SetScript("OnLeave", hideTip)
+  end
+  -- Theme haengt Hover per HookScript an; SetScript wuerde ihn ersetzen. Daher haengen, wenn schon ein Handler da ist.
+  if widget.GetScript and widget.HookScript and widget:GetScript("OnEnter") then
+    widget:HookScript("OnEnter", onEnter)
+  else
+    widget:SetScript("OnEnter", onEnter)
+  end
+  if widget.GetScript and widget.HookScript and widget:GetScript("OnLeave") then
+    widget:HookScript("OnLeave", hideTip)
+  else
+    widget:SetScript("OnLeave", hideTip)
+  end
 end
 
 -- Ein Eingabefeld im Aussehen von Theme.lua.
@@ -356,7 +375,7 @@ local function collect()
     -- "Nicht vergessen": Erinnerungen, dringende zuerst
     local reminders = ns.Reminders.list()
     if #reminders > 0 then
-      entries[#entries + 1] = { kind = "heading", text = L.remindHeading }
+      entries[#entries + 1] = { kind = "heading", text = headingText(L.remindHeading, L.remindHeadingCaps) }
       for _, item in ipairs(reminders) do
         entries[#entries + 1] = { kind = "remind", item = item }
       end
@@ -374,13 +393,13 @@ local function collect()
       end
     end
     if #plan.quick > 0 then
-      entries[#entries + 1] = { kind = "heading", text = L.planQuickHeading }
+      entries[#entries + 1] = { kind = "heading", text = headingText(L.planQuickHeading, L.planQuickHeadingCaps) }
       for _, candidate in ipairs(plan.quick) do
         entries[#entries + 1] = { kind = "plan", candidate = candidate }
       end
     end
     if #plan.items > 0 then
-      entries[#entries + 1] = { kind = "heading", text = L.planOrderHeading }
+      entries[#entries + 1] = { kind = "heading", text = headingText(L.planOrderHeading, L.planOrderHeadingCaps) }
       for number, candidate in ipairs(plan.items) do
         entries[#entries + 1] = { kind = "plan", candidate = candidate, number = number }
       end
@@ -395,7 +414,7 @@ local function collect()
       end
     end
     -- Woher die Minuten kommen
-    entries[#entries + 1] = { kind = "heading", text = L.planTimeHeading }
+    entries[#entries + 1] = { kind = "heading", text = headingText(L.planTimeHeading, L.planTimeHeadingCaps) }
     local learned = Timing.learned()
     if #learned == 0 then
       entries[#entries + 1] = { kind = "note", text = L.learnedNone }
@@ -414,7 +433,7 @@ local function collect()
     end
     -- Unten: die Einkaufsliste (nur wenn die Hilfe an ist)
     if ns.Act.enabled("shopping") then
-      entries[#entries + 1] = { kind = "heading", text = L.shopHeading }
+      entries[#entries + 1] = { kind = "heading", text = headingText(L.shopHeading, L.shopHeadingCaps) }
       entries[#entries + 1] = { kind = "note", text = L.shopExplain }
       local list = ns.Shopping.list()
       if #list == 0 then
@@ -464,7 +483,7 @@ local function collect()
     -- Gestern offen: abgelaufene, offene Heute-Ziele mit "Wieder aufnehmen" und "Weg damit"
     local carry = Goals.carryEntries()
     if #carry > 0 then
-      entries[#entries + 1] = { kind = "heading", text = L.carryHeading }
+      entries[#entries + 1] = { kind = "heading", text = headingText(L.carryHeading, L.carryHeadingCaps) }
       entries[#entries + 1] = { kind = "note", text = L.carryExplain }
       for _, item in ipairs(carry) do
         entries[#entries + 1] = { kind = "carry", item = item }
@@ -473,7 +492,7 @@ local function collect()
         entries[#entries + 1] = { kind = "carryall" }
       end
     end
-    entries[#entries + 1] = { kind = "heading", text = L.goalsHeading }
+    entries[#entries + 1] = { kind = "heading", text = headingText(L.goalsHeading, L.goalsHeadingCaps) }
     local list = Goals.list()
     local goalSettings = Hub.goalSettings()
     local needle = Hub.goalFilterText()
@@ -520,7 +539,7 @@ local function collect()
       entries[#entries + 1] = { kind = "note", text = L.goalsFiltered }
     end
     entries[#entries + 1] = { kind = "addgoal" }
-    entries[#entries + 1] = { kind = "heading", text = L.charsHeading }
+    entries[#entries + 1] = { kind = "heading", text = headingText(L.charsHeading, L.charsHeadingCaps) }
     local account = Goals.accountGold()
     local goldText = string.format(L.goldTotal, ns.formatMoney(account.sum))
     if account.other > 0 then
@@ -743,6 +762,7 @@ local function resetRow(row)
   row.title:SetWidth(250)
   row.where:SetWidth(250)
   row.reason:SetWidth(250)
+  row.reason:SetHeight(22)
   row.barBg:Hide()
   row.rule:Hide()
   row.card.setShown(false)
@@ -867,6 +887,8 @@ local function fillTextRow(row, entry)
   row.where:SetText("")
   if entry.kind ~= "heading" then
     row.reason:SetWidth(NOTE_WIDTH)
+    -- Hoehe aus der berechneten Zeilenhoehe (entryHeight), damit auch zweizeilige Hinweise ganz sichtbar sind
+    row.reason:SetHeight(math.max(18, (entry.height or 22) - 4))
   else
     row.reason:SetText("")
   end
@@ -937,7 +959,7 @@ local function fillRestHeading(row)
   placeTexts(row, "heading")
   Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
   Theme.textColor(row.title, "title")
-  row.title:SetText(state.restOpen and L.planRestHeadingOpen or L.planRestHeading)
+  row.title:SetText(state.restOpen and headingText(L.planRestHeadingOpen, L.planRestHeadingOpenCaps) or headingText(L.planRestHeading, L.planRestHeadingCaps))
   row.where:SetText("")
   row.reason:SetText("")
 end
@@ -1301,6 +1323,7 @@ local function buildRow(index)
       end
     end)
   end)
+  Theme.rowHover(row) -- warm: Hover der Listenzeilen (resetRow und fillTextRow steuern es ueber waymarkNoHover)
   attachTip(row, function()
     return rowTooltip(row)
   end)
@@ -1370,7 +1393,7 @@ function Hub.renderRows()
       fillRow(row, entry)
       row:SetHeight(height)
       row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 16, LIST_TOP - y)
+      row:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 16, (state.listTop or LIST_TOP) - y)
       y = y + height
       state.fit = i
     else
@@ -1472,6 +1495,14 @@ function Hub.refresh()
     state.offset = maxOffset()
   end
   ui.intro:SetText(Hub.introText())
+  -- Reiter Heute: die Zeitknoepfe stehen direkt unter der Einleitung (Hoehe aus der Texthoehe), keine Leerflaeche dazwischen
+  state.listTop = nil
+  if state.tab == "today" then
+    local introHeight = ui.intro:GetStringHeight()
+    if type(introHeight) == "number" and introHeight == introHeight and introHeight > 0 then
+      state.listTop = math.max(LIST_TOP, -(64 + math.ceil(introHeight) + 10))
+    end
+  end
   ui.hints:SetText(table.concat(hints, "\n"))
   if ui.emptyKey then
     ui.empty:SetText(L[ui.emptyKey])
@@ -1625,10 +1656,10 @@ function Hub.refreshMenu()
   if not ui.menu or not set then
     return
   end
-  set.generalHeading:SetText(L.setGeneral)
-  set.helpsHeading:SetText(L.setHelps)
-  set.remindersHeading:SetText(L.setReminders)
-  set.ratingHeading:SetText(L.setRating)
+  set.generalHeading:SetText(headingText(L.setGeneral, L.setGeneralCaps))
+  set.helpsHeading:SetText(headingText(L.setHelps, L.setHelpsCaps))
+  set.remindersHeading:SetText(headingText(L.setReminders, L.setRemindersCaps))
+  set.ratingHeading:SetText(headingText(L.setRating, L.setRatingCaps))
   set.languageLabel:SetText(L.setLanguage)
   set.lookLabel:SetText(L.setLook)
   set.lookWhy:SetText(L.setLookWhy)
@@ -1782,10 +1813,10 @@ local function buildMenu()
   set.lookWhy = makeText(panel, "note")
   set.lookWhy:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y + 2)
   set.lookWhy:SetWidth(COLUMN_WIDTH - 12)
-  set.lookWhy:SetHeight(28)
+  set.lookWhy:SetHeight(42) -- drei Zeilen: bei Klassisch (groessere Schrift) bricht der Satz laenger um
   pcall(set.lookWhy.SetWordWrap, set.lookWhy, true)
-  pcall(set.lookWhy.SetMaxLines, set.lookWhy, 2)
-  y = y - 32
+  pcall(set.lookWhy.SetMaxLines, set.lookWhy, 3)
+  y = y - 46
   set.minValueLabel = label()
   for i, value in ipairs(MIN_VALUES) do
     local button = newButton(panel, 64, 22, function()
@@ -1910,7 +1941,7 @@ function Hub.refreshGoalMenu()
   if not panel then
     return
   end
-  panel.heading:SetText(L.gsHeading)
+  panel.heading:SetText(headingText(L.gsHeading, L.gsHeadingCaps))
   panel.intro:SetText(L.gsIntro)
   for _, entry in ipairs(GOAL_CHECKS) do
     panel.labels[entry[1]]:SetText(L[entry[2]])
@@ -1999,7 +2030,7 @@ local function buildGoalMenu()
           call(slider, "SetPoint", "TOPLEFT", panel, "TOPLEFT", x + 130, y - 2)
           call(slider, "SetMinMaxValues", entry[4], entry[5])
           call(slider, "SetValueStep", 0.05)
-          Theme.slider(slider, 10, 18)
+          Theme.slider(slider, 10, 18, 0.8)
           call(slider, "SetScript", "OnValueChanged", function(_, value)
             if panel.syncing or type(value) ~= "number" then
               return
@@ -2202,7 +2233,8 @@ local function build()
     end
   end)
   ui.goalSearch:SetPoint("TOPLEFT", ui.filterBar, "TOPLEFT", 0, 0)
-  ui.goalSearchHint = makeText(ui.filterBar, "note")
+  -- Der Hinweis hängt am Eingabefeld selbst (Ebene OVERLAY), sonst deckt das Feld ihn zu
+  ui.goalSearchHint = makeText(ui.goalSearch, "note")
   ui.goalSearchHint:SetPoint("LEFT", ui.goalSearch, "LEFT", 8, 0)
   attachTip(ui.goalSearch, function()
     return L.tipGoalSearch

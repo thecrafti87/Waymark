@@ -622,6 +622,9 @@ local function fillGoal(row, e)
     Theme.textColor(row.title, "doneText")
     Theme.textColor(row.value, "doneText")
   end
+  if iconWidth > 0 and y < 18 then
+    y = 18 -- der Balken beginnt unter dem 16-px-Symbol (das bei -1 sitzt), er ueberdeckt es nie
+  end
   row.barObj:ClearAllPoints()
   row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -y)
   row.barObj:SetProgress(progress, result.done)
@@ -888,7 +891,8 @@ function Bar.render()
       if line.kind == "head" then
         row:SetHeight(18)
         row.waymarkNoHover = not line.toggle
-        Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
+        -- warm: Abschnittsschrift (Friz 10); klassisch wie 0.6.0 die Schrift der Zeilen (GameFontHighlightSmall) in Gold
+        Compat.callMethod(row.title, "SetFontObject", Theme.font(Theme.warm() and "section" or "line"))
         Theme.textColor(row.title, "title")
         if line.count then
           row.title:SetWidth(INNER - 4 - 50)
@@ -971,7 +975,7 @@ function Bar.applyTexts()
   ui.title:SetText(L.barTitle)
   local narrow = flag("barCollapsed", false)
   if Theme.warm() then
-    setButtonText(ui.collapse, narrow and "›" or "‹") -- Zeichen › und ‹
+    setButtonText(ui.collapse, narrow and Theme.NEXT or Theme.PREV)
   else
     setButtonText(ui.collapse, narrow and "+" or "-")
   end
@@ -1013,7 +1017,7 @@ local function build()
     Hub.refreshGoalMenu()
   end, buttonKind)
   ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, warm and -4 or -5)
-  setButtonText(ui.close, warm and "×" or "X") -- Zeichen ×
+  setButtonText(ui.close, warm and Theme.CLOSE or "X")
   ui.collapse = newButton(frame, buttonW, buttonH, function()
     settings().barCollapsed = not flag("barCollapsed", false)
     Bar.applyTexts()
