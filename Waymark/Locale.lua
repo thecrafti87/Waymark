@@ -866,11 +866,25 @@ local de = {
   xpMsgBagGone = "EXP-Buff Schlafsack ist abgelaufen.",
   barFooter = "Waymark %s",
   setLook = "Aussehen",
+  lookBook = "Zauberbuch",
   lookWarm = "Modern warm",
   lookClassic = "Klassisch",
-  setLookWhy = "Modern warm: ruhige, dunkle Fenster in Gold und Bronze. Klassisch: Fenster im Stil des Spiels. Ein Wechsel gilt nach /reload.",
+  setLookWhy = "Zauberbuch sieht aus wie das Zauberbuch im Spiel und nutzt dessen Grafiken. Modern warm: dunkle Fenster in Gold und Bronze. Klassisch: Stil des Spiels. Gilt nach /reload.",
   lookTip = "Stellt das Aussehen aller Waymark-Fenster um. Der Wechsel gilt nach /reload.",
   lookChanged = "Aussehen geändert. Mit /reload gilt es für alle Fenster.",
+  -- Zauberbuch (0.8.0)
+  helpAtlas = "/waymark atlas: zeigt, welche Spielgrafiken für das Zauberbuch fehlen.",
+  atlasNoApi = "Das Spiel kann nicht sagen, welche Grafiken es hat. Waymark benutzt deshalb das Aussehen „Modern warm“.",
+  atlasMissingRequired = "Dem Spiel fehlen Grafiken für das Zauberbuch: %s. Waymark benutzt deshalb das Aussehen „Modern warm“.",
+  atlasMissingOptional = "Einzelne Verzierungen fehlen: %s. Dafür nimmt Waymark einfache Ersatzteile.",
+  atlasAllThere = "Alle %d Spielgrafiken für das Zauberbuch sind da.",
+  atlasLook = "Es gilt das Aussehen: %s.",
+  bookCharTitle = "Dein Charakter",
+  bookFootLeft = "Mit der linken Maustaste ziehst du das Buch an eine andere Stelle.",
+  bookFootRight = "Mausrad blättert in der Liste. Esc schließt das Buch.",
+  setEffects = "Effekte",
+  setEffectsWhy = "Glanz, Leuchten und Funkeln. Aus, wenn dir das zu unruhig ist.",
+  setEffectsTip = "Schaltet Glanz, Leuchten und Funkeln in Waymark an oder aus.",
 }
 
 local en = {
@@ -1734,11 +1748,25 @@ local en = {
   xpMsgBagGone = "XP buff sleeping bag has run out.",
   barFooter = "Waymark %s",
   setLook = "Appearance",
+  lookBook = "Spellbook",
   lookWarm = "Modern warm",
   lookClassic = "Classic",
-  setLookWhy = "Modern warm: calm, dark windows in gold and bronze. Classic: windows in the style of the game. A change applies after /reload.",
+  setLookWhy = "Spellbook looks like the spellbook in the game and uses its graphics. Modern warm: dark windows in gold and bronze. Classic: the game's style. Applies after /reload.",
   lookTip = "Changes the appearance of all Waymark windows. The change applies after /reload.",
   lookChanged = "Appearance changed. Use /reload to apply it to all windows.",
+  -- Spellbook (0.8.0)
+  helpAtlas = "/waymark atlas: shows which game graphics for the spellbook are missing.",
+  atlasNoApi = "The game cannot say which graphics it has. Waymark therefore uses the \"Modern warm\" appearance.",
+  atlasMissingRequired = "The game is missing graphics for the spellbook: %s. Waymark therefore uses the \"Modern warm\" appearance.",
+  atlasMissingOptional = "Some decorations are missing: %s. Waymark uses simple replacements for them.",
+  atlasAllThere = "All %d game graphics for the spellbook are there.",
+  atlasLook = "The appearance in use: %s.",
+  bookCharTitle = "Your character",
+  bookFootLeft = "Drag the book with the left mouse button to move it.",
+  bookFootRight = "The mouse wheel scrolls the list. Esc closes the book.",
+  setEffects = "Effects",
+  setEffectsWhy = "Shine, glow and sparkle. Turn off if this feels too busy.",
+  setEffectsTip = "Turns shine, glow and sparkle in Waymark on or off.",
 }
 
 ns.texts = { de = de, en = en }

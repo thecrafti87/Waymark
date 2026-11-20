@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.7.1"
+ns.version = "0.8.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -324,7 +324,7 @@ end
 local function defaults()
   return {
     schema = ns.schema,
-    settings = { language = "auto", look = "warm", minValue = 10000, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, minimap = { angle = 200, hide = false },
+    settings = { language = "auto", look = "book", minValue = 10000, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, minimap = { angle = 200, hide = false },
       actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true },
       reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, xpbuffs = true, loginSummary = true }, usePawn = false,
       goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, barCollapsed = false, hideDone = false,
@@ -371,6 +371,14 @@ function ns.initDB()
     return
   end
   ns.dbReadOnly = false
+  -- 0.8.0: das Zauberbuch ist die neue Vorgabe, auch für bestehende Spieler, die noch das alte Standard-Aussehen "warm" haben (einmalig;
+  -- wer danach "Modern warm" wählt, behält es)
+  if not db.lookBook then
+    if type(db.settings) == "table" and (db.settings.look == "warm" or db.settings.look == nil) then
+      db.settings.look = "book"
+    end
+    db.lookBook = true
+  end
   fillMissing(db, defaults())
   ns.db = db
 end
@@ -431,6 +439,7 @@ local function showHelp()
   ns.print(L.helpGoal)
   ns.print(L.helpGoals)
   ns.print(L.helpDiagnose)
+  ns.print(L.helpAtlas)
   ns.print(L.helpHelp)
 end
 
@@ -440,6 +449,9 @@ function ns.handleSlash(message)
     ns.Hub.toggle()
   elseif word == "diagnose" then
     ns.Diagnose.run()
+  elseif word == "atlas" then
+    -- Zeigt, welche Spielgrafiken für das Zauberbuch da sind und welches Aussehen gilt
+    ns.Skin.report()
   elseif word == "ziel" or word == "goal" then
     -- Öffnet den Ablauf "Ziel hinzufügen" (drei Schritte)
     ns.GoalWizard.open()

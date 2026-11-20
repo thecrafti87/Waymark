@@ -401,7 +401,8 @@ local FRAME = union(REGION, list([[SetScript GetScript HookScript RegisterEvent 
   SetClampedToScreen EnableMouse EnableMouseWheel RegisterForDrag StartMoving StopMovingOrSizing SetScale GetScale
   GetEffectiveScale CreateFontString CreateTexture CreateAnimationGroup SetBackdrop SetBackdropColor
   SetBackdropBorderColor SetToplevel SetID GetID IsMouseOver GetChildren GetRegions GetNumChildren GetNumRegions
-  SetClipsChildren SetHitRectInsets SetResizable SetPropagateKeyboardInput SetFixedFrameStrata SetFixedFrameLevel]]))
+  SetClipsChildren SetHitRectInsets SetResizable SetPropagateKeyboardInput SetFixedFrameStrata SetFixedFrameLevel
+  CreateMaskTexture]]))
 local ALLOWED = {
   Frame = FRAME,
   Button = union(FRAME, list([[SetText GetText SetNormalFontObject SetHighlightFontObject SetDisabledFontObject
@@ -412,7 +413,8 @@ local ALLOWED = {
     SetShadowColor SetShadowOffset SetWordWrap SetMaxLines SetNonSpaceWrap GetStringWidth GetStringHeight GetFont
     SetSpacing SetFormattedText GetUnboundedStringWidth GetWrappedWidth]])),
   Texture = union(REGION, list([[SetTexture GetTexture SetColorTexture SetVertexColor SetTexCoord SetBlendMode
-    SetDesaturated SetRotation SetGradient SetGradientAlpha SetMask SetAtlas SetHorizTile SetVertTile]])),
+    SetDesaturated SetRotation SetGradient SetGradientAlpha SetMask SetAtlas SetHorizTile SetVertTile
+    AddMaskTexture CreateAnimationGroup]])),
   Slider = union(FRAME, list([[SetOrientation SetMinMaxValues GetMinMaxValues SetValueStep GetValueStep SetValue
     GetValue SetThumbTexture GetThumbTexture SetObeyStepOnDrag Enable Disable IsEnabled SetEnabled]])),
   ScrollFrame = union(FRAME, list([[SetScrollChild GetScrollChild SetVerticalScroll GetVerticalScroll
@@ -427,8 +429,11 @@ local ALLOWED = {
   EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HasFocus HighlightText SetCursorPosition SetAutoFocus SetFontObject
     SetMaxLetters SetTextInsets Insert]])),
   AnimationGroup = list([[CreateAnimation Play Stop Pause IsPlaying SetToFinalAlpha SetLooping SetScript]]),
-  Animation = list([[SetFromAlpha SetToAlpha SetDuration SetOrder SetSmoothing SetStartDelay]]),
+  Animation = list([[SetFromAlpha SetToAlpha SetDuration SetOrder SetSmoothing SetStartDelay SetOffset]]),
 }
+-- 3D-Modell (0.8.0): SetUnit erst nach OnShow, RefreshUnit bei Änderungen, Drehen und Zoom
+ALLOWED.PlayerModel = union(FRAME, list([[SetUnit RefreshUnit SetRotation GetRotation SetPortraitZoom SetPosition SetModelScale
+  SetCamera ClearModel SetFacing GetFacing]]))
 -- Fortschrittsbalken (kein Teil der Prüfungen: das Addon baut bisher keinen; der Frame-Spiegel kennt ihn)
 ALLOWED.StatusBar = union(FRAME, list([[SetStatusBarTexture GetStatusBarTexture SetStatusBarColor SetMinMaxValues
   GetMinMaxValues SetValue GetValue SetOrientation SetValueStep SetReverseFill SetFillStyle]]))
@@ -552,6 +557,7 @@ function frameMethods:SetFrameStrata(strata) self._strata = strata end
 function frameMethods:Show()
   if not self._shown or self._strata == "DIALOG" then
     self._shown = true
+    self._shownOnce = true
     checkOverlay(self)
     local handler = self._scripts.OnShow
     if handler then handler(self) end
@@ -700,13 +706,33 @@ function frameMethods:CreateAnimation(kind)
   self._animations[#self._animations + 1] = anim
   return anim
 end
+function frameMethods:SetOffset(x, y) self._offset = { x, y } end
+function frameMethods:CreateMaskTexture(name, layer, inherits, sublevel)
+  local mask = frameMethods.CreateTexture(self, name, layer, inherits, sublevel)
+  mask._isMask = true -- eine Maske wird nicht gezeichnet
+  return mask
+end
+function frameMethods:AddMaskTexture(mask) self._mask = mask end
+-- PlayerModel: der Probelauf merkt sich, was das Addon gesetzt hat
+function frameMethods:SetUnit(unit)
+  if not self._shownOnce then M.violations[#M.violations + 1] = "PlayerModel:SetUnit vor OnShow" end
+  self._unit = unit
+  M.modelSetUnits = (M.modelSetUnits or 0) + 1
+end
+function frameMethods:RefreshUnit()
+  self._refreshes = (self._refreshes or 0) + 1
+  M.modelRefreshes = (M.modelRefreshes or 0) + 1
+end
+function frameMethods:SetRotation(r) self._rotation = r end
+function frameMethods:GetRotation() return self._rotation or 0 end
+function frameMethods:SetPortraitZoom(z) self._zoom = z end
 function frameMethods:SetFromAlpha(a) self._fromAlpha = a end
 function frameMethods:SetToAlpha(a) self._toAlpha = a end
 function frameMethods:SetDuration(d) self._duration = d end
 function frameMethods:SetOrder(o) self._order = o end
 function frameMethods:SetSmoothing(m) self._smoothing = m end
 function frameMethods:SetStartDelay(d) self._startDelay = d end
-function frameMethods:Play() self._playing = true; self._plays = (self._plays or 0) + 1 end
+function frameMethods:Play() self._playing = true; self._plays = (self._plays or 0) + 1; M.animPlays = (M.animPlays or 0) + 1 end
 function frameMethods:Stop() self._playing = false end
 function frameMethods:Pause() self._playing = false end
 function frameMethods:IsPlaying() return self._playing == true end
@@ -789,6 +815,9 @@ local function createFrame(kind, name, parent, template)
   if template and M.rejectTemplates then
     error("CreateFrame: Vorlage nicht gefunden: " .. tostring(template), 2)
   end
+  if kind == "PlayerModel" and (M.noPlayerModel or M.variant == "nothing") then
+    error("CreateFrame: unbekannte Frame-Art PlayerModel", 2)
+  end
   local frame = newObject(kind, name)
   frame._backdrop = type(template) == "string" and string.find(template, "BackdropTemplate", 1, true) ~= nil
   frame._parent = parent
@@ -868,12 +897,18 @@ function frameMethods:SetAllPoints(rel)
   self._points, self._allPoints = nil, rel or true
 end
 function frameMethods:SetFrameLevel(level) if M.capture then self._level = level end end
-function frameMethods:SetAlpha(alpha) if M.capture then self._alpha = alpha end end
+function frameMethods:SetAlpha(alpha) self._alpha = alpha end
 function frameMethods:SetDrawLayer(layer, sub) if M.capture then self._layer, self._sub = layer, sub or 0 end end
 function frameMethods:SetClipsChildren(flag) if M.capture then self._clips = flag and true or false end end
 function frameMethods:SetVertexColor(r, g, b, a) self._vertexRaw = { r, g, b, a } if M.capture then self._vertex = colorOf(r, g, b, a) end end
 function frameMethods:SetTexCoord(...) if M.capture then self._texCoord = { ... } end end
-function frameMethods:SetAtlas(atlas) if M.capture then self._atlas = atlas end end
+function frameMethods:SetAtlas(atlas, useAtlasSize)
+  self._atlas = atlas -- immer merken: der Probelauf prüft damit, welche Grafik gesetzt ist
+  if useAtlasSize and C_Texture then
+    local info = C_Texture.GetAtlasInfo(atlas)
+    if info then self._w, self._h = info.width, info.height end
+  end
+end
 function frameMethods:SetDesaturated(flag) if M.capture then self._desat = flag and true or false end end
 function frameMethods:SetBlendMode(mode) if M.capture then self._blend = mode end end
 -- Ein Verlauf färbt eine weiße Fläche; der Mock merkt ihn immer und setzt _color auf den Mittelwert beider Farben
@@ -970,7 +1005,7 @@ function M.dumpUI()
     local isRegion = o._type == "FontString" or o._type == "Texture"
     local node = {
       id = index, kind = o._type, name = o._name, template = o._template, region = isRegion or nil,
-      parent = reg(o._parent), shown = o._shown, visible = visible(o), seq = o._seq or index,
+      parent = reg(o._parent), shown = o._shown, visible = visible(o) and not o._isMask, seq = o._seq or index,
       w = o._w, h = o._h, scale = o._scale, alpha = o._alpha, strata = o._strata, level = o._level,
       layer = o._layer, sub = o._sub, origin = o._origin, clips = o._clips or nil,
       text = (type(o._text) == "string" and o._text ~= "") and o._text or nil,
@@ -986,7 +1021,8 @@ function M.dumpUI()
     }
     local font = o._fontObject
     if font or o._fontPath then
-      node.font = { path = o._fontPath or (font and font.path), size = o._fontSize or (font and font.size), color = font and font.color, name = font and font.name, flags = o._fontFlags }
+      node.font = { path = o._fontPath or (font and font.path), size = o._fontSize or (font and font.size), color = font and font.color, name = font and font.name, flags = o._fontFlags,
+        shadow = font and font.shadowColor, shadowOffset = font and font.shadowOffset }
     end
     if o._points then
       node.points = {}
@@ -1041,6 +1077,7 @@ M.defaultEvents = {
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO", "UPDATE_INVENTORY_DURABILITY",
   "PLAYER_XP_UPDATE", "SPELLS_CHANGED", "PLAYER_PVP_KILLS_CHANGED",
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
+  "UNIT_MODEL_CHANGED", -- 0.8.0 (3D-Modell im Buch)
 }
 
 function M.link(id)
@@ -1781,6 +1818,48 @@ local function installCommon()
   function GetLocale() return M.locale or "deDE" end
   function GetBuildInfo() return "1.60.1", "99999", "Nov 1 2026", 16001 end
 
+  -- Atlanten (0.8.0): Mock.atlasMissing[name] = true lässt einen Atlas fehlen, Mock.atlasAll = false lässt alle fehlen
+  M.atlasMissing = M.atlasMissing or {}
+  C_Texture = { GetAtlasInfo = function(name)
+    if type(name) ~= "string" or M.atlasAll == false or M.atlasMissing[name] then return nil end
+    -- Größen nur geschätzt (die echten kennt erst das Spiel)
+    local w, h = 32, 32
+    if string.find(name, "Corner", 1, true) then w, h = 64, 64
+    elseif string.find(name, "Edge", 1, true) then w, h = 16, 16
+    elseif string.find(name, "scrollbar", 1, true) then w, h = 8, 8
+    elseif string.find(name, "search-border", 1, true) then w, h = 8, 22
+    elseif string.find(name, "magnifyingglass", 1, true) then w, h = 12, 12
+    elseif string.find(name, "ribbon", 1, true) then w, h = 24, 72
+    elseif string.find(name, "divider", 1, true) then w, h = 200, 8 end
+    return { width = w, height = h }
+  end }
+  function SetPortraitTexture(tex, unit)
+    read()
+    tex._portraitUnit = unit
+    tex._texture = "Portrait:" .. tostring(unit)
+    M.portraitSets = (M.portraitSets or 0) + 1
+  end
+  local SLOT_NAMES = { HeadSlot = 1, NeckSlot = 2, ShoulderSlot = 3, ShirtSlot = 4, ChestSlot = 5, WaistSlot = 6, LegsSlot = 7, FeetSlot = 8,
+    WristSlot = 9, HandsSlot = 10, Finger0Slot = 11, Finger1Slot = 12, Trinket0Slot = 13, Trinket1Slot = 14, BackSlot = 15,
+    MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18, TabardSlot = 19 }
+  function GetInventorySlotInfo(name)
+    local id = SLOT_NAMES[name]
+    if not id then error("Unbekannter Platz " .. tostring(name), 2) end
+    return id, "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. name, false
+  end
+  function GetInventoryItemTexture(_, slot)
+    read()
+    local id = W.equipped[slot]
+    local def = id and M.items[id]
+    return def and ("Interface\\Icons\\Mock_" .. tostring(id)) or nil
+  end
+  function GetInventoryItemQuality(_, slot)
+    read()
+    local id = W.equipped[slot]
+    local def = id and M.items[id]
+    return def and def.quality or nil
+  end
+
   function GetInventoryItemID(_, slot) read() return W.equipped[slot] end
   function GetInventoryItemLink(_, slot)
     read()
@@ -2287,7 +2366,10 @@ function M.setup(variant, opts)
   -- CreateFont gibt es in allen Fassungen des Spiels: eine Schrift mit Name, Datei, Größe, Farbe (global unter ihrem Namen)
   function CreateFont(name)
     local font = { _isFont = true, name = name, path = nil, size = 12, color = { 1, 1, 1, 1 } }
-    function font:SetFont(path, size, flags) self.path, self.size, self.flags = path, size, flags return true end
+    function font:SetFont(path, size, flags)
+      if M.badFonts and M.badFonts[path] then return false end -- eine Schriftdatei, die es nicht gibt
+      self.path, self.size, self.flags = path, size, flags return true
+    end
     function font:GetFont() return self.path, self.size, self.flags end
     function font:SetTextColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
     function font:GetTextColor() return self.color[1], self.color[2], self.color[3], self.color[4] end

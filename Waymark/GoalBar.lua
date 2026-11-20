@@ -12,6 +12,7 @@ local L = ns.L
 local Goals = ns.Goals
 local Hub = ns.Hub
 local Theme = ns.Theme
+local Skin = ns.Skin
 local kit = Hub.kit
 
 local makeText = kit.makeText
@@ -383,6 +384,14 @@ local function newRow()
   row:SetScript("OnDragStart", startMoving)
   row:SetScript("OnDragStop", savePosition)
   Theme.rowHover(row)
+  if Theme.book() then
+    -- Zauberbuch: Abschnittsüberschriften als farbiger Balken (Skin.section), Breite wie die Zeile
+    row.section = Skin.section(row, "", nil, "green")
+    row.section:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.section:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+    row.section:SetHeight(16)
+    row.section:Hide()
+  end
   row.icon = Theme.icon(row, 16)
   row.title = makeText(row, "line") -- Nutzerinhalt (Titel, Text und Namen aus dem Spiel): nie durch L
   row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 2, 0)
@@ -468,6 +477,11 @@ local function resetRow(row)
   row.detail:Hide()
   row.barBg:Hide()
   row.icon:Hide()
+  if row.section then
+    row.section:Hide()
+  end
+  row.title:SetAlpha(1)
+  row.value:SetAlpha(1)
   row.pct:SetText("")
   row.btnA:Hide()
   row.btnB:Hide()
@@ -739,7 +753,7 @@ local function buildLines(narrow)
       lines[#lines + 1] = { kind = "xpnarrow", text = string.format(L.xpNarrow, count), tip = tip }
     else
       local collapsed = set.xpCollapsed == true
-      lines[#lines + 1] = { kind = "head", text = warm and L.xpHeadCaps or string.format(L.xpHead, count), count = warm and count or nil, toggle = true,
+      lines[#lines + 1] = { kind = "head", tone = "green", text = warm and L.xpHeadCaps or string.format(L.xpHead, count), count = warm and count or nil, toggle = true,
         toggleKey = "xpCollapsed", tip = L.xpHeadTip }
       if not collapsed then
         for _, info in ipairs(xpRows) do
@@ -749,7 +763,7 @@ local function buildLines(narrow)
     end
   end
   if #carry > 0 then
-    lines[#lines + 1] = { kind = "head", text = warm and L.carryHeadingCaps or L.carryHeading, count = warm and tostring(#carry) or nil, tip = L.carryExplain }
+    lines[#lines + 1] = { kind = "head", tone = "ochre", text = warm and L.carryHeadingCaps or L.carryHeading, count = warm and tostring(#carry) or nil, tip = L.carryExplain }
     for index, item in ipairs(carry) do
       if index <= MAX_CARRY_ROWS then
         lines[#lines + 1] = { kind = "carry", item = item }
@@ -805,7 +819,7 @@ local function buildLines(narrow)
     return string.format("%d/%d", done, #listOfGoals)
   end
   if #today > 0 then
-    lines[#lines + 1] = { kind = "head", text = warm and L.spanTodayCaps or L.spanToday, count = warm and doneCount(today) or nil, tip = L.spanTodayWhy }
+    lines[#lines + 1] = { kind = "head", tone = "green", text = warm and L.spanTodayCaps or L.spanToday, count = warm and doneCount(today) or nil, tip = L.spanTodayWhy }
     add(today)
   end
   if #long > 0 then
@@ -814,7 +828,7 @@ local function buildLines(narrow)
     if collapsed then
       longText = string.format(warm and L.barLongCollapsedCaps or L.barLongCollapsed, #long)
     end
-    lines[#lines + 1] = { kind = "head", text = longText, count = (warm and not collapsed) and doneCount(long) or nil, toggle = true,
+    lines[#lines + 1] = { kind = "head", tone = "blue", text = longText, count = (warm and not collapsed) and doneCount(long) or nil, toggle = true,
       tip = L.barTipLong }
     if not collapsed then
       add(long)
@@ -960,6 +974,13 @@ function Bar.render()
         end
         pcall(row.title.SetMaxLines, row.title, 1)
         row.title:SetText(line.text)
+        if row.section then
+          -- Zauberbuch: Text und Zahl stehen im farbigen Balken
+          row.title:SetAlpha(0) -- der Text bleibt (Probelauf, Tooltip), gezeigt wird der Balken
+          row.value:SetAlpha(0)
+          row.section:Set(line.text, line.count, line.tone)
+          row.section:Show()
+        end
         local tip = line.tip
         row.tip = function()
           return tip
@@ -1059,6 +1080,9 @@ local function build()
   frame:SetScript("OnDragStop", savePosition)
   ui.win = Theme.window(frame, { head = true, alpha = DEFAULT_ALPHA })
   ui.bg = ui.win.bg
+  if Theme.book() then
+    ui.win.art = Skin.panelArt(frame, DEFAULT_ALPHA) -- Pergament-Grund aus den Grafiken des Spiels (wenn es ihn gibt)
+  end
   local warm = Theme.warm()
   local buttonW, buttonH, buttonKind = warm and 18 or 22, 18, warm and "icon" or "normal"
   -- Kopfzeile: Titel zum Anfassen, Knöpfe "+" (Ziel hinzufügen), Einklappen, Schließen

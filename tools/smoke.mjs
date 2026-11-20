@@ -22,8 +22,10 @@ const verbose = process.argv.includes("--verbose");
 const KEY = "Waldläufer-Testrealm";
 
 // Aussehen für den ganzen Lauf: Standard "warm" (Modern warm); WAYMARK_LOOK=classic lässt alle Abläufe im klassischen Aussehen (0.6.0) laufen
-const LOOK = process.env.WAYMARK_LOOK === "classic" ? "classic" : "warm";
-const WARM = LOOK === "warm";
+// (0.8.0: Standard ist "book" = Zauberbuch; WAYMARK_LOOK=warm oder =classic lässt alle Abläufe im jeweiligen Aussehen laufen)
+const LOOK = process.env.WAYMARK_LOOK === "classic" ? "classic" : process.env.WAYMARK_LOOK === "warm" ? "warm" : "book";
+const WARM = LOOK !== "classic"; // "modern gebaut": warm und book zeichnen eigene Flächen (gleiche Texte, Zeichen und Maße)
+const BOOK = LOOK === "book";
 // Texte und Maße, die vom Aussehen abhängen: Überschriften der Leiste in Großbuchstaben (Locale.lua), Knöpfe als Zeichen, Balkenbreite
 const caps = (de, upper) => (WARM ? upper : de);
 const GLYPH = { close: WARM ? "×" : "X", collapse: WARM ? "‹" : "-", expand: WARM ? "›" : "+" };
@@ -234,7 +236,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.7.1");
+  same("Version", env.ev("ns.version"), "0.8.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -256,7 +258,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.7\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.8\.0 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -793,7 +795,7 @@ function zusatzStatisch() {
   same("toc: Lizenz", tocHeaders["X-License"], "All Rights Reserved");
   same("toc: SavedVariables", tocHeaders["SavedVariables"], "WaymarkDB");
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
-  const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
+  const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
     "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "GoalBar.lua", "GoalWizard.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
@@ -1873,7 +1875,7 @@ function korrekturFenster2(env) {
   ok("Befund 6: nur Funde mit Namen als Suchtext", rows.length === 12);
   // Befund 15: Grund umbricht über zwei Zeilen
   same("Befund 15: Grund darf über zwei Zeilen umbrechen", [env.ev("ns.Hub.ui.rows[1].reason._wordWrap"), env.ev("ns.Hub.ui.rows[1].reason._maxLines")], [true, 2]);
-  same("Befund 15: Zeilenhöhe etwa 54", env.ev("ns.Hub.ui.rows[1]._h"), 54);
+  same("Befund 15: Zeilenhöhe etwa 54 (Zauberbuch 58: der Grund passt über zwei Zeilen)", env.ev("ns.Hub.ui.rows[1]._h"), BOOK ? 58 : 54);
   // Befund 8: Schieberegler sichtbar
   env.exec(`
     Mock.currentFinds = {}
@@ -1883,7 +1885,7 @@ function korrekturFenster2(env) {
     ns.Treasures.find = function() return Mock.currentFinds, {} end
     ns.Hub.refresh()
   `);
-  ok("Befund 8: Regler hat einen eigenen Hintergrund (Textur mit Farbe)", env.ev("ns.Hub.ui.sliderBg ~= nil and (ns.Hub.ui.sliderBg._color ~= nil or ns.Hub.ui.sliderBg._texture ~= nil)") === true);
+  ok("Befund 8: Regler hat einen eigenen Hintergrund (Textur mit Farbe; im Zauberbuch die Bildlaufleiste aus Atlanten)", env.ev("(ns.Hub.ui.sliderBg ~= nil and (ns.Hub.ui.sliderBg._color ~= nil or ns.Hub.ui.sliderBg._texture ~= nil)) or (ns.Theme.book() and ns.Hub.ui.slider._thumb ~= nil and ns.Hub.ui.slider._thumb._atlas ~= nil)") === true);
   ok("Befund 8: Regler hat einen Griff über SetThumbTexture", env.ev("ns.Hub.ui.slider ~= nil and ns.Hub.ui.slider._thumb ~= nil") === true);
   same("Befund 8: viele Funde: Regler sichtbar", env.ev("ns.Hub.ui.slider:IsShown()"), true);
   ok("Befund 8: Zeile 'N von M – mit dem Mausrad blättern'", /^\d+ von 250 – mit dem Mausrad blättern$/.test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
@@ -8458,26 +8460,29 @@ function ablaufT4_AussehenEinstellung(env) {
   e.boot({ look: null }); // nichts erzwingen: die Vorgabe zählt
   if (env.variant === "nothing") e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   e.advance(2);
-  same("T4 Vorgabe: Modern warm", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], ["warm", "warm"]);
+  // 0.8.0: Standard ist das Zauberbuch; fehlt dem Spiel ein Pflicht-Atlas (hier: Variante nothing hat gar kein C_Texture), gilt intern "warm"
+  same("T4 Vorgabe: Zauberbuch gespeichert, es gilt Zauberbuch (oder Modern warm, wenn Pflicht-Atlanten fehlen)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], ["book", env.variant === "nothing" ? "warm" : "book"]);
   e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   const set = "ns.Hub.ui.settings";
-  const texts = () => e.ev(`{ ${set}.lookLabel:GetText(), ns.Hub.buttonText(${set}.look.warm), ns.Hub.buttonText(${set}.look.classic), ${set}.lookWhy:GetText() }`);
+  const texts = () => e.ev(`{ ${set}.lookLabel:GetText(), ns.Hub.buttonText(${set}.look.book), ns.Hub.buttonText(${set}.look.warm), ns.Hub.buttonText(${set}.look.classic), ${set}.lookWhy:GetText() }`);
   let t = texts();
-  same("T4 deutsch: Beschriftungen", t.slice(0, 3), ["Aussehen", "Modern warm", "Klassisch"]);
-  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Gold und Bronze/.test(t[3]) && /\/reload/.test(t[3]), t[3]);
-  same("T4 Modern warm ist gewählt", [e.ev(`ns.Hub.isSelected(${set}.look.warm)`), e.ev(`ns.Hub.isSelected(${set}.look.classic)`)], [true, false]);
+  same("T4 deutsch: Beschriftungen", t.slice(0, 4), ["Aussehen", "Zauberbuch", "Modern warm", "Klassisch"]);
+  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Zauberbuch/.test(t[4]) && /Gold und Bronze/.test(t[4]) && /\/reload/.test(t[4]), t[4]);
+  same("T4 Zauberbuch ist gewählt", [e.ev(`ns.Hub.isSelected(${set}.look.book)`), e.ev(`ns.Hub.isSelected(${set}.look.warm)`), e.ev(`ns.Hub.isSelected(${set}.look.classic)`)], [true, false, false]);
   e.exec(`${set}.look.classic._scripts.OnClick(${set}.look.classic)`);
-  same("T4 Wechsel auf Klassisch wird gespeichert, Auswahl zeigt es", [e.ev("ns.db.settings.look"), e.ev(`ns.Hub.isSelected(${set}.look.classic)`), e.ev(`ns.Hub.isSelected(${set}.look.warm)`)], ["classic", true, false]);
+  same("T4 Wechsel auf Klassisch wird gespeichert, Auswahl zeigt es", [e.ev("ns.db.settings.look"), e.ev(`ns.Hub.isSelected(${set}.look.classic)`), e.ev(`ns.Hub.isSelected(${set}.look.book)`)], ["classic", true, false]);
   ok("T4 eine Chatzeile nennt /reload", /\/reload/.test(e.chat()), e.chat());
-  same("T4 bis zum /reload bleiben die gebauten Fenster, wie sie sind (das Aussehen wird beim ersten Bauen gemerkt)", e.ev("ns.Theme.look()"), "warm");
+  same("T4 bis zum /reload bleiben die gebauten Fenster, wie sie sind (das Aussehen wird beim ersten Bauen gemerkt)", e.ev("ns.Theme.look()"), env.variant === "nothing" ? "warm" : "book");
   e.exec("ns.Theme.forget()");
   same("T4 nach /reload gilt Klassisch", e.ev("ns.Theme.look()"), "classic");
   e.exec("ns.Theme.forget() ns.db.settings.look = 'unsinn'");
-  same("T4 ein unbekannter Wert gilt als Modern warm", e.ev("ns.Theme.look()"), "warm");
-  e.exec("ns.db.settings.look = 'warm' ns.Theme.forget() ns.setLanguage('en')");
+  same("T4 ein unbekannter Wert gilt als Standard (Zauberbuch, sonst Modern warm)", e.ev("ns.Theme.look()"), env.variant === "nothing" ? "warm" : "book");
+  e.exec("ns.db.settings.look = 'warm' ns.Theme.forget()");
+  same("T4 Modern warm lässt sich wählen", e.ev("ns.Theme.look()"), "warm");
+  e.exec("ns.db.settings.look = 'book' ns.Theme.forget() ns.setLanguage('en')");
   t = texts();
-  same("T4 englisch: Beschriftungen", t.slice(0, 3), ["Appearance", "Modern warm", "Classic"]);
-  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[3]) && /gold and bronze/.test(t[3]), t[3]);
+  same("T4 englisch: Beschriftungen", t.slice(0, 4), ["Appearance", "Spellbook", "Modern warm", "Classic"]);
+  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[4]) && /gold and bronze/.test(t[4]) && /Spellbook/.test(t[4]), t[4]);
   e.exec("ns.setLanguage('de')");
   e.clean("T4");
 }
@@ -8507,7 +8512,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.7.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.8.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8664,7 +8669,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.7.1", env.ev("ns.version"), "0.7.1");
+  same("E1 Version 0.8.0", env.ev("ns.version"), "0.8.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -8951,6 +8956,170 @@ function ablaufE5_Leiste(env) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// 0.8.0: Aussehen "Zauberbuch" (Skin.lua, Hauptfenster als Buch, Leiste, Meldung, Effekte)
+// ---------------------------------------------------------------------------
+
+// Ein eigener Lauf mit dem Standard-Aussehen (nichts erzwingen), Mock vorher einstellbar
+function bookEnv(variant, before = null) {
+  const e = new Env(variant);
+  e.boot({ look: null, before });
+  if (variant === "nothing") e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  e.advance(2);
+  return e;
+}
+
+function ablaufB1_Zauberbuch(env) {
+  const nothing = env.variant === "nothing";
+  // 1. Alle Atlanten da: das Buch wird gebaut
+  let e = bookEnv(env.variant);
+  same("B1 Standard: das Zauberbuch gilt, wenn alle Pflicht-Atlanten da sind (sonst Modern warm)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()"), e.ev("ns.Theme.book()")], nothing ? ["book", "warm", false] : ["book", "book", true]);
+  e.exec("ns.Hub.show()");
+  if (nothing) {
+    same("B1 ohne C_Texture: kein Buch (kein linkes Blatt), keine Fehler, Fenster ist offen", [e.ev("ns.Hub.ui.leftPage"), e.ev("ns.Hub.ui.frame:IsShown()")], [null, true]);
+    e.slash("/wm atlas");
+    ok("B1 /wm atlas sagt, dass das Spiel keine Grafiken nennen kann, und nennt Modern warm", /kann nicht sagen/.test(e.chat()) && /Modern warm/.test(e.chat()), e.chat());
+    e.clean("B1 nothing");
+    return;
+  }
+  same("B1 Buch: Fenster 960 x 600, rechte Seite 580 breit, linke Seite 'Dein Charakter'", [e.ev("ns.Hub.ui.frame._w"), e.ev("ns.Hub.ui.frame._h"), e.ev("ns.Hub.ui.page._w"), e.ev("ns.Hub.ui.leftTitle:GetText()")], [960, 600, 580, "Dein Charakter"]);
+  same("B1 Buch: Kopf, linke und rechte Seite kommen aus den Atlanten", [e.ev("ns.Hub.ui.win.head._atlas"), e.ev("ns.Hub.ui.win.left._atlas"), e.ev("ns.Hub.ui.win.right._atlas")],
+    ["spellbook-background-evergreen-header", "spellbook-background-evergreen-left", "spellbook-background-evergreen-right"]);
+  same("B1 Buch: Metallrahmen mit vier Ecken (in Atlas-Größe) und vier Kanten", [e.ev("ns.Hub.ui.win.metal.tl._atlas"), e.ev("ns.Hub.ui.win.metal.tr._atlas"), e.ev("ns.Hub.ui.win.metal.bl._atlas"), e.ev("ns.Hub.ui.win.metal.br._atlas"), e.ev("ns.Hub.ui.win.metal.top._atlas"), e.ev("ns.Hub.ui.win.metal.bottom._atlas"), e.ev("ns.Hub.ui.win.metal.leftEdge._atlas"), e.ev("ns.Hub.ui.win.metal.rightEdge._atlas"), e.ev("ns.Hub.ui.win.metal.tl._w")],
+    ["UI-Frame-PortraitMetal-CornerTopLeft", "UI-Frame-Metal-CornerTopRight", "UI-Frame-Metal-CornerBottomLeft", "UI-Frame-Metal-CornerBottomRight", "_UI-Frame-Metal-EdgeTop", "_UI-Frame-Metal-EdgeBottom", "!UI-Frame-Metal-EdgeLeft", "!UI-Frame-Metal-EdgeRight", 64]);
+  same("B1 Buch: Porträt des Spielers im Ring, Ring aus dem Atlas", [e.ev("ns.Hub.ui.win.portrait.tex._portraitUnit"), e.ev("ns.Hub.ui.win.portrait.ring._atlas")], ["player", "UI-Frame-Portrait"]);
+  same("B1 Buch: die Reiter sind quadratische Symbolknöpfe (Heute, Stand, Schätze) mit Spielsymbol und Namen darunter", [e.ev("ns.Hub.ui.tabToday.waymarkKind"), e.ev("ns.Hub.ui.tabToday.waymarkIcon._texture"), e.ev("ns.Hub.ui.tabStock.waymarkIcon._texture"), e.ev("ns.Hub.ui.tabTreasures.waymarkIcon._texture"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)")],
+    ["booktab", "Interface\\Icons\\INV_Misc_PocketWatch_01", "Interface\\Icons\\INV_Scroll_03", "Interface\\Icons\\INV_Box_02", "Heute", "Stand", "Schätze"]);
+  same("B1 Buch: der aktive Reiter (Heute) leuchtet, die anderen nicht", [e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabTreasures:IsEnabled()")], [false, true, true]);
+  e.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  same("B1 Buch: Klick auf Stand wechselt den Reiter, die Überschrift der Seite folgt", [e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.pageTitle:GetText()")], [false, true, "Stand"]);
+  same("B1 Buch: Überschriften als farbige Abschnittsbalken (Stand: Deine Ziele grün, Charaktere blau)", e.ev(`(function() local out = {} for _, row in ipairs(ns.Hub.ui.rows) do if row:IsShown() and row.entry and row.entry.kind == "heading" then out[#out + 1] = { row.entry.tone, row.section:IsShown() } end end return out end)()`),
+    [["green", true], ["blue", true]]);
+  same("B1 Buch: Zierlinien unter beiden Überschriften (Atlas) und Fußzeilen mit Bedienhinweis", [e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.pageDivider._atlas"), /ziehst|Maustaste/.test(e.ev("ns.Hub.ui.footLeft:GetText()")), /Mausrad/.test(e.ev("ns.Hub.ui.footRight:GetText()"))], ["spellbook-divider", "spellbook-divider", true, true]);
+  same("B1 Buch: Bildlaufleiste aus Atlanten, Suchfeld mit Lupe", [e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.goalSearch.waymarkSkinned")], ["minimal-scrollbar-small-thumb-middle", true]);
+  same("B1 Buch: Schließen-Knopf ist der rote Knopf des Spiels", [e.ev("ns.Hub.ui.close.waymarkSkinned"), e.ev("ns.Hub.ui.close:GetText()")], [true, "×"]);
+  e.exec("ns.Hub.ui.close._scripts.OnClick(ns.Hub.ui.close)");
+  same("B1 Buch: der Schließen-Knopf schließt das Fenster", e.ev("ns.Hub.ui.frame:IsShown()"), false);
+  // Schriften: Überschriften in MORPHEUS
+  same("B1 Schrift: Überschriften der Seiten in MORPHEUS (Name, Datei, Größe)", [e.ev("ns.Theme.font('display')"), e.ev("WaymarkFontDisplay.path"), e.ev("WaymarkFontDisplay.size")], ["WaymarkFontDisplay", "Fonts\\MORPHEUS.TTF", 22]);
+  e.clean("B1 alle Atlanten");
+
+  // 1b. Fehlt die Schrift MORPHEUS, gilt FRIZQT
+  e = bookEnv(env.variant, "Mock.badFonts = { ['Fonts\\\\MORPHEUS.TTF'] = true }");
+  e.exec("ns.Hub.show()");
+  same("B1 Schrift fehlt: MORPHEUS fällt auf FRIZQT zurück", [e.ev("WaymarkFontDisplay.path"), e.ev("WaymarkFontDisplaySmall.path")], ["Fonts\\FRIZQT__.TTF", "Fonts\\FRIZQT__.TTF"]);
+  e.clean("B1 MORPHEUS fehlt");
+
+  // 2. Pflicht-Atlas fehlt: Modern warm, die Wahl bleibt gespeichert, /wm atlas nennt den Namen
+  e = bookEnv(env.variant, "Mock.atlasMissing['spellbook-background-evergreen-left'] = true");
+  same("B1 Pflicht fehlt: es gilt Modern warm, gespeichert bleibt das Zauberbuch", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()"), e.ev("ns.Skin.available()")], ["book", "warm", false]);
+  e.exec("ns.Hub.show()");
+  same("B1 Pflicht fehlt: das Fenster ist das von Modern warm (kein linkes Blatt, 580 breit)", [e.ev("ns.Hub.ui.leftPage"), e.ev("ns.Hub.ui.frame._w")], [null, 580]);
+  e.clearChat();
+  e.slash("/wm atlas");
+  ok("B1 Pflicht fehlt: /wm atlas nennt den fehlenden Namen und sagt, dass Modern warm gilt", /spellbook-background-evergreen-left/.test(e.chat()) && /Modern warm/.test(e.chat()), e.chat());
+  e.clearChat();
+  e.exec("ns.Diagnose.run()");
+  ok("B1 Pflicht fehlt: auch /wm diagnose nennt den Namen", /spellbook-background-evergreen-left/.test(e.chat()), e.chat());
+  same("B1 Pflicht fehlt: die Diagnose merkt sich die fehlenden Namen", e.ev("ns.db.diagnose.atlasMissing.required[1]"), "spellbook-background-evergreen-left");
+  // Nach einem Spiel-Update: der Atlas ist da, nach /reload gilt das Zauberbuch von selbst
+  e.exec("Mock.atlasMissing = {} ns.Theme.forget()");
+  same("B1 Pflicht fehlt: kommt der Atlas später dazu, gilt nach /reload das Zauberbuch (die Wahl blieb gespeichert)", e.ev("ns.Theme.look()"), "book");
+  e.clean("B1 Pflicht fehlt");
+
+  // 3. Alle Atlanten fehlen
+  e = bookEnv(env.variant, "Mock.atlasAll = false");
+  same("B1 alle Atlanten fehlen: Modern warm", e.ev("ns.Theme.look()"), "warm");
+  e.exec("ns.Hub.show() ns.GoalBar.applySettings()");
+  e.clean("B1 alle fehlen");
+
+  // 4. Nur Kür-Atlanten fehlen: Ersatzbausteine, kein Fehler
+  const optional = ["spellbook-item-iconframe", "spellbook-divider", "RedButton-Exit", "common-search-border-middle", "minimal-scrollbar-track-top", "spellbook-item-backplate", "spellbook-list-backplate", "UI-Frame-Portrait", "spellbook-background-evergreen-ribbon", "QuestLog-main-background", "ui-achievement-alert-background"];
+  e = bookEnv(env.variant, optional.map((n) => `Mock.atlasMissing[${JSON.stringify(n)}] = true`).join(" "));
+  same("B1 Kür fehlt: das Zauberbuch gilt trotzdem", e.ev("ns.Theme.look()"), "book");
+  e.exec("ns.Hub.show() ns.Hub.setTab('stock') ns.GoalBar.applySettings()");
+  same("B1 Kür fehlt: Schließen-Knopf, Suchfeld, Bildlaufleiste, Zierlinie und Symbolrahmen fallen auf Ersatzteile zurück", [e.ev("ns.Hub.ui.close.waymarkSkinned"), e.ev("ns.Hub.ui.goalSearch.waymarkSkinned"), e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.win.ribbon"), e.ev("ns.Hub.ui.win.portrait.ring:IsShown()")], [null, null, null, null, null, false]);
+  same("B1 Kür fehlt: das Buch selbst steht (Seiten aus Atlanten)", e.ev("ns.Hub.ui.win.left._atlas"), "spellbook-background-evergreen-left");
+  e.clearChat();
+  e.slash("/wm atlas");
+  ok("B1 Kür fehlt: /wm atlas nennt die fehlenden Verzierungen, aber kein Pflicht-Atlas fehlt", /spellbook-divider/.test(e.chat()) && /Verzierungen/.test(e.chat()) && !/Dem Spiel fehlen Grafiken/.test(e.chat()), e.chat());
+  e.clean("B1 Kür fehlt");
+
+  // 5. Englisch
+  e = bookEnv(env.variant);
+  e.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.show()");
+  same("B1 englisch: Überschriften und Fußzeile des Buchs", [e.ev("ns.Hub.ui.leftTitle:GetText()"), e.ev("ns.Hub.ui.pageTitle:GetText()"), /Drag the book/.test(e.ev("ns.Hub.ui.footLeft:GetText()"))], ["Your character", "Today", true]);
+  e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  same("B1 englisch: Einstellung Effekte mit Satz 'wofür'", [e.ev("ns.Hub.ui.settings.labels.effects:GetText()"), /Turn off if this feels too busy/.test(e.ev("ns.Hub.ui.settings.whys.effects:GetText()"))], ["Effects", true]);
+  e.clean("B1 englisch");
+}
+
+function ablaufB2_Kontrast(env) {
+  const e = bookEnv(env.variant);
+  e.exec(`
+    local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+    local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+    Mock.ratio = function(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end`);
+  if (env.variant === "nothing") return;
+  // Schrift auf Pergament: mindestens 4,5 : 1 zum (dunklen) Schätzwert der Seiten (Rolle "parchment")
+  const roles = ["text", "muted", "detail", "soft", "plain", "dim", "body2", "title", "valueText", "whereText", "noteText", "markToday", "markLong", "doneText", "error", "hint", "live", "tileName", "tileNameOff", "tileWhy", "tileWhyOff"];
+  const low = e.ev(`(function() local out = {} for _, role in ipairs(${luaListOf(roles)}) do local r = Mock.ratio(ns.Theme.c(role), ns.Theme.c("parchment")) if r < 4.5 then out[#out + 1] = role .. " " .. string.format("%.2f", r) end end return out end)()`);
+  same("B2 Zauberbuch: jede Schriftfarbe auf Pergament hat mindestens 4,5 : 1 Kontrast", low, []);
+  // Knöpfe und Balken: helle Schrift auf dunklem Grund
+  const pairs = [["btnText", "btnTop"], ["btnText", "btnBottom"], ["selText", "btnTop"], ["primText", "primTop"], ["primText", "primBottom"], ["bandText", "toneGreen"], ["bandText", "toneOchre"], ["bandText", "toneBlue"], ["bandText", "toneRed"]];
+  const lowPairs = e.ev(`(function() local out = {} for _, p in ipairs(${JSON.stringify(pairs).replace(/\[/g, "{").replace(/\]/g, "}")}) do local r = Mock.ratio(ns.Theme.c(p[1]), ns.Theme.c(p[2])) if r < 4.5 then out[#out + 1] = p[1] .. "/" .. p[2] .. " " .. string.format("%.2f", r) end end return out end)()`);
+  same("B2 Zauberbuch: Schrift auf Knöpfen und farbigen Abschnittsbalken hat mindestens 4,5 : 1 Kontrast", lowPairs, []);
+  e.clean("B2");
+}
+
+const luaListOf = (list) => "{" + list.map((x) => JSON.stringify(x)).join(", ") + "}";
+
+function ablaufB3_Effekte(env) {
+  if (env.variant === "nothing") return;
+  const e = bookEnv(env.variant);
+  e.exec("ns.Hub.show()");
+  e.exec("ns.db.settings.goals.celebrate = true");
+  // Ein Ziel mit halbem Fortschritt (der Glanz läuft nur über eine gefüllte Strecke)
+  e.exec(`local g = ns.Goals.create({ id = "counter", span = "today", text = "Mondblumen", target = 10 }) ns.Goals.byUid(g.uid).count = 5 ns.Goals.invalidate() ns.GoalBar.refresh() ns.Hub.setTab('stock')`);
+  same("B3 Effekte sind standardmäßig an", e.ev("ns.Skin.effectsOn()"), true);
+  ok("B3 Effekte an: der Glanz auf dem Balken läuft (Animationsgruppe gestartet)", (e.ev("Mock.animPlays or 0") || 0) > 0, e.ev("Mock.animPlays"));
+  // Aus: nichts startet mehr
+  e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  same("B3 Einstellung 'Effekte': das Kästchen ist angehakt", e.ev("ns.Hub.isChecked(ns.Hub.ui.settings.effects)"), true);
+  e.exec("ns.Hub.ui.settings.effects._scripts.OnClick(ns.Hub.ui.settings.effects)");
+  same("B3 Klick schaltet die Effekte aus (gespeichert)", [e.ev("ns.db.settings.effects"), e.ev("ns.Skin.effectsOn()"), e.ev("ns.Hub.isChecked(ns.Hub.ui.settings.effects)")], [false, false, false]);
+  e.exec("Mock.animPlays = 0 ns.Hub.ui.menu:Hide() ns.Goals.invalidate() ns.GoalBar.refresh() ns.Hub.refresh() ns.Hub.setTab('today') ns.Hub.setTab('stock')");
+  e.exec("local row = ns.Hub.ui.rows[2] if row._scripts.OnEnter then row._scripts.OnEnter(row) row._scripts.OnLeave(row) end");
+  e.exec(`ns.Toast.goal("Ziel erreicht: Test", "Test")`);
+  e.advance(1);
+  same("B3 Effekte aus: Glanz, Aufleuchten und Funkeln starten keine Animationsgruppe (auch nicht beim Darüberfahren und bei der Meldung)", e.ev("Mock.animPlays or 0"), 0);
+  // Wieder an: die Meldung funkelt
+  e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton) ns.Hub.ui.settings.effects._scripts.OnClick(ns.Hub.ui.settings.effects) ns.Hub.ui.menu:Hide()");
+  e.advance(8);
+  e.exec(`Mock.animPlays = 0 ns.Toast.goal("Ziel erreicht: Noch eins", "Noch eins")`);
+  same("B3 Meldung 'Ziel erreicht': Erfolgs-Hintergrund und Rahmen aus Atlanten", [e.ev("ns.Toast.goalUi.art.bg._atlas"), e.ev("ns.Toast.goalUi.art.iconFrame._atlas")], ["ui-achievement-alert-background", "ui-achievement-iconframe"]);
+  ok("B3 Effekte an: die Meldung lässt Glanz und Sterne laufen", (e.ev("Mock.animPlays or 0") || 0) >= 2, e.ev("Mock.animPlays"));
+  same("B3 Meldung: Text und Überschrift stehen darin (hell auf dunkel)", [e.ev("ns.Toast.goalUi.caption:GetText()"), e.ev("ns.Toast.goalUi.text:GetText()")], ["ZIEL ERREICHT", "Noch eins"]);
+  // Hover über eine Zeile: weiches Aufleuchten (Animation) und die Zeile zeigt Kante und Fläche
+  e.advance(8);
+  e.exec("ns.Hub.setTab('stock') Mock.animPlays = 0 local row for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'goal' then row = r break end end Mock.hoverRow = row row._scripts.OnEnter(row)");
+  same("B3 Hover über eine Ziel-Zeile: Fläche und Kante links erscheinen, die Fläche blendet ein", [e.ev("Mock.hoverRow.waymarkHoverFill:IsShown()"), e.ev("Mock.hoverRow.waymarkHoverEdge:IsShown()"), (e.ev("Mock.animPlays or 0") || 0) >= 1], [true, true, true]);
+  e.exec("local row = Mock.hoverRow row._scripts.OnLeave(row)");
+  same("B3 Maus weg: das Aufleuchten ist wieder aus", [e.ev("Mock.hoverRow.waymarkHoverFill:IsShown()"), e.ev("Mock.hoverRow.waymarkHoverEdge:IsShown()")], [false, false]);
+  e.clean("B3");
+}
+
+function ablaufB4_LeisteBuch(env) {
+  if (env.variant === "nothing") return;
+  const e = bookEnv(env.variant);
+  e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.create({ id = "check", span = "long", text = "Post leeren" }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
+  same("B4 Leiste im Zauberbuch: Pergament-Grund aus dem Atlas (QuestLog), Deckkraft der Einstellung", [e.ev("ns.GoalBar.ui.win.art._atlas"), e.ev("ns.GoalBar.ui.win.art._alpha")], ["QuestLog-main-background", 0.9]);
+  const heads = e.ev(`(function() local out = {} for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.section and row.section:IsShown() then out[#out + 1] = { row.title:GetText(), row.section.label:GetText() } end end return out end)()`);
+  same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["HEUTE", "HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
+  same("B4 Leiste: Breite wie bisher (260), Symbole in Rahmen aus dem Atlas", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.waymarkBorder._atlas")], [260, "spellbook-item-iconframe"]);
+  e.clean("B4");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -9176,6 +9345,10 @@ const PLAN = [
   [ablaufE3_Meldungen, BOTH],
   [ablaufE4_Schnittstellen, [...BOTH, "nothing"]],
   [ablaufE5_Leiste, BOTH],
+  [ablaufB1_Zauberbuch, [...BOTH, "nothing"]],
+  [ablaufB2_Kontrast, BOTH],
+  [ablaufB3_Effekte, BOTH],
+  [ablaufB4_LeisteBuch, BOTH],
 ];
 
 zusatzStatisch();

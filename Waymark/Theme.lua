@@ -3,7 +3,9 @@ local ADDON, ns = ...
 -- Theme (0.7.0): das Aussehen von Waymark an EINER Stelle. Farben, Schriften und Bausteine (Fenster, Knöpfe, Eingabefelder, Kästchen,
 -- Balken, Karten, Symbole ...). Kein anderer Code nennt Farbwerte oder Vorlagen des Spiels, er fragt ns.Theme.
 --
--- Zwei Aussehen, gewählt mit settings.look ("warm" oder "classic"), gültig nach /reload (die Wahl wird beim ersten Bauen gemerkt):
+-- Drei Aussehen, gewählt mit settings.look ("book", "warm" oder "classic"), gültig nach /reload (die Wahl wird beim ersten Bauen gemerkt):
+--   book     Zauberbuch (0.8.0, Standard): wie warm gebaut (eigene Flächen, keine Vorlagen), aber mit Pergament-Farben für dunkle Schrift auf
+--            hellem Grund; die Grafiken des Spiels kommen über Skin.lua (Atlanten). Fehlt ein Pflicht-Atlas, gilt intern "warm".
 --   warm     Modern warm: flache, ruhige Flächen in Gold, Metall und Bronze, eigene Texturen statt Vorlagen des Spiels.
 --   classic  Klassisch: wie 0.6.0, mit den Vorlagen des Spiels (UIPanelButtonTemplate, InputBoxTemplate, UICheckButtonTemplate,
 --            BasicFrameTemplateWithInset); gibt es sie nicht, ein schlichtes eigenes Aussehen.
@@ -19,6 +21,8 @@ ns.Theme = Theme
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local FRIZ, ARIAL = "Fonts\\FRIZQT__.TTF", "Fonts\\ARIALN.TTF"
+-- Überschriften der Seiten im Zauberbuch. Annahme, im Spiel prüfen: "Fonts\MORPHEUS.TTF" liegt in Forever (sonst gilt FRIZQT, siehe ensureFonts)
+local MORPHEUS = "Fonts\\MORPHEUS.TTF"
 local HEAD = 26 -- Höhe der Kopfzeile eines Fensters
 
 -- Sonderzeichen für Knöpfe. Annahme, im Spiel prüfen: ARIALN.TTF (Schrift der Knöpfe) enthält × (U+00D7), ‹ (U+2039) und › (U+203A).
@@ -54,6 +58,9 @@ local WARM = {
   flatTick = c(0.110, 0.071, 0.024), toastGoal = c(0.110, 0.086, 0.059),
   whereText = c(0.639, 0.580, 0.471), noteText = c(0.639, 0.580, 0.471), valueText = c(0.639, 0.580, 0.471),
   markToday = c(0.851, 0.663, 0.247), markLong = c(0.639, 0.580, 0.471),
+  selText = c(0.941, 0.812, 0.478), headText = c(0.941, 0.812, 0.478), headMuted = c(0.639, 0.580, 0.471), toastCaption = c(0.941, 0.812, 0.478), toastText = c(0.937, 0.902, 0.831),
+  bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
+  parchment = c(0.110, 0.086, 0.059), glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
 }
 
 -- Klassisch: die Werte aus 0.6.0
@@ -78,16 +85,49 @@ local CLASSIC = {
   flatTick = c(0.3, 0.8, 0.4, 1), toastGoal = c(0.04, 0.12, 0.06),
   whereText = c(1, 1, 1), noteText = c(1, 1, 1), valueText = c(1, 1, 1),
   markToday = c(1, 1, 1), markLong = c(1, 1, 1),
+  selText = c(1, 0.82, 0), headText = c(1, 0.82, 0), headMuted = c(0.7, 0.7, 0.7), toastCaption = c(1, 0.82, 0), toastText = c(1, 1, 1),
+  bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
+  parchment = c(0.04, 0.04, 0.07), glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
 }
 
-Theme.palettes = { warm = WARM, classic = CLASSIC }
+-- Zauberbuch (0.8.0): dunkle Schrift und Akzente auf Pergament. Alle Schriftfarben halten zum Pergament (Rolle "parchment", ein dunkler
+-- Schätzwert der Seiten des Spiels) mindestens 4,5 : 1 Kontrast; der Probelauf rechnet das nach. Annahme, im Spiel prüfen: die Seiten des
+-- Zauberbuchs sind hell und warm, etwa so wie "parchment".
+local BOOK = {
+  bgTop = c(0.894, 0.800, 0.580), bgBottom = c(0.820, 0.700, 0.470), popupBg = c(0.880, 0.780, 0.560),
+  border = c(0.361, 0.259, 0.122), outline = c(0, 0, 0),
+  sheenTop = c(0.361, 0.259, 0.122, 0.18), sheenBottom = c(0.361, 0.259, 0.122, 0),
+  title = c(0.290, 0.165, 0.039), accent = c(0.620, 0.420, 0.090),
+  text = c(0.169, 0.102, 0.047), muted = c(0.369, 0.290, 0.180),
+  detail = c(0.369, 0.290, 0.180), soft = c(0.369, 0.290, 0.180), plain = c(0.169, 0.102, 0.047),
+  dim = c(0.369, 0.290, 0.180), body2 = c(0.169, 0.102, 0.047),
+  barBg = c(0.290, 0.215, 0.118), barEdge = c(0, 0, 0),
+  barFrom = c(0.690, 0.470, 0.110), barTo = c(0.949, 0.780, 0.300),
+  doneFrom = c(0.250, 0.450, 0.140), doneTo = c(0.480, 0.720, 0.260), doneText = c(0.120, 0.330, 0.100),
+  btnTop = c(0.400, 0.286, 0.141), btnBottom = c(0.251, 0.169, 0.078), btnText = c(0.973, 0.910, 0.753),
+  primTop = c(0.847, 0.659, 0.255), primBottom = c(0.660, 0.470, 0.130), primText = c(0.110, 0.063, 0.016),
+  card = c(0.290, 0.165, 0.039, 0.07), cardBorder = c(0.482, 0.365, 0.200, 0.85), hover = c(0.949, 0.780, 0.300, 0.22),
+  error = c(0.600, 0.120, 0.080), hint = c(0.450, 0.250, 0.000), live = c(0.100, 0.280, 0.520),
+  tileName = c(0.290, 0.165, 0.039), tileNameOff = c(0.369, 0.290, 0.180), tileWhy = c(0.369, 0.290, 0.180), tileWhyOff = c(0.369, 0.290, 0.180),
+  inputBg = c(0.980, 0.940, 0.820, 0.60), sliderBg = c(0.290, 0.215, 0.118, 0.55), sliderThumb = c(0.620, 0.420, 0.090),
+  flatBtn = c(0.400, 0.286, 0.141), flatBtnOn = c(0.620, 0.431, 0.110), flatInput = c(0.980, 0.940, 0.820, 0.60), flatBox = c(0.980, 0.940, 0.820, 0.60),
+  flatTick = c(0.110, 0.063, 0.016), toastGoal = c(0.110, 0.086, 0.059),
+  whereText = c(0.369, 0.290, 0.180), noteText = c(0.369, 0.290, 0.180), valueText = c(0.290, 0.165, 0.039),
+  markToday = c(0.450, 0.270, 0.040), markLong = c(0.369, 0.290, 0.180),
+  selText = c(1.000, 0.902, 0.553), headText = c(0.953, 0.878, 0.659), headMuted = c(0.753, 0.690, 0.529), toastCaption = c(0.949, 0.820, 0.450), toastText = c(0.980, 0.940, 0.820),
+  bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
+  parchment = c(0.851, 0.753, 0.541), glow = c(1, 0.86, 0.45), mist = c(1, 0.96, 0.82),
+}
+
+Theme.palettes = { book = BOOK, warm = WARM, classic = CLASSIC }
 
 ---------------------------------------------------------------------------
 -- Welches Aussehen gilt?
 ---------------------------------------------------------------------------
 
-local chosen -- "warm" oder "classic", beim ersten Bauen gemerkt (ein Wechsel gilt erst nach /reload)
+local chosen -- "book", "warm" oder "classic", beim ersten Bauen gemerkt (ein Wechsel gilt erst nach /reload)
 
+-- Die gespeicherte Wahl bleibt "book", auch wenn dem Spiel ein Pflicht-Atlas fehlt; dann gilt intern "warm" (nach einem Spiel-Update klappt es von selbst).
 local function lookName()
   if chosen then
     return chosen
@@ -95,7 +135,13 @@ local function lookName()
   local db = ns.db
   if db then
     local value = type(db.settings) == "table" and db.settings.look or nil
-    chosen = (value == "classic") and "classic" or "warm"
+    if value == "classic" then
+      chosen = "classic"
+    elseif value == "warm" then
+      chosen = "warm"
+    else
+      chosen = (ns.Skin and ns.Skin.available()) and "book" or "warm"
+    end
     return chosen
   end
   return "warm" -- noch keine gespeicherten Daten: Vorgabe, nicht merken
@@ -105,21 +151,34 @@ function Theme.look()
   return lookName()
 end
 
+-- "Modern gebaut": eigene flache Flächen statt Vorlagen des Spiels (warm und book)
 local function isWarm()
-  return lookName() == "warm"
+  return lookName() ~= "classic"
 end
 
 function Theme.warm()
   return isWarm()
 end
 
+-- Zauberbuch: Pergament-Farben und die Grafiken aus Skin.lua
+function Theme.book()
+  return lookName() == "book"
+end
+
 -- Vergisst die gemerkte Wahl (nur für den Probelauf: so wirkt ein "/reload")
 function Theme.forget()
   chosen = nil
+  if ns.Skin then
+    ns.Skin.forget()
+  end
 end
 
 local function palette()
-  return isWarm() and WARM or CLASSIC
+  local name = lookName()
+  if name == "book" then
+    return BOOK
+  end
+  return name == "warm" and WARM or CLASSIC
 end
 
 function Theme.c(role)
@@ -199,6 +258,38 @@ local function edgeShown(e, shown)
   end
 end
 
+-- Vier Linien um eine beliebige Region (zum Beispiel ein Symbol), thickness Punkte dick, außen um die Region herum. Liefert die vier Texturen.
+function Theme.ring(parent, around, layer, sub, role, thickness, alpha)
+  thickness = thickness or 1
+  local e = {}
+  e.top = newTex(parent, layer, sub)
+  e.top:SetPoint("BOTTOMLEFT", around, "TOPLEFT", -thickness, 0)
+  e.top:SetPoint("BOTTOMRIGHT", around, "TOPRIGHT", thickness, 0)
+  e.top:SetHeight(thickness)
+  e.bottom = newTex(parent, layer, sub)
+  e.bottom:SetPoint("TOPLEFT", around, "BOTTOMLEFT", -thickness, 0)
+  e.bottom:SetPoint("TOPRIGHT", around, "BOTTOMRIGHT", thickness, 0)
+  e.bottom:SetHeight(thickness)
+  e.left = newTex(parent, layer, sub)
+  e.left:SetPoint("TOPRIGHT", around, "TOPLEFT", 0, 0)
+  e.left:SetPoint("BOTTOMRIGHT", around, "BOTTOMLEFT", 0, 0)
+  e.left:SetWidth(thickness)
+  e.right = newTex(parent, layer, sub)
+  e.right:SetPoint("TOPLEFT", around, "TOPRIGHT", 0, 0)
+  e.right:SetPoint("BOTTOMLEFT", around, "BOTTOMRIGHT", 0, 0)
+  e.right:SetWidth(thickness)
+  for _, name in ipairs(EDGE_NAMES) do
+    fill(e[name], role, alpha)
+  end
+  return e
+end
+
+-- Verlauf in der Farbe einer Rolle, dessen Deckkraft von fromAlpha auf toAlpha läuft (zum Beispiel ein weicher Schatten)
+function Theme.ramp(tex, orientation, role, fromAlpha, toAlpha)
+  local v = palette()[role] or WARM.text
+  Compat.gradient(tex, orientation, { v[1], v[2], v[3], fromAlpha }, { v[1], v[2], v[3], toAlpha })
+end
+
 ---------------------------------------------------------------------------
 -- Schriften
 ---------------------------------------------------------------------------
@@ -216,10 +307,22 @@ local KINDS = {
   rowTitle = { ARIAL, 12, "title", "GameFontNormal" }, -- Titel einer Zeile im Hauptfenster
   heading = { ARIAL, 14, "text", "GameFontNormal" }, -- Frage eines Schrittes
   big = { ARIAL, 15, "text", "GameFontNormal" }, -- Name im Toast
-  btn = { ARIAL, 12, "btnText", "GameFontNormal" },
-  btnSmall = { ARIAL, 11, "btnText", "GameFontNormal" },
+  btn = { ARIAL, 12, "btnText", "GameFontNormal", nil, "dark" },
+  btnSmall = { ARIAL, 11, "btnText", "GameFontNormal", nil, "dark" },
   input = { ARIAL, 12, "text", "ChatFontNormal" },
   status = { ARIAL, 12, "error", "GameFontNormal" },
+  -- Zauberbuch (0.8.0): Überschriften der Seiten und Name des Charakters in MORPHEUS (Rückfall FRIZQT), Zahlen in ARIALN
+  -- Zauberbuch: Schrift auf farbigem oder dunklem Grund (Balken, Kopf des Buchs, Meldung) mit dunklem Schatten; sonst hat die Schrift auf
+  -- Pergament nur einen hellen, ganz zarten Schatten (siehe ensureFonts). 6. Eintrag "dark" = dunkler Schatten.
+  band = { FRIZ, 10, "bandText", "GameFontNormal", nil, "dark" },
+  bandCount = { ARIAL, 10, "bandText", "GameFontHighlightSmall", nil, "dark" },
+  bookHead = { FRIZ, 13, "headText", "GameFontNormal", nil, "dark" },
+  headNote = { ARIAL, 10, "headMuted", "GameFontHighlightSmall", nil, "dark" },
+  toastCaption = { FRIZ, 10, "toastCaption", "GameFontNormal", nil, "dark" },
+  toastBig = { ARIAL, 15, "toastText", "GameFontNormal", nil, "dark" },
+  display = { MORPHEUS, 22, "title", "GameFontNormalLarge", FRIZ },
+  displaySmall = { MORPHEUS, 16, "title", "GameFontNormal", FRIZ },
+  number = { ARIAL, 12, "text", "GameFontHighlightSmall" },
 }
 -- Alte Namen der Schriften des Spiels (Aufrufer aus 0.6.0) -> Art
 local LEGACY_KIND = { GameFontNormal = "label", GameFontHighlight = "bodyStrong", GameFontHighlightSmall = "body" }
@@ -240,10 +343,17 @@ local function ensureFonts()
     end
     if type(font) == "table" then
       local okSet, result = pcall(font.SetFont, font, spec[1], spec[2], "")
+      if not (okSet and result ~= false) and spec[5] then
+        okSet, result = pcall(font.SetFont, font, spec[5], spec[2], "") -- Rückfall, wenn die Schrift fehlt
+      end
       if okSet and result ~= false then
         local r, g, b, a = Theme.rgba(spec[3])
         pcall(font.SetTextColor, font, r, g, b, a)
-        pcall(font.SetShadowColor, font, 0, 0, 0, 1) -- Schatten 1 Punkt schwarz, keine Kontur
+        if Theme.book() and spec[6] ~= "dark" then
+          pcall(font.SetShadowColor, font, 0.98, 0.94, 0.82, 0.35) -- dunkle Schrift auf Pergament: nur ein heller, zarter Schatten
+        else
+          pcall(font.SetShadowColor, font, 0, 0, 0, 1) -- Schatten 1 Punkt schwarz, keine Kontur
+        end
         pcall(font.SetShadowOffset, font, 1, -1)
         fontNames[kind] = name
       end
@@ -290,14 +400,21 @@ function Theme.setWindowAlpha(parts, alpha)
     fill(parts.bg, parts.bgRole or (parts.popup and "popupBg" or "bgTop"), alpha)
   end
   parts.bg.waymarkAlpha = alpha
+  if parts.art then
+    parts.art:SetAlpha(alpha) -- Zauberbuch: Pergament-Grund der Leiste (Skin.panelArt)
+  end
 end
 
 -- Gibt einem Frame das Aussehen eines Fensters. opts: alpha, popup (Menü, Rückfrage), head (Kopfzeile mit Glanz), title (Titeltext),
--- close (Schließen-Knopf), onClose, template (das Fenster bringt sein Aussehen schon mit: nichts zeichnen), titleX, titleY.
+-- close (Schließen-Knopf), onClose, template (das Fenster bringt sein Aussehen schon mit: nichts zeichnen), titleX, titleY,
+-- noOrnament (Zauberbuch: ohne die feine Zierlinie innen).
 -- Liefert parts: frame, bg, head, title, close, setAlpha.
 function Theme.window(frame, opts)
   opts = opts or {}
   local parts = { frame = frame, alpha = opts.alpha or 0.95, popup = opts.popup, bgRole = opts.bgRole }
+  if opts.popup and Theme.book() then
+    parts.alpha = 1 -- Zauberbuch: Menüs und Rückfragen sind ganz deckend, sonst schimmert die Seite dahinter durch
+  end
   local warm = isWarm()
   if not opts.template then
     parts.bg = newTex(frame, "BACKGROUND", -3)
@@ -311,6 +428,10 @@ function Theme.window(frame, opts)
     if warm then
       parts.outline = newEdges(frame, "BORDER", 0, -1, 1, "outline")
       parts.edges = newEdges(frame, "BORDER", 1, 0, 1, "border")
+      if Theme.book() and not opts.noOrnament then
+        -- Zauberbuch: eine zweite, feine Linie in Gold innen (Zierrand)
+        parts.ornament = newEdges(frame, "BORDER", 2, 3, 1, "accent", 0.45)
+      end
       if opts.head then
         parts.head = newTex(frame, "BACKGROUND", -2)
         parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
@@ -395,6 +516,16 @@ local function paintButton(button)
   local hover = button.waymarkHover and enabled
   local down = button.waymarkDown and enabled
   local selected = button.waymarkSelected == true
+  if kind == "booktab" then
+    -- Zauberbuch: quadratisches Symbol (Skin.tab), der aktive Reiter leuchtet; Name darunter
+    local active = (not enabled) or selected
+    if button.waymarkTabPaint then
+      button.waymarkTabPaint(button, active, hover)
+    end
+    Theme.textColor(button.waymarkLabel, (active or hover) and "headText" or "headMuted")
+    button:SetAlpha(1)
+    return
+  end
   if kind == "tab" then
     local active = (not enabled) or selected
     button.waymarkEdge:Hide()
@@ -431,7 +562,7 @@ local function paintButton(button)
   fill(button.waymarkEdge, edgeRole)
   gradient(button.waymarkFace, "VERTICAL", bottomRole, topRole, factor)
   local label = button.waymarkLabel
-  Theme.textColor(label, selected and kind ~= "primary" and "title" or textRole)
+  Theme.textColor(label, selected and kind ~= "primary" and "selText" or textRole)
   label:ClearAllPoints()
   label:SetPoint("LEFT", button, "LEFT", 4, down and -1 or 0)
   label:SetPoint("RIGHT", button, "RIGHT", -4, down and -1 or 0)
@@ -441,7 +572,9 @@ end
 local function buildWarmButton(button, width, height, kind)
   button.waymarkKind = kind
   button.waymarkEnabled = true
-  if kind == "card" then
+  if kind == "booktab" then
+    -- keine Fläche: Symbol, Rahmen und Leuchten kommen aus Skin.tab
+  elseif kind == "card" then
     button.waymarkFace = newTex(button, "BACKGROUND", -4)
     button.waymarkFace:SetAllPoints(button)
     button.waymarkEdges = newEdges(button, "BORDER", 0, 0, 1, "cardBorder")
@@ -462,7 +595,12 @@ local function buildWarmButton(button, width, height, kind)
   end
   do
     local label
-    if kind == "card" then
+    if kind == "booktab" then
+      label = Theme.text(button, "btnSmall")
+      label:SetJustifyH("CENTER")
+      label:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+      label:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+    elseif kind == "card" then
       -- Karte: Beschriftung oben links (Zeitraum-Karten im Ablauf); Kacheln legen ihre eigenen Texte hinein
       label = Theme.text(button, "bodyStrong")
       label:SetPoint("TOPLEFT", button, "TOPLEFT", 10, -8)
@@ -777,6 +915,9 @@ function Theme.bar(parent, width, height, opts)
       fill(self.fill, finished and "doneFrom" or "barFrom")
     end
     self.waymarkProgress, self.waymarkDone = progress, finished
+    if Theme.book() and ns.Skin then
+      ns.Skin.barEffects(self, progress, finished, math.max(1, math.floor(self.inner * progress)))
+    end
   end
   bar:SetProgress(0, false)
   return bar
@@ -810,7 +951,8 @@ function Theme.heading(parent, text, count)
   return fs, number
 end
 
--- Zeile unter der Maus: 2 Punkte breite Kante links in accent und leichte Fläche (nur "warm")
+-- Zeile unter der Maus: 2 Punkte breite Kante links in accent und leichte Fläche (nur "warm" und "book"). Im Zauberbuch blendet sie weich ein
+-- (0.15 s, Skin.fader) und das Symbol der Zeile leuchtet im Rahmen auf.
 function Theme.rowHover(row)
   if not isWarm() or row.waymarkHoverFill then
     return
@@ -825,16 +967,33 @@ function Theme.rowHover(row)
   fill(row.waymarkHoverEdge, "accent")
   row.waymarkHoverFill:Hide()
   row.waymarkHoverEdge:Hide()
+  local book = Theme.book() and ns.Skin
+  local fadeFill = book and ns.Skin.fader(row.waymarkHoverFill, 0.15)
+  local function iconLight(on)
+    local icon = row.icon
+    if book and icon and icon.waymarkFrameFade and icon.waymarkHasTexture and icon.waymarkHasTexture() then
+      icon.waymarkFrameFade(on)
+    end
+  end
   row.waymarkHoverOff = function()
     row.waymarkHoverFill:Hide()
     row.waymarkHoverEdge:Hide()
+    if fadeFill then
+      fadeFill(false)
+    end
+    iconLight(false)
   end
   row:HookScript("OnEnter", function()
     if row.waymarkNoHover then
       return -- Überschriften und Hinweise sind nicht anklickbar
     end
-    row.waymarkHoverFill:Show()
+    if fadeFill then
+      fadeFill(true)
+    else
+      row.waymarkHoverFill:Show()
+    end
     row.waymarkHoverEdge:Show()
+    iconLight(true)
   end)
   row:HookScript("OnLeave", row.waymarkHoverOff)
 end
@@ -845,16 +1004,23 @@ function Theme.icon(parent, size, texture)
   local icon = newTex(parent, "ARTWORK", 0)
   icon:SetSize(size, size)
   if isWarm() then
-    local border = newTex(parent, "BACKGROUND", 3)
-    border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
-    border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
-    fill(border, "cardBorder")
+    -- Zauberbuch: Rahmen aus dem Atlas (Skin.iconFrame); fehlt er, der Rand von "Modern warm"
+    local border = Theme.book() and ns.Skin and ns.Skin.iconFrame(parent, icon, size >= 24 and 3 or 2) or nil
+    if not border then
+      border = newTex(parent, "BACKGROUND", 3)
+      border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+      border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+      fill(border, "cardBorder")
+    end
     icon.waymarkBorder = border
     pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
     local shown, hasTexture = true, false
     local origShow, origHide, origSetTexture = icon.Show, icon.Hide, icon.SetTexture
     local function sync()
       border:SetShown(shown and hasTexture)
+    end
+    icon.waymarkHasTexture = function()
+      return shown and hasTexture
     end
     icon.Show = function(self)
       shown = true
@@ -932,6 +1098,9 @@ end
 -- Regler (Schieberegler): dunkle Fläche und ein eigener Griff
 -- classicAlpha (optional): Deckkraft der Flaeche bei "classic" (0.6.0: Liste 0.7, Regler im Menue 0.8)
 function Theme.slider(slider, thumbWidth, thumbHeight, classicAlpha)
+  if Theme.book() and ns.Skin and not classicAlpha and ns.Skin.scrollbar(slider, 8, thumbHeight) then
+    return nil, nil -- Zauberbuch: Bildlaufleiste aus den Grafiken des Spiels
+  end
   local bg = newTex(slider, "BACKGROUND", 0)
   bg:SetAllPoints(slider)
   fill(bg, "sliderBg", (not isWarm()) and classicAlpha or nil)
@@ -960,7 +1129,8 @@ function Theme.fadeIn(frame, duration)
     end
   end
   return function()
-    if group then
+    -- Zauberbuch: ohne "Effekte" erscheint das Feld sofort
+    if group and not (Theme.book() and ns.Skin and not ns.Skin.effectsOn()) then
       pcall(group.Stop, group)
       pcall(group.Play, group)
     end

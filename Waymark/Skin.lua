@@ -1,0 +1,897 @@
+local ADDON, ns = ...
+
+-- Skin (0.8.0): das Aussehen "Zauberbuch". Hier stehen die Grafiken des Spiels (Atlanten), die Prüfung, ob es sie in Forever gibt, und die
+-- Bausteine, die sie benutzen: Buch (Rahmen, Kopf, zwei Seiten, Band), Porträt, Symbolrahmen, farbige Abschnittsbalken, Zierlinie, Bildlaufleiste,
+-- Suchfeld, Schließen-Knopf, Reiter-Symbole, Glanz auf Balken, Aufleuchten, Meldung "Ziel erreicht".
+--
+-- Waymark liefert KEINE Dateien des Spiels aus: jede Grafik wird zur Laufzeit per Name geholt (Texture:SetAtlas). Gibt es einen Atlas nicht,
+-- ersetzt ihn der passende Baustein von "Modern warm" (Kür-Atlas) oder das ganze Aussehen fällt auf "Modern warm" zurück (Pflicht-Atlas, siehe
+-- Skin.available und Theme.lua). /waymark atlas nennt, was fehlt.
+--
+-- Annahme (alle Namen unten): aus den Oberflächen-Quellen für Retail (Recherche 2026-11-20); ob jeder Atlas in Forever vorhanden ist, ist
+-- UNGEPRÜFT und im Spiel zu prüfen (/waymark atlas). Ebenso ungeprüft: Größen und Lage der Teile (Ecken des Metallrahmens, Porträtring,
+-- Band), die Textur der Porträt-Maske, die Symbole der Reiter. Alles Unsichere läuft über Compat und pcall.
+
+local Compat = ns.Compat
+local Theme = ns.Theme
+
+local Skin = {}
+ns.Skin = Skin
+
+---------------------------------------------------------------------------
+-- Atlas-Namen (Annahme aus Retail-UI-Quellen 2026-11-20, in Forever prüfen)
+---------------------------------------------------------------------------
+
+local A = {
+  head = "spellbook-background-evergreen-header",
+  left = "spellbook-background-evergreen-left",
+  right = "spellbook-background-evergreen-right",
+  ribbon = "spellbook-background-evergreen-ribbon",
+  backplate = "spellbook-list-backplate",
+  divider = "spellbook-divider",
+  iconFrame = "spellbook-item-iconframe",
+  iconFrameHover = "spellbook-item-iconframe-hover",
+  iconFrameInactive = "spellbook-item-iconframe-inactive",
+  rowPlate = "spellbook-item-backplate",
+  portrait = "UI-Frame-Portrait",
+  cornerTL = "UI-Frame-PortraitMetal-CornerTopLeft",
+  cornerTR = "UI-Frame-Metal-CornerTopRight",
+  cornerBL = "UI-Frame-Metal-CornerBottomLeft",
+  cornerBR = "UI-Frame-Metal-CornerBottomRight",
+  edgeTop = "_UI-Frame-Metal-EdgeTop",
+  edgeBottom = "_UI-Frame-Metal-EdgeBottom",
+  edgeLeft = "!UI-Frame-Metal-EdgeLeft",
+  edgeRight = "!UI-Frame-Metal-EdgeRight",
+  exit = "RedButton-Exit",
+  exitPressed = "RedButton-exit-pressed",
+  exitHighlight = "RedButton-Highlight",
+  searchLeft = "common-search-border-left",
+  searchRight = "common-search-border-right",
+  searchMiddle = "common-search-border-middle",
+  searchGlass = "common-search-magnifyingglass",
+  scrollTrackTop = "minimal-scrollbar-track-top",
+  scrollTrackMiddle = "!minimal-scrollbar-track-middle",
+  scrollTrackBottom = "minimal-scrollbar-track-bottom",
+  scrollThumbTop = "minimal-scrollbar-small-thumb-top",
+  scrollThumbMiddle = "minimal-scrollbar-small-thumb-middle",
+  scrollThumbBottom = "minimal-scrollbar-small-thumb-bottom",
+  toastBg = "ui-achievement-alert-background",
+  toastGlow = "ui-achievement-alert-glow-glow",
+  toastShine = "ui-achievement-alert-glow-shine",
+  toastIconFrame = "ui-achievement-iconframe",
+  questBg = "QuestLog-main-background",
+  -- Namen aus der Spezifikation, die Waymark noch nicht benutzt (Größe und Lage sind unbekannt, ohne das Spiel nicht zu prüfen):
+  questFiligree = "questlog-frame-filigree",
+  tabActiveLeft = "uiframe-activetab-left",
+  tabActiveRight = "uiframe-activetab-right",
+  tabActiveCenter = "_uiframe-activetab-center",
+  tabLeft = "uiframe-tab-left",
+  tabRight = "uiframe-tab-right",
+  tabCenter = "_uiframe-tab-center",
+}
+Skin.atlas = A
+
+-- Pflicht: fehlt eines, fällt das ganze Aussehen auf "Modern warm" zurück
+Skin.REQUIRED = {
+  A.head, A.left, A.right,
+  A.cornerTL, A.cornerTR, A.cornerBL, A.cornerBR,
+  A.edgeTop, A.edgeBottom, A.edgeLeft, A.edgeRight,
+}
+
+-- Kür: fehlt eines, ersetzt nur dieses Teil der Baustein von "Modern warm"
+Skin.OPTIONAL = {
+  A.ribbon, A.backplate, A.divider, A.iconFrame, A.iconFrameHover, A.iconFrameInactive, A.rowPlate, A.portrait,
+  A.exit, A.exitPressed, A.exitHighlight,
+  A.searchLeft, A.searchRight, A.searchMiddle, A.searchGlass,
+  A.scrollTrackTop, A.scrollTrackMiddle, A.scrollTrackBottom, A.scrollThumbTop, A.scrollThumbMiddle, A.scrollThumbBottom,
+  A.toastBg, A.toastGlow, A.toastShine, A.toastIconFrame, A.questBg,
+}
+
+-- Symbole der Reiter. Annahme, im Spiel prüfen: diese Dateien aus Interface\Icons gibt es seit Classic.
+Skin.TAB_ICONS = {
+  today = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+  stock = "Interface\\Icons\\INV_Scroll_03",
+  treasures = "Interface\\Icons\\INV_Box_02",
+}
+
+-- Maße des Buchs (Geometrie, die Hub.lua nutzt)
+Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330, RIGHT_X = 360 }
+
+-- Annahme, im Spiel prüfen: Textur der runden Maske für das Porträt (Datei aus dem Spiel; fehlt sie, bleibt das Porträt eckig)
+local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- Annahme, im Spiel prüfen: Stern für das Funkeln, wenn der Atlas fehlt
+local SPARK_TEXTURE = "Interface\\Cooldown\\star4"
+
+---------------------------------------------------------------------------
+-- Prüfung
+---------------------------------------------------------------------------
+
+local cache = {}
+
+local function has(name)
+  local known = cache[name]
+  if known == nil then
+    known = Compat.atlasExists(name)
+    cache[name] = known
+  end
+  return known
+end
+
+function Skin.has(name)
+  return has(name)
+end
+
+-- Vergisst die gemerkten Antworten (für den Probelauf)
+function Skin.forget()
+  cache = {}
+end
+
+-- Liste der fehlenden Atlanten: Pflicht, Kür
+function Skin.missing()
+  local required, optional = {}, {}
+  for _, name in ipairs(Skin.REQUIRED) do
+    if not has(name) then
+      required[#required + 1] = name
+    end
+  end
+  for _, name in ipairs(Skin.OPTIONAL) do
+    if not has(name) then
+      optional[#optional + 1] = name
+    end
+  end
+  return required, optional
+end
+
+-- Sind alle Pflicht-Atlanten da? Dann darf das Zauberbuch gebaut werden.
+function Skin.available()
+  local required = Skin.missing()
+  return #required == 0
+end
+
+-- Kann das Spiel überhaupt sagen, welche Atlanten es hat?
+function Skin.canAsk()
+  local api = _G.C_Texture
+  return type(api) == "table" and type(api.GetAtlasInfo) == "function"
+end
+
+-- /waymark atlas: schreibt in den Chat, was das Spiel hat
+function Skin.report()
+  local L = ns.L
+  if not Skin.canAsk() then
+    ns.print(L.atlasNoApi)
+    return
+  end
+  local required, optional = Skin.missing()
+  if #required > 0 then
+    ns.print(string.format(L.atlasMissingRequired, table.concat(required, ", ")))
+  end
+  if #optional > 0 then
+    ns.print(string.format(L.atlasMissingOptional, table.concat(optional, ", ")))
+  end
+  if #required == 0 and #optional == 0 then
+    ns.print(string.format(L.atlasAllThere, #Skin.REQUIRED + #Skin.OPTIONAL))
+  end
+  ns.print(string.format(L.atlasLook, L["look" .. string.upper(string.sub(Theme.look(), 1, 1)) .. string.sub(Theme.look(), 2)]))
+end
+
+-- Einstellung "Effekte" (Standard an): Glanz, Leuchten und Funkeln
+function Skin.effectsOn()
+  local settings = ns.db and ns.db.settings
+  return not (type(settings) == "table" and settings.effects == false)
+end
+
+---------------------------------------------------------------------------
+-- Kleine Hilfen
+---------------------------------------------------------------------------
+
+local function newTex(parent, layer, sub)
+  return parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+end
+
+-- Eine Textur mit Atlas (true, wenn gesetzt)
+local function atlasTex(parent, name, layer, sub, useSize)
+  local tex = newTex(parent, layer, sub)
+  local set = Compat.setAtlas(tex, name, useSize)
+  return tex, set
+end
+
+local function newGroup(region)
+  local ok, group = pcall(region.CreateAnimationGroup, region)
+  if ok and type(group) == "table" then
+    return group
+  end
+  return nil
+end
+
+local function newAnim(group, kind)
+  local ok, anim = pcall(group.CreateAnimation, group, kind)
+  if ok and type(anim) == "table" then
+    return anim
+  end
+  return nil
+end
+
+-- Aufleuchten: ein Bereich (Textur) blendet in 0.15 s ein und beim Verlassen sofort aus. Liefert eine Funktion show(an/aus).
+-- Ohne "Effekte" (oder ohne Animationen im Spiel) erscheint er einfach.
+function Skin.fader(region, duration)
+  local group
+  local function ensure()
+    if group == nil then
+      group = false
+      local made = newGroup(region)
+      local anim = made and newAnim(made, "Alpha")
+      if made and anim then
+        pcall(anim.SetFromAlpha, anim, 0)
+        pcall(anim.SetToAlpha, anim, 1)
+        pcall(anim.SetDuration, anim, duration or 0.15)
+        pcall(anim.SetOrder, anim, 1)
+        pcall(made.SetToFinalAlpha, made, true)
+        group = made
+      end
+    end
+    return group or nil
+  end
+  local lit = false
+  return function(on)
+    if on then
+      region:Show()
+      local was = lit
+      lit = true
+      if was then
+        return
+      end
+      if Skin.effectsOn() then
+        local g = ensure()
+        if g then
+          pcall(g.Stop, g)
+          pcall(g.Play, g)
+        end
+      elseif group then
+        pcall(group.Stop, group)
+      end
+    else
+      lit = false
+      if group then
+        pcall(group.Stop, group)
+      end
+      region:Hide()
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Zierlinie
+---------------------------------------------------------------------------
+
+-- Zierlinie unter einer Überschrift: Atlas "spellbook-divider", sonst eine feine Linie. Liefert die Textur; der Aufrufer verankert sie.
+function Skin.divider(parent, width)
+  local tex, set = atlasTex(parent, A.divider, "ARTWORK", 1, false)
+  if set then
+    local _, h = Compat.atlasSize(A.divider)
+    tex:SetSize(width, math.min(math.max(h or 8, 4), 16))
+  else
+    Theme.fill(tex, "border", 0.55)
+    tex:SetSize(width, 1)
+  end
+  return tex
+end
+
+---------------------------------------------------------------------------
+-- Buch
+---------------------------------------------------------------------------
+
+-- Metallrahmen um das Buch: vier Ecken (in Größe des Atlas) und vier Kanten, in einem Überlagerungs-Frame über dem Inhalt.
+-- Annahme, im Spiel prüfen: Lage der Ecken wie bei der Vorlage "PortraitFrameTemplate" (links oben ragt die Ecke mit dem Porträtring heraus).
+function Skin.metal(frame)
+  local holder = CreateFrame("Frame", nil, frame)
+  holder:SetAllPoints(frame)
+  local level = 1
+  local okLevel, current = pcall(frame.GetFrameLevel, frame)
+  if okLevel and type(current) == "number" then
+    level = current
+  end
+  pcall(holder.SetFrameLevel, holder, level + 40)
+  local parts = { holder = holder }
+  local function corner(name, point, x, y)
+    local tex = atlasTex(holder, name, "OVERLAY", 4, true)
+    tex:SetPoint(point, frame, point, x, y)
+    return tex
+  end
+  parts.tl = corner(A.cornerTL, "TOPLEFT", -13, 16)
+  parts.tr = corner(A.cornerTR, "TOPRIGHT", 4, 16)
+  parts.bl = corner(A.cornerBL, "BOTTOMLEFT", -13, -3)
+  parts.br = corner(A.cornerBR, "BOTTOMRIGHT", 4, -3)
+  local function edge(name, horizontal)
+    local tex = atlasTex(holder, name, "OVERLAY", 3, false)
+    local w, h = Compat.atlasSize(name)
+    if horizontal then
+      tex:SetHeight(h or 16)
+      pcall(tex.SetHorizTile, tex, true)
+    else
+      tex:SetWidth(w or 16)
+      pcall(tex.SetVertTile, tex, true)
+    end
+    return tex
+  end
+  parts.top = edge(A.edgeTop, true)
+  parts.top:SetPoint("TOPLEFT", parts.tl, "TOPRIGHT", 0, 0)
+  parts.top:SetPoint("TOPRIGHT", parts.tr, "TOPLEFT", 0, 0)
+  parts.bottom = edge(A.edgeBottom, true)
+  parts.bottom:SetPoint("BOTTOMLEFT", parts.bl, "BOTTOMRIGHT", 0, 0)
+  parts.bottom:SetPoint("BOTTOMRIGHT", parts.br, "BOTTOMLEFT", 0, 0)
+  parts.leftEdge = edge(A.edgeLeft, false)
+  parts.leftEdge:SetPoint("TOPLEFT", parts.tl, "BOTTOMLEFT", 0, 0)
+  parts.leftEdge:SetPoint("BOTTOMLEFT", parts.bl, "TOPLEFT", 0, 0)
+  parts.rightEdge = edge(A.edgeRight, false)
+  parts.rightEdge:SetPoint("TOPRIGHT", parts.tr, "BOTTOMRIGHT", 0, 0)
+  parts.rightEdge:SetPoint("BOTTOMRIGHT", parts.br, "TOPRIGHT", 0, 0)
+  return parts
+end
+
+-- Hebt ein Teil über den Metallrahmen des Buchs (Knöpfe im Kopf liegen sonst unter den Ecken)
+function Skin.raise(widget, base)
+  local level = 1
+  local ok, current = pcall(base.GetFrameLevel, base)
+  if ok and type(current) == "number" then
+    level = current
+  end
+  pcall(widget.SetFrameLevel, widget, level + 50)
+end
+
+-- Das Buch: zwei Seiten und Kopf aus den Atlanten, Falz, Lesezeichen-Band, Metallrahmen, Porträt, Titel und Schließen-Knopf.
+-- Liefert { title, close, portrait, metal, head, left, right, ribbon }. Die Maße stehen in Skin.GEO.
+function Skin.book(frame, geo, onClose)
+  geo = geo or Skin.GEO
+  frame:SetSize(geo.W, geo.H)
+  local parts = {}
+  local function art(name, sub)
+    return atlasTex(frame, name, "BACKGROUND", sub or -8, false)
+  end
+  parts.right = art(A.right)
+  parts.right:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.FOLD, -geo.HEAD)
+  parts.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+  parts.left = art(A.left)
+  parts.left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -geo.HEAD)
+  parts.left:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", geo.FOLD, 0)
+  parts.head = art(A.head, -7)
+  parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+  parts.head:SetHeight(geo.HEAD)
+  -- Falz: ein weicher Schatten links und rechts der Mitte
+  parts.shadeLeft = newTex(frame, "BACKGROUND", -6)
+  parts.shadeLeft:SetPoint("TOPRIGHT", frame, "TOPLEFT", geo.FOLD, -geo.HEAD)
+  parts.shadeLeft:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", geo.FOLD, 0)
+  parts.shadeLeft:SetWidth(14)
+  Theme.ramp(parts.shadeLeft, "HORIZONTAL", "sheenTop", 0, 1)
+  parts.shadeRight = newTex(frame, "BACKGROUND", -6)
+  parts.shadeRight:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.FOLD, -geo.HEAD)
+  parts.shadeRight:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.FOLD, 0)
+  parts.shadeRight:SetWidth(14)
+  Theme.ramp(parts.shadeRight, "HORIZONTAL", "sheenTop", 1, 0)
+  -- Lesezeichen-Band: hängt vom Kopf in den Falz
+  if has(A.ribbon) then
+    parts.ribbon = atlasTex(frame, A.ribbon, "BACKGROUND", -5, true)
+    parts.ribbon:SetPoint("TOP", frame, "TOPLEFT", geo.FOLD, -geo.HEAD + 6)
+  end
+  parts.portrait = Skin.portrait(frame)
+  parts.metal = Skin.metal(frame)
+  parts.title = Theme.text(frame, "bookHead")
+  parts.title:SetPoint("TOP", frame, "TOP", -24, -18)
+  parts.close = Skin.close(frame, function()
+    if onClose then
+      onClose()
+    else
+      frame:Hide()
+    end
+  end, 26)
+  parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -12)
+  Skin.raise(parts.close, frame)
+  return parts
+end
+
+-- Schließen-Knopf im Stil des Spiels (roter Knopf mit Kreuz); fehlt der Atlas, bleibt der flache Knopf von Theme. Liefert den Knopf.
+function Skin.close(parent, onClick, size)
+  size = size or 26
+  local button = Theme.button(parent, size, size, onClick, "icon")
+  button:SetText(Theme.CLOSE)
+  if has(A.exit) then
+    if button.waymarkFace then
+      button.waymarkFace:Hide()
+    end
+    if button.waymarkEdge then
+      button.waymarkEdge:Hide()
+    end
+    button.waymarkLabel:SetAlpha(0) -- das Kreuz ist in der Grafik
+    local normal = atlasTex(button, A.exit, "ARTWORK", 1, false)
+    normal:SetAllPoints(button)
+    local pressed
+    if has(A.exitPressed) then
+      pressed = atlasTex(button, A.exitPressed, "ARTWORK", 2, false)
+      pressed:SetAllPoints(button)
+      pressed:Hide()
+    end
+    local light
+    if has(A.exitHighlight) then
+      light = atlasTex(button, A.exitHighlight, "HIGHLIGHT", 0, false)
+      light:SetAllPoints(button)
+      pcall(light.SetBlendMode, light, "ADD")
+      light:Hide()
+    end
+    button:HookScript("OnMouseDown", function()
+      if pressed then
+        normal:Hide()
+        pressed:Show()
+      end
+    end)
+    button:HookScript("OnMouseUp", function()
+      if pressed then
+        pressed:Hide()
+        normal:Show()
+      end
+    end)
+    button:HookScript("OnEnter", function()
+      if light then
+        light:Show()
+      end
+    end)
+    button:HookScript("OnLeave", function()
+      if light then
+        light:Hide()
+      end
+      if pressed then
+        pressed:Hide()
+        normal:Show()
+      end
+    end)
+    button.waymarkSkinned = true
+  end
+  return button
+end
+
+-- Das Porträt des Spielers im Ring. Liefert { tex, ring, update }. update() setzt das Porträt neu (SetPortraitTexture), nie im Kampf nötig.
+-- Annahme, im Spiel prüfen: SetPortraitTexture(tex, "player"), die Maske (CreateMaskTexture, AddMaskTexture) und Größe und Lage des Rings.
+function Skin.portrait(frame)
+  local parts = {}
+  local size = 60
+  parts.tex = newTex(frame, "BACKGROUND", -4)
+  parts.tex:SetSize(size, size)
+  parts.tex:SetPoint("TOPLEFT", frame, "TOPLEFT", -5, 7)
+  local okMask, mask = pcall(frame.CreateMaskTexture, frame)
+  if okMask and type(mask) == "table" then
+    pcall(mask.SetTexture, mask, PORTRAIT_MASK)
+    pcall(mask.SetAllPoints, mask, parts.tex)
+    pcall(parts.tex.AddMaskTexture, parts.tex, mask)
+    parts.mask = mask
+  end
+  -- Ring in einem eigenen Frame über dem Metallrahmen
+  local ringFrame = CreateFrame("Frame", nil, frame)
+  ringFrame:SetAllPoints(frame)
+  local level = 1
+  local okLevel, current = pcall(frame.GetFrameLevel, frame)
+  if okLevel and type(current) == "number" then
+    level = current
+  end
+  pcall(ringFrame.SetFrameLevel, ringFrame, level + 45)
+  local ring, set = atlasTex(ringFrame, A.portrait, "OVERLAY", 6, false)
+  ring:SetSize(size + 8, size + 8)
+  ring:SetPoint("CENTER", parts.tex, "CENTER", 0, 0)
+  if not set then
+    ring:Hide()
+  end
+  parts.ring = ring
+  parts.ringFrame = ringFrame
+  parts.update = function()
+    if type(_G.SetPortraitTexture) == "function" then
+      pcall(_G.SetPortraitTexture, parts.tex, "player")
+    end
+  end
+  parts.update()
+  return parts
+end
+
+-- Ein Reiter-Symbol: quadratischer Rahmen mit Spielsymbol, darunter (vom Aufrufer) der Name; der aktive Reiter leuchtet.
+-- button ist ein Theme.button der Art "booktab". Liefert die Teile; Theme.paintButton ruft button.waymarkTabPaint(button, active, hover).
+function Skin.tab(button, iconPath)
+  local box = 40
+  local icon = newTex(button, "ARTWORK", 0)
+  icon:SetSize(box - 6, box - 6)
+  icon:SetPoint("TOP", button, "TOP", 0, -5)
+  pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
+  if iconPath then
+    pcall(icon.SetTexture, icon, iconPath)
+  end
+  local frameTex, framed = atlasTex(button, A.iconFrame, "OVERLAY", 1, false)
+  frameTex:SetSize(box + 6, box + 6)
+  frameTex:SetPoint("CENTER", icon, "CENTER", 0, 0)
+  local rim
+  if not framed then
+    frameTex:Hide()
+    rim = Theme.ring(button, icon, "OVERLAY", 1, "border")
+  end
+  -- Leuchten des aktiven Reiters
+  local glow, glowSet = atlasTex(button, A.iconFrameHover, "OVERLAY", 2, false)
+  glow:SetSize(box + 10, box + 10)
+  glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
+  pcall(glow.SetBlendMode, glow, "ADD")
+  local accent
+  if not glowSet then
+    glow:Hide()
+    accent = Theme.ring(button, icon, "OVERLAY", 2, "glow", 2)
+  end
+  local fade = Skin.fader(glow, 0.15)
+  local parts = { icon = icon, frame = frameTex, glow = glow }
+  button.waymarkIcon = icon
+  button.waymarkTabPaint = function(self, active, hover)
+    if glowSet then
+      if active then
+        fade(true)
+      else
+        fade(false)
+      end
+    elseif accent then
+      for _, e in pairs(accent) do
+        e:SetShown(active == true)
+      end
+    end
+    if rim then
+      for _, e in pairs(rim) do
+        e:SetShown(true)
+      end
+    end
+    icon:SetAlpha((active or hover) and 1 or 0.8)
+    pcall(icon.SetDesaturated, icon, not (active or hover))
+  end
+  return parts
+end
+
+---------------------------------------------------------------------------
+-- Symbolrahmen, Zeilen-Unterlage
+---------------------------------------------------------------------------
+
+-- Rahmen um ein Symbol (Atlas "spellbook-item-iconframe"). Liefert die Textur des Rahmens (OVERLAY) oder nil, wenn der Atlas fehlt;
+-- icon.waymarkFrameHover ist das Aufleuchten beim Darüberfahren (Atlas "...-hover", ADD), wenn es das gibt.
+function Skin.iconFrame(parent, icon, pad)
+  if not has(A.iconFrame) then
+    return nil
+  end
+  pad = pad or 3
+  local frameTex = atlasTex(parent, A.iconFrame, "OVERLAY", 2, false)
+  frameTex:SetPoint("TOPLEFT", icon, "TOPLEFT", -pad, pad)
+  frameTex:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", pad, -pad)
+  if has(A.iconFrameHover) then
+    local hoverTex = atlasTex(parent, A.iconFrameHover, "OVERLAY", 3, false)
+    hoverTex:SetPoint("TOPLEFT", icon, "TOPLEFT", -pad - 1, pad + 1)
+    hoverTex:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", pad + 1, -pad - 1)
+    pcall(hoverTex.SetBlendMode, hoverTex, "ADD")
+    hoverTex:Hide()
+    icon.waymarkFrameHover = hoverTex
+    icon.waymarkFrameFade = Skin.fader(hoverTex, 0.15)
+  end
+  return frameTex
+end
+
+-- Unterlage hinter einer Zeile (Atlas "spellbook-item-backplate"); liefert die Textur oder nil
+function Skin.rowPlate(row)
+  if not has(A.rowPlate) then
+    return nil
+  end
+  local plate = atlasTex(row, A.rowPlate, "BACKGROUND", -6, false)
+  plate:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
+  plate:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
+  plate:SetAlpha(0.9)
+  plate:Hide()
+  return plate
+end
+
+---------------------------------------------------------------------------
+-- Abschnittsbalken
+---------------------------------------------------------------------------
+
+local TONES = { green = "toneGreen", ochre = "toneOchre", blue = "toneBlue", red = "toneRed" }
+Skin.TONES = TONES
+
+-- Farbiger Balken wie im Zauberbuch (Grün: "Jetzt möglich", Ocker: "Es fehlt etwas", Blau: "Bald/Langfristig", Rot: "Noch nicht") mit Text links
+-- und einer Zahl rechts. Liefert ein Feld mit holder:Set(text, count, tone), :SetShown(an), .label, .countText. Der Aufrufer verankert ihn.
+function Skin.section(parent, text, count, tone)
+  local holder = CreateFrame("Frame", nil, parent)
+  holder:SetHeight(20)
+  local plate, plated = atlasTex(holder, A.backplate, "BACKGROUND", -5, false)
+  plate:SetAllPoints(holder)
+  if not plated then
+    plate:Hide()
+  end
+  holder.body = newTex(holder, "BACKGROUND", -4)
+  holder.body:SetAllPoints(holder)
+  holder.shade = newTex(holder, "BACKGROUND", -3)
+  holder.shade:SetPoint("TOPLEFT", holder, "TOPLEFT", 90, 0)
+  holder.shade:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+  Theme.ramp(holder.shade, "HORIZONTAL", "outline", 0, 0.28)
+  holder.top = newTex(holder, "BORDER", 1)
+  holder.top:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+  holder.top:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, 0)
+  holder.top:SetHeight(1)
+  Theme.fill(holder.top, "mist", 0.30)
+  holder.bottom = newTex(holder, "BORDER", 1)
+  holder.bottom:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+  holder.bottom:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+  holder.bottom:SetHeight(1)
+  Theme.fill(holder.bottom, "outline", 0.45)
+  holder.notch = newTex(holder, "BORDER", 2)
+  holder.notch:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+  holder.notch:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+  holder.notch:SetWidth(3)
+  Theme.fill(holder.notch, "outline", 0.35)
+  holder.label = Theme.text(holder, "band")
+  holder.label:SetPoint("LEFT", holder, "LEFT", 10, 0)
+  holder.label:SetPoint("RIGHT", holder, "RIGHT", -60, 0)
+  pcall(holder.label.SetWordWrap, holder.label, false)
+  pcall(holder.label.SetMaxLines, holder.label, 1)
+  holder.countText = Theme.text(holder, "bandCount")
+  holder.countText:SetJustifyH("RIGHT")
+  holder.countText:SetPoint("RIGHT", holder, "RIGHT", -8, 0)
+  holder.Set = function(self, newText, newCount, newTone)
+    local role = TONES[newTone or "green"] or TONES.green
+    Theme.gradient(self.body, "HORIZONTAL", role, role, 1, 0.95)
+    self.label:SetText(newText or "")
+    self.countText:SetText(newCount or "")
+  end
+  holder:Set(text, count, tone)
+  return holder
+end
+
+---------------------------------------------------------------------------
+-- Bildlaufleiste, Suchfeld
+---------------------------------------------------------------------------
+
+-- Bildlaufleiste im Stil des Spiels auf einem Schieberegler (Spur oben, Mitte, unten; Griff mit Kappen). Liefert true, wenn alle Teile
+-- da sind; sonst bleibt es bei der flachen Fläche von Theme.slider.
+function Skin.scrollbar(slider, thumbWidth, thumbHeight)
+  local names = { A.scrollTrackTop, A.scrollTrackMiddle, A.scrollTrackBottom, A.scrollThumbTop, A.scrollThumbMiddle, A.scrollThumbBottom }
+  for _, name in ipairs(names) do
+    if not has(name) then
+      return false
+    end
+  end
+  local top = atlasTex(slider, A.scrollTrackTop, "BACKGROUND", 0, true)
+  top:SetPoint("TOP", slider, "TOP", 0, 0)
+  local bottom = atlasTex(slider, A.scrollTrackBottom, "BACKGROUND", 0, true)
+  bottom:SetPoint("BOTTOM", slider, "BOTTOM", 0, 0)
+  local middle = atlasTex(slider, A.scrollTrackMiddle, "BACKGROUND", 0, false)
+  middle:SetPoint("TOPLEFT", top, "BOTTOMLEFT", 0, 0)
+  middle:SetPoint("BOTTOMRIGHT", bottom, "TOPRIGHT", 0, 0)
+  pcall(middle.SetVertTile, middle, true)
+  local thumb = atlasTex(slider, A.scrollThumbMiddle, "OVERLAY", 0, false)
+  thumb:SetSize(thumbWidth or 8, thumbHeight or 24)
+  local capTop = atlasTex(slider, A.scrollThumbTop, "OVERLAY", 1, true)
+  capTop:SetPoint("BOTTOM", thumb, "TOP", 0, 0)
+  local capBottom = atlasTex(slider, A.scrollThumbBottom, "OVERLAY", 1, true)
+  capBottom:SetPoint("TOP", thumb, "BOTTOM", 0, 0)
+  Compat.callMethod(slider, "SetThumbTexture", thumb)
+  return true
+end
+
+-- Suchfeld im Stil des Spiels: Rand aus Atlanten (links, Mitte, rechts) und eine Lupe. Liefert true, wenn alle Teile da sind. Der Aufrufer
+-- rückt Text und Hinweis um Skin.SEARCH_INSET nach rechts, weil die Lupe links im Feld steht.
+Skin.SEARCH_INSET = 20
+
+function Skin.search(edit)
+  for _, name in ipairs({ A.searchLeft, A.searchRight, A.searchMiddle, A.searchGlass }) do
+    if not has(name) then
+      return false
+    end
+  end
+  if edit.waymarkEdges then
+    for _, side in pairs(edit.waymarkEdges) do
+      side:Hide()
+    end
+  end
+  if edit.waymarkBg then
+    edit.waymarkBg:Hide()
+  end
+  local left = atlasTex(edit, A.searchLeft, "BACKGROUND", 0, false)
+  local lw = Compat.atlasSize(A.searchLeft)
+  left:SetPoint("TOPLEFT", edit, "TOPLEFT", 0, 0)
+  left:SetPoint("BOTTOMLEFT", edit, "BOTTOMLEFT", 0, 0)
+  left:SetWidth(lw or 8)
+  local right = atlasTex(edit, A.searchRight, "BACKGROUND", 0, false)
+  local rw = Compat.atlasSize(A.searchRight)
+  right:SetPoint("TOPRIGHT", edit, "TOPRIGHT", 0, 0)
+  right:SetPoint("BOTTOMRIGHT", edit, "BOTTOMRIGHT", 0, 0)
+  right:SetWidth(rw or 8)
+  local middle = atlasTex(edit, A.searchMiddle, "BACKGROUND", 0, false)
+  middle:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0)
+  middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", 0, 0)
+  pcall(middle.SetHorizTile, middle, true)
+  local glass = atlasTex(edit, A.searchGlass, "OVERLAY", 0, false)
+  glass:SetSize(12, 12)
+  glass:SetPoint("LEFT", edit, "LEFT", 6, 0)
+  Compat.callMethod(edit, "SetTextInsets", Skin.SEARCH_INSET, 6, 0, 0)
+  edit.waymarkSkinned = true
+  return true
+end
+
+---------------------------------------------------------------------------
+-- Glanz auf Balken
+---------------------------------------------------------------------------
+
+-- Glanz, der alle paar Sekunden einmal über die Füllung eines Balkens läuft (Textur ADD, Translation), und ein goldenes Leuchten, wenn der
+-- Balken voll ist. Wird von Theme.bar nach jedem SetProgress gerufen. Nur im Zauberbuch und nur mit "Effekte". Alles über Animationsgruppen,
+-- nie über OnUpdate. Annahme, im Spiel prüfen: CreateAnimation("Translation") mit SetOffset, SetLooping("REPEAT") und SetClipsChildren.
+function Skin.barEffects(bar, progress, done, fillWidth)
+  local on = Skin.effectsOn()
+  local fx = bar.waymarkFx
+  if not on then
+    if fx then
+      fx.clip:Hide()
+      fx.glow:Hide()
+      if fx.group then
+        pcall(fx.group.Stop, fx.group)
+      end
+    end
+    return
+  end
+  if not fx then
+    fx = {}
+    bar.waymarkFx = fx
+    fx.clip = CreateFrame("Frame", nil, bar)
+    pcall(fx.clip.SetClipsChildren, fx.clip, true)
+    fx.clip:SetPoint("TOPLEFT", bar.fill, "TOPLEFT", 0, 0)
+    fx.clip:SetPoint("BOTTOMLEFT", bar.fill, "BOTTOMLEFT", 0, 0)
+    fx.shine = newTex(fx.clip, "OVERLAY", 2)
+    fx.shine:SetSize(18, 20)
+    fx.shine:SetPoint("LEFT", fx.clip, "LEFT", -18, 0)
+    Theme.ramp(fx.shine, "HORIZONTAL", "mist", 0, 0.5)
+    pcall(fx.shine.SetBlendMode, fx.shine, "ADD")
+    fx.glow = newTex(bar, "OVERLAY", 1)
+    fx.glow:SetAllPoints(bar.fill)
+    Theme.fill(fx.glow, "glow", 0.35)
+    pcall(fx.glow.SetBlendMode, fx.glow, "ADD")
+    fx.glow:Hide()
+    local group = newGroup(fx.shine)
+    local sweep = group and newAnim(group, "Translation")
+    local pause = group and newAnim(group, "Alpha")
+    if group and sweep and pause then
+      pcall(sweep.SetOffset, sweep, 100, 0)
+      pcall(sweep.SetDuration, sweep, 0.9)
+      pcall(sweep.SetOrder, sweep, 1)
+      pcall(pause.SetFromAlpha, pause, 1)
+      pcall(pause.SetToAlpha, pause, 1)
+      pcall(pause.SetDuration, pause, 3.6)
+      pcall(pause.SetOrder, pause, 2)
+      pcall(group.SetLooping, group, "REPEAT")
+      fx.group, fx.sweep = group, sweep
+    end
+  end
+  local shown = progress > 0.04 and fillWidth > 24
+  fx.clip:SetShown(shown)
+  fx.glow:SetShown(done == true)
+  if fx.group then
+    if shown then
+      -- der Glanz läuft über die ganze Füllung: Weg = Breite der Füllung plus Breite des Glanzes
+      pcall(fx.sweep.SetOffset, fx.sweep, fillWidth + 18, 0)
+      if not fx.playing then
+        fx.playing = true
+        pcall(fx.group.Play, fx.group)
+      end
+    else
+      fx.playing = false
+      pcall(fx.group.Stop, fx.group)
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Leiste und Meldung
+---------------------------------------------------------------------------
+
+-- Pergament-Grund der Leiste "Meine Ziele" (Atlas "QuestLog-main-background"); liefert die Textur oder nil. Theme.setWindowAlpha stellt ihre Deckkraft nach.
+function Skin.panelArt(frame, alpha)
+  if not has(A.questBg) then
+    return nil
+  end
+  local art = atlasTex(frame, A.questBg, "BACKGROUND", -2, false)
+  art:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+  art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+  art:SetAlpha(alpha or 0.9)
+  return art
+end
+
+-- Meldung "Ziel erreicht": Erfolgs-Hintergrund, Rahmen für das Symbol, Glanz-Wischer und kurzes Funkeln (2 bis 3 Sterne).
+-- Liefert { play = Funktion, hasBackground = bool } oder nil, wenn der Hintergrund fehlt (dann bleibt es beim Fenster von Theme).
+-- Alles über Animationsgruppen; ohne "Effekte" bleiben nur der Hintergrund und der Rahmen.
+function Skin.toast(frame, badge)
+  if not has(A.toastBg) then
+    return nil
+  end
+  local art = { sparks = {} }
+  art.bg = atlasTex(frame, A.toastBg, "BACKGROUND", -2, false)
+  art.bg:SetAllPoints(frame)
+  if badge and has(A.toastIconFrame) then
+    art.iconFrame = atlasTex(frame, A.toastIconFrame, "OVERLAY", 3, false)
+    art.iconFrame:SetPoint("TOPLEFT", badge, "TOPLEFT", -4, 4)
+    art.iconFrame:SetPoint("BOTTOMRIGHT", badge, "BOTTOMRIGHT", 4, -4)
+  end
+  art.clip = CreateFrame("Frame", nil, frame)
+  art.clip:SetAllPoints(frame)
+  pcall(art.clip.SetClipsChildren, art.clip, true)
+  local shineName = has(A.toastShine) and A.toastShine or nil
+  art.shine = newTex(art.clip, "OVERLAY", 4)
+  art.shine:SetSize(60, 90)
+  art.shine:SetPoint("LEFT", art.clip, "LEFT", -60, 0)
+  if shineName then
+    Compat.setAtlas(art.shine, shineName, false)
+  else
+    Theme.ramp(art.shine, "HORIZONTAL", "mist", 0, 0.45)
+  end
+  pcall(art.shine.SetBlendMode, art.shine, "ADD")
+  art.glow = newTex(frame, "OVERLAY", 2)
+  art.glow:SetPoint("TOPLEFT", frame, "TOPLEFT", -10, 10)
+  art.glow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 10, -10)
+  if not Compat.setAtlas(art.glow, A.toastGlow, false) then
+    art.glow:Hide()
+  else
+    pcall(art.glow.SetBlendMode, art.glow, "ADD")
+    art.glow:SetAlpha(0.7)
+  end
+  -- Funkeln: kleine Sterne an festen Stellen, jeder blendet kurz auf und aus (zeitversetzt)
+  local places = { { 40, -14 }, { 150, -40 }, { 300, -16 } }
+  for index, place in ipairs(places) do
+    local spark = newTex(frame, "OVERLAY", 5)
+    spark:SetSize(14, 14)
+    spark:SetPoint("CENTER", frame, "TOPLEFT", place[1], place[2])
+    if not (shineName and Compat.setAtlas(spark, shineName, false)) then
+      pcall(spark.SetTexture, spark, SPARK_TEXTURE)
+    end
+    pcall(spark.SetBlendMode, spark, "ADD")
+    spark:SetAlpha(0)
+    local group = newGroup(spark)
+    local up = group and newAnim(group, "Alpha")
+    local down = group and newAnim(group, "Alpha")
+    if group and up and down then
+      pcall(up.SetFromAlpha, up, 0)
+      pcall(up.SetToAlpha, up, 1)
+      pcall(up.SetDuration, up, 0.25)
+      pcall(up.SetOrder, up, 1)
+      pcall(up.SetStartDelay, up, 0.15 * index)
+      pcall(down.SetFromAlpha, down, 1)
+      pcall(down.SetToAlpha, down, 0)
+      pcall(down.SetDuration, down, 0.45)
+      pcall(down.SetOrder, down, 2)
+    else
+      group = nil
+    end
+    art.sparks[index] = { tex = spark, group = group }
+  end
+  local sweepGroup = newGroup(art.shine)
+  local sweep = sweepGroup and newAnim(sweepGroup, "Translation")
+  if sweepGroup and sweep then
+    pcall(sweep.SetOffset, sweep, 460, 0)
+    pcall(sweep.SetDuration, sweep, 0.8)
+    pcall(sweep.SetOrder, sweep, 1)
+    pcall(sweep.SetStartDelay, sweep, 0.2)
+  else
+    sweepGroup = nil
+  end
+  art.play = function()
+    local on = Skin.effectsOn()
+    art.shine:SetShown(on)
+    art.glow:SetShown(on and Compat.atlasExists(A.toastGlow))
+    for _, spark in ipairs(art.sparks) do
+      pcall(spark.tex.SetAlpha, spark.tex, 0)
+      if spark.group then
+        pcall(spark.group.Stop, spark.group)
+        if on then
+          pcall(spark.group.Play, spark.group)
+        end
+      end
+    end
+    if sweepGroup then
+      pcall(sweepGroup.Stop, sweepGroup)
+      if on then
+        pcall(sweepGroup.Play, sweepGroup)
+      end
+    end
+  end
+  art.hasBackground = true
+  return art
+end

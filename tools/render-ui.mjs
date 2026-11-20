@@ -8,6 +8,7 @@
 //   node tools/render-ui.mjs --only leiste,hub  nur diese Szenen
 //   node tools/render-ui.mjs --out <Ordner>     anderer Zielordner
 //   node tools/render-ui.mjs --look classic     klassisches Aussehen (0.6.0) nach design/spiegel/klassisch/ (npm run spiegel -- --look classic)
+//   node tools/render-ui.mjs --look warm        Modern warm (0.7.x) nach design/spiegel/warm/ (Standard ist das Zauberbuch: design/spiegel/)
 //
 // Ablauf: Mock mit Zeichenhilfen (Mock.renderAids) -> Addon laden -> Szene herstellen -> Mock.dumpUI() liefert alle Rahmen und
 // Regionen mit Ankern, Größen, Farben und Texten -> Layout-Auflöser macht daraus absolute Rechtecke (UIParent = 1600 x 900,
@@ -33,8 +34,9 @@ const argValue = (name, fallback) => {
 };
 const LANG = argValue("--lang", "de");
 const ONLY = argValue("--only", "").split(",").map((s) => s.trim()).filter(Boolean);
-const LOOK = argValue("--look", "warm") === "classic" ? "classic" : "warm";
-const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? "design/spiegel" : `design/spiegel/${LANG}`) + (LOOK === "classic" ? "/klassisch" : "")));
+const LOOK_ARG = argValue("--look", "book");
+const LOOK = LOOK_ARG === "classic" ? "classic" : LOOK_ARG === "warm" ? "warm" : "book";
+const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? "design/spiegel" : `design/spiegel/${LANG}`) + (LOOK === "classic" ? "/klassisch" : LOOK === "warm" ? "/warm" : "")));
 const SCREEN = { w: 1600, h: 900 };
 
 // ---------------------------------------------------------------------------
@@ -453,7 +455,8 @@ function wowHtml(text) {
   return out + "</span>".repeat(open);
 }
 
-const fontFamily = (p) => (/ARIALN/i.test(p || "") ? "'Arial Narrow',Arial,sans-serif" : "Georgia,'Times New Roman',serif");
+const fontFamily = (p) => (/ARIALN/i.test(p || "") ? "'Arial Narrow',Arial,sans-serif" : /MORPHEUS/i.test(p || "") ? "'Palatino Linotype','Book Antiqua',Georgia,serif" : "Georgia,'Times New Roman',serif");
+const fontExtra = (p) => (/MORPHEUS/i.test(p || "") ? ";font-style:italic;font-weight:600" : "");
 
 // Texturpfad -> Ersatzfläche. Liefert { css, label } oder null, wenn der Pfad nicht erkannt wird.
 function textureStand(tex, vertex, ctx) {
@@ -468,6 +471,7 @@ function textureStand(tex, vertex, ctx) {
     const hue = hash % 360;
     return { css: `background:linear-gradient(135deg,hsl(${hue},45%,42%),hsl(${hue},45%,24%));border:1px solid #000;color:#fff;font:600 11px Georgia,serif;display:grid;place-items:center`, text: name[0]?.toUpperCase() || "?" };
   }
+  if (/^Portrait:/i.test(t)) return { css: "background:radial-gradient(circle at 50% 38%,#e8c9a0 0 22%,transparent 23%),radial-gradient(ellipse at 50% 100%,#5b6f8a 0 38%,transparent 39%),linear-gradient(#7aa0c8,#3d5a7a);border-radius:50%" };
   if (/UI-CheckBox-Up|UI-CheckBox-Down/i.test(t)) return { css: "background:#1b140d;border:2px solid #8a7a52;border-radius:3px;box-sizing:border-box" };
   if (/UI-CheckBox-Check/i.test(t)) return { css: "color:#ffd100;font:700 18px Georgia,serif;display:grid;place-items:center", text: "✓" };
   if (/UI-Panel-Button|UI-DialogBox-Button|Buttons[\\/]UI-Panel/i.test(t)) return { css: BUTTON_CSS };
@@ -476,6 +480,49 @@ function textureStand(tex, vertex, ctx) {
   ctx.warn(`Textur nicht nachgebaut (graue Ersatzfläche): ${t}`);
   return { css: "background:repeating-linear-gradient(45deg,#555 0 4px,#444 4px 8px);opacity:.8", label: t.split(/[\\/]/).pop() };
 }
+
+// Atlas des Spiels -> Ersatzfläche im Stil von Entwurf D (Spiegel: Spielgrafiken angenähert). Liefert { css, inner? } oder null.
+const PARCH = "radial-gradient(ellipse at 50% 30%,#eddcae 0,#e2cc99 55%,#d0b47c 100%)";
+const DIAMOND = '<i style="position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3px 0 0 -3px;transform:rotate(45deg);background:#8a6a2c;box-shadow:0 0 0 1px #3d2b0e"></i>';
+const ATLAS_CSS = {
+  "spellbook-background-evergreen-header": { css: "background:linear-gradient(180deg,#31503c 0%,#1d3225 60%,#14241a 100%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)" },
+  "spellbook-background-evergreen-left": { css: `background:${PARCH},linear-gradient(90deg,rgba(90,60,20,.18),transparent 12%)` },
+  "spellbook-background-evergreen-right": { css: `background:${PARCH},linear-gradient(270deg,rgba(90,60,20,.18),transparent 12%)` },
+  "spellbook-background-evergreen-ribbon": { css: "background:linear-gradient(90deg,#6e1a13,#b3342a 50%,#6e1a13);clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:0 3px 6px rgba(0,0,0,.4)" },
+  "spellbook-list-backplate": { css: "background:rgba(70,44,14,.16)" },
+  "spellbook-divider": { css: "background:linear-gradient(90deg,transparent,#8a6a2c 16%,#8a6a2c 84%,transparent) center/100% 2px no-repeat", inner: DIAMOND },
+  "spellbook-item-iconframe": { css: "border:2px solid #c9a050;border-radius:4px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000" },
+  "spellbook-item-iconframe-hover": { css: "border-radius:5px;box-shadow:0 0 10px 3px rgba(255,214,120,.85)" },
+  "spellbook-item-iconframe-inactive": { css: "border:2px solid #7d6a48;border-radius:4px;box-shadow:0 0 0 1px #000" },
+  "spellbook-item-backplate": { css: "background:linear-gradient(90deg,rgba(255,250,230,.5),rgba(255,250,230,.22));border:1px solid rgba(110,80,35,.35);border-radius:3px" },
+  "UI-Frame-Portrait": { css: "border-radius:50%;border:4px solid #c9a050;box-shadow:inset 0 0 0 2px #000,0 0 0 1px #000,0 2px 6px rgba(0,0,0,.5)" },
+  "UI-Frame-PortraitMetal-CornerTopLeft": { css: "background:radial-gradient(circle at 38px 39px,transparent 0 31px,#e2c072 32px,#7a5a22 38px,transparent 39px),linear-gradient(135deg,transparent 0 55%,rgba(122,90,34,.0) 56%)" },
+  "UI-Frame-Metal-CornerTopRight": { css: "background:linear-gradient(225deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 12px 3px 3px;opacity:.9" },
+  "UI-Frame-Metal-CornerBottomLeft": { css: "background:linear-gradient(45deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 3px 3px 12px;opacity:.9" },
+  "UI-Frame-Metal-CornerBottomRight": { css: "background:linear-gradient(315deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 3px 12px 3px;opacity:.9" },
+  "_UI-Frame-Metal-EdgeTop": { css: "background:linear-gradient(180deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset 0 -1px 0 #000" },
+  "_UI-Frame-Metal-EdgeBottom": { css: "background:linear-gradient(0deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset 0 1px 0 #000" },
+  "!UI-Frame-Metal-EdgeLeft": { css: "background:linear-gradient(90deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset -1px 0 0 #000" },
+  "!UI-Frame-Metal-EdgeRight": { css: "background:linear-gradient(270deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset 1px 0 0 #000" },
+  "RedButton-Exit": { css: "background:linear-gradient(#cf3d2d,#7b170f);border:2px solid #dcb968;border-radius:4px;box-shadow:0 0 0 1px #000", inner: '<span style="position:absolute;inset:0;display:grid;place-items:center;color:#ffe9a8;font:700 16px Georgia">×</span>' },
+  "RedButton-exit-pressed": { css: "background:linear-gradient(#7b170f,#4e0d08);border:2px solid #b8913f;border-radius:4px" },
+  "RedButton-Highlight": { css: "background:rgba(255,200,120,.35);border-radius:4px" },
+  "common-search-border-left": { css: "background:rgba(255,250,230,.6);border:1px solid #8a6a2c;border-right:0;border-radius:9px 0 0 9px" },
+  "common-search-border-right": { css: "background:rgba(255,250,230,.6);border:1px solid #8a6a2c;border-left:0;border-radius:0 9px 9px 0" },
+  "common-search-border-middle": { css: "background:rgba(255,250,230,.6);border-top:1px solid #8a6a2c;border-bottom:1px solid #8a6a2c" },
+  "common-search-magnifyingglass": { css: "", inner: '<i style="position:absolute;left:1px;top:1px;width:8px;height:8px;border:2px solid #5a4118;border-radius:50%"></i><i style="position:absolute;left:8px;top:9px;width:5px;height:2px;background:#5a4118;transform:rotate(45deg)"></i>' },
+  "minimal-scrollbar-track-top": { css: "background:rgba(70,44,14,.4);border-radius:4px 4px 0 0" },
+  "!minimal-scrollbar-track-middle": { css: "background:rgba(70,44,14,.4)" },
+  "minimal-scrollbar-track-bottom": { css: "background:rgba(70,44,14,.4);border-radius:0 0 4px 4px" },
+  "minimal-scrollbar-small-thumb-top": { css: "background:#a8844a;border-radius:4px 4px 0 0" },
+  "minimal-scrollbar-small-thumb-middle": { css: "background:linear-gradient(90deg,#b8935a,#7a5a24);border-radius:1px" },
+  "minimal-scrollbar-small-thumb-bottom": { css: "background:#7a5a24;border-radius:0 0 4px 4px" },
+  "ui-achievement-alert-background": { css: "background:linear-gradient(180deg,#3d2e1c,#1d150c);border:2px solid #b8913f;border-radius:6px;box-shadow:inset 0 0 0 1px #000,inset 0 0 14px rgba(255,200,100,.2)" },
+  "ui-achievement-alert-glow-glow": { css: "box-shadow:0 0 16px 4px rgba(255,200,90,.5);border-radius:8px" },
+  "ui-achievement-alert-glow-shine": { css: "background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)" },
+  "ui-achievement-iconframe": { css: "border:2px solid #dcb968;border-radius:4px;box-shadow:0 0 0 1px #000,0 0 8px rgba(255,200,90,.5)" },
+  "QuestLog-main-background": { css: "background:linear-gradient(180deg,#e6d4a4,#d4bc86)" },
+};
 
 const BUTTON_CSS = "background:linear-gradient(#8a2216,#4a0e08);border:1px solid #a98a3a;border-radius:3px;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(255,210,100,.25)";
 const TEMPLATE_FRAME = /^(BasicFrameTemplate|BasicFrameTemplateWithInset|ButtonFrameTemplate|DialogBoxFrame|UIPanelDialogTemplate|PortraitFrameTemplate|SimplePanelTemplate)$/;
@@ -628,11 +675,18 @@ function renderStage(dump, opts = {}) {
         if (st.text) inner = esc(st.text);
         if (st.label) inner = `<i class="lbl">${esc(st.label)}</i>`;
       } else if (n.atlas) {
-        css = "background:repeating-linear-gradient(45deg,#556 0 4px,#445 4px 8px);opacity:.8";
-        inner = `<i class="lbl">${esc(n.atlas)}</i>`;
-        lay.warn(`Atlas nicht nachgebaut (Ersatzfläche): ${n.atlas}`);
+        const stand = ATLAS_CSS[n.atlas];
+        if (stand) {
+          css = stand.css;
+          if (stand.inner) inner = stand.inner;
+        } else {
+          css = "background:repeating-linear-gradient(45deg,#556 0 4px,#445 4px 8px);opacity:.8";
+          inner = `<i class="lbl">${esc(n.atlas)}</i>`;
+          lay.warn(`Atlas nicht nachgebaut (Ersatzfläche): ${n.atlas}`);
+        }
       }
       if (n.desat) css += ";filter:grayscale(1)";
+      if (String(n.blend).toUpperCase() === "ADD") css += ";mix-blend-mode:screen";
     } else if (n.kind === "FontString") {
       const fs = (n.font?.size || 12) * es;
       const color = n.textColor || n.font?.color || [1, 1, 1, 1];
@@ -641,8 +695,11 @@ function renderStage(dump, opts = {}) {
       const metrics = lay.textMetrics(n, r.w);
       // Schätzt die Schätzung einen Einzeiler, wird nicht umbrochen (die Ersatzschrift darf nicht allein deshalb umbrechen)
       const wrap = n.wordWrap !== false && metrics.lines > 1;
-      css = `font:${n.font?.flags && /BOLD/i.test(n.font.flags) ? "700 " : ""}${px(fs)}/${LINE_HEIGHT} ${fontFamily(n.font?.path)};color:${rgba(color)};text-align:${justify};display:flex;flex-direction:column;justify-content:${v === "TOP" ? "flex-start" : v === "BOTTOM" ? "flex-end" : "center"};white-space:${wrap ? "normal" : "nowrap"}`;
-      if (/FRIZ/i.test(n.font?.path || "") || n.font?.name) css += ";text-shadow:1px 1px 0 #000";
+      css = `font:${n.font?.flags && /BOLD/i.test(n.font.flags) ? "700 " : ""}${px(fs)}/${LINE_HEIGHT} ${fontFamily(n.font?.path)}${fontExtra(n.font?.path)};color:${rgba(color)};text-align:${justify};display:flex;flex-direction:column;justify-content:${v === "TOP" ? "flex-start" : v === "BOTTOM" ? "flex-end" : "center"};white-space:${wrap ? "normal" : "nowrap"}`;
+      if (n.font?.shadow) {
+        const so = n.font.shadowOffset || [1, -1];
+        if ((n.font.shadow[3] ?? 1) > 0) css += `;text-shadow:${so[0]}px ${-so[1]}px 0 ${rgba(n.font.shadow)}`;
+      } else if (/FRIZ/i.test(n.font?.path || "") || n.font?.name) css += ";text-shadow:1px 1px 0 #000";
       let spanStyle = "";
       if (n.maxLines === 1) spanStyle = ' style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"';
       else if (n.maxLines > 1) spanStyle = ` style="display:-webkit-box;-webkit-line-clamp:${n.maxLines};-webkit-box-orient:vertical;overflow:hidden"`;
@@ -677,13 +734,20 @@ function renderStage(dump, opts = {}) {
         const border = n.bdBorder ? rgba(n.bdBorder) : n.bd?.edgeFile ? "#7d6a3c" : "transparent";
         parts.push(`background:${bg};border:${px(edge)} solid ${border};box-sizing:border-box`);
       }
+      if (n.kind === "PlayerModel") {
+        // Das 3D-Modell: im Spiegel eine Kulisse mit Umriss (Spielgrafik angenähert)
+        parts.push("background:radial-gradient(ellipse at 50% 30%,rgba(255,244,214,.55),rgba(120,92,50,.35) 70%),linear-gradient(#cdb888,#a58a58);box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)");
+        inner += '<i style="position:absolute;left:50%;top:14%;width:15%;height:11%;margin-left:-7.5%;border-radius:50%;background:#5b6f8a"></i><i style="position:absolute;left:50%;top:27%;width:34%;height:46%;margin-left:-17%;border-radius:40% 40% 8% 8%;background:linear-gradient(#6d83a3,#3d5272)"></i><i class="lbl" style="left:4px;bottom:2px">3D-Modell</i>';
+      }
       if (n.kind === "StatusBar") {
         const frac = n.max > n.min ? Math.max(0, Math.min(1, ((n.value ?? n.min) - n.min) / (n.max - n.min))) : 0;
         parts.push("background:rgba(0,0,0,.5);border:1px solid #000;box-sizing:border-box");
         inner += `<i class="fill" style="width:${num(frac * 100)}%;background:${rgba(n.barColor || [0.1, 0.8, 0.2, 1])}"></i>`;
       }
       if ((n.kind === "Button" || n.kind === "EditBox") && n.text && !tpl) {
-        inner += `<span class="lab">${wowHtml(n.text)}</span>`;
+        const tc = n.textColor || n.font?.color;
+        const edit = n.kind === "EditBox";
+        inner += `<span class="lab" style="${tc ? `color:${rgba(tc)};` : ""}${edit ? `justify-content:flex-start;padding-left:6px;font:${px((n.font?.size || 12) * es)} ${fontFamily(n.font?.path || "ARIALN")};text-shadow:none;` : ""}">${wowHtml(n.text)}</span>`;
       }
       css = parts.join(";");
       cls += ` k-${n.kind}`;
@@ -881,6 +945,7 @@ body{margin:0;background:#0b0d12;color:#ddd;font-family:"Segoe UI",system-ui,san
 .intro{padding:10px 16px;font-size:13px;color:#8f99aa;border-bottom:1px solid #1d222b}
 .stagewrap{padding:16px}
 .stagewrap h2{font:600 13px "Segoe UI";color:#cfd6e2;margin:0 0 6px}
+.approx{display:inline-block;margin-left:10px;padding:1px 8px;border:1px solid #6b5a33;border-radius:10px;color:#e0c07a;font:600 11px "Segoe UI"}
 .stage{position:relative;overflow:hidden;border:1px solid #2a303c;border-radius:4px;margin-bottom:6px}
 .stage .bg{position:absolute;inset:0}
 .stage .inner{position:absolute;inset:0}
@@ -914,14 +979,16 @@ document.getElementById('frames').addEventListener('change',e=>body.classList.to
 document.getElementById('zoom').addEventListener('change',e=>{document.querySelectorAll('.stage').forEach(s=>{const z=+e.target.value;const b=s.querySelector('.box');b.style.transform='scale('+z+')';s.style.width=(s.dataset.w*z)+'px';s.style.height=(s.dataset.h*z)+'px'})});
 document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-a]');hover.textContent=t?t.dataset.a:''});
 document.getElementById('zoom').dispatchEvent(new Event('change'));
+const only=/^#s(\\d+)$/.exec(location.hash);if(only){document.querySelectorAll('.stagewrap').forEach((e,i)=>{if(i!==+only[1]-1)e.style.display='none'})}
 `;
 
+const APPROX = "Spiegel: Spielgrafiken angenähert";
 const NOT_CAN = `Was der Spiegel nicht kann: echte Blizzard-Texturen (Knöpfe, Rahmen, Symbole sind Ersatzflächen), die genaue Schriftbreite (Friz Quadrata wird als Georgia gezeichnet, Textbreiten sind geschätzt), Animationen, Darüberfahren und Drücken, Schriftglättung des Spiels, UI-Skalierung des Spielers. Er zeigt, was der Code baut (Anker, Größen, Farben, Texte, Reihenfolge) – ob es im Spiel genauso aussieht, muss weiter im Spiel geprüft werden.`;
 
 function pageHtml({ title, intro, stages, back = true }) {
   const stageHtml = stages.map((s) => {
     const warnings = s.warnings?.length ? `<div class="warn">Hinweise zum Zeichnen:<ul>${s.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "";
-    return `<section class="stagewrap"><h2>${esc(s.title)}</h2>
+    return `<section class="stagewrap"><h2>${esc(s.title)}${LOOK === "book" ? `<span class="approx">${APPROX}</span>` : ""}</h2>
 <div class="stage" data-w="${s.w}" data-h="${s.h}" style="width:${s.w}px;height:${s.h}px"><div class="box" style="width:${s.w}px;height:${s.h}px">
 <div class="bg" style="background:${SCENE_BG};background-size:${SCREEN.w}px ${SCREEN.h}px;background-position:${-s.cropX}px ${-s.cropTop}px"></div>
 <div class="inner">
@@ -941,7 +1008,7 @@ ${s.html}
 <label><input type="checkbox" id="frames"> Rahmen der Frames zeigen</label>
 <label>Zoom <select id="zoom"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
 <span id="hover">Mit der Maus über ein Teil fahren: Name, Art, Datei:Zeile, Maße</span></div>
-<div class="intro">${esc(title)} – ${esc(intro)} Version ${esc(VERSION)}, Sprache ${LANG}.</div>
+<div class="intro">${esc(title)} – ${esc(intro)} Version ${esc(VERSION)}, Sprache ${LANG}.${LOOK === "book" ? ` <b>${APPROX}</b> (Atlanten des Spiels sind hier Ersatzflächen).` : ""}</div>
 ${stageHtml}
 <footer>${esc(NOT_CAN)}</footer>
 <script>${SCRIPT}</script>

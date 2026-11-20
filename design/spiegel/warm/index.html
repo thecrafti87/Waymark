@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Waymark Spiegel</title><style>
+:root{--acc:#d9a93f}
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d12;color:#ddd;font-family:"Segoe UI",system-ui,sans-serif}
+.ctl{position:sticky;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:10px 16px;background:#111419;border-bottom:1px solid #262b35;font-size:13px}
+.ctl b{color:#fff;font-size:14px}.ctl a{color:var(--acc)}
+.ctl label{display:flex;align-items:center;gap:6px;color:#aab}
+.ctl select{background:#181c24;color:#ddd;border:1px solid #333a47;border-radius:4px;padding:2px 4px}
+#hover{margin-left:auto;font:12px ui-monospace,Consolas,monospace;color:#9fb3c8;max-width:55%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.intro{padding:10px 16px;font-size:13px;color:#8f99aa;border-bottom:1px solid #1d222b}
+.stagewrap{padding:16px}
+.stagewrap h2{font:600 13px "Segoe UI";color:#cfd6e2;margin:0 0 6px}
+.approx{display:inline-block;margin-left:10px;padding:1px 8px;border:1px solid #6b5a33;border-radius:10px;color:#e0c07a;font:600 11px "Segoe UI"}
+.stage{position:relative;overflow:hidden;border:1px solid #2a303c;border-radius:4px;margin-bottom:6px}
+.stage .bg{position:absolute;inset:0}
+.stage .inner{position:absolute;inset:0}
+.stage .box{position:absolute;left:0;top:0;transform-origin:0 0}
+.n{position:absolute;box-sizing:border-box}
+.n.s>span{display:block}
+.n.f .lab{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;text-shadow:1px 1px 0 #000}
+.n .lbl{font:9px ui-monospace,Consolas,monospace;color:#cbd;position:absolute;left:1px;bottom:0;max-width:100%;overflow:hidden;white-space:nowrap}
+.n .inset{position:absolute;background:rgba(0,0,0,.35);border:1px solid #3a2f1c}
+.n .x{position:absolute;width:20px;height:20px;background:linear-gradient(#a23224,#5b130c);border:1px solid #c9a24a;border-radius:3px}
+.n .x::after{content:"×";position:absolute;inset:0;display:grid;place-items:center;color:#ffd100;font:700 16px Georgia}
+.n .fill{position:absolute;left:0;top:0;bottom:0}
+.n.tip{background:rgba(10,10,20,.93);border:1px solid #7a6a40;border-radius:3px;padding:8px 10px;font:12px/1.2 Georgia,serif;text-shadow:1px 1px 0 #000}
+.n.t.has-icon{display:grid;place-items:center}
+body.frames .n.f{outline:1px dashed rgba(0,230,255,.8);outline-offset:-1px}
+body.frames .n.s{outline:1px dotted rgba(255,80,220,.75);outline-offset:-1px}
+body.frames .n.t{outline:1px dotted rgba(255,220,0,.6);outline-offset:-1px}
+.warn{margin:4px 16px 14px;font-size:12px;color:#c9a56a}
+.warn ul{margin:2px 0 0 18px;padding:0}
+footer{padding:14px 16px 40px;font-size:12px;color:#7d8798;border-top:1px solid #1d222b}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;padding:16px}
+.cards a{display:block;padding:14px;border:1px solid #2a303c;border-radius:6px;background:#12161d;color:#dde;text-decoration:none}
+.cards a:hover{border-color:var(--acc)}.cards small{display:block;color:#8f99aa;margin-top:4px}
+</style></head>
+<body>
+<div class="ctl"><b>Waymark Spiegel</b><span>Version 0.8.0 · Stand 2026-11-20 · Sprache de</span></div>
+<div class="intro">Die echten Fenster des Addons, im Probelauf mit Beispieldaten geöffnet und als HTML gezeichnet. Neu bauen mit <code>npm run spiegel</code>.</div>
+<div class="cards">
+<a href="leiste.html"><b>Leiste „Meine Ziele“</b><small>Die Leiste am rechten Rand mit Beispielzielen: Gestern offen, Heute, Langfristig. Daneben dieselbe Leiste schmal (eingeklappt) und leer.</small></a>
+<a href="leiste-leveln.html"><b>Leiste „Meine Ziele“ beim Leveln (EXP-Buffs)</b><small>Der Abschnitt „EXP-Buffs“ ganz oben in der Leiste für einen Charakter unter Stufe 60: mit aktiven Buffs, mit allem fehlend (und Zelt-Hinweis), kurz vor dem Ablaufen, eingeklappt, schmal, dazu die kleine Meldung beim Ablaufen.</small></a>
+<a href="ablauf.html"><b>Eingabe-Ablauf „Neues Ziel“</b><small>Der Ablauf in drei Schritten: 1 Was willst du erreichen? 2 Einzelheiten (hier: Ruf, heute) 3 Für wann? mit Kontrollsatz.</small></a>
+<a href="hub.html"><b>Hauptfenster</b><small>Das Hauptfenster in den Reitern Stand (mit den Beispielzielen), Heute (Abendplaner), Schätze und den Einstellungen „Meine Ziele“.</small></a>
+<a href="meldungen.html"><b>Meldungen, Menü, Rückfrage, Tracker, Minikarte</b><small>Kleine Elemente einzeln: Toast „Ziel erreicht“, Rechtsklick-Menü an der Leiste, Rückfragefeld, Tracker „Jetzt dran“ und der Minikarten-Knopf mit Tooltip.</small></a>
+</div>
+<footer>Was der Spiegel nicht kann: echte Blizzard-Texturen (Knöpfe, Rahmen, Symbole sind Ersatzflächen), die genaue Schriftbreite (Friz Quadrata wird als Georgia gezeichnet, Textbreiten sind geschätzt), Animationen, Darüberfahren und Drücken, Schriftglättung des Spiels, UI-Skalierung des Spielers. Er zeigt, was der Code baut (Anker, Größen, Farben, Texte, Reihenfolge) – ob es im Spiel genauso aussieht, muss weiter im Spiel geprüft werden.</footer>
+</body></html>

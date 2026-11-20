@@ -309,8 +309,13 @@ function Diagnose.run()
       time = type(info) == "table" and info.time or 0,
     }
   end
+  local atlasRequired, atlasOptional
+  if ns.Skin then
+    atlasRequired, atlasOptional = ns.Skin.missing() -- 0.8.0: fehlende Spielgrafiken fürs Zauberbuch
+  end
   if ns.db then
     ns.db.diagnose = {
+      atlasMissing = ns.Skin and { required = atlasRequired, optional = atlasOptional, canAsk = ns.Skin.canAsk() } or nil,
       errors = errors,
       time = (type(time) == "function") and time() or 0,
       build = Diagnose.build,
@@ -326,6 +331,9 @@ function Diagnose.run()
     text = text .. " " .. string.format(L.diagUnknownNote, counts.unknown)
   end
   ns.print(text .. " " .. L.diagSaved)
+  if ns.Skin then
+    ns.safe("diagnose:atlas", ns.Skin.report) -- nennt die fehlenden Namen und das geltende Aussehen
+  end
   local result = lines
   lines = nil
   return result

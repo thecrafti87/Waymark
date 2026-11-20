@@ -10,6 +10,7 @@ local L = ns.L
 local Act = ns.Act
 local Treasures = ns.Treasures
 local Theme = ns.Theme
+local Skin = ns.Skin
 
 local Toast = { known = nil, pending = {}, lastShown = nil, waiting = false, generation = 0 }
 ns.Toast = Toast
@@ -259,6 +260,12 @@ local function buildGoalToast()
     ui.text:SetWidth(310)
     pcall(ui.text.SetWordWrap, ui.text, false)
     pcall(ui.text.SetMaxLines, ui.text, 1)
+    if Theme.book() then
+      -- Zauberbuch: Erfolgs-Hintergrund, Glanz-Wischer und Funkeln (Skin.toast); heller Text auf dem dunklen Grund
+      ui.art = Skin.toast(frame, ui.badge)
+      Compat.callMethod(ui.caption, "SetFontObject", Theme.font("toastCaption"))
+      Compat.callMethod(ui.text, "SetFontObject", Theme.font("toastBig"))
+    end
   else
     ui.text = Theme.text(frame, "rowTitle")
     ui.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -6)
@@ -319,6 +326,9 @@ showNextGoal = function()
   end
   goalUi.frame:Show()
   goalUi.fade()
+  if goalUi.art then
+    goalUi.art.play() -- Glanz und Funkeln (nur mit "Effekte")
+  end
   goalShowing = true
   Toast.goalShows = (Toast.goalShows or 0) + 1
   goalGeneration = goalGeneration + 1

@@ -12,6 +12,7 @@ local Planner = ns.Planner
 local Tracker = ns.Tracker
 local Timing = ns.Timing
 local Theme = ns.Theme
+local Skin = ns.Skin
 
 local Hub = {}
 ns.Hub = Hub
@@ -23,6 +24,7 @@ Hub.ui = ui
 local WIDTH, HEIGHT = 580, 512
 local ROW_HEIGHT, ROW_COUNT, MAX_SHOWN = 54, 5, 200
 local LIST_TOP = -128
+local REASON_HEIGHT = 22 -- Höhe des Grund-Textes einer Zeile (Zauberbuch: 26, damit zwei Zeilen ganz sichtbar sind)
 local LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT -- so viel Platz hat die Liste; die Zeilen sind je nach Art unterschiedlich hoch (0.7.0)
 local ROW_POOL = 12 -- so viele Zeilen werden höchstens gleichzeitig gezeigt (kurze Zeilen wie Überschriften brauchen wenig Platz)
 local NOTE_WIDTH = 430 -- Breite der Hinweiszeilen
@@ -33,7 +35,7 @@ local MIN_VALUES = { 1000, 5000, 10000, 50000, 200000 } -- 10 Silber, 50 Silber,
 local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" }
 local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
 local LANGUAGES = { { "auto", "langAuto" }, { "de", "langDe" }, { "en", "langEn" } }
-local LOOKS = { { "warm", "lookWarm" }, { "classic", "lookClassic" } }
+local LOOKS = { { "book", "lookBook" }, { "warm", "lookWarm" }, { "classic", "lookClassic" } }
 local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom Mittelpunkt der Minikarte
 
 local state = {
@@ -375,7 +377,7 @@ local function collect()
     -- "Nicht vergessen": Erinnerungen, dringende zuerst
     local reminders = ns.Reminders.list()
     if #reminders > 0 then
-      entries[#entries + 1] = { kind = "heading", text = headingText(L.remindHeading, L.remindHeadingCaps) }
+      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.remindHeading, L.remindHeadingCaps) }
       for _, item in ipairs(reminders) do
         entries[#entries + 1] = { kind = "remind", item = item }
       end
@@ -393,13 +395,13 @@ local function collect()
       end
     end
     if #plan.quick > 0 then
-      entries[#entries + 1] = { kind = "heading", text = headingText(L.planQuickHeading, L.planQuickHeadingCaps) }
+      entries[#entries + 1] = { kind = "heading", tone = "green", text = headingText(L.planQuickHeading, L.planQuickHeadingCaps) }
       for _, candidate in ipairs(plan.quick) do
         entries[#entries + 1] = { kind = "plan", candidate = candidate }
       end
     end
     if #plan.items > 0 then
-      entries[#entries + 1] = { kind = "heading", text = headingText(L.planOrderHeading, L.planOrderHeadingCaps) }
+      entries[#entries + 1] = { kind = "heading", tone = "green", text = headingText(L.planOrderHeading, L.planOrderHeadingCaps) }
       for number, candidate in ipairs(plan.items) do
         entries[#entries + 1] = { kind = "plan", candidate = candidate, number = number }
       end
@@ -414,7 +416,7 @@ local function collect()
       end
     end
     -- Woher die Minuten kommen
-    entries[#entries + 1] = { kind = "heading", text = headingText(L.planTimeHeading, L.planTimeHeadingCaps) }
+    entries[#entries + 1] = { kind = "heading", tone = "blue", text = headingText(L.planTimeHeading, L.planTimeHeadingCaps) }
     local learned = Timing.learned()
     if #learned == 0 then
       entries[#entries + 1] = { kind = "note", text = L.learnedNone }
@@ -433,7 +435,7 @@ local function collect()
     end
     -- Unten: die Einkaufsliste (nur wenn die Hilfe an ist)
     if ns.Act.enabled("shopping") then
-      entries[#entries + 1] = { kind = "heading", text = headingText(L.shopHeading, L.shopHeadingCaps) }
+      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.shopHeading, L.shopHeadingCaps) }
       entries[#entries + 1] = { kind = "note", text = L.shopExplain }
       local list = ns.Shopping.list()
       if #list == 0 then
@@ -483,7 +485,7 @@ local function collect()
     -- Gestern offen: abgelaufene, offene Heute-Ziele mit "Wieder aufnehmen" und "Weg damit"
     local carry = Goals.carryEntries()
     if #carry > 0 then
-      entries[#entries + 1] = { kind = "heading", text = headingText(L.carryHeading, L.carryHeadingCaps) }
+      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.carryHeading, L.carryHeadingCaps) }
       entries[#entries + 1] = { kind = "note", text = L.carryExplain }
       for _, item in ipairs(carry) do
         entries[#entries + 1] = { kind = "carry", item = item }
@@ -492,7 +494,7 @@ local function collect()
         entries[#entries + 1] = { kind = "carryall" }
       end
     end
-    entries[#entries + 1] = { kind = "heading", text = headingText(L.goalsHeading, L.goalsHeadingCaps) }
+    entries[#entries + 1] = { kind = "heading", tone = "green", text = headingText(L.goalsHeading, L.goalsHeadingCaps) }
     local list = Goals.list()
     local goalSettings = Hub.goalSettings()
     local needle = Hub.goalFilterText()
@@ -539,7 +541,7 @@ local function collect()
       entries[#entries + 1] = { kind = "note", text = L.goalsFiltered }
     end
     entries[#entries + 1] = { kind = "addgoal" }
-    entries[#entries + 1] = { kind = "heading", text = headingText(L.charsHeading, L.charsHeadingCaps) }
+    entries[#entries + 1] = { kind = "heading", tone = "blue", text = headingText(L.charsHeading, L.charsHeadingCaps) }
     local account = Goals.accountGold()
     local goldText = string.format(L.goldTotal, ns.formatMoney(account.sum))
     if account.other > 0 then
@@ -762,9 +764,16 @@ local function resetRow(row)
   row.title:SetWidth(250)
   row.where:SetWidth(250)
   row.reason:SetWidth(250)
-  row.reason:SetHeight(22)
+  row.reason:SetHeight(REASON_HEIGHT)
   row.barBg:Hide()
   row.rule:Hide()
+  if row.section then
+    row.section:Hide()
+  end
+  row.title:SetAlpha(1)
+  if row.plate then
+    row.plate:Hide()
+  end
   row.card.setShown(false)
   if row.waymarkHoverOff then
     row.waymarkHoverOff()
@@ -795,6 +804,11 @@ local function fillGoalRow(row, entry)
   row.title:SetText(title)
   row.title:SetWidth(245)
   pcall(row.title.SetMaxLines, row.title, 1)
+  if Theme.book() and e.def and e.def.icon then
+    -- Zauberbuch: das Symbol der Art des Ziels im Rahmen (wie in der Leiste)
+    row.icon:SetTexture(e.def.icon)
+    row.icon:Show()
+  end
   -- Marke "Heute" oder "Langfristig" und Prozent
   local mark = (e.span == "today") and L.spanToday or L.spanLong
   row.where:SetText(string.format(L.goalMarkLine, mark, string.format(L.goalPercent, math.floor(result.progress * 100 + 0.5))))
@@ -876,8 +890,17 @@ local function fillTextRow(row, entry)
     placeTexts(row, "heading")
     Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
     Theme.textColor(row.title, "title")
-    row.title:SetText(entry.text or "")
-    row.rule:SetShown(Theme.warm())
+    if row.section then
+      -- Zauberbuch: farbiger Abschnittsbalken statt Überschrift mit Linie
+      row.title:SetText(entry.text or "")
+      row.title:SetAlpha(0) -- der Text bleibt, gezeigt wird der Balken
+      row.section:Set(entry.text or "", nil, entry.tone)
+      row.section:Show()
+      row.rule:Hide()
+    else
+      row.title:SetText(entry.text or "")
+      row.rule:SetShown(Theme.warm())
+    end
   else
     placeTexts(row, "note")
     row.title:SetText("")
@@ -959,7 +982,15 @@ local function fillRestHeading(row)
   placeTexts(row, "heading")
   Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
   Theme.textColor(row.title, "title")
-  row.title:SetText(state.restOpen and headingText(L.planRestHeadingOpen, L.planRestHeadingOpenCaps) or headingText(L.planRestHeading, L.planRestHeadingCaps))
+  local headText = state.restOpen and headingText(L.planRestHeadingOpen, L.planRestHeadingOpenCaps) or headingText(L.planRestHeading, L.planRestHeadingCaps)
+  if row.section then
+    row.title:SetText(headText)
+    row.title:SetAlpha(0)
+    row.section:Set(headText, nil, "red")
+    row.section:Show()
+  else
+    row.title:SetText(headText)
+  end
   row.where:SetText("")
   row.reason:SetText("")
 end
@@ -973,6 +1004,9 @@ local function fillGoStandRow(row)
   row.hide:Show()
   row.hideMode = "gostand"
 end
+
+-- Zauberbuch: Arten von Zeilen mit Unterlage (Skin.rowPlate)
+local PLATE_KINDS = { find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
 
 local function fillRow(row, entry)
   row.entry = entry
@@ -1015,6 +1049,9 @@ local function fillRow(row, entry)
     fillGoStandRow(row)
   else
     fillMoreRow(row, entry)
+  end
+  if row.plate then
+    row.plate:SetShown(PLATE_KINDS[entry.kind] == true) -- Zauberbuch: Unterlage hinter den Zeilen mit Inhalt
   end
 end
 
@@ -1111,9 +1148,10 @@ local function newRowButton(parent, width, height, onClick)
 end
 
 local function buildRow(index)
-  local row = makeFrame("Button", nil, ui.frame, nil)
+  local row = makeFrame("Button", nil, ui.page, nil)
   row:SetSize(WIDTH - 52, ROW_HEIGHT)
-  row:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 16, LIST_TOP - (index - 1) * ROW_HEIGHT)
+  row:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, LIST_TOP - (index - 1) * ROW_HEIGHT)
+  row.plate = Theme.book() and Skin.rowPlate(row) or nil -- Zauberbuch: Zeilen-Unterlage
   row.card = Theme.card(row) -- nur Ziel-Karten zeigen sie (resetRow und fillGoalRow)
   row.icon = Theme.icon(row, 30)
   row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
@@ -1121,7 +1159,7 @@ local function buildRow(index)
   row.where = makeText(row, "note")
   -- Der Grund darf über zwei Zeilen umbrechen; was dann noch übersteht, steht im Tooltip
   row.reason = makeText(row, "line")
-  row.reason:SetHeight(22)
+  row.reason:SetHeight(REASON_HEIGHT)
   pcall(row.reason.SetWordWrap, row.reason, true)
   pcall(row.reason.SetMaxLines, row.reason, 2)
   placeTexts(row, "default")
@@ -1135,6 +1173,14 @@ local function buildRow(index)
   row.rule:SetHeight(1)
   Theme.fill(row.rule, "cardBorder")
   row.rule:Hide()
+  if Theme.book() then
+    -- Zauberbuch: farbiger Abschnittsbalken für Überschriften (Skin.section), Breite wie die Zeile
+    row.section = Skin.section(row, "", nil, "green")
+    row.section:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -4)
+    row.section:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -4)
+    row.section:SetHeight(18)
+    row.section:Hide()
+  end
   row.show = newRowButton(row, 60, 20, function()
     local entry = row.entry
     if not entry then
@@ -1393,7 +1439,7 @@ function Hub.renderRows()
       fillRow(row, entry)
       row:SetHeight(height)
       row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 16, (state.listTop or LIST_TOP) - y)
+      row:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, (state.listTop or LIST_TOP) - y)
       y = y + height
       state.fit = i
     else
@@ -1464,6 +1510,19 @@ function Hub.scrollBy(delta)
   Hub.scrollTo(state.offset + delta)
 end
 
+-- Überschrift der rechten Seite (nach Reiter) und die festen Texte der Seiten des Buchs
+local TAB_TITLES = { today = "tabToday", treasures = "tabTreasures", stock = "tabStock" }
+
+function Hub.applyBookTexts()
+  if not ui.pageTitle then
+    return
+  end
+  ui.pageTitle:SetText(L[TAB_TITLES[state.tab] or "tabToday"])
+  ui.leftTitle:SetText(L.bookCharTitle)
+  ui.footLeft:SetText(L.bookFootLeft)
+  ui.footRight:SetText(L.bookFootRight)
+end
+
 -- Setzt alle festen Texte (auch nach einem Sprachwechsel)
 function Hub.applyTexts()
   if not ui.frame then
@@ -1471,6 +1530,7 @@ function Hub.applyTexts()
   end
   ui.title:SetText(L.hubTitle)
   ui.version:SetText(string.format(L.hubVersion, ns.version))
+  Hub.applyBookTexts()
   setButtonText(ui.tabToday, L.tabToday)
   setButtonText(ui.tabTreasures, L.tabTreasures)
   setButtonText(ui.tabStock, L.tabStock)
@@ -1488,6 +1548,7 @@ function Hub.refresh()
     return
   end
   ui.filterBar:SetShown(state.tab == "stock")
+  Hub.applyBookTexts()
   setChecked(ui.hideDoneBox, Hub.goalSettings().hideDone == true)
   local entries, hints = collect()
   state.entries = entries
@@ -1607,6 +1668,16 @@ local function chooseMinValue(value)
   Hub.refreshMenu()
 end
 
+-- Effekte (0.8.0): Glanz, Leuchten und Funkeln; gilt ab der nächsten Aktualisierung der Fenster
+local function toggleEffects()
+  settings().effects = not Skin.effectsOn()
+  Hub.refreshMenu()
+  Hub.refresh()
+  if ns.GoalBar then
+    ns.GoalBar.refresh()
+  end
+end
+
 local function toggleMinimap()
   local minimap = settings().minimap
   minimap.hide = not minimap.hide
@@ -1666,7 +1737,7 @@ function Hub.refreshMenu()
   set.lookWhy:SetText(L.setLookWhy)
   for _, entry in ipairs(LOOKS) do
     setButtonText(set.look[entry[1]], L[entry[2]])
-    markSelected(set.look[entry[1]], (settings().look or "warm") == entry[1])
+    markSelected(set.look[entry[1]], (settings().look or "book") == entry[1])
   end
   set.minValueLabel:SetText(L.setMinValue)
   set.roleLabel:SetText(L.setRole)
@@ -1684,6 +1755,9 @@ function Hub.refreshMenu()
   setChecked(set.tracker, settings().showTracker ~= false)
   setButtonText(set.unhide, string.format(L.menuUnhide, Treasures.ignoredCount()))
   setButtonText(set.diagnose, L.menuDiagnose)
+  set.labels.effects:SetText(L.setEffects)
+  setChecked(set.effects, Skin.effectsOn())
+  set.whys.effects:SetText(L.setEffectsWhy)
   setButtonText(set.goalsButton, L.gsOpen)
   -- Die Rollen des aktuellen Charakters
   local rec = ns.db and ns.db.chars[ns.charKey() or ""]
@@ -1876,6 +1950,9 @@ local function buildMenu()
       toggleAct(name)
     end, nil, true)
   end
+  -- Darstellung (0.8.0): Effekte an oder aus, mit Satz "wofür"
+  y = y - 6
+  set.effects = checkRow("effects", toggleEffects, "setEffectsTip", true)
   -- Spalte 3: Erinnerungen
   column(3)
   set.remindersHeading = heading()
@@ -2157,14 +2234,68 @@ local function buildConfirm()
   ui.confirm:Hide()
 end
 
+-- Zauberbuch: Rahmen, Kopf, zwei Seiten (Skin.book), rechts die Seite mit den Reitern (ui.page, 580 breit), links "Dein Charakter" (ui.leftPage)
+local function buildBookFrame()
+  local geo = Skin.GEO
+  local frame = CreateFrame("Frame", "WaymarkHubFrame", UIParent)
+  local win = Skin.book(frame, geo, function()
+    frame:Hide()
+  end)
+  ui.frame, ui.win = frame, win
+  ui.page = CreateFrame("Frame", nil, frame)
+  ui.page:SetSize(WIDTH, HEIGHT)
+  -- Die Seite beginnt so, dass der Einleitungssatz (bei -64 in der Seite) unter Überschrift und Zierlinie steht
+  ui.page:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X, -(geo.HEAD - 12))
+  ui.leftPage = CreateFrame("Frame", nil, frame)
+  ui.leftPage:SetSize(geo.LEFT_W, geo.H - geo.HEAD - 70)
+  ui.leftPage:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X, -(geo.HEAD + 50))
+  -- Überschriften der Seiten (MORPHEUS) mit Zierlinie darunter
+  ui.leftTitle = Theme.text(frame, "display")
+  ui.leftTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 12))
+  ui.leftDivider = Skin.divider(frame, geo.LEFT_W - 28)
+  ui.leftDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 44))
+  ui.pageTitle = Theme.text(frame, "display")
+  ui.pageTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 12))
+  ui.pageDivider = Skin.divider(frame, WIDTH - 40)
+  ui.pageDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 44))
+  -- Fußzeilen mit Bedienhinweis
+  ui.footLeft = Theme.text(frame, "note")
+  -- Die Ecken des Metallrahmens (unten links etwa 64 Punkte) bleiben frei: die Fußzeile links beginnt rechts davon und darf umbrechen
+  ui.footLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.LEFT_X + 46, 24)
+  ui.footLeft:SetWidth(geo.LEFT_W - 60)
+  pcall(ui.footLeft.SetWordWrap, ui.footLeft, true)
+  pcall(ui.footLeft.SetMaxLines, ui.footLeft, 2)
+  ui.footRight = Theme.text(frame, "note")
+  ui.footRight:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.RIGHT_X + 16, 24)
+  ui.footRight:SetWidth(WIDTH - 110)
+  return frame, win
+end
+
 local function build()
-  -- Klassisch: die Vorlage des Spiels (BasicFrameTemplateWithInset), sonst ein schlichtes eigenes Fenster. Modern warm: eigene Rahmen.
-  local frame, template, win = Theme.newWindow("WaymarkHubFrame", UIParent, { blizzard = true, head = true, title = true, close = true, alpha = 0.95 })
+  -- Zauberbuch: eigener Buch-Rahmen. Klassisch: die Vorlage des Spiels (BasicFrameTemplateWithInset), sonst ein schlichtes eigenes Fenster.
+  -- Modern warm: eigene Rahmen.
+  local book = Theme.book()
+  local frame, template, win
+  if book then
+    frame, win = buildBookFrame()
+  else
+    frame, template, win = Theme.newWindow("WaymarkHubFrame", UIParent, { blizzard = true, head = true, title = true, close = true, alpha = 0.95 })
+    ui.page = frame
+  end
+  local page = ui.page
   local warm = Theme.warm()
+  if book then
+    -- Zauberbuch: Zeilen etwas höher, damit der Grund über zwei Zeilen ganz sichtbar ist (die Seite hat Platz)
+    ROW_HEIGHT, REASON_HEIGHT = 58, 26
+    LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT
+    LIST_TOP = -136 -- der Einleitungssatz (11 Punkt, bis zu drei Zeilen) und das Suchfeld darunter stoßen nirgends an
+  end
   ui.frame = frame
   ui.template = template
   ui.win = win
-  frame:SetSize(WIDTH, HEIGHT)
+  if not book then
+    frame:SetSize(WIDTH, HEIGHT)
+  end
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:SetMovable(true)
   frame:EnableMouse(true)
@@ -2175,57 +2306,77 @@ local function build()
   ui.close = win.close -- fehlt, wenn die Vorlage des Spiels ihr eigenes Schließen-Kreuz mitbringt
 
   ui.title = win.title
-  ui.version = makeText(frame, "note")
+  ui.version = makeText(frame, book and "headNote" or "note") -- Zauberbuch: Schrift auf dem Kopf des Buchs
   ui.version:SetPoint("LEFT", ui.title, "RIGHT", 8, 0)
 
-  ui.menuButton = newButton(frame, warm and 22 or 34, warm and 18 or 20, function()
+  ui.menuButton = newButton(frame, book and 30 or (warm and 22 or 34), book and 22 or (warm and 18 or 20), function()
     ui.menu:SetShown(not ui.menu:IsShown())
     Hub.refreshMenu()
   end, warm and "icon" or "normal")
-  ui.menuButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", warm and -29 or -34, -4)
+  if book then
+    ui.menuButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -46, -14)
+    Skin.raise(ui.menuButton, frame) -- über dem Metallrahmen
+  else
+    ui.menuButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", warm and -29 or -34, -4)
+  end
   setButtonText(ui.menuButton, "...")
   attachTip(ui.menuButton, function()
     return L.menuTip
   end)
 
-  local tabKind = warm and "tab" or "normal"
-  ui.tabToday = newButton(frame, 110, 24, function()
+  local tabKind = book and "booktab" or (warm and "tab" or "normal")
+  local tabW, tabH = 110, 24
+  if book then
+    tabW, tabH = 76, 62
+  end
+  ui.tabToday = newButton(frame, tabW, tabH, function()
     Hub.setTab("today")
   end, tabKind)
-  ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
-  ui.tabTreasures = newButton(frame, 110, 24, function()
+  ui.tabTreasures = newButton(frame, tabW, tabH, function()
     Hub.setTab("treasures")
   end, tabKind)
-  ui.tabTreasures:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
-  ui.tabStock = newButton(frame, 110, 24, function()
+  ui.tabStock = newButton(frame, tabW, tabH, function()
     Hub.setTab("stock")
   end, tabKind)
-  ui.tabStock:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
+  if book then
+    -- Reiter als quadratische Symbolknöpfe im Kopf des Buchs, rechts neben dem Porträt
+    ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 96, -3)
+    ui.tabStock:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
+    ui.tabTreasures:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
+    for _, pair in ipairs({ { ui.tabToday, "today" }, { ui.tabStock, "stock" }, { ui.tabTreasures, "treasures" } }) do
+      Skin.tab(pair[1], Skin.TAB_ICONS[pair[2]])
+      Skin.raise(pair[1], frame)
+    end
+  else
+    ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
+    ui.tabTreasures:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
+    ui.tabStock:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
+  end
 
-  ui.intro = makeText(frame, "note")
+  ui.intro = makeText(page, book and "intro" or "note")
   pcall(ui.intro.SetMaxLines, ui.intro, 3)
-  ui.intro:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -64)
+  ui.intro:SetPoint("TOPLEFT", page, "TOPLEFT", 16, -64)
   ui.intro:SetWidth(WIDTH - 40)
-  ui.empty = makeText(frame, "rowTitle")
-  ui.empty:SetPoint("TOP", frame, "TOP", 0, LIST_TOP - 70)
+  ui.empty = makeText(page, "rowTitle")
+  ui.empty:SetPoint("TOP", page, "TOP", 0, LIST_TOP - 70)
   ui.empty:SetWidth(WIDTH - 80)
-  ui.position = makeText(frame, "note")
-  ui.position:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP - LIST_HEIGHT - 4)
+  ui.position = makeText(page, "note")
+  ui.position:SetPoint("TOPLEFT", page, "TOPLEFT", 16, LIST_TOP - LIST_HEIGHT - 4)
   ui.position:SetWidth(WIDTH - 40)
-  ui.hints = makeText(frame, "note")
-  ui.hints:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP - LIST_HEIGHT - 22)
+  ui.hints = makeText(page, "note")
+  ui.hints:SetPoint("TOPLEFT", page, "TOPLEFT", 16, LIST_TOP - LIST_HEIGHT - 22)
   ui.hints:SetWidth(WIDTH - 40)
   -- Unsichtbares Maßband für die Höhe der Hinweiszeilen (entryHeight)
-  ui.measure = makeText(frame, "line")
-  ui.measure:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  ui.measure = makeText(page, "line")
+  ui.measure:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
   ui.measure:SetWidth(NOTE_WIDTH)
   pcall(ui.measure.SetMaxLines, ui.measure, 2)
   ui.measure:SetAlpha(0)
 
   -- Filterband im Reiter "Stand": Suchfeld "Ziele durchsuchen" und das Kästchen "Erledigte ausblenden"
-  ui.filterBar = CreateFrame("Frame", nil, frame)
+  ui.filterBar = CreateFrame("Frame", nil, page)
   ui.filterBar:SetSize(WIDTH - 40, 24)
-  ui.filterBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP + 26)
+  ui.filterBar:SetPoint("TOPLEFT", page, "TOPLEFT", 16, LIST_TOP + 26)
   ui.goalSearch = newEdit(ui.filterBar, 190, 60, function(text, byUser)
     state.goalSearch = (text ~= "") and text or nil
     ui.goalSearchHint:SetShown(text == "")
@@ -2236,7 +2387,11 @@ local function build()
   ui.goalSearch:SetPoint("TOPLEFT", ui.filterBar, "TOPLEFT", 0, 0)
   -- Der Hinweis hängt am Eingabefeld selbst (Ebene OVERLAY), sonst deckt das Feld ihn zu
   ui.goalSearchHint = makeText(ui.goalSearch, "note")
-  ui.goalSearchHint:SetPoint("LEFT", ui.goalSearch, "LEFT", 8, 0)
+  local searchInset = 8
+  if book and Skin.search(ui.goalSearch) then
+    searchInset = Skin.SEARCH_INSET + 2 -- die Lupe steht links im Feld
+  end
+  ui.goalSearchHint:SetPoint("LEFT", ui.goalSearch, "LEFT", searchInset, 0)
   attachTip(ui.goalSearch, function()
     return L.tipGoalSearch
   end)
@@ -2257,13 +2412,13 @@ local function build()
   end
 
   -- Schieberegler rechts neben der Liste (fehlt er, geht das Scrollen weiter mit dem Mausrad)
-  local made, slider = pcall(CreateFrame, "Slider", nil, frame)
+  local made, slider = pcall(CreateFrame, "Slider", nil, page)
   if made and type(slider) == "table" then
     local call = Compat.callMethod
     ui.slider = slider
     call(slider, "SetOrientation", "VERTICAL")
     call(slider, "SetSize", 12, LIST_HEIGHT)
-    call(slider, "SetPoint", "TOPRIGHT", frame, "TOPRIGHT", -12, LIST_TOP)
+    call(slider, "SetPoint", "TOPRIGHT", page, "TOPRIGHT", -12, LIST_TOP)
     call(slider, "SetMinMaxValues", 0, 0)
     call(slider, "SetValueStep", 1)
     -- sichtbar machen: dunkle halbtransparente Fläche und ein eigener Griff

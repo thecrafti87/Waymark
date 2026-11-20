@@ -978,3 +978,46 @@ function Compat.gradient(tex, orientation, from, to)
   solidColor(tex, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2, (from[3] + to[3]) / 2, (a1 + a2) / 2)
   return "solid"
 end
+
+---------------------------------------------------------------------------
+-- Atlanten des Spiels (0.8.0, Aussehen "Zauberbuch")
+---------------------------------------------------------------------------
+
+-- Gibt es den Atlas (die benannte Grafik des Spiels)? Annahme, im Spiel prüfen: C_Texture.GetAtlasInfo(name) liefert eine Tabelle
+-- mit width und height, wenn es den Atlas gibt, sonst nil. Fehlt die Funktion, gilt jeder Atlas als nicht vorhanden. Nie ein Fehler.
+function Compat.atlasInfo(name)
+  if type(name) ~= "string" or name == "" then
+    return nil
+  end
+  local api = _G.C_Texture
+  if type(api) ~= "table" or type(api.GetAtlasInfo) ~= "function" then
+    return nil
+  end
+  local ok, info = pcall(api.GetAtlasInfo, name)
+  if ok and type(info) == "table" then
+    return info
+  end
+  return nil
+end
+
+function Compat.atlasExists(name)
+  return Compat.atlasInfo(name) ~= nil
+end
+
+-- Größe eines Atlas (Breite, Höhe) oder nil
+function Compat.atlasSize(name)
+  local info = Compat.atlasInfo(name)
+  if info and type(info.width) == "number" and type(info.height) == "number" then
+    return info.width, info.height
+  end
+  return nil
+end
+
+-- Setzt einen Atlas auf eine Textur. Mit useAtlasSize nimmt die Textur die Größe des Atlas an. Liefert true, wenn der Atlas gesetzt ist.
+-- Ein unbekannter Name würde im Spiel still nichts setzen: darum vorher prüfen.
+function Compat.setAtlas(tex, name, useAtlasSize)
+  if type(tex) ~= "table" or not Compat.atlasExists(name) then
+    return false
+  end
+  return pcall(tex.SetAtlas, tex, name, useAtlasSize and true or false) == true
+end
