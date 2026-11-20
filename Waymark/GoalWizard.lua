@@ -12,9 +12,10 @@ local Compat = ns.Compat
 local L = ns.L
 local Goals = ns.Goals
 local Hub = ns.Hub
+local Theme = ns.Theme
 local kit = Hub.kit
 
-local makeText, makeBackground, colorTexture = kit.makeText, kit.makeBackground, kit.colorTexture
+local makeText = kit.makeText
 local newButton, newEdit, setButtonText, attachTip = kit.newButton, kit.newEdit, kit.setButtonText, kit.attachTip
 local markSelected = kit.markSelected
 
@@ -652,9 +653,9 @@ local function buildPicker(parent)
   frame:SetPoint("CENTER", parent, "CENTER", 0, -10)
   pcall(frame.SetFrameStrata, frame, "FULLSCREEN_DIALOG")
   frame:EnableMouse(true)
-  makeBackground(frame, 0.05, 0.05, 0.08, 0.99)
+  Theme.window(frame, { popup = true, alpha = 0.99 })
   local p = { frame = frame, rows = {} }
-  p.title = makeText(frame, "GameFontNormal")
+  p.title = makeText(frame, "rowTitle")
   p.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
   p.search = newEdit(frame, 300, 200, function(text)
     if not state.picker then
@@ -676,7 +677,7 @@ local function buildPicker(parent)
   end)
   p.search:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -36)
   ui.editBoxes[#ui.editBoxes + 1] = p.search
-  p.hint = makeText(frame)
+  p.hint = makeText(frame, "line")
   p.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -62)
   p.hint:SetWidth(WIN_W - 70)
   for index = 1, PICK_ROWS do
@@ -691,10 +692,10 @@ local function buildPicker(parent)
     row:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -92 - (index - 1) * 28)
     p.rows[index] = row
   end
-  p.empty = makeText(frame, "GameFontNormal")
+  p.empty = makeText(frame, "rowTitle")
   p.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -100)
   p.empty:SetWidth(WIN_W - 70)
-  p.page = makeText(frame)
+  p.page = makeText(frame, "line")
   p.page:SetPoint("BOTTOM", frame, "BOTTOM", 0, 44)
   p.prev = newButton(frame, 120, 22, function()
     state.picker.page = state.picker.page - 1
@@ -846,7 +847,7 @@ local function newSlot(index)
   local slot = { index = index }
   slot.frame = CreateFrame("Frame", nil, ui.content)
   slot.frame:SetSize(CONTENT_W, 80)
-  slot.label = makeText(slot.frame, "GameFontNormal")
+  slot.label = makeText(slot.frame, "label")
   slot.label:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 0, 0)
   slot.label:SetWidth(CONTENT_W)
   slot.select = newButton(slot.frame, 320, 22, function()
@@ -887,6 +888,7 @@ local function newSlot(index)
       if field.kind == "spell" then
         Wizard.updateLive()
         ui.live:SetText(state.live or "")
+        Wizard.syncLive()
       end
     end
   end)
@@ -923,21 +925,21 @@ local function newSlot(index)
         clearError(slot.field.key)
         render()
       end
-    end)
+    end, "small")
     button:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", (number - 1) * 154, -44)
     attachTip(button, function()
       return L.wizTipSuggestion
     end)
     slot.sugg[number] = button
   end
-  slot.hint = makeText(slot.frame)
+  slot.hint = makeText(slot.frame, "note")
   slot.hint:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 0, -44)
   slot.hint:SetWidth(CONTENT_W)
-  slot.hint:SetTextColor(0.7, 0.7, 0.7)
-  slot.error = makeText(slot.frame)
+  Theme.textColor(slot.hint, "muted")
+  slot.error = makeText(slot.frame, "line")
   slot.error:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 0, -66)
   slot.error:SetWidth(CONTENT_W)
-  slot.error:SetTextColor(1, 0.35, 0.3)
+  Theme.textColor(slot.error, "error")
   pcall(slot.error.SetWordWrap, slot.error, true)
   slot.frame:Hide()
   return slot
@@ -1043,6 +1045,26 @@ end
 -- Zeichnen
 ---------------------------------------------------------------------------
 
+-- Der Live-Stand sitzt in einem Kasten (nur "warm"); er folgt dem Text
+function Wizard.syncLive()
+  if not ui.liveBox then
+    return
+  end
+  local text = ui.live:GetText() or ""
+  if text == "" or not Theme.warm() then
+    ui.liveBox:Hide()
+    return
+  end
+  local height = ui.live:GetStringHeight()
+  if type(height) ~= "number" or height ~= height or height <= 0 then
+    height = 14
+  end
+  ui.liveBox:ClearAllPoints()
+  ui.liveBox:SetPoint("TOPLEFT", ui.slotsHolder, "TOPLEFT", 0, -(ui.liveY or 4))
+  ui.liveBox:SetHeight(math.ceil(height) + 12)
+  ui.liveBox:Show()
+end
+
 local function renderStep1()
   ui.heading:SetText(L.wizStep1)
   ui.explain:SetText(L.wizStep1Why)
@@ -1056,8 +1078,8 @@ local function renderStep1()
     tile.name:SetText(L[entry[2]])
     local reason = (not ok) and (info and info.reason and L[info.reason] or L.goalErrCombat) or nil
     tile.why:SetText(reason or L[entry[3]])
-    tile.name:SetTextColor(ok and 1 or 0.5, ok and 0.82 or 0.5, ok and 0 or 0.5)
-    tile.why:SetTextColor(ok and 0.85 or 0.6, ok and 0.85 or 0.5, ok and 0.85 or 0.5)
+    Theme.textColor(tile.name, ok and "tileName" or "tileNameOff")
+    Theme.textColor(tile.why, ok and "tileWhy" or "tileWhyOff")
     tile.icon:SetTexture(iconOf(entry[1], entry[4]))
     tile.icon:SetDesaturated(not ok)
     tile.reason = reason
@@ -1116,9 +1138,15 @@ local function renderStep2()
   else
     ui.noFields:Hide()
   end
+  ui.liveY = offset + 4
   ui.live:ClearAllPoints()
-  ui.live:SetPoint("TOPLEFT", ui.slotsHolder, "TOPLEFT", 0, -(offset + 4))
+  if Theme.warm() then
+    ui.live:SetPoint("TOPLEFT", ui.liveBox, "TOPLEFT", 8, -6)
+  else
+    ui.live:SetPoint("TOPLEFT", ui.slotsHolder, "TOPLEFT", 0, -ui.liveY)
+  end
   ui.live:SetText(state.live or "")
+  Wizard.syncLive()
 end
 
 local function renderStep3()
@@ -1154,6 +1182,7 @@ render = function()
   local combat = inCombat()
   ui.title:SetText(L.wizTitle)
   ui.stepText:SetText(string.format(L.wizStepOf, state.step))
+  ui.steps:SetSteps(state.step)
   ui.templates:Hide()
   ui.tiles:Hide()
   ui.slotsHolder:Hide()
@@ -1164,6 +1193,7 @@ render = function()
   end
   ui.kindsLabel:SetText("")
   ui.live:SetText("")
+  Wizard.syncLive()
   for _, slot in ipairs(slots) do
     slot.frame:Hide()
   end
@@ -1402,8 +1432,13 @@ end
 
 local function build()
   ui.editBoxes = {}
-  local frame = CreateFrame("Frame", "WaymarkGoalWizard", UIParent)
+  local frame, _, win = Theme.newWindow("WaymarkGoalWizard", UIParent, { head = true, title = true, close = true, alpha = 0.97, titleY = -12,
+    onClose = function()
+      closeWindow()
+    end })
+  local warm = Theme.warm()
   ui.frame = frame
+  ui.win = win
   frame:SetSize(WIN_W, WIN_H)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
   pcall(frame.SetFrameStrata, frame, "DIALOG")
@@ -1417,18 +1452,20 @@ local function build()
   frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
   end)
-  makeBackground(frame, 0.04, 0.04, 0.07, 0.97)
-  ui.title = makeText(frame, "GameFontNormal")
-  ui.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -12)
-  ui.stepText = makeText(frame)
-  ui.stepText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -14)
-  ui.close = newButton(frame, 22, 22, closeWindow)
-  ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
-  setButtonText(ui.close, "X")
-  ui.heading = makeText(frame, "GameFontNormal")
+  ui.title = win.title
+  ui.stepText = makeText(frame, "note")
+  if warm then
+    ui.stepText:SetPoint("RIGHT", frame, "TOPRIGHT", -30, -13)
+  else
+    ui.stepText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -14)
+  end
+  ui.close = win.close
+  ui.steps = Theme.steps(frame, 3, CONTENT_W) -- Schrittanzeige (klassisch unsichtbar: dort steht "Schritt 1 von 3")
+  ui.steps:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -31)
+  ui.heading = makeText(frame, "heading")
   ui.heading:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -40)
   ui.heading:SetWidth(CONTENT_W)
-  ui.explain = makeText(frame)
+  ui.explain = makeText(frame, "intro")
   ui.explain:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -58)
   ui.explain:SetWidth(CONTENT_W)
   ui.explain:SetHeight(34)
@@ -1442,12 +1479,12 @@ local function build()
   ui.templates = CreateFrame("Frame", nil, ui.content)
   ui.templates:SetSize(CONTENT_W, 26)
   ui.templates:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
-  ui.templatesLabel = makeText(ui.templates)
+  ui.templatesLabel = makeText(ui.templates, "line")
   ui.templatesLabel:SetPoint("LEFT", ui.templates, "LEFT", 0, 0)
   ui.templatesLabel:SetText("")
-  ui.farm = newButton(ui.templates, 150, 22, templateFarm)
+  ui.farm = newButton(ui.templates, 150, 22, templateFarm, "small")
   ui.farm:SetPoint("LEFT", ui.templates, "LEFT", 90, 0)
-  ui.raid = newButton(ui.templates, 170, 22, templateRaid)
+  ui.raid = newButton(ui.templates, 170, 22, templateRaid, "small")
   ui.raid:SetPoint("LEFT", ui.farm, "RIGHT", 6, 0)
   attachTip(ui.farm, function()
     return L.wizTplFarmWhy
@@ -1461,16 +1498,15 @@ local function build()
   for index, entry in ipairs(CATEGORIES) do
     local tile = newButton(ui.tiles, TILE_W, TILE_H, function()
       chooseCategory(entry[1])
-    end)
+    end, warm and "card" or "normal")
     local column, row = (index - 1) % 2, math.floor((index - 1) / 2)
     tile:SetPoint("TOPLEFT", ui.tiles, "TOPLEFT", column * (TILE_W + 10), -row * (TILE_H + 6))
-    tile.icon = tile:CreateTexture(nil, "ARTWORK")
-    tile.icon:SetSize(32, 32)
-    tile.icon:SetPoint("LEFT", tile, "LEFT", 8, 0)
-    tile.name = makeText(tile, "GameFontNormal")
+    tile.icon = Theme.icon(tile, warm and 26 or 32)
+    tile.icon:SetPoint("LEFT", tile, "LEFT", warm and 10 or 8, 0)
+    tile.name = makeText(tile, "rowTitle")
     tile.name:SetPoint("TOPLEFT", tile, "TOPLEFT", 48, -6)
     tile.name:SetWidth(TILE_W - 56)
-    tile.why = makeText(tile)
+    tile.why = makeText(tile, "note")
     tile.why:SetPoint("TOPLEFT", tile, "TOPLEFT", 48, -20)
     tile.why:SetWidth(TILE_W - 56)
     tile.why:SetHeight(26)
@@ -1487,7 +1523,7 @@ local function build()
   ui.tileList = tiles
 
   -- Schritt 2: Art, Felder, Live-Stand
-  ui.kindsLabel = makeText(ui.content)
+  ui.kindsLabel = makeText(ui.content, "label")
   ui.kindsLabel:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
   ui.kindsLabel:SetWidth(CONTENT_W)
   ui.kinds = {}
@@ -1515,13 +1551,25 @@ local function build()
     slots[index].frame:SetParent(ui.slotsHolder)
   end
   ui.slots = slots
-  ui.noFields = makeText(ui.content, "GameFontNormal")
+  ui.noFields = makeText(ui.content, "rowTitle")
   ui.noFields:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -60)
   ui.noFields:SetWidth(CONTENT_W)
-  ui.live = makeText(ui.content, "GameFontNormal")
-  ui.live:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -240)
-  ui.live:SetWidth(CONTENT_W)
-  ui.live:SetTextColor(0.5, 0.8, 1)
+  -- Live-Stand: in "warm" ein Kasten (Karte) mit dem Text darin, klassisch ein blauer Satz wie in 0.6.0
+  ui.liveBox = CreateFrame("Frame", nil, ui.content)
+  ui.liveBox:SetSize(CONTENT_W, 30)
+  ui.liveBox:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -240)
+  Theme.card(ui.liveBox)
+  ui.liveBox:Hide()
+  ui.live = makeText(ui.content, "rowTitle")
+  if warm then
+    ui.live:SetPoint("TOPLEFT", ui.liveBox, "TOPLEFT", 8, -6)
+    ui.live:SetWidth(CONTENT_W - 16)
+  else
+    ui.live:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -240)
+    ui.live:SetWidth(CONTENT_W)
+  end
+  Compat.callMethod(ui.live, "SetFontObject", Theme.font(warm and "bodyStrong" or "rowTitle"))
+  Theme.textColor(ui.live, "live")
   pcall(ui.live.SetWordWrap, ui.live, true)
 
   -- Schritt 3: Zeitraum, Satz, Notiz
@@ -1530,13 +1578,13 @@ local function build()
   ui.step3:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
   local function spanButton(span, x)
     local parts = {}
-    parts.button = newButton(ui.step3, 222, 34, function()
+    parts.button = newButton(ui.step3, 222, warm and 76 or 34, function()
       setSpan(span)
-    end)
+    end, warm and "card" or "normal")
     parts.button:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", x, 0)
-    parts.desc = makeText(ui.step3)
-    parts.desc:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", x + 2, -40)
-    parts.desc:SetWidth(218)
+    parts.desc = makeText(ui.step3, "note")
+    parts.desc:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", x + (warm and 10 or 2), warm and -28 or -40)
+    parts.desc:SetWidth(warm and 202 or 218)
     parts.desc:SetHeight(48)
     pcall(parts.desc.SetWordWrap, parts.desc, true)
     pcall(parts.desc.SetMaxLines, parts.desc, 3)
@@ -1544,15 +1592,27 @@ local function build()
   end
   ui.spanToday = spanButton("today", 0)
   ui.spanLong = spanButton("long", 236)
-  ui.sentenceLabel = makeText(ui.step3, "GameFontNormal")
+  ui.sentenceLabel = makeText(ui.step3, "label")
   ui.sentenceLabel:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -104)
-  ui.sentence = makeText(ui.step3, "GameFontHighlight") -- enthält Namen aus dem Spiel und Text des Spielers
-  ui.sentence:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -122)
-  ui.sentence:SetWidth(CONTENT_W)
+  -- Kontrollsatz: in "warm" auf einer Karte mit 3 Punkt breiter Kante links in accent
+  if warm then
+    ui.sentenceBox = CreateFrame("Frame", nil, ui.step3)
+    ui.sentenceBox:SetSize(CONTENT_W, 50)
+    ui.sentenceBox:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -120)
+    Theme.card(ui.sentenceBox)
+    local bar = ui.sentenceBox:CreateTexture(nil, "ARTWORK")
+    bar:SetPoint("TOPLEFT", ui.sentenceBox, "TOPLEFT", 0, 0)
+    bar:SetPoint("BOTTOMLEFT", ui.sentenceBox, "BOTTOMLEFT", 0, 0)
+    bar:SetWidth(3)
+    Theme.fill(bar, "accent")
+  end
+  ui.sentence = makeText(ui.step3, "bodyStrong") -- enthält Namen aus dem Spiel und Text des Spielers
+  ui.sentence:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", warm and 12 or 0, -122)
+  ui.sentence:SetWidth(warm and CONTENT_W - 20 or CONTENT_W)
   ui.sentence:SetHeight(40)
   pcall(ui.sentence.SetWordWrap, ui.sentence, true)
   pcall(ui.sentence.SetMaxLines, ui.sentence, 3)
-  ui.noteLabel = makeText(ui.step3, "GameFontNormal")
+  ui.noteLabel = makeText(ui.step3, "label")
   ui.noteLabel:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -172)
   ui.noteEdit = newEdit(ui.step3, CONTENT_W - 8, 400, function(text, byUser)
     state.note = text
@@ -1563,37 +1623,44 @@ local function build()
   end)
   ui.noteEdit:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 4, -190)
   ui.editBoxes[#ui.editBoxes + 1] = ui.noteEdit
-  ui.noteWhy = makeText(ui.step3)
+  ui.noteWhy = makeText(ui.step3, "note")
   ui.noteWhy:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -216)
   ui.noteWhy:SetWidth(CONTENT_W)
-  ui.noteWhy:SetTextColor(0.7, 0.7, 0.7)
-  ui.noteError = makeText(ui.step3)
+  Theme.textColor(ui.noteWhy, "muted")
+  ui.noteError = makeText(ui.step3, "line")
   ui.noteError:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -234)
   ui.noteError:SetWidth(CONTENT_W)
-  ui.noteError:SetTextColor(1, 0.35, 0.3)
-  ui.general = makeText(ui.step3, "GameFontNormal")
+  Theme.textColor(ui.noteError, "error")
+  ui.general = makeText(ui.step3, "status")
   ui.general:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -256)
   ui.general:SetWidth(CONTENT_W)
-  ui.general:SetTextColor(1, 0.35, 0.3)
+  Theme.textColor(ui.general, "error")
   pcall(ui.general.SetWordWrap, ui.general, true)
   ui.step3:Hide()
 
   -- Fuß
-  ui.status = makeText(frame, "GameFontNormal")
+  ui.status = makeText(frame, "status")
   ui.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 46)
   ui.status:SetWidth(CONTENT_W)
-  ui.status:SetTextColor(1, 0.35, 0.3)
-  ui.notice = makeText(frame)
+  Theme.textColor(ui.status, "error")
+  ui.notice = makeText(frame, "line")
   ui.notice:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 74)
   ui.notice:SetWidth(CONTENT_W)
-  ui.notice:SetTextColor(1, 0.82, 0)
+  Theme.textColor(ui.notice, "hint")
   pcall(ui.notice.SetWordWrap, ui.notice, true)
+  -- Fuß: "warm" Abbrechen links, Zurück und der Hauptknopf rechts; klassisch wie in 0.6.0
   ui.back = newButton(frame, 110, 24, goBack)
-  ui.back:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 14)
-  ui.next = newButton(frame, 150, 24, onNext)
-  ui.next:SetPoint("BOTTOM", frame, "BOTTOM", 20, 14)
+  ui.next = newButton(frame, 150, 24, onNext, "primary")
   ui.cancel = newButton(frame, 110, 24, closeWindow)
-  ui.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 14)
+  if warm then
+    ui.cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 14)
+    ui.next:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 14)
+    ui.back:SetPoint("RIGHT", ui.next, "LEFT", -6, 0)
+  else
+    ui.back:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 14)
+    ui.next:SetPoint("BOTTOM", frame, "BOTTOM", 20, 14)
+    ui.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 14)
+  end
   attachTip(ui.back, function()
     return L.wizTipBack
   end)

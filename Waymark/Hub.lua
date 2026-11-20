@@ -11,6 +11,7 @@ local Goals = ns.Goals
 local Planner = ns.Planner
 local Tracker = ns.Tracker
 local Timing = ns.Timing
+local Theme = ns.Theme
 
 local Hub = {}
 ns.Hub = Hub
@@ -22,10 +23,17 @@ Hub.ui = ui
 local WIDTH, HEIGHT = 580, 512
 local ROW_HEIGHT, ROW_COUNT, MAX_SHOWN = 54, 5, 200
 local LIST_TOP = -128
+local LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT -- so viel Platz hat die Liste; die Zeilen sind je nach Art unterschiedlich hoch (0.7.0)
+local ROW_POOL = 12 -- so viele Zeilen werden höchstens gleichzeitig gezeigt (kurze Zeilen wie Überschriften brauchen wenig Platz)
+local NOTE_WIDTH = 430 -- Breite der Hinweiszeilen
+-- Feste Höhen je Art der Zeile (alles andere: ROW_HEIGHT; Hinweise und Schritte rechnen sich aus dem Text)
+local KIND_HEIGHT = { heading = 26, restheading = 26, carryall = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
+local STEP_HEIGHT = 40 -- ein Schritt eines Ziels; mit Hinweis ROW_HEIGHT
 local MIN_VALUES = { 1000, 5000, 10000, 50000, 200000 } -- 10 Silber, 50 Silber, 1 Gold, 5 Gold, 20 Gold
 local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" }
 local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
 local LANGUAGES = { { "auto", "langAuto" }, { "de", "langDe" }, { "en", "langEn" } }
+local LOOKS = { { "warm", "lookWarm" }, { "classic", "lookClassic" } }
 local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom Mittelpunkt der Minikarte
 
 local state = {
@@ -48,36 +56,25 @@ local function makeFrame(kind, name, parent, templates)
   return CreateFrame(kind, name, parent), nil
 end
 
-local function makeText(parent, font)
-  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", font or "GameFontHighlightSmall")
-  if not ok or type(fs) ~= "table" then
-    fs = parent:CreateFontString(nil, "OVERLAY")
-  end
-  fs:SetJustifyH("LEFT")
-  return fs
+-- Ein Text (Art siehe Theme.lua: "body", "line", "note", "label", "rowTitle", "section" ...)
+local function makeText(parent, kind)
+  return Theme.text(parent, kind)
 end
 
--- Ein einfacher Hintergrund (für das Ersatzfenster und Menüs)
-local function makeBackground(frame, r, g, b, a)
+-- Ein einfacher Hintergrund in einer Farbe des Aussehens (Rolle aus Theme.lua, zum Beispiel "popupBg")
+local function makeBackground(frame, role, alpha)
   local ok, tex = pcall(frame.CreateTexture, frame, nil, "BACKGROUND")
   if ok and type(tex) == "table" then
     tex:SetAllPoints(frame)
-    -- Ohne SetColorTexture: eine weiße Standard-Textur einfärben
-    if not pcall(tex.SetColorTexture, tex, r, g, b, a) then
-      pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
-      pcall(tex.SetVertexColor, tex, r, g, b, a)
-    end
+    Theme.fill(tex, role, alpha)
     return tex
   end
   return nil
 end
 
--- Färbt eine Textur (mit Ausweg über die weiße Standard-Textur)
-local function colorTexture(tex, r, g, b, a)
-  if not pcall(tex.SetColorTexture, tex, r, g, b, a) then
-    pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
-    pcall(tex.SetVertexColor, tex, r, g, b, a)
-  end
+-- Färbt eine Textur mit einer Farbe des Aussehens
+local function colorTexture(tex, role, alpha)
+  Theme.fill(tex, role, alpha)
 end
 
 local function setButtonText(button, text)
@@ -95,20 +92,12 @@ function Hub.buttonText(button)
   return button:GetText()
 end
 
--- Eine Schaltfläche mit der Vorlage des Spiels, sonst mit eigenem Aussehen
-local function newButton(parent, width, height, onClick)
-  local button, template = makeFrame("Button", nil, parent, { "UIPanelButtonTemplate" })
-  button:SetSize(width, height)
-  if not template then
-    button.waymarkBg = makeBackground(button, 0.2, 0.2, 0.25, 0.9)
-    button.waymarkLabel = makeText(button, "GameFontNormal")
-    button.waymarkLabel:SetPoint("CENTER", button, "CENTER", 0, 0)
-  end
+-- Eine Schaltfläche im Aussehen von Theme.lua (kind: "normal", "primary", "small", "icon", "tab", "card")
+local function newButton(parent, width, height, onClick, kind)
   -- Jeder Klick läuft geschützt: ein Fehler darf nie bis ins Fenster dringen
-  button:SetScript("OnClick", ns.Act.click(function(...)
+  return Theme.button(parent, width, height, ns.Act.click(function(...)
     ns.safe("hub:click", onClick, ...)
-  end))
-  return button
+  end), kind)
 end
 
 -- Zeigt den Tooltip; mit link zuerst der Tooltip des Gegenstands, darunter die eigenen Zeilen
@@ -148,19 +137,12 @@ local function attachTip(widget, textFn)
   widget:SetScript("OnLeave", hideTip)
 end
 
--- Ein Eingabefeld: mit der Vorlage des Spiels (InputBoxTemplate), sonst schlicht mit eigenem Hintergrund.
+-- Ein Eingabefeld im Aussehen von Theme.lua.
 -- onChange(text, vomNutzer) läuft geschützt bei jeder Änderung. Ohne Fokus-Automatik und mit Escape zum Verlassen des Feldes.
 local function newEdit(parent, width, maxLetters, onChange)
-  local box, template = makeFrame("EditBox", nil, parent, { "InputBoxTemplate" })
-  box:SetSize(width, 22)
-  if not template then
-    box.waymarkBg = makeBackground(box, 0.1, 0.1, 0.14, 0.95)
-  end
-  -- Ohne Schriftvorlage zeigt ein Eingabefeld im Spiel nichts an (Annahme, im Spiel prüfen: "ChatFontNormal" gibt es)
-  Compat.callMethod(box, "SetFontObject", "ChatFontNormal")
+  local box = Theme.edit(parent, width)
   Compat.callMethod(box, "SetAutoFocus", false)
   Compat.callMethod(box, "SetMaxLetters", maxLetters or 120)
-  Compat.callMethod(box, "SetTextInsets", 6, 6, 0, 0)
   box:SetScript("OnEscapePressed", function(self)
     Compat.callMethod(self, "ClearFocus")
   end)
@@ -175,26 +157,9 @@ local function newEdit(parent, width, maxLetters, onChange)
   return box
 end
 
--- Ein echtes Ankreuzfeld: CheckButton mit der Vorlage des Spiels (geschützt), sonst eine eigene Schaltfläche
--- mit Kästchen- und Häkchen-Textur.
+-- Ein echtes Ankreuzfeld (Theme.check)
 local function newCheck(parent, onClick)
-  local ok, button = pcall(CreateFrame, "CheckButton", nil, parent, "UICheckButtonTemplate")
-  if not ok or type(button) ~= "table" then
-    button = CreateFrame("Button", nil, parent)
-    button.waymarkBox = button:CreateTexture(nil, "ARTWORK")
-    button.waymarkBox:SetAllPoints(button)
-    -- Annahme, im Spiel prüfen: diese Texturen gibt es im Spiel
-    if not pcall(button.waymarkBox.SetTexture, button.waymarkBox, "Interface\\Buttons\\UI-CheckBox-Up") then
-      colorTexture(button.waymarkBox, 0.2, 0.2, 0.25, 0.9)
-    end
-    button.waymarkTick = button:CreateTexture(nil, "OVERLAY")
-    button.waymarkTick:SetAllPoints(button)
-    if not pcall(button.waymarkTick.SetTexture, button.waymarkTick, "Interface\\Buttons\\UI-CheckBox-Check") then
-      colorTexture(button.waymarkTick, 0.3, 0.8, 0.4, 1)
-    end
-    button.waymarkTick:Hide()
-  end
-  button:SetSize(24, 24)
+  local button = Theme.check(parent)
   button:SetScript("OnClick", ns.Act.click(function(...)
     ns.safe("hub:click", onClick, ...)
   end))
@@ -202,11 +167,7 @@ local function newCheck(parent, onClick)
 end
 
 local function setChecked(button, on)
-  if button.waymarkTick then
-    button.waymarkTick:SetShown(on and true or false)
-  else
-    Compat.callMethod(button, "SetChecked", on and true or false)
-  end
+  Theme.setChecked(button, on)
 end
 
 function Hub.isChecked(button)
@@ -220,22 +181,9 @@ function Hub.isChecked(button)
   return ok and checked == true
 end
 
--- Auswahl-Schaltfläche (Sprache, Mindestwert): die gewählte ist sichtbar hervorgehoben (gedrückter Zustand,
--- bei eigenen Schaltflächen farbiger Hintergrund). Kein Zeichen im Text.
+-- Auswahl-Schaltfläche (Sprache, Mindestwert): die gewählte ist sichtbar hervorgehoben. Kein Zeichen im Text.
 local function markSelected(button, selected)
-  button.waymarkSelected = selected and true or false
-  if selected then
-    Compat.callMethod(button, "LockHighlight")
-  else
-    Compat.callMethod(button, "UnlockHighlight")
-  end
-  if button.waymarkBg then
-    if selected then
-      colorTexture(button.waymarkBg, 0.2, 0.4, 0.65, 1)
-    else
-      colorTexture(button.waymarkBg, 0.2, 0.2, 0.25, 0.9)
-    end
-  end
+  Theme.markSelected(button, selected)
 end
 
 function Hub.isSelected(button)
@@ -607,6 +555,22 @@ end
 -- Zeilen
 ---------------------------------------------------------------------------
 
+-- Die Plätze der drei Texte einer Zeile je Art: "default" (Symbol links), "heading" (Überschrift), "note" (Hinweis), "step"
+local function placeTexts(row, mode)
+  row.title:ClearAllPoints()
+  row.where:ClearAllPoints()
+  row.reason:ClearAllPoints()
+  if mode == "heading" then
+    row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -7)
+  elseif mode == "note" then
+    row.reason:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -3)
+  else
+    row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -3)
+    row.where:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -17)
+    row.reason:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -30)
+  end
+end
+
 local function hideRow(row)
   row:Hide()
 end
@@ -772,13 +736,21 @@ end
 
 -- Setzt alles zurück, was nur manche Arten von Zeilen verändern
 local function resetRow(row)
-  row.title:SetTextColor(1, 0.82, 0)
-  row.reason:SetTextColor(1, 1, 1)
+  Compat.callMethod(row.title, "SetFontObject", Theme.font("rowTitle"))
+  Theme.textColor(row.title, "title")
+  Theme.textColor(row.where, "whereText")
+  Theme.textColor(row.reason, "text")
   row.title:SetWidth(250)
   row.where:SetWidth(250)
   row.reason:SetWidth(250)
   row.barBg:Hide()
-  row.bar:Hide()
+  row.rule:Hide()
+  row.card.setShown(false)
+  if row.waymarkHoverOff then
+    row.waymarkHoverOff()
+  end
+  row.waymarkNoHover = nil
+  placeTexts(row, "default")
   Compat.callMethod(row.show, "SetEnabled", true)
   Compat.callMethod(row.down, "SetEnabled", true)
   Compat.callMethod(row.hide, "SetEnabled", true)
@@ -788,7 +760,7 @@ local function resetRow(row)
   row.star:Hide()
   row.icon:Hide()
   row.hideMode = nil
-  pcall(row.title.SetMaxLines, row.title, 0)
+  pcall(row.title.SetMaxLines, row.title, 1) -- eine Zeile; der Tooltip nennt den ganzen Titel
   placeButtons(row, "default")
 end
 
@@ -806,16 +778,17 @@ local function fillGoalRow(row, entry)
   -- Marke "Heute" oder "Langfristig" und Prozent
   local mark = (e.span == "today") and L.spanToday or L.spanLong
   row.where:SetText(string.format(L.goalMarkLine, mark, string.format(L.goalPercent, math.floor(result.progress * 100 + 0.5))))
+  Theme.textColor(row.where, e.span == "today" and "markToday" or "markLong")
   row.where:SetWidth(245)
+  row.card.setShown(true)
   local reason = result.unavailable and L[result.unavailable] or result.summary or ""
   if e.note and e.note ~= "" then
     reason = reason .. "\n" .. string.format(L.goalNoteLine, e.note) -- die Notiz gehört dem Spieler
   end
   row.reason:SetText(reason)
   row.reason:SetWidth(245)
-  row.barBg:Show()
-  row.bar:SetWidth(math.max(1, math.floor(150 * result.progress)))
-  row.bar:Show()
+  row.barObj:SetProgress(result.progress, result.done)
+  row.barObj:Show()
   setButtonText(row.show, L.glyphUp)
   setButtonText(row.down, L.glyphDown)
   setButtonText(row.hide, L.glyphRemove)
@@ -867,21 +840,36 @@ local function fillStepRow(row, entry)
   row.icon:SetTexture(step.done and STEP_DONE_ICON or STEP_OPEN_ICON)
   row.title:SetText(step.title or "")
   if step.done then
-    row.title:SetTextColor(0.5, 0.5, 0.5) -- erledigt: blass
+    Theme.textColor(row.title, "dim") -- erledigt: blass
   elseif entry.isNext then
-    row.title:SetTextColor(1, 0.82, 0) -- der nächste Schritt: hervorgehoben
+    Theme.textColor(row.title, "title") -- der nächste Schritt: hervorgehoben
   else
-    row.title:SetTextColor(0.9, 0.9, 0.9)
+    Theme.textColor(row.title, "body2")
   end
   row.where:SetText(step.estMinutes and Planner.minutesText(step.estMinutes) or "")
   row.reason:SetText(entry.isNext and (step.hint or "") or "")
 end
 
 local function fillTextRow(row, entry)
-  row.title:SetText(entry.kind == "heading" and entry.text or "")
+  row.waymarkNoHover = true
+  if entry.kind == "heading" then
+    placeTexts(row, "heading")
+    Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
+    Theme.textColor(row.title, "title")
+    row.title:SetText(entry.text or "")
+    row.rule:SetShown(Theme.warm())
+  else
+    placeTexts(row, "note")
+    row.title:SetText("")
+    Theme.textColor(row.reason, "noteText")
+    row.reason:SetText(entry.text or "")
+  end
   row.where:SetText("")
-  row.reason:SetText(entry.kind == "note" and entry.text or "")
-  row.reason:SetWidth(430)
+  if entry.kind ~= "heading" then
+    row.reason:SetWidth(NOTE_WIDTH)
+  else
+    row.reason:SetText("")
+  end
 end
 
 local function fillAddRow(row)
@@ -946,6 +934,9 @@ local function fillRestRow(row, entry)
 end
 
 local function fillRestHeading(row)
+  placeTexts(row, "heading")
+  Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
+  Theme.textColor(row.title, "title")
   row.title:SetText(state.restOpen and L.planRestHeadingOpen or L.planRestHeading)
   row.where:SetText("")
   row.reason:SetText("")
@@ -973,7 +964,7 @@ local function fillRow(row, entry)
     fillShopRow(row, entry)
   elseif entry.kind == "remind" then
     fillRemindRow(row, entry)
-    row.reason:SetTextColor(entry.item.urgent and 1 or 0.9, entry.item.urgent and 0.4 or 0.9, entry.item.urgent and 0.3 or 0.9)
+    Theme.textColor(row.reason, entry.item.urgent and "error" or "body2")
   elseif entry.kind == "role" then
     fillRoleRow(row, entry)
   elseif entry.kind == "goal" then
@@ -1093,36 +1084,36 @@ local function askForget(key)
   ui.confirm:Show()
 end
 
+local function newRowButton(parent, width, height, onClick)
+  return newButton(parent, width, height, onClick, "small")
+end
+
 local function buildRow(index)
   local row = makeFrame("Button", nil, ui.frame, nil)
   row:SetSize(WIDTH - 52, ROW_HEIGHT)
   row:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 16, LIST_TOP - (index - 1) * ROW_HEIGHT)
-  row.icon = row:CreateTexture(nil, "ARTWORK")
-  row.icon:SetSize(30, 30)
-  row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -12)
-  row.title = makeText(row, "GameFontNormal")
-  row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -3)
-  row.title:SetWidth(250)
-  row.where = makeText(row)
-  row.where:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -17)
-  row.where:SetWidth(250)
+  row.card = Theme.card(row) -- nur Ziel-Karten zeigen sie (resetRow und fillGoalRow)
+  row.icon = Theme.icon(row, 30)
+  row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+  row.title = makeText(row, "rowTitle")
+  row.where = makeText(row, "note")
   -- Der Grund darf über zwei Zeilen umbrechen; was dann noch übersteht, steht im Tooltip
-  row.reason = makeText(row)
-  row.reason:SetPoint("TOPLEFT", row, "TOPLEFT", 42, -30)
-  row.reason:SetWidth(250)
+  row.reason = makeText(row, "line")
   row.reason:SetHeight(22)
   pcall(row.reason.SetWordWrap, row.reason, true)
   pcall(row.reason.SetMaxLines, row.reason, 2)
+  placeTexts(row, "default")
   -- Fortschrittsbalken der Ziele
-  row.barBg = row:CreateTexture(nil, "ARTWORK")
-  row.barBg:SetSize(150, 8)
-  row.barBg:SetPoint("TOPLEFT", row, "TOPLEFT", 96, -20)
-  colorTexture(row.barBg, 0.15, 0.15, 0.18, 0.9)
-  row.bar = row:CreateTexture(nil, "OVERLAY")
-  row.bar:SetSize(1, 8)
-  row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 96, -20)
-  colorTexture(row.bar, 0.25, 0.7, 0.35, 1)
-  row.show = newButton(row, 60, 20, function()
+  row.barObj = Theme.bar(row, 150, 6, { classicDone = true })
+  row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", 96, -21)
+  row.barBg, row.bar = row.barObj, row.barObj.fill
+  row.rule = row:CreateTexture(nil, "BORDER") -- feine Linie unter Überschriften (nur "warm")
+  row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+  row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+  row.rule:SetHeight(1)
+  Theme.fill(row.rule, "cardBorder")
+  row.rule:Hide()
+  row.show = newRowButton(row, 60, 20, function()
     local entry = row.entry
     if not entry then
       return
@@ -1171,14 +1162,14 @@ local function buildRow(index)
       Hub.showItem(entry.find)
     end
   end)
-  row.star = newButton(row, 62, 20, function()
+  row.star = newRowButton(row, 62, 20, function()
     local entry = row.entry
     if entry and entry.kind == "goal" then
       Goals.update(entry.entry.uid, { favorite = not entry.entry.favorite })
       Hub.refreshGoals()
     end
   end)
-  row.down = newButton(row, 24, 20, function()
+  row.down = newRowButton(row, 24, 20, function()
     local entry = row.entry
     if row.hideMode == "budget" then
       Planner.setBudget(60)
@@ -1188,7 +1179,7 @@ local function buildRow(index)
       Hub.refreshGoals()
     end
   end)
-  row.hide = newButton(row, 100, 20, function()
+  row.hide = newRowButton(row, 100, 20, function()
     local entry = row.entry
     if not entry then
       return
@@ -1325,20 +1316,73 @@ end
 -- Aktualisieren
 ---------------------------------------------------------------------------
 
+-- Höhe, die ein Eintrag in der Liste braucht: Hinweise nach ihrem Text, Schritte nach ihrem Hinweis, sonst nach der Art.
+-- So stehen Überschriften und Hinweise dicht, ohne Leerfläche (0.7.0).
+local function entryHeight(entry)
+  if entry.height then
+    return entry.height
+  end
+  local kind = entry.kind
+  local height
+  if kind == "note" then
+    height = 22
+    if ui.measure then
+      ui.measure:SetText(entry.text or "")
+      local measured = ui.measure:GetStringHeight()
+      if type(measured) == "number" and measured == measured then
+        height = math.max(18, math.ceil(measured) + 8)
+      end
+    end
+  elseif kind == "step" then
+    height = (entry.isNext and entry.step and type(entry.step.hint) == "string" and entry.step.hint ~= "") and ROW_HEIGHT or STEP_HEIGHT
+  else
+    height = KIND_HEIGHT[kind] or ROW_HEIGHT
+  end
+  entry.height = height
+  return height
+end
+
+-- Der größte Anfang der Liste, bei dem der letzte Eintrag noch ganz zu sehen ist
+local function maxOffset()
+  local total, used, count = #state.entries, 0, 0
+  for index = total, 1, -1 do
+    local height = entryHeight(state.entries[index])
+    if count > 0 and used + height > LIST_HEIGHT then
+      break
+    end
+    used = used + height
+    count = count + 1
+    if count >= ROW_POOL then
+      break
+    end
+  end
+  return math.max(0, total - count)
+end
+
 function Hub.renderRows()
-  for i = 1, ROW_COUNT do
+  local y, stop = 0, false
+  state.fit = 0
+  for i = 1, ROW_POOL do
     local row = ui.rows[i]
     local entry = state.entries[state.offset + i]
-    if entry then
+    local height = entry and entryHeight(entry)
+    if entry and not stop and (i == 1 or y + height <= LIST_HEIGHT) then
       fillRow(row, entry)
+      row:SetHeight(height)
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 16, LIST_TOP - y)
+      y = y + height
+      state.fit = i
     else
+      stop = true
       hideRow(row)
       row.entry = nil
     end
   end
-  local overflow = #state.entries > ROW_COUNT
+  local maxOff = maxOffset()
+  local overflow = maxOff > 0
   if ui.slider then
-    Compat.callMethod(ui.slider, "SetMinMaxValues", 0, math.max(0, #state.entries - ROW_COUNT))
+    Compat.callMethod(ui.slider, "SetMinMaxValues", 0, maxOff)
     Compat.callMethod(ui.slider, "SetValue", state.offset)
     Compat.callMethod(ui.slider, "SetShown", overflow)
   end
@@ -1354,7 +1398,7 @@ function Hub.renderRows()
           shown = shown + 1
         end
       end
-      ui.position:SetText(string.format(L.listPosition, math.min(state.offset + ROW_COUNT, shown), total))
+      ui.position:SetText(string.format(L.listPosition, math.min(state.offset + state.fit, shown), total))
     else
       ui.position:SetText("")
     end
@@ -1372,12 +1416,12 @@ function Hub.introText()
 end
 
 function Hub.scrollTo(offset)
-  local maxOffset = math.max(0, #state.entries - ROW_COUNT)
+  local limit = maxOffset()
   offset = math.floor(offset)
   if offset < 0 then
     offset = 0
-  elseif offset > maxOffset then
-    offset = maxOffset
+  elseif offset > limit then
+    offset = limit
   end
   state.offset = offset
   Hub.renderRows()
@@ -1386,6 +1430,11 @@ end
 -- Die Einträge der Liste (für den Probelauf)
 function Hub.entries()
   return state.entries
+end
+
+-- Der Anfang der Liste (Nummer des ersten gezeigten Eintrags minus 1), für den Probelauf
+function Hub.offset()
+  return state.offset
 end
 
 function Hub.scrollBy(delta)
@@ -1419,8 +1468,8 @@ function Hub.refresh()
   setChecked(ui.hideDoneBox, Hub.goalSettings().hideDone == true)
   local entries, hints = collect()
   state.entries = entries
-  if state.offset > math.max(0, #entries - ROW_COUNT) then
-    state.offset = math.max(0, #entries - ROW_COUNT)
+  if state.offset > maxOffset() then
+    state.offset = maxOffset()
   end
   ui.intro:SetText(Hub.introText())
   ui.hints:SetText(table.concat(hints, "\n"))
@@ -1514,6 +1563,13 @@ local function chooseLanguage(mode)
   Hub.refreshMenu()
 end
 
+-- Das Aussehen wechselt erst nach /reload (die Fenster sind schon gebaut); der Satz im Einstellungsfeld und eine Chat-Zeile sagen das
+local function chooseLook(mode)
+  settings().look = mode
+  Hub.refreshMenu()
+  ns.print(L.lookChanged)
+end
+
 local function chooseMinValue(value)
   settings().minValue = value
   Treasures.invalidate()
@@ -1574,6 +1630,12 @@ function Hub.refreshMenu()
   set.remindersHeading:SetText(L.setReminders)
   set.ratingHeading:SetText(L.setRating)
   set.languageLabel:SetText(L.setLanguage)
+  set.lookLabel:SetText(L.setLook)
+  set.lookWhy:SetText(L.setLookWhy)
+  for _, entry in ipairs(LOOKS) do
+    setButtonText(set.look[entry[1]], L[entry[2]])
+    markSelected(set.look[entry[1]], (settings().look or "warm") == entry[1])
+  end
   set.minValueLabel:SetText(L.setMinValue)
   set.roleLabel:SetText(L.setRole)
   for _, entry in ipairs(LANGUAGES) do
@@ -1626,26 +1688,26 @@ local COLUMN_WIDTH = 360
 local function buildMenu()
   local panel = CreateFrame("Frame", nil, ui.frame)
   ui.menu = panel
-  panel:SetSize(COLUMN_WIDTH * 3 + 40, 380)
+  panel:SetSize(COLUMN_WIDTH * 3 + 40, 452)
   panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
   panel:EnableMouse(true)
-  makeBackground(panel, 0.05, 0.05, 0.08, 0.97)
-  local set = { lang = {}, minValue = {}, acts = {}, whys = {}, labels = {}, rem = {}, roles = {} }
+  Theme.window(panel, { popup = true, alpha = 0.97 })
+  local set = { lang = {}, look = {}, minValue = {}, acts = {}, whys = {}, labels = {}, rem = {}, roles = {} }
   ui.settings = set
   local x, y = 12, -8
   local function column(n)
     x, y = 12 + (n - 1) * (COLUMN_WIDTH + 8), -8
   end
   local function heading()
-    local text = makeText(panel, "GameFontNormal")
+    local text = makeText(panel, "section")
     text:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
     text:SetWidth(COLUMN_WIDTH - 12)
     y = y - 20
     return text
   end
   local function label()
-    local text = makeText(panel)
+    local text = makeText(panel, "line")
     text:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
     text:SetWidth(COLUMN_WIDTH - 12)
     y = y - 16
@@ -1667,7 +1729,7 @@ local function buildMenu()
     local box = newCheck(panel, onClick)
     box:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
     Compat.callMethod(box, "SetHitRectInsets", 0, -(COLUMN_WIDTH - 40), 0, 0)
-    local text = makeText(panel, "GameFontHighlight")
+    local text = makeText(panel, "bodyStrong")
     text:SetPoint("LEFT", box, "RIGHT", 6, 0)
     text:SetWidth(COLUMN_WIDTH - 44)
     set.labels[name] = text
@@ -1678,7 +1740,7 @@ local function buildMenu()
     end
     y = y - 26
     if withWhy then
-      local why = makeText(panel)
+      local why = makeText(panel, "note")
       why:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 24, y + 6)
       why:SetWidth(COLUMN_WIDTH - 40)
       why:SetHeight(26)
@@ -1704,6 +1766,26 @@ local function buildMenu()
     set.lang[entry[1]] = button
   end
   y = y - 26
+  -- Aussehen (0.7.0): Modern warm oder Klassisch; gilt nach /reload, das sagt der Satz darunter
+  set.lookLabel = label()
+  for i, entry in ipairs(LOOKS) do
+    local button = newButton(panel, 108, 22, function()
+      chooseLook(entry[1])
+    end)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x + (i - 1) * 112, y)
+    attachTip(button, function()
+      return L.lookTip
+    end)
+    set.look[entry[1]] = button
+  end
+  y = y - 26
+  set.lookWhy = makeText(panel, "note")
+  set.lookWhy:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y + 2)
+  set.lookWhy:SetWidth(COLUMN_WIDTH - 12)
+  set.lookWhy:SetHeight(28)
+  pcall(set.lookWhy.SetWordWrap, set.lookWhy, true)
+  pcall(set.lookWhy.SetMaxLines, set.lookWhy, 2)
+  y = y - 32
   set.minValueLabel = label()
   for i, value in ipairs(MIN_VALUES) do
     local button = newButton(panel, 64, 22, function()
@@ -1861,15 +1943,15 @@ local function buildGoalMenu()
   panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
   panel:EnableMouse(true)
-  makeBackground(panel, 0.05, 0.05, 0.08, 0.97)
+  Theme.window(panel, { popup = true, alpha = 0.97 })
   panel.checks, panel.labels, panel.whys, panel.sliders, panel.values = {}, {}, {}, {}, {}
-  panel.heading = makeText(panel, "GameFontNormal")
+  panel.heading = makeText(panel, "section")
   panel.heading:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -10)
-  panel.intro = makeText(panel)
+  panel.intro = makeText(panel, "line")
   panel.intro:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, -30)
   panel.intro:SetWidth(COLUMN_WIDTH * 2)
   local function why(x, y, name)
-    local text = makeText(panel)
+    local text = makeText(panel, "note")
     text:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 24, y)
     text:SetWidth(COLUMN_WIDTH - 40)
     text:SetHeight(26)
@@ -1896,7 +1978,7 @@ local function buildGoalMenu()
         end)
         box:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
         Compat.callMethod(box, "SetHitRectInsets", 0, -(COLUMN_WIDTH - 40), 0, 0)
-        local text = makeText(panel, "GameFontHighlight")
+        local text = makeText(panel, "bodyStrong")
         text:SetPoint("LEFT", box, "RIGHT", 6, 0)
         text:SetWidth(COLUMN_WIDTH - 44)
         panel.labels[name] = text
@@ -1905,7 +1987,7 @@ local function buildGoalMenu()
         y = y - 62
       else
         local entry = sliderByName[name]
-        local text = makeText(panel, "GameFontHighlight")
+        local text = makeText(panel, "bodyStrong")
         text:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 4, y - 2)
         text:SetWidth(120)
         panel.labels[name] = text
@@ -1917,13 +1999,7 @@ local function buildGoalMenu()
           call(slider, "SetPoint", "TOPLEFT", panel, "TOPLEFT", x + 130, y - 2)
           call(slider, "SetMinMaxValues", entry[4], entry[5])
           call(slider, "SetValueStep", 0.05)
-          makeBackground(slider, 0.1, 0.1, 0.12, 0.8)
-          local okThumb, thumb = call(slider, "CreateTexture", nil, "OVERLAY")
-          if okThumb and type(thumb) == "table" then
-            call(thumb, "SetSize", 10, 18)
-            colorTexture(thumb, 0.6, 0.6, 0.7, 0.9)
-            call(slider, "SetThumbTexture", thumb)
-          end
+          Theme.slider(slider, 10, 18)
           call(slider, "SetScript", "OnValueChanged", function(_, value)
             if panel.syncing or type(value) ~= "number" then
               return
@@ -1934,7 +2010,7 @@ local function buildGoalMenu()
           end)
           panel.sliders[name] = slider
         end
-        panel.values[name] = makeText(panel)
+        panel.values[name] = makeText(panel, "line")
         panel.values[name]:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 280, y - 2)
         panel.values[name]:SetWidth(60)
         why(x, y - 26, name)
@@ -1951,7 +2027,7 @@ local function buildGoalMenu()
       attachTip(panel.reset, function()
         return L.gsResetWhy
       end)
-      panel.resetWhy = makeText(panel)
+      panel.resetWhy = makeText(panel, "note")
       panel.resetWhy:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 4, y - 26)
       panel.resetWhy:SetWidth(COLUMN_WIDTH - 20)
     end
@@ -2008,8 +2084,8 @@ local function buildConfirm()
   ui.confirm:SetPoint("CENTER", ui.frame, "CENTER", 0, 0)
   pcall(ui.confirm.SetFrameStrata, ui.confirm, "DIALOG")
   ui.confirm:EnableMouse(true) -- fängt Klicks ab, sonst gehen sie zum Fenster darunter durch
-  makeBackground(ui.confirm, 0.05, 0.05, 0.08, 0.98)
-  ui.confirmText = makeText(ui.confirm, "GameFontNormal")
+  Theme.window(ui.confirm, { popup = true, alpha = 0.98 })
+  ui.confirmText = makeText(ui.confirm, "rowTitle")
   ui.confirmText:SetPoint("TOP", ui.confirm, "TOP", 0, -16)
   ui.confirmText:SetWidth(300)
   ui.confirmYes = newButton(ui.confirm, 130, 24, function()
@@ -2037,7 +2113,7 @@ local function buildConfirm()
     if key and ns.db and ns.db.chars[key] and ns.forgetChar(key) then
       Hub.refresh()
     end
-  end)
+  end, "primary")
   ui.confirmYes:SetPoint("BOTTOMLEFT", ui.confirm, "BOTTOMLEFT", 20, 14)
   ui.confirmNo = newButton(ui.confirm, 130, 24, function()
     state.forgetKey = nil
@@ -2050,9 +2126,12 @@ local function buildConfirm()
 end
 
 local function build()
-  local frame, template = makeFrame("Frame", "WaymarkHubFrame", UIParent, { "BasicFrameTemplateWithInset", "BackdropTemplate" })
+  -- Klassisch: die Vorlage des Spiels (BasicFrameTemplateWithInset), sonst ein schlichtes eigenes Fenster. Modern warm: eigene Rahmen.
+  local frame, template, win = Theme.newWindow("WaymarkHubFrame", UIParent, { blizzard = true, head = true, title = true, close = true, alpha = 0.95 })
+  local warm = Theme.warm()
   ui.frame = frame
   ui.template = template
+  ui.win = win
   frame:SetSize(WIDTH, HEIGHT)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:SetMovable(true)
@@ -2061,56 +2140,55 @@ local function build()
   frame:RegisterForDrag("LeftButton")
   frame:SetClampedToScreen(true)
   restorePosition()
-  if template ~= "BasicFrameTemplateWithInset" then
-    -- Ersatzfenster: Hintergrund und eigene Schließen-Schaltfläche
-    makeBackground(frame, 0.04, 0.04, 0.07, 0.95)
-    ui.close = newButton(frame, 22, 22, function()
-      frame:Hide()
-    end)
-    ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
-    setButtonText(ui.close, "X")
-  end
+  ui.close = win.close -- fehlt, wenn die Vorlage des Spiels ihr eigenes Schließen-Kreuz mitbringt
 
-  ui.title = makeText(frame, "GameFontNormal")
-  ui.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -8)
-  ui.version = makeText(frame)
+  ui.title = win.title
+  ui.version = makeText(frame, "note")
   ui.version:SetPoint("LEFT", ui.title, "RIGHT", 8, 0)
 
-  ui.menuButton = newButton(frame, 34, 20, function()
+  ui.menuButton = newButton(frame, warm and 22 or 34, warm and 18 or 20, function()
     ui.menu:SetShown(not ui.menu:IsShown())
     Hub.refreshMenu()
-  end)
-  ui.menuButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34, -4)
+  end, warm and "icon" or "normal")
+  ui.menuButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", warm and -29 or -34, -4)
   setButtonText(ui.menuButton, "...")
   attachTip(ui.menuButton, function()
     return L.menuTip
   end)
 
+  local tabKind = warm and "tab" or "normal"
   ui.tabToday = newButton(frame, 110, 24, function()
     Hub.setTab("today")
-  end)
+  end, tabKind)
   ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
   ui.tabTreasures = newButton(frame, 110, 24, function()
     Hub.setTab("treasures")
-  end)
+  end, tabKind)
   ui.tabTreasures:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
   ui.tabStock = newButton(frame, 110, 24, function()
     Hub.setTab("stock")
-  end)
+  end, tabKind)
   ui.tabStock:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
 
-  ui.intro = makeText(frame)
+  ui.intro = makeText(frame, "note")
+  pcall(ui.intro.SetMaxLines, ui.intro, 3)
   ui.intro:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -64)
   ui.intro:SetWidth(WIDTH - 40)
-  ui.empty = makeText(frame, "GameFontNormal")
+  ui.empty = makeText(frame, "rowTitle")
   ui.empty:SetPoint("TOP", frame, "TOP", 0, LIST_TOP - 70)
   ui.empty:SetWidth(WIDTH - 80)
-  ui.position = makeText(frame)
-  ui.position:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP - ROW_COUNT * ROW_HEIGHT - 4)
+  ui.position = makeText(frame, "note")
+  ui.position:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP - LIST_HEIGHT - 4)
   ui.position:SetWidth(WIDTH - 40)
-  ui.hints = makeText(frame)
-  ui.hints:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP - ROW_COUNT * ROW_HEIGHT - 22)
+  ui.hints = makeText(frame, "note")
+  ui.hints:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, LIST_TOP - LIST_HEIGHT - 22)
   ui.hints:SetWidth(WIDTH - 40)
+  -- Unsichtbares Maßband für die Höhe der Hinweiszeilen (entryHeight)
+  ui.measure = makeText(frame, "line")
+  ui.measure:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+  ui.measure:SetWidth(NOTE_WIDTH)
+  pcall(ui.measure.SetMaxLines, ui.measure, 2)
+  ui.measure:SetAlpha(0)
 
   -- Filterband im Reiter "Stand": Suchfeld "Ziele durchsuchen" und das Kästchen "Erledigte ausblenden"
   ui.filterBar = CreateFrame("Frame", nil, frame)
@@ -2124,7 +2202,7 @@ local function build()
     end
   end)
   ui.goalSearch:SetPoint("TOPLEFT", ui.filterBar, "TOPLEFT", 0, 0)
-  ui.goalSearchHint = makeText(ui.filterBar)
+  ui.goalSearchHint = makeText(ui.filterBar, "note")
   ui.goalSearchHint:SetPoint("LEFT", ui.goalSearch, "LEFT", 8, 0)
   attachTip(ui.goalSearch, function()
     return L.tipGoalSearch
@@ -2133,7 +2211,7 @@ local function build()
     Hub.setGoalFlag("hideDone", not goalFlag("hideDone", false))
   end)
   ui.hideDoneBox:SetPoint("LEFT", ui.goalSearch, "RIGHT", 16, 0)
-  ui.hideDoneText = makeText(ui.filterBar, "GameFontHighlight")
+  ui.hideDoneText = makeText(ui.filterBar, "bodyStrong")
   ui.hideDoneText:SetPoint("LEFT", ui.hideDoneBox, "RIGHT", 4, 0)
   ui.hideDoneText:SetWidth(200)
   attachTip(ui.hideDoneBox, function()
@@ -2141,7 +2219,7 @@ local function build()
   end)
   ui.filterBar:Hide()
 
-  for i = 1, ROW_COUNT do
+  for i = 1, ROW_POOL do
     ui.rows[i] = buildRow(i)
   end
 
@@ -2151,21 +2229,12 @@ local function build()
     local call = Compat.callMethod
     ui.slider = slider
     call(slider, "SetOrientation", "VERTICAL")
-    call(slider, "SetSize", 12, ROW_COUNT * ROW_HEIGHT)
+    call(slider, "SetSize", 12, LIST_HEIGHT)
     call(slider, "SetPoint", "TOPRIGHT", frame, "TOPRIGHT", -12, LIST_TOP)
     call(slider, "SetMinMaxValues", 0, 0)
     call(slider, "SetValueStep", 1)
     -- sichtbar machen: dunkle halbtransparente Fläche und ein eigener Griff
-    ui.sliderBg = makeBackground(slider, 0.1, 0.1, 0.12, 0.7)
-    local okThumb, thumb = call(slider, "CreateTexture", nil, "OVERLAY")
-    if okThumb and type(thumb) == "table" then
-      call(thumb, "SetSize", 12, 24)
-      if not call(thumb, "SetColorTexture", 0.6, 0.6, 0.7, 0.9) then
-        call(thumb, "SetTexture", "Interface\\Buttons\\WHITE8X8")
-        call(thumb, "SetVertexColor", 0.6, 0.6, 0.7, 0.9)
-      end
-      call(slider, "SetThumbTexture", thumb)
-    end
+    ui.sliderBg = Theme.slider(slider, 12, 24)
     call(slider, "SetScript", "OnValueChanged", function(_, value)
       if type(value) == "number" and math.floor(value) ~= state.offset then
         Hub.scrollTo(value)

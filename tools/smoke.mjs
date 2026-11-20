@@ -21,6 +21,19 @@ const verbose = process.argv.includes("--verbose");
 
 const KEY = "Waldläufer-Testrealm";
 
+// Aussehen für den ganzen Lauf: Standard "warm" (Modern warm); WAYMARK_LOOK=classic lässt alle Abläufe im klassischen Aussehen (0.6.0) laufen
+const LOOK = process.env.WAYMARK_LOOK === "classic" ? "classic" : "warm";
+const WARM = LOOK === "warm";
+// Texte und Maße, die vom Aussehen abhängen: Überschriften der Leiste in Großbuchstaben (Locale.lua), Knöpfe als Zeichen, Balkenbreite
+const caps = (de, upper) => (WARM ? upper : de);
+const GLYPH = { close: WARM ? "×" : "X", collapse: WARM ? "‹" : "-", expand: WARM ? "›" : "+" };
+const BAR_INNER = WARM ? 238 : 240; // Füllung eines Balkens in der Leiste: Breite 240, in "warm" mit 1 Punkt Rand innen
+// Die Farbe der Balkenfüllung (Mock: bei einem Verlauf der Mittelwert beider Farben)
+const barColorOf = (env, done) =>
+  env.ev(`(function() local from, to = ns.Theme.c(${done ? "'doneFrom'" : "'barFrom'"}), ns.Theme.c(${done ? "'doneTo'" : "'barTo'"})
+    if ns.Theme.warm() then return { (from[1] + to[1]) / 2, (from[2] + to[2]) / 2, (from[3] + to[3]) / 2, 1 } end
+    return { from[1], from[2], from[3], from[4] } end)()`);
+
 // ---------------------------------------------------------------------------
 // Zählen und Melden
 // ---------------------------------------------------------------------------
@@ -126,7 +139,7 @@ class Env {
   }
 
   // Richtet den Mock ein, lädt alle Dateien (je Datei ein Prüfpunkt) und loggt ein
-  boot({ opts = {}, login = true, before = null } = {}) {
+  boot({ opts = {}, login = true, before = null, look = LOOK } = {}) {
     this.exec(`Mock.setup(${JSON.stringify(this.variant)}, ${luaTable(opts)})`);
     if (before) this.exec(before);
     for (const file of tocFiles) {
@@ -141,6 +154,8 @@ class Env {
       }
       ok(`Datei ${file} lädt ohne Fehler`, error === null, error);
     }
+    // Das Aussehen gilt vom ersten Bauen an: gleich nach dem Anlegen der gespeicherten Daten setzen (die Einstellung "look" wählt das Aussehen)
+    if (look) this.exec(`local original = ns.initDB ns.initDB = function(...) original(...) if ns.db and ns.db.settings then ns.db.settings.look = ${JSON.stringify(look)} end end`);
     // Zähler für Treasures.invalidate (Teil B ersetzt Treasures/Engine.lua, die Schnittstelle bleibt)
     this.exec(`
       Mock.invalidations = 0
@@ -216,10 +231,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.6.0");
+  same("Version", env.ev("ns.version"), "0.7.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -241,7 +256,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.6\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.7\.0 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -778,7 +793,7 @@ function zusatzStatisch() {
   same("toc: Lizenz", tocHeaders["X-License"], "All Rights Reserved");
   same("toc: SavedVariables", tocHeaders["SavedVariables"], "WaymarkDB");
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
-  const expected = ["Locale.lua", "Compat.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
+  const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
     "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "GoalBar.lua", "GoalWizard.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
@@ -1117,9 +1132,8 @@ function focus(env, condition) {
     local entries = ns.Hub.entries()
     for i, e in ipairs(entries) do
       if cond(e) then
-        local off = math.min(i - 1, math.max(0, #entries - 5))
-        ns.Hub.scrollTo(off)
-        return i - off
+        ns.Hub.scrollTo(i - 1) -- die Liste begrenzt selbst (Zeilen sind je nach Art unterschiedlich hoch)
+        return i - ns.Hub.offset()
       end
     end
     return 0
@@ -1137,9 +1151,9 @@ function ablauf10Fenster(env) {
   same("das Fenster baut sich erst beim ersten Öffnen auf", [env.ev("ns.Hub.ui.frame == nil"), env.ev("WaymarkHubFrame == nil")], [true, true]);
   env.openWin();
   same("/waymark öffnet das Fenster", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("WaymarkHubFrame == ns.Hub.ui.frame")], [true, true]);
-  same("Vorlage des Spiels bzw. schlichtes Ersatzfenster", env.ev("ns.Hub.ui.template"), nothing ? null : "BasicFrameTemplateWithInset");
+  same("Vorlage des Spiels bzw. schlichtes Ersatzfenster (nur klassisch; Modern warm baut ohne Vorlage)", env.ev("ns.Hub.ui.template"), (nothing || WARM) ? null : "BasicFrameTemplateWithInset");
   ok("Esc schließt: Fenster steht in UISpecialFrames", env.ev("(function() for _, n in ipairs(UISpecialFrames) do if n == 'WaymarkHubFrame' then return true end end return false end)()") === true);
-  same("Zeilen-Pool hat 5 Zeilen", env.ev("#ns.Hub.ui.rows"), 5);
+  same("Zeilen-Pool hat 12 Zeilen (0.7.0: kurze Zeilen wie Überschriften brauchen wenig Platz, deshalb mehr als fünf gleichzeitig)", env.ev("#ns.Hub.ui.rows"), 12);
   if (nothing) ok("Ersatzfenster hat eine eigene Schließen-Schaltfläche", env.ev("ns.Hub.ui.close ~= nil") === true);
   ok("Reiter Schätze: Hinweis-Satz oben", /Dinge, die du schon besitzt|things you already own/.test(env.ev("ns.Hub.ui.intro:GetText()")));
 
@@ -1186,7 +1200,7 @@ function ablauf10Fenster(env) {
   same("250 Funde: keine neuen Frames für die Liste", env.ev("#Mock.frames"), framesBefore);
   env.exec("ns.Hub.scrollTo(1000)");
   same("ans Ende scrollen: letzte Zeile sagt '… und 50 weitere'", env.ev("ns.Hub.ui.rows[5].title:GetText()"), "… und 50 weitere");
-  same("Deckel: Zeilen-Pool bleibt bei 5", env.ev("#ns.Hub.ui.rows"), 5);
+  same("Deckel: Zeilen-Pool bleibt bei 12", env.ev("#ns.Hub.ui.rows"), 12);
   env.exec("local f = ns.Hub.ui.frame f._scripts.OnMouseWheel(f, 1) f._scripts.OnMouseWheel(f, 1)");
   same("Mausrad scrollt zeilenweise", env.ev("ns.Hub.ui.rows[1].title:GetText()"), "Fund 195");
   env.exec("ns.Hub.scrollTo(0)");
@@ -1367,11 +1381,15 @@ function ablauf11Fenstertexte(env) {
         for _, f in ipairs(Mock.frames) do
           local text = f._text
           if type(text) == "string" and (string.find(text, "%[[%a][%w_]*%]") or string.find(text, "%%[sd]")) then bad[#bad + 1] = text end
+          for _, fs in ipairs(f._fontStrings or {}) do
+            local t = fs._text
+            if type(t) == "string" and (string.find(t, "%[[%a][%w_]*%]") or string.find(t, "%%[sd]")) then bad[#bad + 1] = t end
+          end
         end
         return bad
       end)()`);
       same(`${lang}/${tab}: im Fenster kein Text in eckigen Klammern oder mit offenem Platzhalter`, bad, []);
-      const texts = env.ev("(function() local t = {} for _, f in ipairs(Mock.frames) do if type(f._text) == 'string' and f._text ~= '' then t[#t+1] = f._text end end return t end)()");
+      const texts = env.ev("(function() local t = {} for _, f in ipairs(Mock.frames) do if type(f._text) == 'string' and f._text ~= '' then t[#t+1] = f._text end for _, fs in ipairs(f._fontStrings or {}) do if type(fs._text) == 'string' and fs._text ~= '' then t[#t+1] = fs._text end end end return t end)()");
       ok(`${lang}/${tab}: Fenster zeigt Text`, texts.length > 10, texts.length);
     }
     env.exec("ns.Hub.setTab('treasures')");
@@ -1852,7 +1870,7 @@ function korrekturFenster2(env) {
     }
   }
   env.exec("ns.Hub.scrollTo(0)");
-  ok("Befund 6: nur Funde mit Namen als Suchtext", rows.length === 5 || rows.length === 6);
+  ok("Befund 6: nur Funde mit Namen als Suchtext", rows.length === 12);
   // Befund 15: Grund umbricht über zwei Zeilen
   same("Befund 15: Grund darf über zwei Zeilen umbrechen", [env.ev("ns.Hub.ui.rows[1].reason._wordWrap"), env.ev("ns.Hub.ui.rows[1].reason._maxLines")], [true, 2]);
   same("Befund 15: Zeilenhöhe etwa 54", env.ev("ns.Hub.ui.rows[1]._h"), 54);
@@ -2633,6 +2651,7 @@ function ablaufG8_FensterStand(env) {
   card = focus(env, "e.kind == 'goal'");
   env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
   same("G8: erneuter Klick klappt zu", env.ev("#ns.Hub.entries()"), before);
+  card = focus(env, "e.kind == 'goal'"); // nach dem Zuklappen kann sich der Anfang der Liste verschoben haben
   // Tooltips der Karte und ihrer Schaltflächen (in "nothing" gibt es keinen GameTooltip)
   if (!nothing) {
   env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r._scripts.OnEnter(r)`);
@@ -3489,7 +3508,7 @@ function ablaufP10_FensterHeute(env) {
   stubSteps(env, Array.from({ length: 40 }, (_, i) => ({ g: (i % 3) + 1, key: `s${i}`, kind: i % 4 === 0 ? "dungeon" : "quest", benefit: 30 + i, est: 5 + i, title: `Schritt ${i}` })));
   env.exec("ns.Hub.setTab('today')");
   const frames = env.ev("#Mock.frames");
-  ok("P10 40 Kandidaten: der Reiter scrollt, die Zeilen werden wiederverwendet", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && env.ev("#ns.Hub.ui.rows") === 5 && env.ev("#Mock.frames") === frames);
+  ok("P10 40 Kandidaten: der Reiter scrollt, die Zeilen werden wiederverwendet", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && env.ev("#ns.Hub.ui.rows") === 12 && env.ev("#Mock.frames") === frames);
   env.exec("ns.Hub.scrollTo(1000)");
   ok("P10: ganz unten steht 'So schätze ich die Zeit'", env.ev("(function() local e = ns.Hub.entries() return e[#e].kind == 'note' end)()") === true);
   const restRow = focus(env, "e.kind == 'restheading'");
@@ -3614,7 +3633,7 @@ function korrekturA3_Erkennen(env) {
   stubSteps(env, [B], { list: true }); // Schritt A ist weg
   tick();
   ok("A: das Verschwinden wird auch ohne offenes Fenster erkannt: Zeitpunkt gemerkt, aber nicht gemessen", typeof env.ev("ns.Planner.active().goneAt") === "number" && timingEmpty(), env.ev("ns.Planner.active()"));
-  same("A: Tracker und Kasten fragen 'Sieht erledigt aus. Stimmt das?'", [env.ev("ns.Tracker.ui.time:GetText()"), env.ev("ns.Tracker.ui.done._text"), env.ev("ns.Tracker.ui.cancel._text") || env.ev("ns.Tracker.ui.cancel.waymarkLabel._text")], ["Sieht erledigt aus. Stimmt das?", "Ja, erledigt", "Nein, läuft noch"]);
+  same("A: Tracker und Kasten fragen 'Sieht erledigt aus. Stimmt das?'", [env.ev("ns.Tracker.ui.time:GetText()"), env.ev("ns.Hub.buttonText(ns.Tracker.ui.done)"), env.ev("ns.Hub.buttonText(ns.Tracker.ui.cancel)")], ["Sieht erledigt aus. Stimmt das?", "Ja, erledigt", "Nein, läuft noch"]);
   env.openWin("today");
   const box = focus(env, "e.kind == 'active'");
   same("A: der Kasten im Hauptfenster fragt ebenfalls", [env.ev(`ns.Hub.ui.rows[${box}].where:GetText()`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${box}].show)`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${box}].hide)`)], ["Sieht erledigt aus. Stimmt das?", "Ja, erledigt", "Nein, läuft noch"]);
@@ -5032,7 +5051,7 @@ function ablaufV9_Ankreuzfelder(env) {
   env.openWin("treasures");
   env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   const w = (path) => `ns.Hub.ui.settings.${path}`;
-  same("V9: die Häkchen sind echte Ankreuzfelder (CheckButton, sonst eigene Schaltfläche)", env.ev(`${w("acts.sellJunk")}._type`), env.variant === "nothing" ? "Button" : "CheckButton");
+  same("V9: die Häkchen sind echte Ankreuzfelder (CheckButton, sonst eigene Schaltfläche)", env.ev(`${w("acts.sellJunk")}._type`), (env.variant === "nothing" || WARM) ? "Button" : "CheckButton");
   same("V9: alle an", ["sellJunk", "mailToAlt", "bankList", "shopping", "tooltip", "toast"].map((n) => env.ev(`ns.Hub.isChecked(${w("acts." + n)})`)), [true, true, true, true, true, true]);
   env.exec(`local b = ${w("acts.tooltip")} b._scripts.OnClick(b)`);
   same("V9: Klick schaltet aus: Ankreuzfeld leer, Schalter gespeichert", [env.ev(`ns.Hub.isChecked(${w("acts.tooltip")})`), env.ev("ns.db.settings.actions.tooltip")], [false, false]);
@@ -7351,7 +7370,7 @@ function ablaufB2a_Leiste(env) {
   // Standardort
   env.exec(`local f = ${BAR}.ui.frame f.SetPoint = function(self, ...) self._pt = { ... } end ${BAR}.place()`);
   same("B2 Standardort: rechts am Rand, 300 Punkte unter dem oberen Rand", env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[2] == UIParent, p[3], p[4], p[5] } end)()`), ["TOPRIGHT", true, "TOPRIGHT", -12, -300]);
-  same("B2 Kopfzeile: Titel 'Meine Ziele' und die Knöpfe '+', '-', 'X'", [env.ev(`${BAR}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.add)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.close)`)], ["Meine Ziele", "+", "-", "X"]);
+  same("B2 Kopfzeile: Titel 'Meine Ziele' und die Knöpfe '+', '-', 'X'", [env.ev(`${BAR}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.add)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.close)`)], ["Meine Ziele", "+", GLYPH.collapse, GLYPH.close]);
   // 0 Ziele
   let rows = barRows(env);
   same("B2 0 Ziele: der leere Zustand nennt den nächsten Schritt", rows.map((r) => r.title), ["Noch keine Ziele. Mit „+“ legst du eins an, zum Beispiel „heute 100 Gold farmen“."]);
@@ -7365,29 +7384,29 @@ function ablaufB2a_Leiste(env) {
   const counter = make(env, { id: "counter", span: "today", text: "Kräuter sammeln", target: 10 }).goal;
   barRefresh(env);
   rows = barRows(env);
-  same("B2 1 Ziel: Abschnitt 'Heute' und das Ziel mit Zahl rechts", rows.map((r) => [r.title, r.value]), [["Heute", ""], ["Kräuter sammeln", "0 / 10"]]);
-  same("B2 1 Ziel: der Balken ist offen gelb, ganz kurz (1 Punkt), das Ziel trägt die Zähler-Knöpfe", [rows[1].barColor, rows[1].barW, rows[1].a, rows[1].b, rows[1].btnAText, rows[1].btnBText], [[0.9, 0.75, 0.2, 1], 1, true, true, "-", "+"]);
+  same("B2 1 Ziel: Abschnitt 'Heute' und das Ziel mit Zahl rechts", rows.map((r) => [r.title, r.value]), [[caps("Heute", "HEUTE"), WARM ? "0/1" : ""], ["Kräuter sammeln", "0 / 10"]]);
+  same("B2 1 Ziel: der Balken ist offen gelb, ganz kurz (1 Punkt), das Ziel trägt die Zähler-Knöpfe", [rows[1].barColor, rows[1].barW, rows[1].a, rows[1].b, rows[1].btnAText, rows[1].btnBText], [barColorOf(env, false), 1, true, true, "-", "+"]);
   // Zähler
   const rowIdx = () => barRowOf(env, "Kräuter sammeln").i;
   barClick(env, rowIdx(), "btnB");
   barClick(env, rowIdx(), "btnB");
   barClick(env, rowIdx(), "btnB");
   same("B2 Zähler: '+' zählt hoch (die Leiste zeichnet sofort neu)", [env.ev(`ns.Goals.byUid(${JSON.stringify(counter.uid)}).count`), barRowOf(env, "Kräuter sammeln").value], [3, "3 / 10"]);
-  same("B2 Zähler: der Balken wächst mit dem Fortschritt", barRowOf(env, "Kräuter sammeln").barW, 72);
+  same("B2 Zähler: der Balken wächst mit dem Fortschritt", barRowOf(env, "Kräuter sammeln").barW, Math.floor(BAR_INNER * 0.3));
   barClick(env, rowIdx(), "btnA");
   same("B2 Zähler: '-' zählt runter", env.ev(`ns.Goals.byUid(${JSON.stringify(counter.uid)}).count`), 2);
   barClick(env, rowIdx(), "btnA"); barClick(env, rowIdx(), "btnA"); barClick(env, rowIdx(), "btnA");
   same("B2 Zähler: nie unter 0", env.ev(`ns.Goals.byUid(${JSON.stringify(counter.uid)}).count`), 0);
   for (let i = 0; i < 10; i++) barClick(env, rowIdx(), "btnB");
   let done = barRowOf(env, "Kräuter sammeln");
-  same("B2 erreicht: der Balken ist grün und voll", [done.barColor, done.barW], [[0.25, 0.75, 0.35, 1], 240]);
+  same("B2 erreicht: der Balken ist grün und voll", [done.barColor, done.barW], [barColorOf(env, true), BAR_INNER]);
   // Häkchen
   const check = make(env, { id: "check", span: "today", text: "Post leeren" }).goal;
   barRefresh(env);
   let ck = barRowOf(env, "Post leeren");
   same("B2 Häkchen: Kästchen an der Zeile, keine Zähler-Knöpfe, noch nicht gesetzt", [ck.check, ck.a, ck.b], [true, false, false]);
   barClick(env, ck.i, "check");
-  same("B2 Häkchen: ein Klick setzt es (erreicht, grün)", [env.ev(`ns.Goals.byUid(${JSON.stringify(check.uid)}).checked`), barRowOf(env, "Post leeren").barColor], [true, [0.25, 0.75, 0.35, 1]]);
+  same("B2 Häkchen: ein Klick setzt es (erreicht, grün)", [env.ev(`ns.Goals.byUid(${JSON.stringify(check.uid)}).checked`), barRowOf(env, "Post leeren").barColor], [true, barColorOf(env, true)]);
   barClick(env, barRowOf(env, "Post leeren").i, "check");
   same("B2 Häkchen: noch ein Klick nimmt es zurück", env.ev(`ns.Goals.byUid(${JSON.stringify(check.uid)}).checked`), false);
   // Erreichte rutschen nach unten
@@ -7400,24 +7419,24 @@ function ablaufB2a_Leiste(env) {
   barRefresh(env);
   const framesBefore = env.ev("#Mock.frames");
   rows = barRows(env);
-  same("B2 12 Ziele: zwei Abschnitte, zwölf Zeilen", [rows.filter((r) => /^(Heute|Langfristig)$/.test(r.title)).length, rows.filter((r) => /^(Heute|Lang) \d$/.test(r.title)).length], [2, 12]);
+  same("B2 12 Ziele: zwei Abschnitte, zwölf Zeilen", [rows.filter((r) => /^(Heute|Langfristig|HEUTE|LANGFRISTIG)$/.test(r.title)).length, rows.filter((r) => /^(Heute|Lang) \d$/.test(r.title)).length], [2, 12]);
   ok("B2 12 Ziele: die Leiste wächst mit (Höhe über 400)", env.ev(`${BAR}.ui.frame._h`) > 400, env.ev(`${BAR}.ui.frame._h`));
   barRefresh(env);
   same("B2 neu zeichnen erzeugt keine neuen Rahmen (wiederverwendete Zeilen)", env.ev("#Mock.frames"), framesBefore);
   // Langfristig einklappen
-  const longHead = barRows(env).find((r) => r.title === "Langfristig");
+  const longHead = barRows(env).find((r) => r.title === caps("Langfristig", "LANGFRISTIG"));
   barClick(env, longHead.i);
   rows = barRows(env);
-  same("B2 'Langfristig' einklappen: die Zeilen sind weg, die Überschrift zählt mit", [rows.filter((r) => /^Lang \d$/.test(r.title)).length, rows.some((r) => r.title === "Langfristig (6)"), env.ev("ns.db.settings.goals.longCollapsed")], [0, true, true]);
-  barClick(env, barRows(env).find((r) => r.title === "Langfristig (6)").i);
+  same("B2 'Langfristig' einklappen: die Zeilen sind weg, die Überschrift zählt mit", [rows.filter((r) => /^Lang \d$/.test(r.title)).length, rows.some((r) => r.title === caps("Langfristig (6)", "LANGFRISTIG (6)")), env.ev("ns.db.settings.goals.longCollapsed")], [0, true, true]);
+  barClick(env, barRows(env).find((r) => r.title === caps("Langfristig (6)", "LANGFRISTIG (6)")).i);
   same("B2 'Langfristig' wieder aufklappen", [barRows(env).filter((r) => /^Lang \d$/.test(r.title)).length, env.ev("ns.db.settings.goals.longCollapsed")], [6, false]);
   // Einklappen der ganzen Leiste
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
   rows = barRows(env);
   same("B2 Leiste einklappen: schmal (64), ein Symbol und Prozent je Ziel, Titel und '+' weg", [env.ev(`${BAR}.ui.frame._w`), rows.length, rows[0].pct, env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`${BAR}.ui.add:IsShown()`), env.ev("ns.db.settings.goals.barCollapsed")], [64, 12, "0 %", false, false, true]);
-  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+'", env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), "+");
+  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+' bzw. '›'", env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), GLYPH.expand);
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
-  same("B2 wieder aufgeklappt: breit, Titel und Knöpfe da", [env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`)], [260, true, "-"]);
+  same("B2 wieder aufgeklappt: breit, Titel und Knöpfe da", [env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`)], [260, true, GLYPH.collapse]);
   // mehr als die Höchstzahl: ein Hinweis nennt den Rest
   for (let i = 7; i <= 20; i++) make(env, { id: "check", span: "long", text: `Extra ${i}` });
   barRefresh(env);
@@ -7511,13 +7530,13 @@ function ablaufB2c_GesternOffen(env) {
   same("B2 nach dem Tageswechsel stehen zwei Ziele in 'Gestern offen'", env.ev("#ns.Goals.carryOver()"), 2);
   barRefresh(env);
   let rows = barRows(env);
-  same("B2 Gestern offen: eigener Abschnitt ganz oben, je Ziel zwei Knöpfe, dazu 'Alle wieder aufnehmen'", [rows[0].title, rows[1].title, rows[1].btnAText, rows[1].btnBText, rows[2].title, rows.some((r) => r.btnAText === "Alle wieder aufnehmen")], ["Gestern offen", "Gestern A", "Wieder aufnehmen", "Weg damit", "Gestern B", true]);
-  same("B2 'Langfristig' bleibt, 'Heute' gibt es nicht mehr", [rows.some((r) => r.title === "Langfristig"), rows.some((r) => r.title === "Heute")], [true, false]);
+  same("B2 Gestern offen: eigener Abschnitt ganz oben, je Ziel zwei Knöpfe, dazu 'Alle wieder aufnehmen'", [rows[0].title, rows[1].title, rows[1].btnAText, rows[1].btnBText, rows[2].title, rows.some((r) => r.btnAText === "Alle wieder aufnehmen")], [caps("Gestern offen", "GESTERN OFFEN"), "Gestern A", "Wieder aufnehmen", "Weg damit", "Gestern B", true]);
+  same("B2 'Langfristig' bleibt, 'Heute' gibt es nicht mehr", [rows.some((r) => r.title === caps("Langfristig", "LANGFRISTIG")), rows.some((r) => r.title === caps("Heute", "HEUTE"))], [true, false]);
   barClick(env, rows[1].i, "btnA");
   rows = barRows(env);
-  same("B2 'Wieder aufnehmen': ein neues Heute-Ziel mit demselben Zielwert, aus 'Gestern offen' weg", [env.ev("#ns.Goals.carryOver()"), rows.map((r) => r.title).slice(0, 4), env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.text == 'Gestern A' then return { g.span, g.target, g.day == ns.dayKey(), g.count } end end end)()")], [1, ["Gestern offen", "Gestern B", "Heute", "Gestern A"], ["today", 5, true, 0]]);
+  same("B2 'Wieder aufnehmen': ein neues Heute-Ziel mit demselben Zielwert, aus 'Gestern offen' weg", [env.ev("#ns.Goals.carryOver()"), rows.map((r) => r.title).slice(0, 4), env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.text == 'Gestern A' then return { g.span, g.target, g.day == ns.dayKey(), g.count } end end end)()")], [1, [caps("Gestern offen", "GESTERN OFFEN"), "Gestern B", caps("Heute", "HEUTE"), "Gestern A"], ["today", 5, true, 0]]);
   barClick(env, barRowOf(env, "Gestern B").i, "btnB");
-  same("B2 'Weg damit' wirft es weg", [env.ev("#ns.Goals.carryOver()"), barRows(env).some((r) => r.title === "Gestern offen")], [0, false]);
+  same("B2 'Weg damit' wirft es weg", [env.ev("#ns.Goals.carryOver()"), barRows(env).some((r) => r.title === caps("Gestern offen", "GESTERN OFFEN"))], [0, false]);
   // Alle wieder aufnehmen
   setTime(env, localEpoch(2026, 11, 21, 7));
   env.exec("ns.Goals.rollover()");
@@ -7645,7 +7664,7 @@ function ablaufB3_Meldungen(env) {
   // erreicht: Toast und Ton
   same("B3 vor dem Erreichen kein Toast, kein Ton", [env.ev("ns.Toast.goalUi == nil"), env.ev("#Mock.sounds")], [true, 0]);
   bump(4);
-  ok("B3 erreicht: Toast in der Bildschirmmitte 'Ziel erreicht: ...'", env.ev("ns.Toast.goalUi.frame:IsShown()") === true && env.ev("ns.Toast.goalUi.text:GetText()") === "Ziel erreicht: Mondblumen", env.ev("ns.Toast.goalUi and ns.Toast.goalUi.text:GetText()"));
+  ok("B3 erreicht: Toast in der Bildschirmmitte 'Ziel erreicht: ...'", env.ev("ns.Toast.goalUi.frame:IsShown()") === true && env.ev("ns.Toast.goalUi.text:GetText()") === (WARM ? "Mondblumen" : "Ziel erreicht: Mondblumen") && (!WARM || env.ev("ns.Toast.goalUi.caption:GetText()") === "ZIEL ERREICHT"), env.ev("ns.Toast.goalUi and ns.Toast.goalUi.text:GetText()"));
   same("B3 erreicht: ein Klang des Spiels (geschützt aufgerufen)", [env.ev("#Mock.sounds"), env.ev("Mock.sounds[1]")], [1, "QUESTCOMPLETED"]);
   env.advance(6);
   same("B3 der Toast verschwindet nach fünf Sekunden", env.ev("ns.Toast.goalUi.frame:IsShown()"), false);
@@ -8101,7 +8120,7 @@ function ablaufC4_Auswertung(env) {
   ok("C4 ohne Leiste und Fenster kommt die Chatzeile (25 Prozent)", /Heute: Im Hintergrund – 25 % geschafft/.test(env.chat()), env.chat());
   env.exec(`ns.Goals.update(${JSON.stringify(g.uid)}, { count = 4 })`);
   env.advance(2);
-  ok("C4 erreicht: Toast und Ton kommen auch ohne Leiste und Fenster", env.ev("ns.Toast.goalUi ~= nil and ns.Toast.goalUi.text:GetText()") === "Ziel erreicht: Im Hintergrund" && env.ev("#Mock.sounds") === 1, [env.ev("ns.Toast.goalUi and ns.Toast.goalUi.text:GetText()"), env.ev("#Mock.sounds")]);
+  ok("C4 erreicht: Toast und Ton kommen auch ohne Leiste und Fenster", env.ev("ns.Toast.goalUi ~= nil and ns.Toast.goalUi.text:GetText()") === (WARM ? "Im Hintergrund" : "Ziel erreicht: Im Hintergrund") && env.ev("#Mock.sounds") === 1, [env.ev("ns.Toast.goalUi and ns.Toast.goalUi.text:GetText()"), env.ev("#Mock.sounds")]);
   // höchstens einmal je Sekunde
   env.exec(`Mock.evals = 0 local d = ns.Goals.defs.counter local e = d.evaluate d.evaluate = function(...) Mock.evals = Mock.evals + 1 return e(...) end`);
   const h = make(env, { id: "counter", span: "long", text: "Noch offen", target: 50 }).goal;
@@ -8164,7 +8183,7 @@ function ablaufC5_LeisteDetails(env) {
   barRefresh(env);
   same("C5 schmale Leiste: 'Langfristig eingeklappt' wirkt nicht, beide Ziele stehen da", barRows(env).map((r) => r.pct), ["0 %", "0 %"]);
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
-  same("C5 breit: 'Langfristig' bleibt eingeklappt", barRows(env).some((r) => r.title === "Langfristig (1)"), true);
+  same("C5 breit: 'Langfristig' bleibt eingeklappt", barRows(env).some((r) => r.title === caps("Langfristig (1)", "LANGFRISTIG (1)")), true);
   env.exec("ns.db.settings.goals.longCollapsed = false");
   same("C5 breit: Kopfzeile wieder breit", env.ev(`${BAR}.ui.header._w`), 260);
   // Gestern offen in der schmalen Leiste
@@ -8253,6 +8272,295 @@ function ablaufY3b_WelleMitLeiste(env) {
   env.advance(10);
   ok("Y3b fünf Taschen-Ereignisse hintereinander: höchstens eine Auswertung und eine Zeichnung je Welle", env.ev("Mock.runs.goals") <= 1 && env.ev("Mock.runs.renders") <= 1, env.ev("Mock.runs"));
   env.clean("Y3b Welle mit Leiste");
+}
+
+// ---------------------------------------------------------------------------
+// 0.7.0: Aussehen "Modern warm" (Theme.lua)
+// ---------------------------------------------------------------------------
+
+const TEMPLATES_BLIZZARD = ["UIPanelButtonTemplate", "InputBoxTemplate", "UICheckButtonTemplate", "BasicFrameTemplateWithInset"];
+const LOOKS = ["warm", "classic"];
+
+// Ein frischer Mock im gewünschten Aussehen (look = null: nichts erzwingen, die Vorgabe der Einstellungen gilt)
+function neuerMock(variant, look, bootOpts = {}) {
+  const e = new Env(variant);
+  e.boot({ look, ...bootOpts });
+  if (variant === "nothing") e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  e.advance(2);
+  return e;
+}
+
+// T1: Beide Aussehen bauen alle Fenster (Hauptfenster mit allen Reitern und Feldern, Leiste breit und schmal samt Menü und Rückfrage,
+// Ablauf mit drei Schritten, Meldungen, Tracker) ohne Fehler. "warm" fragt keine Vorlage des Spiels an, klassisch schon.
+function ablaufT1_BeideAussehen(env) {
+  const nothing = env.variant === "nothing";
+  for (const look of LOOKS) {
+    const e = neuerMock(env.variant, look);
+    const tag = `T1 ${look}`;
+    same(`${tag}: das Aussehen gilt (Einstellung und Theme)`, [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], [look, look]);
+    // Goals für Leiste und Fenster
+    e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter sammeln", target = 10 })
+      ns.Goals.create({ id = "check", span = "today", text = "Post leeren" })
+      ns.Goals.create({ id = "gold", span = "long", char = "*", target = 1000000 })
+      ns.Goals.create({ id = "counter", span = "long", text = "Ein sehr langer Titel, der in der Leiste über mehrere Zeilen laufen muss, weil er nicht in eine Zeile passt", target = 5 })
+      ns.Goals.invalidate()`);
+    e.exec("ns.GoalBar.refresh()");
+    ok(`${tag}: die Leiste steht mit Zeilen`, e.ev("ns.GoalBar.ui.frame:IsShown()") === true && e.ev("#ns.GoalBar.ui.rows") >= 4);
+    // Hauptfenster: alle Reiter, Einstellungen, Ziele-Einstellungen, Rückfrage
+    e.exec("ns.Hub.show()");
+    for (const tab of ["today", "treasures", "stock"]) {
+      e.exec(`ns.Hub.setTab(${JSON.stringify(tab)})`);
+      e.advance(1);
+    }
+    e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton) ns.Hub.ui.menu:Hide() ns.Hub.openGoalMenu() ns.Hub.ui.goalMenu:Hide()");
+    e.exec("ns.Hub.ui.confirmText:SetText('x') ns.Hub.ui.confirm:Show() ns.Hub.ui.confirm:Hide()");
+    ok(`${tag}: das Hauptfenster steht`, e.ev("ns.Hub.ui.frame:IsShown()") === true && e.ev("ns.Hub.ui.win ~= nil"));
+    same(`${tag}: Vorlage des Spiels beim Hauptfenster`, e.ev("ns.Hub.ui.template"), look === "classic" && !nothing ? "BasicFrameTemplateWithInset" : null);
+    // Ablauf in drei Schritten, Auswahlliste
+    e.exec("ns.GoalWizard.open()");
+    e.exec("local t = ns.GoalWizard.ui.tileList[2] t._scripts.OnClick(t)");
+    e.exec("local n = ns.GoalWizard.ui.next n._scripts.OnClick(n)");
+    if (!nothing) ok(`${tag}: Ablauf Schritt 3 mit Kontrollsatz`, e.ev("ns.GoalWizard.state.step") === 3 && e.ev("ns.GoalWizard.ui.sentence:GetText()").length > 0, e.ev("ns.GoalWizard.state.step"));
+    e.exec("ns.GoalWizard.ui.frame:Hide()");
+    // Leiste: Menü, Rückfrage, schmal
+    const uid = e.ev("ns.db.goals[1].uid");
+    e.exec(`ns.GoalBar.openMenu(${JSON.stringify(uid)})`);
+    e.exec("ns.GoalBar.ui.menu.frame:Hide() ns.GoalBar.ui.menu.catcher:Hide()");
+    e.exec("ns.GoalBar.dialog({ text = 'Frage', hint = 'Hinweis', edit = true, value = 'x', yes = 'Ja', onYes = function() end }) ns.GoalBar.ui.dialog.frame:Hide()");
+    e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
+    ok(`${tag}: schmale Leiste: ein Symbol und Prozent je Ziel`, e.ev("(function() local n = 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.icon:IsShown() and r.pct:GetText() ~= '' then n = n + 1 end end return n end)()") >= 3);
+    e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
+    // Meldungen und Tracker
+    e.exec(`ns.Toast.goal("Ziel erreicht: Kräuter sammeln", "Kräuter sammeln")`);
+    ok(`${tag}: Toast "Ziel erreicht" steht`, e.ev("ns.Toast.goalUi.frame:IsShown()") === true);
+    e.advance(8);
+    e.exec("ns.db.activeByChar[ns.charKey()] = { key = 'x', title = 'Schritt A', kind = 'quest', startedAt = time(), char = ns.charKey() } ns.Planner.invalidate() ns.Tracker.refresh()");
+    ok(`${tag}: der Tracker steht`, e.ev("ns.Tracker.ui.frame:IsShown()") === true);
+    // Vorlagen des Spiels
+    const used = e.ev("Mock.templatesUsed");
+    if (look === "warm") {
+      same(`${tag}: keine Vorlage des Spiels (weder UIPanelButtonTemplate noch InputBoxTemplate noch UICheckButtonTemplate noch BasicFrameTemplateWithInset)`,
+        used.filter((t) => TEMPLATES_BLIZZARD.includes(t)), []);
+    } else {
+      ok(`${tag}: klassisch fragt die Vorlagen des Spiels an (Knopf, Eingabefeld, Kästchen)`,
+        ["UIPanelButtonTemplate", "InputBoxTemplate", "UICheckButtonTemplate"].every((t) => used.includes(t)), used.slice(0, 10));
+    }
+    e.clean(tag);
+  }
+}
+
+// T2: Der Knopf von Theme kann alles, was der Code vom Spielknopf erwartet; Eingabefeld, Kästchen, Balken, Symbol, Schrittanzeige, Fenster.
+function ablaufT2_Bausteine(env) {
+  for (const look of LOOKS) {
+    const e = neuerMock(env.variant, look);
+    const tag = `T2 ${look}`;
+    const warm = look === "warm";
+    const kinds = ["normal", "primary", "small", "icon", "tab", "card"];
+    e.exec("Mock.clicks = 0");
+    for (const kind of kinds) {
+      e.exec(`local b = ns.Theme.button(UIParent, 100, 22, function() Mock.clicks = Mock.clicks + 1 end, ${JSON.stringify(kind)}) Mock.btn = b`);
+      const hasLabel = !(warm && kind === "card");
+      if (kind !== "card") {
+        e.exec("Mock.btn:SetText('Hallo')");
+        same(`${tag} ${kind}: SetText und GetText`, e.ev("ns.Hub.buttonText(Mock.btn)"), "Hallo");
+        same(`${tag} ${kind}: GetText des Knopfes selbst`, e.ev("Mock.btn:GetText()"), "Hallo");
+      }
+      e.exec("Mock.btn:Disable()");
+      same(`${tag} ${kind}: Disable macht ihn unbenutzbar`, e.ev("Mock.btn:IsEnabled()"), false);
+      e.exec("Mock.btn:Enable()");
+      same(`${tag} ${kind}: Enable macht ihn wieder benutzbar`, e.ev("Mock.btn:IsEnabled()"), true);
+      e.exec("Mock.btn:SetEnabled(false)");
+      same(`${tag} ${kind}: SetEnabled(false)`, e.ev("Mock.btn:IsEnabled()"), false);
+      e.exec("Mock.btn:SetEnabled(true) Mock.btn:SetWidth(150) local s = Mock.btn._scripts.OnClick s(Mock.btn)");
+      same(`${tag} ${kind}: Klick und SetWidth`, [e.ev("Mock.clicks"), e.ev("Mock.btn._w")], [kinds.indexOf(kind) + 1, 150]);
+      if (warm && kind !== "card") {
+        ok(`${tag} ${kind}: GetFontString liefert den Text`, e.ev("Mock.btn:GetFontString():GetText()") === "Hallo");
+      }
+      void hasLabel;
+    }
+    // Auswahl
+    e.exec("local b = ns.Theme.button(UIParent, 100, 22, nil, 'normal') ns.Theme.markSelected(b, true) Mock.btn = b");
+    same(`${tag}: markSelected`, [e.ev("ns.Hub.isSelected(Mock.btn)"), e.ev("Mock.btn._locked")], [true, true]);
+    // Eingabefeld
+    e.exec("local box = ns.Theme.edit(UIParent, 120) box:SetText('abc') Mock.box = box");
+    same(`${tag}: Eingabefeld`, [e.ev("Mock.box:GetText()"), e.ev("Mock.box._h"), e.ev("Mock.box._w")], ["abc", 22, 120]);
+    // Kästchen
+    e.exec("local c = ns.Theme.check(UIParent) Mock.check = c");
+    same(`${tag}: Kästchen leer`, e.ev("ns.Hub.isChecked(Mock.check)"), false);
+    e.exec("ns.Theme.setChecked(Mock.check, true)");
+    same(`${tag}: Kästchen angehakt`, e.ev("ns.Hub.isChecked(Mock.check)"), true);
+    if (warm) {
+      e.exec("Mock.check:SetChecked(false)");
+      same(`${tag}: SetChecked und GetChecked wie beim Spielknopf`, [e.ev("Mock.check:GetChecked()"), e.ev("Mock.check._w")], [false, 14]);
+    }
+    // Balken
+    e.exec(`local bar = ns.Theme.bar(UIParent, 100, ${warm ? 5 : 6}) Mock.bar = bar`);
+    e.exec("Mock.bar:SetProgress(0.5, false)");
+    const open = e.ev("{ Mock.bar.fill._w, Mock.bar.fill._color }");
+    e.exec("Mock.bar:SetProgress(0.5, true)");
+    const doneBar = e.ev("{ Mock.bar.fill._w, Mock.bar.fill._color }");
+    same(`${tag}: Balken: halb voll (Breite)`, open[0], warm ? 49 : 50);
+    ok(`${tag}: Balken: "erreicht" hat eine andere Farbe`, JSON.stringify(open[1]) !== JSON.stringify(doneBar[1]), [open[1], doneBar[1]]);
+    e.exec("Mock.bar:SetProgress(2, true) Mock.fullW = Mock.bar.fill._w Mock.bar:SetProgress(-1, false) Mock.zeroW = Mock.bar.fill._w");
+    same(`${tag}: Balken: Anteil wird auf 0 bis 1 begrenzt`, [e.ev("Mock.fullW"), e.ev("Mock.zeroW")], [warm ? 98 : 100, 1]);
+    // Symbol
+    e.exec("local icon = ns.Theme.icon(UIParent, 16, 'Interface\\\\Icons\\\\INV_Misc_Coin_01') Mock.icon = icon");
+    if (warm) {
+      ok(`${tag}: Symbol: Rand folgt Show und Hide`, e.ev("Mock.icon.waymarkBorder:IsShown()") === true, e.ev("Mock.icon.waymarkBorder:IsShown()"));
+      e.exec("Mock.icon:Hide()");
+      same(`${tag}: Symbol versteckt: der Rand auch`, e.ev("Mock.icon.waymarkBorder:IsShown()"), false);
+      e.exec("Mock.icon:Show() Mock.icon:SetTexture(nil)");
+      same(`${tag}: Symbol ohne Textur: kein leerer Rand`, e.ev("Mock.icon.waymarkBorder:IsShown()"), false);
+    }
+    // Schrittanzeige
+    e.exec("local steps = ns.Theme.steps(UIParent, 3, 120) steps:SetSteps(2) Mock.steps = steps");
+    same(`${tag}: Schrittanzeige: drei Striche, Stand 2`, [e.ev("#Mock.steps.segments"), e.ev("Mock.steps.waymarkStep"), e.ev("Mock.steps:IsShown()")], [3, 2, warm]);
+    // Fenster mit Kopf, Titel und Schließen-Knopf
+    e.exec("local f = CreateFrame('Frame', nil, UIParent) local parts = ns.Theme.window(f, { head = true, title = true, close = true }) parts.title:SetText('Titel') Mock.parts = parts Mock.frame = f");
+    same(`${tag}: Fenster: Titel, Schließen-Knopf, Fläche`, [e.ev("Mock.parts.title:GetText()"), e.ev("Mock.parts.close ~= nil"), e.ev("Mock.parts.bg ~= nil"), e.ev("Mock.parts.head ~= nil")], ["Titel", true, true, warm]);
+    e.exec("Mock.frame:Show() local c = Mock.parts.close c._scripts.OnClick(c)");
+    same(`${tag}: der Schließen-Knopf schließt`, e.ev("Mock.frame:IsShown()"), false);
+    // Schriften
+    if (e.variant !== "nothing" && warm) {
+      same(`${tag}: eigene Schriften (Friz 13 für Titel, Arial Narrow 12 für Text), nur einmal angelegt`, [e.ev("ns.Theme.font('window')"), e.ev("WaymarkFontWindow.path"), e.ev("WaymarkFontWindow.size"), e.ev("WaymarkFontBody.path"), e.ev("WaymarkFontBody.size"), e.ev("WaymarkFontNote.size"), e.ev("WaymarkFontSection.size")],
+        ["WaymarkFontWindow", "Fonts\\FRIZQT__.TTF", 13, "Fonts\\ARIALN.TTF", 12, 10, 10]);
+    } else if (warm) {
+      same(`${tag}: ohne CreateFont fallen die Schriften auf die des Spiels zurück`, [e.ev("ns.Theme.font('window')"), e.ev("ns.Theme.font('body')")], ["GameFontNormal", "GameFontHighlightSmall"]);
+    }
+    e.clean(tag);
+  }
+}
+
+// T3: Farbverläufe: SetGradient mit CreateColor, sonst SetGradientAlpha, sonst einfarbig (nie ein Fehler)
+function ablaufT3_Verlauf(env) {
+  const modern = env.variant === "modern";
+  const e = neuerMock(env.variant, "warm");
+  e.exec("local f = CreateFrame('Frame', nil, UIParent) Mock.tex = f:CreateTexture(nil, 'BACKGROUND')");
+  e.exec("Mock.mode = ns.Compat.gradient(Mock.tex, 'VERTICAL', { 0.1, 0.2, 0.3, 1 }, { 0.5, 0.6, 0.7, 0.5 })");
+  same("T3 Verlauf: modern mit SetGradient und CreateColor, sonst SetGradientAlpha", e.ev("Mock.mode"), modern ? "gradient" : "alpha");
+  same("T3 Verlauf: die Textur trägt den Verlauf (unten zuerst)", [e.ev("Mock.tex._gradient.orientation"), e.ev("Mock.tex._gradient.from[1]"), e.ev("Mock.tex._gradient.to[1]")], ["VERTICAL", 0.1, 0.5]);
+  // beide Wege fehlen
+  e.exec("Mock.missingMethods = { ['Texture:SetGradient'] = true, ['Texture:SetGradientAlpha'] = true } CreateColor = nil");
+  e.exec("Mock.tex2 = Mock.tex:GetParent():CreateTexture(nil, 'BACKGROUND') Mock.mode2 = ns.Compat.gradient(Mock.tex2, 'HORIZONTAL', { 0.2, 0.2, 0.2, 1 }, { 0.4, 0.4, 0.4, 1 })");
+  same("T3 Verlauf: fehlen beide Wege, wird die Fläche einfarbig (Mittelwert), ohne Fehler", [e.ev("Mock.mode2"), e.ev("Mock.tex2._gradient == nil"), e.ev("Mock.tex2._color[1] > 0.29 and Mock.tex2._color[1] < 0.31")], ["solid", true, true]);
+  // Alle Bausteine laufen auch dann
+  e.exec("local f = CreateFrame('Frame', nil, UIParent) local parts = ns.Theme.window(f, { head = true, title = true, close = true }) ns.Theme.bar(f, 100, 5):SetProgress(0.5, true) ns.Theme.button(f, 80, 22, nil, 'primary') ns.Theme.steps(f, 3, 100):SetSteps(1) ns.Theme.badge(f, 38)");
+  e.exec("ns.Hub.show() ns.GoalBar.refresh() ns.GoalWizard.open() ns.GoalWizard.ui.frame:Hide() ns.Hub.ui.frame:Hide()");
+  e.clean("T3 ohne Verlauf");
+}
+
+// T4: Einstellung "Aussehen": Standard warm, Wechsel wird gespeichert, gilt erst nach /reload (Hinweis in beiden Sprachen)
+function ablaufT4_AussehenEinstellung(env) {
+  const e = new Env(env.variant);
+  e.boot({ look: null }); // nichts erzwingen: die Vorgabe zählt
+  if (env.variant === "nothing") e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  e.advance(2);
+  same("T4 Vorgabe: Modern warm", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], ["warm", "warm"]);
+  e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  const set = "ns.Hub.ui.settings";
+  const texts = () => e.ev(`{ ${set}.lookLabel:GetText(), ns.Hub.buttonText(${set}.look.warm), ns.Hub.buttonText(${set}.look.classic), ${set}.lookWhy:GetText() }`);
+  let t = texts();
+  same("T4 deutsch: Beschriftungen", t.slice(0, 3), ["Aussehen", "Modern warm", "Klassisch"]);
+  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Gold und Bronze/.test(t[3]) && /\/reload/.test(t[3]), t[3]);
+  same("T4 Modern warm ist gewählt", [e.ev(`ns.Hub.isSelected(${set}.look.warm)`), e.ev(`ns.Hub.isSelected(${set}.look.classic)`)], [true, false]);
+  e.exec(`${set}.look.classic._scripts.OnClick(${set}.look.classic)`);
+  same("T4 Wechsel auf Klassisch wird gespeichert, Auswahl zeigt es", [e.ev("ns.db.settings.look"), e.ev(`ns.Hub.isSelected(${set}.look.classic)`), e.ev(`ns.Hub.isSelected(${set}.look.warm)`)], ["classic", true, false]);
+  ok("T4 eine Chatzeile nennt /reload", /\/reload/.test(e.chat()), e.chat());
+  same("T4 bis zum /reload bleiben die gebauten Fenster, wie sie sind (das Aussehen wird beim ersten Bauen gemerkt)", e.ev("ns.Theme.look()"), "warm");
+  e.exec("ns.Theme.forget()");
+  same("T4 nach /reload gilt Klassisch", e.ev("ns.Theme.look()"), "classic");
+  e.exec("ns.Theme.forget() ns.db.settings.look = 'unsinn'");
+  same("T4 ein unbekannter Wert gilt als Modern warm", e.ev("ns.Theme.look()"), "warm");
+  e.exec("ns.db.settings.look = 'warm' ns.Theme.forget() ns.setLanguage('en')");
+  t = texts();
+  same("T4 englisch: Beschriftungen", t.slice(0, 3), ["Appearance", "Modern warm", "Classic"]);
+  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[3]) && /gold and bronze/.test(t[3]), t[3]);
+  e.exec("ns.setLanguage('de')");
+  e.clean("T4");
+}
+
+// T5: Layout (2.1): lange Titel und Zahlen in der Leiste, "Als Nächstes", Symbole in der schmalen Leiste, Tracker mit langem Schritt,
+// Hauptfenster Stand ohne Leerfläche
+function ablaufT5_Layout(env) {
+  for (const look of LOOKS) {
+    const e = neuerMock(env.variant, look);
+    const tag = `T5 ${look}`;
+    const warm = look === "warm";
+    const long = "Ein sehr langer Titel, der in der Leiste über mehrere Zeilen laufen muss und trotzdem lesbar bleibt";
+    e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kurz", target = 10 })
+      ns.Goals.create({ id = "counter", span = "today", text = ${JSON.stringify(long)}, target = 10 })
+      ns.Goals.create({ id = "gold", span = "long", char = "*", target = 100000000 })
+      ns.Goals.create({ id = "questchain", span = "long", param = "onyxia_horde" })
+      ns.Goals.invalidate() ns.GoalBar.refresh()`);
+    const rows = e.ev(`(function() local t = {} for i, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() then t[#t + 1] = { title = r.title:GetText(), h = r._h, tw = r.title._w, th = r.title:GetStringHeight(), detail = r.detail:IsShown() and r.detail:GetText() or "", dh = r.detail:GetStringHeight() } end end return t end)()`);
+    const short = rows.find((r) => r.title === "Kurz");
+    const longRow = rows.find((r) => r.title === long);
+    ok(`${tag}: der lange Titel steht vollständig im Text (nichts abgeschnitten)`, !!longRow);
+    ok(`${tag}: der lange Titel bekommt mehr Zeilen und die Zeile wächst mit`, longRow.th > short.th && longRow.h > short.h, [short.h, longRow.h, short.th, longRow.th]);
+    ok(`${tag}: der Titel hat fast die volle Zeilenbreite (${warm ? "mit Symbol" : "ohne Symbol"})`, longRow.tw >= (warm ? 210 : 230), longRow.tw);
+    const chain = rows.find((r) => /Onyxia|Onyxia-Zugang|Zugang/i.test(r.title));
+    if (chain) ok(`${tag}: die Onyxia-Kette mit der Beschreibung des nächsten Schritts: die Zeile ist so hoch, dass die graue Zeile ganz hineinpasst`, chain.detail.length > 0 && chain.h >= chain.th + chain.dh + 5, chain);
+    // Tooltip mit vollem Text bleibt
+    e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
+    if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
+    // Fußzeile mit Version
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.7.0", true]);
+    // schmale Leiste: ein Symbol je Ziel
+    e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
+    const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
+    same(`${tag}: schmale Leiste: jedes Ziel mit Prozent hat ein Symbol, keine Fußzeile`, [narrow[0] >= 4, narrow[1], narrow[2]], [true, 0, false]);
+    e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
+    // Tracker: langer Schritt
+    const trackerHeight = (title) => {
+      e.exec(`ns.db.activeByChar[ns.charKey()] = { key = 'x', title = ${JSON.stringify(title)}, kind = 'quest', startedAt = time(), char = ns.charKey() } ns.Planner.invalidate() ns.Tracker.refresh()`);
+      return e.ev("{ ns.Tracker.ui.frame._h, ns.Tracker.ui.titleButton._h, ns.Tracker.ui.title:GetStringHeight() }");
+    };
+    const t1 = trackerHeight("Kurzer Schritt");
+    const t2 = trackerHeight(long + " " + long);
+    ok(`${tag}: Tracker: ein langer Schritt macht das Fenster höher (Zeit und Knöpfe bleiben darunter)`, t2[0] > t1[0] && t2[1] > t1[1], [t1, t2]);
+    // Hauptfenster Stand: Überschriften und Hinweise stehen dicht
+    e.exec("ns.db.settings.goalsSeeded = true ns.db.goals = {} ns.Goals.invalidate() ns.Goals.create({ id = 'counter', span = 'today', text = 'Kurz', target = 10 }) ns.Goals.invalidate()");
+    e.exec("ns.Hub.show() ns.Hub.setTab('stock')");
+    const stand = e.ev(`(function() local t, sum, shown = {}, 0, 0 for i, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then shown = shown + 1 sum = sum + r._h t[#t + 1] = { kind = r.entry and r.entry.kind or "?", h = r._h } end end return { shown = shown, sum = sum, rows = t } end)()`);
+    ok(`${tag}: Stand: mehr als fünf Zeilen stehen gleichzeitig da, die Summe passt in die Liste (höchstens 270)`, stand.shown >= 6 && stand.sum <= 270, stand);
+    same(`${tag}: Stand: eine Überschrift ist 26 hoch, kein Block von 54`, stand.rows.filter((r) => r.kind === "heading").map((r) => r.h).every((h) => h === 26), true);
+    e.clean(tag);
+  }
+}
+
+// T6: keine Farbzahlen außerhalb von Theme.lua (statische Prüfung über die Quelldateien)
+function zusatzFarben() {
+  context = { variant: "statisch", flow: "zusatzFarben" };
+  const FARB_AUFRUFE = /\b(?:SetColorTexture|SetTextColor|SetVertexColor|SetGradientAlpha|SetGradient|colorTexture|makeBackground|solidColor|SetBackdropColor|SetBackdropBorderColor)\b[^\n]*?[(,]\s*-?\d+(?:\.\d+)?\s*[,)]/;
+  // Ausnahmen mit Begründung: die weiße Grundfläche, die ein Verlauf einfärbt, ist kein Farbwert des Aussehens
+  const AUSNAHMEN = [["Compat.lua", "solidColor(tex, 1, 1, 1, 1)", "weiße Grundfläche unter einem Verlauf"]];
+  const funde = [];
+  for (const file of tocFiles) {
+    if (file === "Theme.lua") continue;
+    const lines = fs.readFileSync(path.join(addonDir, file), "utf8").split("\n");
+    lines.forEach((line, index) => {
+      const code = line.replace(/--.*$/, "");
+      if (FARB_AUFRUFE.test(code) && !AUSNAHMEN.some(([f, part]) => f === file && code.includes(part))) funde.push(`${file}:${index + 1}: ${line.trim()}`);
+    });
+  }
+  same("keine Farbzahlen in SetColorTexture, SetTextColor, SetVertexColor, SetGradient und Verwandten außerhalb von Theme.lua", funde, []);
+  const theme = fs.readFileSync(path.join(addonDir, "Theme.lua"), "utf8");
+  ok("Theme.lua nennt die Farbnamen der Vorgabe (bgTop, border, accent, doneTo, primTop ...)", ["bgTop", "bgBottom", "border", "outline", "sheenTop", "title", "accent", "muted", "barBg", "barFrom", "barTo", "doneFrom", "doneTo", "btnTop", "btnBottom", "btnText", "primTop", "primBottom", "primText", "cardBorder", "hover", "error", "hint"].every((n) => new RegExp(`\\b${n}\\s*=`).test(theme)));
+  const others = tocFiles.filter((f) => f !== "Theme.lua").map((f) => fs.readFileSync(path.join(addonDir, f), "utf8")).join("\n");
+  ok("außerhalb von Theme.lua kein direkter Aufruf einer Vorlage des Spiels (UIPanelButtonTemplate, InputBoxTemplate, UICheckButtonTemplate, BasicFrameTemplateWithInset)", !/(UIPanelButtonTemplate|InputBoxTemplate|UICheckButtonTemplate|BasicFrameTemplateWithInset)/.test(others.replace(/--[^\n]*/g, "")));
+}
+
+// T7: Meldungen blenden ein (AnimationGroup mit Alpha)
+function ablaufT7_Einblenden(env) {
+  const e = neuerMock(env.variant, "warm");
+  e.exec(`ns.Toast.goal("Ziel erreicht: A", "A")`);
+  same("T7 Toast: der Text und die Überschrift", [e.ev("ns.Toast.goalUi.text:GetText()"), e.ev("ns.Toast.goalUi.caption:GetText()")], ["A", "ZIEL ERREICHT"]);
+  same("T7 Toast: einmal eingeblendet (AnimationGroup spielt)", e.ev("ns.Toast.goalUi.frame._groups[1]._plays"), 1);
+  same("T7 Toast: die Animation blendet in 0,25 Sekunden von 0 auf 1 ein", e.ev("{ ns.Toast.goalUi.frame._groups[1]._animations[1]._fromAlpha, ns.Toast.goalUi.frame._groups[1]._animations[1]._toAlpha, ns.Toast.goalUi.frame._groups[1]._animations[1]._duration }"), [0, 1, 0.25]);
+  e.advance(8);
+  e.exec(`ns.Toast.goal("B")`);
+  same("T7 Toast: der zweite Toast blendet wieder ein", [e.ev("ns.Toast.goalUi.text:GetText()"), e.ev("ns.Toast.goalUi.frame._groups[1]._plays")], ["B", 2]);
+  e.clean("T7");
 }
 
 const PLAN = [
@@ -8468,9 +8776,16 @@ const PLAN = [
   [ablaufC5_LeisteDetails, BOTH],
   [ablaufC6_ToastKampf, BOTH],
   [ablaufY3b_WelleMitLeiste, BOTH],
+  [ablaufT1_BeideAussehen, [...BOTH, "nothing"]],
+  [ablaufT2_Bausteine, [...BOTH, "nothing"]],
+  [ablaufT3_Verlauf, [...BOTH, "nothing"]],
+  [ablaufT4_AussehenEinstellung, [...BOTH, "nothing"]],
+  [ablaufT5_Layout, [...BOTH, "nothing"]],
+  [ablaufT7_Einblenden, BOTH],
 ];
 
 zusatzStatisch();
+zusatzFarben();
 korrektur13Zeitgeber();
 
 // Nach jedem Ablauf: die geschützt-unbekannten Methoden einsammeln und die Lua-Zustände freigeben (sonst wächst der Speicher)

@@ -19,41 +19,16 @@ local function settings()
   return ns.db and ns.db.settings or { showTracker = true }
 end
 
-local function makeText(parent, font)
-  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", font or "GameFontHighlightSmall")
-  if not ok or type(fs) ~= "table" then
-    fs = parent:CreateFontString(nil, "OVERLAY")
-  end
-  fs:SetJustifyH("LEFT")
-  return fs
+local Theme = ns.Theme
+
+local function makeText(parent, kind)
+  return Theme.text(parent, kind)
 end
 
-local function setBackground(frame)
-  local ok, tex = pcall(frame.CreateTexture, frame, nil, "BACKGROUND")
-  if ok and type(tex) == "table" then
-    tex:SetAllPoints(frame)
-    if not pcall(tex.SetColorTexture, tex, 0.04, 0.04, 0.07, 0.9) then
-      pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
-      pcall(tex.SetVertexColor, tex, 0.04, 0.04, 0.07, 0.9)
-    end
-  end
-end
-
-local function newButton(parent, width, label, onClick)
-  local ok, button = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
-  local custom = false
-  if not ok or type(button) ~= "table" then
-    button = CreateFrame("Button", nil, parent)
-    custom = true
-  end
-  button:SetSize(width, 20)
-  if custom then
-    button.waymarkLabel = makeText(button, "GameFontNormal")
-    button.waymarkLabel:SetPoint("CENTER", button, "CENTER", 0, 0)
-  end
-  button:SetScript("OnClick", function(...)
+local function newButton(parent, width, label, onClick, kind)
+  local button = Theme.button(parent, width, 20, function(...)
     ns.safe("tracker:click", onClick, ...)
-  end)
+  end, kind or "small")
   button.setText = function(text)
     if button.waymarkLabel then
       button.waymarkLabel:SetText(text)
@@ -84,6 +59,16 @@ function Tracker.update()
   ui.title:SetText(active.title or "")
   -- Ist der Schritt verschwunden, fragt Waymark nach: gemessen wird nie ohne Bestätigung
   ui.time:SetText(active.goneAt and L.planAsk or Tracker.elapsedText(active))
+  -- Ein langer Schritt bricht um (bis zu zwei Zeilen): Höhe aus dem Text, Zeit und Knöpfe darunter (0.7.0)
+  local height = ui.title:GetStringHeight()
+  if type(height) ~= "number" or height ~= height or height <= 0 then
+    height = 14
+  end
+  height = math.max(14, math.ceil(height))
+  ui.titleButton:SetHeight(height)
+  ui.time:ClearAllPoints()
+  ui.time:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 8, -(22 + height + 3))
+  ui.frame:SetHeight(22 + height + 3 + 14 + 6 + 20 + 8)
 end
 
 local function savePosition()
@@ -109,23 +94,25 @@ local function build()
   else
     frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
   end
-  setBackground(frame)
-  ui.caption = makeText(frame)
-  ui.caption:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -6)
+  Theme.window(frame, { alpha = 0.9 })
+  ui.caption = makeText(frame, "section")
+  ui.caption:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -7)
   ui.caption:SetWidth(244)
   -- Klick auf den Titel öffnet das Hauptfenster
   ui.titleButton = CreateFrame("Button", nil, frame)
   ui.titleButton:SetSize(244, 16)
-  ui.titleButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -20)
-  ui.title = makeText(ui.titleButton, "GameFontNormal")
-  ui.title:SetPoint("LEFT", ui.titleButton, "LEFT", 0, 0)
+  ui.titleButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -22)
+  ui.title = makeText(ui.titleButton, "rowTitle")
+  ui.title:SetPoint("TOPLEFT", ui.titleButton, "TOPLEFT", 0, 0)
   ui.title:SetWidth(244)
+  pcall(ui.title.SetWordWrap, ui.title, true)
+  pcall(ui.title.SetMaxLines, ui.title, 2)
   ui.titleButton:SetScript("OnClick", function()
     ns.safe("tracker:open", function()
       ns.Hub.show()
     end)
   end)
-  ui.time = makeText(frame)
+  ui.time = makeText(frame, "line")
   ui.time:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -40)
   ui.done = newButton(frame, 96, "", function()
     local active = ns.Planner.active()
@@ -134,7 +121,7 @@ local function build()
     else
       ns.Planner.finish(true)
     end
-  end)
+  end, "primary")
   ui.done:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -108, 6)
   ui.cancel = newButton(frame, 96, "", function()
     local active = ns.Planner.active()

@@ -9,6 +9,7 @@ local Compat = ns.Compat
 local L = ns.L
 local Act = ns.Act
 local Treasures = ns.Treasures
+local Theme = ns.Theme
 
 local Toast = { known = nil, pending = {}, lastShown = nil, waiting = false, generation = 0 }
 ns.Toast = Toast
@@ -31,18 +32,8 @@ local function build()
   frame:SetPoint("TOP", UIParent, "TOP", 0, -90)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  local ok, tex = pcall(frame.CreateTexture, frame, nil, "BACKGROUND")
-  if ok and type(tex) == "table" then
-    tex:SetAllPoints(frame)
-    if not pcall(tex.SetColorTexture, tex, 0.04, 0.04, 0.07, 0.95) then
-      pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
-      pcall(tex.SetVertexColor, tex, 0.04, 0.04, 0.07, 0.95)
-    end
-  end
-  local okText, text = pcall(frame.CreateFontString, frame, nil, "OVERLAY", "GameFontHighlightSmall")
-  if not okText or type(text) ~= "table" then
-    text = frame:CreateFontString(nil, "OVERLAY")
-  end
+  Theme.window(frame, { alpha = 0.95 })
+  local text = Theme.text(frame, "line")
   text:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -6)
   text:SetWidth(360)
   text:SetHeight(32)
@@ -59,7 +50,7 @@ local function build()
     end)
   end))
   frame:Hide()
-  return { frame = frame, text = text }
+  return { frame = frame, text = text, fade = Theme.fadeIn(frame, 0.25) }
 end
 
 local function hide()
@@ -86,6 +77,7 @@ local function show()
     ui.text:SetText(string.format(L.toastMany, #list))
   end
   ui.frame:Show()
+  ui.fade()
   Toast.shows = (Toast.shows or 0) + 1
   Toast.lastShown = now()
   Toast.generation = Toast.generation + 1
@@ -242,32 +234,39 @@ end)
 local goalUi
 local goalQueue = {}
 local goalShowing = false
-local goalCurrent -- der Text, der gerade zu sehen ist
+local goalCurrent -- die Meldung ({ text, name }), die gerade zu sehen ist
 local goalGeneration = 0
 
 local function buildGoalToast()
+  local warm = Theme.warm()
   local frame = CreateFrame("Button", "WaymarkGoalToast", UIParent)
-  frame:SetSize(380, 44)
+  frame:SetSize(380, warm and 56 or 44)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 160)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  local ok, tex = pcall(frame.CreateTexture, frame, nil, "BACKGROUND")
-  if ok and type(tex) == "table" then
-    tex:SetAllPoints(frame)
-    if not pcall(tex.SetColorTexture, tex, 0.04, 0.12, 0.06, 0.95) then
-      pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
-      pcall(tex.SetVertexColor, tex, 0.04, 0.12, 0.06, 0.95)
-    end
+  local ui = { frame = frame }
+  local win = Theme.window(frame, { alpha = 0.95, bgRole = "toastGoal" })
+  ui.win = win
+  if warm then
+    -- Modern warm: links ein Symbol (grüner Verlauf mit Haken), darüber klein "ZIEL ERREICHT", darunter der Name
+    ui.badge = Theme.badge(frame, 38)
+    ui.badge:SetPoint("LEFT", frame, "LEFT", 10, 0)
+    ui.caption = Theme.text(frame, "section")
+    ui.caption:SetPoint("TOPLEFT", frame, "TOPLEFT", 58, -10)
+    ui.caption:SetWidth(310)
+    ui.text = Theme.text(frame, "big")
+    ui.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 58, -25)
+    ui.text:SetWidth(310)
+    pcall(ui.text.SetWordWrap, ui.text, false)
+    pcall(ui.text.SetMaxLines, ui.text, 1)
+  else
+    ui.text = Theme.text(frame, "rowTitle")
+    ui.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -6)
+    ui.text:SetWidth(360)
+    ui.text:SetHeight(32)
+    pcall(ui.text.SetJustifyH, ui.text, "LEFT")
+    pcall(ui.text.SetWordWrap, ui.text, true)
   end
-  local okText, text = pcall(frame.CreateFontString, frame, nil, "OVERLAY", "GameFontNormal")
-  if not okText or type(text) ~= "table" then
-    text = frame:CreateFontString(nil, "OVERLAY")
-  end
-  text:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -6)
-  text:SetWidth(360)
-  text:SetHeight(32)
-  pcall(text.SetJustifyH, text, "LEFT")
-  pcall(text.SetWordWrap, text, true)
   frame:SetScript("OnClick", Act.click(function()
     ns.safe("toast:goalclick", function()
       frame:Hide()
@@ -277,8 +276,9 @@ local function buildGoalToast()
       end
     end)
   end))
+  ui.fade = Theme.fadeIn(frame, 0.25)
   frame:Hide()
-  return { frame = frame, text = text }
+  return ui
 end
 
 local showNextGoal
@@ -309,10 +309,16 @@ showNextGoal = function()
     goalUi = buildGoalToast()
     Toast.goalUi = goalUi
   end
-  local text = table.remove(goalQueue, 1)
-  goalCurrent = text
-  goalUi.text:SetText(text)
+  local item = table.remove(goalQueue, 1)
+  goalCurrent = item
+  if goalUi.caption then
+    goalUi.caption:SetText(L.goalReachedCaps)
+    goalUi.text:SetText(item.name or item.text)
+  else
+    goalUi.text:SetText(item.text)
+  end
   goalUi.frame:Show()
+  goalUi.fade()
   goalShowing = true
   Toast.goalShows = (Toast.goalShows or 0) + 1
   goalGeneration = goalGeneration + 1
@@ -324,12 +330,13 @@ showNextGoal = function()
   end
 end
 
--- Zeigt eine Meldung (Text aus Locale.lua, fertig zusammengesetzt)
-function Toast.goal(text)
+-- Zeigt eine Meldung (Text aus Locale.lua, fertig zusammengesetzt). name (freiwillig): nur der Name des Ziels; "Modern warm" zeigt
+-- ihn unter der Überschrift "ZIEL ERREICHT", klassisch steht der ganze Text da.
+function Toast.goal(text, name)
   if type(text) ~= "string" or text == "" then
     return
   end
-  goalQueue[#goalQueue + 1] = text
+  goalQueue[#goalQueue + 1] = { text = text, name = (type(name) == "string" and name ~= "") and name or nil }
   showNextGoal()
 end
 

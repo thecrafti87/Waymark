@@ -808,6 +808,20 @@ local de = {
   barNarrowCarry = "Gestern %d",
   barNarrowEmpty = "Keine Ziele",
   barNarrowDone = "Alles fertig",
+
+  -- Aussehen (0.7.0)
+  spanTodayCaps = "HEUTE",
+  spanLongCaps = "LANGFRISTIG",
+  carryHeadingCaps = "GESTERN OFFEN",
+  barLongCollapsedCaps = "LANGFRISTIG (%d)",
+  goalReachedCaps = "ZIEL ERREICHT",
+  barFooter = "Waymark %s",
+  setLook = "Aussehen",
+  lookWarm = "Modern warm",
+  lookClassic = "Klassisch",
+  setLookWhy = "Modern warm: ruhige, dunkle Fenster in Gold und Bronze. Klassisch: Fenster im Stil des Spiels. Ein Wechsel gilt nach /reload.",
+  lookTip = "Stellt das Aussehen aller Waymark-Fenster um. Der Wechsel gilt nach /reload.",
+  lookChanged = "Aussehen geändert. Mit /reload gilt es für alle Fenster.",
 }
 
 local en = {
@@ -1613,6 +1627,20 @@ local en = {
   barNarrowCarry = "Yesterday %d",
   barNarrowEmpty = "No goals",
   barNarrowDone = "All done",
+
+  -- Appearance (0.7.0)
+  spanTodayCaps = "TODAY",
+  spanLongCaps = "LONG TERM",
+  carryHeadingCaps = "OPEN FROM YESTERDAY",
+  barLongCollapsedCaps = "LONG TERM (%d)",
+  goalReachedCaps = "GOAL REACHED",
+  barFooter = "Waymark %s",
+  setLook = "Appearance",
+  lookWarm = "Modern warm",
+  lookClassic = "Classic",
+  setLookWhy = "Modern warm: calm, dark windows in gold and bronze. Classic: windows in the style of the game. A change applies after /reload.",
+  lookTip = "Changes the appearance of all Waymark windows. The change applies after /reload.",
+  lookChanged = "Appearance changed. Use /reload to apply it to all windows.",
 }
 
 ns.texts = { de = de, en = en }

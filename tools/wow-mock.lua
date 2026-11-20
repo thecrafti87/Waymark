@@ -412,7 +412,7 @@ local ALLOWED = {
     SetShadowColor SetShadowOffset SetWordWrap SetMaxLines SetNonSpaceWrap GetStringWidth GetStringHeight GetFont
     SetSpacing SetFormattedText GetUnboundedStringWidth GetWrappedWidth]])),
   Texture = union(REGION, list([[SetTexture GetTexture SetColorTexture SetVertexColor SetTexCoord SetBlendMode
-    SetDesaturated SetRotation SetGradient SetMask SetAtlas SetHorizTile SetVertTile]])),
+    SetDesaturated SetRotation SetGradient SetGradientAlpha SetMask SetAtlas SetHorizTile SetVertTile]])),
   Slider = union(FRAME, list([[SetOrientation SetMinMaxValues GetMinMaxValues SetValueStep GetValueStep SetValue
     GetValue SetThumbTexture GetThumbTexture SetObeyStepOnDrag Enable Disable IsEnabled SetEnabled]])),
   ScrollFrame = union(FRAME, list([[SetScrollChild GetScrollChild SetVerticalScroll GetVerticalScroll
@@ -426,7 +426,8 @@ local ALLOWED = {
     SetCheckedTexture GetCheckedTexture SetDisabledCheckedTexture]])),
   EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HasFocus HighlightText SetCursorPosition SetAutoFocus SetFontObject
     SetMaxLetters SetTextInsets Insert]])),
-  AnimationGroup = {},
+  AnimationGroup = list([[CreateAnimation Play Stop Pause IsPlaying SetToFinalAlpha SetLooping SetScript]]),
+  Animation = list([[SetFromAlpha SetToAlpha SetDuration SetOrder SetSmoothing SetStartDelay]]),
 }
 -- Fortschrittsbalken (kein Teil der Prüfungen: das Addon baut bisher keinen; der Frame-Spiegel kennt ihn)
 ALLOWED.StatusBar = union(FRAME, list([[SetStatusBarTexture GetStatusBarTexture SetStatusBarColor SetMinMaxValues
@@ -473,6 +474,10 @@ local frameMT = {
       return nil
     end
     local allowed = ALLOWED[self._type] or ALLOWED.Frame
+    -- Fassungen des Spiels, in denen es eine Methode nicht gibt (Mock.missingMethods["Texture:SetGradient"] = true): sie ist dann nil
+    if M.missingMethods and M.missingMethods[tostring(self._type) .. ":" .. key] then
+      return nil
+    end
     if not allowed[key] or (BACKDROP[key] and not self._backdrop) then
       return unknownMethod(self, key)
     end
@@ -607,17 +612,66 @@ function frameMethods:SetMinMaxValues(a, b) self._min, self._max = a, b end
 function frameMethods:SetValue(v) self._value = v end
 function frameMethods:GetValue() return self._value or 0 end
 function frameMethods:SetTexture(tex) self._texture = tex end
-function frameMethods:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } end
+function frameMethods:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } self._gradient = nil end
 function frameMethods:SetEnabled(flag) self._enabled = flag end
 function frameMethods:SetChecked(flag) self._checked = flag and true or false end
 function frameMethods:GetChecked() return self._checked == true end
 function frameMethods:LockHighlight() self._locked = true end
 function frameMethods:UnlockHighlight() self._locked = false end
 function frameMethods:IsEnabled() return self._enabled ~= false end
+function frameMethods:Enable() self._enabled = true end
+function frameMethods:Disable() self._enabled = false end
+
+-- Schätzung der Textmaße wie im Frame-Spiegel (tools/render-ui.mjs): Zeichenbreite 0,55 Schriftgrößen, Zeilenhöhe 1,2 Schriftgrößen
+local function fontSizeOf(self)
+  if self._fontSize then return self._fontSize end
+  local font = self._fontObject
+  if type(font) == "string" then font = _G[font] end
+  if type(font) == "table" and font.size then return font.size end
+  if type(self._inherits) == "string" then
+    local inherited = _G[self._inherits]
+    if type(inherited) == "table" and inherited.size then return inherited.size end
+  end
+  return 12
+end
+
+local function textLines(self)
+  local text = type(self._text) == "string" and self._text or ""
+  text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|n", "\n")
+  local size = fontSizeOf(self)
+  local lines = 0
+  local widest = 0
+  for line in (text .. "\n"):gmatch("(.-)\n") do
+    local chars = 0
+    for _ in line:gmatch("[\0-\127\194-\244][\128-\191]*") do chars = chars + 1 end
+    local w = chars * 0.55 * size
+    if w > widest then widest = w end
+    if self._wordWrap ~= false and self._w and self._w > 0 then
+      lines = lines + math.max(1, math.ceil(w / self._w))
+    else
+      lines = lines + 1
+    end
+  end
+  if self._maxLines and self._maxLines > 0 and lines > self._maxLines then lines = self._maxLines end
+  return lines, size, widest
+end
+
+function frameMethods:GetStringHeight()
+  local lines, size = textLines(self)
+  return math.floor(lines * size * 1.2 + 0.5)
+end
+
+function frameMethods:GetStringWidth()
+  local _, _, widest = textLines(self)
+  return math.floor(widest + 0.5)
+end
 
 function frameMethods:CreateFontString(name, layer, inherits)
   local fs = newObject("FontString", name)
   fs._parent = self
+  fs._inherits = type(inherits) == "string" and inherits or nil
+  self._fontStrings = self._fontStrings or {}
+  self._fontStrings[#self._fontStrings + 1] = fs -- der Probelauf prüft damit auch die Texte der Textfelder
   if name then _G[name] = fs end
   if M.capture then M.captureRegion(self, fs, layer or "OVERLAY", nil, inherits) end
   return fs
@@ -632,8 +686,32 @@ function frameMethods:CreateTexture(name, layer, inherits, sublevel)
 end
 
 function frameMethods:CreateAnimationGroup()
-  return newObject("AnimationGroup")
+  local group = newObject("AnimationGroup")
+  group._playing = false
+  self._groups = self._groups or {}
+  self._groups[#self._groups + 1] = group
+  return group
 end
+
+function frameMethods:CreateAnimation(kind)
+  local anim = newObject("Animation")
+  anim._kind = kind
+  self._animations = self._animations or {}
+  self._animations[#self._animations + 1] = anim
+  return anim
+end
+function frameMethods:SetFromAlpha(a) self._fromAlpha = a end
+function frameMethods:SetToAlpha(a) self._toAlpha = a end
+function frameMethods:SetDuration(d) self._duration = d end
+function frameMethods:SetOrder(o) self._order = o end
+function frameMethods:SetSmoothing(m) self._smoothing = m end
+function frameMethods:SetStartDelay(d) self._startDelay = d end
+function frameMethods:Play() self._playing = true; self._plays = (self._plays or 0) + 1 end
+function frameMethods:Stop() self._playing = false end
+function frameMethods:Pause() self._playing = false end
+function frameMethods:IsPlaying() return self._playing == true end
+function frameMethods:SetToFinalAlpha(flag) self._finalAlpha = flag and true or false end
+function frameMethods:SetLooping(mode) self._looping = mode end
 
 local function itemTooltipLines(id)
   local def = M.items[id]
@@ -703,6 +781,11 @@ local function installTooltip(tip)
 end
 
 local function createFrame(kind, name, parent, template)
+  -- Welche Vorlagen des Spiels wurden angefragt (auch abgelehnte)? Der Probelauf prüft damit, dass "Modern warm" keine nutzt.
+  if template then
+    M.templatesUsed = M.templatesUsed or {}
+    M.templatesUsed[#M.templatesUsed + 1] = tostring(template)
+  end
   if template and M.rejectTemplates then
     error("CreateFrame: Vorlage nicht gefunden: " .. tostring(template), 2)
   end
@@ -793,13 +876,21 @@ function frameMethods:SetTexCoord(...) if M.capture then self._texCoord = { ... 
 function frameMethods:SetAtlas(atlas) if M.capture then self._atlas = atlas end end
 function frameMethods:SetDesaturated(flag) if M.capture then self._desat = flag and true or false end end
 function frameMethods:SetBlendMode(mode) if M.capture then self._blend = mode end end
+-- Ein Verlauf färbt eine weiße Fläche; der Mock merkt ihn immer und setzt _color auf den Mittelwert beider Farben
+-- (so sagt _color[4] die Deckkraft, auch bei Flächen mit Verlauf)
+local function recordGradient(self, orientation, from, to)
+  self._gradient = { orientation = orientation, from = from, to = to }
+  self._color = { (from[1] + to[1]) / 2, (from[2] + to[2]) / 2, (from[3] + to[3]) / 2, (from[4] + to[4]) / 2 }
+end
 function frameMethods:SetGradient(orientation, a, b, c, d, e, f)
-  if not M.capture then return end
   if type(a) == "table" then
-    self._gradient = { orientation = orientation, colorOf(a), colorOf(b) } -- neue Form: zwei Farb-Objekte
+    recordGradient(self, orientation, colorOf(a), colorOf(b)) -- neue Form: zwei Farb-Objekte
   else
-    self._gradient = { orientation = orientation, { a, b, c, 1 }, { d, e, f, 1 } } -- alte Form
+    recordGradient(self, orientation, { a, b, c, 1 }, { d, e, f, 1 }) -- alte Form
   end
+end
+function frameMethods:SetGradientAlpha(orientation, r1, g1, b1, a1, r2, g2, b2, a2)
+  recordGradient(self, orientation, { r1, g1, b1, a1 }, { r2, g2, b2, a2 })
 end
 function frameMethods:SetBackdrop(info) if M.capture then self._bd = info or false end end
 function frameMethods:SetBackdropColor(r, g, b, a) if M.capture then self._bdColor = colorOf(r, g, b, a) end end
@@ -807,9 +898,8 @@ function frameMethods:SetBackdropBorderColor(r, g, b, a) if M.capture then self.
 function frameMethods:SetTextColor(r, g, b, a) if M.capture then self._textColor = colorOf(r, g, b, a) end end
 function frameMethods:SetJustifyH(value) if M.capture then self._justifyH = value end end
 function frameMethods:SetJustifyV(value) if M.capture then self._justifyV = value end end
-function frameMethods:SetFont(path, size, flags) if M.capture then self._fontPath, self._fontSize, self._fontFlags = path, size, flags end end
+function frameMethods:SetFont(path, size, flags) self._fontPath, self._fontSize, self._fontFlags = path, size, flags return true end
 function frameMethods:SetFontObject(font)
-  if not M.capture then return end
   if type(font) == "string" then font = _G[font] end
   if type(font) == "table" then self._fontObject = font end
 end
@@ -2063,6 +2153,8 @@ function M.setup(variant, opts)
   M.variant, M.opts = variant, opts
   M.locale = opts.locale or "deDE"
   M.rejectTemplates = false
+  M.templatesUsed = {}
+  M.missingMethods = nil
 
   -- Lua-5.1-Globale bereitstellen, die fengari (Lua 5.3) anders hat
   unpack = unpack_
@@ -2111,6 +2203,19 @@ function M.setup(variant, opts)
   end
 
   installCommon()
+  -- CreateFont gibt es in allen Fassungen des Spiels: eine Schrift mit Name, Datei, Größe, Farbe (global unter ihrem Namen)
+  function CreateFont(name)
+    local font = { _isFont = true, name = name, path = nil, size = 12, color = { 1, 1, 1, 1 } }
+    function font:SetFont(path, size, flags) self.path, self.size, self.flags = path, size, flags return true end
+    function font:GetFont() return self.path, self.size, self.flags end
+    function font:SetTextColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
+    function font:GetTextColor() return self.color[1], self.color[2], self.color[3], self.color[4] end
+    function font:SetShadowColor(r, g, b, a) self.shadowColor = { r, g, b, a or 1 } end
+    function font:SetShadowOffset(x, y) self.shadowOffset = { x, y } end
+    function font:SetJustifyH(value) self.justifyH = value end
+    if type(name) == "string" then _G[name] = font end
+    return font
+  end
   M.installForbidden()
   M.installMerchantAndMail(opts)
   installIssecret()
@@ -2130,6 +2235,13 @@ function M.setup(variant, opts)
   end }
 
   if variant == "modern" then
+    -- CreateColor und Texture:SetGradient(orientation, farbe, farbe) kennt die neue Schnittstelle; in "alt" fehlt CreateColor
+    function CreateColor(r, g, b, a)
+      local color = { r = r, g = g, b = b, a = a or 1 }
+      function color:GetRGB() return self.r, self.g, self.b end
+      function color:GetRGBA() return self.r, self.g, self.b, self.a end
+      return color
+    end
     installModern(opts)
     if opts.profApi == "professions" then installProfessionsList() end
   else

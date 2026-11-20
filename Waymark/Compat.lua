@@ -798,3 +798,44 @@ function Compat.experience()
   local okMax, xpMax = try("UnitXPMax", "player")
   return okXP and num(xp) or nil, okMax and num(xpMax) or nil
 end
+
+---------------------------------------------------------------------------
+-- Farbverläufe auf Texturen (0.7.0, Aussehen "Modern warm")
+---------------------------------------------------------------------------
+
+-- Färbt eine Textur mit einem Verlauf. orientation "VERTICAL" (von = unten, nach = oben) oder "HORIZONTAL" (von = links, nach = rechts);
+-- von und nach sind { r, g, b, a }. Annahme, im Spiel prüfen: neue Schnittstelle Texture:SetGradient(orientation, CreateColor(...), CreateColor(...));
+-- alte Schnittstelle Texture:SetGradientAlpha(orientation, r1, g1, b1, a1, r2, g2, b2, a2). Fehlen beide, wird die Textur einfarbig
+-- (Mittelwert beider Farben). Liefert "gradient", "alpha" oder "solid" (was davon galt), nie einen Fehler.
+local WHITE_TEXTURE = "Interface\\Buttons\\WHITE8X8"
+
+local function solidColor(tex, r, g, b, a)
+  if not pcall(tex.SetColorTexture, tex, r, g, b, a) then
+    pcall(tex.SetTexture, tex, WHITE_TEXTURE)
+    pcall(tex.SetVertexColor, tex, r, g, b, a)
+  end
+end
+Compat.solidColor = solidColor
+
+function Compat.gradient(tex, orientation, from, to)
+  if type(tex) ~= "table" or type(from) ~= "table" or type(to) ~= "table" then
+    return "solid"
+  end
+  local a1, a2 = from[4] or 1, to[4] or 1
+  if type(CreateColor) == "function" and type(tex.SetGradient) == "function" then
+    solidColor(tex, 1, 1, 1, 1) -- der Verlauf färbt eine weiße Fläche
+    local okFrom, colorFrom = pcall(CreateColor, from[1], from[2], from[3], a1)
+    local okTo, colorTo = pcall(CreateColor, to[1], to[2], to[3], a2)
+    if okFrom and okTo and pcall(tex.SetGradient, tex, orientation, colorFrom, colorTo) then
+      return "gradient"
+    end
+  end
+  if type(tex.SetGradientAlpha) == "function" then
+    solidColor(tex, 1, 1, 1, 1)
+    if pcall(tex.SetGradientAlpha, tex, orientation, from[1], from[2], from[3], a1, to[1], to[2], to[3], a2) then
+      return "alpha"
+    end
+  end
+  solidColor(tex, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2, (from[3] + to[3]) / 2, (a1 + a2) / 2)
+  return "solid"
+end

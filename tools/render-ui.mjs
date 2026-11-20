@@ -7,6 +7,7 @@
 //   node tools/render-ui.mjs --lang en          Englisch nach design/spiegel/en/
 //   node tools/render-ui.mjs --only leiste,hub  nur diese Szenen
 //   node tools/render-ui.mjs --out <Ordner>     anderer Zielordner
+//   node tools/render-ui.mjs --look classic     klassisches Aussehen (0.6.0) nach design/spiegel/klassisch/ (npm run spiegel -- --look classic)
 //
 // Ablauf: Mock mit Zeichenhilfen (Mock.renderAids) -> Addon laden -> Szene herstellen -> Mock.dumpUI() liefert alle Rahmen und
 // Regionen mit Ankern, Größen, Farben und Texten -> Layout-Auflöser macht daraus absolute Rechtecke (UIParent = 1600 x 900,
@@ -32,7 +33,8 @@ const argValue = (name, fallback) => {
 };
 const LANG = argValue("--lang", "de");
 const ONLY = argValue("--only", "").split(",").map((s) => s.trim()).filter(Boolean);
-const OUT = path.resolve(root, argValue("--out", LANG === "de" ? "design/spiegel" : `design/spiegel/${LANG}`));
+const LOOK = argValue("--look", "warm") === "classic" ? "classic" : "warm";
+const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? "design/spiegel" : `design/spiegel/${LANG}`) + (LOOK === "classic" ? "/klassisch" : "")));
 const SCREEN = { w: 1600, h: 900 };
 
 // ---------------------------------------------------------------------------
@@ -99,6 +101,7 @@ class Env {
       lua.lua_setglobal(this.L, to_luastring("__src"));
       this.run(`Mock.loadAddonFile(${JSON.stringify("Waymark/" + file)}, __src)`, "=load");
     }
+    this.exec(`local original = Mock.ns.initDB Mock.ns.initDB = function(...) original(...) if Mock.ns.db and Mock.ns.db.settings then Mock.ns.db.settings.look = ${JSON.stringify(LOOK)} end end`);
     this.exec("Mock.login()");
     if (LANG === "en") this.exec("ns.db.settings.language = 'en' ns.setLanguage('en')");
     this.advance(2);
@@ -614,7 +617,7 @@ function renderStage(dump, opts = {}) {
 
     if (n.kind === "Texture") {
       if (n.gradient) {
-        const [c1, c2] = n.gradient;
+        const { from: c1, to: c2 } = n.gradient;
         const dir = String(n.gradient.orientation).toUpperCase() === "HORIZONTAL" ? "to right" : "to top";
         css = `background:linear-gradient(${dir},${rgba(c1)},${rgba(c2)})`;
       } else if (n.color) {

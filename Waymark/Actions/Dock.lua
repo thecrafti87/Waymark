@@ -426,33 +426,20 @@ local ROW_HEIGHT = 32
 -- Das Fenster des Spiels, an das sich das Feld hängt
 local HOST_FRAMES = { merchant = "MerchantFrame", bank = "BankFrame", mail = "MailFrame" }
 
-local function makeText(parent, font)
-  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", font or "GameFontHighlightSmall")
-  if not ok or type(fs) ~= "table" then
-    fs = parent:CreateFontString(nil, "OVERLAY")
-  end
-  fs:SetJustifyH("LEFT")
-  return fs
+local Theme = ns.Theme
+
+local function makeText(parent, kind)
+  return Theme.text(parent, kind)
 end
 
 local function newButton(parent, width, onClick)
-  local ok, button = pcall(CreateFrame, "Button", nil, parent, "UIPanelButtonTemplate")
-  local custom = false
-  if not ok or type(button) ~= "table" then
-    button = CreateFrame("Button", nil, parent)
-    custom = true
-  end
-  button:SetSize(width, 20)
-  if custom then
-    button.waymarkLabel = makeText(button, "GameFontNormal")
-    button.waymarkLabel:SetPoint("CENTER", button, "CENTER", 0, 0)
-  end
   -- Jeder Klick läuft durch die Klick-Hülle: nur so darf eine Handlung etwas im Spiel verändern
-  button:SetScript("OnClick", Act.click(function(...)
+  local button
+  button = Theme.button(parent, width, 20, Act.click(function(...)
     onClick(...)
     -- Während des Vorgangs gesperrt; das nächste Auffrischen des Feldes macht die Schaltfläche wieder frei
     Compat.callMethod(button, "SetEnabled", false)
-  end))
+  end), "small")
   button.setText = function(text)
     if button.waymarkLabel then
       button.waymarkLabel:SetText(text)
@@ -474,16 +461,9 @@ local function build(context)
   frame:SetSize(WIDTH, 120)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  local ok, tex = pcall(frame.CreateTexture, frame, nil, "BACKGROUND")
-  if ok and type(tex) == "table" then
-    tex:SetAllPoints(frame)
-    if not pcall(tex.SetColorTexture, tex, 0.04, 0.04, 0.07, 0.95) then
-      pcall(tex.SetTexture, tex, "Interface\\Buttons\\WHITE8X8")
-      pcall(tex.SetVertexColor, tex, 0.04, 0.04, 0.07, 0.95)
-    end
-  end
+  Theme.window(frame, { alpha = 0.95 })
   local dock = { frame = frame, rows = {} }
-  dock.title = makeText(frame, "GameFontNormal")
+  dock.title = makeText(frame, "rowTitle")
   dock.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -6)
   dock.title:SetWidth(WIDTH - 90)
   dock.close = newButton(frame, 76, function()
@@ -491,7 +471,7 @@ local function build(context)
     frame:Hide()
   end)
   dock.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
-  dock.sentence = makeText(frame)
+  dock.sentence = makeText(frame, "line")
   dock.sentence:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -26)
   dock.sentence:SetWidth(WIDTH - 16)
   dock.sentence:SetHeight(26)
@@ -500,7 +480,7 @@ local function build(context)
     local row = {}
     row.icon = frame:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(24, 24)
-    row.text = makeText(frame)
+    row.text = makeText(frame, "line")
     row.text:SetWidth(WIDTH - 130)
     row.text:SetHeight(28)
     pcall(row.text.SetWordWrap, row.text, true)
@@ -512,7 +492,7 @@ local function build(context)
     end)
     dock.rows[i] = row
   end
-  dock.more = makeText(frame)
+  dock.more = makeText(frame, "note")
   dock.all = newButton(frame, WIDTH - 16, function()
     if dock.onAll then
       dock.onAll()

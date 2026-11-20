@@ -11,11 +11,11 @@ local Compat = ns.Compat
 local L = ns.L
 local Goals = ns.Goals
 local Hub = ns.Hub
+local Theme = ns.Theme
 local kit = Hub.kit
 
-local makeText, makeBackground, colorTexture = kit.makeText, kit.makeBackground, kit.colorTexture
+local makeText = kit.makeText
 local newButton, newEdit, setButtonText, attachTip = kit.newButton, kit.newEdit, kit.setButtonText, kit.attachTip
-local markSelected = kit.markSelected
 
 local Bar = {}
 ns.GoalBar = Bar
@@ -25,8 +25,10 @@ Bar.ui = ui
 
 local WIDTH = 260 -- Breite der Leiste
 local NARROW = 64 -- Breite der eingeklappten Leiste
-local HEAD = 28
+local HEAD = 26
 local INNER = WIDTH - 16
+local LINE_H = 14 -- Höhe einer Textzeile der Leiste (11 Punkt)
+local VALUE_H = 13 -- Höhe der Zeile mit der Zahl
 local MAX_GOAL_ROWS = 15
 local MAX_CARRY_ROWS = 4
 local MAX_POOL = 40
@@ -92,26 +94,26 @@ local function buildDialog()
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
   pcall(frame.SetFrameStrata, frame, "FULLSCREEN_DIALOG")
   frame:EnableMouse(true) -- fängt Klicks ab, sonst gehen sie zum Fenster darunter durch
-  makeBackground(frame, 0.05, 0.05, 0.08, 0.98)
+  Theme.window(frame, { popup = true, alpha = 0.98 })
   local d = { frame = frame }
-  d.text = makeText(frame, "GameFontNormal")
+  d.text = makeText(frame, "rowTitle")
   d.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -14)
   d.text:SetWidth(328)
-  d.hint = makeText(frame)
+  d.hint = makeText(frame, "line")
   d.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -40)
   d.hint:SetWidth(328)
   d.edit = newEdit(frame, 328, 400, function()
     d.error:SetText("")
   end)
   d.edit:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -64)
-  d.error = makeText(frame)
+  d.error = makeText(frame, "line")
   d.error:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -90)
   d.error:SetWidth(328)
-  d.error:SetTextColor(1, 0.35, 0.3)
+  Theme.textColor(d.error, "error")
   d.edit:SetScript("OnEnterPressed", function()
     ns.safe("goalbar:dialog", dialogYes)
   end)
-  d.yes = newButton(frame, 150, 24, dialogYes)
+  d.yes = newButton(frame, 150, 24, dialogYes, "primary")
   d.yes:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 12)
   d.no = newButton(frame, 150, 24, dialogClose)
   d.no:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 12)
@@ -244,7 +246,7 @@ local function buildMenu()
   m.frame:SetSize(210, 130)
   pcall(m.frame.SetFrameStrata, m.frame, "FULLSCREEN_DIALOG")
   m.frame:EnableMouse(true)
-  makeBackground(m.frame, 0.05, 0.05, 0.08, 0.98)
+  Theme.window(m.frame, { popup = true, alpha = 0.98 })
   -- Esc oder jedes andere Schließen des Menüs nimmt auch das Klick-Fangfeld weg
   m.frame:SetScript("OnHide", function()
     m.catcher:Hide()
@@ -252,7 +254,7 @@ local function buildMenu()
   if type(UISpecialFrames) == "table" then
     table.insert(UISpecialFrames, "WaymarkGoalMenu")
   end
-  m.title = makeText(m.frame, "GameFontNormal")
+  m.title = makeText(m.frame, "rowTitle")
   m.title:SetPoint("TOPLEFT", m.frame, "TOPLEFT", 8, -8)
   m.title:SetWidth(194)
   pcall(m.title.SetMaxLines, m.title, 1)
@@ -370,8 +372,9 @@ function Bar.resetPosition()
   Bar.place()
 end
 
--- Eine Zeile aus dem Vorrat: Titel, Wert rechts, Balken, graue Zeile, zwei kleine Knöpfe (Zähler oder Wieder aufnehmen / Weg damit),
--- ein Kästchen (Häkchen) und im eingeklappten Zustand Symbol und Prozent.
+-- Eine Zeile aus dem Vorrat: Symbol, Titel (bis zu zwei Zeilen), Zahl, Balken, graue Zeile, zwei kleine Knöpfe (Zähler oder
+-- Wieder aufnehmen / Weg damit), ein Kästchen (Häkchen) und im eingeklappten Zustand Symbol und Prozent. Die Höhe rechnet sich beim
+-- Füllen aus den Texthöhen (0.7.0: lange Titel werden nicht mehr abgeschnitten).
 local function newRow()
   local row = CreateFrame("Button", nil, ui.frame)
   row:SetSize(INNER, 24)
@@ -379,48 +382,44 @@ local function newRow()
   row:RegisterForDrag("LeftButton")
   row:SetScript("OnDragStart", startMoving)
   row:SetScript("OnDragStop", savePosition)
-  row.title = makeText(row, "GameFontHighlightSmall") -- Nutzerinhalt (Titel, Text und Namen aus dem Spiel): nie durch L
+  Theme.rowHover(row)
+  row.icon = Theme.icon(row, 16)
+  row.title = makeText(row, "line") -- Nutzerinhalt (Titel, Text und Namen aus dem Spiel): nie durch L
   row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 2, 0)
   row.title:SetWidth(INNER - 4)
-  pcall(row.title.SetMaxLines, row.title, 1)
-  row.value = makeText(row, "GameFontHighlightSmall")
+  pcall(row.title.SetWordWrap, row.title, true)
+  pcall(row.title.SetMaxLines, row.title, 2)
+  row.value = makeText(row, "line")
   row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
   row.value:SetWidth(110)
   row.value:SetJustifyH("RIGHT")
-  row.barBg = row:CreateTexture(nil, "ARTWORK")
-  row.barBg:SetSize(INNER - 4, 6)
-  row.barBg:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -15)
-  colorTexture(row.barBg, 0.15, 0.15, 0.18, 0.9)
-  row.bar = row:CreateTexture(nil, "OVERLAY")
-  row.bar:SetSize(1, 6)
-  row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -15)
-  colorTexture(row.bar, 0.9, 0.75, 0.2, 1)
-  row.detail = makeText(row)
+  row.barObj = Theme.bar(row, INNER - 4, Theme.warm() and 5 or 6)
+  row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -15)
+  row.barBg, row.bar = row.barObj, row.barObj.fill
+  row.detail = makeText(row, "note")
   row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -23)
   row.detail:SetWidth(INNER - 4)
-  row.detail:SetTextColor(0.6, 0.6, 0.6)
-  pcall(row.detail.SetMaxLines, row.detail, 1)
-  row.icon = row:CreateTexture(nil, "ARTWORK")
-  row.icon:SetSize(16, 16)
-  row.pct = makeText(row, "GameFontHighlightSmall")
+  pcall(row.detail.SetWordWrap, row.detail, true)
+  pcall(row.detail.SetMaxLines, row.detail, 2)
+  row.pct = makeText(row, "line")
   row.act = {}
   row.btnA = newButton(row, 22, 16, function()
     if row.act.a then
       row.act.a()
     end
-  end)
+  end, "small")
   row.btnB = newButton(row, 22, 16, function()
     if row.act.b then
       row.act.b()
     end
-  end)
+  end, "small")
   row.check = kit.newCheck(row, function()
     if row.act.check then
       row.act.check()
     end
   end)
-  row.check:SetSize(20, 20)
-  row.check:SetPoint("TOPRIGHT", row, "TOPRIGHT", 2, 3)
+  row.check:SetSize(Theme.warm() and 14 or 20, Theme.warm() and 14 or 20)
+  row.check:SetPoint("TOPRIGHT", row, "TOPRIGHT", Theme.warm() and -2 or 2, Theme.warm() and -1 or 3)
   -- Tooltips: Zeile (Klick und Rechtsklick erklären sich dort), kleine Knöpfe
   attachTip(row, function()
     return row.tip and row.tip() or nil
@@ -458,24 +457,43 @@ end
 local function resetRow(row)
   row.onClick, row.tip, row.tipA, row.tipB = nil, nil, nil, nil
   row.act = {}
-  row.title:SetTextColor(1, 1, 1)
+  Compat.callMethod(row.title, "SetFontObject", Theme.font("line"))
+  Theme.textColor(row.title, "text")
   row.title:SetWidth(INNER - 4)
+  pcall(row.title.SetMaxLines, row.title, 2)
+  Theme.textColor(row.value, "valueText")
   row.value:SetText("")
+  Theme.textColor(row.detail, "detail")
   row.detail:SetText("")
   row.detail:Hide()
   row.barBg:Hide()
-  row.bar:Hide()
   row.icon:Hide()
   row.pct:SetText("")
   row.btnA:Hide()
   row.btnB:Hide()
   row.check:Hide()
+  row.waymarkNoHover = nil
+  if row.waymarkHoverOff then
+    row.waymarkHoverOff()
+  end
   row:SetWidth(INNER)
   -- Die Plätze der Teile gehen zurück auf die Vorgabe (eine Zeile aus dem Vorrat diente vielleicht als "Gestern offen")
+  row.title:ClearAllPoints()
+  row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 2, 0)
   row.detail:ClearAllPoints()
   row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -23)
   row.value:ClearAllPoints()
   row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
+  row.value:SetWidth(110)
+end
+
+-- Höhe eines Textes nach SetWidth und SetText (mindestens eine Zeile)
+local function textHeight(fs, minimum)
+  local height = fs:GetStringHeight()
+  if type(height) ~= "number" or height ~= height or height <= 0 then
+    height = minimum or LINE_H
+  end
+  return math.max(minimum or LINE_H, math.ceil(height))
 end
 
 -- Die graue Zeile: das, was die Art selbst sagt (z. B. "netto heute: +41 g"), sonst der nächste offene Schritt
@@ -515,21 +533,39 @@ end
 local function fillGoal(row, e)
   local result = e.result
   local progress = Goals.clamp01(result.progress)
-  row:SetHeight(26)
-  row.title:SetText(result.title or "")
-  row.barBg:Show()
-  row.bar:SetWidth(math.max(1, math.floor((INNER - 4) * progress)))
-  if result.done then
-    colorTexture(row.bar, 0.25, 0.75, 0.35, 1) -- erreicht: grün
-    row.title:SetTextColor(0.55, 0.9, 0.6)
-  else
-    colorTexture(row.bar, 0.9, 0.75, 0.2, 1) -- offen: gelb
-  end
-  row.bar:Show()
+  local warm = Theme.warm()
   local id = e.goal.id
+  local iconWidth = (warm and e.def and e.def.icon) and 22 or 0 -- das Symbol der Art (nur "warm")
+  local width = INNER - 4 - iconWidth -- Breite des Titels
+  if iconWidth > 0 then
+    row.icon:ClearAllPoints()
+    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -1)
+    row.icon:SetTexture(e.def.icon)
+    row.icon:Show()
+  end
+  -- Zahl: eigener Text; Zähler tragen "-" und "+", Häkchen ein Kästchen statt der Zahl
+  local valueText
+  if id == "check" then
+    valueText = nil
+  elseif id == "counter" then
+    valueText = result.valueText or ""
+  else
+    valueText = result.valueText or string.format(L.goalPercent, math.floor(progress * 100 + 0.5))
+  end
+  if result.unavailable and id ~= "check" then
+    valueText = "-"
+  end
+  -- Titel zuerst in voller Breite messen (bis zu zwei Zeilen); passen Titel und Zahl auf eine Zeile, steht die Zahl rechts daneben,
+  -- sonst in einer eigenen Zeile unter dem Titel. Lange Zahlen verdrängen den Titel nie.
+  local titleWidth = (id == "check") and (width - 20) or width
+  row.title:ClearAllPoints()
+  row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + iconWidth, 0)
+  row.title:SetWidth(titleWidth)
+  row.title:SetText(result.title or "")
+  local titleHeight = textHeight(row.title)
+  local y = titleHeight + 1
   if id == "check" then
     -- Häkchen: Kästchen an der Zeile statt einer Zahl
-    row.title:SetWidth(INNER - 28)
     row.check:Show()
     kit.setChecked(row.check, result.done)
     row.act.check = function()
@@ -537,17 +573,17 @@ local function fillGoal(row, e)
       Bar.refresh()
     end
   elseif id == "counter" then
-    -- Zähler: "-" und "+" an der Zeile
-    row.title:SetWidth(INNER - 4)
-    row.value:SetText(result.valueText or "")
+    -- Zähler: Zahl links der Knöpfe "-" und "+", in einer eigenen Zeile unter dem Titel
     row.value:ClearAllPoints()
-    row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -46, 0)
+    row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -48, -y)
+    row.value:SetWidth(width - 46)
+    row.value:SetText(valueText)
     row.btnA:SetSize(20, 16)
     row.btnB:SetSize(20, 16)
     row.btnA:ClearAllPoints()
     row.btnB:ClearAllPoints()
-    row.btnA:SetPoint("TOPRIGHT", row, "TOPRIGHT", -24, 1)
-    row.btnB:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 1)
+    row.btnA:SetPoint("TOPRIGHT", row, "TOPRIGHT", -24, -y + 1)
+    row.btnB:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -y + 1)
     setButtonText(row.btnA, "-")
     setButtonText(row.btnB, "+")
     row.btnA:Show()
@@ -561,22 +597,45 @@ local function fillGoal(row, e)
       Goals.adjustCount(e.uid, 1)
       Bar.refresh()
     end
-    row.title:SetWidth(INNER - 4 - 100)
+    y = y + 17
   else
-    row.value:ClearAllPoints()
-    row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
-    row.value:SetText(result.valueText or string.format(L.goalPercent, math.floor(progress * 100 + 0.5)))
-    row.title:SetWidth(INNER - 4 - 100)
+    row.value:SetWidth(INNER - 4)
+    row.value:SetText(valueText)
+    local valueWidth = row.value:GetStringWidth()
+    if type(valueWidth) ~= "number" or valueWidth ~= valueWidth then
+      valueWidth = 60
+    end
+    if titleHeight <= LINE_H and row.title:GetStringWidth() + 8 + valueWidth <= titleWidth then
+      -- eine Zeile für beides
+      row.value:ClearAllPoints()
+      row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
+      row.value:SetWidth(valueWidth + 2)
+      row.title:SetWidth(titleWidth - valueWidth - 8)
+      y = titleHeight + 2
+    else
+      row.value:ClearAllPoints()
+      row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, -y)
+      y = y + VALUE_H + 1
+    end
   end
-  if result.unavailable then
-    row.value:SetText("-")
+  if result.done then
+    Theme.textColor(row.title, "doneText")
+    Theme.textColor(row.value, "doneText")
   end
+  row.barObj:ClearAllPoints()
+  row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -y)
+  row.barObj:SetProgress(progress, result.done)
+  row.barObj:Show()
+  y = y + (warm and 5 or 6) + 3
   local detail = detailLine(result)
   if detail then
+    row.detail:ClearAllPoints()
+    row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -y)
     row.detail:SetText(detail)
     row.detail:Show()
-    row:SetHeight(36)
+    y = y + textHeight(row.detail, 12) + 2
   end
+  row:SetHeight(y + 2)
   row.tip = goalTip(e)
   row.onClick = function(button)
     if button == "RightButton" then
@@ -588,22 +647,25 @@ local function fillGoal(row, e)
 end
 
 local function fillCarry(row, item)
-  row:SetHeight(38)
+  row.title:SetWidth(INNER - 4)
   row.title:SetText(item.title or "")
+  local y = textHeight(row.title) + 1
+  row.detail:ClearAllPoints()
+  row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -y)
   row.detail:SetText(item.unavailable and L[item.unavailable] or item.summary or "")
   row.detail:Show()
+  y = y + textHeight(row.detail, 12) + 3
   row.btnA:SetSize(116, 16)
   row.btnB:SetSize(80, 16)
   row.btnA:ClearAllPoints()
   row.btnB:ClearAllPoints()
-  row.btnA:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -22)
+  row.btnA:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -y)
   row.btnB:SetPoint("LEFT", row.btnA, "RIGHT", 4, 0)
   setButtonText(row.btnA, L.btnResume)
   setButtonText(row.btnB, L.btnCarryDrop)
   row.btnA:Show()
   row.btnB:Show()
-  row.detail:ClearAllPoints()
-  row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -12)
+  row:SetHeight(y + 16 + 2)
   row.tipA, row.tipB = L.tipResume, L.tipCarryDrop
   row.act.a = function()
     local goal, err = Goals.resume(item.uid)
@@ -627,8 +689,9 @@ local function buildLines(narrow)
   local set = settings()
   local hideDone = set.hideDone == true
   local carry = Goals.carryEntries()
+  local warm = Theme.warm()
   if #carry > 0 then
-    lines[#lines + 1] = { kind = "head", text = L.carryHeading, tip = L.carryExplain }
+    lines[#lines + 1] = { kind = "head", text = warm and L.carryHeadingCaps or L.carryHeading, count = warm and tostring(#carry) or nil, tip = L.carryExplain }
     for index, item in ipairs(carry) do
       if index <= MAX_CARRY_ROWS then
         lines[#lines + 1] = { kind = "carry", item = item }
@@ -674,13 +737,26 @@ local function buildLines(narrow)
       end
     end
   end
+  local function doneCount(listOfGoals)
+    local done = 0
+    for _, e in ipairs(listOfGoals) do
+      if e.result.done then
+        done = done + 1
+      end
+    end
+    return string.format("%d/%d", done, #listOfGoals)
+  end
   if #today > 0 then
-    lines[#lines + 1] = { kind = "head", text = L.spanToday, tip = L.spanTodayWhy }
+    lines[#lines + 1] = { kind = "head", text = warm and L.spanTodayCaps or L.spanToday, count = warm and doneCount(today) or nil, tip = L.spanTodayWhy }
     add(today)
   end
   if #long > 0 then
     local collapsed = set.longCollapsed == true and not narrow -- die schmale Leiste zeigt alle Ziele
-    lines[#lines + 1] = { kind = "head", text = collapsed and string.format(L.barLongCollapsed, #long) or L.spanLong, toggle = true,
+    local longText = warm and L.spanLongCaps or L.spanLong
+    if collapsed then
+      longText = string.format(warm and L.barLongCollapsedCaps or L.barLongCollapsed, #long)
+    end
+    lines[#lines + 1] = { kind = "head", text = longText, count = (warm and not collapsed) and doneCount(long) or nil, toggle = true,
       tip = L.barTipLong }
     if not collapsed then
       add(long)
@@ -712,11 +788,7 @@ local function fillNarrow(row, e)
   row.pct:ClearAllPoints()
   row.pct:SetPoint("TOPLEFT", row, "TOPLEFT", 22, -4)
   row.pct:SetText(string.format(L.goalPercent, math.floor(Goals.clamp01(e.result.progress) * 100 + 0.5)))
-  if e.result.done then
-    row.pct:SetTextColor(0.55, 0.9, 0.6)
-  else
-    row.pct:SetTextColor(1, 0.82, 0)
-  end
+  Theme.textColor(row.pct, e.result.done and "doneText" or "title")
   row.tip = goalTip(e)
   row.onClick = function(button)
     if button == "RightButton" then
@@ -763,7 +835,7 @@ function Bar.render()
       row.title:SetWidth(NARROW - 12)
       pcall(row.title.SetMaxLines, row.title, 2)
       row.title:SetText(text)
-      row.title:SetTextColor(0.85, 0.85, 0.85)
+      Theme.textColor(row.title, "plain")
       row.tip = function()
         return tip
       end
@@ -815,8 +887,17 @@ function Bar.render()
       resetRow(row)
       if line.kind == "head" then
         row:SetHeight(18)
+        row.waymarkNoHover = not line.toggle
+        Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
+        Theme.textColor(row.title, "title")
+        if line.count then
+          row.title:SetWidth(INNER - 4 - 50)
+          row.value:SetWidth(46)
+          Theme.textColor(row.value, "muted")
+          row.value:SetText(line.count)
+        end
+        pcall(row.title.SetMaxLines, row.title, 1)
         row.title:SetText(line.text)
-        row.title:SetTextColor(1, 0.82, 0)
         local tip = line.tip
         row.tip = function()
           return tip
@@ -842,12 +923,13 @@ function Bar.render()
           Bar.refresh()
         end
       else
-        -- Hinweis oder leerer Zustand: ein grauer Satz, der den nächsten Schritt nennt
-        row:SetHeight(line.kind == "empty" and 44 or 16)
-        row.title:SetText(line.text)
-        row.title:SetTextColor(0.75, 0.75, 0.75)
-        pcall(row.title.SetMaxLines, row.title, line.kind == "empty" and 3 or 1)
+        -- Hinweis oder leerer Zustand: ein grauer Satz, der den nächsten Schritt nennt (bis zu 3 Zeilen, die Höhe rechnet sich aus dem Text)
+        row.waymarkNoHover = line.kind ~= "empty"
+        Theme.textColor(row.title, "soft")
         row.title:SetWidth(INNER - 4)
+        pcall(row.title.SetMaxLines, row.title, line.kind == "empty" and 3 or 2)
+        row.title:SetText(line.text)
+        row:SetHeight(textHeight(row.title, 14) + (line.kind == "empty" and 4 or 2))
         if line.kind == "empty" then
           row.onClick = function()
             if ns.GoalWizard then
@@ -864,6 +946,15 @@ function Bar.render()
       row:Show()
       y = y + (row:GetHeight() or 20) + 4
     end
+    -- Fußzeile: "Waymark 0.7.0" (Version sichtbar)
+    ui.footer:ClearAllPoints()
+    ui.footer:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -(y + 2))
+    ui.footer:SetText(string.format(L.barFooter, ns.version))
+    ui.footer:Show()
+    y = y + 16
+  end
+  if narrow then
+    ui.footer:Hide()
   end
   for index = used + 1, #pool do
     pool[index]:Hide()
@@ -879,7 +970,11 @@ function Bar.applyTexts()
   end
   ui.title:SetText(L.barTitle)
   local narrow = flag("barCollapsed", false)
-  setButtonText(ui.collapse, narrow and "+" or "-")
+  if Theme.warm() then
+    setButtonText(ui.collapse, narrow and "›" or "‹") -- Zeichen › und ‹
+  else
+    setButtonText(ui.collapse, narrow and "+" or "-")
+  end
   ui.title:SetShown(not narrow)
   ui.add:SetShown(not narrow)
   ui.close:SetShown(not narrow)
@@ -898,42 +993,47 @@ local function build()
   frame:SetClampedToScreen(true)
   frame:SetScript("OnDragStart", startMoving)
   frame:SetScript("OnDragStop", savePosition)
-  ui.bg = makeBackground(frame, 0.04, 0.04, 0.07, DEFAULT_ALPHA)
-  -- Kopfzeile: Titel zum Anfassen, Knöpfe "+" (Ziel hinzufügen), "-" (einklappen), "X" (schließen)
+  ui.win = Theme.window(frame, { head = true, alpha = DEFAULT_ALPHA })
+  ui.bg = ui.win.bg
+  local warm = Theme.warm()
+  local buttonW, buttonH, buttonKind = warm and 18 or 22, 18, warm and "icon" or "normal"
+  -- Kopfzeile: Titel zum Anfassen, Knöpfe "+" (Ziel hinzufügen), Einklappen, Schließen
   ui.header = CreateFrame("Button", nil, frame)
   ui.header:SetSize(WIDTH, HEAD)
   ui.header:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
   ui.header:RegisterForDrag("LeftButton")
   ui.header:SetScript("OnDragStart", startMoving)
   ui.header:SetScript("OnDragStop", savePosition)
-  ui.title = makeText(ui.header, "GameFontNormal")
-  ui.title:SetPoint("LEFT", ui.header, "LEFT", 8, 0)
+  ui.title = makeText(ui.header, "window")
+  ui.title:SetPoint("LEFT", ui.header, "LEFT", warm and 10 or 8, 0)
   ui.title:SetWidth(100)
-  ui.close = newButton(frame, 22, 18, function()
+  ui.close = newButton(frame, buttonW, buttonH, function()
     settings().bar = false
     Bar.applySettings()
     Hub.refreshGoalMenu()
-  end)
-  ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -5)
-  setButtonText(ui.close, "X")
-  ui.collapse = newButton(frame, 22, 18, function()
+  end, buttonKind)
+  ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, warm and -4 or -5)
+  setButtonText(ui.close, warm and "×" or "X") -- Zeichen ×
+  ui.collapse = newButton(frame, buttonW, buttonH, function()
     settings().barCollapsed = not flag("barCollapsed", false)
     Bar.applyTexts()
     Bar.refresh()
-  end)
+  end, buttonKind)
   ui.collapse:SetPoint("RIGHT", ui.close, "LEFT", -2, 0)
-  ui.add = newButton(frame, 22, 18, function()
+  ui.add = newButton(frame, buttonW, buttonH, function()
     if ns.GoalWizard then
       ns.GoalWizard.open()
     end
-  end)
+  end, buttonKind)
   ui.add:SetPoint("RIGHT", ui.collapse, "LEFT", -2, 0)
   setButtonText(ui.add, "+")
-  ui.gear = newButton(frame, 22, 18, function()
+  ui.gear = newButton(frame, buttonW, buttonH, function()
     Hub.openGoalMenu()
-  end)
+  end, buttonKind)
   ui.gear:SetPoint("RIGHT", ui.add, "LEFT", -2, 0)
   setButtonText(ui.gear, "...")
+  ui.footer = makeText(frame, "note")
+  ui.footer:SetWidth(WIDTH - 20)
   attachTip(ui.gear, function()
     return L.barTipSettings
   end)
@@ -969,8 +1069,8 @@ function Bar.applySettings(deferred)
     Bar.place()
   end
   ui.frame:SetScale(barScale())
-  if ui.bg then
-    colorTexture(ui.bg, 0.04, 0.04, 0.07, barAlpha())
+  if ui.win then
+    ui.win.setAlpha(barAlpha())
   end
   Bar.applyTexts()
   if not ui.frame:IsShown() then
@@ -1066,7 +1166,7 @@ end
 
 ns.addHook("goalDone", function(goal, result)
   if flag("celebrate", true) and ns.Toast then
-    ns.Toast.goal(string.format(L.goalDoneToast, result.title or "")) -- der Titel kann Nutzertext enthalten
+    ns.Toast.goal(string.format(L.goalDoneToast, result.title or ""), result.title) -- der Titel kann Nutzertext enthalten
   end
   if flag("sound", true) then
     playDone()
