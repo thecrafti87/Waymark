@@ -2,6 +2,17 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.10.0 – 20.11.2026 – Auktionshaus-Scan und Reiter „Gold“
+
+- Neu am Auktionshaus: ein kleines Waymark-Feld mit dem Knopf „Preise scannen“. Der Scan läuft nur auf deinen Klick, zeigt den Fortschritt und lässt sich abbrechen. Er dauert je nach Auktionshaus eine halbe bis einige Minuten. Waymark kauft, bietet und verkauft nie.
+- Such während des Scans bitte nicht selbst im Auktionshaus. Tust du es doch, bricht der Scan ab und sagt dir, dass du ihn neu starten sollst. Er bricht auch ab, wenn das Auktionshaus nichts mehr liefert, spätestens nach 10 Minuten.
+- Waymark merkt sich je Gegenstand Preis, Menge und den Verlauf der letzten 14 Tage. Daraus kommt der Trend: steigt, fällt oder stabil.
+- Neuer Reiter „Gold“ mit drei Abschnitten: „Das hast du schon“ (Dinge aus Taschen und Bank, die im Auktionshaus mehr bringen als beim Händler, mit Erlös nach 5 % Abzug), „Das kannst du farmen“ (Rohstoffe passend zu deinen Sammelberufen) und „Aus deinen Farm-Sitzungen“ (Gold pro Stunde zu heutigen Preisen).
+- Die Preise aus dem eigenen Scan gelten jetzt überall: Farm-Sitzung, Schätze und Tooltip. Reihenfolge: dein eigener Preis, eigener Scan (höchstens 7 Tage alt), Auctionator (wenn installiert), Händler.
+- Farm-Sitzung: Knöpfe zeigen im Kampf sofort den richtigen Zustand. „Zurücksetzen“ beginnt sauber neu, auch für das Ziel „Gold farmen“. Die Summe in „Alle zusammen“ zählt nichts mehr doppelt. Überall heißt es jetzt „Aufgehobenes Gold“.
+- Einen Knopf „Im Auktionshaus suchen“ gibt es nicht, weil er am Suchfeld des Spiels vorbeigegangen wäre. „Zeigen“ hebt den Gegenstand in deinen Taschen hervor.
+- Nur außerhalb des Spiels geprüft (Probelauf, 46.470 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: ob der Scan in Forever läuft, ob das Feld am Auktionshaus richtig sitzt, die 5 % Abzug. Die Liste der Rohstoffe ist eine eigene Schätzung.
+
 ## 0.9.2 – 20.11.2026 – Neues Fenster „Farm-Sitzung“
 
 - Das kleine Fenster „Farm-Sitzung“ zeigt jetzt alles auf einen Blick: Gebiet, Zustand und Uhr, Gegenstände und Gegenstände pro Stunde, Wert der Beute und Gold pro Stunde, aufgehobenes Gold und die Beuteliste mit Anzahl, Wert und Preisquelle (H = Händler, A = Auktionshaus, E = eigener Preis). Mit dem Mausrad blätterst du durch die Liste.
