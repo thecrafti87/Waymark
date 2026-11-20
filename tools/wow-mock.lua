@@ -780,6 +780,12 @@ local function installTooltip(tip)
     return def.name, self._item
   end
   function tip:SetHyperlink(link) self._calls[#self._calls + 1] = "SetHyperlink:" .. tostring(link) end
+  function tip:SetInventoryItem(unit, slot)
+    read()
+    self._calls[#self._calls + 1] = "SetInventoryItem:" .. tostring(unit) .. ":" .. tostring(slot)
+    self._invSlot = slot
+    return W.equipped[slot] ~= nil
+  end
   function tip:Show() self._shown = true self._calls[#self._calls + 1] = "Show" end
   function tip:Hide() self._shown = false self._calls[#self._calls + 1] = "Hide" end
   function tip:ClearLines()
@@ -930,7 +936,7 @@ end
 function frameMethods:SetBackdrop(info) if M.capture then self._bd = info or false end end
 function frameMethods:SetBackdropColor(r, g, b, a) if M.capture then self._bdColor = colorOf(r, g, b, a) end end
 function frameMethods:SetBackdropBorderColor(r, g, b, a) if M.capture then self._bdBorder = colorOf(r, g, b, a) end end
-function frameMethods:SetTextColor(r, g, b, a) if M.capture then self._textColor = colorOf(r, g, b, a) end end
+function frameMethods:SetTextColor(r, g, b, a) self._textColor = colorOf(r, g, b, a) end
 function frameMethods:SetJustifyH(value) if M.capture then self._justifyH = value end end
 function frameMethods:SetJustifyV(value) if M.capture then self._justifyV = value end end
 function frameMethods:SetFont(path, size, flags) self._fontPath, self._fontSize, self._fontFlags = path, size, flags return true end
@@ -1833,6 +1839,7 @@ local function installCommon()
     elseif string.find(name, "divider", 1, true) then w, h = 200, 8 end
     return { width = w, height = h }
   end }
+  RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, MAGE = { r = 0.41, g = 0.80, b = 0.94 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
   function SetPortraitTexture(tex, unit)
     read()
     tex._portraitUnit = unit

@@ -278,6 +278,16 @@ local function className(token)
   return token
 end
 
+Hub.className = className
+
+-- Die zuletzt im Reiter "Schätze" gezeigte Fundliste, solange dieser Reiter offen ist (sonst nil)
+function Hub.shownFinds()
+  if state.tab == "treasures" then
+    return state.finds
+  end
+  return nil
+end
+
 ---------------------------------------------------------------------------
 -- Suche in den Taschen
 ---------------------------------------------------------------------------
@@ -427,6 +437,7 @@ local function collect()
     end
   elseif state.tab == "treasures" then
     local finds, states = Treasures.find()
+    state.finds = finds -- die Seite "Dein Charakter" nimmt dieselbe Liste (keine zweite Auswertung)
     for i = 1, math.min(#finds, MAX_SHOWN) do
       entries[#entries + 1] = { kind = "find", find = finds[i] }
     end
@@ -1574,6 +1585,9 @@ function Hub.refresh()
   end
   Hub.renderRows()
   Hub.refreshMenu()
+  if ui.leftPage and ns.CharacterPage then
+    ns.safe("hub:character", ns.CharacterPage.refresh)
+  end
 end
 
 -- Nach einer Handlung des Spielers an einem Ziel (Stern, Wieder aufnehmen, Entfernen ...): Fenster und Leiste sofort aktualisieren
@@ -2245,19 +2259,19 @@ local function buildBookFrame()
   ui.page = CreateFrame("Frame", nil, frame)
   ui.page:SetSize(WIDTH, HEIGHT)
   -- Die Seite beginnt so, dass der Einleitungssatz (bei -64 in der Seite) unter Überschrift und Zierlinie steht
-  ui.page:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X, -(geo.HEAD - 12))
+  ui.page:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X, -(geo.HEAD - 10))
   ui.leftPage = CreateFrame("Frame", nil, frame)
-  ui.leftPage:SetSize(geo.LEFT_W, geo.H - geo.HEAD - 70)
-  ui.leftPage:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X, -(geo.HEAD + 50))
+  ui.leftPage:SetSize(geo.LEFT_W, geo.H - geo.HEAD - 112)
+  ui.leftPage:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X, -(geo.HEAD + 54)) -- beide Seiten beginnen auf derselben Höhe
   -- Überschriften der Seiten (MORPHEUS) mit Zierlinie darunter
   ui.leftTitle = Theme.text(frame, "display")
-  ui.leftTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 12))
+  ui.leftTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 8))
   ui.leftDivider = Skin.divider(frame, geo.LEFT_W - 28)
-  ui.leftDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 44))
+  ui.leftDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.LEFT_X + 14, -(geo.HEAD + 40))
   ui.pageTitle = Theme.text(frame, "display")
-  ui.pageTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 12))
+  ui.pageTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 8))
   ui.pageDivider = Skin.divider(frame, WIDTH - 40)
-  ui.pageDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 44))
+  ui.pageDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.RIGHT_X + 16, -(geo.HEAD + 40))
   -- Fußzeilen mit Bedienhinweis
   ui.footLeft = Theme.text(frame, "note")
   -- Die Ecken des Metallrahmens (unten links etwa 64 Punkte) bleiben frei: die Fußzeile links beginnt rechts davon und darf umbrechen
@@ -2433,6 +2447,9 @@ local function build()
   buildMenu()
   buildGoalMenu()
   buildConfirm()
+  if book and ns.CharacterPage then
+    ns.CharacterPage.build(ui.leftPage) -- 0.8.0: die linke Seite "Dein Charakter"
+  end
 
   frame:SetScript("OnMouseWheel", function(_, delta)
     Hub.scrollBy(-delta)
@@ -2467,6 +2484,9 @@ local function build()
     ui.goalSearch:SetText("")
     ui.goalMenu:Hide()
     hideTip()
+    if ns.CharacterPage then
+      ns.CharacterPage.onHide()
+    end
   end)
   -- Esc schließt das Fenster
   if type(UISpecialFrames) == "table" then
@@ -2490,6 +2510,12 @@ function Hub.show()
     Hub.setTab("today")
   end
   ui.frame:Show()
+  if ui.leftPage and ns.CharacterPage then
+    ns.CharacterPage.onShow() -- das Modell erscheint erst jetzt (SetUnit nach OnShow)
+  end
+  if ui.win and ui.win.portrait then
+    ui.win.portrait.update()
+  end
   Hub.applyTexts()
   Hub.refresh()
 end

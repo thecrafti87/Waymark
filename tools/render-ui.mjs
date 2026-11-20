@@ -145,6 +145,31 @@ function sampleWorld(env) {
     ns.Goals.invalidate()`);
 }
 
+// Beispieldaten für die Seite "Dein Charakter" im Zauberbuch: Stufe 34, Erholung, ein paar Gegenstände, ein besserer Fund für die Schultern
+function sampleCharacter(env) {
+  env.exec(`
+    LOCALIZED_CLASS_NAMES_MALE = { HUNTER = "Jäger", MAGE = "Magier" }
+    local P = Mock.world.player
+    P.level, P.xp, P.xpMax, P.rested = 34, 7200, 12000, 2400
+    local items = { [1] = { "Helm des Wolfsjägers", 3 }, [2] = { "Amulett der Ruhe", 2 }, [15] = { "Umhang aus Wolfsleder", 2 }, [5] = { "Brustplatte der Ausdauer", 3 },
+      [9] = { "Armschienen des Spähers", 1 }, [10] = { "Handschuhe der Jagd", 2 }, [6] = { "Gürtel aus Kettengeflecht", 2 }, [7] = { "Beinschienen der Bergwacht", 3 },
+      [8] = { "Stiefel des Pfadfinders", 1 }, [11] = { "Ring der Findigkeit", 4 }, [13] = { "Talisman der Wildnis", 3 }, [16] = { "Wolfsjäger-Bogen", 3 }, [18] = { "Kurzbogen", 2 } }
+    local id = 7000
+    for slot, def in pairs(items) do
+      id = id + 1
+      Mock.defineItem(id, { name = def[1], quality = def[2] })
+      Mock.world.equipped[slot] = id
+    end
+    Mock.defineItem(7100, { name = "Lederschultern des Wolfs", quality = 3 })
+    local better = ns.Treasures.newFind("gear", 7100, nil, { char = ns.charKey(), container = "bags", bag = 0, slot = 2 },
+      { title = "Lederschultern des Wolfs", reason = "Dein Platz „Schultern“ ist noch leer.", slot = 3, forMe = true, action = "equip" })
+    local betterRing = ns.Treasures.newFind("gear", 7100, nil, { char = ns.charKey(), container = "bags", bag = 0, slot = 3 },
+      { title = "Silberring der Findigkeit", reason = "Besser", slot = 12, forMe = true, action = "equip" })
+    ns.Treasures.find = function() return { better, betterRing }, {} end
+    Mock.setAura(1243969, 720, 1) Mock.setAura(429959, 3000, 2)
+    ns.XpBuffs.check()`);
+}
+
 // Die Beispielziele der Szenen "Meine Ziele": gestern 1 offen, heute 4, langfristig 3
 function sampleGoals(env) {
   const day1 = localEpoch(2026, 11, 19, 12);
@@ -471,6 +496,7 @@ function textureStand(tex, vertex, ctx) {
     const hue = hash % 360;
     return { css: `background:linear-gradient(135deg,hsl(${hue},45%,42%),hsl(${hue},45%,24%));border:1px solid #000;color:#fff;font:600 11px Georgia,serif;display:grid;place-items:center`, text: name[0]?.toUpperCase() || "?" };
   }
+  if (/PaperDoll[\\/]UI-PaperDoll-Slot/i.test(t)) return { css: "background:radial-gradient(circle at 50% 40%,#5b4a30,#2c2214);border-radius:2px" };
   if (/^Portrait:/i.test(t)) return { css: "background:radial-gradient(circle at 50% 38%,#e8c9a0 0 22%,transparent 23%),radial-gradient(ellipse at 50% 100%,#5b6f8a 0 38%,transparent 39%),linear-gradient(#7aa0c8,#3d5a7a);border-radius:50%" };
   if (/UI-CheckBox-Up|UI-CheckBox-Down/i.test(t)) return { css: "background:#1b140d;border:2px solid #8a7a52;border-radius:3px;box-sizing:border-box" };
   if (/UI-CheckBox-Check/i.test(t)) return { css: "color:#ffd100;font:700 18px Georgia,serif;display:grid;place-items:center", text: "✓" };
@@ -521,6 +547,7 @@ const ATLAS_CSS = {
   "ui-achievement-alert-glow-glow": { css: "box-shadow:0 0 16px 4px rgba(255,200,90,.5);border-radius:8px" },
   "ui-achievement-alert-glow-shine": { css: "background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)" },
   "ui-achievement-iconframe": { css: "border:2px solid #dcb968;border-radius:4px;box-shadow:0 0 0 1px #000,0 0 8px rgba(255,200,90,.5)" },
+  "bags-greenarrow": { css: "background:linear-gradient(#b4f07a,#3c9a1e);clip-path:polygon(50% 0,100% 55%,70% 55%,70% 100%,30% 100%,30% 55%,0 55%);filter:drop-shadow(0 0 1px #000)" },
   "QuestLog-main-background": { css: "background:linear-gradient(180deg,#e6d4a4,#d4bc86)" },
 };
 
@@ -572,7 +599,7 @@ function renderStage(dump, opts = {}) {
     const parent = lay.parentOf(n);
     const frameTpl = n.template && !n.region ? n.template : null;
     const isMinimap = n.name === "Minimap";
-    const draws = !!(n.color || n.texture != null || n.atlas || n.gradient || n.text || n.bd || n.bdColor || frameTpl || n.barColor || n.kind === "StatusBar" || isMinimap);
+    const draws = !!(n.color || n.texture != null || n.atlas || n.gradient || n.text || n.bd || n.bdColor || frameTpl || n.barColor || n.kind === "StatusBar" || n.kind === "PlayerModel" || isMinimap);
     if (!draws) continue;
     if ((r.w <= 0 || r.h <= 0) && !(n.region && n.kind === "FontString" && n.text)) {
       lay.warn(`Größe 0, nichts zu zeichnen: ${lay.label(n)}`);
@@ -871,6 +898,7 @@ const SCENES = [
       sampleWorld(env);
       sampleGoals(env);
       env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      if (LOOK === "book") sampleCharacter(env);
       const only = ["WaymarkHubFrame"];
       const stages = [];
       env.exec("ns.Hub.show()");

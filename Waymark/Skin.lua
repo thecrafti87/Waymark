@@ -60,6 +60,8 @@ local A = {
   toastShine = "ui-achievement-alert-glow-shine",
   toastIconFrame = "ui-achievement-iconframe",
   questBg = "QuestLog-main-background",
+  -- Seite "Dein Charakter": grüner Pfeil an einem Platz, für den Waymark etwas Besseres kennt (Annahme aus Retail-UI-Quellen, in Forever prüfen)
+  upgradeArrow = "bags-greenarrow",
   -- Namen aus der Spezifikation, die Waymark noch nicht benutzt (Größe und Lage sind unbekannt, ohne das Spiel nicht zu prüfen):
   questFiligree = "questlog-frame-filigree",
   tabActiveLeft = "uiframe-activetab-left",
@@ -84,7 +86,7 @@ Skin.OPTIONAL = {
   A.exit, A.exitPressed, A.exitHighlight,
   A.searchLeft, A.searchRight, A.searchMiddle, A.searchGlass,
   A.scrollTrackTop, A.scrollTrackMiddle, A.scrollTrackBottom, A.scrollThumbTop, A.scrollThumbMiddle, A.scrollThumbBottom,
-  A.toastBg, A.toastGlow, A.toastShine, A.toastIconFrame, A.questBg,
+  A.toastBg, A.toastGlow, A.toastShine, A.toastIconFrame, A.questBg, A.upgradeArrow,
 }
 
 -- Symbole der Reiter. Annahme, im Spiel prüfen: diese Dateien aus Interface\Icons gibt es seit Classic.
@@ -99,6 +101,8 @@ Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330,
 
 -- Annahme, im Spiel prüfen: Textur der runden Maske für das Porträt (Datei aus dem Spiel; fehlt sie, bleibt das Porträt eckig)
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- Annahme, im Spiel prüfen: grüner Pfeil nach oben, wenn der Atlas "bags-greenarrow" fehlt (Datei aus dem Spiel; fehlt sie, zeigt das Spiel ein Ersatzbild)
+local ARROW_TEXTURE = "Interface\\Buttons\\UI-MicroStream-Green"
 -- Annahme, im Spiel prüfen: Stern für das Funkeln, wenn der Atlas fehlt
 local SPARK_TEXTURE = "Interface\\Cooldown\\star4"
 
@@ -570,6 +574,48 @@ function Skin.iconFrame(parent, icon, pad)
   return frameTex
 end
 
+-- Kleiner grüner Pfeil nach oben (an einem Platz: "hier gibt es etwas Besseres"). Liefert die Textur, Größe size, noch ohne Anker.
+function Skin.arrow(parent, size)
+  local tex, set = atlasTex(parent, A.upgradeArrow, "OVERLAY", 6, false)
+  if not set then
+    pcall(tex.SetTexture, tex, ARROW_TEXTURE)
+  end
+  tex:SetSize(size or 14, size or 14)
+  return tex
+end
+
+-- Pulsieren: eine Fläche blendet immer wieder zwischen blass und voll (Alpha-Animation, hin und zurück). Liefert eine Funktion pulse(an/aus);
+-- ohne "Effekte" bleibt sie ruhig voll sichtbar.
+function Skin.pulse(region)
+  local group
+  return function(on)
+    if on and Skin.effectsOn() then
+      if group == nil then
+        group = false
+        local made = newGroup(region)
+        local anim = made and newAnim(made, "Alpha")
+        if made and anim then
+          pcall(anim.SetFromAlpha, anim, 1)
+          pcall(anim.SetToAlpha, anim, 0.3)
+          pcall(anim.SetDuration, anim, 0.9)
+          pcall(anim.SetOrder, anim, 1)
+          pcall(anim.SetSmoothing, anim, "IN_OUT")
+          pcall(made.SetLooping, made, "BOUNCE")
+          group = made
+        end
+      end
+      if group then
+        pcall(group.Play, group)
+      end
+    else
+      if group then
+        pcall(group.Stop, group)
+      end
+      pcall(region.SetAlpha, region, 1)
+    end
+  end
+end
+
 -- Unterlage hinter einer Zeile (Atlas "spellbook-item-backplate"); liefert die Textur oder nil
 function Skin.rowPlate(row)
   if not has(A.rowPlate) then
@@ -587,7 +633,7 @@ end
 -- Abschnittsbalken
 ---------------------------------------------------------------------------
 
-local TONES = { green = "toneGreen", ochre = "toneOchre", blue = "toneBlue", red = "toneRed" }
+local TONES = { green = "toneGreen", ochre = "toneOchre", blue = "toneBlue", red = "toneRed", dark = "toneDark" }
 Skin.TONES = TONES
 
 -- Farbiger Balken wie im Zauberbuch (Grün: "Jetzt möglich", Ocker: "Es fehlt etwas", Blau: "Bald/Langfristig", Rot: "Noch nicht") mit Text links

@@ -205,6 +205,11 @@ end
 -- Suchen
 ---------------------------------------------------------------------------
 
+-- Die Fundliste, wenn sie schon ausgewertet ist (sonst nil): rechnet nie (die Seite "Dein Charakter" fragt damit nach bessere Ausrüstung)
+function Treasures.cached()
+  return cache and cache.finds or nil
+end
+
 -- Liefert zwei Werte: die sortierte Fundliste und die Zustände der Regeln
 -- { id, titleKey, explainKey, state = "ok"|"empty"|"unavailable", reasonKey, count }.
 -- Im Kampf wird nichts ausgewertet (nur ein schon vorhandenes Ergebnis geliefert).

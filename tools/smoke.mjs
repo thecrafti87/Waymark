@@ -797,7 +797,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "GoalBar.lua", "GoalWizard.lua"];
+    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9048,7 +9048,7 @@ function ablaufB1_Zauberbuch(env) {
   // 5. Englisch
   e = bookEnv(env.variant);
   e.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.show()");
-  same("B1 englisch: Überschriften und Fußzeile des Buchs", [e.ev("ns.Hub.ui.leftTitle:GetText()"), e.ev("ns.Hub.ui.pageTitle:GetText()"), /Drag the book/.test(e.ev("ns.Hub.ui.footLeft:GetText()"))], ["Your character", "Today", true]);
+  same("B1 englisch: Überschriften und Fußzeile des Buchs", [e.ev("ns.Hub.ui.leftTitle:GetText()"), e.ev("ns.Hub.ui.pageTitle:GetText()"), /Drag to turn the model/.test(e.ev("ns.Hub.ui.footLeft:GetText()"))], ["Your character", "Today", true]);
   e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   same("B1 englisch: Einstellung Effekte mit Satz 'wofür'", [e.ev("ns.Hub.ui.settings.labels.effects:GetText()"), /Turn off if this feels too busy/.test(e.ev("ns.Hub.ui.settings.whys.effects:GetText()"))], ["Effects", true]);
   e.clean("B1 englisch");
@@ -9118,6 +9118,127 @@ function ablaufB4_LeisteBuch(env) {
   same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["HEUTE", "HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
   same("B4 Leiste: Breite wie bisher (260), Symbole in Rahmen aus dem Atlas", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.waymarkBorder._atlas")], [260, "spellbook-item-iconframe"]);
   e.clean("B4");
+}
+
+// 0.8.0: Seite "Dein Charakter" (Character.lua): 3D-Modell, Ausrüstungsplätze, Schatz-Pfeile, Erfahrung, EXP-Buffs
+function ablaufB5_Charakterseite(env) {
+  if (env.variant === "nothing") {
+    const n = bookEnv("nothing");
+    n.exec("ns.Hub.show()");
+    same("B5 ohne Grafiken des Spiels: keine Charakterseite, kein Fehler", [n.ev("ns.Hub.ui.leftPage"), n.ev("ns.CharacterPage.ui.built")], [null, null]);
+    n.clean("B5 nothing");
+    return;
+  }
+  const P = "ns.CharacterPage.ui";
+  let e = bookEnv(env.variant);
+  e.exec("ns.Hub.show()");
+  same("B5 Seite ist gebaut: 17 Plätze (links 6, rechts 6, unten 5), Modell, Name, Balken", [e.ev(`(function() local n = 0 for _ in pairs(${P}.slots) do n = n + 1 end return n end)()`), e.ev(`${P}.model._type`), e.ev(`${P}.xp ~= nil`), e.ev(`${P}.name ~= nil`)], [17, "PlayerModel", true, true]);
+  // Modell: SetUnit erst nach OnShow, danach der Spieler; beim erneuten Öffnen wieder
+  same("B5 Modell zeigt den Spieler (SetUnit nach OnShow), Zoom und Drehung stehen auf Anfang", [e.ev(`${P}.model._unit`), e.ev(`${P}.model._zoom`), e.ev(`${P}.model._rotation`)], ["player", 0, 0]);
+  e.exec("ns.Hub.ui.frame:Hide()");
+  same("B5 beim Schließen verschwindet das Modell", e.ev(`${P}.model:IsShown()`), false);
+  e.exec("Mock.modelSetUnits = 0 ns.Hub.show()");
+  same("B5 beim erneuten Öffnen setzt OnShow den Spieler noch einmal", [e.ev(`${P}.model:IsShown()`), e.ev("Mock.modelSetUnits")], [true, 1]);
+  // Plätze: Kopf (Gegenstand 1003) und Fernkampf (1002) sind belegt, alles andere leer
+  same("B5 Plätze: Kopf und Fernkampf belegt mit Symbol, Hals leer mit Leer-Textur des Platzes", [e.ev(`${P}.slots[1].hasItem`), e.ev(`${P}.slots[1].icon._texture`), e.ev(`${P}.slots[18].hasItem`), e.ev(`${P}.slots[2].hasItem`), e.ev(`${P}.slots[2].icon._texture`)],
+    [true, "Interface\\Icons\\Mock_1003", true, false, "Interface\\PaperDoll\\UI-PaperDoll-Slot-NeckSlot"]);
+  same("B5 Plätze: belegt gilt als voll sichtbar, leer als blass", [e.ev(`${P}.slots[1].icon._alpha`), e.ev(`${P}.slots[2].icon._alpha`)], [1, 0.55]);
+  // Qualität -> Rahmenfarbe
+  e.exec("Mock.items[1003].quality = 4 ns.Hub.refresh()");
+  same("B5 Rahmen in der Farbe der Qualität (episch: violett), leer in Bronze", [e.ev(`${P}.slots[1].quality`), e.ev(`${P}.slots[1].rim.top._color`), e.ev(`${P}.slots[2].rim.top._color[1]`) === e.ev("ns.Theme.c('border')[1]")],
+    [4, [0.58, 0.2, 0.85, 1], true]);
+  // Tooltips
+  e.exec("local b = ns.CharacterPage.ui.slots[1] b._scripts.OnEnter(b)");
+  ok("B5 Tooltip belegter Platz: der echte Gegenstands-Tooltip (SetInventoryItem)", e.ev("table.concat(GameTooltip._calls, ',')").indexOf("SetInventoryItem:player:1") >= 0, e.ev("table.concat(GameTooltip._calls, ',')"));
+  e.exec("local b = ns.CharacterPage.ui.slots[2] GameTooltip._added = nil b._scripts.OnLeave(ns.CharacterPage.ui.slots[1]) b._scripts.OnEnter(b)");
+  same("B5 Tooltip leerer Platz: Name des Platzes und 'Noch leer.'", e.ev("GameTooltip._added"), ["Hals", "Noch leer."]);
+  e.exec("local b = ns.CharacterPage.ui.slots[2] b._scripts.OnLeave(b)");
+  // Name, Stufe, Klasse
+  same("B5 Name, Stufe und Klasse", [e.ev(`${P}.name:GetText()`), e.ev(`${P}.level.label:GetText()`)], ["Waldläufer", "Stufe 60 · Jäger"]);
+  same("B5 Klassenfarbe aus RAID_CLASS_COLORS auf dem dunklen Balken", e.ev(`${P}.level.label._textColor`), [0.67, 0.83, 0.45, 1]);
+  // Erfahrung, Erholung, EXP-Buffs: Stufe 20
+  e.exec("GetMaxPlayerLevel = function() return 60 end Mock.world.player.level = 20 Mock.world.player.rested = 400 Mock.setAura(1243969, 720, 1) ns.XpBuffs.check() ns.Hub.refresh()");
+  same("B5 Erfahrungsbalken Stufe 20: ein Viertel gefüllt, Text mit Tausenderpunkt und Erholung", [e.ev(`${P}.xp.waymarkProgress`), e.ev(`${P}.xpText:GetText()`), e.ev(`${P}.xpRest:IsShown()`)], [0.25, "250 von 1.000 Erfahrung · Erholung: 40 %", true]);
+  same("B5 Erholung in Blau: 40 Prozent der Stufe (der Rest des Balkens ist 75 Prozent lang)", e.ev(`${P}.xpRest._w`), 120);
+  same("B5 EXP-Buffs: Abschnitt grün mit Zähler, drei Zeilen mit Spielsymbol, Text der Leiste", [e.ev(`${P}.buffHead:IsShown()`), e.ev(`${P}.buffHead.label:GetText()`), e.ev(`${P}.buffHead.countText:GetText()`), e.ev(`${P}.buffRows[1]:IsShown()`), e.ev(`${P}.buffRows[1].text:GetText()`), e.ev(`${P}.buffRows[3]:IsShown()`)],
+    [true, "EXP-BUFFS", "2/3", true, "Essen +5 % · noch 12 min", true]);
+  same("B5 EXP-Buffs: dieselben Daten wie die Leiste (Zeile für Zeile)", e.ev(`(function() local rows = ns.XpBuffs.rows() local out = {} for i, r in ipairs(rows) do out[i] = r.text end return out end)()`), e.ev(`(function() local out = {} for i, row in ipairs(${P}.buffRows) do if row:IsShown() then out[#out + 1] = row.text:GetText() end end return out end)()`));
+  e.exec("local row = ns.CharacterPage.ui.buffRows[1] row._scripts.OnEnter(row)");
+  ok("B5 EXP-Buffs: Tooltip erklärt, wofür der Buff ist", /Erfahrung|EXP/.test(e.ev("table.concat(GameTooltip._added or {}, '|')")), e.ev("table.concat(GameTooltip._added or {}, '|')"));
+  e.exec("local row = ns.CharacterPage.ui.buffRows[1] row._scripts.OnLeave(row) ns.db.settings.reminders.xpbuffs = false ns.Hub.refresh()");
+  same("B5 EXP-Buffs aus (Schalter): der Abschnitt verschwindet", [e.ev(`${P}.buffHead:IsShown()`), e.ev(`${P}.buffRows[1]:IsShown()`)], [false, false]);
+  e.exec("ns.db.settings.reminders.xpbuffs = true Mock.world.player.level = 60 ns.XpBuffs.check() ns.Hub.refresh()");
+  same("B5 Höchste Stufe: kein Balken, kein Abschnitt EXP-Buffs, Satz 'Höchste Stufe erreicht.'", [e.ev(`${P}.xp:IsShown()`), e.ev(`${P}.buffHead:IsShown()`), e.ev(`${P}.xpText:GetText()`)], [false, false, "Höchste Stufe erreicht."]);
+  // Schatz-Pfeile
+  e.exec(`
+    Mock.defineItem(7100, { name = "Lederschultern", quality = 3 })
+    Mock.fakeFind = ns.Treasures.newFind("gear", 7100, nil, { char = ns.charKey(), container = "bags", bag = 0, slot = 2 }, { title = "Lederschultern", reason = "leer", slot = 3, forMe = true, action = "equip" })
+    Mock.otherFind = ns.Treasures.newFind("gear", 7100, nil, { char = ns.charKey(), container = "bags", bag = 0, slot = 3 }, { title = "Ring", reason = "besser", slot = 1, forMe = true, action = "equip" })
+    Mock.sendFind = ns.Treasures.newFind("gear", 7100, nil, { char = ns.charKey(), container = "bags", bag = 0, slot = 4 }, { title = "Für andere", reason = "x", slot = 5, forMe = false, action = "send" })
+    ns.Treasures.find = function() return { Mock.fakeFind, Mock.otherFind, Mock.sendFind }, {} end
+    Mock.animPlays = 0
+    ns.Treasures.invalidate()
+    ns.Hub.refresh()`);
+  same("B5 Schatz-Pfeil: am leeren Platz Schultern (3) und am belegten Kopf (1), nicht an Platz 5 (der Fund ist für einen anderen Charakter)", [e.ev(`${P}.slots[3].arrow:IsShown()`), e.ev(`${P}.slots[1].arrow:IsShown()`), e.ev(`${P}.slots[5].arrow:IsShown()`), e.ev(`${P}.slots[2].arrow:IsShown()`)], [true, true, false, false]);
+  same("B5 Schatz-Pfeil: der Pfeil kommt aus dem Atlas des Spiels", e.ev(`${P}.slots[3].arrow._atlas`), "bags-greenarrow");
+  same("B5 Schatz-Pfeil: der leere Platz pulsiert (Effekt), der belegte nicht", [(e.ev(`${P}.slots[3].rimFrame._groups[1]._playing`)), e.ev(`${P}.slots[1].rimFrame._groups and ${P}.slots[1].rimFrame._groups[1]._playing or false`)], [true, false]);
+  e.exec("local b = ns.CharacterPage.ui.slots[3] GameTooltip._added = nil b._scripts.OnEnter(b)");
+  same("B5 Schatz-Pfeil: der Tooltip nennt Fund und Ort", e.ev("GameTooltip._added"), ["Schultern", "Noch leer.", "Waymark hat etwas Besseres: Lederschultern (Rucksack, Platz 2)", "Ein Klick zeigt es unter „Schätze“."]);
+  e.exec("local b = ns.CharacterPage.ui.slots[3] b._scripts.OnLeave(b) b._scripts.OnClick(b)");
+  same("B5 Schatz-Pfeil: ein Klick öffnet den Reiter Schätze", [e.ev("ns.Hub.ui.tabTreasures:IsEnabled()"), e.ev("ns.Hub.ui.pageTitle:GetText()")], [false, "Schätze"]);
+  e.exec("local b = ns.CharacterPage.ui.slots[2] b._scripts.OnClick(b)");
+  same("B5 ein Platz ohne Fund reagiert auf Klick nicht", e.ev("ns.Hub.ui.tabTreasures:IsEnabled()"), false);
+  // Effekte aus: der Pfeil bleibt, das Pulsieren nicht
+  e.exec("ns.db.settings.effects = false Mock.animPlays = 0 ns.Hub.refresh()");
+  same("B5 Effekte aus: der Pfeil bleibt, keine Animation läuft", [e.ev(`${P}.slots[3].arrow:IsShown()`), e.ev("Mock.animPlays or 0")], [true, 0]);
+  // Drehen und Zoomen
+  e.exec("ns.db.settings.effects = true Mock.cursor = { 100, 0 } local m = ns.CharacterPage.ui.model m._scripts.OnMouseDown(m, 'LeftButton')");
+  ok("B5 Drehen: nur während des Ziehens läuft ein OnUpdate", e.ev(`${P}.model._scripts.OnUpdate ~= nil`) === true);
+  e.exec("Mock.cursor = { 200, 0 } local m = ns.CharacterPage.ui.model m._scripts.OnUpdate(m)");
+  ok("B5 Drehen: 100 Punkte Mausweg drehen das Modell um etwa 1,2", Math.abs(e.ev(`${P}.model._rotation`) - 1.2) < 0.001, e.ev(`${P}.model._rotation`));
+  e.exec("local m = ns.CharacterPage.ui.model m._scripts.OnMouseUp(m)");
+  same("B5 Drehen: nach dem Loslassen läuft kein OnUpdate mehr", e.ev(`${P}.model._scripts.OnUpdate`), null);
+  e.exec("local m = ns.CharacterPage.ui.model m._scripts.OnMouseDown(m, 'RightButton')");
+  same("B5 die rechte Maustaste dreht nicht", e.ev(`${P}.model._scripts.OnUpdate`), null);
+  e.exec("local m = ns.CharacterPage.ui.model for i = 1, 9 do m._scripts.OnMouseWheel(m, 1) end");
+  same("B5 Zoom: das Mausrad zoomt bis 0,6 und nicht weiter", e.ev(`${P}.model._zoom`), 0.6);
+  e.exec("local m = ns.CharacterPage.ui.model m._scripts.OnMouseWheel(m, -1)");
+  ok("B5 Zoom: zurück um 0,1", Math.abs(e.ev(`${P}.model._zoom`) - 0.5) < 0.001, e.ev(`${P}.model._zoom`));
+  // Ausrüstung ändert sich (Ereignis): Plätze und Modell folgen, nur bei offenem Buch und nie im Kampf
+  e.exec("Mock.refreshesBefore = Mock.modelRefreshes or 0 Mock.world.equipped[2] = 1003 Mock.fire('PLAYER_EQUIPMENT_CHANGED', 2, false)");
+  same("B5 Ereignis PLAYER_EQUIPMENT_CHANGED: der Hals ist belegt, das Modell wurde aufgefrischt", [e.ev(`${P}.slots[2].hasItem`), (e.ev("Mock.modelRefreshes or 0") - e.ev("Mock.refreshesBefore")) >= 1], [true, true]);
+  e.exec("Mock.refreshesBefore = Mock.modelRefreshes Mock.fire('UNIT_MODEL_CHANGED', 'target')");
+  same("B5 Ereignis UNIT_MODEL_CHANGED für ein anderes Ziel ändert nichts", e.ev("Mock.modelRefreshes"), e.ev("Mock.refreshesBefore"));
+  e.exec("Mock.fire('UNIT_MODEL_CHANGED', 'player')");
+  ok("B5 Ereignis UNIT_MODEL_CHANGED für den Spieler frischt das Modell auf", e.ev("Mock.modelRefreshes") > e.ev("Mock.refreshesBefore"));
+  // Im Kampf: das Buch ist zu, nichts wird gelesen
+  e.exec("Mock.world.equipped[2] = nil Mock.setCombat(true) Mock.fireCombatEvent(true) Mock.reads = 0 Mock.refreshesBefore = Mock.modelRefreshes Mock.fire('PLAYER_EQUIPMENT_CHANGED', 2, true) Mock.fire('UNIT_MODEL_CHANGED', 'player')");
+  same("B5 Im Kampf: Buch zu, das Ereignis liest nichts und frischt nichts auf", [e.ev("ns.Hub.ui.frame:IsShown()"), e.ev("Mock.reads"), e.ev("Mock.modelRefreshes") === e.ev("Mock.refreshesBefore"), e.ev(`${P}.slots[2].hasItem`)], [false, 0, true, true]);
+  e.exec("ns.CharacterPage.refresh() ns.CharacterPage.onChanged()");
+  same("B5 Im Kampf: auch ein direkter Aufruf liest nichts", e.ev("Mock.reads"), 0);
+  e.exec("Mock.setCombat(false) Mock.fireCombatEvent(false)");
+  e.clean("B5 Charakterseite");
+
+  // Englisch
+  e = bookEnv(env.variant);
+  e.exec("GetMaxPlayerLevel = function() return 60 end Mock.world.player.level = 20 ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.show()");
+  same("B5 englisch: Stufe, Erfahrung und Überschrift mit Komma bei Tausendern", [e.ev(`${P}.level.label:GetText()`), e.ev(`${P}.xpText:GetText()`), e.ev(`${P}.buffHead.label:GetText()`)].slice(0, 2), ["Level 20 · Jäger", "250 of 1,000 experience"]);
+  e.exec("local b = ns.CharacterPage.ui.slots[2] GameTooltip._added = nil b._scripts.OnEnter(b)");
+  same("B5 englisch: Tooltip eines leeren Platzes", e.ev("GameTooltip._added"), ["Neck", "Still empty."]);
+  e.clean("B5 englisch");
+
+  // Ohne PlayerModel: das große Porträt
+  e = bookEnv(env.variant, "Mock.noPlayerModel = true");
+  e.exec("ns.Hub.show()");
+  same("B5 ohne PlayerModel: kein Modell, dafür das große Porträt des Spielers", [e.ev(`${P}.model`), e.ev(`${P}.portrait._portraitUnit`), e.ev(`${P}.portrait._w`)], [null, "player", 120]);
+  e.exec("ns.Hub.ui.frame:Hide() ns.Hub.show() ns.Hub.refresh()");
+  e.clean("B5 ohne PlayerModel");
+
+  // Pflicht-Atlas fehlt: keine Seite (Modern warm)
+  e = bookEnv(env.variant, "Mock.atlasMissing['!UI-Frame-Metal-EdgeLeft'] = true");
+  e.exec("ns.Hub.show()");
+  same("B5 Modern warm: die Charakterseite gibt es dort nicht", [e.ev("ns.Hub.ui.leftPage"), e.ev("ns.CharacterPage.ui.built")], [null, null]);
+  e.clean("B5 Modern warm");
 }
 
 const PLAN = [
@@ -9349,6 +9470,7 @@ const PLAN = [
   [ablaufB2_Kontrast, BOTH],
   [ablaufB3_Effekte, BOTH],
   [ablaufB4_LeisteBuch, BOTH],
+  [ablaufB5_Charakterseite, [...BOTH, "nothing"]],
 ];
 
 zusatzStatisch();

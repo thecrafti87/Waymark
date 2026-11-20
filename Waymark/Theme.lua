@@ -58,7 +58,7 @@ local WARM = {
   flatTick = c(0.110, 0.071, 0.024), toastGoal = c(0.110, 0.086, 0.059),
   whereText = c(0.639, 0.580, 0.471), noteText = c(0.639, 0.580, 0.471), valueText = c(0.639, 0.580, 0.471),
   markToday = c(0.851, 0.663, 0.247), markLong = c(0.639, 0.580, 0.471),
-  selText = c(0.941, 0.812, 0.478), headText = c(0.941, 0.812, 0.478), headMuted = c(0.639, 0.580, 0.471), toastCaption = c(0.941, 0.812, 0.478), toastText = c(0.937, 0.902, 0.831),
+  restFrom = c(0.176, 0.435, 0.839), restTo = c(0.455, 0.706, 1.000), toneDark = c(0.20, 0.13, 0.07), selText = c(0.941, 0.812, 0.478), headText = c(0.941, 0.812, 0.478), headMuted = c(0.639, 0.580, 0.471), toastCaption = c(0.941, 0.812, 0.478), toastText = c(0.937, 0.902, 0.831),
   bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
   parchment = c(0.110, 0.086, 0.059), glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
 }
@@ -85,7 +85,7 @@ local CLASSIC = {
   flatTick = c(0.3, 0.8, 0.4, 1), toastGoal = c(0.04, 0.12, 0.06),
   whereText = c(1, 1, 1), noteText = c(1, 1, 1), valueText = c(1, 1, 1),
   markToday = c(1, 1, 1), markLong = c(1, 1, 1),
-  selText = c(1, 0.82, 0), headText = c(1, 0.82, 0), headMuted = c(0.7, 0.7, 0.7), toastCaption = c(1, 0.82, 0), toastText = c(1, 1, 1),
+  restFrom = c(0.176, 0.435, 0.839), restTo = c(0.455, 0.706, 1.000), toneDark = c(0.20, 0.13, 0.07), selText = c(1, 0.82, 0), headText = c(1, 0.82, 0), headMuted = c(0.7, 0.7, 0.7), toastCaption = c(1, 0.82, 0), toastText = c(1, 1, 1),
   bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
   parchment = c(0.04, 0.04, 0.07), glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
 }
@@ -114,7 +114,7 @@ local BOOK = {
   flatTick = c(0.110, 0.063, 0.016), toastGoal = c(0.110, 0.086, 0.059),
   whereText = c(0.369, 0.290, 0.180), noteText = c(0.369, 0.290, 0.180), valueText = c(0.290, 0.165, 0.039),
   markToday = c(0.450, 0.270, 0.040), markLong = c(0.369, 0.290, 0.180),
-  selText = c(1.000, 0.902, 0.553), headText = c(0.953, 0.878, 0.659), headMuted = c(0.753, 0.690, 0.529), toastCaption = c(0.949, 0.820, 0.450), toastText = c(0.980, 0.940, 0.820),
+  restFrom = c(0.176, 0.435, 0.839), restTo = c(0.455, 0.706, 1.000), toneDark = c(0.20, 0.13, 0.07), selText = c(1.000, 0.902, 0.553), headText = c(0.953, 0.878, 0.659), headMuted = c(0.753, 0.690, 0.529), toastCaption = c(0.949, 0.820, 0.450), toastText = c(0.980, 0.940, 0.820),
   bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
   parchment = c(0.851, 0.753, 0.541), glow = c(1, 0.86, 0.45), mist = c(1, 0.96, 0.82),
 }
@@ -282,6 +282,56 @@ function Theme.ring(parent, around, layer, sub, role, thickness, alpha)
     fill(e[name], role, alpha)
   end
   return e
+end
+
+-- Farben der Qualität eines Gegenstands für den Rahmen eines Platzes (hell auf Pergament gut sichtbar, darum etwas dunkler als im Spiel).
+-- Fehlt die Qualität (leerer Platz) oder ist sie "gewöhnlich", gilt die Rolle "border".
+local QUALITY = {
+  [0] = c(0.50, 0.50, 0.50), [2] = c(0.10, 0.60, 0.10), [3] = c(0.05, 0.38, 0.80), [4] = c(0.58, 0.20, 0.85),
+  [5] = c(0.90, 0.45, 0.00), [6] = c(0.80, 0.62, 0.30), [7] = c(0.00, 0.62, 0.80),
+}
+
+-- Färbt die vier Linien eines Rahmens (Theme.ring) nach der Qualität
+function Theme.paintQuality(rim, quality)
+  local v = QUALITY[quality or -1]
+  for _, name in ipairs(EDGE_NAMES) do
+    if v then
+      Compat.solidColor(rim[name], v[1], v[2], v[3], 1)
+    else
+      fill(rim[name], "border")
+    end
+  end
+end
+
+-- Klassenfarbe aus RAID_CLASS_COLORS (r, g, b); fehlt sie, die Farbe "headText". Annahme, im Spiel prüfen: RAID_CLASS_COLORS[token] mit r, g, b.
+function Theme.classColor(token)
+  local all = rawget(_G, "RAID_CLASS_COLORS")
+  local entry = type(all) == "table" and token and all[token] or nil
+  if type(entry) == "table" and type(entry.r) == "number" and type(entry.g) == "number" and type(entry.b) == "number" then
+    return entry.r, entry.g, entry.b
+  end
+  return Theme.rgba("headText")
+end
+
+-- Zierrahmen um eine Fläche (zum Beispiel das 3D-Modell): feine dunkle Linie und vier Zierecken in accent. Liefert die Texturen.
+function Theme.ornate(frame, layer, sub)
+  local parts = { edges = newEdges(frame, layer or "OVERLAY", sub or 1, 0, 1, "border") }
+  parts.corners = {}
+  local length, thick = 12, 2
+  for _, spec in ipairs({ { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 }, { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }) do
+    local point, dx, dy = spec[1], spec[2], spec[3]
+    local h = newTex(frame, layer or "OVERLAY", (sub or 1) + 1)
+    h:SetSize(length, thick)
+    h:SetPoint(point, frame, point, dx * 2, dy * 2)
+    fill(h, "accent")
+    local v = newTex(frame, layer or "OVERLAY", (sub or 1) + 1)
+    v:SetSize(thick, length)
+    v:SetPoint(point, frame, point, dx * 2, dy * 2)
+    fill(v, "accent")
+    parts.corners[#parts.corners + 1] = h
+    parts.corners[#parts.corners + 1] = v
+  end
+  return parts
 end
 
 -- Verlauf in der Farbe einer Rolle, dessen Deckkraft von fromAlpha auf toAlpha läuft (zum Beispiel ein weicher Schatten)

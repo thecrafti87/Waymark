@@ -1021,3 +1021,35 @@ function Compat.setAtlas(tex, name, useAtlasSize)
   end
   return pcall(tex.SetAtlas, tex, name, useAtlasSize and true or false) == true
 end
+
+---------------------------------------------------------------------------
+-- Ausrüstungsplätze (0.8.0, Seite "Dein Charakter")
+---------------------------------------------------------------------------
+
+-- Symbol des angelegten Gegenstands am Platz (Zahl 1 bis 19) oder nil, wenn der Platz leer ist. Annahme, im Spiel prüfen:
+-- GetInventoryItemTexture("player", platz) liefert den Dateipfad oder die Datei-ID des Symbols.
+function Compat.inventoryTexture(slot)
+  local ok, tex = try("GetInventoryItemTexture", "player", slot)
+  if ok and (type(tex) == "string" or type(tex) == "number") and not isSecret(tex) then
+    return tex
+  end
+  return nil
+end
+
+-- Qualität des angelegten Gegenstands (0 grau bis 7) oder nil
+function Compat.inventoryQuality(slot)
+  local ok, quality = try("GetInventoryItemQuality", "player", slot)
+  if ok then
+    return num(quality)
+  end
+  return nil
+end
+
+-- Die Leer-Textur eines Platzes (aus GetInventorySlotInfo("HeadSlot") usw.): Dateipfad oder nil
+function Compat.inventoryEmptyTexture(slotName)
+  local ok, _, tex = try("GetInventorySlotInfo", slotName)
+  if ok and (type(tex) == "string" or type(tex) == "number") then
+    return tex
+  end
+  return nil
+end
