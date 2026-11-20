@@ -1002,16 +1002,47 @@ function Compat.maxLevel()
   return ok and num(level) or nil
 end
 
--- Anzahl eines Gegenstands in den Taschen (C_Item.GetItemCount, sonst GetItemCount) oder nil
+-- Anzahl eines Gegenstands in den Taschen (C_Item.GetItemCount, sonst GetItemCount) oder nil. Die aufgelöste Spielfunktion wird
+-- zwischengespeichert (0.9.2): das erste Mal sucht es moderne und alte, danach ruft es nur noch diese eine; scheitert sie, sucht es neu.
+-- Annahme, im Spiel prüfen: GetItemCount liefert direkt nach einem Ladebildschirm schon die richtigen Zahlen.
+local itemCountFn
 function Compat.itemCount(itemID)
   if not num(itemID) then
     return nil
+  end
+  if itemCountFn then
+    local ok, count = pcall(itemCountFn, itemID)
+    if ok then
+      return num(count)
+    end
+    itemCountFn = nil
   end
   local kind, count = tryBoth("C_Item.GetItemCount", "GetItemCount", itemID)
   if not kind then
     return nil
   end
+  local fn = resolve(kind == "modern" and "C_Item.GetItemCount" or "GetItemCount")
+  itemCountFn = type(fn) == "function" and fn or nil
   return num(count)
+end
+
+-- Alle Gegenstände in den Taschen mit einem Durchgang durch die Behälter (0.9.2): Tabelle Gegenstandsnummer -> Anzahl, oder nil, wenn das
+-- Spiel die Taschen gar nicht hergibt. Spart die Frage je Gegenstand bei jedem Geldereignis am Händler. Bank und Post zählen nicht.
+function Compat.bagCounts()
+  local counts, available = {}, false
+  for bag = 0, Compat.globalNumber("NUM_BAG_SLOTS", 4) do
+    local slots = Compat.numSlots(bag)
+    if slots then
+      available = true
+      for slot = 1, slots do
+        local info = Compat.itemInfo(bag, slot)
+        if info and info.id then
+          counts[info.id] = (counts[info.id] or 0) + (info.count or 1)
+        end
+      end
+    end
+  end
+  return available and counts or nil
 end
 
 -- Symbol eines Zaubers (Pfad oder Nummer) oder nil. Annahme, im Spiel prüfen: C_Spell.GetSpellInfo liefert iconID,

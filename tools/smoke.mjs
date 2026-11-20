@@ -10393,6 +10393,7 @@ function ablaufF8_VerkaufRueckkauf(env) {
   farmEnv(env);
   const sess = (n) => `ns.Farm.list()[${n}]`; // 1 = die neueste
   const sold = (n, id) => env.ev(`(function() local e = ${sess(n)}.loot[${id}] return e and e.sold or 0 end)()`);
+  const soldLater = (n, id) => env.ev(`(function() local e = ${sess(n)}.loot[${id}] return e and e.soldLater or 0 end)()`);
   const vendor = (n) => env.ev(`${sess(n)}.vendor`);
   const goal = (mode, target) => env.ev(`(function() local g = ns.Goals.create({ id = "goldfarm", span = "today", target = ${target}, mode = ${mode ? JSON.stringify(mode) : "nil"} }) return g.uid end)()`);
   const current = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == "${uid}" then return e.result.current end end end)()`);
@@ -10407,9 +10408,9 @@ function ablaufF8_VerkaufRueckkauf(env) {
   same("F8 vor dem Verkauf zählt die Beute der beendeten Sitzung (5 x 200)", [farmStats(env, sess(1)).loot, current(gLoot)], [1000, 1000]);
   env.exec("Mock.openMerchant({})");
   sell(0, 9, 1000);
-  same("F8 Verkauf NACH dem Beenden: die Beute gilt als verkauft (sold 5), der Wert der Beute ist 0", [sold(1, 9001), farmStats(env, sess(1)).loot], [5, 0]);
+  same("F8 Verkauf NACH dem Beenden (0.9.2): getrennt als 'später verkauft' (soldLater 5, sold 0), der Wert der Sitzung bleibt stehen (1000)", [sold(1, 9001), soldLater(1, 9001), farmStats(env, sess(1)).loot], [0, 5, 1000]);
   same("F8 ohne laufende Sitzung zählt der Erlös nicht als Verkauf der Sitzung", vendor(1), 0);
-  same("F8 das Ziel mit Beutewert zählt nichts doppelt (1000 Erlös, die Beute ist weg)", [current(gLoot), current(gPlain)], [1000, 1000]);
+  same("F8 das Ziel mit Beutewert zählt nichts doppelt (1000 Erlös, die Beute ist weg: soldLater wird abgezogen)", [current(gLoot), current(gPlain)], [1000, 1000]);
   env.exec("Mock.closeMerchant()");
 
   // 2. Verkauf von Beute der Sitzung A, während Sitzung B läuft: neueste zuerst, Erlös bei B
@@ -10420,10 +10421,10 @@ function ablaufF8_VerkaufRueckkauf(env) {
   env.exec("Mock.put(0, 11, 9002, 2) Mock.openMerchant({})");
   sell(0, 10, 15000);
   sell(0, 11, 10000);
-  same("F8 Verkauf während B läuft: von der neuesten Sitzung zuerst abgezogen (B 2, A 3)", [sold(1, 9002), sold(2, 9002)], [2, 3]);
-  same("F8 der Erlös zählt bei der laufenden Sitzung B, die Beute zählt bei keiner mehr", [vendor(1), vendor(2), farmStats(env, sess(1)).loot, farmStats(env, sess(2)).loot], [25000, 0, 0, 0]);
+  same("F8 Verkauf während B läuft: erst die laufende Sitzung B (sold 2), der Rest von der beendeten A als 'später verkauft' (3)", [sold(1, 9002), sold(2, 9002), soldLater(2, 9002)], [2, 0, 3]);
+  same("F8 der Erlös zählt bei der laufenden Sitzung B; B hat keine Beute mehr, A behält ihren Wert (3 x 5000)", [vendor(1), vendor(2), farmStats(env, sess(1)).loot, farmStats(env, sess(2)).loot], [25000, 0, 0, 15000]);
   const all = (key) => env.ev(`(function() local st = ns.Farm.statsAll() return st.${key} end)()`);
-  same("F8 'Alle zusammen' zählt nichts doppelt (Verkauf 25000 + 1000 der ersten Sitzung ohne Erlös, Beute 0)", [all("lootValue"), all("vendor")], [0, 25000]);
+  same("F8 'Alle zusammen': Verkauf 25000 (bei B), A behält 15000 als Beutewert (der Erlös ihrer Stücke steht bei B; bekannte Grenze)", [all("lootValue"), all("vendor")], [16000, 25000]); // 15000 von A und die 1000 der ersten Sitzung, die nach ihrem Ende verkauft wurde
   env.exec("Mock.closeMerchant() ns.Farm.stop()");
 
   // 3. Rückkauf nach erneutem Öffnen des Händlers (die Preise der Rückkauf-Plätze sind beim Öffnen schon lesbar)
@@ -10485,7 +10486,7 @@ function ablaufF8_VerkaufRueckkauf(env) {
   const gBefore = current(gPlain);
   env.exec("Mock.removeItem(0, 21) Mock.world.buyback = { { id = 9005, count = 3, price = 90 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
   env.advance(3);
-  same("F8 Rückkauf von Altware (nie als Beute gezählt): Verkauf und Ziel bleiben", [vendor(1), current(gPlain)], [vBefore, gBefore]);
+  same("F8 Rückkauf von Altware (nie als Beute gezählt) mindert trotzdem (0.9.2): Verkauf und Ziel um 90, nie unter 0", [vendor(1), current(gPlain)], [Math.max(0, vBefore - 90), gBefore - 90]);
   env.exec("Mock.closeMerchant()");
 
   // 7. "Sonstiges" im Stand des Ziels: Ignorierliste und eigene Preise wirken gleich
@@ -10675,6 +10676,96 @@ function ablaufF9_FarmFenster(env) {
   same("F9 Englisch ohne Grafiken: g/s/c", env.ev("ns.Theme.moneyText(123456, true)"), "12g 34s");
   env.exec("ns.Theme.setMoneyIcons(true)");
   env.clean("F9");
+}
+
+
+// F10 (0.9.2 Zusatz): Zahlen nach der Prüfung von 0.9.1: später verkauft, Rückkauf mindert immer, frische Beute zuerst, Merker, Händler im Kampf,
+// ein Durchgang durch die Taschen
+function ablaufF10_Abgleich(env) {
+  farmEnv(env);
+  const sess = (n) => `ns.Farm.list()[${n}]`; // 1 = die neueste nach Beginn
+  const ent = (n, id, key) => env.ev(`(function() local e = ${sess(n)}.loot[${id}] return e and e.${key} or 0 end)()`);
+  const vendor = (n) => env.ev(`${sess(n)}.vendor`);
+  const goal = (mode, target) => env.ev(`(function() local g = ns.Goals.create({ id = "goldfarm", span = "today", target = ${target}, mode = ${mode ? JSON.stringify(mode) : "nil"} }) return g.uid end)()`);
+  const current = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == "${uid}" then return e.result.current end end end)()`);
+  const sell = (bag, slot, money) => { env.exec(`Mock.removeItem(${bag}, ${slot})`); farmMoney(env, money); env.advance(2); };
+
+  // A) Beendete Sitzung: später verkauft, Wert bleibt; die Liste kennzeichnet es klein
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) ns.Farm.stop() Mock.openMerchant({})");
+  sell(0, 9, 1000);
+  same("F10A beendete Sitzung: 5 später verkauft, Wert 1000 bleibt, kein Erlös bei ihr", [ent(1, 9001, "sold"), ent(1, 9001, "soldLater"), farmStats(env, sess(1)).loot, vendor(1)], [0, 5, 1000, 0]);
+  same("F10A Farm.stats und die Stückliste führen soldLater", env.ev("(function() local it = ns.Farm.stats(ns.Farm.list()[1]).items[1] return { it.sold, it.soldLater, it.net, it.value } end)()"), [0, 5, 5, 1000]);
+  ok("F10A der Reiter kennzeichnet es klein: '5 später verkauft'", env.ev("(function() local e = { kind = 'loot', item = ns.Farm.stats(ns.Farm.list()[1]).items[1] } local lines = ns.FarmPage.tooltip(e) return table.concat(lines, '|') end)()").includes("5 Stück hast du nach dem Ende dieser Sitzung verkauft"));
+  env.exec("Mock.closeMerchant()");
+  // Sitzungen, die vor mehr als 24 Stunden endeten, ändert der Abgleich nie
+  env.exec("ns.Farm.list()[1].ended = (ns.Farm.list()[1].ended or time()) - 90000 ns.Farm.list()[1].loot[9001].soldLater = nil ns.Farm.list()[1].loot[9001].sold = 0 Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  sell(0, 9, 1000);
+  same("F10A eine vor 25 Stunden beendete Sitzung wird nicht rückwirkend geändert", [ent(1, 9001, "sold"), ent(1, 9001, "soldLater")], [0, 0]);
+  env.exec("Mock.closeMerchant()");
+
+  // C) Frische Beute zuerst: 10 Stück beim Anlegen des Ziels, +5, 5 verkauft: Ziel = 5 Stück Erlös, 0 Beute
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 10);
+  const gC = goal("loot", 500000);
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 30, 9001, 15) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 30) Mock.put(0, 30, 9001, 10)");
+  farmMoney(env, 1000);
+  env.advance(2);
+  same("F10C 5 von 15 verkauft: Erlös 1000, nichts davon doppelt als Beute (Ziel 1000)", [ent(1, 9001, "sold"), current(gC)], [5, 1000]);
+  env.exec("Mock.closeMerchant()");
+
+  // E) Merker nach dem Rückkauf zurückgesetzt; ein späterer normaler Kauf holt nichts zurück
+  env.exec("Mock.removeItem(0, 30) ns.Farm.stop() ns.Farm.start()");
+  farmLoot(env, 9001, 4);
+  farmLoot(env, 9002, 1);
+  env.exec("Mock.put(0, 31, 9001, 4) Mock.put(0, 32, 9002, 1) Mock.openMerchant({})");
+  sell(0, 31, 800);
+  sell(0, 32, 5000);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 4, price = 800 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  env.advance(3);
+  same("F10E nach dem Rückkauf: Merker 'rebought' und Rest der Erstattung sind zurückgesetzt", env.ev("{ ns.Farm.snapshot.rebought, ns.Farm.snapshot.refund }"), [false, 0]);
+  same("F10E zurückgekauft: 9001 wieder da (sold 0), 9002 bleibt verkauft (sold 1), Verkauf 5000", [ent(1, 9001, "sold"), ent(1, 9002, "sold"), vendor(1)], [0, 1, 5000]);
+  env.exec("Mock.put(0, 33, 9002, 1)");
+  farmMoney(env, -400); // normaler Kauf derselben Ware
+  env.advance(3);
+  same("F10E ein normaler Kauf holt nichts zurück (9002 bleibt verkauft) und verbraucht nichts (Verkauf bleibt)", [ent(1, 9002, "sold"), vendor(1)], [1, 5000]);
+  env.exec("Mock.closeMerchant()");
+
+  // B) Rückkauf mindert immer: auch ohne erfasste Beute, auch Ziele "nur Gold", nie unter 0
+  const gPlain = goal(null, 500000);
+  env.exec("Mock.open = nil Mock.put(0, 34, 9005, 2) Mock.openMerchant({})");
+  sell(0, 34, 300);
+  const before = [vendor(1), current(gPlain)];
+  env.exec("Mock.world.buyback = { { id = 9005, count = 2, price = 300 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  env.advance(3);
+  same("F10B Rückkauf ohne erfasste Beute: Verkauf der Sitzung und das Ziel 'nur Gold' sinken um 300", [vendor(1), current(gPlain)], [before[0] - 300, before[1] - 300]);
+  env.exec("Mock.closeMerchant()");
+  same("F10B der Verkauf der Sitzung sinkt nie unter 0", env.ev("(function() ns.Farm.current().vendor = 100 ns.Farm.onMoney(500, 'buyback') return ns.Farm.current().vendor end)()"), 0);
+
+  // F) Händler im Kampf geöffnet: der Merker kommt nach dem Kampf
+  env.exec("ns.Farm.stop() ns.Farm.start()");
+  farmLoot(env, 9001, 2);
+  env.exec("Mock.put(0, 35, 9001, 2) Mock.setCombat(true) Mock.openMerchant({})");
+  same("F10F im Kampf geöffnet: noch kein Taschen-Merker", env.ev("ns.Farm.snapshot == nil"), true);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("F10F nach dem Kampf mit offenem Händler wird der Merker nachgeholt", env.ev("ns.Farm.snapshot ~= nil and ns.Farm.snapshot.counts[9001] >= 2"), true);
+  env.exec("Mock.closeMerchant()");
+
+  // G) Ein Durchgang durch die Taschen: keine Frage je Gegenstand mehr (GetItemCount)
+  env.exec("Mock.itemCountCalls = 0 if C_Item and C_Item.GetItemCount then local o = C_Item.GetItemCount C_Item.GetItemCount = function(...) Mock.itemCountCalls = Mock.itemCountCalls + 1 return o(...) end end if GetItemCount then local o2 = GetItemCount GetItemCount = function(...) Mock.itemCountCalls = Mock.itemCountCalls + 1 return o2(...) end end");
+  env.exec("ns.Farm.stop() ns.Farm.start() for i = 1, 20 do Mock.defineItem(9500 + i, { name = 'Kram ' .. i, quality = 1, sellPrice = 10 }) Mock.put(1, i, 9500 + i, 1) ns.Farm.addLoot(9500 + i, 1, nil) end Mock.openMerchant({})");
+  farmMoney(env, 50);
+  farmMoney(env, 50);
+  env.advance(2);
+  same("F10G Händleröffnen und Geldereignisse fragen GetItemCount kein einziges Mal (ein Durchgang durch die Taschen)", env.ev("Mock.itemCountCalls"), 0);
+  same("F10G Compat.bagCounts zählt über alle Taschen", env.ev("(function() local c = C.bagCounts() return { c[9501], c[9520] } end)()"), [1, 1]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+  same("F10G Compat.itemCount liefert weiter Zahlen (zwischengespeicherte Funktion), zweimal hintereinander", env.ev("{ C.itemCount(9501), C.itemCount(9501) }"), [1, 1]);
+  env.clean("F10");
 }
 
 // F6: ohne die Schnittstellen (Variante nothing): kein Fehler, der Reiter sagt, was fehlt
@@ -10942,6 +11033,7 @@ const PLAN = [
   [ablaufF7_HaendlerRueckkauf, BOTH],
   [ablaufF8_VerkaufRueckkauf, BOTH],
   [ablaufF9_FarmFenster, BOTH],
+  [ablaufF10_Abgleich, BOTH],
   [ablaufF6_FastNichts, ["nothing"]],
 ];
 

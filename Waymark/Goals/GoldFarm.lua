@@ -89,6 +89,9 @@ end
 -- Preis); jeder Geldabgang im offenen Händlerfenster nimmt einen davon weg und gilt dann als Rückkauf (keine Ausgabe). Offene Rückkäufe
 -- verfallen nach 5 Sekunden und beim Schließen des Händlers (ein fehlgeschlagener Rückkauf bleibt so nicht hängen). Ist der Preis lesbar,
 -- zählt ein Geldabgang nur dann als Rückkauf, wenn der Betrag passt (ein normaler Kauf kurz danach bleibt eine Ausgabe).
+-- Annahme, im Spiel prüfen: Der Haken auf BuybackItem läuft erst NACH dem Klick, und die Rückkauf-Plätze sind dann schon nachgerückt (der Platz ist
+-- weg, die folgenden haben eine kleinere Nummer); GetNumBuybackItems und GetBuybackItemInfo zeigen den neuen Stand. Stimmt die Reihenfolge nicht,
+-- passen die vorab gemerkten Preise nicht zum Betrag, und der Geldabgang gilt als normaler Kauf (Ausgabe), nicht als Rückkauf.
 -- Der Haken läuft erst NACH dem Klick, dann ist der Platz schon weg: Darum merkt sich Waymark die Preise der Rückkauf-Plätze vorab
 -- (beim Öffnen des Händlers, nach jedem Geldwechsel und nach jedem Klick; nie im Kampf).
 -- Annahme, im Spiel prüfen: GetNumBuybackItems und GetBuybackItemInfo(platz) gibt es; der Preis ist der dritte Wert (Name, Symbol, Preis).
@@ -322,9 +325,8 @@ function GoldFarm.onTake(index)
   GoldFarm.pending = { amount = open + money, at = clock() }
 end
 
--- Ein Rückkauf macht einen Verkauf rückgängig. Die Farm-Sitzung meldet, wie viel davon zu Beute gehört, die sie als verkauft geführt hat
--- (nach dem Abgleich der Taschen); nur so weit mindert er das Ziel, und nie mehr, als das Ziel als Verkauf gezählt hat (0.9.1). Ware, die die
--- Farm-Sitzung nie kannte oder die vor dem Anlegen des Ziels verkauft wurde, zieht also nichts ab.
+-- Ein Rückkauf macht einen Verkauf rückgängig. Er mindert jedes Ziel "Gold farmen" um den zurückgezahlten Betrag, aber nie mehr, als das Ziel als
+-- Verkauf gezählt hat (vendorGained), und nie unter 0 (0.9.2; in 0.9.1 hing es an der erfassten Beute und fiel bei Altware oder Zielen "nur Gold" aus).
 function GoldFarm.refundGoals(amount)
   if type(amount) ~= "number" or amount <= 0 then
     return
@@ -387,7 +389,8 @@ function GoldFarm.process()
   elseif diff < 0 then
     local kind = "spend"
     if GoldFarm.merchantOpen and takeBuyback(-diff) then
-      kind = "buyback" -- das Ziel mindert erst refundGoals, wenn die Farm-Sitzung weiß, welche Beute zurückkam
+      kind = "buyback"
+      GoldFarm.refundGoals(-diff) -- 0.9.2: ein Rückkauf mindert die Ziele immer (höchstens um den gezählten Verkauf, nie unter 0), auch ohne erfasste Beute
     end
     emit(-diff, kind)
   end

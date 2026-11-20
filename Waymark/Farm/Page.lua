@@ -164,6 +164,9 @@ local function fillLoot(row, entry)
     if item.sold > 0 then
       line = line .. " · " .. string.format(L.farmLootSold, item.sold)
     end
+    if (item.soldLater or 0) > 0 then
+      line = line .. " · " .. string.format(L.farmLootSoldLater, item.soldLater)
+    end
     row.where:SetText(line)
   else
     local other = entry.other
@@ -224,6 +227,9 @@ function Page.tooltip(entry)
       lines[1] = item.name or ""
     end
     lines[#lines + 1] = string.format(L.farmTipLoot, item.count, ns.formatMoney(item.unit), sourceWord(item))
+    if (item.soldLater or 0) > 0 then
+      lines[#lines + 1] = string.format(L.farmTipSoldLater, item.soldLater)
+    end
     lines[#lines + 1] = L.farmTipLootMenu
     return lines, item.link
   elseif entry.kind == "loot" then

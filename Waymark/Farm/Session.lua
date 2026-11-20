@@ -801,22 +801,53 @@ end
 -- Geld und Verkäufe
 ---------------------------------------------------------------------------
 
--- Merkt beim Öffnen des Händlers, wie viel von jedem Beute-Gegenstand in den Taschen liegt (0.9.1: aus ALLEN Sitzungen dieses Charakters,
--- egal ob eine läuft, pausiert oder beendet ist: auch wer erst nach dem Beenden verkauft, soll die Beute nicht doppelt zählen sehen).
--- Aufgenommen wird, was noch unverkauft ist, und auch, was schon als verkauft gilt (damit sich ein Rückkauf nach dem erneuten Öffnen
--- zurückholen lässt).
+-- Welche Sitzungen der Abgleich der Taschen anfasst (0.9.2): die laufende zuerst, dann die pausierten und die höchstens 24 Stunden her
+-- beendeten, die neueste zuerst. Ältere Sitzungen ändert er nie rückwirkend.
+local RECONCILE_WINDOW = 24 * 3600
+
+local function reconcileSessions()
+  local at = now()
+  local running, others = nil, {}
+  for _, s in ipairs(Farm.list()) do
+    if s.state == "running" then
+      running = s
+    elseif s.state == "paused" or (s.state == "ended" and (s.ended or s.started or 0) >= at - RECONCILE_WINDOW) then
+      others[#others + 1] = s
+    end
+  end
+  if running then
+    table.insert(others, 1, running)
+  end
+  return others
+end
+
+-- Stücke, die als verkauft geführt werden: verkauft, solange die Sitzung lief (sold), und später verkauft (soldLater, 0.9.2)
+local function soldTotal(entry)
+  return (entry.sold or 0) + (entry.soldLater or 0)
+end
+
+-- Merkt beim Öffnen des Händlers, wie viel von jedem Beute-Gegenstand in den Taschen liegt (0.9.1: aus allen Sitzungen, die der Abgleich
+-- anfasst, egal ob eine läuft, pausiert oder beendet ist). Die Taschen werden dafür EINMAL durchgegangen (0.9.2, Compat.bagCounts), nicht
+-- mehr je Gegenstand gefragt. Aufgenommen wird, was in den Taschen liegt oder schon als verkauft gilt (damit sich ein Rückkauf nach dem
+-- erneuten Öffnen zurückholen lässt). Im Kampf geht es nicht: dann holt Farm.catchUpSnapshot es nach dem Kampf nach, solange der Händler offen ist.
 local function takeSnapshot()
   Farm.snapshot = nil
   if ns.inCombat() then
+    Farm.snapshotMissed = true
+    return
+  end
+  Farm.snapshotMissed = nil
+  local bags = Compat.bagCounts()
+  if not bags then
     return
   end
   local snap = { counts = {}, rebought = false, refund = 0 }
-  for _, s in ipairs(Farm.list()) do
+  for _, s in ipairs(reconcileSessions()) do
     for id, entry in pairs(s.loot or {}) do
-      if snap.counts[id] == nil and ((entry.count or 0) > (entry.sold or 0) or (entry.sold or 0) > 0) then
-        local have = Compat.itemCount(id)
-        if have then
-          snap.counts[id] = have
+      if snap.counts[id] == nil then
+        local held = bags[id] or 0
+        if held > 0 or soldTotal(entry) > 0 then
+          snap.counts[id] = held
         end
       end
     end
@@ -824,10 +855,17 @@ local function takeSnapshot()
   Farm.snapshot = snap
 end
 
--- Nach einem Rückkauf: das zurückgezahlte Geld mindert den Verkaufserlös der Sitzung, und zwar nur so weit, wie Beute dieser Sitzung wirklich
--- zurückkam (Anteil der zurückgeholten Stücke an allen Stücken, die dazukamen). Ware, die nie mitgezählt wurde, mindert nichts (0.9.1).
--- Der Erlös wurde bei der Sitzung gebucht, die beim Verkauf lief: darum zuerst die laufende Sitzung; läuft keine, die Sitzungen, deren Beute
--- zurückkam. Grenze: Ist die laufende Sitzung nicht die, in der verkauft wurde, mindert der Rückkauf ihren Verkauf (höchstens um diesen Anteil).
+-- Nach dem Kampf: war der Händler im Kampf aufgegangen, wird der Taschen-Merker jetzt nachgeholt (0.9.2)
+function Farm.catchUpSnapshot()
+  if Farm.snapshotMissed and ns.GoldFarm and ns.GoldFarm.merchantOpen and not Farm.snapshot then
+    takeSnapshot()
+  end
+end
+
+-- Nach einem Rückkauf ohne laufende Sitzung: das zurückgezahlte Geld mindert den Verkaufserlös der Sitzungen, deren Beute zurückkam, und zwar
+-- nur so weit, wie Beute dieser Sitzungen wirklich zurückkam (Anteil der zurückgeholten Stücke an allen Stücken, die dazukamen). Ware, die nie
+-- mitgezählt wurde, mindert hier nichts. Läuft eine Sitzung, mindert der Rückkauf ihren Verkauf immer (0.9.2, Farm.onMoney); die Ziele
+-- mindert GoldFarm.process immer selbst.
 local function settleRefund(snap, restoredBy, increase)
   local refund = snap.refund or 0
   if refund <= 0 or increase <= 0 then
@@ -845,57 +883,60 @@ local function settleRefund(snap, restoredBy, increase)
   if share <= 0 then
     return
   end
-  if ns.GoldFarm and ns.GoldFarm.refundGoals then
-    ns.GoldFarm.refundGoals(share)
-  end
-  local running = Farm.current()
-  if running and running.state == "running" then
-    running.vendor = math.max(0, (running.vendor or 0) - math.min(share, running.vendor or 0))
-    return
-  end
   for session, n in pairs(restoredBy) do
     local part = math.min(math.floor(share * n / restored), session.vendor or 0)
     session.vendor = math.max(0, (session.vendor or 0) - part)
   end
 end
 
--- Vergleicht die Taschen mit dem Merker: was fehlt, gilt als verkauft (zählt als Gold, nicht mehr als Beute); was zurückgekauft wurde, kommt
--- wieder. Läuft für alle Sitzungen des Charakters, unabhängig von ihrem Zustand: Verkaufte Stücke werden der Reihe nach von der neuesten
--- Sitzung mit diesem Gegenstand abgezogen, zurückgeholte der Reihe nach bei der neuesten Sitzung mit verkauften Stücken wieder aufgeschlagen.
+-- Vergleicht die Taschen mit dem Merker (ein Durchgang durch die Taschen): was fehlt, gilt als verkauft; was zurückgekauft wurde, kommt wieder.
+-- Verkaufte Stücke werden der Reihe nach abgezogen: erst von der laufenden Sitzung (zählt als Gold, nicht mehr als Beute: sold), dann von den
+-- pausierten und kürzlich beendeten, neueste zuerst; dort bleibt der Wert der Sitzung stehen, der Verkauf steht getrennt (soldLater, 0.9.2).
+-- Zurückgeholte Stücke kommen in derselben Reihenfolge wieder (erst sold, dann soldLater).
 function Farm.reconcileSales()
   local snap = Farm.snapshot
   if not snap or ns.inCombat() then
     return
   end
-  local sessions = Farm.list()
+  local bags = Compat.bagCounts()
+  if not bags then
+    return
+  end
+  local sessions = reconcileSessions()
   local changed = false
   local restoredBy, increase = {}, 0
   for id, before in pairs(snap.counts) do
-    local have = Compat.itemCount(id)
-    if have and have < before then
+    local have = bags[id] or 0
+    if have < before then
       local left = before - have
       for _, s in ipairs(sessions) do
         local entry = s.loot and s.loot[id]
         if entry and left > 0 then
-          local take = math.min(left, math.max(0, (entry.count or 0) - (entry.sold or 0)))
+          local take = math.min(left, math.max(0, (entry.count or 0) - soldTotal(entry)))
           if take > 0 then
-            entry.sold = (entry.sold or 0) + take
+            if s.state == "running" then
+              entry.sold = (entry.sold or 0) + take
+            else
+              entry.soldLater = (entry.soldLater or 0) + take
+            end
             left = left - take
             changed = true
           end
         end
       end
       snap.counts[id] = have
-    elseif have and have > before and snap.rebought then
+    elseif have > before and snap.rebought then
       -- Nur nach einem erkannten Rückkauf zurückholen; ein normaler Kauf bringt nichts zurück (und der Merker bleibt, wie er war)
       local gained = have - before
       increase = increase + gained
       local left = gained
       for _, s in ipairs(sessions) do
         local entry = s.loot and s.loot[id]
-        if entry and left > 0 and (entry.sold or 0) > 0 then
-          local back = math.min(left, entry.sold)
-          entry.sold = entry.sold - back
+        if entry and left > 0 and soldTotal(entry) > 0 then
+          local back = math.min(left, soldTotal(entry))
+          local fromSold = math.min(back, entry.sold or 0)
+          entry.sold = (entry.sold or 0) - fromSold
+          entry.soldLater = math.max(0, (entry.soldLater or 0) - (back - fromSold))
           left = left - back
           restoredBy[s] = (restoredBy[s] or 0) + back
           changed = true
@@ -905,6 +946,11 @@ function Farm.reconcileSales()
     end
   end
   settleRefund(snap, restoredBy, increase)
+  if increase > 0 then
+    -- Der Rückkauf ist verbucht: ein späterer normaler Kauf darf weder Verkauftes zurückholen noch einen Rest der Erstattung verbrauchen (0.9.2)
+    snap.rebought = false
+    snap.refund = 0
+  end
   if changed then
     Farm.changed()
   end
@@ -932,9 +978,27 @@ function Farm.onMoney(amount, kind)
     -- Zurückgekauft: Die Gegenstände zählen wieder als Beute (nach dem Abgleich), der Rückkauf mindert den Verkauf (keine Ausgabe). Die
     -- Taschen sind beim Geldereignis vielleicht noch nicht aktuell: darum gleich und kurz danach (und beim Schließen des Händlers) abgleichen.
     local snap = Farm.snapshot
+    if running then
+      -- 0.9.2: Läuft eine Sitzung, mindert der Rückkauf ihren Verkauf immer (nie unter 0), auch wenn die Ware nie mitgezählt wurde
+      running.vendor = math.max(0, (running.vendor or 0) - amount)
+      if running.vendorZ then
+        local sum = 0
+        for _, v in pairs(running.vendorZ) do
+          sum = sum + v
+        end
+        if sum > running.vendor and sum > 0 then
+          for zone, v in pairs(running.vendorZ) do
+            running.vendorZ[zone] = math.floor(v * running.vendor / sum)
+          end
+        end
+      end
+      Farm.changed()
+    end
     if snap then
       snap.rebought = true
-      snap.refund = (snap.refund or 0) + amount
+      if not running then
+        snap.refund = (snap.refund or 0) + amount -- ohne laufende Sitzung teilt settleRefund den Betrag nach der zurückgekommenen Beute auf
+      end
     end
     Farm.reconcileSales()
     ns.schedule("farmReconcile", 1, Farm.reconcileSales)
@@ -1001,7 +1065,7 @@ local function heavy(s)
       itemCount = itemCount + (entry.count or 0)
       items[#items + 1] = {
         id = id, name = entry.name, link = entry.link, icon = entry.icon, quality = entry.quality, count = entry.count or 0, net = net,
-        sold = entry.sold or 0, unit = unit, src = src, value = value, pending = entry.pending,
+        sold = entry.sold or 0, soldLater = entry.soldLater or 0, unit = unit, src = src, value = value, pending = entry.pending,
       }
     end
   end
@@ -1180,6 +1244,7 @@ function Farm.statsAll()
         end
         into.count = into.count + (entry.count or 0)
         into.sold = into.sold + (entry.sold or 0)
+        into.soldLater = (into.soldLater or 0) + (entry.soldLater or 0)
         into.pending = into.pending or entry.pending
         if entry.unit and (not into.unit or into.unit == 0) then
           into.unit, into.src = entry.unit, entry.src
@@ -1223,7 +1288,7 @@ function Farm.lootBaseline()
     if s.id then
       local items = {}
       for id, entry in pairs(s.loot or {}) do
-        items[id] = { entry.count or 0, entry.sold or 0 }
+        items[id] = { entry.count or 0, soldTotal(entry) }
       end
       base.s[s.id] = items
       local others = {}
@@ -1249,8 +1314,9 @@ function Farm.lootSince(base)
         local b = baseItems[id]
         local baseCount, baseSold = b and b[1] or 0, b and b[2] or 0
         local fresh = math.max(0, (entry.count or 0) - baseCount)
-        local oldStock = math.max(0, baseCount - baseSold)
-        local soldFresh = math.max(0, ((entry.sold or 0) - baseSold) - oldStock)
+        -- 0.9.2: Innerhalb einer Sitzung gilt Verkauftes zuerst als frische Beute (von nach dem Anlegen des Ziels): so ist Ziel = Erlös + noch
+        -- vorhandene frische Beute, nie doppelt. Verkauft wird sold (lief die Sitzung) und soldLater (lief sie nicht).
+        local soldFresh = math.min(fresh, math.max(0, soldTotal(entry) - baseSold))
         value = value + math.max(0, fresh - soldFresh) * (unitOf(entry, id))
       end
     end
@@ -1613,6 +1679,7 @@ ns.addHook("mailUpdated", Farm.refreshLock)
 ns.addHook("mailClosed", Farm.refreshLock)
 ns.addHook("combatEnd", Farm.drain)
 ns.addHook("combatEnd", Farm.zoneNow)
+ns.addHook("combatEnd", Farm.catchUpSnapshot)
 -- Beute-Ziele ("Gold farmen" mit Beutewert) rechnen aus den Sitzungen: bei jeder Änderung neu auswerten lassen
 Farm.addListener(function()
   if ns.GoldFarm and ns.GoldFarm.lootChanged then
