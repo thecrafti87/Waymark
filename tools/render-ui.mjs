@@ -734,6 +734,51 @@ const SCENES = [
     },
   },
   {
+    id: "leiste-leveln",
+    title: "Leiste „Meine Ziele“ beim Leveln (EXP-Buffs)",
+    intro: "Der Abschnitt „EXP-Buffs“ ganz oben in der Leiste für einen Charakter unter Stufe 60: mit aktiven Buffs, mit allem fehlend (und Zelt-Hinweis), kurz vor dem Ablaufen, eingeklappt, schmal, dazu die kleine Meldung beim Ablaufen.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleGoals(env);
+      const only = ["WaymarkGoalBar"];
+      const stages = [];
+      const refresh = () => {
+        env.exec("ns.XpBuffs.check()");
+        env.advance(2);
+        env.exec(`${BAR}.refresh()`);
+      };
+      const shot = (title, extra = {}) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title, ...extra }) });
+      // Die Leiste ist mit Beispielzielen und dem neuen Abschnitt hoch: oben am Rand, damit sie ganz auf den Bildschirm passt (im Spiel klemmt sie sich selbst an)
+      env.exec(`ns.db.settings.goals.barPoint = { point = "TOPRIGHT", rel = "TOPRIGHT", x = -12, y = -30 } ${BAR}.place()`);
+      env.exec("Mock.world.player.level = 20 Mock.defineItem(211527, { name = \"Schlafsack\", quality = 1 })");
+      // 1. Essen aktiv, Schlafsack mit 2 Stapeln, Erholung 40 %
+      env.exec("Mock.setAura(1243969, 720, 1) Mock.setAura(429959, 3000, 2) Mock.world.player.rested = 400");
+      refresh();
+      shot("Mit Buffs: Essen 12 min, Schlafsack +2 %, Erholung 40 %");
+      // 2. alles fehlt, Lederverarbeitung 25: Zelt-Hinweis
+      env.exec("Mock.clearAura(1243969) Mock.clearAura(429959) Mock.world.player.rested = nil local rec = ns.db.chars[ns.charKey()] rec.professions[#rec.professions + 1] = { name = \"Lederverarbeitung\", rank = 25, max = 75 }");
+      refresh();
+      shot("Alles fehlt (Lederverarbeitung 25: Zelt-Hinweis)");
+      // 3. Schlafsack in den Taschen, Essen läuft gleich ab
+      env.exec("Mock.put(0, 12, 211527, 1) Mock.setAura(1243969, 90, 1) Mock.world.player.rested = 850");
+      refresh();
+      shot("Schlafsack in der Tasche, Essen läuft gleich ab, Erholung 85 %");
+      // 4. eingeklappt
+      env.exec("ns.db.settings.goals.xpCollapsed = true " + BAR + ".refresh()");
+      shot("Abschnitt eingeklappt (Zähler in der Überschrift)");
+      env.exec("ns.db.settings.goals.xpCollapsed = false " + BAR + ".refresh()");
+      // 5. schmal
+      env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+      shot("Schmale Leiste: kleine Zeile „EXP 2/3“");
+      env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+      // 6. kleine Meldung
+      env.exec(`ns.Toast.note(${JSON.stringify(LANG === "en" ? "XP buff food has run out." : "EXP-Buff Essen ist abgelaufen.")})`);
+      stages.push({ title: "Kleine Meldung beim Ablaufen (4 Sekunden)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkNote"], title: "Meldung", padding: 30 }) });
+      return stages;
+    },
+  },
+  {
     id: "ablauf",
     title: "Eingabe-Ablauf „Neues Ziel“",
     intro: "Der Ablauf in drei Schritten: 1 Was willst du erreichen? 2 Einzelheiten (hier: Ruf, heute) 3 Für wann? mit Kontrollsatz.",

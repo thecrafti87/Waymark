@@ -1040,6 +1040,7 @@ M.defaultEvents = {
   "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO", "UPDATE_INVENTORY_DURABILITY",
   "PLAYER_XP_UPDATE", "SPELLS_CHANGED", "PLAYER_PVP_KILLS_CHANGED",
+  "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
 }
 
 function M.link(id)
@@ -1695,6 +1696,83 @@ local function installGoalsAlt(opts)
   end
 end
 
+-- 0.7.1 (EXP-Buffs): Auren des Spielers, Erholung (Ausgeruht) und Gegenstandszählung.
+-- Steuerbar: Mock.setAura(zauberID, restSekunden, stapel) / Mock.clearAura(zauberID), Mock.world.player.rested (Erholungs-EXP),
+-- Mock.world.player.dead, Gegenstände mit Mock.put. Schnittstelle der Auren je nach Fassung oder opts.auraMode:
+-- "direct" (C_UnitAuras.GetPlayerAuraBySpellID, Vorgabe bei modern), "index" (C_UnitAuras.GetAuraDataByIndex), "unitaura" (UnitAura, Vorgabe
+-- bei alt), "none" (nichts davon).
+M.auras = {}
+M.auraCalls = 0
+
+function M.setAura(spellID, remaining, stacks)
+  M.auras[spellID] = { stacks = stacks or 1, expires = remaining and (7654321 + M.clockMs / 1000 + remaining) or 0, duration = remaining or 0 }
+end
+
+function M.clearAura(spellID)
+  M.auras[spellID] = nil
+end
+
+-- Eine Aura ist weg, sobald ihre Ablaufzeit erreicht ist (wie im Spiel); ohne Ablaufzeit (0) bleibt sie
+local function auraActive(id)
+  local aura = M.auras[id]
+  if not aura then return nil end
+  if aura.expires > 0 and aura.expires <= 7654321 + M.clockMs / 1000 then return nil end
+  return aura
+end
+
+local function auraList()
+  local ids = {}
+  for id in pairs(M.auras) do
+    if auraActive(id) then ids[#ids + 1] = id end
+  end
+  table.sort(ids)
+  return ids
+end
+
+local function auraData(id)
+  local aura = auraActive(id)
+  if not aura then return nil end
+  return { spellId = id, name = "Aura " .. id, applications = maybeSecret(aura.stacks), expirationTime = maybeSecret(aura.expires),
+    duration = maybeSecret(aura.duration) }
+end
+
+local function installAuras(variant, opts)
+  M.auras = {}
+  local mode = opts.auraMode or (variant == "alt" and "unitaura" or "direct")
+  if mode == "direct" then
+    C_UnitAuras = { GetPlayerAuraBySpellID = function(id) read() M.auraCalls = M.auraCalls + 1 return auraData(id) end }
+  elseif mode == "index" then
+    C_UnitAuras = { GetAuraDataByIndex = function(unit, index)
+      read()
+      M.auraCalls = M.auraCalls + 1
+      local id = auraList()[index]
+      return id and auraData(id) or nil
+    end }
+  elseif mode == "unitaura" then
+    function UnitAura(unit, index)
+      read()
+      M.auraCalls = M.auraCalls + 1
+      local id = auraList()[index]
+      local aura = id and auraActive(id)
+      if not aura then return nil end
+      return "Aura " .. id, 1, maybeSecret(aura.stacks), nil, maybeSecret(aura.duration), maybeSecret(aura.expires), "player", false, false, id
+    end
+  end
+  function GetXPExhaustion() read() return maybeSecret(W.player.rested) end
+  function UnitIsDeadOrGhost() read() return W.player.dead == true end
+end
+
+local function countItem(id)
+  read()
+  local sum = 0
+  for bag = 0, 4 do
+    for _, item in pairs(W.bags[bag] or {}) do
+      if item.id == id then sum = sum + item.count end
+    end
+  end
+  return maybeSecret(sum)
+end
+
 local function installCommon()
   installIdentity()
   installGoalsCommon()
@@ -1868,6 +1946,7 @@ local function installModern(opts)
       return out
     end,
     GetItemIconByID = function(id) read() local def = M.items[id] return def and def.texture or nil end,
+    GetItemCount = countItem,
   }
   C_AddOns = { IsAddOnLoaded = function(name) return M.loaded[name] == true end }
   C_TooltipInfo = {
@@ -1994,6 +2073,7 @@ local function installModern(opts)
 end
 
 local function installAlt(opts)
+  GetItemCount = countItem
   function GetContainerNumSlots(bag)
     read()
     if (bag == -1 or bag >= 5) and not W.bankOpen then
@@ -2203,6 +2283,7 @@ function M.setup(variant, opts)
   end
 
   installCommon()
+  installAuras(variant, opts)
   -- CreateFont gibt es in allen Fassungen des Spiels: eine Schrift mit Name, Datei, Größe, Farbe (global unter ihrem Namen)
   function CreateFont(name)
     local font = { _isFont = true, name = name, path = nil, size = 12, color = { 1, 1, 1, 1 } }

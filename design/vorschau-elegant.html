@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waymark – Entwürfe eleganter und verspielter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Caveat:wght@600;700&family=Cormorant+SC:wght@500;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=IM+Fell+English+SC&family=Marcellus&family=Mulish:wght@400;600;700&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+/* ======================================================================
+   Waymark – Entwürfe „eleganter und verspielter“ (20.11.2026)
+   Nur Browser-Entwürfe, NICHT das Spiel. Schriften kommen von Google Fonts
+   und ersetzen im Addon die Spielschriften (siehe Kästen unten).
+   ====================================================================== */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#0a0807;color:#ddd;font-family:"Alegreya Sans",Georgia,serif}
+.top{padding:14px 22px 10px;background:#12100d;border-bottom:1px solid #2b241a}
+.top h1{margin:0;font:600 20px "Cormorant SC",Georgia,serif;letter-spacing:.06em;color:#f0d9a0}
+.top p{margin:4px 0 10px;font-size:13.5px;color:#a99d86;max-width:1100px;line-height:1.4}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{font:600 13.5px "Mulish",sans-serif;padding:7px 14px;background:#1c1812;color:#c9bca2;border:1px solid #3a3122;border-radius:5px;cursor:pointer}
+.tabs button:hover{border-color:#c9a24d}
+.tabs button.on{background:#d8b25a;color:#1a1206;border-color:#f3dc9a}
+.dir{display:none}
+.dir.on{display:block}
+.wrap{padding:26px 30px 10px;display:grid;grid-template-columns:470px 260px 520px;gap:30px;align-items:start;justify-content:center}
+.col{display:flex;flex-direction:column;gap:28px}
+.scene{position:relative;overflow:hidden}
+.cap{font:600 11px "Mulish",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8b806c;margin:0 0 8px}
+iframe.old{width:100%;height:930px;border:0;background:#0b0d12}
+
+/* Kasten „So ginge es im Spiel“ */
+.game{margin:6px 30px 40px;padding:16px 20px 14px;border:1px solid #3a3122;background:#13100c;border-radius:6px;color:#d8ccb4;font:14px/1.45 "Mulish",sans-serif}
+.game h3{margin:0 0 10px;font:600 17px "Cormorant SC",Georgia,serif;letter-spacing:.08em;color:#f0d9a0}
+.game .g3{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:22px}
+.game h4{margin:0 0 4px;font:700 11px "Mulish";letter-spacing:.1em;text-transform:uppercase;color:#c9a24d}
+.game ul{margin:0;padding-left:18px}
+.game li{margin:0 0 4px}
+.game .fonts{margin-top:10px;padding-top:9px;border-top:1px dashed #3a3122;font-size:13px;color:#b5a88e}
+.tag{display:inline-block;padding:1px 8px;border-radius:9px;font-weight:700;font-size:12px;background:#2a2417;color:#f0d9a0}
+
+/* ===== gemeinsame Bausteine ===== */
+.win{position:relative}
+.wh{display:flex;align-items:center;gap:8px}
+.wh .ttl{flex:1;margin:0}
+.steps{display:flex}
+.row1{display:flex;align-items:center;gap:8px}
+.name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;gap:3px}
+.sec{display:flex;align-items:center;gap:6px}
+.vl{text-align:right;margin-top:2px;line-height:1.2}
+.main .tb{white-space:nowrap}
+.dv{display:flex;align-items:center;gap:8px;margin:6px 0}
+.dv i{flex:1;height:1px}
+.dv svg{flex:none}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.tile{text-align:center;position:relative;min-height:80px;padding:9px 3px 6px;cursor:pointer;font-size:12px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.tile small{display:block;font-size:10.5px;line-height:1.2;margin-top:2px}
+.tile.off{opacity:.38;cursor:not-allowed}
+.tile .ico{margin:0 auto 5px}
+.presets{display:flex;gap:6px;align-items:center;margin:0 0 10px;font-size:12px}
+.wf{display:flex;gap:7px;align-items:center}
+.wf .left{margin-right:auto}
+.btn{font:inherit;cursor:pointer;padding:3px 10px;transition:filter .2s,transform .15s,box-shadow .2s}
+.btn:hover{filter:brightness(1.18);transform:translateY(-1px)}
+.hb{width:22px;height:22px;padding:0;display:grid;place-items:center}
+.chk{width:17px;height:17px;display:grid;place-items:center;font-size:12px;flex:none;cursor:pointer}
+.main .tabsrow{display:flex}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.svgdefs{position:absolute;width:0;height:0}
+.co{position:absolute;pointer-events:none;z-index:3}
+.co.tl{top:-3px;left:-3px}
+.co.tr{top:-3px;right:-3px;transform:scaleX(-1)}
+.co.bl{bottom:-3px;left:-3px;transform:scaleY(-1)}
+.co.br{bottom:-3px;right:-3px;transform:scale(-1,-1)}
+.seal{position:relative;display:inline-grid;place-items:center;flex:none}
+.seal svg{position:absolute;inset:0;width:100%;height:100%}
+.seal b{position:relative;font-weight:700}
+
+@keyframes grow{from{width:0}}
+@keyframes pop{0%{opacity:0;transform:translateY(-12px) scale(.96)}100%{opacity:1;transform:none}}
+@keyframes shine{0%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(420%) skewX(-20deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* =====================================================================
+   A  GOLDFILIGRAN
+   ===================================================================== */
+.d-a{--g1:#f6e2a0;--g2:#d8b25a;--g3:#8d6a22;--tx:#f1e7d0;--mu:#b9a98a;
+  background:radial-gradient(ellipse at 20% 0,#2a2114 0,transparent 55%),radial-gradient(ellipse at 90% 100%,#241b10 0,transparent 55%),#0e0b08;font-family:"Alegreya Sans",serif;color:var(--tx)}
+.d-a .frame{background:linear-gradient(180deg,#1f1810,#120d09);border:1px solid var(--g3);
+  box-shadow:inset 0 0 0 4px #120d09,inset 0 0 0 5px rgba(216,178,90,.5),0 14px 34px rgba(0,0,0,.55)}
+.d-a .co{width:40px;height:40px;color:var(--g2);filter:drop-shadow(0 0 3px rgba(216,178,90,.35))}
+.d-a .wh{padding:13px 18px 8px}
+.d-a .ttl{font:700 19px "Cormorant SC",serif;letter-spacing:.09em;color:var(--g1);text-shadow:0 1px 0 #000,0 0 14px rgba(216,178,90,.3)}
+.d-a .stp{font:600 14px "Cormorant SC",serif;letter-spacing:.06em;color:var(--mu)}
+.d-a .hb,.d-a .btn{background:linear-gradient(#2c2316,#18120b);border:1px solid var(--g3);color:var(--g1);font-family:"Cormorant SC",serif;font-weight:700;font-size:14px;letter-spacing:.04em;border-radius:2px;box-shadow:inset 0 0 0 2px #120d09,inset 0 0 0 3px rgba(216,178,90,.28)}
+.d-a .btn.pri{background:linear-gradient(#f3dc9a,#b78a30 55%,#8d6a22);color:#1b1206;border-color:#f6e2a0;text-shadow:0 1px 0 rgba(255,255,255,.35);padding:4px 18px;font-size:15px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.35),0 0 12px rgba(216,178,90,.3)}
+.d-a .hb{font-size:15px}
+.d-a .body{padding:2px 18px 14px}
+.d-a .sec{margin:9px 0 3px;font:700 15px "Cormorant SC",serif;letter-spacing:.1em;color:var(--g2);cursor:pointer}
+.d-a .sec .cnt{margin-left:auto;font:600 13px "Alegreya Sans";color:var(--mu);letter-spacing:0}
+.d-a .sec::before{content:"";width:7px;height:7px;background:var(--g2);transform:rotate(45deg);flex:none}
+.d-a .dv i{background:linear-gradient(90deg,transparent,var(--g3) 40%,var(--g2))}
+.d-a .dv i:last-child{background:linear-gradient(270deg,transparent,var(--g3) 40%,var(--g2))}
+.d-a .dv svg{color:var(--g2)}
+.d-a .goal{display:flex;gap:10px;padding:7px 8px 8px 6px;margin:0 -6px;border-radius:3px;transition:background .25s,transform .25s;position:relative}
+.d-a .goal:hover{background:linear-gradient(90deg,rgba(216,178,90,.12),transparent);transform:translateX(2px)}
+.d-a .gmain{flex:1;min-width:0}
+.d-a .ico{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:14px;flex:none;
+  background:radial-gradient(circle at 35% 30%,#3a2d19,#120d08 75%);
+  box-shadow:0 0 0 1px #000,0 0 0 3px #c39a45,0 0 0 4px #000,inset 0 0 7px #000,0 0 10px rgba(216,178,90,.25)}
+.d-a .name{font-size:15px;font-weight:500}
+.d-a .val{font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+.d-a .goal.done .name{color:var(--mu)}
+.d-a .meter{height:9px;margin:5px 0 0;background:#0a0704;border:1px solid #6b5326;border-radius:5px;position:relative;overflow:hidden;box-shadow:inset 0 1px 3px #000}
+.d-a .fill{display:block;height:100%;width:var(--p);border-radius:4px;background:linear-gradient(180deg,#f6e2a0,#d8b25a 45%,#a8781f);position:relative;overflow:hidden;animation:grow 1.1s cubic-bezier(.2,.7,.2,1) both}
+.d-a .fill::after{content:"";position:absolute;top:0;bottom:0;width:26%;left:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);animation:shine 4.8s linear infinite;animation-delay:-1.4s}
+.d-a .goal.done .fill{background:linear-gradient(180deg,#d6e6a0,#9cb64c 45%,#5f7a22)}
+.d-a .detail{font-size:12.5px;color:var(--mu);margin-top:4px;font-style:italic}
+.d-a .seal{width:24px;height:24px;color:#2a1a04;font-size:12px}
+.d-a .chk{border:1px solid var(--g2);transform:rotate(45deg);background:#120d09;margin:0 3px}
+.d-a .chk b{transform:rotate(-45deg)}
+.d-a .tools .btn{padding:0 7px;line-height:17px;font-size:14px}
+.d-a .foot{font:600 12px "Cormorant SC";letter-spacing:.14em;text-align:center;color:#8b7a55;margin-top:6px}
+.d-a .carry{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:14px}
+.d-a .carry .name{font-size:14px}
+.d-a .steps{gap:6px;padding:0 18px;align-items:center}
+.d-a .steps i{flex:1;height:5px;border:1px solid #6b5326;border-radius:3px;background:#0a0704}
+.d-a .steps i.on{background:linear-gradient(90deg,#a8781f,#f6e2a0);box-shadow:0 0 8px rgba(216,178,90,.5)}
+.d-a .wiz .body{padding:12px 20px 4px}
+.d-a h3{margin:0 0 2px;font:700 20px "Cormorant SC",serif;letter-spacing:.05em;color:var(--g1)}
+.d-a .sub{font-size:14px;color:var(--mu);margin-bottom:10px}
+.d-a .presets{color:var(--mu);font-size:13.5px}
+.d-a .tile{background:linear-gradient(#211a11,#150f09);border:1px solid #4d3d22;box-shadow:inset 0 0 0 3px #150f09,inset 0 0 0 4px rgba(216,178,90,.2)}
+.d-a .tile .ico{width:32px;height:32px}
+.d-a .tile:hover{transform:translateY(-2px);border-color:var(--g2);box-shadow:inset 0 0 0 3px #150f09,inset 0 0 0 4px rgba(216,178,90,.5),0 6px 14px rgba(0,0,0,.5)}
+.d-a .tile.sel{border-color:var(--g1);box-shadow:inset 0 0 0 3px #150f09,inset 0 0 0 4px var(--g2),0 0 14px rgba(216,178,90,.4)}
+.d-a .tile.sel::after{content:"";position:absolute;top:-4px;left:50%;width:8px;height:8px;margin-left:-4px;background:var(--g1);transform:rotate(45deg);box-shadow:0 0 6px var(--g2)}
+.d-a .tile{font-size:13.5px;font-weight:500}
+.d-a .tile small{color:var(--mu);font-size:11.5px}
+.d-a .wf{padding:12px 20px 18px}
+.d-a .toast{display:flex;align-items:center;gap:16px;padding:16px 26px 16px 20px;animation:pop .7s cubic-bezier(.2,.8,.2,1) both}
+.d-a .toast .seal{width:54px;height:54px;font-size:26px;color:#2a1a04;filter:drop-shadow(0 0 10px rgba(216,178,90,.55))}
+.d-a .toast .t1{font:700 20px "Cormorant SC",serif;letter-spacing:.12em;color:var(--g1)}
+.d-a .toast .t2{font-size:16px;margin-top:1px}
+.d-a .toast .t3{font-size:13px;color:var(--mu);font-style:italic;margin-top:2px}
+.d-a .main .tabsrow{padding:0 16px;gap:13px;border-bottom:1px solid #4d3d22;margin-top:2px}
+.d-a .main .tb{font:700 14px "Cormorant SC",serif;letter-spacing:.09em;color:var(--mu);padding:8px 2px 7px;position:relative;cursor:pointer}
+.d-a .main .tb:hover{color:var(--g1)}
+.d-a .main .tb.on{color:var(--g1)}
+.d-a .main .tb.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-top:1px solid var(--g2);border-bottom:1px solid var(--g2)}
+.d-a .main .tb.on::before{content:"";position:absolute;left:50%;bottom:-6px;width:7px;height:7px;margin-left:-4px;background:var(--g2);transform:rotate(45deg)}
+.d-a .card{padding:11px 13px 12px;background:linear-gradient(#1c150e,#130e09);border:1px solid #4d3d22;box-shadow:inset 0 0 0 3px #130e09,inset 0 0 0 4px rgba(216,178,90,.18)}
+.d-a .card h5{margin:0 0 6px;font:700 15px "Cormorant SC";letter-spacing:.09em;color:var(--g2)}
+.d-a .big{font:700 30px "Cormorant SC",serif;color:var(--g1);letter-spacing:.02em;line-height:1}
+.d-a .tr{display:flex;align-items:center;gap:9px;padding:4px 0;font-size:14px}
+.d-a .tr .pr{margin-left:auto;color:var(--g2);font-weight:700}
+.d-a .tr .ico{width:24px;height:24px;font-size:11px;box-shadow:0 0 0 1px #000,0 0 0 2px #c39a45,0 0 0 3px #000,inset 0 0 5px #000}
+
+/* =====================================================================
+   B  ABENTEUER-TAGEBUCH
+   ===================================================================== */
+.d-b{--ink:#33200f;--mu:#6a4f33;--red:#8b2c1c;--brass:#e9c779;
+  --noise:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .2  0 0 0 0 .12  0 0 0 0 .05  0 0 0 .55 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+  background:radial-gradient(ellipse at 50% 0,#33241a 0,transparent 60%),#150e08;font-family:"Crimson Pro",Georgia,serif;color:var(--ink)}
+.d-b .frame{background:var(--noise),linear-gradient(160deg,#4a301c,#2a190d 70%,#22130a);border:2px solid #0f0804;border-radius:7px;
+  box-shadow:0 14px 30px rgba(0,0,0,.6),inset 0 0 0 1px #6b4a2a,inset 0 0 30px rgba(0,0,0,.5)}
+.d-b .frame::before{content:"";position:absolute;inset:6px;border:1.5px dashed #b58b4c;border-radius:4px;opacity:.7;pointer-events:none}
+.d-b .co{width:34px;height:34px;filter:drop-shadow(1px 2px 1px rgba(0,0,0,.6))}
+.d-b .co.tl{top:-4px;left:-4px}.d-b .co.tr{top:-4px;right:-4px}.d-b .co.bl{bottom:-4px;left:-4px}.d-b .co.br{bottom:-4px;right:-4px}
+.d-b .wh{padding:16px 22px 8px}
+.d-b .bar .ttl{font-size:19px;white-space:nowrap}
+.d-b .ttl{font:400 22px "IM Fell English SC",Georgia,serif;letter-spacing:.07em;color:var(--brass);text-shadow:0 2px 0 #000,0 0 10px rgba(233,199,121,.25)}
+.d-b .stp{font:700 17px "Caveat",cursive;color:#d6b98a}
+.d-b .hb,.d-b .btn{font-family:"IM Fell English SC",serif;font-size:14px;color:#2a1a06;background:linear-gradient(#ecc977,#b3873a 60%,#8d6422);border:1px solid #4e3510;border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 1px 0 #000}
+.d-b .btn.pri{background:linear-gradient(#b8402a,#7a1f12);color:#fbe9c0;border-color:#3d0d06;padding:4px 18px;font-size:15px;text-shadow:0 1px 0 #000}
+.d-b .body{margin:0 12px;padding:10px 14px 12px;background:var(--noise),radial-gradient(ellipse at 50% 40%,#e6d3a8,#d3bb86 85%),#d6c08f;border-radius:3px;
+  box-shadow:inset 0 0 38px rgba(90,55,20,.55),inset 0 0 0 1px rgba(60,35,10,.5),0 2px 0 #6b4a2a}
+.d-b .sec{margin:6px 0 2px;font:700 21px "Caveat",cursive;color:var(--red);cursor:pointer;line-height:1}
+.d-b .sec .cnt{margin-left:auto;font:italic 400 14px "Crimson Pro";color:var(--mu)}
+.d-b .dv i{background:linear-gradient(90deg,transparent,#8a6a3e);height:1.5px}
+.d-b .dv i:last-child{background:linear-gradient(270deg,transparent,#8a6a3e)}
+.d-b .dv svg{color:#8a6a3e}
+.d-b .goal{display:flex;gap:10px;padding:6px 6px 7px;margin:0 -6px;border-radius:3px;transition:background .25s,transform .25s;position:relative}
+.d-b .goal:hover{background:rgba(120,70,20,.13);transform:rotate(-.5deg)}
+.d-b .gmain{flex:1;min-width:0}
+.d-b .ico{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:14px;flex:none;border:2px solid var(--ink);background:rgba(255,248,220,.45);box-shadow:inset 0 0 0 2px rgba(255,255,255,.25),1px 1px 0 rgba(0,0,0,.25)}
+.d-b .name{font-size:16.5px;font-weight:600;color:var(--ink)}
+.d-b .val{font:italic 400 14px "Crimson Pro";color:var(--mu);font-variant-numeric:tabular-nums}
+.d-b .goal.done .name{text-decoration:line-through;text-decoration-color:rgba(139,44,28,.55);color:var(--mu)}
+.d-b .chain{display:flex;justify-content:space-between;margin:5px 2px 0;position:relative;height:12px;align-items:center}
+.d-b .chain::before{content:"";position:absolute;left:0;right:0;top:50%;height:1.5px;background:#6a4f33;opacity:.7}
+.d-b .chain b{position:relative;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#c9b080,#a58a58);box-shadow:inset 0 1px 2px rgba(60,35,10,.7)}
+.d-b .chain b.on{background:radial-gradient(circle at 32% 28%,#fff 0 9%,var(--gc) 12%,var(--gd) 80%);box-shadow:0 1px 2px rgba(0,0,0,.6);animation:bead .45s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(var(--i)*55ms)}
+@keyframes bead{from{transform:scale(0);opacity:0}}
+.d-b .detail{font:italic 400 14px "Crimson Pro";color:var(--mu);margin-top:3px}
+.d-b .seal{width:28px;height:28px;color:#f7d9a8;font-size:14px;transform:rotate(-8deg);filter:drop-shadow(1px 2px 1px rgba(0,0,0,.5))}
+.d-b .chk{border:2px solid var(--ink);background:rgba(255,248,220,.5);border-radius:2px;color:var(--red);font-weight:700}
+.d-b .tools .btn{padding:0 7px;line-height:17px;font-size:14px}
+.d-b .foot{font:italic 400 13px "Crimson Pro";text-align:center;color:var(--mu);margin-top:4px}
+.d-b .carry{display:flex;gap:8px;align-items:center;padding:5px 0;font-size:15px}
+.d-b .steps{justify-content:space-between;padding:0 30px 8px;position:relative;margin-top:-2px}
+.d-b .steps::before{content:"";position:absolute;left:36px;right:36px;top:6px;border-top:2px dashed #b58b4c;opacity:.7}
+.d-b .steps i{width:13px;height:13px;border-radius:50%;border:2px solid #b58b4c;background:#2a190d;position:relative}
+.d-b .steps i.on{background:radial-gradient(circle at 35% 30%,#fff 0 8%,#d9553c 12%,#7a1f12);border-color:#e9c779}
+.d-b h3{margin:0 0 0;font:400 24px "IM Fell English SC",serif;color:var(--ink);letter-spacing:.03em}
+.d-b .sub{font:italic 400 15px "Crimson Pro";color:var(--mu);margin-bottom:8px}
+.d-b .presets{color:var(--mu);font-size:14.5px}
+.d-b .tile{background:rgba(255,248,222,.38);border:1.5px solid #8a6a3e;border-radius:3px;color:var(--ink);font-size:14.5px;font-weight:600}
+.d-b .tile small{color:var(--mu);font-weight:400;font-size:12px}
+.d-b .tile .ico{width:32px;height:32px}
+.d-b .tile:hover{transform:rotate(-1.5deg) translateY(-2px);background:rgba(255,248,222,.65);box-shadow:2px 3px 0 rgba(60,35,10,.35)}
+.d-b .tile.sel{border-color:var(--red);background:rgba(255,248,222,.75);transform:rotate(-1deg)}
+.d-b .tile.sel::after{content:"gewählt";position:absolute;right:-6px;top:-8px;font:700 13px "Caveat";color:#f7d9a8;background:var(--red);padding:0 6px;border-radius:2px;transform:rotate(7deg);box-shadow:1px 1px 0 #000}
+.d-b .wf{padding:12px 22px 18px}
+.d-b .toast{margin:10px 0 0 14px;padding:14px 22px 14px 16px;display:flex;align-items:center;gap:14px;width:410px;transform:rotate(-2.5deg);animation:stamp .6s cubic-bezier(.2,1.2,.3,1) both;
+  background:var(--noise),linear-gradient(#e6d3a8,#d3bb86);border:3px double var(--red);border-radius:5px;box-shadow:3px 5px 0 rgba(0,0,0,.45),inset 0 0 26px rgba(90,55,20,.45);color:var(--red)}
+.d-b .toast::before{display:none}
+.d-b .toast .seal{width:50px;height:50px;font-size:24px}
+.d-b .toast .t1{font:400 22px "Special Elite",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--red);opacity:.92;border-bottom:2px solid var(--red);display:inline-block;line-height:1.15}
+.d-b .toast .t2{font:700 21px "Caveat",cursive;color:var(--ink);margin-top:3px}
+.d-b .toast .t3{font:italic 400 14px "Crimson Pro";color:var(--mu)}
+@keyframes stamp{0%{opacity:0;transform:rotate(-8deg) scale(1.5)}60%{opacity:1;transform:rotate(-2deg) scale(.97)}100%{opacity:1;transform:rotate(-2.5deg) scale(1)}}
+.d-b .main .tabsrow{padding:0 20px;gap:4px;margin-top:2px;position:relative;z-index:2;margin-bottom:-1px}
+.d-b .main .tb{font:400 14px "IM Fell English SC",serif;letter-spacing:.02em;padding:7px 9px 6px;color:#d6b98a;background:linear-gradient(#3b2514,#25150a);border:1px solid #0f0804;border-bottom:0;border-radius:6px 6px 0 0;cursor:pointer;transition:transform .2s}
+.d-b .main .tb:hover{transform:translateY(-2px);color:#fff0c9}
+.d-b .main .tb.on{background:#d9c38f;color:var(--ink);padding-bottom:8px}
+.d-b .main .body{margin:0 12px;border-radius:0 3px 3px 3px}
+.d-b .card{padding:10px 12px;background:rgba(255,248,222,.4);border:1.5px solid #8a6a3e;border-radius:3px}
+.d-b .card h5{margin:0 0 5px;font:700 20px "Caveat";color:var(--red);line-height:1}
+.d-b .big{font:400 30px "IM Fell English SC",serif;color:var(--ink);line-height:1}
+.d-b .tr{display:flex;align-items:center;gap:9px;padding:4px 0;font-size:15px;font-weight:600}
+.d-b .tr .pr{margin-left:auto;font:italic 600 15px "Crimson Pro";color:var(--red)}
+.d-b .tr .ico{width:24px;height:24px;font-size:11px;border-width:1.5px}
+
+/* =====================================================================
+   C  JUWELEN & GLUT
+   ===================================================================== */
+.d-c{--tx:#f6eadf;--mu:#bfa795;--em:#ff7a1f;--em2:#ffc56a;
+  background:radial-gradient(ellipse at 50% 120%,#4a1a08 0,transparent 55%),radial-gradient(ellipse at 10% -10%,#2a1410 0,transparent 50%),#0b0708;font-family:"Mulish",sans-serif;color:var(--tx)}
+.d-c .frame{background:radial-gradient(120% 55% at 50% 125%,rgba(255,100,25,.2),transparent 65%),linear-gradient(180deg,#1b1112,#0f0a0b);border:1px solid rgba(255,150,70,.38);border-radius:7px;
+  box-shadow:0 0 0 1px #000,0 0 26px rgba(255,100,20,.16),0 14px 34px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,210,150,.3),inset 0 0 36px rgba(255,90,20,.06)}
+.d-c .wh{padding:13px 18px 9px}
+.d-c .ttl{font:400 19px "Marcellus",serif;letter-spacing:.1em;text-transform:uppercase;color:#ffdca8;text-shadow:0 0 14px rgba(255,140,40,.65)}
+.d-c .stp{font-size:12.5px;color:var(--mu)}
+.d-c .hb,.d-c .btn{font-family:"Mulish";font-weight:700;font-size:12.5px;color:#ffe3bd;background:linear-gradient(#2b1a17,#1a0f0e);border:1px solid rgba(255,150,70,.4);border-radius:5px}
+.d-c .btn:hover,.d-c .hb:hover{box-shadow:0 0 12px rgba(255,120,40,.45);border-color:var(--em2)}
+.d-c .btn.pri{background:linear-gradient(#ff9a3a,#d9480f);color:#1d0b03;border-color:#ffc56a;box-shadow:0 0 16px rgba(255,110,30,.5);padding:5px 18px;font-size:13.5px}
+.d-c .body{padding:2px 18px 14px}
+.d-c .sec{margin:9px 0 2px;font:700 11.5px "Mulish";letter-spacing:.16em;text-transform:uppercase;color:var(--em2);cursor:pointer}
+.d-c .sec .cnt{margin-left:auto;color:var(--mu);letter-spacing:0;font-weight:600}
+.d-c .dv i{background:linear-gradient(90deg,transparent,rgba(255,130,40,.7))}
+.d-c .dv i:last-child{background:linear-gradient(270deg,transparent,rgba(255,130,40,.7))}
+.d-c .dv svg{filter:drop-shadow(0 0 5px #ff8a2a)}
+.d-c .goal{display:flex;gap:10px;padding:8px 8px 9px 9px;margin:3px -6px;border-radius:6px;position:relative;transition:background .25s,box-shadow .25s}
+.d-c .goal::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:2px;border-radius:2px;background:var(--gem);box-shadow:0 0 8px var(--gem);opacity:.75}
+.d-c .goal:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--gem) 16%,transparent),transparent);}
+.d-c .gmain{flex:1;min-width:0}
+.d-c .ico{width:26px;height:26px;display:grid;place-items:center;font-size:12px;flex:none;color:#fff;position:relative;
+  clip-path:polygon(25% 0,75% 0,100% 32%,50% 100%,0 32%);background:linear-gradient(135deg,color-mix(in srgb,var(--gem) 60%,#fff) 0,var(--gem) 45%,color-mix(in srgb,var(--gem) 45%,#000) 100%)}
+.d-c .icow{filter:drop-shadow(0 0 5px var(--gem));flex:none;display:block}
+.d-c .ico::after{content:"";position:absolute;left:25%;right:25%;top:0;height:32%;background:rgba(255,255,255,.3)}
+.d-c .ico span{position:relative;z-index:2;text-shadow:0 1px 1px rgba(0,0,0,.6);margin-top:-3px}
+.d-c .name{font-size:14px;font-weight:600}
+.d-c .val{font-size:12.5px;color:var(--mu);font-variant-numeric:tabular-nums;font-weight:600}
+.d-c .goal.done .name{color:var(--mu)}
+.d-c .tube{position:relative;height:11px;margin-top:6px;border-radius:7px;background:#160c0b;border:1px solid rgba(255,160,80,.28);box-shadow:inset 0 2px 4px #000,0 0 0 1px rgba(0,0,0,.6)}
+.d-c .fill{display:block;height:100%;width:var(--p);border-radius:7px;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent 38%),linear-gradient(90deg,color-mix(in srgb,var(--gem) 40%,#2a0800),var(--gem) 65%,color-mix(in srgb,var(--gem) 55%,#fff));box-shadow:0 0 12px var(--gem),0 0 3px var(--gem);animation:grow 1.1s cubic-bezier(.2,.7,.2,1) both;position:relative}
+.d-c .goal.done .fill{filter:saturate(.75) brightness(.9);box-shadow:0 0 8px var(--gem)}
+.d-c .sparks{position:absolute;top:50%;left:var(--p);width:0;height:0;animation:fade 1s both}
+@keyframes fade{from{opacity:0}}
+.d-c .sparks b{position:absolute;left:-1px;top:-1px;width:3px;height:3px;border-radius:50%;background:#fff3c8;box-shadow:0 0 5px 1px var(--em2);animation:spark 1.9s ease-out infinite}
+.d-c .sparks b:nth-child(1){animation-delay:-.2s;--dx:-6px}
+.d-c .sparks b:nth-child(2){animation-delay:-.9s;--dx:5px;width:2px;height:2px}
+.d-c .sparks b:nth-child(3){animation-delay:-1.5s;--dx:12px}
+.d-c .sparks b:nth-child(4){animation-delay:-1.1s;--dx:-12px;width:2px;height:2px}
+@keyframes spark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx),-20px) scale(.2);opacity:0}}
+.d-c .detail{font-size:12px;color:var(--mu);margin-top:5px}
+.d-c .seal{width:22px;height:22px;color:#06220f;font-size:12px}
+.d-c .seal svg{filter:drop-shadow(0 0 6px #3ddc84)}
+.d-c .chk{border:1px solid var(--em2);border-radius:4px;background:#160c0b;color:#06220f}
+.d-c .tools .btn{padding:0 7px;line-height:17px;font-size:14px}
+.d-c .foot{font-size:11px;letter-spacing:.14em;text-align:center;color:#7d6355;margin-top:6px;text-transform:uppercase}
+.d-c .carry{display:flex;gap:9px;align-items:center;padding:5px 0;font-size:13.5px}
+.d-c .steps{gap:6px;padding:0 18px}
+.d-c .steps i{flex:1;height:4px;border-radius:3px;background:#1d1210;border:1px solid rgba(255,160,80,.2)}
+.d-c .steps i.on{background:linear-gradient(90deg,#d9480f,#ffc56a);box-shadow:0 0 10px rgba(255,120,30,.7)}
+.d-c .wiz .body{padding:12px 20px 4px}
+.d-c h3{margin:0 0 2px;font:400 21px "Marcellus",serif;color:#ffe3bd;letter-spacing:.03em}
+.d-c .sub{font-size:13px;color:var(--mu);margin-bottom:10px}
+.d-c .presets{color:var(--mu);font-size:12.5px}
+.d-c .tile{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));border:1px solid rgba(255,160,80,.2);border-radius:7px;font-weight:700;font-size:12.5px;color:#f6eadf}
+.d-c .tile small{color:var(--mu);font-weight:400}
+.d-c .tile .icow{margin:0 auto 5px;transition:transform .25s}
+.d-c .tile .ico{width:30px;height:30px;font-size:14px}
+.d-c .tile:hover{border-color:var(--gem);box-shadow:0 0 16px color-mix(in srgb,var(--gem) 50%,transparent);transform:translateY(-2px)}
+.d-c .tile:hover .icow{transform:scale(1.12) rotate(-4deg)}
+.d-c .tile.sel{border-color:var(--gem);background:linear-gradient(180deg,color-mix(in srgb,var(--gem) 24%,transparent),rgba(255,255,255,.02));box-shadow:0 0 20px color-mix(in srgb,var(--gem) 55%,transparent),inset 0 0 12px color-mix(in srgb,var(--gem) 25%,transparent)}
+.d-c .wf{padding:12px 20px 18px}
+.d-c .toast{position:relative;display:flex;align-items:center;gap:15px;padding:18px 26px 18px 20px;animation:pop .6s cubic-bezier(.2,.8,.2,1) both;overflow:visible;border-color:rgba(61,220,132,.55);box-shadow:0 0 0 1px #000,0 0 30px rgba(61,220,132,.2),0 14px 34px rgba(0,0,0,.6),inset 0 1px 0 rgba(200,255,220,.3)}
+.d-c .toast .icow{--gem:#27c978}
+.d-c .toast .ico{width:48px;height:48px;font-size:22px}
+.d-c .toast .t1{font:400 20px "Marcellus";letter-spacing:.12em;text-transform:uppercase;color:#bdf5d3;text-shadow:0 0 14px rgba(61,220,132,.6)}
+.d-c .toast .t2{font-size:15px;font-weight:600;margin-top:1px}
+.d-c .toast .t3{font-size:12.5px;color:var(--mu)}
+.d-c .rain{position:absolute;left:0;right:0;top:-6px;height:100px;pointer-events:none}
+.d-c .rain b{position:absolute;bottom:14px;width:4px;height:4px;border-radius:50%;background:#fff1c4;box-shadow:0 0 6px 1px #ff9a3a;animation:rain 2.4s ease-out infinite}
+@keyframes rain{0%{transform:translate(0,0);opacity:0}12%{opacity:1}100%{transform:translate(var(--dx),-85px);opacity:0}}
+.d-c .main .tabsrow{padding:0 14px;gap:6px;margin-top:2px}
+.d-c .main .tb{font-weight:700;font-size:13px;color:var(--mu);padding:7px 12px;border-radius:15px;cursor:pointer;border:1px solid transparent;transition:all .2s}
+.d-c .main .tb:hover{color:#fff;border-color:rgba(255,160,80,.35)}
+.d-c .main .tb.on{color:#1d0b03;background:linear-gradient(#ffb04a,#e8590c);box-shadow:0 0 14px rgba(255,120,30,.55)}
+.d-c .card{padding:11px 13px 12px;border-radius:7px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));border:1px solid rgba(255,160,80,.2)}
+.d-c .card h5{margin:0 0 7px;font:700 11.5px "Mulish";letter-spacing:.14em;text-transform:uppercase;color:var(--em2)}
+.d-c .big{font:400 30px "Marcellus";color:#ffdca8;text-shadow:0 0 16px rgba(255,130,40,.55);line-height:1}
+.d-c .tr{display:flex;align-items:center;gap:9px;padding:4px 0;font-size:13.5px;font-weight:600}
+.d-c .tr .pr{margin-left:auto;color:var(--em2);font-weight:700}
+.d-c .tr .ico{width:22px;height:22px;font-size:10px}
+</style>
+</head>
+<body>
+
+<svg class="svgdefs" aria-hidden="true">
+  <defs>
+    <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbeab0"/><stop offset=".5" stop-color="#d8b25a"/><stop offset="1" stop-color="#9a7125"/></linearGradient>
+    <radialGradient id="gWax" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#e2604a"/><stop offset=".6" stop-color="#a42a18"/><stop offset="1" stop-color="#5e1209"/></radialGradient>
+    <radialGradient id="gEm" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#9ef3c0"/><stop offset=".55" stop-color="#27c978"/><stop offset="1" stop-color="#0d6b3c"/></radialGradient>
+    <linearGradient id="gBrass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1d27f"/><stop offset=".6" stop-color="#b3873a"/><stop offset="1" stop-color="#7a5418"/></linearGradient>
+  </defs>
+  <!-- Goldecke A -->
+  <symbol id="corA" viewBox="0 0 44 44">
+    <g fill="none" stroke="currentColor" stroke-linecap="round">
+      <path d="M2 42V13Q2 2 13 2H42" stroke-width="1.6"/>
+      <path d="M7 42V15Q7 7 15 7H42" stroke-width=".7"/>
+      <path d="M13 13c9 0 13 4 13 10 0 5-6 7-9 3-2-3 1-7 5-5" stroke-width="1.2"/>
+      <path d="M13 13c0 9 4 13 10 13" stroke-width="1.2"/>
+      <path d="M30 2c2 4 5 5 9 5M2 30c4 2 5 5 5 9" stroke-width=".9"/>
+    </g>
+    <path d="M2 -1 L5 2 L2 5 L-1 2Z" transform="translate(2.5 2.5)" fill="currentColor"/>
+    <circle cx="26" cy="24" r="1.6" fill="currentColor"/>
+  </symbol>
+  <!-- Messingecke B -->
+  <symbol id="corB" viewBox="0 0 34 34">
+    <path d="M1 1H25Q27 1 25 5 23 8 22 11 19 17 11 22 8 23 5 25 1 27 1 25V1Z" fill="url(#gBrass)" stroke="#3a2608" stroke-width="1"/>
+    <path d="M5 5H19Q16 12 10 16 7 18 5 19Z" fill="none" stroke="#7a5418" stroke-width=".8"/>
+    <circle cx="8" cy="8" r="2.6" fill="#f6e2a0" stroke="#3a2608" stroke-width=".8"/>
+  </symbol>
+  <symbol id="dvA" viewBox="0 0 60 16"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.1"><path d="M30 1.5 36 8 30 14.5 24 8Z" fill="currentColor"/><path d="M20 8c-4 0-6-4-10-4M20 8c-4 0-6 4-10 4M40 8c4 0 6-4 10-4M40 8c4 0 6 4 10 4"/><circle cx="6" cy="8" r="1.1" fill="currentColor"/><circle cx="54" cy="8" r="1.1" fill="currentColor"/></g></symbol>
+  <symbol id="dvB" viewBox="0 0 80 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.2"><path d="M40 1l3 9 9 2-9 2-3 9-3-9-9-2 9-2Z" fill="currentColor" fill-opacity=".35"/><circle cx="40" cy="12" r="2" fill="currentColor"/><path d="M26 12c-5 0-6-6-12-6M26 12c-5 0-6 6-12 6M54 12c5 0 6-6 12-6M54 12c5 0 6 6 12 6"/><path d="M14 6c-3-2-5 1-3 3M14 18c-3 2-5-1-3-3M66 6c3-2 5 1 3 3M66 18c3 2 5-1 3-3"/></g></symbol>
+  <symbol id="dvC" viewBox="0 0 20 16"><path d="M10 1 17 8 10 15 3 8Z" fill="#ffb04a" stroke="#ffe3bd" stroke-width="1"/><path d="M10 1 13 8 10 15 7 8Z" fill="#fff3c8" fill-opacity=".6"/></symbol>
+</svg>
+
+<div class="top">
+  <h1>Waymark – Entwürfe „eleganter und verspielter“</h1>
+  <p>Das sind <b>Entwürfe im Browser, nicht das Spiel</b>. Drei neue Richtungen zum Vergleich mit „Modern warm“ (heute). Alle Maße wie im Addon (Leiste 260 breit); Schriften kommen hier von Google Fonts und stehen als Ersatz für Spielschriften (siehe Kasten je Richtung). Klicken geht: „+“/„−“, Reiter, Kacheln, „Meldung erneut zeigen“.</p>
+  <div class="tabs" id="tabs">
+    <button data-d="w">Modern warm (heute)</button>
+    <button data-d="a">A · Goldfiligran</button>
+    <button data-d="b">B · Abenteuer-Tagebuch</button>
+    <button data-d="c">C · Juwelen &amp; Glut</button>
+    <button id="replay" style="margin-left:auto">Meldung erneut zeigen</button>
+  </div>
+</div>
+
+<div id="dirs"></div>
+
+<div class="dir" id="dir-w"><iframe class="old" src="vorschau.html" title="Modern warm (heute)"></iframe></div>
+
+<script>
+const fmt = n => n.toLocaleString('de-DE');
+/* c = helle Farbe (dunkle Ränder), d = dunkle Tinte (für Pergament), gem = Edelsteinname */
+const CAT = {
+  gold:{i:'●',c:'#f2b21c',d:'#8a5d00',n:'Gold',w:'sparen oder farmen',gem:'Bernstein'},
+  rep:{i:'⚑',c:'#4d8dff',d:'#1f4f9e',n:'Ruf',w:'Stufe oder Punkte',gem:'Saphir'},
+  prof:{i:'⚒',c:'#e0803a',d:'#8a4310',n:'Beruf',w:'Rang steigern',gem:'Karneol'},
+  level:{i:'▲',c:'#a47bff',d:'#5a3a9e',n:'Stufe',w:'Stufe oder Erfahrung',gem:'Amethyst'},
+  items:{i:'■',c:'#2fc9ae',d:'#106b5a',n:'Gegenstände',w:'sammeln, besitzen',gem:'Türkis'},
+  quest:{i:'!',c:'#f4d23a',d:'#7d6400',n:'Quests',w:'Reihen und Zugänge',gem:'Citrin'},
+  spell:{i:'✦',c:'#ff6fcf',d:'#9a2a7a',n:'Fähigkeit',w:'lernen',gem:'Rosenquarz'},
+  honor:{i:'⚔',c:'#f0524f',d:'#8a1f1c',n:'Ehre',w:'Siege heute',gem:'Rubin',off:true},
+  raid:{i:'☠',c:'#b9c0cf',d:'#4a5262',n:'Raid',w:'diese Woche',gem:'Bergkristall'},
+  free:{i:'✎',c:'#6fd36a',d:'#2c6e2a',n:'Eigenes Ziel',w:'Zähler oder Häkchen',gem:'Smaragd'}
+};
+const goals = [
+  {sp:'today',cat:'gold',name:'Heute 100 g farmen',cur:63,tgt:100,unit:'g',detail:'Als Nächstes: Schlachtfeld-Runde, netto heute +41 g'},
+  {sp:'today',cat:'rep',name:'Heute 3.000 Ruf: Donnerfels',cur:2100,tgt:3000,detail:'Als Nächstes: 2 Aufträge in Donnerfels'},
+  {sp:'today',cat:'free',name:'Schwarzlotus pflücken',cur:2,tgt:5,counter:true},
+  {sp:'today',cat:'free',name:'Flasks für Raid kaufen',check:true,on:false},
+  {sp:'long',cat:'quest',name:'Onyxia-Vorquest',cur:3,tgt:7,detail:'Als Nächstes: Warlord Rend besiegen',fav:true},
+  {sp:'long',cat:'gold',name:'10.000 g sparen',cur:4325,tgt:10000,unit:'g'},
+  {sp:'long',cat:'prof',name:'Alchemie 300',cur:300,tgt:300}
+];
+const carry = [{cat:'items',name:'Heute 20 Runenstoff'}];
+const pct = g => g.check ? (g.on?1:0) : Math.min(1,g.cur/g.tgt);
+const valText = g => g.check ? (g.on?'erledigt':'offen') : (g.unit==='g' ? fmt(g.cur)+' g / '+fmt(g.tgt)+' g' : fmt(g.cur)+' / '+fmt(g.tgt));
+
+/* gezackte Siegelform */
+function scallop(n,ro,ri,jit){
+  let pts=[]; for(let i=0;i<n*2;i++){ const a=Math.PI*i/n, r=(i%2?ri:ro)*(1+(jit?((Math.sin(i*7.3)*.06)):0)); pts.push((Math.cos(a)*r).toFixed(2)+','+(Math.sin(a)*r).toFixed(2)); }
+  return pts.join(' ');
+}
+function seal(d,cls=''){
+  if(d==='a') return `<span class="seal ${cls}"><svg viewBox="-12 -12 24 24"><polygon points="${scallop(14,11.5,10,0)}" fill="url(#gGold)" stroke="#6b4c12" stroke-width=".5"/><circle r="8" fill="none" stroke="#6b4c12" stroke-width=".5"/><circle r="9" fill="none" stroke="#fbeab0" stroke-width=".35" opacity=".7"/></svg><b>✓</b></span>`;
+  if(d==='b') return `<span class="seal ${cls}"><svg viewBox="-12 -12 24 24"><polygon points="${scallop(11,11.3,9.2,1)}" fill="url(#gWax)" stroke="#3d0d06" stroke-width=".5"/><circle r="7" fill="none" stroke="#f0a58f" stroke-width=".5" opacity=".6"/></svg><b>✓</b></span>`;
+  return `<span class="seal ${cls}"><svg viewBox="-12 -12 24 24"><polygon points="0,-11.5 8,-6 11,2 0,11.5 -11,2 -8,-6" fill="url(#gEm)" stroke="#bdf5d3" stroke-width=".6"/><polygon points="-8,-6 0,-11.5 8,-6 0,-3" fill="#fff" opacity=".35"/></svg><b>✓</b></span>`;
+}
+function ico(d,cat){
+  const c=CAT[cat];
+  if(d==='a') return `<span class="ico" style="color:${c.c}">${c.i}</span>`;
+  if(d==='b') return `<span class="ico" style="color:${c.d}">${c.i}</span>`;
+  return `<span class="icow" style="--gem:${c.c}"><span class="ico"><span>${c.i}</span></span></span>`;
+}
+const corners = (d,k) => d==='c' ? '' : ['tl','tr','bl','br'].map(p=>`<svg class="co ${p}" viewBox="0 0 ${d==='a'?44:34} ${d==='a'?44:34}"><use href="#cor${d.toUpperCase()}"/></svg>`).join('');
+const dv = d => `<div class="dv"><i></i><svg width="${d==='a'?60:d==='b'?80:20}" height="${d==='a'?16:d==='b'?24:16}"><use href="#dv${d.toUpperCase()}"/></svg><i></i></div>`;
+
+function meter(d,g){
+  const p = pct(g), pp = (p*100).toFixed(1)+'%';
+  if(g.check) return '';
+  if(d==='a') return `<div class="meter"><span class="fill" style="--p:${pp}"></span></div>`;
+  if(d==='b'){ const f=Math.round(p*12), c=CAT[g.cat]; return `<div class="chain" style="--gc:${c.c};--gd:${c.d}">${Array.from({length:12},(_,i)=>`<b class="${i<f?'on':''}" style="--i:${i}"></b>`).join('')}</div>`; }
+  return `<div class="tube"><span class="fill" style="--p:${pp}"></span>${p>0&&p<1?`<span class="sparks" style="--p:${pp}"><b></b><b></b><b></b><b></b></span>`:''}</div>`;
+}
+function goal(d,g){
+  const p=pct(g), done=p>=1, c=CAT[g.cat];
+  let tl='';
+  if(g.counter) tl=`<span class="tools"><button class="btn">−</button><button class="btn">+</button></span>`;
+  if(g.check) tl=`<span class="chk"><b>${g.on?'✓':''}</b></span>`;
+  return `<div class="goal ${done?'done':''}" style="--gem:${c.c}">${ico(d,g.cat)}<div class="gmain">
+    <div class="row1"><span class="name">${g.fav?'★ ':''}${g.name}</span>${g.check?`<span class="val">${valText(g)}</span>`:''}${done?seal(d):tl}</div>
+    ${meter(d,g)}${g.check?'':`<div class="val vl">${valText(g)}</div>`}${g.detail&&!done?`<div class="detail">${g.detail}</div>`:''}</div></div>`;
+}
+function barWin(d){
+  const list = sp => goals.filter(g=>g.sp===sp).sort((a,b)=>(pct(a)>=1)-(pct(b)>=1));
+  const sec = (t,sp)=>{ const l=list(sp); return `<div class="sec">${t}<span class="cnt">${l.filter(g=>pct(g)>=1).length}/${l.length}</span></div>`+l.map(g=>goal(d,g)).join(''); };
+  return `<section class="win frame bar">${corners(d)}<header class="wh"><h2 class="ttl">Meine Ziele</h2><button class="btn hb">+</button><button class="btn hb">‹</button><button class="btn hb">×</button></header>
+  <div class="body">
+    <div class="sec">Gestern offen<span class="cnt">1</span></div>
+    ${carry.map(c=>`<div class="carry">${ico(d,c.cat)}<span class="name">${c.name}</span><button class="btn">Wieder</button></div>`).join('')}
+    ${dv(d)}${sec('Heute','today')}${dv(d)}${sec('Langfristig','long')}
+    <div class="foot">Waymark · Entwurf</div></div></section>`;
+}
+function wizWin(d){
+  const tiles = Object.entries(CAT).map(([k,v])=>`<div class="tile ${k==='gold'?'sel':''} ${v.off?'off':''}" style="--gem:${v.c}" ${v.off?'title="Gerade nicht möglich"':''}>${ico(d,k)}${v.n}<small>${v.w}</small></div>`).join('');
+  return `<section class="win frame wiz">${corners(d)}<header class="wh"><h2 class="ttl">Neues Ziel</h2><span class="stp">Schritt 1 von 3</span></header>
+  <div class="steps"><i class="on"></i><i></i><i></i></div>
+  <div class="body"><h3>Was willst du erreichen?</h3><div class="sub">Wähle eine Art. Im nächsten Schritt legst du fest, wie viel.</div>
+  <div class="presets">Schnellstart: <button class="btn">Farmabend</button><button class="btn">Raidvorbereitung</button></div>
+  <div class="tiles">${tiles}</div></div>
+  <footer class="wf"><button class="btn left">Abbrechen</button><button class="btn pri">Weiter</button></footer></section>`;
+}
+function toastWin(d){
+  let inner;
+  if(d==='a') inner = `${seal('a')}<div><div class="t1">Ziel erreicht</div><div class="t2">Alchemie 300</div><div class="t3">Rang gemeistert – gut gebraut!</div></div>`;
+  if(d==='b') inner = `${seal('b')}<div><div class="t1">Ziel erreicht</div><div class="t2">Alchemie 300</div><div class="t3">im Tagebuch vermerkt</div></div>`;
+  if(d==='c'){ const rain=Array.from({length:30},(_,i)=>`<b style="left:${(i*37+11)%100}%;--dx:${((i*53)%40)-20}px;animation-delay:${-(i*0.37%2.4).toFixed(2)}s;animation-duration:${(1.8+(i%5)*.3).toFixed(1)}s"></b>`).join('');
+    inner = `<div class="rain">${rain}</div><span class="icow" style="--gem:#27c978"><span class="ico"><span>✓</span></span></span><div><div class="t1">Ziel erreicht</div><div class="t2">Alchemie 300</div><div class="t3">Der Stein glüht auf.</div></div>`; }
+  return `<section class="win frame toast" data-toast>${corners(d)}${inner}</section>`;
+}
+function mainWin(d){
+  const tb=['Übersicht','Ziele','Schätze','Heute Abend','Einstellungen'];
+  const rows=[['■','items','Runenstoffballen','12 g'],['✦','spell','Arkanes Kristall','48 g'],['●','gold','Seidenstoffballen','9 g']];
+  const bigbar = meter(d,{cat:'gold',cur:63,tgt:100,sp:'today'});
+  return `<section class="win frame main">${corners(d)}<header class="wh"><h2 class="ttl">Waymark</h2><button class="btn hb">×</button></header>
+  <div class="tabsrow">${tb.map((t,i)=>`<span class="tb ${i===0?'on':''}">${t}</span>`).join('')}</div>
+  <div class="body" style="padding-top:12px"><div class="cols2">
+    <div class="card" style="--gem:#f2b21c"><h5>Stand heute</h5><div class="big">+41 g</div><div class="muted" style="font-size:13px;opacity:.8;margin:3px 0 4px">von 100 g Tagesziel</div>${bigbar}</div>
+    <div class="card"><h5>Schätze in deiner Tasche</h5>${rows.map(r=>`<div class="tr" style="--gem:${CAT[r[1]].c}">${ico(d,r[1])}<span>${r[2]}</span><span class="pr">${r[3]}</span></div>`).join('')}</div>
+  </div><div class="foot" style="margin-top:10px;text-align:center;opacity:.7;font-size:12px">Abendplaner: noch 3 Schritte bis zum Feierabend</div></div></section>`;
+}
+function scene(d){
+  return `<div class="wrap scene d-${d}">
+    <div class="col"><div>${wizWin(d)}</div>${toastWin(d)}</div>
+    <div class="col">${barWin(d)}</div>
+    <div class="col">${mainWin(d)}</div></div>`;
+}
+const GAME = {
+ a:{t:'A · Goldfiligran',ok:['Ecken und Trenner als eigene .tga-Texturen (selbst gezeichnet, Lizenz eigen); Rahmen über Backdrop mit Eckenteilen oder vier Textur-Regionen.','Goldfassungen und das Goldsiegel mit Häkchen: runde Texturen mit Alpha, per SetVertexColor in Kategorie-Tönen einfärbbar.','Glanzlicht des Balkens: schmale Textur mit Alpha, per AnimationGroup (Translation, Wiederholung) über den Balken geschoben und am Rand abgeschnitten.','Doppellinien: zwei 1-Pixel-Linien als Texturen – im Spiel auf ganze Pixel achten (UI-Skalierung).'],
+   part:['Echte Kapitälchen gibt es nicht: als Großbuchstaben in zwei Schriftgrößen setzen oder Überschriften als Textur.','Die zarte Serifenschrift (Cormorant SC) ist fremd: im Spiel Friz Quadrata (Überschriften) und ARIALN (Text). Wirkt etwas derber.','Feine Haarlinien werden bei kleiner UI-Skala unscharf.'],
+   eff:'mittel (ca. 8 bis 10 Texturen, 2 Animationen, Theme.lua anpassen)',
+   font:'Ersetzt im Addon: Cormorant SC → FRIZQT__.TTF (Friz Quadrata) für Überschriften; Alegreya Sans → ARIALN.TTF für Text.'},
+ b:{t:'B · Abenteuer-Tagebuch',ok:['Leder und Pergament: zwei kachelbare Texturen (z. B. 256 x 256, selbst per Skript aus Rauschen erzeugt) als Hintergrund; Textfarben dunkel auf hell sind gut lesbar.','Wachssiegel, Messingecken, Kompassrose und Perlen: kleine .tga-Texturen; Perlenkette = 12 Texturen, je nach Fortschritt eingefärbt (kein Problem).','Stempel bei Meldungen: Textur mit Rahmen und fester Aufschrift „Ziel erreicht“, per AnimationGroup (Skalieren plus Ausblenden) auf das Fenster „gestempelt“.','Handschrift-Überschriften: Spielschrift Morpheus kommt dem nahe.'],
+   part:['Schräglagen: Texturen lassen sich drehen, Text nicht – gedrehte Zeilen oder Zielnamen im Stempel gehen im Spiel nur gerade. Schräg nur als Textur-Dekoration.','Tintenstrich mit unruhigem Rand und Pergamentrisse: nur als fertige Textur, nicht dynamisch.','Helles Pergament im dunklen Spiel ist ein starker Kontrast; sehr große Flächen blenden. Deckkraft-Regler nötig.'],
+   eff:'groß (viele Texturen, helle Fenster brauchen sorgfältiges Prüfen der Lesbarkeit)',
+   font:'Ersetzt im Addon: IM Fell English SC / Caveat → MORPHEUS.TTF (Überschriften, Stempeltext); Crimson Pro → ARIALN.TTF oder SKURRI.TTF für Fließtext.'},
+ c:{t:'C · Juwelen & Glut',ok:['Glut-Röhren: StatusBar mit heller Verlaufstextur plus eine zweite Textur im Mischmodus ADD für das Glühen, Farbe pro Zielart per SetVertexColor.','Edelsteine je Zielart: eine graue Gem-Textur, eingefärbt (Bernstein, Smaragd, Saphir …) – sieben Farben kosten keine zusätzlichen Dateien.','Funken: 3 bis 4 kleine Punkt-Texturen am Balkenende, je eine AnimationGroup (Translation nach oben plus Alpha); nur bei Änderung abspielen, dann kostet es nichts.','Funkenregen beim Toast: etwa 20 Punkt-Texturen, 2 Sekunden, danach ausblenden.'],
+   part:['Weiches Leuchten (Bloom/Unschärfe) gibt es nicht: nur Glow-Texturen mit weichem Alpha-Rand, die man selbst malen muss.','Der Glühen-Hintergrund unten im Fenster: ein Verlauf als Textur, kein Echtzeit-Licht.','Dauerhaft flackernde Funken bei vielen Zielen kosten Leistung – deshalb nur kurz bei Fortschritt.'],
+   eff:'mittel (ca. 6 Texturen, mehrere kleine Animationen, Funken-Logik)',
+   font:'Ersetzt im Addon: Marcellus → FRIZQT__.TTF; Mulish → ARIALN.TTF.'}
+};
+const root=document.getElementById('dirs');
+['a','b','c'].forEach(d=>{
+  const g=GAME[d];
+  root.insertAdjacentHTML('beforeend',`<div class="dir" id="dir-${d}">${scene(d)}
+   <div class="game"><h3>So ginge es im Spiel – ${g.t}</h3><div class="g3">
+    <div><h4>Machbar</h4><ul>${g.ok.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+    <div><h4>Nur angedeutet</h4><ul>${g.part.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+    <div><h4>Aufwand grob</h4><p style="margin:0"><span class="tag">${g.eff.split(' ')[0]}</span> ${g.eff.replace(/^\S+\s?/,'')}</p></div></div>
+    <div class="fonts">${g.font}</div></div></div>`);
+});
+function show(){
+  const h=(location.hash||'#a').slice(1);
+  document.querySelectorAll('.dir').forEach(e=>e.classList.toggle('on',e.id==='dir-'+h));
+  document.querySelectorAll('#tabs button[data-d]').forEach(b=>b.classList.toggle('on',b.dataset.d===h));
+}
+document.querySelectorAll('#tabs button[data-d]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.d;});
+addEventListener('hashchange',show); show();
+document.getElementById('replay').onclick=()=>{
+  document.querySelectorAll('[data-toast]').forEach(t=>{t.style.animation='none';void t.offsetWidth;t.style.animation='';});
+  document.querySelectorAll('.dir.on .fill').forEach(f=>{f.style.animation='none';void f.offsetWidth;f.style.animation='';});
+};
+</script>
+</body>
+</html>

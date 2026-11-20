@@ -355,3 +355,98 @@ end)
 ns.addHook("combatEnd", function()
   showNextGoal()
 end)
+
+---------------------------------------------------------------------------
+-- Kleine Meldung (0.7.1): eine Zeile oben in der Mitte, 4 Sekunden lang, ohne Klick (zum Beispiel "EXP-Buff Essen ist abgelaufen").
+-- Nicht der große Toast "Ziel erreicht". Mehrere Meldungen kommen nacheinander. Im Kampf bleibt das Feld zu und wartet;
+-- was gerade zu sehen war, kommt nicht noch einmal. Das Feld ändert nichts im Spiel und fängt keine Mausklicks.
+---------------------------------------------------------------------------
+
+local NOTE_SECONDS = 4
+local noteUi
+local noteQueue = {}
+local noteShowing = false
+local noteCurrent
+local noteGeneration = 0
+
+local function buildNote()
+  local frame = CreateFrame("Frame", "WaymarkNote", UIParent)
+  frame:SetSize(360, 26)
+  frame:SetPoint("TOP", UIParent, "TOP", 0, -150)
+  pcall(frame.SetFrameStrata, frame, "HIGH")
+  frame:EnableMouse(false)
+  local win = Theme.window(frame, { alpha = 0.95 })
+  local text = Theme.text(frame, "line")
+  text:SetPoint("LEFT", frame, "LEFT", 10, 0)
+  text:SetWidth(340)
+  pcall(text.SetJustifyH, text, "LEFT")
+  pcall(text.SetWordWrap, text, false)
+  pcall(text.SetMaxLines, text, 1)
+  frame:Hide()
+  return { frame = frame, text = text, win = win, fade = Theme.fadeIn(frame, 0.25) }
+end
+
+local showNextNote
+
+local function finishNote(generation)
+  if generation ~= noteGeneration then
+    return
+  end
+  if noteUi then
+    noteUi.frame:Hide()
+  end
+  noteShowing = false
+  noteCurrent = nil
+  if #noteQueue > 0 then
+    showNextNote()
+  end
+end
+
+showNextNote = function()
+  if noteShowing or #noteQueue == 0 then
+    return
+  end
+  if ns.inCombat() then
+    ns.afterCombat(showNextNote) -- im Kampf bleibt das Feld zu
+    return
+  end
+  if not noteUi then
+    noteUi = buildNote()
+    Toast.noteUi = noteUi
+  end
+  noteCurrent = table.remove(noteQueue, 1)
+  noteUi.text:SetText(noteCurrent)
+  noteUi.frame:Show()
+  noteUi.fade()
+  noteShowing = true
+  Toast.noteShows = (Toast.noteShows or 0) + 1
+  noteGeneration = noteGeneration + 1
+  local generation = noteGeneration
+  if not ns.after(NOTE_SECONDS, function()
+    finishNote(generation)
+  end) then
+    noteShowing = false -- ohne Zeitgeber bleibt das Feld stehen, bis die nächste Meldung kommt
+  end
+end
+
+-- Zeigt eine kleine Meldung (Text aus Locale.lua, fertig zusammengesetzt)
+function Toast.note(text)
+  if type(text) ~= "string" or text == "" then
+    return
+  end
+  noteQueue[#noteQueue + 1] = text
+  showNextNote()
+end
+
+ns.addHook("combatStart", function()
+  if noteUi then
+    noteCurrent = nil -- was zu sehen war, wurde gesehen: es kommt nicht noch einmal (je Ablauf höchstens eine Meldung)
+    noteUi.frame:Hide()
+    noteGeneration = noteGeneration + 1
+    noteShowing = false
+  end
+end)
+
+ns.addHook("combatEnd", function()
+  showNextNote()
+end)

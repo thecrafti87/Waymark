@@ -231,10 +231,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.7.0");
+  same("Version", env.ev("ns.version"), "0.7.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -256,7 +256,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.7\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.7\.1 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -795,7 +795,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "GoalBar.lua", "GoalWizard.lua"];
+    "Treasures/Valuables.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Bridges.lua", "Actions/Dock.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Hub.lua", "GoalBar.lua", "GoalWizard.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -5654,7 +5654,7 @@ function ablaufW10_ErinnerungsSchalter(env) {
   // die Schalter im Einstellungs-Feld
   env.openWin("treasures");
   env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
-  same("W10: Einstellungs-Feld: fünf Erinnerungs-Schalter, Post und Abklingzeit aus", ["mail", "cooldowns", "lockouts", "upkeep", "loginSummary"].map((n) => env.ev(`ns.Hub.isChecked(ns.Hub.ui.settings.rem.${n})`)), [false, false, true, true, true]);
+  same("W10: Einstellungs-Feld: sechs Erinnerungs-Schalter, Post und Abklingzeit aus", ["mail", "cooldowns", "lockouts", "upkeep", "xpbuffs", "loginSummary"].map((n) => env.ev(`ns.Hub.isChecked(ns.Hub.ui.settings.rem.${n})`)), [false, false, true, true, true, true]);
   env.exec("local b = ns.Hub.ui.settings.rem.mail b._scripts.OnClick(b)");
   same("W10: Klick schaltet wieder ein", env.ev("ns.db.settings.reminders.mail"), true);
   same("W10: Pawn-Schalter im Einstellungs-Feld", [env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.pawn)"), (() => { env.exec("local b = ns.Hub.ui.settings.pawn b._scripts.OnClick(b)"); return env.ev("ns.db.settings.usePawn"); })()], [false, true]);
@@ -8507,7 +8507,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.7.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.7.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8637,6 +8637,318 @@ function ablaufT7_Einblenden(env) {
   e.exec(`ns.Toast.goal("B")`);
   same("T7 Toast: der zweite Toast blendet wieder ein", [e.ev("ns.Toast.goalUi.text:GetText()"), e.ev("ns.Toast.goalUi.frame._groups[1]._plays")], ["B", 2]);
   e.clean("T7");
+}
+
+// ---------------------------------------------------------------------------
+// 0.7.1: Erinnerung "EXP-Buffs" (Reminders/XpBuffs.lua)
+// ---------------------------------------------------------------------------
+
+const XP = { food: 1243969, bag: 429959, item: 211527 };
+const XP_LEVEL20 = "Mock.world.player.level = 20";
+const xpLevel = (e, level) => e.exec(`Mock.world.player.level = ${level}`);
+const xpRows = (e) => e.ev(`(function() local rows, active = ns.XpBuffs.rows() if not rows then return nil end local out = {}
+  for _, r in ipairs(rows) do out[#out + 1] = { id = r.id, text = r.text, detail = r.detail, role = r.role, active = r.active == true, name = r.name, explain = r.explain } end
+  return { rows = out, active = active } end)()`);
+const xpTexts = (e) => (xpRows(e)?.rows ?? []).map((r) => r.text);
+const xpRem = (e) => e.ev(`(function() local t = {} for _, r in ipairs(ns.Reminders.list()) do if r.source == "xpbuffs" then
+  t[#t + 1] = { text = r.text, kind = r.kind, minutes = r.minutes, benefit = r.benefit, forMe = r.forMe } end end return t end)()`);
+const xpCheck = (e) => e.exec("ns.XpBuffs.check()");
+const xpNoteShows = (e) => e.ev("ns.Toast.noteShows or 0");
+const xpNoteText = (e) => e.ev("ns.Toast.noteUi and ns.Toast.noteUi.frame:IsShown() and ns.Toast.noteUi.text:GetText() or nil");
+const XP_FOOD_OFF = "Essen fehlt – Kochessen mit EXP-Bonus essen";
+const XP_BAG_MISSING = "Schlafsack fehlt – Questreihe ab Stufe 14 (Start Westfall/Brachland)";
+const XP_REST_OFF = "Keine Erholung – im Gasthaus ausloggen";
+
+// E1: der Zustand und die Erinnerungen
+function ablaufE1_ExpBuffs(env) {
+  env.boot({ before: XP_LEVEL20 });
+  env.advance(5);
+  const key = KEY;
+  same("E1 Version 0.7.1", env.ev("ns.version"), "0.7.1");
+  same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
+    [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
+  same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
+  same("E1 ...jede Zeile hat einen Namen und einen Satz 'wofür'", xpRows(env).rows.every((r) => tstring(r.name) && r.explain.length > 40), true);
+  const rem = xpRem(env);
+  same("E1 Erinnerungen: Essen (Planer-Art 'other', 1 Minute, hoher Nutzen) und der Schlafsack-Hinweis ohne Planer-Art", rem.map((r) => [r.text, r.kind ?? null, r.minutes ?? null, r.benefit ?? null, r.forMe]), [
+    ["Dir fehlt der EXP-Bonus durch Essen: Kochessen mit EXP-Bonus essen (+5 % Erfahrung).", "other", 1, 70, true],
+    ["Schlafsack fehlt – Questreihe ab Stufe 14 (Start Westfall/Brachland) gibt bis zu +3 % Erfahrung.", null, null, null, true]]);
+  same("E1 Schlüssel enthalten Charakter und Tag", env.ev(`(function() for _, r in ipairs(ns.Reminders.list()) do if r.source == 'xpbuffs' and string.find(r.key, 'xpbuffs:food:' .. ns.charKey() .. ':' .. math.floor(time() / 86400), 1, true) == 1 then return true end end return false end)()`), true);
+  // Essen aktiv
+  env.exec(`Mock.setAura(${XP.food}, 720, 1)`);
+  xpCheck(env);
+  same("E1 Essen aktiv: '+5 %' mit Restzeit, grün", [xpRows(env).rows[0].text, xpRows(env).rows[0].role, xpRows(env).rows[0].active], ["Essen +5 % · noch 12 min", "doneText", true]);
+  same("E1 ...die Essen-Erinnerung ist weg, der Schlafsack-Hinweis bleibt", xpRem(env).length, 1);
+  env.exec(`Mock.setAura(${XP.food}, 100, 1)`);
+  xpCheck(env);
+  same("E1 Essen mit 100 Sekunden Rest: gelb ('läuft bald ab')", [xpRows(env).rows[0].text, xpRows(env).rows[0].role], ["Essen +5 % · noch 1 min", "hint"]);
+  env.exec(`Mock.clearAura(${XP.food})`);
+  // Schlafsack: Stapel
+  env.exec(`Mock.setAura(${XP.bag}, 3000, 2)`);
+  xpCheck(env);
+  const bag2 = xpRows(env).rows.find((r) => r.id === "bag");
+  same("E1 Schlafsack mit 2 Stapeln: +2 % mit Restzeit und dem Hinweis 'noch liegen bleiben'", [bag2.text, bag2.detail, bag2.active], ["Schlafsack +2 % · noch 50 min", "Noch liegen bleiben: Der Bonus wächst bis +3 %.", true]);
+  env.exec(`Mock.setAura(${XP.bag}, 7200, 3)`);
+  xpCheck(env);
+  const bag3 = xpRows(env).rows.find((r) => r.id === "bag");
+  same("E1 Schlafsack mit 3 Stapeln: +3 %, Stunden, kein Zusatzhinweis", [bag3.text, bag3.detail ?? null], ["Schlafsack +3 % · noch 2 h 0 min", null]);
+  env.exec(`Mock.clearAura(${XP.bag})`);
+  // Schlafsack in den Taschen
+  env.exec(`Mock.defineItem(${XP.item}, { name = "Gemütlicher Schlafsack", quality = 1 }) Mock.put(0, 12, ${XP.item}, 1)`);
+  xpCheck(env);
+  same("E1 Schlafsack in den Taschen: 'Schlafsack benutzen' statt Questreihe", xpRows(env).rows.find((r) => r.id === "bag").text, "Schlafsack benutzen – der Buff fehlt");
+  const remBag = xpRem(env).find((r) => /Schlafsack-Bonus/.test(r.text));
+  same("E1 ...die Erinnerung ist ein Planer-Kandidat ('other', 1 Minute, hoher Nutzen)", [remBag?.kind, remBag?.minutes, remBag?.benefit], ["other", 1, 70]);
+  // Stufe 13: kein Schlafsack
+  xpLevel(env, 13);
+  xpCheck(env);
+  same("E1 unter Stufe 14: kein Schlafsack-Hinweis (Zeile und Erinnerung)", [xpRows(env).rows.map((r) => r.id), xpRem(env).filter((r) => /Schlafsack/.test(r.text)).length], [["food", "rested"], 0]);
+  xpLevel(env, 14);
+  xpCheck(env);
+  same("E1 ab Stufe 14 ist der Schlafsack da", xpRows(env).rows.map((r) => r.id), ["food", "bag", "rested"]);
+  xpLevel(env, 20);
+  // Erholung
+  env.exec("Mock.world.player.rested = 850");
+  xpCheck(env);
+  const rested = xpRows(env).rows.find((r) => r.id === "rested");
+  same("E1 Erholung 850 von 1000: 'Ausgeruht: 85 % einer Stufe', grün", [rested.text, rested.role, rested.active], ["Ausgeruht: 85 % einer Stufe", "doneText", true]);
+  same("E1 ...ohne Lederverarbeitung kein Zelt-Hinweis", [rested.detail ?? null, xpRem(env).filter((r) => /Lagerzelt/.test(r.text)).length], [null, 0]);
+  // Zelt: Lederverarbeitung ab 20 und Erholung unter 5 %
+  env.exec(`ns.db.chars[${JSON.stringify(key)}].professions = { { name = "Lederverarbeitung", rank = 19, maxRank = 75 } } Mock.world.player.rested = nil`);
+  xpCheck(env);
+  same("E1 Lederverarbeitung 19: kein Zelt-Hinweis", xpRem(env).filter((r) => /Lagerzelt/.test(r.text)).length, 0);
+  env.exec(`ns.db.chars[${JSON.stringify(key)}].professions = { { name = "Lederverarbeitung", rank = 20, maxRank = 75 } }`);
+  xpCheck(env);
+  const tentRow = xpRows(env).rows.find((r) => r.id === "rested");
+  const tentRem = xpRem(env).find((r) => /Lagerzelt/.test(r.text));
+  same("E1 Lederverarbeitung 20 und keine Erholung: Zelt-Hinweis in der Zeile und als Erinnerung (Planer 'other', 2 Minuten)", [tentRow.text, tentRow.detail, tentRem?.kind, tentRem?.minutes],
+    [XP_REST_OFF, "Oder ein Lagerzelt am Lagerfeuer aufstellen (Lederverarbeitung).", "other", 2]);
+  env.exec("Mock.world.player.rested = 30");
+  xpCheck(env);
+  same("E1 3 % Erholung: die Zeile zeigt den Wert und weiter den Zelt-Hinweis", [xpRows(env).rows.find((r) => r.id === "rested").text, xpRows(env).rows.find((r) => r.id === "rested").detail], ["Ausgeruht: 3 % einer Stufe", "Oder ein Lagerzelt am Lagerfeuer aufstellen (Lederverarbeitung)."]);
+  env.exec("Mock.world.player.rested = 50");
+  xpCheck(env);
+  same("E1 5 % Erholung: kein Zelt-Hinweis mehr", [xpRows(env).rows.find((r) => r.id === "rested").detail ?? null, xpRem(env).filter((r) => /Lagerzelt/.test(r.text)).length], [null, 0]);
+  // Englisch
+  env.exec("Mock.world.player.rested = nil ns.db.settings.language = 'en' ns.setLanguage('en')");
+  xpCheck(env);
+  same("E1 englisch: alle drei Zeilen", xpTexts(env), ["No food buff – eat cooked food with an XP bonus", "Use your sleeping bag – the buff is missing", "No rest – log out in an inn"]);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  // Stufe 60: alles weg
+  xpLevel(env, 60);
+  xpCheck(env);
+  same("E1 Stufe 60: kein Abschnitt, keine Erinnerung", [xpRows(env), xpRem(env)], [null, []]);
+  env.exec(`Mock.setAura(${XP.food}, 600, 1)`);
+  xpCheck(env);
+  same("E1 Stufe 60 mit Buff: weiter nichts", [xpRows(env), xpRem(env).length], [null, 0]);
+  // Stufenaufstieg über das Ereignis
+  xpLevel(env, 59);
+  env.fire("PLAYER_LEVEL_UP", 59);
+  env.advance(8);
+  same("E1 Stufe 59 über PLAYER_LEVEL_UP: der Abschnitt ist wieder da", xpRows(env) !== null, true);
+  xpLevel(env, 60);
+  env.fire("PLAYER_LEVEL_UP", 60);
+  env.advance(8);
+  same("E1 Stufe 60 über PLAYER_LEVEL_UP: alles verschwindet", [xpRows(env), xpRem(env).length], [null, 0]);
+  env.clean("E1 EXP-Buffs");
+}
+
+// E2: Schalter, Ereignisse, Kampf
+function ablaufE2_SchalterKampf(env) {
+  env.boot({ before: XP_LEVEL20 });
+  env.advance(5);
+  same("E2 Schalter vorbelegt: an, Ereignisse angemeldet", [env.ev("ns.db.settings.reminders.xpbuffs"), registeredEvent(env, "UNIT_AURA"), registeredEvent(env, "PLAYER_UPDATE_RESTING"), registeredEvent(env, "PLAYER_LEVEL_UP") >= 1], [true, 1, 1, true]);
+  same("E2 es gibt etwas zu zeigen", xpRows(env) !== null, true);
+  // Schalter aus
+  env.exec("ns.Reminders.setEnabled('xpbuffs', false)");
+  same("E2 Schalter aus: kein Abschnitt, keine Erinnerung, Ereignisse abgemeldet", [xpRows(env), xpRem(env).length, registeredEvent(env, "UNIT_AURA"), registeredEvent(env, "PLAYER_UPDATE_RESTING")], [null, 0, 0, 0]);
+  env.exec("Mock.auraCalls = 0");
+  env.fire("UNIT_AURA", "player");
+  env.advance(130);
+  same("E2 Schalter aus: nichts gelesen (auch nicht vom leisen Zeitgeber)", [env.ev("Mock.auraCalls"), xpNoteShows(env)], [0, 0]);
+  env.exec("ns.Reminders.setEnabled('xpbuffs', true)");
+  env.advance(3);
+  same("E2 Schalter an: der Abschnitt ist wieder da, Ereignisse wieder angemeldet", [xpRows(env) !== null, registeredEvent(env, "UNIT_AURA")], [true, 1]);
+  // Ereignisse lösen eine entprellte Prüfung aus
+  env.advance(10);
+  env.exec(`Mock.setAura(${XP.food}, 900, 1)`);
+  env.fire("UNIT_AURA", "target");
+  env.advance(8);
+  same("E2 UNIT_AURA eines anderen Ziels löst nichts aus", xpRows(env).rows[0].active, false);
+  env.fire("UNIT_AURA", "player");
+  env.fire("UNIT_AURA", "player");
+  env.advance(1);
+  same("E2 UNIT_AURA 'player' wartet die Entprellung ab", xpRows(env).rows[0].active, false);
+  env.advance(8);
+  same("E2 ...danach steht das Essen da", xpRows(env).rows[0].active, true);
+  env.exec("Mock.world.player.rested = 400");
+  env.fire("PLAYER_UPDATE_RESTING");
+  env.advance(8);
+  same("E2 PLAYER_UPDATE_RESTING liest die Erholung neu", xpRows(env).rows.find((r) => r.id === "rested").text, "Ausgeruht: 40 % einer Stufe");
+  env.exec(`Mock.defineItem(${XP.item}, { name = "Gemütlicher Schlafsack", quality = 1 }) Mock.put(0, 13, ${XP.item}, 1)`);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(8);
+  same("E2 BAG_UPDATE_DELAYED: der neue Schlafsack ändert den Hinweis", xpRows(env).rows.find((r) => r.id === "bag").text, "Schlafsack benutzen – der Buff fehlt");
+  // Entprellen: viele Ereignisse, eine Prüfung
+  env.advance(10);
+  env.exec("Mock.checks = 0 local o = ns.XpBuffs.check ns.XpBuffs.check = function() Mock.checks = Mock.checks + 1 return o() end");
+  for (let i = 0; i < 12; i++) env.fire("UNIT_AURA", "player");
+  env.advance(8);
+  const checks = env.ev("Mock.checks");
+  ok("E2 zwölf UNIT_AURA hintereinander: eine Prüfung (höchstens eine weitere vom leisen Zeitgeber, nicht zwölf)", checks >= 1 && checks <= 2, checks);
+  // Kampf: nichts lesen
+  env.exec("Mock.setCombat(true) Mock.auraCalls = 0 Mock.reads = 0");
+  env.fire("UNIT_AURA", "player");
+  env.fire("PLAYER_UPDATE_RESTING");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.fire("PLAYER_LEVEL_UP", 20);
+  env.advance(130);
+  same("E2 im Kampf: nichts gelesen (kein Ereignis, kein Zeitgeber)", [env.ev("Mock.auraCalls"), env.ev("Mock.reads")], [0, 0]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(10);
+  ok("E2 nach dem Kampf wird geprüft", env.ev("Mock.auraCalls") >= 2, env.ev("Mock.auraCalls"));
+  env.clean("E2 EXP-Buffs Schalter und Kampf");
+}
+
+// E3: Meldungen beim Ablaufen
+function ablaufE3_Meldungen(env) {
+  env.boot({ before: XP_LEVEL20 });
+  env.advance(5);
+  env.exec(`Mock.setAura(${XP.food}, 600, 1)`);
+  xpCheck(env);
+  same("E3 frisches Essen: keine Meldung", xpNoteShows(env), 0);
+  env.advance(560);
+  same("E3 der leise Zeitgeber meldet 'läuft bald ab' genau einmal (Rest zwischen 2 Minuten und 1 Minute)", [xpNoteShows(env), /^EXP-Buff Essen läuft in (1 min|unter 1 min) ab\.$/.test(env.ev("ns.Toast.noteUi.text:GetText()") ?? "")], [1, true]);
+  xpCheck(env);
+  xpCheck(env);
+  env.advance(130);
+  same("E3 ...und das Verschwinden danach meldet nichts mehr (je Ablauf einmal)", xpNoteShows(env), 1);
+  same("E3 das Essen ist abgelaufen: die Leiste zeigt 'fehlt'", xpRows(env).rows[0].text, XP_FOOD_OFF);
+  // erneuert: ein neuer Ablauf
+  env.advance(5);
+  env.exec(`Mock.setAura(${XP.food}, 900, 1)`);
+  xpCheck(env);
+  env.exec(`Mock.clearAura(${XP.food})`);
+  xpCheck(env);
+  same("E3 neues Essen, dann sofort verschwunden: 'ist abgelaufen' einmal", [xpNoteShows(env), xpNoteText(env)], [2, "EXP-Buff Essen ist abgelaufen."]);
+  env.advance(5);
+  same("E3 die Meldung verschwindet nach 4 Sekunden", xpNoteText(env), null);
+  // zwei Buffs gleichzeitig: nacheinander
+  env.exec(`Mock.setAura(${XP.food}, 900, 1) Mock.setAura(${XP.bag}, 900, 1)`);
+  xpCheck(env);
+  env.exec(`Mock.clearAura(${XP.food}) Mock.clearAura(${XP.bag})`);
+  xpCheck(env);
+  same("E3 zwei Buffs weg: zuerst eine Meldung (Essen)", [xpNoteShows(env), xpNoteText(env)], [3, "EXP-Buff Essen ist abgelaufen."]);
+  env.advance(4.2);
+  same("E3 ...danach die zweite (Schlafsack)", [xpNoteShows(env), xpNoteText(env)], [4, "EXP-Buff Schlafsack ist abgelaufen."]);
+  env.advance(5);
+  // im Kampf abgelaufen: nichts im Kampf, danach genau eine Meldung
+  env.exec(`Mock.setAura(${XP.food}, 300, 1)`);
+  xpCheck(env);
+  env.exec("Mock.setCombat(true) Mock.auraCalls = 0");
+  env.advance(400);
+  same("E3 Essen im Kampf abgelaufen: im Kampf nichts gelesen und keine Meldung", [env.ev("Mock.auraCalls"), xpNoteShows(env)], [0, 4]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(10);
+  same("E3 nach dem Kampf: genau eine Meldung 'ist abgelaufen'", [xpNoteShows(env), env.ev("ns.Toast.noteUi.text:GetText()")], [5, "EXP-Buff Essen ist abgelaufen."]);
+  env.advance(130);
+  same("E3 ...und es bleibt bei einer", xpNoteShows(env), 5);
+  // Tod: das Essen geht verloren, keine Meldung
+  env.exec(`Mock.setAura(${XP.food}, 900, 1)`);
+  xpCheck(env);
+  env.fire("PLAYER_DEAD");
+  env.exec(`Mock.clearAura(${XP.food})`);
+  xpCheck(env);
+  same("E3 Tod: das Essen verschwindet ohne Meldung", xpNoteShows(env), 5);
+  // die Meldung selbst: im Kampf zu, danach da
+  env.exec("Mock.setCombat(true) ns.Toast.note('Testmeldung')");
+  same("E3 Toast.note im Kampf: bleibt zu", xpNoteText(env), null);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("E3 ...nach dem Kampf steht sie da", xpNoteText(env), "Testmeldung");
+  env.advance(5);
+  env.clean("E3 EXP-Buffs Meldungen");
+}
+
+// E4: andere Schnittstellen, geheime Werte, fast nichts
+function ablaufE4_Schnittstellen(env) {
+  if (env.variant === "nothing") {
+    env.boot({ before: XP_LEVEL20 });
+    env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+    env.advance(5);
+    xpCheck(env);
+    same("E4 fast nichts (keine Auren, keine Erholung): kein Abschnitt, keine Erinnerung, kein Fehler", [xpRows(env), xpRem(env).length], [null, 0]);
+    env.advance(130);
+    env.clean("E4 fast nichts");
+    return;
+  }
+  for (const mode of ["direct", "index", "unitaura", "none"]) {
+    const e = new Env(env.variant);
+    e.boot({ opts: { auraMode: mode }, before: XP_LEVEL20 });
+    e.advance(5);
+    e.exec(`Mock.setAura(${XP.food}, 600, 1) Mock.setAura(999, 50, 1) Mock.setAura(998, 50, 1)`);
+    xpCheck(e);
+    if (mode === "none") {
+      same(`E4 Aura-Weg ${mode}: das Essen bleibt unbekannt (keine falsche Behauptung), nur die Erholung wird gezeigt`, xpRows(e).rows.map((r) => r.id), ["rested"]);
+    } else {
+      same(`E4 Aura-Weg ${mode}: das Essen wird gefunden`, [xpRows(e).rows[0].id, xpRows(e).rows[0].active], ["food", true]);
+      e.exec(`Mock.clearAura(${XP.food})`);
+      xpCheck(e);
+      same(`E4 Aura-Weg ${mode}: ohne Essen 'fehlt'`, xpRows(e).rows[0].text, XP_FOOD_OFF);
+    }
+    e.clean(`E4 Aura-Weg ${mode}`);
+  }
+  // geheime Werte: nichts angefasst, kein Fehler
+  const s = new Env(env.variant);
+  s.boot({ opts: { secrets: true }, before: XP_LEVEL20 });
+  s.advance(5);
+  s.exec(`Mock.setAura(${XP.food}, 600, 2) Mock.setAura(${XP.bag}, 600, 2) Mock.world.player.rested = 500`);
+  xpCheck(s);
+  s.advance(130);
+  ok("E4 geheime Werte: kein Absturz, Zeilen höchstens mit dem, was lesbar war", xpRows(s) === null || xpRows(s).rows.every((r) => tstring(r.text)), xpRows(s));
+  s.clean("E4 geheime Werte");
+}
+
+// E5: die Leiste "Meine Ziele" mit dem Abschnitt (beide Aussehen), schmal und eingeklappt
+function ablaufE5_Leiste(env) {
+  for (const look of LOOKS) {
+    const e = neuerMock(env.variant, look, { before: XP_LEVEL20 });
+    const tag = `E5 ${look}`;
+    e.exec("ns.db.goals = {} ns.db.settings.goalsSeeded = true ns.Goals.invalidate()");
+    e.exec(`Mock.setAura(${XP.food}, 720, 1)`);
+    xpCheck(e);
+    e.advance(2);
+    e.exec(`${BAR}.refresh()`);
+    const rows = barRows(e);
+    same(`${tag}: ganz oben der Abschnitt EXP-Buffs mit Zähler`, [rows[0].title, look === "warm" ? rows[0].value : ""], look === "warm" ? ["EXP-BUFFS", "1/3"] : ["EXP-Buffs (1/3)", ""]);
+    same(`${tag}: darunter drei Zeilen mit Symbol`, [rows.slice(1, 4).map((r) => r.title), e.ev(`(function() local n = 0 for i = 2, 4 do if ${BAR}.ui.rows[i].icon:IsShown() then n = n + 1 end end return n end)()`)],
+      [["Essen +5 % · noch 11 min", XP_BAG_MISSING, XP_REST_OFF], 3]);
+    ok(`${tag}: die Zeilen sind hoch genug und tragen einen Tooltip mit dem Satz 'wofür'`, rows.slice(1, 4).every((r) => r.h >= 18) && (() => {
+      e.exec(`local r = ${BAR}.ui.rows[2] Mock.clearTip() r._scripts.OnEnter(r)`);
+      return e.variant === "nothing" || e.ev("Mock.tipCalls()").some((c) => c.includes("5 % mehr Erfahrung"));
+    })(), rows.map((r) => r.h));
+    same(`${tag}: die Überschrift klappt zu und wieder auf`, (() => {
+      barClick(e, rows[0].i);
+      const closed = barRows(e).length;
+      barClick(e, barRows(e)[0].i);
+      return [closed, barRows(e).length];
+    })(), [rows.length - 3, rows.length]);
+    // schmal
+    e.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+    ok(`${tag}: schmale Leiste: eine kleine Zeile 'EXP 1/3'`, barRows(e).some((r) => r.title === "EXP 1/3"), barRows(e).map((r) => r.title));
+    e.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
+    // Schalter aus oder Stufe 60: der Abschnitt ist weg
+    e.exec("ns.Reminders.setEnabled('xpbuffs', false)");
+    e.advance(2);
+    e.exec(`${BAR}.refresh()`);
+    ok(`${tag}: Schalter aus: kein Abschnitt in der Leiste`, !barRows(e).some((r) => /EXP/.test(r.title)), barRows(e).map((r) => r.title));
+    e.exec("ns.Reminders.setEnabled('xpbuffs', true) Mock.world.player.level = 60");
+    xpCheck(e);
+    e.advance(2);
+    e.exec(`${BAR}.refresh()`);
+    ok(`${tag}: Stufe 60: kein Abschnitt in der Leiste`, !barRows(e).some((r) => /EXP/.test(r.title)), barRows(e).map((r) => r.title));
+    e.clean(tag);
+  }
 }
 
 const PLAN = [
@@ -8859,6 +9171,11 @@ const PLAN = [
   [ablaufT5_Layout, [...BOTH, "nothing"]],
   [ablaufT7_Einblenden, BOTH],
   [ablaufT8_NachPruefung, BOTH],
+  [ablaufE1_ExpBuffs, BOTH],
+  [ablaufE2_SchalterKampf, BOTH],
+  [ablaufE3_Meldungen, BOTH],
+  [ablaufE4_Schnittstellen, [...BOTH, "nothing"]],
+  [ablaufE5_Leiste, BOTH],
 ];
 
 zusatzStatisch();

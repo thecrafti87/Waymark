@@ -482,6 +482,7 @@ local function resetRow(row)
   row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 2, 0)
   row.detail:ClearAllPoints()
   row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -23)
+  row.detail:SetWidth(INNER - 4)
   row.value:ClearAllPoints()
   row.value:SetPoint("TOPRIGHT", row, "TOPRIGHT", -2, 0)
   row.value:SetWidth(110)
@@ -686,13 +687,67 @@ local function fillCarry(row, item)
   end
 end
 
--- Zeilen der Leiste: { kind = "head" | "goal" | "carry" | "carryall" | "note", ... }
+-- Eine Zeile des Abschnitts "EXP-Buffs" (0.7.1): Symbol, ein Satz zum Zustand (grün: aktiv, gelb: fehlt oder läuft bald ab), darunter
+-- eine graue Zeile, wenn es noch etwas zu sagen gibt. Nicht anklickbar; der Tooltip erklärt, wofür der Buff ist.
+local XP_ICON_W = 22
+
+local function fillXp(row, info)
+  row.waymarkNoHover = true
+  row.icon:ClearAllPoints()
+  row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -1)
+  row.icon:SetTexture(info.icon)
+  row.icon:Show()
+  row.title:ClearAllPoints()
+  row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + XP_ICON_W, 0)
+  row.title:SetWidth(INNER - 4 - XP_ICON_W)
+  row.title:SetText(info.text)
+  Theme.textColor(row.title, info.role)
+  local y = math.max(textHeight(row.title), 18) + 1
+  if info.detail then
+    row.detail:ClearAllPoints()
+    row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2 + XP_ICON_W, -y)
+    row.detail:SetWidth(INNER - 4 - XP_ICON_W)
+    row.detail:SetText(info.detail)
+    row.detail:Show()
+    y = y + textHeight(row.detail, 12) + 2
+  end
+  row:SetHeight(y + 2)
+  row.tip = function()
+    return { info.name, info.explain }
+  end
+end
+
+-- Zeilen der Leiste: { kind = "head" | "goal" | "carry" | "carryall" | "note" | "xp" | "xpnarrow", ... }
 local function buildLines(narrow)
   local lines = {}
   local set = settings()
   local hideDone = set.hideDone == true
   local carry = Goals.carryEntries()
   local warm = Theme.warm()
+  -- Ganz oben: EXP-Buffs beim Leveln (nur unter Stufe 60 und wenn der Schalter an ist; die Hilfe liefert sonst nichts)
+  local xpRows, xpActive = nil, 0
+  if ns.XpBuffs then
+    xpRows, xpActive = ns.XpBuffs.rows()
+  end
+  if xpRows then
+    local count = string.format("%d/%d", xpActive, #xpRows)
+    if narrow then
+      local tip = { string.format(L.xpHead, count), L.xpNarrowTip }
+      for _, info in ipairs(xpRows) do
+        tip[#tip + 1] = info.text
+      end
+      lines[#lines + 1] = { kind = "xpnarrow", text = string.format(L.xpNarrow, count), tip = tip }
+    else
+      local collapsed = set.xpCollapsed == true
+      lines[#lines + 1] = { kind = "head", text = warm and L.xpHeadCaps or string.format(L.xpHead, count), count = warm and count or nil, toggle = true,
+        toggleKey = "xpCollapsed", tip = L.xpHeadTip }
+      if not collapsed then
+        for _, info in ipairs(xpRows) do
+          lines[#lines + 1] = { kind = "xp", info = info }
+        end
+      end
+    end
+  end
   if #carry > 0 then
     lines[#lines + 1] = { kind = "head", text = warm and L.carryHeadingCaps or L.carryHeading, count = warm and tostring(#carry) or nil, tip = L.carryExplain }
     for index, item in ipairs(carry) do
@@ -805,7 +860,8 @@ end
 local function headClick(line)
   return function()
     if line.toggle then
-      settings().longCollapsed = not (settings().longCollapsed == true)
+      local key = line.toggleKey or "longCollapsed"
+      settings()[key] = not (settings()[key] == true)
       Bar.refresh()
     end
   end
@@ -857,7 +913,9 @@ function Bar.render()
       plainRow(string.format(L.barNarrowCarry, carryCount), { L.carryHeading, L.carryExplain }, openStock, 16)
     end
     for _, line in ipairs(lines) do
-      if line.kind == "empty" then
+      if line.kind == "xpnarrow" then
+        plainRow(line.text, line.tip, nil, 16)
+      elseif line.kind == "empty" then
         plainRow(line.narrowText or line.text, line.text, function()
           if ns.GoalWizard then
             ns.GoalWizard.open()
@@ -912,6 +970,8 @@ function Bar.render()
         y = y + 2
       elseif line.kind == "goal" then
         fillGoal(row, line.entry)
+      elseif line.kind == "xp" then
+        fillXp(row, line.info)
       elseif line.kind == "carry" then
         fillCarry(row, line.item)
       elseif line.kind == "carryall" then
@@ -950,7 +1010,7 @@ function Bar.render()
       row:Show()
       y = y + (row:GetHeight() or 20) + 4
     end
-    -- Fußzeile: "Waymark 0.7.0" (Version sichtbar)
+    -- Fußzeile: "Waymark 0.7.1" (Version sichtbar)
     ui.footer:ClearAllPoints()
     ui.footer:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -(y + 2))
     ui.footer:SetText(string.format(L.barFooter, ns.version))

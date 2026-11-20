@@ -1631,6 +1631,7 @@ local REMINDERS = {
   { "cooldowns", "remCooldowns", "remCooldownsWhy" },
   { "lockouts", "remLockouts", "remLockoutsWhy" },
   { "upkeep", "remUpkeep", "remUpkeepWhy" },
+  { "xpbuffs", "remXpBuffs", "remXpBuffsWhy" },
   { "loginSummary", "remLogin", "remLoginWhy" },
 }
 

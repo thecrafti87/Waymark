@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.7.0"
+ns.version = "0.7.1"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -326,7 +326,7 @@ local function defaults()
     schema = ns.schema,
     settings = { language = "auto", look = "warm", minValue = 10000, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, minimap = { angle = 200, hide = false },
       actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true },
-      reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, loginSummary = true }, usePawn = false,
+      reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, xpbuffs = true, loginSummary = true }, usePawn = false,
       goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, barCollapsed = false, hideDone = false,
         milestones = true, celebrate = true, sound = true } },
     shopping = {},

@@ -230,6 +230,11 @@ Compat.apiList = {
   { "unitFaction", single = "UnitFactionGroup" },
   { "unitXP", single = "UnitXP" },
   { "unitXPMax", single = "UnitXPMax" },
+  { "restedXP", single = "GetXPExhaustion" },
+  { "playerAura", single = "C_UnitAuras.GetPlayerAuraBySpellID" },
+  { "auraByIndex", single = "C_UnitAuras.GetAuraDataByIndex" },
+  { "unitAura", single = "UnitAura" },
+  { "itemCount", modern = "C_Item.GetItemCount", alt = "GetItemCount" },
   { "questLogCount", modern = "C_QuestLog.GetNumQuestLogEntries", alt = "GetNumQuestLogEntries" },
   { "questLogEntry", modern = "C_QuestLog.GetInfo", alt = "GetQuestLogTitle" },
   { "spellKnown", modern = "IsPlayerSpell", alt = "IsSpellKnown" },
@@ -797,6 +802,134 @@ function Compat.experience()
   local okXP, xp = try("UnitXP", "player")
   local okMax, xpMax = try("UnitXPMax", "player")
   return okXP and num(xp) or nil, okMax and num(xpMax) or nil
+end
+
+-- Erholungs-EXP ("Ausgeruht", 0.7.1): Vorrat an Erfahrung, 0 ohne Erholung, nil wenn es keinen Weg gibt oder der Wert geheim ist.
+-- Annahme aus Recherche 2026-11-20, im Spiel prüfen: GetXPExhaustion liefert nil ohne Erholung, sonst die Zahl.
+function Compat.restedXP()
+  local r = pack(try("GetXPExhaustion"))
+  if r[1] ~= true then
+    return nil
+  end
+  if r[2] == nil then
+    return 0
+  end
+  return num(r[2])
+end
+
+-- Gesamte Stufe des Spielers (UnitLevel) oder nil
+function Compat.playerLevel()
+  local ok, level = try("UnitLevel", "player")
+  return ok and num(level) or nil
+end
+
+-- Höchste Stufe des Spiels (GetMaxPlayerLevel) oder nil, wenn es die Funktion nicht gibt
+function Compat.maxLevel()
+  local ok, level = try("GetMaxPlayerLevel")
+  return ok and num(level) or nil
+end
+
+-- Anzahl eines Gegenstands in den Taschen (C_Item.GetItemCount, sonst GetItemCount) oder nil
+function Compat.itemCount(itemID)
+  if not num(itemID) then
+    return nil
+  end
+  local kind, count = tryBoth("C_Item.GetItemCount", "GetItemCount", itemID)
+  if not kind then
+    return nil
+  end
+  return num(count)
+end
+
+-- Symbol eines Zaubers (Pfad oder Nummer) oder nil. Annahme, im Spiel prüfen: C_Spell.GetSpellInfo liefert iconID,
+-- GetSpellInfo hat das Symbol an dritter Stelle.
+function Compat.spellIcon(spellID)
+  if not num(spellID) then
+    return nil
+  end
+  local ok, info = try("C_Spell.GetSpellInfo", spellID)
+  if ok and type(info) == "table" and not isSecret(info) then
+    local icon = info.iconID or info.icon
+    if not isSecret(icon) and (type(icon) == "number" or type(icon) == "string") then
+      return icon
+    end
+  end
+  local okAlt, _, _, icon = try("GetSpellInfo", spellID)
+  if okAlt and not isSecret(icon) and (type(icon) == "number" or type(icon) == "string") then
+    return icon
+  end
+  return nil
+end
+
+-- Eine Aura aus ihren Feldern: { stacks, expires (GetTime-Zeit oder nil), duration }
+local function auraFields(stacks, expirationTime, duration)
+  local count = num(stacks)
+  local expires = num(expirationTime)
+  return {
+    stacks = (count and count > 0) and count or 1,
+    expires = (expires and expires > 0) and expires or nil,
+    duration = num(duration),
+  }
+end
+
+local AURA_SCAN_LIMIT = 80
+
+-- Eigene Aura eines Zaubers (0.7.1, EXP-Buffs). Liefert eine Tabelle { stacks, expires, duration }, wenn sie da ist, false, wenn sie
+-- lesbar fehlt, und nil, wenn es keinen Weg gibt oder der Wert geheim ist (dann weiß Waymark es nicht).
+-- Wege: C_UnitAuras.GetPlayerAuraBySpellID, danach die Liste über C_UnitAuras.GetAuraDataByIndex, danach UnitAura.
+-- Annahme aus Recherche 2026-11-20, im Spiel prüfen: welcher dieser Wege in Forever vorhanden ist.
+function Compat.playerAura(spellID)
+  spellID = num(spellID)
+  if not spellID then
+    return nil
+  end
+  local direct = pack(try("C_UnitAuras.GetPlayerAuraBySpellID", spellID))
+  if direct[1] == true then
+    local data = direct[2]
+    if data == nil then
+      return false
+    end
+    if type(data) == "table" and not isSecret(data) then
+      return auraFields(data.applications, data.expirationTime, data.duration)
+    end
+    return nil
+  end
+  if Compat.has("C_UnitAuras.GetAuraDataByIndex") then
+    local readable = false
+    for index = 1, AURA_SCAN_LIMIT do
+      local r = pack(try("C_UnitAuras.GetAuraDataByIndex", "player", index, "HELPFUL"))
+      if r[1] ~= true then
+        break
+      end
+      readable = true
+      local data = r[2]
+      if data == nil then
+        return false
+      end
+      if type(data) == "table" and not isSecret(data) and num(data.spellId) == spellID then
+        return auraFields(data.applications, data.expirationTime, data.duration)
+      end
+    end
+    if readable then
+      return nil -- die Liste war zu lang oder brach ab: unbekannt
+    end
+  end
+  if Compat.has("UnitAura") then
+    for index = 1, AURA_SCAN_LIMIT do
+      -- Annahme, im Spiel prüfen: UnitAura liefert name, Symbol, Stapel, Art, Dauer, Ablaufzeit, Quelle, ..., Zauber-Nummer an Stelle 10
+      local r = pack(try("UnitAura", "player", index, "HELPFUL"))
+      if r[1] ~= true then
+        return nil
+      end
+      if r[2] == nil then
+        return false
+      end
+      if num(r[11]) == spellID then
+        return auraFields(r[4], r[7], r[6])
+      end
+    end
+  end
+  return nil
 end
 
 ---------------------------------------------------------------------------
