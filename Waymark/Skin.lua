@@ -773,6 +773,7 @@ function Skin.barEffects(bar, progress, done, fillWidth)
       if fx.group then
         pcall(fx.group.Stop, fx.group)
       end
+      fx.playing = false -- damit der Glanz nach erneutem Einschalten wieder startet
     end
     return
   end
@@ -781,8 +782,7 @@ function Skin.barEffects(bar, progress, done, fillWidth)
     bar.waymarkFx = fx
     fx.clip = CreateFrame("Frame", nil, bar)
     pcall(fx.clip.SetClipsChildren, fx.clip, true)
-    fx.clip:SetPoint("TOPLEFT", bar.fill, "TOPLEFT", 0, 0)
-    fx.clip:SetPoint("BOTTOMLEFT", bar.fill, "BOTTOMLEFT", 0, 0)
+    fx.clip:SetAllPoints(bar.fill) -- volle Breite der Füllung, sonst schneidet SetClipsChildren den Glanz ganz weg
     fx.shine = newTex(fx.clip, "OVERLAY", 2)
     fx.shine:SetSize(18, 20)
     fx.shine:SetPoint("LEFT", fx.clip, "LEFT", -18, 0)

@@ -994,7 +994,8 @@ function Compat.atlasInfo(name)
     return nil
   end
   local ok, info = pcall(api.GetAtlasInfo, name)
-  if ok and type(info) == "table" then
+  -- Nur mit echter Größe gilt der Atlas als vorhanden (falls ein Client für unbekannte Namen eine leere Tabelle liefert)
+  if ok and type(info) == "table" and type(info.width) == "number" and info.width > 0 then
     return info
   end
   return nil
@@ -1019,7 +1020,8 @@ function Compat.setAtlas(tex, name, useAtlasSize)
   if type(tex) ~= "table" or not Compat.atlasExists(name) then
     return false
   end
-  return pcall(tex.SetAtlas, tex, name, useAtlasSize and true or false) == true
+  local ok, result = pcall(tex.SetAtlas, tex, name, useAtlasSize and true or false)
+  return ok == true and result ~= false
 end
 
 ---------------------------------------------------------------------------

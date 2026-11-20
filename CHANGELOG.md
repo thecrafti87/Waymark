@@ -2,6 +2,16 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.8.0 – 20.11.2026 – Neues Aussehen „Zauberbuch“
+
+- Das Hauptfenster ist jetzt ein aufgeschlagenes Buch wie das Zauberbuch im Spiel: Pergamentseiten, Metallrahmen, oben links dein Porträt, daneben die Reiter Heute, Stand und Schätze als Symbolknöpfe. Waymark nutzt dafür die Grafiken, die das Spiel selbst mitbringt.
+- Neue linke Seite „Dein Charakter“: dein Charakter als 3D-Modell (mit der Maus drehen, Mausrad zoomt), rundherum deine Ausrüstung. Ein grüner Pfeil an einem Platz heißt: Waymark hat dafür etwas Besseres gefunden. Darunter Stufe, Erfahrung mit Erholung, Gold und die EXP-Buffs.
+- Listen haben farbige Abschnitte wie im Zauberbuch. Balken glänzen, Zeilen leuchten beim Drüberfahren, „Ziel erreicht“ funkelt. Abschaltbar mit der neuen Einstellung „Effekte“.
+- Leiste „Meine Ziele“ und Meldungen im Pergament-Stil.
+- „Zauberbuch“ ist das neue Standard-Aussehen, auch wenn du vorher „Modern warm“ hattest. Zurück geht es im Menü „…“ unter Allgemein → Aussehen (gilt nach /reload). „Klassisch“ bleibt, wenn du es gewählt hattest.
+- Fehlt im Spiel eine der Grafiken, nimmt Waymark von selbst „Modern warm“. `/wm atlas` zeigt, welche fehlen.
+- Nur außerhalb des Spiels geprüft (Probelauf, 36.733 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: ob es alle Grafiken in Forever gibt, Porträt, 3D-Modell, Schrift der Überschriften, Effekte.
+
 ## 0.7.1 – 20.11.2026 – Erinnerung „EXP-Buffs“ beim Leveln
 
 - Bis Stufe 60 steht oben in der Leiste „Meine Ziele“ ein neuer Abschnitt „EXP-Buffs“. Er zeigt, ob Essen mit EXP-Bonus (+5 %) und der Schlafsack-Buff (bis +3 %) aktiv sind und wie lange noch, und wie viel Erholung (Ausgeruht) du hast.

@@ -178,11 +178,15 @@ local function fillSlot(button, find)
 end
 
 -- Für jeden Platz der beste Fund "Bessere Ausrüstung" für diesen Charakter (die Funde sind nach Wert sortiert)
+local lastCompute -- wann gearFinds zuletzt selbst gerechnet hat (GetTime)
 local function gearFinds()
   local bySlot = {}
   -- Dieselbe Liste wie im Reiter "Schätze", sonst die schon ausgewertete; nur wenn es noch keine gibt, wird einmal gerechnet
   local finds = Hub.shownFinds() or Treasures.cached()
-  if finds == nil then
+  -- höchstens alle 30 Sekunden selbst rechnen (Hub.refresh läuft auch im 10-s-Takt)
+  local now = type(GetTime) == "function" and GetTime() or 0
+  if finds == nil and (lastCompute == nil or now - lastCompute >= 30) then
+    lastCompute = now
     local ok, computed = pcall(Treasures.find)
     finds = ok and computed or nil
   end
