@@ -1065,9 +1065,9 @@ function ablauf07PreiseUndRezepte(env) {
   let { finds, states } = findAll(env);
   ok("ohne Auctionator: Händlerpreis", /Händlerpreis/.test(silk(finds).reason) && /25 G/.test(silk(finds).reason), silk(finds).reason);
   same("ohne Auctionator: Hinweis, dass Auctionator Auktionspreise ergänzen würde", states.find((s) => s.id === "valuables").reasonKey, "hintNoAuctionator");
-  env.exec("Mock.enableAuctionator({ [4001] = 20000 }) ns.Treasures.invalidate()");
+  env.exec("Mock.enableAuctionator({ [4001] = 100000 }) ns.Treasures.invalidate()"); // 0.11.1-f: die eine Bewertung nimmt das Größere aus Marktpreis nach Abzug und Händlerpreis (Händler 5 G)
   ({ finds, states } = findAll(env));
-  ok("mit Auctionator: Auktionspreis (5 × 2 G = 10 G)", /Auktionspreis/.test(silk(finds).reason) && /10 G/.test(silk(finds).reason), silk(finds).reason);
+  ok("mit Auctionator: Auktionspreis nach Abzug (5 × 9 G 50 S = 47 G 50 S)", /Auktionspreis/.test(silk(finds).reason) && /47 G/.test(silk(finds).reason), silk(finds).reason);
   same("mit Auctionator: kein Hinweis mehr", states.find((s) => s.id === "valuables").reasonKey ?? null, null);
   env.exec("Mock.enableAuctionator({}, true) ns.Treasures.invalidate()");
   ({ finds, states } = findAll(env));
@@ -6595,6 +6595,7 @@ function ablaufA8_Haken(env) {
   setCount(t.uid, 100);
   setCount(t.uid, 100);
   same("A8 goalDone genau einmal, keine Schwellenmeldung bei 100 %", [eventsOf(env, "done").filter((e) => e[1] === t.uid).length, eventsOf(env, "milestone").filter((e) => e[1] === t.uid).length], [1, 3]);
+  env.advance(11 * 60); // 0.11.1-f: erst nach 10 Minuten und deutlichem Rückgang meldet sich das Ziel erneut
   setCount(t.uid, 20);
   setCount(t.uid, 100);
   same("A8 (0.11.1) nach Zurückgehen und erneutem Erreichen meldet sich das Ziel noch einmal", eventsOf(env, "done").filter((e) => e[1] === t.uid).length, 2);
@@ -6608,7 +6609,7 @@ function ablaufA8_Haken(env) {
   same("A8 langfristige Ziele melden keine Schwellen", eventsOf(env, "milestone").filter((e) => e[1] === l.uid).length, 0);
   setCount(l.uid, 100);
   same("A8 langfristig erreicht: goalDone einmal", eventsOf(env, "done").filter((e) => e[1] === l.uid).length, 1);
-  same("A8 der Verlauf hat beide erreichten Ziele (das Heute-Ziel zweimal, weil es sich erneut gemeldet hat)", env.ev("ns.Goals.history()").map((h) => h.uid).sort(), [t.uid, t.uid, l.uid].sort());
+  same("A8 der Verlauf hat beide erreichten Ziele (das Heute-Ziel trotz zweiter Meldung nur einmal: je Ziel und Tag höchstens ein Eintrag)", env.ev("ns.Goals.history()").map((h) => h.uid).sort(), [t.uid, l.uid].sort());
   // Ein Fehler in einem Haken bricht nichts ab
   env.exec(`ns.addHook("goalDone", function() error("Haken kaputt") end)`);
   const more = make(env, { id: "check", span: "long", text: "Haken-Test" }).goal;
@@ -6823,6 +6824,7 @@ function ablaufA11_Nachbesserung(env) {
   env.exec("ns.Goals.list()");
   ok("A11: erreichte Ziele haben doneAt und sind gemeldet (announced)", [a, b, c, d, re].every((g) => env.ev("ns.Goals.byUid(" + JSON.stringify(g.uid) + ").announced") === true && env.ev("ns.Goals.byUid(" + JSON.stringify(g.uid) + ").doneAt") > 0));
   // wieder offen: Zielwert höher, Zähler zurück, Häkchen weg
+  env.advance(11 * 60); // 0.11.1-f: erst nach 10 Minuten fällt announced beim Rückgang weg
   upd(a.uid, { target: 5 });
   upd(b.uid, { count: 0 });
   upd(c.uid, { checked: false });
@@ -7026,6 +7028,7 @@ function ablaufA16a_Neumeldung(env) {
   const stored = (field) => env.ev(`ns.Goals.byUid(${JSON.stringify(c.uid)}).${field}`);
   upd({ count: 2 });
   same("A16 Punkt 1: erreicht und gemeldet", [doneCount(c.uid), stored("announced")], [1, true]);
+  env.advance(11 * 60); // 0.11.1-f: Rückfall unter 90 Prozent, aber erst nach 10 Minuten wird die Meldung wieder frei
   upd({ count: 1 });
   same("A16 Punkt 1: nicht mehr erreicht: announced und doneAt fallen weg", [stored("announced"), stored("doneAt")], [null, null]);
   upd({ count: 2 });
@@ -7039,6 +7042,7 @@ function ablaufA16a_Neumeldung(env) {
   const g = make(env, { id: "gold", span: "long", target: 10000000 }).goal;
   env.exec("ns.Goals.list()");
   same("A16 Punkt 1: Gold erreicht, eine Meldung", doneCount(g.uid), 1);
+  env.advance(11 * 60);
   env.exec("ns.db.chars[ns.charKey()].money = 100 ns.Goals.invalidate() ns.Goals.list()");
   env.exec("ns.db.chars[ns.charKey()].money = 20000000 ns.Goals.invalidate() ns.Goals.list()");
   same("A16 Punkt 1: Gold ausgegeben und wieder erreicht: zweite Meldung", doneCount(g.uid), 2);
@@ -7079,6 +7083,7 @@ function ablaufA16b_Raid(env) {
   ok("A16 Punkt 3: alle 8 Bosse besiegt: geschafft, mit 'frei ab'", e.done === true && e.progress === 1 && /Diese Woche erledigt/.test(e.summary), e);
   same("A16 Punkt 3: die Meldung kam einmal", eventsOf(env, "done").filter((x) => x[1] === goal.uid).length, 1);
   // Reset: keine ID mehr, dann wieder durch: zweite Meldung
+  env.advance(11 * 60); // 0.11.1-f
   env.exec("Mock.saved = {}");
   read();
   ok("A16 Punkt 1: nach dem Reset ist das Raid-Ziel wieder offen", entryOf(env, goal.uid).result.done === false);
@@ -10268,7 +10273,7 @@ function ablaufK1_KannWeg(env) {
   env.advance(2);
   const done = kannWeg(env).find((f) => f.title === "Verlorenes Amulett");
   ok("Kann weg: Quest abgegeben, Gegenstand bleibt: sicher, 'ist abgeschlossen' mit Quest-Namen",
-    done && done.sure === true && done.reason === "Quest „Das Amulett“ ist abgeschlossen. Behalte ihn nur, falls eine Folgequest ihn braucht." && done.score === 20, done);
+    done && done.sure === true && done.reason === "Quest „Das Amulett“ ist abgeschlossen und lässt sich nicht wiederholen." && done.score === 20, done);
   same("Kann weg: nach der Abgabe bleibt das Gedächtnis (nichts gelöscht)", rec().questItems["9103"], 9003);
 
   // 4. Quest abgebrochen: Fund 'sicher, nicht mehr im Log'
@@ -10984,7 +10989,7 @@ function ablaufK2_KannWegFenster(env) {
   same("Kann weg: der Abschnitt nennt die Anzahl der sicheren Funde (1)", BOOK ? head[2] : / \(1\)$/.test(head[0]), BOOK ? "1" : true);
   const check = rows.find((r) => /^(BITTE PRÜFEN|Bitte prüfen)/.test(r[0]));
   ok("Kann weg: unsichere Funde stehen unter einem eigenen Unterabschnitt 'Bitte prüfen' mit eigener Anzahl (2) und eigenem Satz",
-    !!check && (BOOK ? check[2] === "2" : / \(2\)$/.test(check[0])) && rows.some((r) => (BOOK ? r[3] : r[1]) === "Hier ist GoalHub nicht sicher. Nichts davon ungeprüft wegwerfen."), rows);
+    !!check && (BOOK ? check[2] === "2" : / \(2\)$/.test(check[0])) && rows.some((r) => (BOOK ? r[3] : r[1]) === "Hier ist GoalHub nicht sicher. Nichts davon ungeprüft wegwerfen. Behalte einen Gegenstand, falls eine Folgequest ihn braucht."), rows);
   const at = (title) => rows.findIndex((r) => r[0] === title);
   const checkAt = rows.indexOf(check);
   ok("Kann weg: erst der sichere Fund, dann der Unterabschnitt, darunter die unsicheren Funde",
@@ -11026,7 +11031,7 @@ function ablaufK2_KannWegFenster(env) {
   env.fire("BAG_UPDATE_DELAYED");
   env.advance(2);
   const enCheck = collectRows();
-  ok("Kann weg: englischer Unterabschnitt 'Please check' mit Satz", enCheck.some((r) => /^(PLEASE CHECK|Please check)/.test(r[0])) && enCheck.some((r) => (BOOK ? r[3] : r[1]) === "GoalHub isn't sure about these. Don't throw any of them away without checking."), enCheck);
+  ok("Kann weg: englischer Unterabschnitt 'Please check' mit Satz", enCheck.some((r) => /^(PLEASE CHECK|Please check)/.test(r[0])) && enCheck.some((r) => (BOOK ? r[3] : r[1]) === "GoalHub isn't sure about these. Don't throw any of them away without checking. Keep an item if a follow-up quest needs it."), enCheck);
   env.clean("Kann weg Fenster");
 }
 
@@ -12207,15 +12212,15 @@ function ablaufPB1_Bewertung(env) {
   same("PB1 ohne Ausgaben: Farmfenster, Gold-Seite und Alle zusammen = 500 + 3800 + 60 + 7600", both(), [11960, 11960, 11960]);
   env.exec("ns.Farm.settings().spend = true ns.Farm.invalidate()");
   same("PB1 mit Ausgaben abziehen: überall 11.760", both(), [11760, 11760, 11760]);
-  // Heutige Preise: die Gold-Seite rechnet neu, die Sitzung hält den alten Preis, bis "Preise neu berechnen" läuft
+  // 0.11.1-f: Farmfenster und Gold-Seite nutzen denselben Wert (den der Sitzung); neue Preise kommen erst mit "Preise neu berechnen"
   env.exec("Mock.enableAuctionator({ [9001] = 2000, [9002] = 8000, [9004] = 500 })");
   const totals = both();
-  same("PB1 Preis gestiegen: die Sitzung hält den alten Wert, die Gold-Seite rechnet mit dem heutigen (4 x 1900 statt 3800)", [totals[0], totals[1] - totals[0]], [11760, 3800]);
+  same("PB1 Preis gestiegen: Farmfenster und Gold-Seite halten beide den Wert der Sitzung (gleich, kein Unterschied)", [totals[0], totals[1] - totals[0]], [11760, 0]);
   same("PB1 Preise neu berechnen: ein Gegenstand hat sich geändert", env.ev("ns.Farm.recalc(ns.Farm.list()[1])"), 1);
   same("PB1 danach zeigen Farmfenster und Gold-Seite wieder dasselbe (15.560)", both(), [15560, 15560, 15560]);
   same("PB1 die Quelle bleibt genau (Auctionator), Zeitpunkt gesetzt", env.ev("(function() local e = ns.Farm.list()[1].loot[9001] return { e.src, e.at ~= nil } end)()"), ["auctionator", true]);
   // Zwischenspeicher der Gold-Seite: die Werte der Sitzungen werden nicht bei jedem Zeichnen neu gerechnet
-  env.exec("Mock.valueCalls = 0 local orig = ns.Prices.value ns.Prices.value = function(id, ...) if id == 9001 then Mock.valueCalls = Mock.valueCalls + 1 end return orig(id, ...) end");
+  env.exec("Mock.valueCalls = 0 local orig = ns.Farm.sessionUnit ns.Farm.sessionUnit = function(entry, id, ...) if id == 9001 then Mock.valueCalls = Mock.valueCalls + 1 end return orig(entry, id, ...) end");
   env.exec("ns.GoldPage.cache = nil ns.GoldPage.collect({})");
   const first = env.ev("Mock.valueCalls");
   env.exec("ns.GoldPage.cache = nil ns.GoldPage.collect({})");
@@ -12902,13 +12907,14 @@ function ablaufG9c_AbzugUndFenster(env) {
   farmEnv(env);
   env.exec("ns.Prices.commit({ [9001] = 1000 }, { [9001] = 5 }, time(), 1)");
   env.exec(sampleSessions);
+  env.exec("ns.Farm.recalc()"); // 0.11.1-f: die Gold-Seite rechnet mit dem Wert der Sitzung; 'Preise neu berechnen' holt die heutigen
   env.exec("ns.Hub.show() ns.Hub.setTab('gold')");
   env.advance(1);
   const field = (name) => env.ev(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.title == 'Gnomeregan' then return e.${name} end end end)()`);
   // (5) der höhere von Auktionserlös nach 5 Prozent Abzug und Händlerpreis
   same("G9 Gold pro Stunde: Wolfsfell zu 1000 nach 5 Prozent Abzug = 950 ((1000 + 40 x 950) / 9000 x 3600)", field("rate"), Math.floor(((1000 + 40 * 950) / 9000) * 3600));
   ok("G9 Text sagt: Auktionspreise nach 5 % Abzug", /Auktionspreise nach 5 % Abzug/.test(field("where")), field("where"));
-  env.exec("ns.Prices.commit({ [9001] = 100 }, { [9001] = 5 }, time(), 1) Mock.defineItem(9001, { name = 'Wolfsfell', quality = 1, sellPrice = 400 }) ns.GoldPage.cache = nil ns.Hub.refresh()");
+  env.exec("ns.Prices.commit({ [9001] = 100 }, { [9001] = 5 }, time(), 1) Mock.defineItem(9001, { name = 'Wolfsfell', quality = 1, sellPrice = 400 }) ns.Farm.recalc() ns.GoldPage.cache = nil ns.Hub.refresh()");
   same("G9 Gold pro Stunde: der Händlerpreis (400) schlägt den Erlös nach Abzug (95)", field("rate"), Math.floor(((1000 + 40 * 400) / 9000) * 3600));
   // (8) weggeklicktes Fenster wandert beim Zurücksetzen mit
   env.exec("ns.Farm.start()");
@@ -12977,7 +12983,7 @@ function ablaufG5_ReiterGold(env) {
   same("G5 ohne Sitzungen: der leere Zustand nennt den nächsten Schritt", entries().filter((e) => e[0] === "note").some((e) => /^Starte im Reiter Farmen eine Sitzung/.test(e[1])), true);
   env.exec("ns.Prices.commit({ [9001] = 700 }, { [9001] = 120 }, time(), 1)");
   env.exec(sampleSessions);
-  env.exec("ns.Hub.refresh()");
+  env.exec("ns.Farm.recalc() ns.Hub.refresh()"); // 0.11.1-f: erst 'Preise neu berechnen', dann zählt der heutige Preis in der Sitzung
   const sess = entries().filter((e) => e[0] === "gold" && e[3] !== false);
   same("G5 Aus deinen Farm-Sitzungen: nach Gold pro Stunde, je Gebiet bzw. Sitzungsname (Wolfsfell 700 nach 5 Prozent Abzug = 665 statt 200)", sess.map((e) => [e[1], e[3]]), [["Feralas Kräuter", 51500], ["Gnomeregan", 11040]]);
   const texts = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.rate then t[#t + 1] = e.reason end end return t end)()");
@@ -13490,6 +13496,216 @@ function ablaufD111_PaketD(env) {
   e.clean("D111");
 }
 
+// ---------------------------------------------------------------------------
+// 0.11.1-f: Logik-Korrekturen der Nachprüfung
+// ---------------------------------------------------------------------------
+
+// PF1: Rückkauf trifft die Sitzung, aus der die Ware stammt (soldLater und stockSold mit Herkunft); ohne Herkunft wird nichts abgezogen
+function ablaufPF1_RueckkaufHerkunft(env) {
+  farmEnv(env);
+  const sess = (n) => `ns.Farm.list()[${n}]`; // 1 = neueste
+  const vendor = (n) => env.ev(`${sess(n)}.vendor`);
+  // A: 5 Wolfsfell aufheben, Sitzung endet (die Beute bleibt in den Taschen)
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) ns.Farm.stop()");
+  // B: läuft, verkauft die Ware aus A beim Händler (der Erlös gehört B)
+  env.exec("ns.Farm.start()");
+  env.exec("Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.advance(1);
+  same("PF1 Verkauf in B der Ware aus A: B hat 1000, A zählt 5 später verkauft", [vendor(1), env.ev(`${sess(2)}.loot[9001].soldLater`)], [1000, 5]);
+  same("PF1 die Herkunft (Sitzung B) steht an der Ware aus A", env.ev(`(function() local out = {} for sid, n in pairs(${sess(2)}.loot[9001].soldFrom or {}) do out[#out + 1] = (sid == ${sess(1)}.id) and n or -1 end return out end)()`), [5]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  // C: eigener Verkauf, danach der Rückkauf der Ware aus A: B (nicht C) bekommt den Abzug
+  farmLoot(env, 9002, 1);
+  env.exec("Mock.put(0, 10, 9002, 1) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 10)");
+  farmMoney(env, 5000);
+  env.advance(1);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  env.advance(3);
+  same("PF1 Rückkauf in C: der Verkauf von B sinkt auf 0, C behält 5000", [vendor(2), vendor(1)], [0, 5000]);
+  env.exec("Mock.closeMerchant()");
+  env.clean("PF1");
+
+  // Ohne bekannte Herkunft (Stand von vor dieser Korrektur): keine Sitzung verliert etwas
+  const second = new Env(env.variant);
+  farmEnv(second);
+  second.exec("ns.Farm.start()");
+  farmLoot(second, 9001, 5);
+  second.exec("Mock.put(0, 9, 9001, 5) ns.Farm.stop() ns.Farm.start()");
+  second.exec("Mock.openMerchant({})");
+  second.exec("Mock.removeItem(0, 9)");
+  farmMoney(second, 1000);
+  second.advance(1);
+  second.exec("ns.Farm.list()[2].loot[9001].soldFrom = nil");
+  second.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  second.advance(3);
+  same("PF1 ohne bekannte Herkunft: die laufende Sitzung verliert keinen Verkauf", second.ev("ns.Farm.list()[1].vendor"), 1000);
+  second.exec("Mock.closeMerchant()");
+  second.clean("PF1 ohne Herkunft");
+
+  // Bestand von vor der Sitzung (stockSold) mit Herkunft
+  const third = new Env(env.variant);
+  farmEnv(third);
+  third.exec("Mock.put(0, 9, 9001, 5)");
+  third.exec("ns.Farm.start()");
+  farmLoot(third, 9001, 1);
+  third.exec("Mock.openMerchant({})");
+  third.exec("Mock.removeItem(0, 9)");
+  farmMoney(third, 1000);
+  third.advance(1);
+  same("PF1 Bestand von vor der Sitzung: 5 Stück mit Herkunft", third.ev("(function() local e = ns.Farm.list()[1].loot[9001] local n = 0 for _, v in pairs(e.stockFrom or {}) do n = n + v end return { e.stockSold or 0, n } end)()"), [5, 5]);
+  third.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  third.advance(3);
+  same("PF1 Rückkauf von Bestandsware: die Sitzung, die den Erlös hatte, verliert ihn", third.ev("ns.Farm.list()[1].vendor"), 0);
+  third.exec("Mock.closeMerchant()");
+  third.clean("PF1 Bestand");
+}
+
+// PF2: Ziel pendelt um den Zielwert: eine Meldung, ein Verlaufseintrag je Ziel und Tag
+function ablaufPF2_ZielPendeln(env) {
+  env.boot();
+  env.advance(2);
+  recordHooks(env);
+  const t = make(env, { id: "counter", span: "today", text: "Pendel", target: 100 }).goal;
+  const setCount = (n) => {
+    env.exec(`ns.Goals.update(${JSON.stringify(t.uid)}, { count = ${n} })`);
+    env.exec("ns.Goals.list()");
+  };
+  const done = () => eventsOf(env, "done").filter((e) => e[1] === t.uid).length;
+  const history = () => env.ev(`(function() local n = 0 for _, h in ipairs(ns.Goals.history()) do if h.uid == ${JSON.stringify(t.uid)} then n = n + 1 end end return n end)()`);
+  setCount(100);
+  same("PF2 erreicht: eine Meldung, ein Verlaufseintrag", [done(), history()], [1, 1]);
+  setCount(95);
+  setCount(100);
+  same("PF2 knapp darunter (95 Prozent) und wieder erreicht: keine zweite Meldung", [done(), history()], [1, 1]);
+  setCount(20);
+  setCount(100);
+  same("PF2 weit darunter, aber keine 10 Minuten seit der Meldung: keine zweite Meldung", [done(), history()], [1, 1]);
+  env.advance(11 * 60);
+  setCount(20);
+  setCount(100);
+  same("PF2 weit darunter und nach über 10 Minuten: die Meldung kommt wieder, der Verlauf hat je Ziel und Tag nur einen Eintrag", [done(), history()], [2, 1]);
+  env.clean("PF2");
+}
+
+// PF5 und PF6: "Kann weg": Tagesquests und unbekannte Häufigkeit sind nie "sicher"; der Satz der Stufe "sicher" hat keinen Folgequest-Vorbehalt
+function ablaufPF5_KannWegHaeufigkeit(env) {
+  kannWegBoot(env);
+  env.exec("Mock.completedQuests[9003] = true table.remove(Mock.questLogEntries, 4)");
+  env.fire("QUEST_TURNED_IN", 9003);
+  env.advance(2);
+  const found = () => kannWeg(env).find((f) => f.title === "Verlorenes Amulett");
+  same("PF5 Quest mit bekannter Standard-Häufigkeit abgegeben: sicher, ohne Folgequest-Vorbehalt", [found() && found().sure, found() && /Folgequest/.test(found().reason)], [true, false]);
+  same("PF6 der Vorbehalt zu Folgequests steht beim Erklärsatz von 'Bitte prüfen' (Deutsch)", /Folgequest/.test(env.ev("ns.L.obsoleteCheckExplain")), true);
+  env.exec("ns.db.chars[ns.charKey()].questItemMeta[9103].freq = 1 ns.Treasures.invalidate()");
+  same("PF5 Tagesquest (Häufigkeit 1): nicht sicher", found() && found().sure, false);
+  env.exec("ns.db.chars[ns.charKey()].questItemMeta[9103].freq = nil ns.Treasures.invalidate()");
+  same("PF5 Häufigkeit unbekannt (alter Merker): nicht sicher", found() && found().sure, false);
+  env.exec("ns.setLanguage('en')");
+  same("PF6 englisch: der Satz der Stufe 'sicher' ohne Folgequest-Vorbehalt, der Vorbehalt bei 'Bitte prüfen'",
+    [/follow-up/.test(env.ev("ns.L.obsoleteDone")), /follow-up/.test(env.ev("ns.L.obsoleteCheckExplain"))], [false, true]);
+  env.clean("PF5");
+}
+
+// PF4: gemerkte rote Rezeptzeilen gelten nur für dieselbe Stufe und Berufsfertigkeit
+function ablaufPF4_RezeptCache(env) {
+  env.boot({ before: "Mock.world.player.level = 30" });
+  env.advance(2);
+  barOff(env);
+  env.exec(`
+    Mock.world.skills = { { name = "Berufe", header = true }, { name = "Alchemie", rank = 100, max = 150 } }
+    Mock.defineItem(8003, { name = "Rezept: Rufrezept", type = "Rezept", subType = "Alchemie", classID = 9, subclassID = 1, tooltip = { "Erfordert Alchemie (50)", { text = "Erfordert Ehrfürchtig bei den Wächtern", red = true } } })
+    Mock.put(1, 1, 8003, 1)
+    Mock.tipCalls = 0
+    local orig = ns.Compat.tooltipLines
+    ns.Compat.tooltipLines = function(...) Mock.tipCalls = Mock.tipCalls + 1 return orig(...) end
+  `);
+  env.fire("SKILL_LINES_CHANGED");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  findAll(env);
+  const first = env.ev("Mock.tipCalls");
+  env.exec("ns.Treasures.invalidate()");
+  findAll(env);
+  same("PF4 gleiche Stufe und Fertigkeit: die Zeilen kommen aus dem Zwischenspeicher", [first > 0, env.ev("Mock.tipCalls")], [true, first]);
+  env.exec("ns.db.chars[ns.charKey()].level = 31 ns.Treasures.invalidate()");
+  findAll(env);
+  same("PF4 andere Stufe: die Zeilen werden neu gelesen", env.ev("Mock.tipCalls") > first, true);
+  const second = env.ev("Mock.tipCalls");
+  env.exec("ns.db.chars[ns.charKey()].professions[1].rank = 101 ns.Treasures.invalidate()");
+  findAll(env);
+  same("PF4 andere Berufsfertigkeit: die Zeilen werden neu gelesen", env.ev("Mock.tipCalls") > second, true);
+  env.clean("PF4");
+}
+
+// PF8: Zweihandwaffe und Nebenhand werden nicht zugleich für denselben Charakter empfohlen
+function ablaufPF8_ZweihandNebenhand(env) {
+  env.boot({ before: "Mock.world.player.class = 'WARRIOR' Mock.world.player.level = 60" });
+  env.advance(2);
+  barOff(env);
+  env.exec(`
+    local d = Mock.defineItem
+    d(7030, { name = "Einhandschwert", quality = 2, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_WEAPON", classID = 2, subclassID = 7, stats = { ITEM_MOD_STRENGTH_SHORT = 5 } })
+    d(7031, { name = "Zweihandaxt", quality = 3, ilvl = 50, minLevel = 1, equipLoc = "INVTYPE_2HWEAPON", classID = 2, subclassID = 1, stats = { ITEM_MOD_STRENGTH_SHORT = 30 } })
+    d(7032, { name = "Eichenschild", quality = 2, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_SHIELD", classID = 4, subclassID = 6, stats = { ITEM_MOD_STAMINA_SHORT = 10 } })
+    Mock.world.equipped[16] = 7030
+    Mock.world.equipped[17] = nil
+    Mock.put(1, 1, 7031, 1) Mock.put(1, 2, 7032, 1)
+    ns.db.chars[ns.charKey()].role = "damage"
+  `);
+  env.fire("PLAYER_EQUIPMENT_CHANGED", 17);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  env.exec("ns.Treasures.invalidate()");
+  const slots = () => byRule(findAll(env).finds, "gearUpgrade").map((f) => f.slot).filter((s) => s !== 18).sort(); // 18 = Fernkampf aus der Standard-Welt
+  same("PF8 Zweihandaxt für die Haupthand empfohlen: keine Empfehlung für die Nebenhand", slots(), [16]);
+  env.exec("Mock.removeItem(1, 1) ns.Treasures.invalidate()");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  same("PF8 Gegenprobe ohne Zweihandaxt: der Schild für die leere Nebenhand wird empfohlen", slots(), [17]);
+  env.clean("PF8");
+}
+
+// PF9: eigener Absender ohne Rücksicht auf Groß- und Kleinschreibung, auch mit Realm-Anhang
+function ablaufPF9_EigenerAbsender(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("ns.db.chars[ns.charKey()].name = 'Testerin'"); // nur ASCII: die Groß-/Kleinschreibung des Spiels bei Umlauten prüft dieser Lauf nicht
+  const who = env.ev("(function() local rec = ns.db.chars[ns.charKey()] return { rec.name, rec.realm } end)()");
+  const check = (sender) => env.ev(`ns.GoldFarm.ownSender(${JSON.stringify(sender)})`);
+  same("PF9 Name genau", check(who[0]), true);
+  same("PF9 Name klein geschrieben", check(who[0].toLowerCase()), true);
+  same("PF9 Name groß geschrieben", check(who[0].toUpperCase()), true);
+  same("PF9 Name-Realm in anderer Schreibweise", check(who[0].toUpperCase() + "-" + String(who[1]).toLowerCase()), true);
+  same("PF9 fremder Name", check("Fremdling"), false);
+  same("PF9 fremder Name mit Realm", check("Fremdling-" + who[1]), false);
+  env.clean("PF9");
+}
+
+// PF12: "Wertvolles" nutzt die eine Bewertung (mit Abzug des Auktionshauses)
+function ablaufPF12_WertvollesBewertung(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec(`
+    Mock.defineItem(7501, { name = "Teurer Stoff", quality = 2, ilvl = 20, sellPrice = 100, bindType = 0 })
+    Mock.enableAuctionator({ [7501] = 30000 })
+    ns.Prices.clear()
+    Mock.put(0, 1, 7501, 1)
+  `);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  env.exec("ns.db.settings.minValue = 1000 ns.Treasures.invalidate()");
+  const find = byRule(findAll(env).finds, "valuables").find((f) => f.title === "Teurer Stoff");
+  same("PF12 Wert nach Abzug (30000 mal 0,95), wie überall sonst", find && find.value, 28500);
+  env.clean("PF12");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -13788,6 +14004,14 @@ const PLAN = [
   [ablaufG9a_FremdeSucheUndGrenzen, BOTH],
   [ablaufG9b_FeldUndSpeicher, BOTH],
   [ablaufG9c_AbzugUndFenster, BOTH],
+  // 0.11.1-f
+  [ablaufPF1_RueckkaufHerkunft, BOTH],
+  [ablaufPF2_ZielPendeln, BOTH],
+  [ablaufPF4_RezeptCache, BOTH],
+  [ablaufPF5_KannWegHaeufigkeit, BOTH],
+  [ablaufPF8_ZweihandNebenhand, BOTH],
+  [ablaufPF9_EigenerAbsender, BOTH],
+  [ablaufPF12_WertvollesBewertung, BOTH],
 ];
 
 zusatzStatisch();

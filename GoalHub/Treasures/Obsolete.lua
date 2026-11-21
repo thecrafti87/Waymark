@@ -10,7 +10,7 @@ local ADDON, ns = ...
 -- Zwei Stufen je Fund (je ein eigener Text). Seit 0.11.1 gilt: "sicher" nur, wenn ALLES stimmt, sonst immer "bitte prüfen".
 --   sicher        Quest bekannt UND abgeschlossen UND nicht wiederholbar/täglich UND kein anderes Quest im Log führt den Gegenstand als Ziel
 --                 UND das Quest-Log ist glaubwürdig gelesen (nicht direkt nach dem Login) UND die Live-Frage "hat der Charakter die Quest?" sagt nein
---                 -> "Quest „%s“ ist abgeschlossen. Behalte ihn nur, falls eine Folgequest ihn braucht."
+--                 -> "Quest „%s“ ist abgeschlossen und lässt sich nicht wiederholen." (0.11.1-f: der Vorbehalt zu Folgequests steht nur bei "Bitte prüfen")
 --   bitte prüfen  alles andere, mit eigenem Satz je Fall:
 --                 - Quest nicht mehr im Log und nicht abgeschlossen (abgebrochen, oder eine Tagesquest wurde zurückgesetzt)  -> obsoleteGone
 --                 - Quest abgeschlossen, aber wiederholbar/täglich oder Wiederholbarkeit unbekannt                            -> obsoleteRepeat
@@ -54,11 +54,15 @@ local function judge(questID, id, meta, trusted)
   if onQuest == false and title then
     if finished == true then
       -- Nur eine einmalige, abgeschlossene Quest ist sicher; wiederholbar oder unbekannt: bitte prüfen
-      if Compat.questRepeatable(questID) == false then
+      -- 0.11.1-f: auch die Häufigkeit (täglich/wöchentlich) muss bekannt und "Standard" sein; unbekannt gilt nie als sicher
+      local freq = type(meta[id]) == "table" and meta[id].freq or nil
+      if Compat.questRepeatable(questID) == false and freq == 0 then
         if trusted then
           return string.format(L.obsoleteDone, title), true
         end
         return L.obsoleteGuess, false
+      elseif Compat.questRepeatable(questID) == false and freq == nil then
+        return L.obsoleteGuess, false -- Häufigkeit unbekannt (alter Merker): nicht als Wiederholquest behaupten, aber auch nie sicher
       end
       return string.format(L.obsoleteRepeat, title), false
     elseif finished == false then

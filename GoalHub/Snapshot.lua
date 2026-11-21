@@ -28,6 +28,10 @@ local LOG_WAIT_SECONDS = 5
 local loadedAt = (type(GetTime) == "function") and GetTime() or nil
 
 function Snapshot.logTrusted()
+  -- 0.11.1-f: Vertrauen gibt es erst, wenn der Quest-Log in dieser Sitzung mindestens einmal gelesen wurde (alte gespeicherte Daten genügen nicht)
+  if not Snapshot.sessionRead.questItems then
+    return false
+  end
   if logEventSeen then
     return true
   end
@@ -337,7 +341,9 @@ end
 Snapshot.objectiveNames = objectiveNames
 
 -- Merkt die Zuordnungen und kappt das Gedächtnis (älteste zuerst raus)
-local function rememberQuestItems(rec, current, titles)
+-- freqs (0.11.1-f, optional): { [questID] = Häufigkeit } (0 = Standard, sonst täglich/wöchentlich); wird mit dem Titel gemerkt, weil die Frage später nur noch
+-- für Quests im Log beantwortbar ist
+local function rememberQuestItems(rec, current, titles, freqs)
   rec.questItems = rec.questItems or {}
   rec.questItemMeta = rec.questItemMeta or {}
   rec.questSeq = rec.questSeq or 0
@@ -345,7 +351,7 @@ local function rememberQuestItems(rec, current, titles)
   for itemID, questID in pairs(current) do
     rec.questSeq = rec.questSeq + 1
     rec.questItems[itemID] = questID
-    rec.questItemMeta[itemID] = { title = titles[questID], seq = rec.questSeq }
+    rec.questItemMeta[itemID] = { title = titles[questID], seq = rec.questSeq, freq = freqs and freqs[questID] or nil }
     added = true
   end
   if not added then
@@ -435,9 +441,10 @@ function readers.questItems(rec)
     rec.questLogItems, rec.questLogIDs = nil, nil
     return had
   end
-  local titles = {}
+  local titles, freqs = {}, {}
   for _, entry in ipairs(log) do
     titles[entry.questID] = entry.title
+    freqs[entry.questID] = entry.frequency
   end
   -- Quest-Gegenstände in den Taschen, die keine Quest starten, nach Namen (klein geschrieben). Gleiche Bedingung wie die Regel "Kann weg":
   -- das Quest-Kennzeichen des Spiels ODER die Gegenstandsklasse Quest.
@@ -497,7 +504,7 @@ function readers.questItems(rec)
   rec.questLogBlind = blind
   rec.questLogItems = current
   rec.questLogIDs = titles
-  rememberQuestItems(rec, current, titles)
+  rememberQuestItems(rec, current, titles, freqs)
   rec.seen.questItems = now()
   if unchanged then
     -- Gleicher Stand wie zuvor (QUEST_LOG_UPDATE und Nachlieferungen kommen oft): keine neue Auswertung der Schätze anstoßen

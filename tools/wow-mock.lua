@@ -1881,7 +1881,7 @@ local function installGoalsModern(opts)
     read()
     local e = M.questLogEntries[i]
     if not e then return nil end
-    return { title = e.title, questID = e.questID, isHeader = e.isHeader == true }
+    return { title = e.title, questID = e.questID, isHeader = e.isHeader == true, frequency = e.frequency or 0 } -- 0.11.1-f: Häufigkeit (0 = Standard, 1 = täglich, 2 = wöchentlich)
   end
   if not opts.noIsOnQuest then
     C_QuestLog.IsOnQuest = function(id)
@@ -1938,7 +1938,7 @@ local function installGoalsAlt(opts)
     local e = M.questLogEntries[i]
     if not e then return nil end
     -- Titel, Stufe, Gruppe, Kopfzeile, zugeklappt, erledigt (1 oder -1), Häufigkeit, questID
-    return e.title, 10, 0, e.isHeader and true or nil, false, e.complete and 1 or -1, 1, e.questID
+    return e.title, 10, 0, e.isHeader and true or nil, false, e.complete and 1 or -1, e.frequency or 0, e.questID
   end
   -- 0.8.1 (Kann weg): Ziele (Text, Art, erfüllt) und Quest-Gegenstand zum Benutzen
   function GetQuestLogLeaderBoard(i, index)

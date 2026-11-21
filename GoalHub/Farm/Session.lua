@@ -545,6 +545,9 @@ local function unitOf(entry, id)
   return entry.unit or 0, entry.src
 end
 Farm.unitOf = unitOf
+-- Die eine Quelle für den Preis eines Beute-Eintrags (0.11.1): Farmfenster und Gold-Seite rechnen beide damit (der Wert, den die Sitzung führt;
+-- Farm.recalc pflegt ihn)
+Farm.sessionUnit = unitOf
 
 local QUALITY_OF_COLOR = { ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5 }
 
@@ -941,13 +944,48 @@ local function reduceVendor(s, amount)
   end
 end
 
+-- Nimmt bis zu n Stücke aus der Herkunftsliste (entry[field] = { [Sitzungs-id] = Stücke }) zurück und schreibt sie der Sitzung gut, die damals den
+-- Erlös gebucht hat (restoredBy). Liefert, wie viele Stücke eine Herkunft hatten (eine gelöschte Sitzung zählt als unbekannt).
+local function takeOrigin(entry, field, n, restoredBy)
+  local map = entry[field]
+  if type(map) ~= "table" or n <= 0 then
+    return 0
+  end
+  local keys = {}
+  for sid in pairs(map) do
+    keys[#keys + 1] = sid
+  end
+  table.sort(keys, function(a, b)
+    return tostring(a) < tostring(b)
+  end)
+  local got = 0
+  for _, sid in ipairs(keys) do
+    local take = math.min(n - got, map[sid] or 0)
+    if take > 0 then
+      map[sid] = map[sid] - take
+      if map[sid] <= 0 then
+        map[sid] = nil
+      end
+      local owner = Farm.byId(sid)
+      if owner then
+        restoredBy[owner] = (restoredBy[owner] or 0) + take
+        got = got + take
+      end
+    end
+  end
+  return got
+end
+
 -- Das zurückgezahlte Geld eines Rückkaufs (0.11.1): Es mindert den Verkauf der Sitzung, in der der Verkauf stand, und zwar so weit, wie Beute
 -- dieser Sitzung wirklich zurückkam (Anteil der zurückgeholten Stücke, die als Sitzungsverkauf (sold) geführt waren, an allen Stücken, die
 -- dazukamen). Alles andere (Ware, die nie mitgezählt wurde, und später verkaufte Stücke) hat die Sitzung gebucht, die beim Rückkauf lief
 -- (snap.refundTo): ihr Verkauf sinkt um den Rest. So senkt ein Rückkauf von etwas, das vor dieser Sitzung verkauft wurde, ihren Verkauf nicht.
 -- Solange die Taschen sich noch nicht geändert haben (increase = 0), wartet der Betrag auf den abschließenden Abgleich (final).
+-- 0.11.1-f: Später verkaufte Stücke (soldLater) und Stücke aus dem Bestand vor der Sitzung (stockSold) mindern die Sitzung, die beim Verkauf lief
+-- (Herkunft: entry.soldFrom / entry.stockFrom, beim Verkauf mitgeschrieben): sie stehen in restoredBy wie Sitzungsverkäufe. Stücke ohne bekannte
+-- Herkunft (unknown, etwa aus alten Daten) mindern KEINE Sitzung. Der Rest (Ware, die nie als Beute zählte) geht an die Sitzung, die beim Rückkauf lief.
 -- Die Ziele mindert GoldFarm.process immer selbst.
-local function settleRefund(snap, restoredBy, increase, final)
+local function settleRefund(snap, restoredBy, increase, final, unknown)
   local refund = snap.refund or 0
   if refund <= 0 then
     return
@@ -955,25 +993,28 @@ local function settleRefund(snap, restoredBy, increase, final)
   if increase <= 0 and not final then
     return
   end
-  local given = 0 -- so viel hat der Verkauf der Sitzungen, in denen der Verkauf stand, wirklich abgegeben
+  local share = 0 -- der Anteil, der Sitzungen mit bekannter Herkunft zusteht (was sie nicht mehr abgeben können, verfällt: nie eine andere Sitzung)
+  local dropped = 0 -- der Anteil von Stücken ohne bekannte Herkunft: er trifft keine Sitzung
   if increase > 0 then
+    if (unknown or 0) > 0 then
+      dropped = math.floor(refund * math.min(1, unknown / increase))
+    end
     local restored = 0
     for _, n in pairs(restoredBy) do
       restored = restored + n
     end
     if restored > 0 then
-      local share = math.floor(refund * math.min(1, restored / increase))
+      share = math.floor(refund * math.min(1, restored / increase))
       for session, n in pairs(restoredBy) do
         local part = math.min(math.floor(share * (n / restored)), session.vendor or 0)
         if part > 0 then
           reduceVendor(session, part)
-          given = given + part
         end
       end
     end
   end
   snap.refund = 0
-  local rest = refund - given -- der Rest (auch was eine Sitzung nicht mehr abgeben konnte) trifft die Sitzung, die beim Rückkauf lief
+  local rest = refund - share - dropped -- der Rest (Ware, die nie als Beute zählte) trifft die Sitzung, die beim Rückkauf lief
   local target = snap.refundTo
   if rest > 0 and target then
     reduceVendor(target, rest)
@@ -983,7 +1024,7 @@ end
 -- Verteilt "left" abgegebene Stücke des Gegenstands id auf die Sitzungen (in der Reihenfolge der Liste). Was schon beim Start der Sitzung in den
 -- Taschen lag (s.stock), wird zuerst aufgebraucht und zählt nicht für diese Sitzung (die Stücke gehen weiter an ältere Sitzungen, deren
 -- Beute es sein kann). apply(s, entry, take) bucht die Stücke, die die Sitzung bekommt. Liefert, was übrig bleibt.
-local function allocate(sessions, id, left, apply)
+local function allocate(sessions, id, left, apply, originId)
   for _, s in ipairs(sessions) do
     local entry = s.loot and s.loot[id]
     if entry and left > 0 then
@@ -992,6 +1033,11 @@ local function allocate(sessions, id, left, apply)
       local fromStock = math.min(left, math.max(0, stock - used))
       if fromStock > 0 then
         entry.stockSold = used + fromStock
+        if originId then
+          -- 0.11.1-f: die Sitzung, die lief (und den Erlös bucht), merken: ein Rückkauf mindert später genau diese
+          entry.stockFrom = entry.stockFrom or {}
+          entry.stockFrom[originId] = (entry.stockFrom[originId] or 0) + fromStock
+        end
       end
       local open = math.max(0, (entry.count or 0) - soldTotal(entry) - (entry.gone or 0))
       local take = math.min(left - fromStock, open)
@@ -1020,7 +1066,9 @@ function Farm.reconcileSales(final)
   end
   local sessions = reconcileSessions()
   local changed = false
-  local restoredBy, increase = {}, 0
+  local restoredBy, increase, unknown = {}, 0, 0
+  local cur = Farm.current()
+  local originId = (cur and cur.state == "running") and cur.id or nil -- 0.11.1-f: die Sitzung, die den Erlös dieses Verkaufs bucht
   for id, before in pairs(snap.counts) do
     local have = bags[id] or 0
     if have < before then
@@ -1032,10 +1080,12 @@ function Farm.reconcileSales(final)
           if Farm.current() and Farm.current().state == "running" then
             -- 0.10.0: den Erlös hat die laufende Sitzung schon als Verkauf; "Alle zusammen" zählt diese Stücke darum als verkauft (soldPaid)
             entry.soldPaid = (entry.soldPaid or 0) + take
+            entry.soldFrom = entry.soldFrom or {} -- 0.11.1-f: Herkunft: die laufende Sitzung hat den Erlös
+            entry.soldFrom[originId] = (entry.soldFrom[originId] or 0) + take
           end
         end
         changed = true
-      end)
+      end, originId)
       snap.counts[id] = have
     elseif have > before and snap.rebought then
       -- Nur nach einem erkannten Rückkauf zurückholen; ein normaler Kauf bringt nichts zurück (und der Merker bleibt, wie er war)
@@ -1049,6 +1099,8 @@ function Farm.reconcileSales(final)
           local fromSold = math.min(back, entry.sold or 0)
           entry.sold = (entry.sold or 0) - fromSold
           local laterBack = back - fromSold
+          local known = takeOrigin(entry, "soldFrom", laterBack, restoredBy)
+          unknown = unknown + (laterBack - known)
           entry.soldPaid = math.max(0, (entry.soldPaid or 0) - laterBack) -- soldPaid zuerst zurückbuchen (es ist ein Teil von soldLater)
           entry.soldLater = math.max(0, (entry.soldLater or 0) - laterBack)
           left = left - back
@@ -1062,13 +1114,15 @@ function Farm.reconcileSales(final)
         if entry and left > 0 and (entry.stockSold or 0) > 0 then
           local back = math.min(left, entry.stockSold)
           entry.stockSold = entry.stockSold - back
+          local known = takeOrigin(entry, "stockFrom", back, restoredBy)
+          unknown = unknown + (back - known)
           left = left - back
         end
       end
       snap.counts[id] = have
     end
   end
-  settleRefund(snap, restoredBy, increase, final)
+  settleRefund(snap, restoredBy, increase, final, unknown)
   if increase > 0 then
     -- Der Rückkauf ist verbucht: ein späterer normaler Kauf darf weder Verkauftes zurückholen noch einen Rest der Erstattung verbrauchen (0.9.2)
     snap.rebought = false

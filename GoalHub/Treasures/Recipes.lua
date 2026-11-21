@@ -88,8 +88,17 @@ local lineCache = {}
 local redCache = {}
 local lineCacheSize = 0
 
-local function cachedLines(bag, slot, item)
-  local key = tostring(bag) .. ":" .. tostring(slot) .. ":" .. tostring(item.id) .. ":" .. tostring(item.link)
+-- 0.11.1-f: Die gemerkten roten Zeilen hängen an Stufe und Berufsfertigkeit des Charakters: beides steht im Schlüssel (stamp), ändert es sich, wird neu gelesen
+local function stampOf(me)
+  local parts = { tostring(me.level) }
+  for _, profession in ipairs(me.professions or {}) do
+    parts[#parts + 1] = tostring(profession.name) .. "=" .. tostring(profession.rank)
+  end
+  return table.concat(parts, ",")
+end
+
+local function cachedLines(bag, slot, item, stamp)
+  local key = tostring(bag) .. ":" .. tostring(slot) .. ":" .. tostring(item.id) .. ":" .. tostring(item.link) .. ":" .. tostring(stamp)
   local lines, reds = lineCache[key], redCache[key]
   if lines then
     return lines, reds or {}
@@ -117,6 +126,7 @@ local function run(ctx)
   end
   local finds, done = {}, {}
   local noTooltip = false
+  local stamp = stampOf(me)
   ctx.eachItem(me, function(item, where)
     if done[item.id] then
       return
@@ -134,7 +144,7 @@ local function run(ctx)
     local mine = professionOf(me, profession)
     if mine then
       if where.container == "bags" then
-        local lines, reds = cachedLines(where.bag, where.slot, item)
+        local lines, reds = cachedLines(where.bag, where.slot, item, stamp)
         if not lines then
           noTooltip = true
           return
