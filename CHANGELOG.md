@@ -4,6 +4,13 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.11.2 – 21.11.2026 – Preise-Kasten am Auktionshaus verschiebbar
+
+- Der Kasten „GoalHub: Preise“ am Auktionshaus lässt sich mit der Maus an einen anderen Platz ziehen. GoalHub merkt sich den Platz. Ein Rechtsklick auf den Kasten setzt ihn zurück an den Standardplatz.
+- Der Standardplatz ist jetzt rechts neben dem Auktionshaus. Vorher lag der Kasten darunter und verdeckte die Reiter.
+- Der Erklärtext im Kasten hat jetzt drei Zeilen und ist etwas kürzer, damit er nicht mehr abgeschnitten wird (im Spiel noch nicht geprüft).
+- Nur außerhalb des Spiels geprüft (55.912 Prüfpunkte, 0 Fehler).
+
 ## 0.11.1 – 21.11.2026 – Gegenprüfung: dunkles Aussehen, viele Korrekturen
 
 - Neues Standard-Aussehen „Dunkel (Standard)“: kein Buch mehr im Hintergrund, sondern eine ruhige dunkle Fläche mit feinen Goldlinien. Die Ornamente um die Gegenstandssymbole sind weg, dafür hat jedes Symbol einen dünnen Rand in der Farbe seiner Qualität. „Modern warm“ und „Klassisch“ gibt es weiter.

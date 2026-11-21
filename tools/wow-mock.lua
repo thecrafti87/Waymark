@@ -398,7 +398,7 @@ local REGION = list([[Show Hide IsShown IsVisible SetShown SetParent GetParent G
   GetRight GetTop GetBottom GetObjectType SetDrawLayer SetIgnoreParentAlpha SetIgnoreParentScale]])
 local FRAME = union(REGION, list([[SetScript GetScript HookScript RegisterEvent UnregisterEvent UnregisterAllEvents
   IsEventRegistered SetFrameStrata GetFrameStrata SetFrameLevel GetFrameLevel Raise Lower SetMovable IsMovable
-  SetClampedToScreen EnableMouse EnableMouseWheel RegisterForDrag StartMoving StopMovingOrSizing SetScale GetScale
+  SetClampedToScreen EnableMouse EnableMouseWheel RegisterForDrag StartMoving StopMovingOrSizing SetUserPlaced SetScale GetScale
   GetEffectiveScale CreateFontString CreateTexture CreateAnimationGroup SetBackdrop SetBackdropColor
   SetBackdropBorderColor SetToplevel SetID GetID IsMouseOver GetChildren GetRegions GetNumChildren GetNumRegions
   SetClipsChildren SetHitRectInsets SetResizable SetPropagateKeyboardInput SetFixedFrameStrata SetFixedFrameLevel

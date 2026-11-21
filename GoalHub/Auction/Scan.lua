@@ -505,13 +505,28 @@ end)
 local DOCK_W, DOCK_H = 340, 150 -- 0.11.2: drei Zeilen Erklärtext und unten die Zeile "Ziehen zum Verschieben"
 
 -- 0.11.2: Die Stelle, an die der Nutzer den Kasten gezogen hat ({ point, x, y, rel }, relativ zu UIParent), liegt in den Einstellungen.
+local ANCHORS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true,
+  BOTTOMRIGHT = true }
+
+-- Nur gültige Ankernamen: ein kaputter Wert ließe SetPoint scheitern, und der Kasten käme nie mehr (auch nicht zum Zurücksetzen).
 local function savedPos()
   local set = ns.db and ns.db.settings
   local pos = type(set) == "table" and set.dockPos or nil
-  if type(pos) == "table" and type(pos.point) == "string" and type(pos.x) == "number" and type(pos.y) == "number" then
+  if type(pos) == "table" and ANCHORS[pos.point] and type(pos.x) == "number" and type(pos.y) == "number"
+    and (pos.rel == nil or ANCHORS[pos.rel]) then
     return pos
   end
   return nil
+end
+
+-- Beendet ein laufendes Ziehen, ohne den Platz zu speichern (Kampfbeginn, Auktionshaus zu): sonst bliebe der Kasten im Zieh-Zustand hängen.
+local function stopDockDrag(dock)
+  if dock and dock.dragging then
+    dock.dragging = nil
+    pcall(dock.frame.StopMovingOrSizing, dock.frame)
+    pcall(dock.frame.SetUserPlaced, dock.frame, false)
+    dock.anchored = nil -- beim nächsten Zeigen wieder an den gemerkten oder den Standardplatz
+  end
 end
 
 local function dockStatusLine()
@@ -580,6 +595,7 @@ local function buildDock()
   end)
   frame:SetScript("OnDragStop", function(self)
     pcall(self.StopMovingOrSizing, self)
+    pcall(self.SetUserPlaced, self, false) -- den Platz merkt sich GoalHub selbst, nicht das Spiel
     if not dock.dragging then
       return
     end
@@ -598,6 +614,9 @@ local function buildDock()
     end
     dock.anchored = nil
     refreshDock()
+  end)
+  frame:SetScript("OnHide", function()
+    stopDockDrag(dock)
   end)
   frame:Hide()
   return dock
