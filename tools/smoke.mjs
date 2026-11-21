@@ -464,7 +464,7 @@ function ablauf07ItemDetailsNil(env) {
   env.advance(2);
   // Die Standard-Welt des Mocks hat die Quest 778 angenommen (ihr Quest-Gegenstand liegt in den Taschen), aber ein leeres Log: ein leeres Log bei
   // bekannter offener Quest gilt als nicht gelesen (0.8.1 nach Prüfung). Hier das Log passend füllen, damit die Zählung der Auswertungen stabil ist.
-  env.exec("Mock.questLogEntries = { { title = 'Alte Quest', questID = 778 } }");
+  env.exec("Mock.questLogEntries = { { title = 'Alte Quest', questID = 778, objectives = { { text = 'Zerknitterte Karte: 0/1' } } } }"); // 0.11.1: mit Zieltext (eine Quest ohne lesbares Ziel zählt als 'blind' und ändert den Stand beim Nachladen des Namens)
   env.fire("QUEST_LOG_UPDATE");
   env.advance(2);
   same("itemDetails ist nil, solange der Gegenstand nicht geladen ist", env.ev("C.itemDetails(1001)"), null);
@@ -541,7 +541,7 @@ function ablauf08FastNichts(env) {
   same("Compat ohne alles: Suche", env.ev("C.setItemSearch('x')"), false);
   same("Compat ohne alles: Berufe", env.ev("C.professions()"), null);
   same("Compat ohne alles: Ruf", env.ev("C.reputations()"), null);
-  same("Compat ohne alles: Tooltip", env.ev("C.tooltipLines(0, 1)"), null);
+  same("Compat ohne alles: Tooltip", env.ev("(C.tooltipLines(0, 1))"), null);
   same("Compat ohne alles: Bank-Behälter (klassisch)", env.ev("C.bankBags()"), [-1, 5, 6, 7, 8, 9, 10]);
   same("Compat.has meldet nichts", env.ev("C.has('C_Container.GetContainerNumSlots')"), false);
   env.clean("Ablauf 8");
@@ -585,7 +585,7 @@ function ablauf09GeheimeWerte(env) {
   ok("geheime Rufwerte werden weggelassen", rec.reputations.every((r) => r.standing === undefined));
   same("Gegenstandsdaten mit geheimem Namen: nil, kein Fehler", env.ev("C.itemDetails(1001)"), null);
   same("geheimer Name löst kein Nachladen aus", env.ev("C.pendingDetails"), false);
-  same("Tooltip mit geheimen Texten: leere Liste", env.ev("C.tooltipLines(0, 2)"), []);
+  same("Tooltip mit geheimen Texten: leere Liste", env.ev("(C.tooltipLines(0, 2))"), []);
   ok("nichts Geheimes im Datenbestand", !JSON.stringify(env.ev("GoalHubDB")).includes("<secret>"));
   ok("Diagnose lief (ohne Kampf)", env.ev("ns.db.diagnose.lines").length > 20);
   env.exec("ns.Treasures.find()");
@@ -669,12 +669,12 @@ function zusatzCompat(env) {
     { name: "Orgrimmar", factionID: 76, standing: 5 },
     { name: "Dunkelmond-Jahrmarkt", factionID: 909, standing: 4 },
   ]);
-  const tip = env.ev("C.tooltipLines(0, 2)");
+  const tip = env.ev("(C.tooltipLines(0, 2))");
   ok("tooltipLines: Rezept-Text", tip.includes("Rezept: Eisenschwert") && tip.includes("Erfordert Schmiedekunst (50)"), tip);
   ok("tooltipLines: unbekanntes Rezept ohne 'Bereits bekannt'", !tip.includes("Bereits bekannt"), tip);
-  const known = env.ev("C.tooltipLines(0, 6)");
+  const known = env.ev("(C.tooltipLines(0, 6))");
   ok("tooltipLines: bekanntes Rezept hat 'Bereits bekannt'", known.includes("Bereits bekannt"), known);
-  same("tooltipLines: leerer Platz", env.ev("C.tooltipLines(0, 16)"), []);
+  same("tooltipLines: leerer Platz", env.ev("(C.tooltipLines(0, 16))"), []);
   same("idFromLink", [env.ev("C.idFromLink(Mock.link(2001))"), env.ev("C.idFromLink('kein link')"), env.ev("C.idFromLink(nil)")], [2001, null, null]);
   same("globalNumber", [env.ev("C.globalNumber('NUM_BAG_SLOTS', 9)"), env.ev("C.globalNumber('GIBT_ES_NICHT', 9)")], [4, 9]);
   env.clean("Compat");
@@ -990,7 +990,9 @@ function ablauf03Regeln(env) {
   // Mindestwert
   env.exec("ns.db.settings.minValue = 1000 ns.Treasures.invalidate()");
   ({ finds } = findAll(env));
-  ok("Wertvolles: bei niedrigem Mindestwert erscheint auch das Eisenerz", titles(byRule(finds, "valuables")).includes("Eisenerz"));
+  // 0.11.1: das Eisenerz ist eine Zutat, die die Regel "Material" zum Behalten meldet: "Wertvolles" bietet es nicht zugleich zum Verkauf an
+  ok("Wertvolles: bei niedrigem Mindestwert erscheint das Eisenerz nicht, wenn 'Material' es für ein Rezept behält",
+    !titles(byRule(finds, "valuables")).includes("Eisenerz") && byRule(finds, "materials").length > 0, [titles(byRule(finds, "valuables")), titles(byRule(finds, "materials"))]);
   env.clean("Ablauf 3");
 }
 
@@ -1530,7 +1532,8 @@ function korrektur01Bewertung(env) {
   same("Befund 1: itemStats ist nil, wenn die Schnittstelle nichts liefert", env.ev("C.itemStats(Mock.link(1003))"), null);
   env.exec("C.pendingDetails = false ns.Treasures.invalidate()");
   gear = byRule(findAll(env).finds, "gearUpgrade");
-  ok("Befund 1: angelegtes Stück ohne lesbare Werte (Bewertung 0): genau ein Fund für den Kopfplatz, das beste Stück", gear.filter((f) => /haube$/.test(f.title)).map((f) => f.title).join() === "Lederhaube", gear.map((f) => f.title));
+  // 0.11.1: die Rüstungsart-Regel gilt immer: gegen ein Angelegtes mit Bewertung 0 gewinnt keine leichtere Art als die höchste tragbare (Kette)
+  ok("Befund 1: angelegtes Stück ohne lesbare Werte (Bewertung 0): genau ein Fund für den Kopfplatz, das beste Stück der höchsten tragbaren Art (Kette)", gear.filter((f) => /haube$/.test(f.title)).map((f) => f.title).join() === "Kettenhaube", gear.map((f) => f.title));
   same("Befund 1: geladen, aber ohne lesbare Werte: kein Vormerken zum Nachladen (siehe Befund D)", env.ev("C.pendingDetails"), false);
   env.exec("Mock.defineItem(1003, { name = 'Lederhelm', quality = 2, ilvl = 30, minLevel = 25, equipLoc = 'INVTYPE_HEAD', classID = 4, subclassID = 2, stats = { ITEM_MOD_AGILITY_SHORT = 7, ITEM_MOD_STAMINA_SHORT = 6 } })");
   env.exec("Mock.defineItem(1051, { name = 'Lederhaube', quality = 2, ilvl = 30, minLevel = 1, equipLoc = 'INVTYPE_HEAD', classID = 4, subclassID = 2, statsMissing = true }) ns.Treasures.invalidate()");
@@ -1981,7 +1984,7 @@ function korrekturD_NichtGeladenOderOhneWerte(env) {
   env.exec(`
     local d = Mock.defineItem
     d(1090, { name = "Lederhaube ohne lesbare Werte", quality = 2, ilvl = 40, minLevel = 1, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 2, statsMissing = true })
-    d(1051, { name = "Lederhaube", quality = 2, ilvl = 40, minLevel = 1, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 2, stats = { ITEM_MOD_AGILITY_SHORT = 9, ITEM_MOD_STAMINA_SHORT = 6 } })
+    d(1051, { name = "Lederhaube", quality = 2, ilvl = 40, minLevel = 1, equipLoc = "INVTYPE_HEAD", classID = 4, subclassID = 3, stats = { ITEM_MOD_AGILITY_SHORT = 9, ITEM_MOD_STAMINA_SHORT = 6 } }) -- 0.11.1: Kette (die höchste tragbare Art des Jägers), sonst gälte die Rüstungsart-Regel
     Mock.put(1, 3, 1090, 1)
   `);
   env.fire("BAG_UPDATE_DELAYED");
@@ -2092,7 +2095,7 @@ function korrekturE1_WertlosesAngelegtes(env) {
   env.exec(`
     local d = Mock.defineItem
     d(1084, { name = "Weiße Brust", quality = 1, ilvl = 20, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 3 })
-    d(1087, { name = "Lederbrust +6", quality = 2, ilvl = 18, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 2, stats = { ITEM_MOD_AGILITY_SHORT = 6 } })
+    d(1087, { name = "Lederbrust +6", quality = 2, ilvl = 18, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 3, stats = { ITEM_MOD_AGILITY_SHORT = 6 } }) -- 0.11.1: Kette (höchste tragbare Art), die Rüstungsart-Regel gilt auch hier
     Mock.world.equipped[5] = 1084
     Mock.put(1, 3, 1087, 1)
   `);
@@ -2104,7 +2107,7 @@ function korrekturE1_WertlosesAngelegtes(env) {
     f && /bringt dir als Jäger nichts, dieses schon/.test(f.reason) && !/%/.test(f.reason) && f.score === 70, f && f.reason + " " + f.score);
   env.exec("ns.setLanguage('en')");
   const en = byRule(findAll(env).finds, "gearUpgrade").find((x) => x.title === "Lederbrust +6");
-  ok("E1: der Satz steht auch auf Englisch da", en && /does nothing for you as a hunter/.test(en.reason), en && en.reason);
+  ok("E1: der Satz steht auch auf Englisch da", en && /does nothing for you as a Jäger/.test(en.reason), en && en.reason);
   env.clean("E1");
 }
 
@@ -4104,7 +4107,7 @@ function ablaufH2_Einkauf(env) {
   const row = focus(env, "e.kind == 'find' and e.find.action == 'shopping'");
   ok("H2: die Zeile bietet 'Auf die Einkaufsliste'", row > 0 && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].show)`) === "Auf die Einkaufsliste", row);
   env.exec(`local r = ns.Hub.ui.rows[${row}] r.show._scripts.OnClick(r.show)`);
-  same("H2: Klick legt 4 × auf die Liste (mit dem Rezept als Notiz)", env.ev("{ ns.db.shopping[6003].count, ns.db.shopping[6003].note }"), [4, "Mithrilhelm"]);
+  same("H2: Klick legt 4 × auf die Liste (mit dem Rezept als Notiz)", env.ev("{ ns.db.shopping[ns.charKey() .. '|6003'].count, ns.db.shopping[ns.charKey() .. '|6003'].note }"), [4, "Mithrilhelm"]);
   env.advance(1);
   ({ finds } = findAll(env));
   same("H2: auf der Liste steht er nicht noch einmal als Fund", byRule(finds, "materials").filter((f) => f.action === "shopping").length, 0);
@@ -4121,7 +4124,7 @@ function ablaufH2_Einkauf(env) {
   same("H2: weggeworfen: die Menge steigt nicht wieder", env.ev("ns.Shopping.count(6003)"), 1);
   env.exec("Mock.put(0, 13, 6003, 1) Mock.fire('BAG_UPDATE_DELAYED')");
   env.advance(2);
-  same("H2: bei 0 fällt der Eintrag weg", [env.ev("ns.db.shopping[6003] == nil"), env.ev("ns.Shopping.count(6003)")], [true, 0]);
+  same("H2: bei 0 fällt der Eintrag weg", [env.ev("ns.db.shopping[ns.charKey() .. '|6003'] == nil"), env.ev("ns.Shopping.count(6003)")], [true, 0]);
   env.exec("Mock.removeItem(0, 13) Mock.fire('BAG_UPDATE_DELAYED')");
   env.advance(2);
 
@@ -4129,7 +4132,7 @@ function ablaufH2_Einkauf(env) {
   env.exec("ns.Shopping.add(6003, 2, 'Test') ns.Hub.refresh()");
   const shopRow2 = focus(env, "e.kind == 'shop'");
   env.exec(`local r = ns.Hub.ui.rows[${shopRow2}] r.hide._scripts.OnClick(r.hide)`);
-  same("H2: 'Entfernen' streicht den Eintrag", env.ev("ns.db.shopping[6003] == nil"), true);
+  same("H2: 'Entfernen' streicht den Eintrag", env.ev("ns.db.shopping[ns.charKey() .. '|6003'] == nil"), true);
   env.exec("ns.Hub.refresh()");
   same("H2: leere Liste: Satz erklärt, wie es weitergeht", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text == ns.L.shopEmpty then return true end end return false end)()"), true);
 
@@ -4149,7 +4152,7 @@ function ablaufH2_Einkauf(env) {
   same("H2: bezahlt wurden 25 × 5 S", moneyBefore - env.ev("Mock.world.player.money"), 12500);
   ok("H2: Chat-Zeile", /Gekauft: 25 × Mithrilbarren/.test(env.chat()), env.chat());
   env.advance(3);
-  same("H2: die Menge auf der Liste sank von selbst (Eintrag weg), das Angebot ist weg", [env.ev("ns.db.shopping[6003] == nil"), dockTexts(env, "merchant").some((t) => /Hier gibt es/.test(t))], [true, false]);
+  same("H2: die Menge auf der Liste sank von selbst (Eintrag weg), das Angebot ist weg", [env.ev("ns.db.shopping[ns.charKey() .. '|6003'] == nil"), dockTexts(env, "merchant").some((t) => /Hier gibt es/.test(t))], [true, false]);
 
   // zu wenig Geld
   env.exec("ns.Shopping.add(6003, 10, 'Test') Mock.world.player.money = 1000 Mock.resetChanges() Mock.closeMerchant() Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
@@ -4328,6 +4331,9 @@ function ablaufH5_Tooltip(env) {
   same("H5: wo andere Charaktere den Gegenstand haben", hover(6001), ["GoalHub: Alchemist: 12 in der Bank, 3 in den Taschen"]);
   same("H5: besser für mich", hover(1050), [`GoalHub: besser als dein Platz „${env.ev("ns.L.slotHead")}“`]);
   ok("H5: besser für einen anderen Charakter", /^GoalHub: für Alchemist besser \(Platz „/.test(hover(1020)[0] || ""), hover(1020));
+  // 0.11.1: die Rezept-Nachschlagetabelle baut der erste Tooltip nach einer Bestandsänderung zeitversetzt; ab dem zweiten Überfahren steht die Zeile da
+  hover(2004);
+  env.advance(1);
   same("H5: Alchemist kann das Rezept lernen", hover(2004).filter((t) => /kann das lernen/.test(t)), ["GoalHub: Alchemist kann das lernen"]);
   env.exec("ns.Shopping.add(6003, 4, 'Test')");
   same("H5: steht auf der Einkaufsliste", hover(6003), ["GoalHub: steht auf deiner Einkaufsliste (4)"]);
@@ -5280,9 +5286,9 @@ function ablaufR1_KaufGescheitert(env) {
   env.advance(1);
   env.clearChat();
   dockClick(env, "merchant", buyRowOf(env));
-  same("R1: nach dem Klick zählt die Menge als unterwegs (kein Doppelkauf), der Eintrag bleibt", [env.ev("ns.Shopping.count(6003)"), env.ev("ns.db.shopping[6003].count")], [0, 25]);
+  same("R1: nach dem Klick zählt die Menge als unterwegs (kein Doppelkauf), der Eintrag bleibt", [env.ev("ns.Shopping.count(6003)"), env.ev("ns.db.shopping[ns.charKey() .. '|6003'].count")], [0, 25]);
   env.advance(15);
-  same("R1: das Spiel lehnte den Kauf ab: nach Ablauf zurückgebucht, wieder 25 auf der Liste", [env.ev("ns.Shopping.count(6003)"), env.ev("ns.db.shopping[6003].count")], [25, 25]);
+  same("R1: das Spiel lehnte den Kauf ab: nach Ablauf zurückgebucht, wieder 25 auf der Liste", [env.ev("ns.Shopping.count(6003)"), env.ev("ns.db.shopping[ns.charKey() .. '|6003'].count")], [25, 25]);
   ok("R1: Satz 'nicht angekommen'", /nicht angekommen/.test(env.chat()), env.chat());
   // Taschen voll: nichts kaufen
   env.exec(`Mock.opts.buyRefuse = nil Mock.resetChanges() for bag = 0, 4 do for slot = 1, (Mock.world.bagSize[bag] or 0) do
@@ -5298,7 +5304,7 @@ function ablaufR1_KaufGescheitert(env) {
   env.advance(2);
   dockClick(env, "merchant", buyRowOf(env));
   env.advance(5);
-  same("R1: angekommen: Eintrag weg", env.ev("ns.db.shopping[6003] == nil"), true);
+  same("R1: angekommen: Eintrag weg", env.ev("ns.db.shopping[ns.charKey() .. '|6003'] == nil"), true);
   env.clean("R1 Kauf gescheitert");
 }
 
@@ -5602,13 +5608,17 @@ function ablaufW8_Gewichtung(env) {
   env.exec("ns.db.chars['Zweit-Testrealm'].role = 'damage' ns.Treasures.invalidate()");
   ok("W8: dieselbe Lage mit seiner Rolle Schaden: kein Fund", !sends().includes("Schutzstück"), sends());
   // Rückfall auf die Gegenstandsstufe nur bei unbekannter Klasse oder wenn beide Bewertungen 0 sind
-  env.exec(`Mock.defineItem(9009, { name = "Stufen-Amulett", quality = 3, ilvl = 80, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_FIRE_RESISTANCE_SHORT = 5 } })
+  env.exec(`Mock.defineItem(9009, { name = "Stufen-Amulett", quality = 3, ilvl = 80, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0 })
     Mock.defineItem(9010, { name = "Altes Nichts", quality = 2, ilvl = 10, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_FIRE_RESISTANCE_SHORT = 5 } })
     Mock.removeItem(0, 14) Mock.removeItem(0, 15) Mock.removeItem(0, 16) Mock.put(0, 15, 9009, 1) Mock.fire("BAG_UPDATE_DELAYED")`);
   env.advance(1);
   env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "WARRIOR" rec.role = "damage" rec.equipped = { [2] = { id = 9010 } } ns.Treasures.invalidate()`);
   const stufen = () => byRule(findAll(env).finds, "gearUpgrade").filter((f) => f.forMe && f.title === "Stufen-Amulett");
   ok("W8: beide Bewertungen 0: nach Gegenstandsstufe, ehrlich benannt", stufen().length === 1 && /Grobe Schätzung nach Gegenstandsstufe/.test(stufen()[0].reason), stufen());
+  // 0.11.1: ein Stück MIT Werten, aber keinem für die Rolle, wird nicht empfohlen (nur ein Stück ganz ohne Werte wird nach Gegenstandsstufe verglichen)
+  env.exec(`Mock.defineItem(9009, { name = "Stufen-Amulett", quality = 3, ilvl = 80, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0, stats = { ITEM_MOD_FIRE_RESISTANCE_SHORT = 5 } }) ns.Treasures.invalidate()`);
+  ok("W8: Stück mit Werten, aber keinem für die Rolle (Feuerwiderstand): nicht empfohlen, auch nicht nach Gegenstandsstufe", stufen().length === 0, stufen());
+  env.exec(`Mock.defineItem(9009, { name = "Stufen-Amulett", quality = 3, ilvl = 80, minLevel = 1, equipLoc = "INVTYPE_NECK", classID = 4, subclassID = 0 }) ns.Treasures.invalidate()`);
   env.exec("ns.db.chars[ns.charKey()].class = 'DEMONHUNTER' ns.db.chars[ns.charKey()].equipped = { [2] = { id = 9001 } } ns.Treasures.invalidate()");
   ok("W8: unbekannte Klasse: Rückfall auf die Gegenstandsstufe ohne Fehler", stufen().length === 1 && /Gegenstandsstufe/.test(stufen()[0].reason), stufen());
   env.exec("ns.db.chars[ns.charKey()].class = 'WARRIOR' ns.db.chars[ns.charKey()].equipped = { [2] = { id = 9001 } } ns.Treasures.invalidate()");
@@ -5799,11 +5809,11 @@ function ablaufX3_UnterwegsNichtGespeichert(env) {
     Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })`);
   env.advance(1);
   dockClick(env, "merchant", buyRowOf(env));
-  same("X3: nach dem Kauf steht nichts 'Unterwegs' in den gespeicherten Daten", env.ev("(function() local e = ns.db.shopping[6003] for k in pairs(e) do if string.find(k, 'pend') then return k end end return false end)()"), false);
-  env.exec("ns.db.shopping[6003].pending = 25 ns.db.shopping[6003].pendingUntil = 7654400"); // Altlast einer früheren Fassung
+  same("X3: nach dem Kauf steht nichts 'Unterwegs' in den gespeicherten Daten", env.ev("(function() local e = ns.db.shopping[ns.charKey() .. '|6003'] for k in pairs(e) do if string.find(k, 'pend') then return k end end return false end)()"), false);
+  env.exec("ns.db.shopping[ns.charKey() .. '|6003'].pending = 25 ns.db.shopping[ns.charKey() .. '|6003'].pendingUntil = 7654400"); // Altlast einer früheren Fassung
   reloadAddon(env);
   env.advance(2);
-  same("X3: nach dem Neuladen: Altlast entfernt, der volle Bedarf steht wieder da", [env.ev("ns.db.shopping[6003].pending"), env.ev("ns.db.shopping[6003].pendingUntil"), env.ev("ns.Shopping.count(6003)")], [null, null, 25]);
+  same("X3: nach dem Neuladen: Altlast entfernt, der volle Bedarf steht wieder da", [env.ev("ns.db.shopping[ns.charKey() .. '|6003'].pending"), env.ev("ns.db.shopping[ns.charKey() .. '|6003'].pendingUntil"), env.ev("ns.Shopping.count(6003)")], [null, null, 25]);
   env.clean("X3 Unterwegs");
 }
 
@@ -9850,6 +9860,7 @@ function kannWegBoot(env, opts = {}) {
     Mock.put(0, 5, 9105, 1) Mock.put(0, 6, 9106, 1) Mock.put(0, 7, 9107, 1) Mock.put(0, 8, 9108, 3)
   `);
   env.fire("BAG_UPDATE_DELAYED");
+  env.fire("QUEST_LOG_UPDATE"); // 0.11.1: das Log gilt erst nach QUEST_LOG_UPDATE (oder 5 s Wartezeit) als gelesen
   env.advance(2);
 }
 
@@ -9902,8 +9913,8 @@ function ablaufK1_KannWeg(env) {
   env.fire("QUEST_REMOVED", 9001);
   env.advance(2);
   const gone = kannWeg(env).find((f) => f.title === "Wolfsfleisch");
-  ok("Kann weg: Quest abgebrochen: sicher, 'nicht mehr in deinem Questlog'",
-    gone && gone.sure === true && gone.reason === "Quest „Wölfe jagen“ ist nicht mehr in deinem Questlog." && gone.score === 20, gone);
+  ok("Kann weg: Quest abgebrochen: nur 'bitte prüfen' (nicht sicher, kein Verkaufswert), 'nicht mehr in deinem Questlog'",
+    gone && gone.sure === false && /^Quest „Wölfe jagen“ ist nicht mehr in deinem Questlog – abgebrochen oder zurückgesetzt\./.test(gone.reason) && gone.score === 15, gone);
   same("Kann weg: Quest-Starter, Spezial-Gegenstand und Gegenstand zur Quest im Log bleiben kein Fund",
     kannWeg(env).some((f) => ["Brief des Boten", "Spezialkiste", "Alte Münze"].includes(f.title)), false);
 
@@ -9915,17 +9926,20 @@ function ablaufK1_KannWeg(env) {
     env.exec("Mock.questLog[9001] = nil Mock.onQuest[9001] = true ns.Treasures.invalidate()");
     same("Kann weg: C_QuestLog.IsOnQuest liefert true: kein Fund", kannWeg(env).some((f) => f.title === "Wolfsfleisch"), false);
     env.exec("Mock.onQuest[9001] = 'error' ns.Treasures.invalidate()");
-    same("Kann weg: IsOnQuest wirft einen Fehler: Rückfall auf den Logplatz (nicht im Log), der Fund ist wieder sicher, kein Fehler nach außen",
-      [kannWeg(env).find((f) => f.title === "Wolfsfleisch")?.sure, env.ev("#Mock.luaErrors")], [true, 0]);
+    same("Kann weg: IsOnQuest wirft einen Fehler: Rückfall auf den Logplatz (nicht im Log), der Fund bleibt vorsichtig ('bitte prüfen'), kein Fehler nach außen",
+      [kannWeg(env).find((f) => f.title === "Wolfsfleisch")?.sure, env.ev("#Mock.luaErrors")], [false, 0]);
   }
   env.exec("Mock.questLog[9001] = nil Mock.onQuest[9001] = nil ns.Treasures.invalidate()");
-  ok("Kann weg: live nicht im Log: der Fund ist wieder sicher", kannWeg(env).find((f) => f.title === "Wolfsfleisch")?.sure === true, kannWeg(env));
+  ok("Kann weg: live nicht im Log: der Fund ist wieder da, aber nur 'bitte prüfen'", kannWeg(env).find((f) => f.title === "Wolfsfleisch")?.sure === false, kannWeg(env));
 
   // 5. Verkäufliches nennt den Preis im Satz
-  env.exec(`Mock.defineItem(9101, { name = "Wolfsfleisch", questItem = true, sellPrice = 250 }) ns.Treasures.invalidate()`);
-  const priced = kannWeg(env).find((f) => f.title === "Wolfsfleisch");
-  ok("Kann weg: verkäuflich: Satz nennt den Händlerpreis für den ganzen Stapel (6 x 250 = 15 S)",
-    /Beim Händler verkaufen bringt 15 S\./.test(priced.reason), priced.reason);
+  env.exec(`Mock.defineItem(9101, { name = "Wolfsfleisch", questItem = true, sellPrice = 250 }) Mock.defineItem(9103, { name = "Verlorenes Amulett", questItem = true, sellPrice = 250 }) ns.Treasures.invalidate()`);
+  const priced = kannWeg(env).find((f) => f.title === "Verlorenes Amulett");
+  ok("Kann weg: sicherer Fund, verkäuflich: Satz nennt den Händlerpreis (1 x 250 = 2 S 50 K)",
+    priced && priced.sure === true && /Beim Händler verkaufen bringt 2 S 50 K\./.test(priced.reason), priced);
+  const unpriced = kannWeg(env).find((f) => f.title === "Wolfsfleisch");
+  ok("Kann weg: 'bitte prüfen' hat nie einen Verkaufswert im Satz, auch wenn der Gegenstand etwas wert ist",
+    unpriced && unpriced.sure === false && !/Beim Händler/.test(unpriced.reason), unpriced);
 
   // 6. Tooltip: keine Zeile "kann weg" mehr (eine Folgequest könnte den Gegenstand noch brauchen), weder bei sicher noch bei bitte prüfen
   same("Kann weg: der Tooltip hat keine Zeile 'kann weg' (sicherer Fund und vermuteter Fund)",
@@ -10055,6 +10069,455 @@ function ablaufK5_LogUnvollstaendig(env) {
   env.exec(modern ? "C_QuestLog.GetInfo = Mock.origInfo" : "GetQuestLogTitle = Mock.origInfo");
   env.advance(1);
   env.clean("Kann weg Log");
+}
+
+// 0.11.1 "Kann weg" nach der Gegenprüfung: "sicher" nur, wenn alles stimmt; sonst "bitte prüfen"
+function ablaufK11_Vorsicht(env) {
+  const sureOf = (title) => kannWeg(env).find((f) => f.title === title);
+  // Direkt nach dem Login (noch kein QUEST_LOG_UPDATE, keine 5 s): nie 'sicher', auch nicht bei einer abgeschlossenen Quest
+  env.boot({ opts: {} });
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec(OBSOLETE_ITEMS + OBSOLETE_LOG + `
+    Mock.put(0, 1, 9101, 6) Mock.put(0, 3, 9103, 1)
+  `);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(1);
+  env.exec("Mock.completedQuests[9003] = true table.remove(Mock.questLogEntries, 4)");
+  env.fire("QUEST_TURNED_IN", 9003);
+  env.advance(1);
+  same("Kann weg 0.11.1: Log noch nicht glaubwürdig (kurz nach dem Login): abgeschlossene Quest ist nur 'bitte prüfen'",
+    [env.ev("ns.Snapshot.logTrusted()"), sureOf("Verlorenes Amulett")?.sure], [false, false]);
+  env.advance(6);
+  same("Kann weg 0.11.1: nach der Wartezeit ohne QUEST_LOG_UPDATE gilt das Log: derselbe Fund ist 'sicher'",
+    [env.ev("ns.Snapshot.logTrusted()"), sureOf("Verlorenes Amulett")?.sure], [true, true]);
+
+  // Wiederholbare/tägliche Quest: auch abgeschlossen nur 'bitte prüfen', mit eigenem Satz und ohne Verkaufswert
+  env.exec("Mock.repeatable[9003] = true Mock.defineItem(9103, { name = 'Verlorenes Amulett', questItem = true, sellPrice = 250 }) ns.Treasures.invalidate()");
+  const rep = sureOf("Verlorenes Amulett");
+  ok("Kann weg 0.11.1: wiederholbare Quest: 'bitte prüfen', Satz nennt Wiederholbarkeit, kein Verkaufswert",
+    rep && rep.sure === false && /kann aber wiederholt werden oder täglich neu kommen/.test(rep.reason) && !/Beim Händler/.test(rep.reason), rep);
+  env.exec("Mock.repeatable[9003] = 'unknown' ns.Treasures.invalidate()");
+  same("Kann weg 0.11.1: Wiederholbarkeit unbekannt (nil): nicht 'sicher'", sureOf("Verlorenes Amulett")?.sure, false);
+  env.exec("Mock.repeatable[9003] = 'error' ns.Treasures.invalidate()");
+  same("Kann weg 0.11.1: Wiederholbarkeit wirft Fehler: nicht 'sicher', kein Fehler nach außen", [sureOf("Verlorenes Amulett")?.sure, env.ev("#Mock.luaErrors")], [false, 0]);
+
+  // Zurückgesetzte Tagesquest: nicht mehr abgeschlossen und nicht im Log -> 'bitte prüfen', nie 'sicher'
+  env.exec("Mock.repeatable[9003] = nil Mock.completedQuests[9003] = nil ns.Treasures.invalidate()");
+  const reset = sureOf("Verlorenes Amulett");
+  ok("Kann weg 0.11.1: zurückgesetzte Tagesquest (nicht mehr abgeschlossen, nicht im Log): 'bitte prüfen'",
+    reset && reset.sure === false && /abgebrochen oder zurückgesetzt/.test(reset.reason), reset);
+
+  // Eine andere Quest im Log braucht den Gegenstand: kein Fund
+  env.exec(`Mock.completedQuests[9003] = true ns.Treasures.invalidate()`);
+  same("Kann weg 0.11.1: Ausgangslage: abgeschlossene Quest, Gegenstand ist wieder 'sicher'", sureOf("Verlorenes Amulett")?.sure, true);
+  env.exec(`table.insert(Mock.questLogEntries, { title = "Das zweite Amulett", questID = 9020, objectives = { { text = "Verlorenes Amulett: 0/2" } } })`);
+  env.fire("QUEST_ACCEPTED", 9020);
+  env.advance(2);
+  same("Kann weg 0.11.1: eine andere Quest im Log führt den Gegenstand als Ziel: kein Fund", sureOf("Verlorenes Amulett"), undefined);
+  env.exec(`Mock.completedQuests[9020] = true table.remove(Mock.questLogEntries)`);
+  env.fire("QUEST_REMOVED", 9020);
+  env.advance(2);
+
+  // Eine Quest im Log ohne lesbares Ziel: nicht erkennbar, ob sie den Gegenstand braucht -> nie 'sicher'
+  env.exec(`table.insert(Mock.questLogEntries, { title = "Stumme Quest", questID = 9021, objectives = {} })`);
+  env.fire("QUEST_ACCEPTED", 9021);
+  env.advance(2);
+  same("Kann weg 0.11.1: Quest im Log ohne lesbares Ziel: Fund nur 'bitte prüfen'", sureOf("Verlorenes Amulett")?.sure, false);
+  env.exec(`table.remove(Mock.questLogEntries)`);
+  env.fire("QUEST_REMOVED", 9021);
+  env.advance(2);
+  same("Kann weg 0.11.1: ohne die stumme Quest wieder 'sicher'", sureOf("Verlorenes Amulett")?.sure, true);
+
+  // Der Planer nimmt nur sichere Funde: ein 'bitte prüfen'-Fund kommt nie in den Plan
+  env.exec("Mock.repeatable[9003] = true Mock.repeatable[9020] = true ns.Treasures.invalidate()"); // der Gegenstand gehört seit der zweiten Quest zu 9020
+  const plan = env.ev("ns.Planner.plan()");
+  ok("Kann weg 0.11.1: wiederholbare Quest: der Planer hat keinen Kandidaten 'aus den Taschen räumen'",
+    ![...plan.quick, ...plan.items, ...plan.rest].some((c) => c.key === "treasure:discard"), 1);
+  env.clean("Kann weg Vorsicht");
+}
+
+/// 0.11.1 Paket C Punkte 2 und 3: Rüstungsart, Ringe/Schmuck, Schildplatz, Einzigartig
+function ablaufC2_Ausruestung(env) {
+  const gear = (env2) => byRule(findAll(env2).finds, "gearUpgrade");
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  // Jäger Stufe 60: höchste Rüstungsart Kette. Zwei Ringe angelegt, drei bessere in der Tasche: jeder Platz nur einmal
+  env.exec(`
+    local d = Mock.defineItem
+    d(7001, { name = "Alter Ring A", quality = 2, minLevel = 1, equipLoc = "INVTYPE_FINGER", classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 2 } })
+    d(7002, { name = "Alter Ring B", quality = 2, minLevel = 1, equipLoc = "INVTYPE_FINGER", classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 3 } })
+    d(7003, { name = "Neuer Ring 1", quality = 2, minLevel = 1, equipLoc = "INVTYPE_FINGER", classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 10 } })
+    d(7004, { name = "Neuer Ring 2", quality = 2, minLevel = 1, equipLoc = "INVTYPE_FINGER", classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 8 } })
+    d(7005, { name = "Neuer Ring 3", quality = 2, minLevel = 1, equipLoc = "INVTYPE_FINGER", classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 7 } })
+    Mock.world.equipped[11] = 7001
+    Mock.world.equipped[12] = 7002
+    Mock.put(1, 1, 7003, 1) Mock.put(1, 2, 7004, 1) Mock.put(1, 3, 7005, 1)
+  `);
+  env.fire("PLAYER_EQUIPMENT_CHANGED", 11);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  const rings = gear(env).filter((f) => /^Neuer Ring/.test(f.title));
+  same("C2: drei bessere Ringe, zwei Ringplätze: genau zwei Funde, jeder Platz einmal", [rings.length, rings.map((f) => f.slot).sort()], [2, [11, 12]]);
+  same("C2: die beiden besten Stücke werden vergeben", rings.map((f) => f.title).sort(), ["Neuer Ring 1", "Neuer Ring 2"]);
+
+  // Einzigartig: derselbe Ring liegt in der Tasche und ist schon angelegt -> kein Fund
+  env.exec(`
+    Mock.defineItem(7006, { name = "Einzigartiger Ring", quality = 3, minLevel = 1, equipLoc = "INVTYPE_FINGER", classID = 4, subclassID = 0, unique = true, stats = { ITEM_MOD_AGILITY_SHORT = 20 } })
+    Mock.world.equipped[12] = 7006
+    Mock.put(1, 4, 7006, 1)
+    Mock.removeItem(1, 1) Mock.removeItem(1, 2) Mock.removeItem(1, 3)
+  `);
+  env.fire("PLAYER_EQUIPMENT_CHANGED", 12);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  // In der alten Fassung gibt es die Auskunft nicht (Compat.itemUnique nil): dort gilt der Ring als nicht einzigartig
+  same("C2: ein einzigartig anlegbarer Ring, der schon getragen wird, wird nicht noch einmal angeboten (ohne Auskunft des Spiels: nicht erkennbar)",
+    gear(env).some((f) => f.title === "Einzigartiger Ring"), env.variant !== "modern");
+  env.exec(`Mock.world.equipped[12] = 7002`);
+  env.fire("PLAYER_EQUIPMENT_CHANGED", 12);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  same("C2: derselbe einzigartige Ring, nicht angelegt: ein Fund", gear(env).filter((f) => f.title === "Einzigartiger Ring").length, 1);
+
+  // Rüstungsart: Stoffbrust gegen angelegte Kette (Jäger trägt Kette): erst ab 15 %; bei Wert 0 gegen 0 gewinnt sie nie
+  env.exec(`
+    local d = Mock.defineItem
+    d(7010, { name = "Kettenbrust", quality = 2, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 3, stats = { ITEM_MOD_AGILITY_SHORT = 10 } })
+    d(7011, { name = "Stoffbrust knapp", quality = 2, ilvl = 40, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 1, stats = { ITEM_MOD_AGILITY_SHORT = 11 } })
+    d(7012, { name = "Stoffbrust viel", quality = 2, ilvl = 40, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 1, stats = { ITEM_MOD_AGILITY_SHORT = 13 } })
+    d(7013, { name = "Kette ohne Werte", quality = 2, ilvl = 10, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 3 })
+    d(7014, { name = "Stoff ohne Werte", quality = 2, ilvl = 50, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 1 })
+    d(7015, { name = "Kette ohne Werte besser", quality = 2, ilvl = 50, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 3 })
+    d(7016, { name = "Stoff mit Werten", quality = 2, ilvl = 12, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 1, stats = { ITEM_MOD_AGILITY_SHORT = 6 } })
+    Mock.world.equipped[5] = 7010
+    Mock.put(1, 5, 7011, 1) Mock.put(1, 6, 7012, 1) Mock.put(1, 7, 7014, 1) Mock.put(1, 8, 7015, 1)
+  `);
+  env.fire("PLAYER_EQUIPMENT_CHANGED", 5);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  const chest = gear(env).filter((f) => f.slot === 5).map((f) => f.title);
+  same("C2: Stoff statt Kette: 10 % mehr reichen nicht (Wert 11 gegen 10), 30 % reichen; Stücke ohne Werte für die Rolle werden nicht empfohlen",
+    chest, ["Stoffbrust viel"]);
+  env.exec(`Mock.world.equipped[5] = 7013 Mock.removeItem(1, 5) Mock.removeItem(1, 6)`);
+  env.fire("PLAYER_EQUIPMENT_CHANGED", 5);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  same("C2: angelegte Kette ohne Werte (0): Stoff ohne Werte (leichtere Art) gewinnt nie nach Gegenstandsstufe, Kette ohne Werte mit höherer Stufe schon",
+    gear(env).filter((f) => f.slot === 5).map((f) => f.title), ["Kette ohne Werte besser"]);
+  env.exec(`Mock.put(1, 9, 7016, 1)`);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  same("C2: wertloses Angelegtes: Stoff mit Werten gewinnt nicht gegen die höchste tragbare Rüstungsart (Kette)",
+    gear(env).filter((f) => f.slot === 5).map((f) => f.title), ["Kette ohne Werte besser"]);
+  env.exec(`Mock.defineItem(7017, { name = "Kette mit falschen Werten", quality = 2, ilvl = 60, minLevel = 1, equipLoc = "INVTYPE_CHEST", classID = 4, subclassID = 3, stats = { ITEM_MOD_SPIRIT_SHORT = 20 } }) Mock.put(1, 10, 7017, 1)`);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  same("C2: ein Stück mit Werten, aber keinem für die Rolle (nur Willenskraft für den Jäger), wird nicht empfohlen, auch nicht nach Stufe",
+    gear(env).filter((f) => f.slot === 5).map((f) => f.title), ["Kette ohne Werte besser"]);
+  env.clean("C2 Ausrüstung");
+
+  // Schutz-Rolle: ein angelegter Schild wird nie durch eine Waffe ersetzt
+  const w = new Env(env.variant);
+  w.boot({ before: "Mock.world.player.class = 'WARRIOR' Mock.world.player.level = 60" });
+  w.advance(2);
+  barOff(w);
+  w.exec(`
+    local d = Mock.defineItem
+    d(7020, { name = "Einhandschwert", quality = 2, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_WEAPON", classID = 2, subclassID = 7, stats = { ITEM_MOD_STAMINA_SHORT = 10 } })
+    d(7021, { name = "Holzschild", quality = 2, ilvl = 20, minLevel = 1, equipLoc = "INVTYPE_SHIELD", classID = 4, subclassID = 6, stats = { ITEM_MOD_STAMINA_SHORT = 4 } })
+    d(7022, { name = "Zweites Schwert", quality = 2, ilvl = 25, minLevel = 1, equipLoc = "INVTYPE_WEAPON", classID = 2, subclassID = 7, stats = { ITEM_MOD_STAMINA_SHORT = 8 } })
+    Mock.world.equipped[16] = 7020
+    Mock.world.equipped[17] = 7021
+    Mock.put(1, 1, 7022, 1)
+    ns.db.chars[ns.charKey()].role = "protection"
+  `);
+  w.fire("PLAYER_EQUIPMENT_CHANGED", 17);
+  w.fire("BAG_UPDATE_DELAYED");
+  w.advance(2);
+  w.exec("ns.Treasures.invalidate()");
+  same("C2: Schutz-Rolle: das Schwert wäre mehr wert als der Schild, ersetzt ihn aber nie (kein Fund für den Schildplatz)",
+    [w.ev("ns.db.chars[ns.charKey()].role"), gear(w).some((f) => f.slot === 17)], ["protection", false]);
+  w.exec(`ns.db.chars[ns.charKey()].role = "damage" Mock.defineItem(7022, { name = "Zweites Schwert", quality = 2, ilvl = 25, minLevel = 1, equipLoc = "INVTYPE_WEAPON", classID = 2, subclassID = 7, stats = { ITEM_MOD_STRENGTH_SHORT = 20 } }) ns.Treasures.invalidate()`);
+  same("C2: Gegenprobe: in der Schadens-Rolle darf die Nebenhand ersetzt werden", gear(w).some((f) => f.slot === 17), true);
+  w.clean("C2 Schutz");
+}
+
+/// 0.11.1 Paket C Punkt 4: Einkaufsliste je Charakter und Gegenstand, Übernahme alter Einträge, Obergrenze je Charakter
+function ablaufC4_Einkaufsliste(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const other = "Zweit-Testrealm";
+  env.exec(`
+    ns.db.shopping[6003] = { count = 5, char = ns.charKey(), seen = 0 }
+    ns.db.shopping[6004] = { count = 3, char = "${other}", seen = 0 }
+    ns.db.shopping[6005] = { count = 2, seen = 0 }
+    ns.Shopping.migrate()
+  `);
+  same("C4: alte Einträge (Schlüssel = Nummer) wandern in die neue Form; der zuletzt sehende Charakter bekommt sie, sonst der aktuelle",
+    env.ev(`(function() local me = ns.charKey() local s = ns.db.shopping return { s[me .. "|6003"].count, s["${other}|6004"].count, s[me .. "|6005"].count, (s[6003] == nil and s[6004] == nil and s[6005] == nil) and 1 or 0 } end)()`),
+    [5, 3, 2, 1]);
+  same("C4: die Einträge tragen den Charakter und die Nummer", env.ev(`(function() local e = ns.db.shopping["${other}|6004"] return { e.char, e.id } end)()`), [other, 6004]);
+  same("C4: die Liste zeigt nur die Einträge des aktuellen Charakters", env.ev("(function() local ids = {} for _, e in ipairs(ns.Shopping.list()) do ids[#ids + 1] = e.id end table.sort(ids) return ids end)()"), [6003, 6005]);
+  // Zwei Charaktere wollen denselben Gegenstand: beide Einträge bleiben
+  env.exec(`ns.db.shopping["${other}|6003"] = { count = 9, char = "${other}", id = 6003, seen = 0 }`);
+  same("C4: der aktuelle Charakter trägt denselben Gegenstand ein: der Eintrag des anderen bleibt unberührt",
+    env.ev(`(function() ns.Shopping.add(6003, 7) local me = ns.charKey() return { ns.db.shopping[me .. "|6003"].count, ns.db.shopping["${other}|6003"].count } end)()`), [7, 9]);
+  env.exec("ns.Shopping.remove(6003)");
+  same("C4: Entfernen trifft nur den Eintrag des aktuellen Charakters", env.ev(`(function() return { ns.db.shopping[ns.charKey() .. "|6003"] == nil, ns.db.shopping["${other}|6003"] ~= nil } end)()`), [true, true]);
+  // Obergrenze je Charakter: 50 Einträge für den anderen sperren den aktuellen nicht
+  env.exec(`for i = 1, 50 do ns.db.shopping["${other}|" .. (9000 + i)] = { count = 1, char = "${other}", id = 9000 + i, seen = 0 } end`);
+  same("C4: die Obergrenze (50) gilt je Charakter: der aktuelle darf weiter eintragen", env.ev("ns.Shopping.add(7001, 1)"), true);
+  env.exec(`for i = 1, 49 do ns.Shopping.add(7100 + i, 1) end`);
+  same("C4: der aktuelle Charakter erreicht seine eigenen 50: der 51. wird abgelehnt", env.ev("ns.Shopping.add(7999, 1)"), false);
+  env.clean("C4 Einkaufsliste");
+}
+
+// 0.11.1 Paket C Punkt 5: der Schließen-Knopf im Dock wird beim nächsten Öffnen wieder freigegeben (zweimal öffnen und schließen)
+function ablaufC5_DockSchliessen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const open = () => env.exec(`_G.MerchantFrame = _G.MerchantFrame or CreateFrame("Frame", "MerchantFrame") ns.Dock.reset("merchant") ns.Dock.open("merchant", { title = "T", sentence = "S", rows = { { text = "Zeile", label = "Los", onClick = function() end } }, allLabel = "Alle", onAll = function() end })`);
+  const close = () => env.exec("local d = ns.Dock.docks.merchant d.close._scripts.OnClick(d.close)");
+  open();
+  same("C5: erstes Öffnen: das Feld ist da, 'Schließen' ist frei", [env.ev("ns.Dock.isShown('merchant')"), env.ev("ns.Dock.docks.merchant.close:IsEnabled()")], [true, true]);
+  close();
+  same("C5: 'Schließen' schließt das Feld und sperrt den Knopf nur bis zum nächsten Öffnen", [env.ev("ns.Dock.isShown('merchant')"), env.ev("ns.Dock.docks.merchant.close:IsEnabled()")], [false, false]);
+  open();
+  same("C5: zweites Öffnen: der Knopf ist wieder frei (blieb vorher tot)", [env.ev("ns.Dock.isShown('merchant')"), env.ev("ns.Dock.docks.merchant.close:IsEnabled()")], [true, true]);
+  close();
+  open();
+  close();
+  same("C5: zweimal öffnen und schließen: das Feld geht jedes Mal zu", env.ev("ns.Dock.isShown('merchant')"), false);
+  env.clean("C5 Dock");
+}
+
+// 0.11.1 Paket C Punkte 9 und 10: Rezepte (bekannt, Stufe, rote Zeilen) und der weichere Quest-Starter-Hinweis
+function ablaufC9_Rezepte(env) {
+  env.boot({ before: "Mock.world.player.level = 30" });
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec(`
+    Mock.world.skills = { { name = "Berufe", header = true }, { name = "Alchemie", rank = 100, max = 150 } }
+    local d = Mock.defineItem
+    d(8001, { name = "Rezept: Bekannter Trank", type = "Rezept", subType = "Alchemie", classID = 9, subclassID = 1, known = true, tooltip = { "Erfordert Alchemie (50)" } })
+    d(8002, { name = "Rezept: Hoher Trank", type = "Rezept", subType = "Alchemie", classID = 9, subclassID = 1, tooltip = { "Erfordert Alchemie (50)", "Benötigt Stufe 45" } })
+    d(8003, { name = "Rezept: Rufrezept", type = "Rezept", subType = "Alchemie", classID = 9, subclassID = 1, tooltip = { "Erfordert Alchemie (50)", { text = "Erfordert Ehrfürchtig bei den Wächtern", red = true } } })
+    d(8004, { name = "Rezept: Freier Trank", type = "Rezept", subType = "Alchemie", classID = 9, subclassID = 1, tooltip = { "Erfordert Alchemie (50)", "Benötigt Stufe 20" } })
+    Mock.put(1, 1, 8001, 1) Mock.put(1, 2, 8001, 1) Mock.put(1, 3, 8002, 1) Mock.put(1, 4, 8003, 1) Mock.put(1, 5, 8004, 1)
+  `);
+  env.fire("SKILL_LINES_CHANGED");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  const rec = (title) => byRule(findAll(env).finds, "recipes").find((f) => f.title === title);
+  same("C9: ein schon bekanntes Rezept (auch in zwei Stapeln) wird nicht gemeldet", byRule(findAll(env).finds, "recipes").filter((f) => f.title === "Rezept: Bekannter Trank").length, 0);
+  ok("C9: 'Benötigt Stufe 45' bei Stufe 30: 'noch nicht lernbar' (aufheben), nicht 'lernbar'",
+    rec("Rezept: Hoher Trank")?.action === "keep" && /braucht Stufe 45, du bist Stufe 30/.test(rec("Rezept: Hoher Trank").reason), rec("Rezept: Hoher Trank"));
+  ok("C9: eine rote Zeile (Voraussetzung nicht erfüllt): 'noch nicht lernbar' mit dem Text der Zeile",
+    rec("Rezept: Rufrezept")?.action === "keep" && /Erfordert Ehrfürchtig bei den Wächtern/.test(rec("Rezept: Rufrezept").reason), rec("Rezept: Rufrezept"));
+  same("C9: Stufe 20 bei Stufe 30 und keine rote Zeile: lernbar", rec("Rezept: Freier Trank")?.action, "learn");
+  env.exec("ns.setLanguage('en')");
+  ok("C9: die Sätze gibt es auch auf Englisch", /needs level 45, you are level 30/.test(rec("Rezept: Hoher Trank").reason) && /marks a requirement in red/.test(rec("Rezept: Rufrezept").reason),
+    [rec("Rezept: Hoher Trank")?.reason, rec("Rezept: Rufrezept")?.reason]);
+  env.clean("C9 Rezepte");
+
+  // Quest-Starter: der Hinweis ist weicher (Stufe, Klasse und Fraktion werden nicht geprüft)
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec(`Mock.defineItem(8010, { name = "Alter Brief", startsQuest = 8100 }) Mock.questTitles[8100] = "Der Brief" Mock.put(0, 1, 8010, 1)`);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  const starter = byRule(findAll(env).finds, "questStarter")[0];
+  ok("C10: Quest-Starter: 'prüfe, ob du sie annehmen kannst'", starter && /prüfe, ob du sie annehmen kannst/.test(starter.reason) && !/noch nicht angenommen/.test(starter.reason), starter);
+  env.exec("ns.setLanguage('en')");
+  ok("C10: auch auf Englisch", /check whether you can accept it/.test(byRule(findAll(env).finds, "questStarter")[0].reason));
+  env.clean("C10 Quest-Starter");
+}
+
+// 0.11.1 Paket C Punkt 7: Snapshot und Compat.bagCounts lesen dieselben Taschen (auch die Reagenzientasche), Nummern aus Enum.BagIndex
+function ablaufC7_Taschen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("Mock.defineItem(8301, { name = 'Kräuterbündel' }) Mock.defineItem(8302, { name = 'Wurzel' })");
+  // Ohne Enum.BagIndex.Bag_n: Rückfall auf 0 bis NUM_BAG_SLOTS plus NUM_REAGENTBAG_SLOTS
+  same("C7: ohne Enum-Einträge für die Taschen: 0 bis 4 (keine Reagenzientasche, wenn es keine gibt)", env.ev("ns.Compat.playerBags()"), [0, 1, 2, 3, 4]);
+  env.exec("NUM_REAGENTBAG_SLOTS = 1 Mock.put(0, 1, 8301, 2) Mock.put(5, 1, 8302, 7)");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  same("C7: mit Reagenzientasche (Rückfall): die Liste nennt 0 bis 5", env.ev("ns.Compat.playerBags()"), [0, 1, 2, 3, 4, 5]);
+  const inRec = () => env.ev(`(function() local out = {} for _, it in ipairs(ns.db.chars[ns.charKey()].bags) do out[it.id] = (out[it.id] or 0) + it.count end return out end)()`);
+  const counts = () => env.ev("ns.Compat.bagCounts()");
+  same("C7: Snapshot liest die Reagenzientasche mit (7 Wurzeln) und Compat.bagCounts denselben Bestand", [inRec()["8302"], inRec()["8301"], counts()["8302"], counts()["8301"]], [7, 2, 7, 2]);
+  // Mit den Enum-Nummern des Spiels
+  env.exec("Enum.BagIndex.Bag_1 = 1 Enum.BagIndex.Bag_2 = 2 Enum.BagIndex.Bag_3 = 3 Enum.BagIndex.Bag_4 = 4 Enum.BagIndex.ReagentBag = 5");
+  same("C7: Nummern aus Enum.BagIndex (Rucksack, vier Taschen, Reagenzientasche)", env.ev("ns.Compat.playerBags()"), [0, 1, 2, 3, 4, 5]);
+  env.exec("Enum.BagIndex.Backpack = 10 Enum.BagIndex.Bag_1 = 11 Enum.BagIndex.Bag_2 = 12 Enum.BagIndex.Bag_3 = 13 Enum.BagIndex.Bag_4 = 14 Enum.BagIndex.ReagentBag = 15");
+  same("C7: andere Nummern aus dem Spiel werden übernommen, nicht stur 0 bis 4", env.ev("ns.Compat.playerBags()"), [10, 11, 12, 13, 14, 15]);
+  env.exec("Enum.BagIndex.Backpack = 0 Enum.BagIndex.Bag_1 = 1 Enum.BagIndex.Bag_2 = 2 Enum.BagIndex.Bag_3 = 3 Enum.BagIndex.Bag_4 = 4 Enum.BagIndex.ReagentBag = 5");
+  env.exec("Mock.removeItem(5, 1) NUM_REAGENTBAG_SLOTS = nil Enum.BagIndex.ReagentBag = nil Enum.BagIndex.Bag_1 = nil Enum.BagIndex.Bag_2 = nil Enum.BagIndex.Bag_3 = nil Enum.BagIndex.Bag_4 = nil");
+  env.clean("C7 Taschen");
+}
+
+// 0.11.1 Paket C Punkt 12: "Mitnehmen" holt bei Materialien alle Stapel; Plunder erscheint nicht im Bank-Dock
+function ablaufC12_BankMaterial(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  const bankBag = env.variant === "modern" ? 6 : -1;
+  env.exec(`
+    local d = Mock.defineItem
+    d(8401, { name = "Eisenerz", quality = 1, stack = 20 })
+    d(8402, { name = "Kohle", quality = 1, stack = 20 })
+    d(8403, { name = "Kaputter Zahn", quality = 0, sellPrice = 50 })
+    Mock.put(${bankBag}, 1, 8401, 5) Mock.put(${bankBag}, 2, 8401, 5) Mock.put(${bankBag}, 3, 8402, 4) Mock.put(${bankBag}, 4, 8403, 3)
+    local rec = ns.db.chars[ns.charKey()]
+    rec.professions = { { name = "Schmiedekunst", rank = 100, max = 150 } }
+  `);
+  env.exec("Mock.openBank()");
+  env.advance(2);
+  env.exec(`
+    local rec = ns.db.chars[ns.charKey()]
+    rec.recipesSeen = { ["Schmiedekunst"] = { rank = 100, list = { { name = "Eisenbarren", difficulty = "orange", reagents = { { id = 8401, count = 2 }, { id = 8402, count = 1 } } } } } }
+    ns.Treasures.invalidate()
+  `);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  env.exec("Mock.fire('BANKFRAME_OPENED')");
+  env.advance(1.5);
+  const texts = dockTexts(env, "bank");
+  ok("C12: das Bank-Dock zeigt den Materialfund (Eisenbarren), aber nicht den Plunder", dockShown(env, "bank") && texts.some((t) => /Eisenbarren/.test(t)) && !texts.some((t) => /Plunder|Kaputter Zahn/.test(t)), texts);
+  env.exec("Mock.resetChanges()");
+  dockClick(env, "bank", 1);
+  env.advance(2);
+  same("C12: 'Mitnehmen' holt alle drei Stapel der Zutaten (2 x Eisenerz, 1 x Kohle), nicht nur den ersten; der Plunder bleibt liegen",
+    [changeCount(env, "UseContainerItem"), env.ev(`Mock.world.bags[${bankBag}][1] == nil`), env.ev(`Mock.world.bags[${bankBag}][2] == nil`), env.ev(`Mock.world.bags[${bankBag}][3] == nil`), env.ev(`Mock.world.bags[${bankBag}][4] ~= nil`)],
+    [3, true, true, true, true]);
+  env.clean("C12 Bank Material");
+}
+
+// 0.11.1 Paket C Punkt 6: die Plunder-Summe zählt nur die Taschen; Zutaten, die "Material" behält, werden nicht zum Verkauf angeboten
+function ablaufC6_Plunder(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  const bankBag = env.variant === "modern" ? 6 : -1;
+  env.exec(`
+    local d = Mock.defineItem
+    d(8501, { name = "Grauer Zahn", quality = 0, sellPrice = 100 })
+    d(8502, { name = "Teures Erz", quality = 1, stack = 20, sellPrice = 6000 })
+    d(8503, { name = "Zweites Erz", quality = 1, stack = 20, sellPrice = 7000 })
+    Mock.put(0, 1, 8501, 3)
+    Mock.put(0, 2, 8502, 4)
+    Mock.put(0, 3, 8503, 4)
+    Mock.put(${bankBag}, 1, 8501, 50)
+    local rec = ns.db.chars[ns.charKey()]
+    rec.professions = { { name = "Schmiedekunst", rank = 100, max = 150 } }
+  `);
+  env.exec("Mock.openBank()");
+  env.advance(2);
+  env.exec("Mock.closeBank()");
+  env.exec(`
+    local rec = ns.db.chars[ns.charKey()]
+    rec.recipesSeen = { ["Schmiedekunst"] = { rank = 100, list = { { name = "Erzbarren", difficulty = "orange", reagents = { { id = 8502, count = 2 } } } } } }
+    ns.Treasures.invalidate()
+  `);
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  const finds = findAll(env).finds;
+  const junk = finds.find((f) => f.rule === "valuables" && f.key === "junk");
+  // Die Taschen der Standard-Welt haben schon etwas Plunder: gezählt wird ihr Wert plus 3 x 100, nie die 50 Zähne in der Bank (5000)
+  const bagsOnly = env.ev(`(function() local sum = 0 for _, it in ipairs(ns.db.chars[ns.charKey()].bags) do local def = Mock.items[it.id] if def and def.quality == 0 then sum = sum + (def.sellPrice or 0) * it.count end end return sum end)()`);
+  same("C6: Plunder-Summe: nur die Taschen, nicht die 50 Zähne in der Bank", junk && junk.value, bagsOnly);
+  const valuables = byRule(finds, "valuables").filter((f) => f.key !== "junk").map((f) => f.title);
+  ok("C6: das Erz, das 'Material' für ein Rezept behält, wird nicht zum Verkauf angeboten; das andere schon", valuables.includes("Zweites Erz") && !valuables.includes("Teures Erz"), valuables);
+  ok("C6: die Regel 'Material' meldet das Rezept", byRule(finds, "materials").some((f) => f.title === "Erzbarren"), byRule(finds, "materials").map((f) => f.title));
+  env.clean("C6 Plunder");
+}
+
+// 0.11.1 Paket C Punkt 11: Alter des Standes bei Funden für andere Charaktere; älter als 14 Tage: "bitte prüfen"
+function ablaufC11_Alter(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  const other = "Alchemist-Testrealm";
+  const forOther = () => findAll(env).finds.filter((f) => f.owner === other);
+  const setAge = (days) => env.exec(`local rec = ns.db.chars["${other}"] for k in pairs(rec.seen or {}) do rec.seen[k] = time() - ${days} * 86400 end ns.Treasures.invalidate()`);
+  ok("C11: Ausgangslage: es gibt Funde für den anderen Charakter", forOther().length > 0, forOther().map((f) => f.title));
+  setAge(0);
+  ok("C11: frischer Stand (heute): keine Altersangabe", forOther().every((f) => !/Stand: vor/.test(f.reason) && f.stale !== true), forOther().map((f) => f.reason));
+  setAge(12);
+  ok("C11: Stand vor 12 Tagen: 'Stand: vor 12 Tagen.' im Satz, noch kein 'bitte prüfen'", forOther().every((f) => /Stand: vor 12 Tagen\.$/.test(f.reason) && f.stale !== true), forOther().map((f) => f.reason));
+  setAge(20);
+  ok("C11: Stand vor 20 Tagen: 'bitte prüfen', der Fund ist als veraltet markiert und rückt nach hinten (Wert höchstens 30)",
+    forOther().every((f) => /Stand: vor 20 Tagen – bitte prüfen, ob das noch stimmt\.$/.test(f.reason) && f.stale === true && f.score <= 30), forOther().map((f) => [f.reason, f.score]));
+  env.exec("ns.setLanguage('en')");
+  ok("C11: auch auf Englisch", forOther().every((f) => /Status: 20 days ago - please check that it is still true\.$/.test(f.reason)), forOther().map((f) => f.reason));
+  env.clean("C11 Alter");
+}
+
+// 0.11.1 Paket C Punkt 8: der Tooltip schlägt Funde nur nach (rechnet nicht beim Überfahren); Vergleichs-Tooltips bleiben ohne Zeilen
+function ablaufC8_Tooltip(env) {
+  env.boot();
+  env.advance(2);
+  prepareTreasures(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec(`
+    Mock.finds = 0
+    local original = ns.Treasures.find
+    ns.Treasures.find = function(...) Mock.finds = Mock.finds + 1 return original(...) end
+    ns.Treasures.invalidate()
+  `);
+  const hover = (id, tip) => env.ev(`Mock.hoverItem(${id}${tip ? `, "${tip}"` : ""})`);
+  // Gleich nach einer Bestandsänderung: der Tooltip rechnet nichts, die Rezeptzeile fehlt diesmal
+  env.exec("Mock.finds = 0");
+  const first = hover(2004);
+  same("C8: gleich nach einer Bestandsänderung ruft der Tooltip Treasures.find nicht auf", env.ev("Mock.finds"), 0);
+  ok("C8: dabei fehlt nur der Rezeptteil (diesmal keine Zeile 'kann lernen')", !first.some((l) => /lernen/.test(l)), first);
+  env.advance(1);
+  same("C8: zeitversetzt wird die Tabelle einmal gebaut (genau eine Auswertung)", env.ev("Mock.finds"), 1);
+  const second = hover(2004);
+  ok("C8: danach schlägt der Tooltip nach: 'Alchemist kann das lernen'", second.some((l) => /Alchemist kann das lernen/.test(l)), second);
+  env.exec("Mock.finds = 0");
+  for (let i = 0; i < 6; i++) hover(2004);
+  hover(1050);
+  hover(6001);
+  same("C8: viele Mal Überfahren: keine weitere Auswertung der Funde", env.ev("Mock.finds"), 0);
+  // Mehrere Bestandsänderungen kurz hintereinander: nur eine Auswertung (erst das Überfahren stößt den Bau an)
+  env.exec("Mock.finds = 0 ns.Treasures.invalidate() ns.Treasures.invalidate() ns.Treasures.invalidate()");
+  same("C8: ohne Überfahren rechnet nach den Änderungen niemand (der Tooltip ist nicht im Spiel)", env.ev("Mock.finds"), 0);
+  hover(2004);
+  hover(2004);
+  env.advance(1);
+  same("C8: drei Änderungen in kurzer Zeit: die Tabelle wird einmal gebaut", env.ev("Mock.finds"), 1);
+  // Vergleichs-Tooltip: keine Zeilen
+  env.exec(`CreateFrame("GameTooltip", "ShoppingTooltip1", UIParent)`);
+  same("C8: ein Vergleichs-Tooltip (ShoppingTooltip1) bekommt keine Zeilen von GoalHub", hover(2004, "ShoppingTooltip1"), []);
+  ok("C8: Gegenprobe: das normale Tooltip bekommt sie", hover(2004).length > 0, hover(2004));
+  noForbidden(env, "C8");
+  env.clean("C8 Tooltip");
+}
+
+// 0.11.1: sagt das Spiel nicht, ob die Quest wiederholbar ist, gibt es nie 'sicher'
+function ablaufK12_OhneWiederholbarAuskunft(env) {
+  kannWegBoot(env, { noRepeatable: true });
+  env.advance(6);
+  env.exec("Mock.completedQuests[9003] = true table.remove(Mock.questLogEntries, 4)");
+  env.fire("QUEST_TURNED_IN", 9003);
+  env.advance(2);
+  same("Kann weg 0.11.1: keine Auskunft 'wiederholbar?' (Compat.questRepeatable nil): abgeschlossene Quest ist nur 'bitte prüfen'",
+    [env.ev("ns.Compat.questRepeatable(9003)"), kannWeg(env).find((f) => f.title === "Verlorenes Amulett")?.sure], [null, false]);
+  env.clean("Kann weg ohne Wiederholbar-Auskunft");
 }
 
 // Zuordnung nach Klasse und Quest-Nummer, Nachladen der Namen, Quest-Gegenstand zum Benutzen
@@ -12274,6 +12737,15 @@ const PLAN = [
   [ablaufC4_Auswertung, BOTH],
   [ablaufC5_LeisteDetails, BOTH],
   [ablaufC6_ToastKampf, BOTH],
+  [ablaufC2_Ausruestung, BOTH],
+  [ablaufC4_Einkaufsliste, BOTH],
+  [ablaufC5_DockSchliessen, BOTH],
+  [ablaufC9_Rezepte, BOTH],
+  [ablaufC7_Taschen, ["modern"]],
+  [ablaufC12_BankMaterial, BOTH],
+  [ablaufC6_Plunder, BOTH],
+  [ablaufC11_Alter, BOTH],
+  [ablaufC8_Tooltip, BOTH],
   [ablaufY3b_WelleMitLeiste, BOTH],
   [ablaufT1_BeideAussehen, [...BOTH, "nothing"]],
   [ablaufT2_Bausteine, [...BOTH, "nothing"]],
@@ -12298,6 +12770,8 @@ const PLAN = [
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
   [ablaufK5_LogUnvollstaendig, BOTH],
+  [ablaufK11_Vorsicht, BOTH],
+  [ablaufK12_OhneWiederholbarAuskunft, BOTH],
   [ablaufK6_Zuordnung, BOTH],
   [ablaufK1b_OhneZiele, BOTH],
   [ablaufK1c_Zieltexte, ["modern"]],

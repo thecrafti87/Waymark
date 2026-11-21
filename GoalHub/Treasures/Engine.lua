@@ -122,7 +122,7 @@ local function buildContext()
     me = myKey and db.chars[myKey] or nil,
     keyOf = {},
     others = {},
-    shared = { upgrades = {} }, -- Regeln dürfen einander hier etwas mitteilen
+    shared = { upgrades = {}, keep = {} }, -- Regeln dürfen einander hier etwas mitteilen (keep: Zutaten, die "Material" zum Behalten meldet)
   }
   -- Liefert die Schnittstelle "gebunden" durchgehend nicht (alle Einträge nil), gilt das als Problem
   if ctx.me then
@@ -210,10 +210,48 @@ function Treasures.cached()
   return cache and cache.finds or nil
 end
 
+-- Alter des Standes eines anderen Charakters (0.11.1): Funde, die auf dem gespeicherten Stand eines anderen Charakters beruhen (Ausrüstung
+-- schicken, Rezept weitergeben), nennen ab einem Tag den Stand; ist er älter als 14 Tage, steht "bitte prüfen" dabei und der Fund rutscht nach hinten.
+local STALE_DAYS = 14
+
+local function latestSeen(rec)
+  local latest
+  for _, stamp in pairs(type(rec) == "table" and type(rec.seen) == "table" and rec.seen or {}) do
+    if type(stamp) == "number" and (not latest or stamp > latest) then
+      latest = stamp
+    end
+  end
+  return latest
+end
+
+local function applyAge(find, ctx)
+  local rec = type(find.owner) == "string" and ctx.chars[find.owner] or nil
+  local seenAt = latestSeen(rec)
+  if not seenAt or type(time) ~= "function" then
+    return
+  end
+  local days = math.floor(math.max(0, time() - seenAt) / 86400)
+  if days < 1 then
+    return
+  end
+  local age = (days == 1) and ns.L.ageDay or string.format(ns.L.ageDays, days)
+  if days > STALE_DAYS then
+    find.stale = true
+    find.score = math.min(find.score or 0, 30)
+    find.reason = (find.reason or "") .. " " .. string.format(ns.L.findAgeCheck, age)
+  else
+    find.reason = (find.reason or "") .. " " .. string.format(ns.L.findAge, age)
+  end
+end
+
 -- Liefert zwei Werte: die sortierte Fundliste und die Zustände der Regeln
 -- { id, titleKey, explainKey, state = "ok"|"empty"|"unavailable", reasonKey, count }.
 -- Im Kampf wird nichts ausgewertet (nur ein schon vorhandenes Ergebnis geliefert).
 function Treasures.find()
+  -- 0.11.1: eine Liste, die nur auf das Quest-Log nach dem Login gewartet hat ("Kann weg" noch vorsichtig), gilt nicht mehr, sobald das Log glaubwürdig ist
+  if cache and cache.waitsForLog and not ns.inCombat() and ns.Snapshot and ns.Snapshot.logTrusted and ns.Snapshot.logTrusted() then
+    cache = nil
+  end
   if cache then
     return cache.finds, cache.states
   end
@@ -223,6 +261,7 @@ function Treasures.find()
   local ctx = buildContext()
   local ignored = (ns.db and ns.db.ignored) or {}
   local all, states = {}, {}
+  local waitsForLog = false
   for _, id in ipairs(Treasures.order) do
     local rule = Treasures.rules[id]
     local state = { id = id, titleKey = rule.titleKey, explainKey = rule.explainKey, state = "ok", count = 0 }
@@ -237,6 +276,7 @@ function Treasures.find()
       local count = 0
       for _, find in ipairs(result[1]) do
         find.rule = find.rule or id
+        applyAge(find, ctx)
         if not ignored[Treasures.ignoreKey(find)] then
           all[#all + 1] = find
           count = count + 1
@@ -244,6 +284,9 @@ function Treasures.find()
       end
       state.count = count
       local info = result[2]
+      if type(info) == "table" and info.waitsForLog then
+        waitsForLog = true
+      end
       if type(info) == "table" and info.unavailable then
         state.state = "unavailable"
         state.reasonKey = info.unavailable
@@ -265,7 +308,7 @@ function Treasures.find()
     states[#states + 1] = { id = "bound", state = "unavailable", reasonKey = "hintBoundUnknown", count = 0, general = true }
   end
   table.sort(all, better)
-  cache = { finds = all, states = states }
+  cache = { finds = all, states = states, waitsForLog = waitsForLog }
   return all, states
 end
 

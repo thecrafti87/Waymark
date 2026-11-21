@@ -517,7 +517,9 @@ local function anchor(dock, context)
     frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 4 + outer, 0)
     if not Dock.hostHooked[context] then
       Dock.hostHooked[context] = true
-      -- Es schließt mit dem Fenster des Spiels
+      -- Es schließt mit dem Fenster des Spiels. Bewusst HookScript auf OnHide und nicht hooksecurefunc(host, "Hide"): Das Fenster kann sich auch
+      -- anders schließen (über sein Elternfenster, SetShown, die Fensterverwaltung des Spiels); OnHide kommt in jedem Fall. HookScript hängt
+      -- nur einen Nachlauf an und verändert die geschützte Funktion des Spiels nicht (kein Taint).
       Compat.callMethod(host, "HookScript", "OnHide", function()
         Dock.hide(context)
       end)
@@ -544,6 +546,8 @@ function Dock.open(context, spec)
   dock.title:SetText(spec.title)
   dock.sentence:SetText(spec.sentence)
   dock.close.setText(L.dockClose)
+  -- 0.11.1: jeder Klick sperrt seine Schaltfläche (newButton); "Schließen" muss beim nächsten Öffnen wieder frei sein, sonst bleibt es tot
+  Compat.callMethod(dock.close, "SetEnabled", true)
   local shown = math.min(#spec.rows, MAX_ROWS)
   local px, py = dock.px or 8, dock.py or 0
   local y = -58 - py

@@ -18,7 +18,29 @@ local EVENTS = { "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_INTERACTION_MAN
 
 local running = false
 
--- Funde des aktuellen Charakters, deren Gegenstand in der Bank liegt (ohne Doppelte je Platz)
+-- Alle Bank-Stapel der Zutaten eines Materialfundes (0.11.1: "Mitnehmen" holt bei Materialien jeden Stapel, nicht nur den ersten).
+-- Liefert eine Liste { itemID, where } (Platzangaben des gespeicherten Bankstands des aktuellen Charakters).
+local function materialStacks(find)
+  local out = {}
+  local me = ns.charKey()
+  local rec = ns.db and ns.db.chars[me or ""]
+  if find.rule ~= "materials" or type(find.reagents) ~= "table" or type(rec) ~= "table" then
+    return out
+  end
+  local wanted = {}
+  for _, id in ipairs(find.reagents) do
+    wanted[id] = true
+  end
+  for _, item in ipairs(rec.bank or {}) do
+    if wanted[item.id] and item.bag and item.slot then
+      out[#out + 1] = { itemID = item.id, rule = find.rule, where = { container = "bank", char = me, bag = item.bag, slot = item.slot } }
+    end
+  end
+  return out
+end
+
+-- Funde des aktuellen Charakters, deren Gegenstand in der Bank liegt (ohne Doppelte je Platz).
+-- Nicht dabei: "Plunder verkaufen" (das ist Sache des Händlers, 0.11.1). Materialfunde stehen dabei, sobald eine Zutat in der Bank liegt.
 function Bank.items()
   local out, seen = {}, {}
   if ns.inCombat() then
@@ -27,7 +49,15 @@ function Bank.items()
   local me = ns.charKey()
   for _, find in ipairs(Treasures.find()) do
     local where = find.where
-    if where and where.container == "bank" and where.char == me and where.bag and where.slot and find.itemID then
+    if find.key == "junk" then
+      -- Plunder erscheint nicht im Bank-Dock
+    elseif find.rule == "materials" and find.action == "craft" then
+      local stacks = materialStacks(find)
+      if #stacks > 0 and not seen["mat:" .. tostring(find.key)] then
+        seen["mat:" .. tostring(find.key)] = true
+        out[#out + 1] = find
+      end
+    elseif where and where.container == "bank" and where.char == me and where.bag and where.slot and find.itemID then
       local key = where.bag .. ":" .. where.slot
       if not seen[key] then
         seen[key] = true
@@ -36,6 +66,25 @@ function Bank.items()
     end
   end
   return out
+end
+
+-- Aus den Funden die Aufgaben machen: ein Materialfund wird zu einer Aufgabe je Bank-Stapel seiner Zutaten, alles andere bleibt ein Fund
+local function expand(finds)
+  local tasks, seen = {}, {}
+  for _, find in ipairs(finds) do
+    local list = (find.rule == "materials") and materialStacks(find) or { find }
+    for _, task in ipairs(list) do
+      local where = task.where
+      local key = where and where.bag and where.slot and (where.bag .. ":" .. where.slot) or nil
+      if not key or not seen[key] then
+        if key then
+          seen[key] = true
+        end
+        tasks[#tasks + 1] = task
+      end
+    end
+  end
+  return tasks
 end
 
 -- Freie Plätze in den Taschen (live gelesen)
@@ -64,6 +113,10 @@ local function take(finds)
     return
   end
   if running or #finds == 0 or not Act.sessionOpen(Bank) then
+    return
+  end
+  finds = expand(finds)
+  if #finds == 0 then
     return
   end
   if Act.blockingWindow("bank") then

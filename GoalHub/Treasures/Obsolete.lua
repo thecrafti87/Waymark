@@ -7,13 +7,18 @@ local ADDON, ns = ...
 -- "Quest-Gegenstand", nicht zu welcher Quest. Die Regel liest darum nur den gespeicherten Bestand und fragt das Spiel nur nach
 -- Gegenstandsdaten und "Quest abgeschlossen?" (beides geschützt über Compat, nie im Kampf: die Engine wertet im Kampf nichts aus).
 --
--- Drei Stufen je Fund (je ein eigener Text):
---   sicher        Quest bekannt und abgeschlossen                      -> "Quest „%s“ ist abgeschlossen. Behalte ihn nur, falls eine Folgequest ihn braucht."
---   sicher        Quest bekannt, nicht abgeschlossen, nicht im Log     -> "Quest „%s“ ist nicht mehr in deinem Questlog."
---   bitte prüfen  Quest unbekannt, Abschluss nicht lesbar oder die Live-Frage "hat der Charakter die Quest?" ohne Antwort
---                                                                      -> "GoalHub findet keine Quest dazu in deinem Log. Prüf, ob du ihn noch brauchst, ..."
--- Vor jedem "sicher" fragt die Regel live (Compat.onQuest): Hat der Charakter die Quest doch im Log, gibt es keinen Fund; kommt keine Antwort,
--- fällt der Fund auf "bitte prüfen". Im Zweifel nie "sicher": GoalHub darf nie sagen, etwas könne weg, das Benni noch braucht.
+-- Zwei Stufen je Fund (je ein eigener Text). Seit 0.11.1 gilt: "sicher" nur, wenn ALLES stimmt, sonst immer "bitte prüfen".
+--   sicher        Quest bekannt UND abgeschlossen UND nicht wiederholbar/täglich UND kein anderes Quest im Log führt den Gegenstand als Ziel
+--                 UND das Quest-Log ist glaubwürdig gelesen (nicht direkt nach dem Login) UND die Live-Frage "hat der Charakter die Quest?" sagt nein
+--                 -> "Quest „%s“ ist abgeschlossen. Behalte ihn nur, falls eine Folgequest ihn braucht."
+--   bitte prüfen  alles andere, mit eigenem Satz je Fall:
+--                 - Quest nicht mehr im Log und nicht abgeschlossen (abgebrochen, oder eine Tagesquest wurde zurückgesetzt)  -> obsoleteGone
+--                 - Quest abgeschlossen, aber wiederholbar/täglich oder Wiederholbarkeit unbekannt                            -> obsoleteRepeat
+--                 - Quest unbekannt, Abschluss nicht lesbar, Live-Frage ohne Antwort, Log noch nicht glaubwürdig oder eine Quest im Log
+--                   ohne lesbares Ziel                                                                                         -> obsoleteGuess
+--                 "Bitte prüfen" bekommt nie einen Verkaufswert im Satz und nie einen Platz im Plan.
+-- Hat der Charakter die Quest live doch im Log, gibt es keinen Fund. Im Zweifel nie "sicher": GoalHub darf nie sagen, etwas könne weg, das
+-- Benni noch braucht.
 -- Kein Fund: Gegenstände, die eine Quest starten (das ist die Regel "Quest-Starter"), Gegenstände zu einer Quest im Log, Gegenstände ohne
 -- Quest-Kennzeichen, und Gegenstände, deren Name das Spiel noch nicht geliefert hat (dann beim nächsten Mal).
 --
@@ -35,8 +40,9 @@ function Treasures.obsoleteEnabled()
   return not (type(settings) == "table" and settings.obsolete == false)
 end
 
--- Urteil über einen Gegenstand mit gemerkter Quest: liefert Grund und "sicher", oder nil, wenn die Quest live doch im Log steht (kein Fund)
-local function judge(questID, id, meta)
+-- Urteil über einen Gegenstand mit gemerkter Quest: liefert Grund und "sicher", oder nil, wenn die Quest live doch im Log steht (kein Fund).
+-- "trusted": das Quest-Log ist glaubwürdig gelesen und keine Quest im Log ist ohne lesbares Ziel.
+local function judge(questID, id, meta, trusted)
   local title = Compat.questTitle(questID) or (type(meta[id]) == "table" and meta[id].title) or nil
   local finished = Compat.questDone(questID)
   -- Live-Frage vor "sicher": steht die Quest doch im Log (das gespeicherte Log war veraltet oder unvollständig), gibt es keinen Fund.
@@ -47,9 +53,17 @@ local function judge(questID, id, meta)
   end
   if onQuest == false and title then
     if finished == true then
-      return string.format(L.obsoleteDone, title), true
+      -- Nur eine einmalige, abgeschlossene Quest ist sicher; wiederholbar oder unbekannt: bitte prüfen
+      if Compat.questRepeatable(questID) == false then
+        if trusted then
+          return string.format(L.obsoleteDone, title), true
+        end
+        return L.obsoleteGuess, false
+      end
+      return string.format(L.obsoleteRepeat, title), false
     elseif finished == false then
-      return string.format(L.obsoleteGone, title), true
+      -- Abgebrochen oder (Tagesquest) zurückgesetzt: die Quest kann noch einmal angenommen werden
+      return string.format(L.obsoleteGone, title), false
     end
   end
   return L.obsoleteGuess, false
@@ -70,6 +84,9 @@ local function run(ctx)
   local inLogItems, inLogIDs = me.questLogItems, me.questLogIDs
   local remembered = type(me.questItems) == "table" and me.questItems or {}
   local meta = type(me.questItemMeta) == "table" and me.questItemMeta or {}
+  -- Glaubwürdig: das Log ist nach dem Login schon geliefert, und keine Quest darin ist ohne lesbares Ziel
+  local logReady = ns.Snapshot and ns.Snapshot.logTrusted and ns.Snapshot.logTrusted() == true
+  local trusted = logReady and (me.questLogBlind or 0) == 0
   local finds, done = {}, {}
   for _, item in ipairs(me.bags or {}) do
     local id = item.id
@@ -84,7 +101,7 @@ local function run(ctx)
           done[id] = true
           local reason, sure = L.obsoleteGuess, false
           if questID then
-            reason, sure = judge(questID, id, meta)
+            reason, sure = judge(questID, id, meta, trusted)
           end
           if reason then
             if sure and type(details.sellPrice) == "number" and details.sellPrice > 0 then
@@ -101,7 +118,8 @@ local function run(ctx)
       end
     end
   end
-  return finds
+  -- Wartet die Liste nur auf das Quest-Log (Login), sagt sie das der Engine: beim nächsten Abruf nach der Wartezeit wird neu gerechnet
+  return finds, { waitsForLog = (not logReady and #finds > 0) or nil }
 end
 
 Treasures.register({

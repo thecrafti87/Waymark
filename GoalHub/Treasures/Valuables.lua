@@ -4,6 +4,8 @@ local ADDON, ns = ...
 -- Preis (0.10.0, ns.Prices.resolve): dein eigener Preis, der eigene Scan des Auktionshauses, Auctionator (wenn geladen), sonst der Händlerpreis. Mehrere Stapel desselben Gegenstands werden zusammengefasst.
 -- Graue Gegenstände werden zu einem einzigen Fund "Plunder verkaufen" gebündelt.
 -- Angelegte Gegenstände (stehen nicht in Taschen) und Gegenstände, die "Bessere Ausrüstung" meldet, fehlen hier.
+-- 0.11.1: Zutaten, die die Regel "Material" zum Behalten meldet (ctx.shared.keep), werden nicht zugleich zum Verkauf angeboten.
+-- Die Plunder-Summe zählt nur, was in den Taschen liegt: Bank und Post kann man nicht an einem Händler verkaufen.
 
 local Compat = ns.Compat
 local L = ns.L
@@ -25,7 +27,7 @@ local function run(ctx)
     -- Annahme, im Spiel prüfen: Post-Anhänge sind handelbar, also nicht seelengebunden (bound ist dort unbekannt)
     -- Nur sicher Ungebundenes (bound == false); bei Post-Anhängen ist bound unbekannt (nil), sie sind aber handelbar
     local unbound = item.bound == false or (where.container == "mail" and item.bound ~= true)
-    if not unbound or item.startsQuest or item.isQuestItem or ctx.shared.upgrades[item.id] then
+    if not unbound or item.startsQuest or item.isQuestItem or ctx.shared.upgrades[item.id] or ctx.shared.keep[item.id] then
       return
     end
     local details = Compat.itemDetails(item.id)
@@ -34,6 +36,9 @@ local function run(ctx)
     end
     local count = item.count or 1
     if details.quality == 0 then
+      if where.container ~= "bags" then
+        return
+      end
       local value = (details.sellPrice or 0) * count
       if value > 0 then
         junk.total = junk.total + value
