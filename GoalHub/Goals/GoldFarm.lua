@@ -13,7 +13,13 @@ local ADDON, ns = ...
 -- "pending" mit Zeitstempel. Die nächste positive Differenz innerhalb von 5 Sekunden wird um höchstens diesen Betrag gekürzt.
 -- Absender und Geld liest GoalHub am offenen Briefkasten vorab (cache), weil der Haken erst nach dem Aufruf läuft.
 -- Annahme, im Spiel prüfen: GetInboxHeaderInfo liefert Absender als dritten und Geld als fünften Wert.
--- Bekannte Grenze: Handel (Fenster "Handeln") mit eigenen Charakteren lässt sich nicht sicher erkennen und zählt mit.
+-- Gold, das der Spieler selbst per Post an einen eigenen Charakter schickt (0.11.1, spiegelbildlich zur eingehenden Post): Haken auf SetSendMailMoney
+-- (merkt den Betrag) und SendMail (Empfänger); ist der Empfänger ein eigener Charakter, gilt der Betrag beim nächsten Geldabgang innerhalb von
+-- 10 Sekunden nicht als Ausgabe (die Gebühr der Post bleibt eine Ausgabe). Das Gold kommt beim Twink an, es ist nicht weg.
+-- Annahme, im Spiel prüfen: SetSendMailMoney(kupfer) und SendMail(empfaenger, betreff, text) gibt es und lassen sich mit hooksecurefunc verfolgen.
+-- Beute und Erlös aus dem Auktionshaus und dem Handel: Die Stücke, die ins Auktionshaus gestellt oder im Handel weggegeben wurden, nimmt die
+-- Farm-Sitzung aus der offenen Beute (Farm.reconcileExits); ihr Erlös zählt später einmal als Gold (Post, Handel).
+-- Bekannte Grenze: Gold, das im Handel (Fenster "Handeln") von einem eigenen Charakter kommt, lässt sich nicht sicher erkennen und zählt mit.
 
 local Compat = ns.Compat
 local L = ns.L
@@ -92,10 +98,11 @@ end
 -- Annahme, im Spiel prüfen: Der Haken auf BuybackItem läuft erst NACH dem Klick, und die Rückkauf-Plätze sind dann schon nachgerückt (der Platz ist
 -- weg, die folgenden haben eine kleinere Nummer); GetNumBuybackItems und GetBuybackItemInfo zeigen den neuen Stand. Stimmt die Reihenfolge nicht,
 -- passen die vorab gemerkten Preise nicht zum Betrag, und der Geldabgang gilt als normaler Kauf (Ausgabe), nicht als Rückkauf.
+-- 0.11.1: Ohne lesbaren Preis gibt es keinen Rückkauf (der Eintrag wird gar nicht erst angelegt).
 -- Der Haken läuft erst NACH dem Klick, dann ist der Platz schon weg: Darum merkt sich GoalHub die Preise der Rückkauf-Plätze vorab
 -- (beim Öffnen des Händlers, nach jedem Geldwechsel und nach jedem Klick; nie im Kampf).
 -- Annahme, im Spiel prüfen: GetNumBuybackItems und GetBuybackItemInfo(platz) gibt es; der Preis ist der dritte Wert (Name, Symbol, Preis).
--- Ist der Preis nicht lesbar, gilt das alte Verhalten: der nächste Geldabgang gilt als Rückkauf.
+-- Ist der Preis nicht lesbar, gibt es keinen Rückkauf: der Geldabgang gilt als Ausgabe.
 local BUYBACK_WINDOW = 5 -- Sekunden
 local MAX_BUYBACK_SLOTS = 12
 
@@ -139,9 +146,11 @@ function GoldFarm.onBuyback(slot)
   end
   pruneBuybacks()
   local price = type(slot) == "number" and GoldFarm.buybackPrices[slot] or nil
-  GoldFarm.buybacks[#GoldFarm.buybacks + 1] = { at = clock(), price = price }
-  if #GoldFarm.buybacks > MAX_BUYBACK_SLOTS then
-    table.remove(GoldFarm.buybacks, 1)
+  if price then
+    GoldFarm.buybacks[#GoldFarm.buybacks + 1] = { at = clock(), price = price }
+    if #GoldFarm.buybacks > MAX_BUYBACK_SLOTS then
+      table.remove(GoldFarm.buybacks, 1)
+    end
   end
   -- Der Platz ist weg, die folgenden rutschen nach: den Merker gleich so umschreiben, danach neu lesen
   if type(slot) == "number" then
@@ -187,12 +196,7 @@ local function takeBuyback(amount)
       return true
     end
   end
-  for index, entry in ipairs(list) do
-    if not entry.price then
-      table.remove(list, index) -- Preis nicht lesbar: wie bisher
-      return true
-    end
-  end
+  -- 0.11.1: Ein Eintrag ohne lesbaren Preis ist kein Rückkauf (er schluckte sonst eine beliebige Ausgabe): dann gilt der Geldabgang als Ausgabe
   return false
 end
 
@@ -348,6 +352,48 @@ function GoldFarm.refundGoals(amount)
   end
 end
 
+-- Gold per Post an eigene Charaktere (0.11.1): der Haken auf SetSendMailMoney merkt den Betrag, der Haken auf SendMail den Empfänger
+local SEND_WINDOW = 10 -- Sekunden
+
+function GoldFarm.onSetSendMoney(amount)
+  GoldFarm.sendMoney = Compat.num(amount)
+end
+
+function GoldFarm.onSend(recipient)
+  local remembered = GoldFarm.sendMoney
+  GoldFarm.sendMoney = nil
+  if ns.inCombat() then
+    return
+  end
+  local ok, live = Compat.try("GetSendMailMoney")
+  live = ok and Compat.num(live) or nil
+  local amount = (live and live > 0) and live or remembered
+  if not amount or amount <= 0 or not ownSender(Compat.str(recipient)) then
+    return
+  end
+  local sent = GoldFarm.sent
+  local open = (sent and clock() - sent.at <= SEND_WINDOW) and sent.amount or 0
+  GoldFarm.sent = { amount = open + amount, at = clock() }
+end
+
+-- Wie viel von diesem Geldabgang ist Gold an einen eigenen Charakter? (verbraucht den Merker)
+local function takeOwnSent(spend)
+  local sent = GoldFarm.sent
+  if not sent then
+    return 0
+  end
+  if clock() - sent.at > SEND_WINDOW then
+    GoldFarm.sent = nil
+    return 0
+  end
+  local used = math.min(sent.amount, spend)
+  sent.amount = sent.amount - used
+  if sent.amount <= 0 then
+    GoldFarm.sent = nil
+  end
+  return used
+end
+
 -- Rechnet den Unterschied zum letzten Stand aus und verteilt Einnahmen auf Tagesbilanz und Ziele
 function GoldFarm.process()
   if ns.inCombat() then
@@ -388,11 +434,20 @@ function GoldFarm.process()
     emit(income, incomeKind)
   elseif diff < 0 then
     local kind = "spend"
-    if GoldFarm.merchantOpen and takeBuyback(-diff) then
+    local out = -diff
+    if GoldFarm.merchantOpen and takeBuyback(out) then
       kind = "buyback"
-      GoldFarm.refundGoals(-diff) -- 0.9.2: ein Rückkauf mindert die Ziele immer (höchstens um den gezählten Verkauf, nie unter 0), auch ohne erfasste Beute
+      GoldFarm.refundGoals(out) -- 0.9.2: ein Rückkauf mindert die Ziele immer (höchstens um den gezählten Verkauf, nie unter 0), auch ohne erfasste Beute
+    elseif not GoldFarm.merchantOpen then
+      local own = takeOwnSent(out)
+      if own > 0 then
+        emit(own, "other") -- Gold an einen eigenen Charakter: keine Ausgabe (die Sitzung zählt "other" nicht)
+        out = out - own
+      end
     end
-    emit(-diff, kind)
+    if out > 0 then
+      emit(out, kind)
+    end
   end
   if GoldFarm.merchantOpen then
     ns.schedule("goldfarmBuyback", 0.3, GoldFarm.readBuyback) -- die Rückkauf-Plätze haben sich durch Verkauf oder Rückkauf verschoben
@@ -535,6 +590,17 @@ end
 local function hookMail()
   if not Compat.has("hooksecurefunc") then
     return
+  end
+  -- 0.11.1: Gold, das der Spieler an einen eigenen Charakter schickt
+  if Compat.has("SetSendMailMoney") then
+    pcall(hooksecurefunc, "SetSendMailMoney", function(amount)
+      ns.safe("goldfarm:sendmoney", GoldFarm.onSetSendMoney, amount)
+    end)
+  end
+  if Compat.has("SendMail") then
+    pcall(hooksecurefunc, "SendMail", function(recipient)
+      ns.safe("goldfarm:sendmail", GoldFarm.onSend, recipient)
+    end)
   end
   for _, name in ipairs({ "TakeInboxMoney", "AutoLootMailItem" }) do
     if Compat.has(name) then

@@ -24,7 +24,10 @@ Page.ui = ui
 
 local GENERIC_ICON = "Interface\\Icons\\INV_Misc_Bag_07" -- Annahme, im Spiel prüfen: dieses Symbol gibt es
 local SESSION_ICON = "Interface\\Icons\\INV_Misc_Note_01"
-local SOURCE_KEYS = { vendor = "farmSrcVendor", auction = "farmSrcAuction", own = "farmSrcOwn", none = "farmSrcNone" }
+local SOURCE_KEYS = {
+  vendor = "farmSrcVendor", auction = "farmSrcAuction", own = "farmSrcOwn", none = "farmSrcNone",
+  scan = "farmSrcScan", auctionator = "farmSrcAuctionator", -- 0.11.1: die Quelle genau
+}
 local QUALITY_FILTERS = { { 0, "farmQAll" }, { 2, "farmQGreen" }, { 3, "farmQBlue" } }
 
 local function set()
@@ -243,6 +246,12 @@ function Page.tooltip(entry)
       lines[1] = item.name or ""
     end
     lines[#lines + 1] = string.format(L.farmTipLoot, item.count, ns.formatMoney(item.unit), sourceWord(item))
+    if item.at and item.src ~= "own" and item.src ~= "vendor" and item.src ~= "none" then
+      lines[#lines + 1] = string.format(L.farmTipPriced, Farm.dateText(item.at)) -- 0.11.1: der Preis ist von damals; "Preise neu berechnen" holt den heutigen
+    end
+    if (item.sold or 0) > 0 then
+      lines[#lines + 1] = string.format(L.farmTipSoldLeft, item.sold, item.net or 0) -- 0.11.1: "8 verkauft, 2 übrig"
+    end
     if (item.soldLater or 0) > 0 then
       lines[#lines + 1] = string.format(L.farmTipSoldLater, item.soldLater)
     end
@@ -720,6 +729,18 @@ local function setScope(value)
   Hub.refresh()
 end
 
+-- "Preise neu berechnen" (0.11.1): holt für die gezeigte Sitzung (bei "Alle zusammen": für alle) die heutigen Preise
+local function recalcClick()
+  local session = (scope() ~= "all") and Page.viewed() or nil
+  local changed = Farm.recalc(session)
+  if changed == nil then
+    ns.print(L.restsInCombat)
+  else
+    ns.print(string.format(L.farmRecalcDone, changed))
+  end
+  Hub.refresh()
+end
+
 local function setQuality(value)
   set().quality = value
   Hub.refresh()
@@ -788,8 +809,8 @@ function Page.build(page)
     end)
     ui.tiles[index] = tile
   end
-  ui.main = newButton(h, 100, 22, mainButton, "primary")
-  ui.finish = newButton(h, 100, 22, endButton)
+  ui.main = newButton(h, 84, 22, mainButton, "primary")
+  ui.finish = newButton(h, 84, 22, endButton)
   ui.scopeThis = newButton(h, 106, 22, function()
     setScope("this")
   end)
@@ -841,6 +862,11 @@ function Page.build(page)
   end, "small")
   attachTip(ui.settingsBtn, function()
     return L.farmTipSettings
+  end)
+  -- 0.11.1: "Preise neu berechnen" steht in der Knopfreihe neben Pause und Beenden; der Satz, was er tut, steht im Tooltip
+  ui.reprice = newButton(h, 132, 22, recalcClick)
+  attachTip(ui.reprice, function()
+    return L.farmRecalcWhy
   end)
 end
 
@@ -904,7 +930,7 @@ function Page.layout(top)
   local noSession = live and session == nil
   ui.start:SetShown(not live or noSession)
   ui.startWhy:SetShown(not live)
-  for _, widget in ipairs({ ui.summary, ui.summaryTip, ui.scopeThis, ui.scopeAll, ui.note, ui.greyBox, ui.greyText }) do
+  for _, widget in ipairs({ ui.summary, ui.summaryTip, ui.scopeThis, ui.scopeAll, ui.note, ui.greyBox, ui.greyText, ui.reprice }) do
     widget:SetShown(live)
   end
   for _, widget in ipairs({ ui.main, ui.finish }) do
@@ -969,7 +995,9 @@ function Page.layout(top)
   markSelected(ui.scopeAll, scope() == "all")
   Compat.callMethod(ui.main, "SetEnabled", isCurrent or Farm.current() == nil)
   place(ui.main, 0, y)
-  place(ui.finish, 104, y)
+  place(ui.finish, 88, y)
+  setButtonText(ui.reprice, L.farmBtnRecalc)
+  place(ui.reprice, 176, y)
   if noSession then
     ui.start:SetSize(150, 22)
     place(ui.start, 0, y)

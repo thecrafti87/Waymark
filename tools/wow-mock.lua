@@ -1216,7 +1216,7 @@ function M.installAuctionHouse(opts)
     local list = {}
     for i = 1, math.min(ah.shown, #ah.rows) do
       local r = ah.rows[i]
-      list[i] = { itemKey = { itemID = r[1], itemLevel = 0, itemSuffix = 0 }, minPrice = r[2], totalQuantity = r[3], containsOwnerItem = false }
+      list[i] = { itemKey = { itemID = r[1], itemLevel = r[4] or 0, itemSuffix = 0 }, minPrice = r[2], totalQuantity = r[3], containsOwnerItem = false }
     end
     return list
   end
@@ -1812,6 +1812,26 @@ local function installGoalsCommon()
       end
       mail.items = {}
     end
+  end
+  -- 0.11.1: Gold per Post an einen eigenen Charakter: SetSendMailMoney merkt den Betrag, SendMail schickt (Gebühr 30 Kupfer + Betrag verlassen die Börse)
+  M.realSetSendMailMoney = function(amount)
+    W.sendMoney = amount
+  end
+  M.realSendMail = function(recipient)
+    local amount = W.sendMoney or 0
+    W.sendMoney = 0 -- nach dem Absenden ist das Feld leer (der Haken läuft erst danach)
+    W.player.money = W.player.money - amount - 30
+    moneyLater()
+  end
+  function GetSendMailMoney() read() return W.sendMoney or 0 end
+  function M.playerSend(recipient, copper)
+    M.playerAction = true
+    local ok, err = realPcall(function()
+      _G.SetSendMailMoney(copper)
+      _G.SendMail(recipient, "Betreff", "Text")
+    end)
+    M.playerAction = false
+    if not ok then error(err, 0) end
   end
   function M.playerTake(index)
     M.playerAction = true
