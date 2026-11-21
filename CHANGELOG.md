@@ -8,10 +8,10 @@ Bis 0.10.1 hieß das Addon Waymark.
 
 - Neues Standard-Aussehen „Dunkel (Standard)“: kein Buch mehr im Hintergrund, sondern eine ruhige dunkle Fläche mit feinen Goldlinien. Die Ornamente um die Gegenstandssymbole sind weg, dafür hat jedes Symbol einen dünnen Rand in der Farbe seiner Qualität. „Modern warm“ und „Klassisch“ gibt es weiter.
 - Ruhiger: Die Abschnittsbalken sind einheitlich dunkel mit Goldschrift, die Farbe steht nur noch als schmaler Streifen links. Knöpfe in Listen sind dunkel mit Goldrand, kräftig ist nur noch die eine Hauptaktion der Seite.
-- Das Einstellungsfenster hat zwei Spalten und passt jetzt auch auf kleinere Bildschirme. Fenster, die zu groß wären, werden passend verkleinert.
+- Das Einstellungsfenster hat zwei Spalten und passt jetzt auch auf kleinere Bildschirme. Ist der Bildschirm trotzdem zu klein, werden die Einstellungsfenster passend verkleinert.
 - Geldbeträge sind besser lesbar: keine leeren Stellen mehr („12 G“ statt „12 G 0 S“), große Beträge mit Tausenderpunkt („12.345 G“). Preise kannst du auch als „12 G 50 S“ eintippen.
-- Den Kurzbefehl /wm gibt es nicht mehr, weil das Spiel ihn selbst benutzt. Das Fenster öffnest du mit /goalhub oder kurz /gh.
-- Farm-Sitzung: Kaufst du beim Händler etwas zurück, wird der Wert jetzt bei der Sitzung abgezogen, aus der die Ware stammt. Die Seite „Gold“ und das Farmfenster zeigen für eine Sitzung jetzt denselben Wert. Der Wert der Beute rechnet die Auktionsgebühr ein, Verkauftes zählt nicht mehr doppelt.
+- Den Kurzbefehl /wm gibt es nicht mehr, weil das Spiel ihn vermutlich selbst benutzt (im Spiel noch nicht geprüft). Das Fenster öffnest du mit /goalhub oder kurz /gh.
+- Farm-Sitzung: Kaufst du beim Händler etwas zurück, wird der Wert jetzt bei der Sitzung abgezogen, in der du es verkauft hast, auch wenn inzwischen eine andere Sitzung läuft. Die Seite „Gold“ und das Farmfenster zeigen für eine Sitzung jetzt denselben Wert. Der Wert der Beute rechnet die Auktionsgebühr ein, Verkauftes zählt nicht mehr doppelt.
 - Meine Ziele: „Ziel erreicht“ wird nicht mehr mehrfach gemeldet, wenn der Wert um das Ziel pendelt. Im Verlauf steht je Ziel und Tag ein Eintrag.
 - Kann weg: Gegenstände von täglichen und wiederholbaren Quests gelten nicht mehr als „sicher“. Was GoalHub nicht sicher weiß, steht unter „Bitte prüfen“ mit dem Grund dabei.
 - Bessere Ausrüstung: Bei einem anderen Charakter nennt der Hinweis jetzt dessen Klasse. Zu einer Zweihandwaffe wird nicht mehr gleichzeitig eine Nebenhand empfohlen.
