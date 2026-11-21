@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.11.3");
+  same("Version", env.ev("ns.version"), "0.12.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.11\.3 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.12\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -9048,7 +9048,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.11.3", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.12.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9214,7 +9214,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.11.3", env.ev("ns.version"), "0.11.3");
+  same("E1 Version 0.12.0", env.ev("ns.version"), "0.12.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9709,7 +9709,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.11.3", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.12.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13153,7 +13153,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.11.3", "0.11.3"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.12.0", "0.12.0"]);
   env.clean("G6");
 }
 
@@ -14287,6 +14287,370 @@ function ablaufL1c_Auswahl(env) {
   env.clean("L1c");
 }
 
+// ---------------------------------------------------------------------------
+// 0.12.0 Teil 2: Seite "Fertige Ziele" im Assistenten, Schritte abhaken im Fenster, Zeile im Tooltip
+// ---------------------------------------------------------------------------
+
+const LW = "ns.GoalWizard";
+const lwEv = (env, expr) => env.ev(`${LW}.ui.lib.${expr}`);
+const lwClick = (env, expr) => env.exec(`local b = ${LW}.ui.lib.${expr} b._scripts.OnClick(b)`);
+const lwSearch = (env, text) => env.exec(`local e = ${LW}.ui.lib.search e:SetText(${JSON.stringify(text)}) e._scripts.OnTextChanged(e, true)`);
+const lwRows = (env) => env.ev(`(function() local t = {} for _, r in ipairs(${LW}.ui.lib.rows) do if r:IsShown() then t[#t + 1] = { r.title:GetText(), r.state:GetText() } end end return t end)()`);
+const lwCats = (env) => env.ev(`(function() local t = {} for _, b in ipairs(${LW}.ui.lib.cats) do t[#t + 1] = ns.Hub.buttonText(b) end return t end)()`);
+const lwEntries = (env) => env.ev(`(function() local out = {} for _, e in ipairs(ns.Library.entriesFor()) do out[#out + 1] = { key = e.key, cat = e.cat, title = ns.Library.titleOf(e), why = ns.Library.whyOf(e), minLevel = e.minLevel, tooEarly = e.tooEarly } end return out end)()`);
+const lwRowOf = (env, key) => env.ev(`(function() for i, r in ipairs(${LW}.ui.lib.rows) do if r:IsShown() and r.entry and r.entry.key == ${JSON.stringify(key)} then return i end end return 0 end)()`);
+// Wählt einen Eintrag: "Alle", dann blättern, bis die Zeile da ist, und anklicken
+function lwPick(env, key) {
+  lwClick(env, "cats[1]");
+  for (let guard = 0; guard < 12 && lwRowOf(env, key) === 0; guard++) lwClick(env, "next");
+  const row = lwRowOf(env, key);
+  if (row > 0) lwClick(env, `rows[${row}]`);
+  return row;
+}
+const lwPreview = (env) => env.ev(`(function() local pv = ${LW}.ui.lib.preview local t = {
+  title = pv.title:IsShown() and pv.title:GetText() or false, why = pv.why:IsShown() and pv.why:GetText() or false,
+  note = pv.note:IsShown() and pv.note:GetText() or false, head = pv.head:IsShown() and pv.head:GetText() or false,
+  kind = pv.kind:IsShown() and pv.kind:GetText() or false, explain = pv.explain:IsShown() and pv.explain:GetText() or false,
+  pick = pv.pick:GetText(), unverified = pv.unverified:GetText(), reason = pv.reason:GetText(), add = ns.Hub.buttonText(pv.add), addOn = pv.add:IsEnabled(), steps = {} }
+  for _, row in ipairs(pv.steps) do if row.title:IsShown() then t.steps[#t.steps + 1] = { row.title:GetText(), row.sub:IsShown() and row.sub:GetText() or "", row.hit:IsShown() } end end
+  return t end)()`);
+
+// (a) bis (g) Die Seite: Einstieg, Gruppen, Suche, Vorschau, Hinzufügen, Blättern, Kampf, Sprache
+function ablaufL2a_Seite(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  libRec(env, "rec.money = 5000"); // noch kein Gold: 'Gold sparen' ist offen
+  const w = wiz(env);
+
+  // (a) Einstieg auf Schritt 1 und zurück
+  w.open();
+  const entry1 = env.ev(`(function() local u = ${LW}.ui return { u.libBlock:IsShown(), ns.Hub.buttonText(u.libOpen), u.libOpen:IsEnabled(), u.libOpenWhy:GetText(), u.ownTitle:GetText(), u.frame:GetWidth(), u.lib.frame:IsShown(), ns.Hub.buttonText(u.farm), ns.Hub.buttonText(u.raid) } end)()`);
+  same("L2 Schritt 1: oben der Knopf 'Fertige Ziele ansehen' mit dem Satz dazu, darunter die Überschrift der eigenen Ziele, die Vorlagen bleiben", entry1,
+    [true, "Fertige Ziele ansehen", true, "Such dir ein fertiges Ziel aus, zum Beispiel einen Dungeon-Schlüssel, ein Reittier oder Ruf bei einer Fraktion. GoalHub kennt die Schritte dorthin.",
+      "Oder ein eigenes Ziel zusammenstellen", 500, false, "Farmabend", "Raidvorbereitung"]);
+  ok("L2 Schritt 1: der Knopf steht über den Kacheln, die Kacheln sind weiter da (zehn)", env.ev(`(function() local u = ${LW}.ui return #u.tileList == 10 and u.tiles:IsShown() and u.libBlock:IsShown() and u.libOpen:GetParent() == u.libBlock end)()`) === true);
+  w.click("libOpen");
+  same("L2 Klick: die Bibliotheksseite ist offen, breiter, ohne Schrittanzeige, 'Zurück' da, 'Weiter' weg",
+    env.ev(`(function() local u = ${LW}.ui return { ${LW}.state.step, u.lib.frame:IsShown(), u.libBlock:IsShown(), u.tiles:IsShown(), u.frame:GetWidth(), u.heading:GetText(), u.stepText:GetText(), u.back:IsShown(), u.next:IsShown(), u.cancel:IsShown() } end)()`),
+    ["library", true, false, false, 820, "Fertige Ziele", "", true, false, true]);
+  w.back();
+  same("L2 Zurück: Schritt 1, Fenster wieder schmal, Knopf da, Seite weg", env.ev(`(function() local u = ${LW}.ui return { ${LW}.state.step, u.lib.frame:IsShown(), u.libBlock:IsShown(), u.tiles:IsShown(), u.frame:GetWidth(), u.stepText:GetText() } end)()`),
+    [1, false, true, true, 500, "Schritt 1 von 3"]);
+  w.click("libOpen");
+  w.cancel();
+  same("L2 Abbrechen auf der Seite schließt den Ablauf", w.shown(), false);
+  w.open();
+  same("L2 neu geöffnet: wieder Schritt 1 in normaler Breite", env.ev(`{ ${LW}.state.step, ${LW}.ui.frame:GetWidth() }`), [1, 500]);
+
+  // (b) Gruppen mit Anzahl, Wahl filtert, "Alle" zeigt alles
+  w.click("libOpen");
+  const entries = lwEntries(env);
+  const cats = env.ev(`(function() local t = {} for _, c in ipairs(ns.Library.categories) do t[#t + 1] = ns.L[c.title] end return t end)()`);
+  const catKeys = env.ev(`(function() local t = {} for _, c in ipairs(ns.Library.categories) do t[#t + 1] = c.key end return t end)()`);
+  const expectCats = ["Alle", ...cats].map((name, i) => `${name} (${i === 0 ? entries.length : entries.filter((e) => e.cat === catKeys[i - 1]).length})`);
+  same("L2 Gruppen: 'Alle' und jede Kategorie des Katalogs mit der Anzahl in Klammern", lwCats(env), expectCats);
+  ok("L2 Gruppen: 'Alle' ist gewählt (markiert), die Erklärung der Gruppe steht darunter", env.ev(`(function() local c = ${LW}.ui.lib.cats return ns.Hub.isSelected(c[1]) and not ns.Hub.isSelected(c[2]) and ${LW}.ui.lib.catWhy:GetText() end)()`) === "Alle fertigen Ziele für diesen Charakter, nach Gruppen geordnet.");
+  same("L2 Katalogtext: das PvP-Tagesziel heißt ehrlich 'Heute 3 ehrenhafte Siege' (gezählt werden ehrenhafte Siege, keine Schlachtfelder)", entries.find((e) => e.key === "pvp_wins3")?.title, "Heute 3 ehrenhafte Siege");
+  same("L2 Alle: Seite 1 zeigt acht Zeilen (mehr als acht Einträge)", [lwRows(env).length, entries.length > 8], [8, true]);
+  lwClick(env, "cats[2]"); // Stufe und Gold
+  same("L2 Gruppe gewählt: nur deren Einträge, die gewählte ist markiert, ihr Satz steht da", [lwRows(env).map((r) => r[0]), env.ev(`(function() local c = ${LW}.ui.lib.cats return { ns.Hub.isSelected(c[1]), ns.Hub.isSelected(c[2]), ${LW}.ui.lib.catWhy:GetText() } end)()`)],
+    [entries.filter((e) => e.cat === "basics").map((e) => e.title), [false, true, "Die Grundlage für alles andere: die richtige Stufe und ein Polster an Gold."]]);
+  lwClick(env, "cats[1]");
+  same("L2 'Alle' zeigt wieder alles", lwRows(env).map((r) => r[0]), entries.slice(0, 8).map((e) => e.title));
+
+  // (f) Blättern: Dungeon-Schlüssel sind neun Einträge, also zwei Seiten
+  lwClick(env, "cats[5]");
+  const keyTitles = entries.filter((e) => e.cat === "keys").map((e) => e.title);
+  same("L2 Blättern: die Schlüssel (9) stehen auf zwei Seiten: 8 und dann 1; Seite 1 hat kein 'zurück'", [keyTitles.length, lwRows(env).length, lwEv(env, "pageText:GetText()"), lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], [9, 8, "Seite 1 von 2", false, true]);
+  lwClick(env, "next");
+  same("L2 Blättern: Seite 2 hat den neunten Eintrag, 'weiter' ist weg, 'zurück' da", [lwRows(env).map((r) => r[0]), lwEv(env, "pageText:GetText()"), lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], [[keyTitles[8]], "Seite 2 von 2", true, false]);
+  lwClick(env, "prev");
+  same("L2 Blättern: zurück auf Seite 1", [lwRows(env).length, lwEv(env, "pageText:GetText()")], [8, "Seite 1 von 2"]);
+  lwClick(env, "next");
+  lwClick(env, "cats[2]");
+  same("L2 Blättern: eine andere Gruppe beginnt wieder auf Seite 1, ohne Seitenanzeige bei einer Seite", [lwEv(env, "pageText:GetText()"), lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], ["", false, false]);
+
+  // (c) Suche (Deutsch): Groß/Klein egal, über alle Gruppen; Unsinn: leerer Zustand mit Text
+  lwClick(env, "cats[5]");
+  lwSearch(env, "SCHLÜSSEL"); // auch Umlaute: Groß und Klein sind egal
+  const hit = (list, needle) => list.filter((e) => (e.title + " " + e.why).toLowerCase().includes(needle));
+  const de = hit(entries, "schlüssel");
+  same("L2 Suche 'schlüssel': findet Titel und Satz über alle Gruppen (Groß/Klein egal)", lwRows(env).map((r) => r[0]), de.slice(0, 8).map((e) => e.title));
+  ok("L2 Suche: mehrere Schlüssel-Einträge werden gefunden", de.length >= 5 && de.filter((e) => e.cat === "keys").length >= 5, de.map((e) => e.key));
+  same("L2 Suche: keine Gruppe ist markiert, der Satz sagt, dass die Suche über alle geht", env.ev(`(function() local c = ${LW}.ui.lib.cats local any = false for _, b in ipairs(c) do any = any or ns.Hub.isSelected(b) end return { any, ${LW}.ui.lib.catWhy:GetText(), ${LW}.ui.lib.searchHint:IsShown() } end)()`),
+    [false, "Die Suche geht über alle Gruppen. Lösche das Suchwort, um wieder eine Gruppe zu wählen.", false]);
+  lwSearch(env, "xyzzy");
+  same("L2 Suche ohne Treffer: keine Zeilen, der Text sagt, was zu tun ist", [lwRows(env).length, lwEv(env, "empty:GetText()")], [0, "Nichts gefunden. Versuch ein anderes Wort oder wähl links eine Kategorie."]);
+  lwSearch(env, "");
+  same("L2 Suche gelöscht: die Liste ist wieder da, der Platzhalter auch, die Gruppe ist wieder markiert", [lwRows(env).length, lwEv(env, "empty:GetText()"), lwEv(env, "searchHint:IsShown()"), lwEv(env, "searchHint:GetText()"), env.ev(`ns.Hub.isSelected(${LW}.ui.lib.cats[5])`)], [8, "", true, "Suchen, zum Beispiel Schlüssel", true]);
+  // Gruppe ohne Eintrag: eigener Satz
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.professions = {} ns.Goals.invalidate()`);
+  lwClick(env, "cats[4]");
+  same("L2 leere Gruppe (Berufe ohne Beruf unter 300): 'nichts Offenes'", [lwRows(env).length, lwEv(env, "empty:GetText()")], [0, "Hier gibt es für diesen Charakter gerade nichts Offenes."]);
+  libWorld(env);
+  libRec(env, "rec.money = 5000");
+  // Suche (Englisch)
+  env.exec("ns.setLanguage('en')");
+  const en = lwEntries(env);
+  lwClick(env, "cats[1]");
+  lwSearch(env, "key");
+  same("L2 Katalogtext (Englisch): '3 honorable kills today'", en.find((e) => e.key === "pvp_wins3")?.title, "3 honorable kills today");
+  const enHit = hit(en, "key");
+  same("L2 Suche (Englisch) 'key': findet die Schlüssel", lwRows(env).map((r) => r[0]), enHit.slice(0, 8).map((e) => e.title));
+  ok("L2 Suche (Englisch): die Schlüssel-Einträge sind dabei", enHit.length >= 5, enHit.map((e) => e.title));
+  lwSearch(env, "zzzq");
+  same("L2 Suche (Englisch) ohne Treffer: englischer Text", lwEv(env, "empty:GetText()"), "Nothing found. Try another word or pick a category on the left.");
+
+  // (j) Sprachwechsel: die ganze Seite ist englisch
+  lwSearch(env, "");
+  lwClick(env, "cats[2]");
+  lwPick(env, "mount40");
+  const enAll = env.ev(`(function() local u = ${LW}.ui local t = { u.heading:GetText(), u.explain:GetText(), u.stepText:GetText(), ns.Hub.buttonText(u.back), ns.Hub.buttonText(u.cancel), u.lib.searchHint:GetText(), u.lib.catWhy:GetText() }
+    for _, b in ipairs(u.lib.cats) do t[#t + 1] = ns.Hub.buttonText(b) end return t end)()`);
+  same("L2 Sprache: Überschrift, Satz, Knöpfe und Gruppen auf Englisch", enAll.slice(0, 5), ["Ready-made goals", "Pick a group on the left, then a goal in the middle. On the right you see the steps before you add it.", "", "Back", "Cancel"]);
+  same("L2 Sprache: Suchfeld und Gruppen auf Englisch", [enAll[5], enAll[7], enAll[8]], ["Search, for example key", `All (${en.length})`, `Level and gold (${en.filter((e) => e.cat === "basics").length})`]);
+  const pvEn = lwPreview(env);
+  same("L2 Sprache: Vorschau auf Englisch", [pvEn.title, pvEn.head, pvEn.add, pvEn.unverified, pvEn.steps.length], ["First mount", "0 of 3 steps done", "Add to my goals", "Guide not yet checked in the game.", 3]);
+  ok("L2 Sprache: gesperrte Schritte nennen den Grund auf Englisch, von Hand abzuhakende den Zusatz", pvEn.steps[1][1].startsWith("Needs level 40 first") && pvEn.steps[1][1].includes("you tick this off yourself"), pvEn.steps);
+  env.exec("ns.setLanguage('de')");
+  w.back();
+  same("L2 Sprachwechsel zurück: Schritt 1 englisch erst nach Wechsel, hier wieder deutsch", ns_btn(env, "libOpen"), "Fertige Ziele ansehen");
+  w.click("libOpen");
+
+  // (d) Vorschau: Anleitung (Stufe 30: Sperre), Eintrag mit "zu früh", Eintrag mit Ziel
+  lwClick(env, "cats[1]");
+  same("L2 Vorschau ohne Auswahl: der Satz sagt, was zu tun ist; der Knopf ist aus", [lwPreview(env).pick, lwPreview(env).addOn, lwPreview(env).title], ["Wähle ein Ziel aus der Liste, dann siehst du hier, welche Schritte dazu gehören.", false, false]);
+  lwClick(env, "cats[2]");
+  same("L2 Zeile gewählt: markiert", [lwPick(env, "mount40") > 0, env.ev(`(function() local r = ${LW}.ui.lib.rows for i = 1, 8 do if r[i]:IsShown() and r[i].entry.key == "mount40" then return ns.Hub.isSelected(r[i]) end end return false end)()`)], [true, true]);
+  const pv = lwPreview(env);
+  same("L2 Vorschau Anleitung: Titel, Satz, Fortschritt, nichts zu früh, ungeprüft-Zeile, Knopf an", [pv.title, pv.why.length > 20, pv.head, pv.note, pv.unverified, pv.add, pv.addOn, pv.reason, pv.pick],
+    ["Erstes Reittier", true, "0 von 3 Schritten erledigt", false, "Anleitung noch nicht im Spiel geprüft.", "Zu meinen Zielen hinzufügen", true, "", ""]);
+  same("L2 Vorschau Anleitung: drei Schritte; der gesperrte nennt 'Braucht noch Stufe 40' und 'hakst du selbst ab'", pv.steps.map((s) => [s[0].replace(/^\|T[^|]*\|t /, ""), s[1], s[2]]),
+    [["Stufe 40 erreichen", "", true], ["Reiten beim Reitlehrer deines Volkes lernen", "Braucht noch Stufe 40 · hakst du selbst ab", true], ["Reittier beim Händler neben dem Reitlehrer kaufen", "Braucht noch Stufe 40 · hakst du selbst ab", true]]);
+  ok("L2 Vorschau: ein offener Schritt trägt das offene Symbol", pv.steps[0][0].includes("ReadyCheck-NotReady"), pv.steps[0][0]);
+  lwClick(env, "cats[5]");
+  lwPick(env, "key_brd");
+  const pk = lwPreview(env);
+  ok("L2 Vorschau 'zu früh': Hinweis 'ab Stufe 48', der Knopf bleibt an, der Hinweis des Schritts steht dabei",
+    /Gedacht für ab Stufe 48\./.test(pk.note) && pk.addOn === true && pk.steps.length === 1 && /Schwarzfelstiefen/.test(pk.steps[0][1]), pk);
+  same("L2 Zeile 'zu früh': rechts steht 'ab Stufe 48'", lwRows(env).find((r) => /Schattenschmiede/.test(r[0]))?.[1], "ab Stufe 48");
+  lwClick(env, "cats[2]");
+  lwPick(env, "gold100");
+  const pg = lwPreview(env);
+  same("L2 Vorschau eines Ziels: Art und Erklärung, keine Schritte", [pg.title, pg.kind, pg.explain.length > 20, pg.steps.length, pg.head, pg.unverified], ["100 Gold sparen", "Ziel-Art: Gold sparen", true, 0, false, "Anleitung noch nicht im Spiel geprüft."]);
+
+  // (e) Hinzufügen
+  const goalsBefore = env.ev("#ns.db.goals");
+  lwClick(env, "preview.add");
+  same("L2 Hinzufügen (Ziel): das Ziel gibt es, die Zeile sagt 'Schon bei deinen Zielen', der Knopf ist aus, die Meldung steht da, die Seite bleibt",
+    [env.ev("#ns.db.goals") - goalsBefore, env.ev(`ns.db.goals[#ns.db.goals].id`), lwRows(env).find((r) => /100 Gold/.test(r[0]))?.[1], lwPreview(env).addOn, lwPreview(env).reason, env.ev(`${LW}.state.step`)],
+    [1, "gold", "Schon bei deinen Zielen", false, "Hinzugefügt. Du findest es unter „Meine Ziele“.", "library"]);
+  lwClick(env, "preview.add");
+  same("L2 zweiter Versuch legt nichts doppelt an", env.ev("#ns.db.goals") - goalsBefore, 1);
+  lwClick(env, "cats[1]");
+  lwSearch(env, "1.000");
+  lwClick(env, "rows[1]");
+  ok("L2 anderer Eintrag gewählt: die Meldung des vorigen ist weg, der Knopf wieder an", lwPreview(env).reason === "" && lwPreview(env).addOn === true, lwPreview(env));
+  lwSearch(env, "");
+  lwPick(env, "gold100");
+  same("L2 schon vorhandener Eintrag: Knopf aus und nennt den Grund (ohne die frische Meldung, nach Wahl eines anderen)", [lwPreview(env).addOn, lwPreview(env).reason], [false, "Dieses Ziel hast du schon."]);
+  // Eintrag erledigt: Zustand 'Erledigt'
+  env.exec(`ns.db.chars[ns.charKey()].money = 2 * 1000 * 10000 ns.Goals.invalidate()`);
+  lwClick(env, "cats[2]");
+  w.click("back"); w.click("libOpen"); lwPick(env, "gold100");
+  same("L2 erledigtes Ziel: Zeile 'Erledigt', Knopf aus, Grund genannt", [lwRows(env).find((r) => /100 Gold/.test(r[0]))?.[1], lwPreview(env).addOn, lwPreview(env).reason], ["Erledigt", false, "Dieses Ziel hast du schon erreicht."]);
+  libWorld(env);
+  // Hinzufügen (Anleitung), dann steht sie in den Zielen des Hubs
+  w.click("back"); w.click("libOpen"); lwPick(env, "mount40");
+  lwClick(env, "preview.add");
+  ok("L2 Hinzufügen (Anleitung): ein Ziel 'guide' mit param", env.ev(`(function() for _, g in ipairs(ns.db.goals) do if g.id == "guide" and g.param == "mount40" and g.char == ns.charKey() then return true end end return false end)()`) === true);
+  same("L2 Anleitung hinzugefügt: Zeile und Knopf wie beim Ziel", [lwRows(env).find((r) => /Erstes Reittier/.test(r[0]))?.[1], lwPreview(env).addOn], ["Schon bei deinen Zielen", false]);
+  // Fehler beim Anlegen: ein Eintrag, der abgelehnt wird, zeigt den Satz an der Stelle des Grundes
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() local orig = ns.Library.add ns.Library.add = function() return nil, "goalErrDuplicate" end Mock.origLibAdd = orig`);
+  lwPick(env, "mount60");
+  lwClick(env, "preview.add");
+  same("L2 Fehler beim Hinzufügen: der Fehlersatz steht sichtbar, nichts wurde angelegt", [lwPreview(env).reason, env.ev("#ns.db.goals")], ["Dieses Ziel hast du schon.", 0]);
+  env.exec("ns.Library.add = Mock.origLibAdd");
+
+  // (g) Kampf: nichts öffnet, nichts liest, die Knöpfe sind aus
+  w.cancel();
+  env.exec("Mock.setCombat(true)");
+  env.exec(`${LW}.openLibrary()`);
+  same("L2 Kampf: die Bibliotheksseite öffnet nicht (nur der Hinweis im Chat)", [w.shown(), /ruht im Kampf/.test(env.chat())], [false, true]);
+  env.exec("Mock.setCombat(false)");
+  w.open();
+  env.exec("Mock.setCombat(true) ns.runHooks('combatStart')");
+  same("L2 Kampf auf Schritt 1: der Knopf 'Fertige Ziele ansehen' ist aus", env.ev(`${LW}.ui.libOpen:IsEnabled()`), false);
+  w.click("libOpen");
+  same("L2 Kampf: der Klick öffnet die Seite nicht", w.step(), 1);
+  env.exec("Mock.setCombat(false) ns.runHooks('combatEnd')");
+  w.click("libOpen");
+  lwPick(env, "mount40");
+  env.exec("Mock.setCombat(true) ns.runHooks('combatStart')");
+  const inFight = lwPreview(env);
+  same("L2 Kampf auf der Seite: Gruppen, Zeilen und 'Hinzufügen' sind aus, die Vorschau sagt es", [env.ev(`${LW}.ui.lib.cats[1]:IsEnabled()`), env.ev(`${LW}.ui.lib.rows[1]:IsEnabled()`), inFight.addOn, inFight.pick, inFight.title],
+    [false, false, false, "Im Kampf geht das nicht, gleich wieder.", false]);
+  const goalsC = env.ev("#ns.db.goals");
+  const catBefore = env.ev(`${LW}.state.lib.cat`);
+  lwClick(env, "preview.add");
+  lwClick(env, "cats[3]");
+  same("L2 Kampf: ein Klick legt nichts an und wechselt keine Gruppe", [env.ev("#ns.db.goals"), env.ev(`${LW}.state.lib.cat`)], [goalsC, catBefore]);
+  env.exec("Mock.setCombat(false) ns.runHooks('combatEnd')");
+  same("L2 nach dem Kampf: alles wieder an", [env.ev(`${LW}.ui.lib.cats[1]:IsEnabled()`), lwPreview(env).addOn], [true, true]);
+  w.cancel();
+  env.clean("L2a");
+}
+
+const ns_btn = (env, name) => env.ev(`ns.Hub.buttonText(${LW}.ui.${name})`);
+
+// (h) Hub: Schritte von Hand abhaken, gesperrte Schritte sichtbar, "ungeprüft", der zweite Einstieg
+function ablaufL2b_Hub(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  env.exec("ns.setLanguage('de') ns.db.settings.goalsSeeded = true ns.db.goals = {} ns.Goals.invalidate()"); // kein einmaliger Startvorschlag
+  // Leerer Zustand: Satz mit dem nächsten Schritt und der Knopf "Fertige Ziele"
+  env.openWin("stock");
+  env.exec("ns.Hub.ui.frame:Show() ns.Hub.refresh()");
+  const texts = env.ev(`(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == "note" then t[#t + 1] = e.text end end return t end)()`);
+  ok("L2 Hub leer: der Satz 'Am einfachsten: Wähle unten „Fertige Ziele“' steht unter dem Hinweis 'noch kein Ziel'", texts.some((t) => /^Du hast noch kein Ziel/.test(t)) && texts.some((t) => /^Am einfachsten: Wähle unten „Fertige Ziele“/.test(t)), texts);
+  const addRow = focus(env, "e.kind == 'addgoal'");
+  ok("L2 Hub leer: neben 'Ziel hinzufügen' steht 'Fertige Ziele' mit Tooltip", addRow > 0 && env.ev(`(function() local r = ns.Hub.ui.rows[${addRow}] return r.show:IsShown() and ns.Hub.buttonText(r.show) == "Fertige Ziele" and ns.Hub.buttonText(r.hide) == "Ziel hinzufügen" end)()`) === true);
+  env.exec(`local r = ns.Hub.ui.rows[${addRow}] GameTooltip._added = nil r.show._scripts.OnEnter(r.show)`);
+  if (env.variant !== "nothing") ok("L2 Hub: der Tooltip von 'Fertige Ziele' erklärt, wofür er ist", /Öffnet die Liste fertiger Ziele/.test(env.ev("table.concat(GameTooltip._added or {}, '|')")), env.ev("table.concat(GameTooltip._added or {}, '|')"));
+  env.exec(`local r = ns.Hub.ui.rows[${addRow}] r.show._scripts.OnClick(r.show)`);
+  same("L2 Hub: 'Fertige Ziele' öffnet den Assistenten gleich auf der Bibliotheksseite", env.ev(`{ ${LW}.ui.frame:IsShown(), ${LW}.state.step, ${LW}.ui.lib.frame:IsShown() }`), [true, "library", true]);
+  env.exec(`${LW}.ui.frame:Hide()`);
+  env.exec("Mock.setCombat(true)");
+  env.exec(`local r = ns.Hub.ui.rows[${addRow}] r.show._scripts.OnClick(r.show)`);
+  same("L2 Hub: im Kampf öffnet 'Fertige Ziele' nichts", env.ev(`${LW}.ui.frame:IsShown()`), false);
+  env.exec("Mock.setCombat(false)");
+  env.openWin("stock"); // das Fenster schließt im Kampf: wieder öffnen
+  env.exec("ns.Hub.ui.frame:Show() ns.Goals.invalidate()");
+
+  // Ein Ziel 'Reittier' auf Stufe 30: aufklappen, gesperrte Schritte sichtbar
+  const uid = env.ev(`(function() local g = ns.Library.add("mount40") return g.uid end)()`);
+  env.exec("ns.Hub.refresh()");
+  const card = focus(env, `e.kind == 'goal' and e.entry.uid == ${JSON.stringify(uid)}`);
+  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  const stepRows = () => env.ev(`(function() local out = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == "step" then out[#out + 1] = { key = e.step.key, next = e.isNext, blocked = e.step.blocked or false, manual = e.step.manual or false } end end return out end)()`);
+  same("L2 Hub Stufe 30: alle drei Schritte stehen da, der erste ist dran, die gesperrten nicht", stepRows(),
+    [{ key: "level", next: true, blocked: false, manual: false }, { key: "learn", next: false, blocked: "Braucht noch Stufe 40", manual: true }, { key: "buy", next: false, blocked: "Braucht noch Stufe 40", manual: true }]);
+  ok("L2 Hub: nichts steht unter 'danach noch N Schritte' (die gesperrten sind sichtbar)", !env.ev(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == "note" and string.find(e.text, "danach noch", 1, true) then return true end end return false end)()`));
+  const rowOfStep = (key) => focus(env, `e.kind == 'step' and e.step.key == '${key}'`);
+  const rowInfo = (i) => env.ev(`(function() local r = ns.Hub.ui.rows[${i}] return { r.title:GetText(), r.reason:GetText(), r.where:GetText() } end)()`);
+  const learnRow = rowOfStep("learn");
+  same("L2 Hub: der gesperrte Schritt zeigt den Sperrtext als zweite Zeile, ohne 'Klick'-Hinweis", [rowInfo(learnRow)[1], rowInfo(learnRow)[2]], ["Braucht noch Stufe 40", ""]);
+  const tick = (key) => env.exec(`local r = ns.Hub.ui.rows[${rowOfStep(key)}] r._scripts.OnClick(r)`);
+  tick("learn");
+  same("L2 Hub: ein Klick auf einen gesperrten Schritt ändert nichts", env.ev(`ns.Goals.byUid(${JSON.stringify(uid)}).ticks.learn`), null);
+  same("L2 Hub: 'ungeprüft' steht einmal, gedämpft, unter dem Ziel", env.ev(`(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == "note" and e.text == ns.L.guideUnverified then n = n + 1 end end return n end)()`), 1);
+  same("L2 Hub: der Tooltip eines gesperrten Schritts nennt den Grund, nicht den Klick", (() => {
+    env.exec(`local r = ns.Hub.ui.rows[${rowOfStep("learn")}] Mock.clearTip() GameTooltip._added = nil r._scripts.OnEnter(r)`);
+    const t = env.ev("table.concat(GameTooltip._added or {}, '|')");
+    return env.variant === "nothing" ? [true, true] : [/Braucht noch Stufe 40/.test(t), !/abzuhaken/.test(t)];
+  })(), [true, true]);
+
+  // Stufe 40: Schritt 2 ist dran und anklickbar
+  libRec(env, "rec.level = 40");
+  env.exec("ns.Hub.refresh()");
+  same("L2 Hub Stufe 40: nichts mehr gesperrt, 'lernen' ist dran, 'kaufen' wartet hinter 'danach noch 1 Schritte' (nicht gesperrt, nur später)", [stepRows().map((s) => [s.key, s.next, s.blocked]), env.ev(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == "note" and string.find(e.text, "danach noch", 1, true) then return e.text end end return false end)()`)],
+    [[["level", false, false], ["learn", true, false]], "danach noch 1 Schritte"]);
+  const learn40 = rowOfStep("learn");
+  ok("L2 Hub: ein Schritt von Hand trägt 'Klick: abhaken' und den Hinweis", rowInfo(learn40)[2] === "Klick: abhaken", rowInfo(learn40));
+  env.exec(`local r = ns.Hub.ui.rows[${learn40}] Mock.clearTip() GameTooltip._added = nil r._scripts.OnEnter(r)`);
+  if (env.variant !== "nothing") ok("L2 Hub: der Tooltip sagt, was der Klick tut", /Klick, um diesen Schritt abzuhaken \(oder wieder zu öffnen\)\./.test(env.ev("table.concat(GameTooltip._added or {}, '|')")), env.ev("table.concat(GameTooltip._added or {}, '|')"));
+  const progress = () => entryOf(env, uid).result;
+  same("L2 Hub vor dem Klick: 1 von 3", progress().summary, "1 von 3 Schritten erledigt");
+  tick("learn");
+  same("L2 Hub: der Klick hakt ab (2 von 3, der nächste Schritt ist dran)", [progress().summary, progress().steps[1].done, env.ev(`ns.Goals.byUid(${JSON.stringify(uid)}).ticks.learn`)], ["2 von 3 Schritten erledigt", true, true]);
+  same("L2 Hub: danach ist 'kaufen' dran, 'lernen' erledigt", stepRows().map((s) => [s.key, s.next]), [["level", false], ["learn", false], ["buy", true]]);
+  tick("learn");
+  same("L2 Hub: ein zweiter Klick öffnet den Schritt wieder", [progress().summary, env.ev(`ns.Goals.byUid(${JSON.stringify(uid)}).ticks.learn`)], ["1 von 3 Schritten erledigt", null]);
+  tick("learn"); tick("buy");
+  same("L2 Hub: alle Schritte abgehakt: das Ziel ist erreicht", [progress().done, progress().progress], [true, 1]);
+  // Kampf: nichts passiert
+  tick("buy");
+  env.exec("ns.Hub.refresh()");
+  same("L2 Hub: nach dem Zurücknehmen ist 'kaufen' wieder offen", progress().steps[2].done, false);
+  // Fehlerweg: tickStep liefert einen Fehler, er steht im Chat
+  env.exec(`ns.Goals.tickStep = function() return nil, "goalErrCombat" end`);
+  env.clearChat();
+  tick("buy");
+  ok("L2 Hub: schlägt das Abhaken fehl, steht der Fehlersatz im Chat", /Im Kampf/.test(env.chat()), env.chat());
+  env.clean("L2b");
+}
+
+// Die Leiste am Bildschirmrand: Anleitungs-Ziele zeigen Titel und den nächsten offenen Schritt, nie einen gesperrten
+function ablaufL2c_Leiste(env) {
+  env.boot();
+  env.advance(2);
+  libWorld(env);
+  env.exec("ns.setLanguage('de') ns.db.settings.goals.bar = true ns.GoalBar.applySettings()");
+  const uid = env.ev(`(function() local g = ns.Library.add("mount40") return g.uid end)()`);
+  env.exec("ns.GoalBar.refresh()");
+  const bar = () => env.ev(`(function() for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.title:GetText() == "Erstes Reittier" then return { r.title:GetText(), r.detail:IsShown() and r.detail:GetText() or "" } end end return false end)()`);
+  same("L2 Leiste Stufe 30: Titel und der erste Schritt, kein gesperrter", bar(), ["Erstes Reittier", "Schritt 1 von 3: Stufe 40 erreichen"]);
+  libRec(env, "rec.level = 40");
+  env.exec("ns.GoalBar.refresh()");
+  same("L2 Leiste Stufe 40: der nächste offene Schritt ist 'lernen'", bar()[1], "Schritt 2 von 3: Reiten beim Reitlehrer deines Volkes lernen");
+  env.exec(`ns.Goals.tickStep(${JSON.stringify(uid)}, "learn", true) ns.GoalBar.refresh()`);
+  same("L2 Leiste: nach dem Abhaken ist 'kaufen' dran", bar()[1], "Schritt 3 von 3: Reittier beim Händler neben dem Reitlehrer kaufen");
+  env.clean("L2c");
+}
+
+// (i) Tooltip: "gebraucht für dein Ziel"
+function ablaufL2d_Tooltip(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  env.exec(`Mock.defineItem(11000, { name = "Blackrock-Schlüssel", quality = 1 })`);
+  const hover = (id) => env.ev(`Mock.hoverItem(${id})`);
+  const need = (lines) => lines.filter((t) => /gebraucht für/.test(t));
+  same("L2 Tooltip: ohne Ziel keine Zeile", [need(hover(11000)), need(hover(6001))], [[], []]);
+  env.exec(`ns.Library.add("key_brd")`);
+  const title = env.ev("ns.L.libKeyBrd");
+  same("L2 Tooltip: mit dem Ziel steht die Zeile mit dem Namen des Ziels da", need(hover(11000)), [`GoalHub: gebraucht für dein Ziel „${title}“`]);
+  same("L2 Tooltip: ein anderer Gegenstand hat keine Zeile", need(hover(6001)), []);
+  // Index: nur nach einer Änderung neu gebaut
+  const builds0 = env.ev("ns.Tooltip.goalBuilds");
+  hover(11000); hover(11000); hover(6001);
+  same("L2 Tooltip: der Index wird bei weiteren Tooltips nicht neu gebaut", env.ev("ns.Tooltip.goalBuilds"), builds0);
+  env.exec("ns.Goals.invalidate()");
+  hover(11000);
+  same("L2 Tooltip: nach einer Änderung der Ziele wird er einmal neu gebaut", env.ev("ns.Tooltip.goalBuilds"), builds0 + 1);
+  // Gegenstand im Besitz: der Schritt ist erledigt, die Zeile weg
+  libRec(env, "rec.bags = { { id = 11000, count = 1 } } rec.seen.bags = time()");
+  same("L2 Tooltip: besitzt der Charakter den Gegenstand, ist der Schritt erledigt und die Zeile weg", need(hover(11000)), []);
+  libRec(env, "rec.bags = {}");
+  same("L2 Tooltip: wieder ohne den Gegenstand: die Zeile ist wieder da", need(hover(11000)).length, 1);
+  // Ziel der Art "Gegenstände"
+  env.exec(`ns.Goals.create({ id = "items", span = "long", param = 6001, target = 20 })`);
+  libRec(env, "rec.bags = { { id = 6001, count = 9 } } rec.seen.bags = time()");
+  ok("L2 Tooltip: ein Ziel der Art 'Gegenstände' wird mit seinem Titel genannt", need(hover(6001)).length === 1 && /gebraucht für dein Ziel „/.test(need(hover(6001))[0]), hover(6001));
+  libRec(env, "rec.bags = { { id = 6001, count = 20 } }");
+  same("L2 Tooltip: Gegenstände-Ziel erreicht: keine Zeile mehr", need(hover(6001)), []);
+  // anderer Charakter
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "MAGE", level = 30, money = 1000, seen = { bags = time() } }
+    ns.db.goals = {} ns.Goals.invalidate() Mock.otherGoal = ns.Goals.create({ id = "guide", span = "long", param = "key_gnomer", char = "Zweit-Testrealm" })`);
+  env.exec(`Mock.defineItem(6893, { name = "Werkstattschlüssel", quality = 1 })`);
+  const other = need(hover(6893));
+  ok("L2 Tooltip: bei einem Ziel eines anderen Charakters steht dessen Name dabei", other.length === 1 && /^GoalHub: gebraucht für Zweit: Ziel „/.test(other[0]), other);
+  // abschaltbar über die vorhandene Tooltip-Einstellung
+  env.exec(`ns.Act.setEnabled("tooltip", false)`);
+  same("L2 Tooltip: ausgeschaltet kommt keine Zeile", hover(6893), []);
+  env.exec(`ns.Act.setEnabled("tooltip", true)`);
+  // Kampf
+  env.exec("Mock.setCombat(true)");
+  same("L2 Tooltip: im Kampf nichts", hover(6893), []);
+  env.exec("Mock.setCombat(false)");
+  env.clean("L2d");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -14598,6 +14962,11 @@ const PLAN = [
   [ablaufL1a_Katalog, BOTH],
   [ablaufL1b_Pruefarten, BOTH],
   [ablaufL1c_Auswahl, BOTH],
+  // 0.12.0 Teil 2: Seite "Fertige Ziele", Schritte abhaken, Tooltip
+  [ablaufL2a_Seite, BOTH],
+  [ablaufL2b_Hub, BOTH],
+  [ablaufL2c_Leiste, BOTH],
+  [ablaufL2d_Tooltip, BOTH],
 ];
 
 zusatzStatisch();
@@ -14626,6 +14995,7 @@ for (const [flow, variants] of PLAN) {
     try {
       flow(new Env(variant));
     } catch (error) {
+      if (process.env.WM_STACK) console.log(error.stack);
       ok(`Ablauf bricht nicht ab`, false, String(error.message).split("\n")[0]);
     }
     drainEnvs();

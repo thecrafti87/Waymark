@@ -50,6 +50,70 @@ local function buildIndex()
   return index
 end
 
+-- Index (0.12.0): itemID -> Ziele, die den Gegenstand noch brauchen: ein offener Gegenstands-Schritt einer Anleitung ("guide") oder ein
+-- offenes Ziel der Art "items". Er wird erst beim nächsten Tooltip neu gebaut, nachdem sich die Ziele oder der Bestand geändert haben
+-- (Goals.addListener), nie bei jedem Tooltip. Im Kampf wird nichts gelesen.
+Tooltip.goalIndex = nil
+Tooltip.goalBuilds = 0
+
+local function buildGoalIndex()
+  local index = {}
+  local function add(itemID, entry)
+    if type(itemID) ~= "number" then
+      return
+    end
+    index[itemID] = index[itemID] or {}
+    table.insert(index[itemID], entry)
+  end
+  for _, entry in ipairs(ns.Goals.list()) do
+    local goal, result = entry.goal, entry.result
+    if type(goal) == "table" and type(result) == "table" and not result.unavailable and not result.done then
+      if goal.id == "items" then
+        add(goal.param, entry)
+      elseif goal.id == "guide" then
+        local def = ns.Library and ns.Library.byKey[goal.param]
+        for _, stepDef in ipairs(def and def.steps or {}) do
+          if stepDef.check[1] == "item" then
+            for _, step in ipairs(result.steps or {}) do
+              if step.key == stepDef.key and not step.done then
+                add(stepDef.check[2], entry)
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  Tooltip.goalBuilds = Tooltip.goalBuilds + 1
+  return index
+end
+
+-- Zeile 0: der Gegenstand wird für ein Ziel gebraucht (zuerst ein Ziel des aktuellen Charakters, sonst eines eines anderen eigenen Charakters)
+local function goalNeedsLine(id)
+  if not ns.db or ns.inCombat() then
+    return nil
+  end
+  if not Tooltip.goalIndex then
+    Tooltip.goalIndex = buildGoalIndex()
+  end
+  local entries = Tooltip.goalIndex[id]
+  if not entries then
+    return nil
+  end
+  local me = ns.charKey()
+  for _, entry in ipairs(entries) do
+    if entry.char == me then
+      return string.format(L.tipGoalNeeds, entry.result.title or "")
+    end
+  end
+  for _, entry in ipairs(entries) do
+    if entry.char ~= "*" then
+      return string.format(L.tipGoalNeedsChar, entry.charName or entry.char or "?", entry.result.title or "")
+    end
+  end
+  return nil
+end
+
 -- Zeile 1: wo andere eigene Charaktere den Gegenstand haben (höchstens drei, nie der aktuelle)
 local function otherCharsLine(id)
   if not ns.db then
@@ -217,8 +281,8 @@ end
 function Tooltip.linesFor(id, link)
   local lines = {}
   -- Nicht mit ipairs über eine Liste mit Lücken (nil) gehen: jede Zeile einzeln anfügen
-  local candidates = { otherCharsLine, gearLine, learnOrListLine }
-  for i = 1, 3 do
+  local candidates = { goalNeedsLine, otherCharsLine, gearLine, learnOrListLine }
+  for i = 1, 4 do
     local line = candidates[i](id, link)
     if line and #lines < MAX_LINES then
       lines[#lines + 1] = line
@@ -305,6 +369,11 @@ Treasures.addListener(function()
   Tooltip.cache = {}
   Tooltip.index = nil -- wird beim nächsten Tooltip neu gebaut
   Tooltip.recipeWho = nil -- die Rezepte für andere Charaktere baut der erste Tooltip danach zeitversetzt, einmal (er rechnet nicht selbst)
+end)
+
+-- Ändern sich Ziele oder Bestand (Goals.invalidate), wird der Index "gebraucht für ein Ziel" beim nächsten Tooltip neu gebaut
+ns.Goals.addListener(function()
+  Tooltip.goalIndex = nil
 end)
 
 Act.onSwitch(function(name, on)

@@ -26,6 +26,10 @@ local ui = {}
 Wizard.ui = ui
 
 local WIN_W, WIN_H = 500, 560
+local LIB_W = 820 -- 0.12.0: auf der Seite "Fertige Ziele" ist das Fenster breiter (Gruppen, Liste, Vorschau nebeneinander)
+local LIB_LEFT_W, LIB_MID_X, LIB_MID_W, LIB_RIGHT_X = 160, 170, 330, 512
+local LIB_ROWS = 8
+local LIB_MAX_STEPS = 6
 local CONTENT_W = 462
 local TILE_W, TILE_H = 226, 50
 local PAD = 16 -- Innenabstand; im Aussehen Dunkel 12 wie in allen Fenstern des Baukastens (Skin.METRIC.pad), Breiten folgen daraus (build)
@@ -551,6 +555,7 @@ end
 local slots = {}
 local tiles = {}
 local render
+local libRender
 
 local function inCombat()
   return ns.inCombat()
@@ -1112,6 +1117,508 @@ local function configureSlot(slot, field)
 end
 
 ---------------------------------------------------------------------------
+-- Seite "Fertige Ziele" (0.12.0): Ziele der Zielbibliothek (Data/Library.lua) aussuchen und mit zwei Klicks anlegen.
+-- Links die Gruppen (mit Zahl), oben das Suchfeld, in der Mitte die Liste (8 Zeilen, blättern), rechts die Vorschau mit dem Knopf
+-- "Zu meinen Zielen hinzufügen". Gelesen wird nur außerhalb des Kampfes; im Kampf zeigt die Seite den letzten Stand und alle Knöpfe sind aus.
+---------------------------------------------------------------------------
+
+local STEP_DONE_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready" -- wie in Hub.lua (Annahme, im Spiel prüfen: diese Texturen gibt es)
+local STEP_OPEN_ICON = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
+
+-- Stand der Seite. all: die Einträge für den Charakter, states: Stand je Eintrag (open, added, done), sel: gewählter Eintrag,
+-- msg/err: Rückmeldung zum letzten Hinzufügen (für den Eintrag msgKey)
+local lib = { cat = "all", search = "", page = 1, sel = nil, all = {}, states = {}, msg = nil, err = nil, msgKey = nil }
+state.lib = lib
+
+local function libTrim(text)
+  return (string.match(text or "", "^%s*(.-)%s*$"))
+end
+
+-- Kleinbuchstaben auch für deutsche Umlaute (string.lower kennt nur ASCII)
+local function libLower(text)
+  text = string.lower(text or "")
+  text = string.gsub(text, "Ä", "ä")
+  text = string.gsub(text, "Ö", "ö")
+  text = string.gsub(text, "Ü", "ü")
+  return text
+end
+
+-- Die Gruppen links: zuerst "Alle", dann die Kategorien des Katalogs
+local function libGroups()
+  local out = { { key = "all", title = "wizLibAll", why = "wizLibAllWhy" } }
+  for _, category in ipairs(ns.Library.categories) do
+    out[#out + 1] = category
+  end
+  return out
+end
+
+local function libVisible()
+  local needle = libLower(libTrim(lib.search))
+  local out = {}
+  for _, entry in ipairs(lib.all) do
+    if needle ~= "" then
+      local hay = libLower(ns.Library.titleOf(entry) .. " " .. ns.Library.whyOf(entry))
+      if string.find(hay, needle, 1, true) then
+        out[#out + 1] = entry
+      end
+    elseif lib.cat == "all" or entry.cat == lib.cat then
+      out[#out + 1] = entry
+    end
+  end
+  return out
+end
+
+-- Hängt einen Text unter einen anderen (die Vorschau wächst von oben nach unten, auch wenn Texte umbrechen)
+local function stackBelow(fs, prev, gap)
+  fs:ClearAllPoints()
+  fs:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -gap)
+end
+
+-- Fensterbreite: auf dieser Seite breiter, sonst wie vorher; bleibt der Bildschirm zu klein, wird das Fenster verkleinert
+local function applyLayout(isLib)
+  if not ui.frame or ui.layoutLib == isLib then
+    return
+  end
+  ui.layoutLib = isLib
+  local contentW = isLib and (LIB_W - (WIN_W - CONTENT_W)) or CONTENT_W
+  ui.frame:SetWidth(isLib and LIB_W or WIN_W)
+  ui.heading:SetWidth(contentW)
+  ui.explain:SetWidth(contentW)
+  ui.status:SetWidth(contentW)
+  ui.notice:SetWidth(contentW)
+  if ui.divider then
+    ui.divider:SetWidth(contentW)
+  end
+  if isLib then
+    local scale = 1
+    pcall(function()
+      local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
+      if type(screenW) == "number" and screenW > 0 then
+        scale = math.min(1, (screenW - 32) / LIB_W)
+        if type(screenH) == "number" and screenH > 0 then
+          scale = math.min(scale, (screenH - 32) / WIN_H)
+        end
+      end
+    end)
+    Compat.callMethod(ui.frame, "SetScale", (type(scale) == "number" and scale > 0.3) and scale or 1)
+    ui.scaled = true
+  elseif ui.scaled then
+    Compat.callMethod(ui.frame, "SetScale", 1)
+    ui.scaled = false
+  end
+end
+
+local function libAdd()
+  if inCombat() then
+    state.status = "goalErrCombat"
+    render()
+    return
+  end
+  local key = lib.sel
+  if not key or lib.states[key] ~= "open" then
+    return
+  end
+  local goal, err = ns.Library.add(key)
+  lib.msgKey = key
+  if goal then
+    lib.msg, lib.err = true, nil
+    Hub.refreshGoals()
+  else
+    lib.msg, lib.err = nil, err or "goalErrKind"
+  end
+  render()
+end
+
+local function libRenderPreview(p, ctx, combat)
+  local pv = p.preview
+  local Library = ns.Library
+  local preview, errKey
+  if lib.sel and not combat then
+    preview, errKey = Library.preview(lib.sel, ctx)
+  end
+  if combat then
+    pv.pick:SetText(L.goalErrCombat)
+  elseif not lib.sel then
+    pv.pick:SetText(L.wizLibPickOne)
+  elseif not preview then
+    pv.pick:SetText(Goals.errorText(errKey or "goalErrParam"))
+  else
+    pv.pick:SetText("")
+  end
+  local showing = preview ~= nil
+  for _, part in ipairs({ pv.title, pv.why, pv.note, pv.head, pv.kind, pv.explain }) do
+    part:SetShown(false)
+  end
+  for _, row in ipairs(pv.steps) do
+    row.title:Hide()
+    row.sub:Hide()
+    row.hit:Hide()
+    row.step = nil
+  end
+  local state_ = showing and lib.states[lib.sel] or nil
+  local reason, role = "", "muted"
+  if showing then
+    pv.title:SetText(preview.title or "")
+    pv.title:Show()
+    pv.why:SetText(preview.why or "")
+    pv.why:Show()
+    local last = pv.why
+    if preview.tooEarly and preview.minLevel then
+      pv.note:SetText(string.format(L.wizLibTooEarlyNote, preview.minLevel))
+      stackBelow(pv.note, last, 4)
+      pv.note:Show()
+      last = pv.note
+    end
+    if preview.kind == "steps" then
+      pv.head:SetText(string.format(L.guideSummary, preview.done or 0, preview.total or 0))
+      stackBelow(pv.head, last, 8)
+      pv.head:Show()
+      last = pv.head
+      local crowded = #(preview.steps or {}) > 3 -- bei vielen Schritten bleibt für die Hinweise kein Platz: sie stehen im Tooltip
+      for index = 1, LIB_MAX_STEPS do
+        local step = preview.steps and preview.steps[index]
+        local row = pv.steps[index]
+        if step then
+          row.step = step
+          row.title:SetText(string.format("|T%s:14|t %s", step.done and STEP_DONE_ICON or STEP_OPEN_ICON, step.title or ""))
+          Theme.textColor(row.title, (step.done or step.blocked) and "dim" or "body2")
+          local parts = {}
+          if step.blocked then
+            parts[#parts + 1] = step.blocked
+          end
+          if step.manual then
+            parts[#parts + 1] = L.wizLibManual
+          end
+          if step.hint and not crowded then
+            parts[#parts + 1] = step.hint
+          end
+          stackBelow(row.title, last, 6)
+          row.title:Show()
+          last = row.title
+          if #parts > 0 then
+            row.sub:SetText(table.concat(parts, " · "))
+            stackBelow(row.sub, row.title, 1)
+            row.sub:Show()
+            last = row.sub
+          else
+            row.sub:SetText("")
+          end
+          row.hit:ClearAllPoints()
+          row.hit:SetPoint("TOPLEFT", row.title, "TOPLEFT", 0, 0)
+          row.hit:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", 0, 0)
+          row.hit:Show()
+        end
+      end
+    else
+      if preview.measure then
+        pv.kind:SetText(string.format(L.wizLibKindLine, preview.measure))
+        stackBelow(pv.kind, last, 8)
+        pv.kind:Show()
+        last = pv.kind
+      end
+      if preview.explain then
+        pv.explain:SetText(preview.explain)
+        stackBelow(pv.explain, last, 4)
+        pv.explain:Show()
+      end
+    end
+    if lib.err and lib.msgKey == lib.sel then
+      reason, role = Goals.errorText(lib.err), "error"
+    elseif state_ == "added" then
+      if lib.msg and lib.msgKey == lib.sel then
+        reason, role = L.wizLibAddedMsg, "hint"
+      else
+        reason = L.wizLibAddedWhy
+      end
+    elseif state_ == "done" then
+      reason = L.wizLibDoneWhy
+    end
+  end
+  pv.unverified:SetText((showing and preview.verified == false) and L.guideUnverified or "")
+  pv.reason:SetText(reason)
+  Theme.textColor(pv.reason, role)
+  setButtonText(pv.add, L.wizLibAdd)
+  setEnabled(pv.add, showing and not combat and state_ == "open")
+end
+
+libRender = function()
+  local p = ui.lib
+  if not p then
+    return
+  end
+  local Library = ns.Library
+  local combat = inCombat()
+  local ctx
+  if not combat then
+    ctx = Goals.buildContext()
+    lib.all = Library.entriesFor(ctx)
+  end
+  local searching = libTrim(lib.search) ~= ""
+  -- Gruppen mit Zahl
+  local counts = { all = #lib.all }
+  for _, entry in ipairs(lib.all) do
+    counts[entry.cat] = (counts[entry.cat] or 0) + 1
+  end
+  local whyText = L.wizLibSearchWhy
+  for index, group in ipairs(libGroups()) do
+    local button = p.cats[index]
+    button.group = group.key
+    setButtonText(button, string.format(L.wizLibCatLine, L[group.title], counts[group.key] or 0))
+    markSelected(button, (not searching) and lib.cat == group.key)
+    setEnabled(button, not combat)
+    if not searching and lib.cat == group.key then
+      whyText = L[group.why]
+    end
+  end
+  p.catWhy:SetText(whyText)
+  -- Liste
+  local list = libVisible()
+  local selFound = false
+  for _, entry in ipairs(list) do
+    if entry.key == lib.sel then
+      selFound = true
+    end
+  end
+  if not selFound then
+    lib.sel = nil
+  end
+  local pages = math.max(1, math.ceil(#list / LIB_ROWS))
+  lib.page = math.max(1, math.min(lib.page, pages))
+  for index = 1, LIB_ROWS do
+    local row = p.rows[index]
+    local entry = list[(lib.page - 1) * LIB_ROWS + index]
+    row.entry = entry
+    if entry then
+      if not combat then
+        lib.states[entry.key] = Library.state(entry.key, ctx)
+      end
+      local stateOf = lib.states[entry.key]
+      local stateText = ""
+      if stateOf == "added" then
+        stateText = L.wizLibAdded
+      elseif stateOf == "done" then
+        stateText = L.wizLibDone
+      elseif entry.tooEarly and entry.minLevel then
+        stateText = string.format(L.wizLibTooEarly, entry.minLevel)
+      end
+      row.title:SetText(Library.titleOf(entry))
+      Theme.textColor(row.title, (stateOf == "done" or entry.tooEarly) and "dim" or "body2")
+      row.state:SetText(stateText)
+      markSelected(row, entry.key == lib.sel)
+      setEnabled(row, not combat)
+      row:Show()
+    else
+      row:Hide()
+    end
+  end
+  if lib.sel and not combat then
+    lib.states[lib.sel] = Library.state(lib.sel, ctx)
+  end
+  p.empty:SetText(#list == 0 and (searching and L.wizLibEmptySearch or L.wizLibEmptyCat) or "")
+  p.pageText:SetText(pages > 1 and string.format(L.wizPickPage, lib.page, pages) or "")
+  p.prev:SetShown(lib.page > 1)
+  p.next:SetShown(lib.page < pages)
+  setButtonText(p.prev, L.glyphPrev)
+  setButtonText(p.next, L.glyphNext)
+  p.searchHint:SetText(L.wizLibSearch)
+  p.searchHint:SetShown((lib.search or "") == "")
+  libRenderPreview(p, ctx, combat)
+end
+
+-- Öffnet die Seite (der Ablauf ist schon offen): Suche leer, "Alle", nichts gewählt
+local function goLibrary()
+  lib.cat, lib.search, lib.page, lib.sel = "all", "", 1, nil
+  lib.msg, lib.err, lib.msgKey, lib.states = nil, nil, nil, {}
+  if ui.lib then
+    lib.settingText = true
+    ui.lib.search:SetText("")
+    lib.settingText = false
+  end
+  goStep("library")
+end
+
+local function buildLibrary(frame)
+  local cw = LIB_W - (WIN_W - CONTENT_W)
+  local rightW = cw - LIB_RIGHT_X
+  local holder = CreateFrame("Frame", nil, frame)
+  holder:SetSize(cw, WIN_H - 190)
+  holder:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -100)
+  local p = { frame = holder, cats = {}, rows = {} }
+  -- links: Gruppen
+  local groups = libGroups()
+  for index = 1, #groups do
+    local button = newButton(holder, LIB_LEFT_W, 22, function(self)
+      if inCombat() then
+        return
+      end
+      lib.cat, lib.search, lib.page = self.group or "all", "", 1
+      lib.msg, lib.err = nil, nil
+      lib.settingText = true
+      p.search:SetText("")
+      lib.settingText = false
+      render()
+    end)
+    button:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(index - 1) * 24)
+    p.cats[index] = button
+  end
+  p.catWhy = makeText(holder, "note")
+  p.catWhy:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(#groups * 24 + 8))
+  p.catWhy:SetWidth(LIB_LEFT_W)
+  p.catWhy:SetHeight(110)
+  pcall(p.catWhy.SetWordWrap, p.catWhy, true)
+  pcall(p.catWhy.SetMaxLines, p.catWhy, 8)
+  Theme.textColor(p.catWhy, "muted")
+  -- Mitte: Suche, Liste, Blättern
+  p.search = newEdit(holder, LIB_MID_W - 8, 60, function(text)
+    if lib.settingText then
+      return
+    end
+    lib.search, lib.page = text, 1
+    lib.msg, lib.err = nil, nil
+    render()
+  end)
+  p.search:SetPoint("TOPLEFT", holder, "TOPLEFT", LIB_MID_X + 4, 0)
+  ui.editBoxes[#ui.editBoxes + 1] = p.search
+  p.searchHint = makeText(p.search, "note") -- der Platzhalter: steht im leeren Suchfeld
+  p.searchHint:SetPoint("LEFT", p.search, "LEFT", 8, 0)
+  Theme.textColor(p.searchHint, "dim")
+  for index = 1, LIB_ROWS do
+    local row = newButton(holder, LIB_MID_W, 26, function(self)
+      if inCombat() or not self.entry then
+        return
+      end
+      lib.sel = self.entry.key
+      lib.msg, lib.err = nil, nil
+      render()
+    end)
+    row:SetPoint("TOPLEFT", holder, "TOPLEFT", LIB_MID_X, -30 - (index - 1) * 28)
+    row.title = makeText(row, "rowTitle")
+    row.title:SetPoint("LEFT", row, "LEFT", 8, 0)
+    row.title:SetWidth(LIB_MID_W - 16 - 124)
+    row.title:SetHeight(16)
+    pcall(row.title.SetWordWrap, row.title, false)
+    pcall(row.title.SetMaxLines, row.title, 1)
+    row.state = makeText(row, "note")
+    row.state:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    row.state:SetWidth(120)
+    row.state:SetJustifyH("RIGHT")
+    pcall(row.state.SetWordWrap, row.state, false)
+    pcall(row.state.SetMaxLines, row.state, 1)
+    Theme.textColor(row.state, "dim")
+    attachTip(row, function()
+      local entry = row.entry
+      if not entry then
+        return nil
+      end
+      local lines = { ns.Library.titleOf(entry), ns.Library.whyOf(entry) }
+      local stateOf = lib.states[entry.key]
+      if stateOf == "added" then
+        lines[#lines + 1] = L.wizLibAdded
+      elseif stateOf == "done" then
+        lines[#lines + 1] = L.wizLibDone
+      elseif entry.tooEarly and entry.minLevel then
+        lines[#lines + 1] = string.format(L.wizLibTooEarly, entry.minLevel)
+      end
+      return lines
+    end)
+    row:Hide()
+    p.rows[index] = row
+  end
+  p.empty = makeText(holder, "rowTitle")
+  p.empty:SetPoint("TOPLEFT", holder, "TOPLEFT", LIB_MID_X + 4, -36)
+  p.empty:SetWidth(LIB_MID_W - 8)
+  pcall(p.empty.SetWordWrap, p.empty, true)
+  Theme.textColor(p.empty, "hint")
+  local pagerY = -(30 + LIB_ROWS * 28 + 6)
+  p.prev = newButton(holder, 110, 22, function()
+    lib.page = lib.page - 1
+    render()
+  end)
+  p.prev:SetPoint("TOPLEFT", holder, "TOPLEFT", LIB_MID_X, pagerY)
+  p.next = newButton(holder, 110, 22, function()
+    lib.page = lib.page + 1
+    render()
+  end)
+  p.next:SetPoint("TOPRIGHT", holder, "TOPLEFT", LIB_MID_X + LIB_MID_W, pagerY)
+  p.pageText = makeText(holder, "line")
+  p.pageText:SetPoint("TOP", holder, "TOPLEFT", LIB_MID_X + LIB_MID_W / 2, pagerY - 4)
+  -- rechts: Vorschau
+  local pv = CreateFrame("Frame", nil, holder)
+  pv:SetSize(rightW, WIN_H - 190)
+  pv:SetPoint("TOPLEFT", holder, "TOPLEFT", LIB_RIGHT_X, 0)
+  p.preview = pv
+  local function previewText(kind, role, lines)
+    local fs = makeText(pv, kind)
+    fs:SetWidth(rightW)
+    pcall(fs.SetWordWrap, fs, true)
+    if lines then
+      pcall(fs.SetMaxLines, fs, lines)
+    end
+    if role then
+      Theme.textColor(fs, role)
+    end
+    return fs
+  end
+  pv.pick = previewText("rowTitle", "hint")
+  pv.pick:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, -4)
+  pv.title = previewText("bodyStrong", nil, 2)
+  pv.title:SetPoint("TOPLEFT", pv, "TOPLEFT", 0, 0)
+  pv.why = previewText("note", "muted", 5)
+  pv.note = previewText("note", "hint", 3)
+  pv.head = previewText("label")
+  pv.kind = previewText("rowTitle")
+  pv.explain = previewText("note", "muted", 6)
+  pv.steps = {}
+  for index = 1, LIB_MAX_STEPS do
+    local row = {}
+    row.title = previewText("rowTitle", "body2", 3)
+    row.sub = previewText("note", "muted", 2)
+    row.hit = CreateFrame("Frame", nil, pv)
+    row.hit:EnableMouse(true)
+    attachTip(row.hit, function()
+      local step = row.step
+      if not step then
+        return nil
+      end
+      local lines = { step.title or "" }
+      if step.blocked then
+        lines[#lines + 1] = step.blocked
+      end
+      if step.manual then
+        lines[#lines + 1] = L.wizLibManual
+      end
+      if step.hint then
+        lines[#lines + 1] = step.hint
+      end
+      if step.detail then
+        lines[#lines + 1] = step.detail
+      end
+      return lines
+    end)
+    row.hit:Hide()
+    pv.steps[index] = row
+  end
+  pv.unverified = previewText("note", "muted", 2)
+  pv.unverified:SetPoint("BOTTOMLEFT", pv, "BOTTOMLEFT", 0, 66)
+  pv.reason = previewText("line", "muted", 2)
+  pv.reason:SetPoint("BOTTOMLEFT", pv, "BOTTOMLEFT", 0, 34)
+  pv.add = newButton(pv, rightW, 26, libAdd, "primary")
+  pv.add:SetPoint("BOTTOMLEFT", pv, "BOTTOMLEFT", 0, 0)
+  attachTip(pv.add, function()
+    if not lib.sel then
+      return L.wizLibPickOne
+    elseif lib.states[lib.sel] == "added" then
+      return L.wizLibAddedWhy
+    elseif lib.states[lib.sel] == "done" then
+      return L.wizLibDoneWhy
+    end
+    return L.wizLibAddTip
+  end)
+  holder:Hide()
+  ui.lib = p
+end
+
+---------------------------------------------------------------------------
 -- Zeichnen
 ---------------------------------------------------------------------------
 
@@ -1138,6 +1645,11 @@ end
 local function renderStep1()
   ui.heading:SetText(L.wizStep1)
   ui.explain:SetText(L.wizStep1Why)
+  ui.libBlock:Show()
+  setButtonText(ui.libOpen, L.wizLibOpen)
+  ui.libOpenWhy:SetText(L.wizLibOpenWhy)
+  ui.ownTitle:SetText(L.wizOwnTitle)
+  setEnabled(ui.libOpen, not inCombat())
   ui.templates:Show()
   ui.tiles:Show()
   for index, entry in ipairs(CATEGORIES) do
@@ -1261,10 +1773,20 @@ render = function()
     return
   end
   local combat = inCombat()
+  local isLib = state.step == "library"
   state.reached = nil
+  applyLayout(isLib)
   ui.title:SetText(L.wizTitle)
-  ui.stepText:SetText(string.format(L.wizStepOf, state.step))
-  ui.steps:SetSteps(state.step)
+  if isLib then
+    ui.stepText:SetText("") -- die Seite gehört zu keinem der drei Schritte
+    ui.steps:Hide()
+  else
+    ui.stepText:SetText(string.format(L.wizStepOf, state.step))
+    ui.steps:SetShown(Theme.warm())
+    ui.steps:SetSteps(state.step)
+  end
+  ui.libBlock:Hide()
+  ui.lib.frame:SetShown(isLib)
   ui.templates:Hide()
   ui.tiles:Hide()
   ui.slotsHolder:Hide()
@@ -1280,7 +1802,11 @@ render = function()
   for _, slot in ipairs(slots) do
     slot.frame:Hide()
   end
-  if state.step == 1 then
+  if isLib then
+    ui.heading:SetText(L.wizLibTitle)
+    ui.explain:SetText(L.wizLibWhy)
+    libRender()
+  elseif state.step == 1 then
     renderStep1()
   elseif state.step == 2 then
     renderStep2()
@@ -1291,8 +1817,8 @@ render = function()
   setButtonText(ui.back, L.btnWizBack)
   setButtonText(ui.next, state.step == 3 and L.btnWizCreate or L.btnWizNext)
   setButtonText(ui.cancel, L.btnCancel)
-  ui.back:SetShown(state.step > 1)
-  ui.next:SetShown(state.step > 1)
+  ui.back:SetShown(isLib or state.step > 1)
+  ui.next:SetShown((not isLib) and state.step > 1)
   setEnabled(ui.back, not combat)
   setEnabled(ui.next, not combat and not state.reached)
   ui.status:SetText(combat and L.goalErrCombat or (state.status and L[state.status]) or "")
@@ -1444,7 +1970,7 @@ local function goBack()
   end
   if state.step == 3 then
     goStep(2)
-  elseif state.step == 2 then
+  elseif state.step == 2 or state.step == "library" then
     state.status = nil
     Wizard.refreshAvail()
     goStep(1)
@@ -1584,10 +2110,31 @@ local function build()
     ui.divider:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -92)
   end
 
-  -- Schritt 1: Vorlagen und Kacheln
+  -- Schritt 1: ganz oben "Fertige Ziele ansehen" (0.12.0), darunter Vorlagen und Kacheln
+  ui.libBlock = CreateFrame("Frame", nil, ui.content)
+  ui.libBlock:SetSize(CONTENT_W, 76)
+  ui.libBlock:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
+  ui.libOpen = newButton(ui.libBlock, CONTENT_W, 28, function()
+    if not inCombat() then
+      goLibrary()
+    end
+  end, "primary")
+  ui.libOpen:SetPoint("TOPLEFT", ui.libBlock, "TOPLEFT", 0, 0)
+  ui.libOpenWhy = makeText(ui.libBlock, "note")
+  ui.libOpenWhy:SetPoint("TOPLEFT", ui.libBlock, "TOPLEFT", 2, -32)
+  ui.libOpenWhy:SetWidth(CONTENT_W - 4)
+  ui.libOpenWhy:SetHeight(26)
+  pcall(ui.libOpenWhy.SetWordWrap, ui.libOpenWhy, true)
+  pcall(ui.libOpenWhy.SetMaxLines, ui.libOpenWhy, 2)
+  ui.ownTitle = makeText(ui.libBlock, "label")
+  ui.ownTitle:SetPoint("TOPLEFT", ui.libBlock, "TOPLEFT", 0, -62)
+  ui.ownTitle:SetWidth(CONTENT_W)
+  attachTip(ui.libOpen, function()
+    return L.wizLibOpenWhy
+  end)
   ui.templates = CreateFrame("Frame", nil, ui.content)
   ui.templates:SetSize(CONTENT_W, 26)
-  ui.templates:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
+  ui.templates:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -80)
   ui.templatesLabel = makeText(ui.templates, "line")
   ui.templatesLabel:SetPoint("LEFT", ui.templates, "LEFT", 0, 0)
   ui.templatesLabel:SetText("")
@@ -1603,7 +2150,7 @@ local function build()
   end)
   ui.tiles = CreateFrame("Frame", nil, ui.content)
   ui.tiles:SetSize(CONTENT_W, 5 * (TILE_H + 6))
-  ui.tiles:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -34)
+  ui.tiles:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -112)
   for index, entry in ipairs(CATEGORIES) do
     local tile = newButton(ui.tiles, TILE_W, TILE_H, function()
       chooseCategory(entry[1])
@@ -1789,6 +2336,7 @@ local function build()
     return L.wizTipCancel
   end)
   buildPicker(frame)
+  buildLibrary(frame)
   frame:SetScript("OnHide", function()
     pickerClose()
     if ns.GoalBar and ns.GoalBar.ui.dialog then
@@ -1845,6 +2393,15 @@ function Wizard.open()
   Wizard.refreshAvail()
   ui.frame:Show()
   applyTexts()
+end
+
+-- Öffnet den Ablauf gleich auf der Seite "Fertige Ziele" (Knopf "Fertige Ziele" im Fenster). Im Kampf öffnet er nicht.
+function Wizard.openLibrary()
+  Wizard.open()
+  if inCombat() or not (ui.frame and ui.frame:IsShown()) then
+    return
+  end
+  goLibrary()
 end
 
 ns.addHook("language", applyTexts)

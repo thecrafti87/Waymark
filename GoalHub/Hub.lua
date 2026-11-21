@@ -612,6 +612,7 @@ local function collect()
     local shown = 0
     if #list == 0 then
       entries[#entries + 1] = { kind = "note", text = L.goalsEmpty }
+      entries[#entries + 1] = { kind = "note", text = L.goalsEmptyLib } -- 0.12.0: der empfohlene nächste Schritt
     end
     for _, e in ipairs(list) do
       if Hub.goalMatches(e, needle, goalSettings.hideDone == true) then
@@ -627,19 +628,19 @@ local function collect()
         if state.expanded[Hub.goalKey(e)] then
           local nextSeen, nextGroup, later = false, nil, 0
           for _, step in ipairs(e.result.steps) do
-            if step.later or step.blocked then
+            if step.later and not step.blocked then
               later = later + 1
             else
-              -- "dran" ist der erste offene Schritt und alle offenen seiner Gruppe
+              -- "dran" ist der erste offene Schritt und alle offenen seiner Gruppe; gesperrte Schritte (0.12.0) stehen da, sind aber nie dran
               local isNext = false
-              if not step.done and not step.info then
+              if not step.done and not step.info and not step.blocked then
                 if not nextSeen then
                   isNext, nextSeen, nextGroup = true, true, step.group
                 elseif step.group and step.group == nextGroup then
                   isNext = true
                 end
               end
-              entries[#entries + 1] = { kind = "step", step = step, isNext = isNext }
+              entries[#entries + 1] = { kind = "step", step = step, isNext = isNext, uid = e.uid }
             end
           end
           if later > 0 then
@@ -1077,6 +1078,21 @@ end
 local STEP_DONE_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready" -- Annahme, im Spiel prüfen: diese Texturen gibt es
 local STEP_OPEN_ICON = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
 
+-- Der Zweittext eines Schritts: beim Schritt, der dran ist, sein Hinweis; bei einem gesperrten Schritt (0.12.0), was ihm noch fehlt
+local function stepSubText(entry)
+  local step = entry and entry.step
+  if not step then
+    return nil
+  end
+  if step.blocked then
+    return step.blocked
+  end
+  if entry.isNext and type(step.hint) == "string" and step.hint ~= "" then
+    return step.hint
+  end
+  return nil
+end
+
 local function fillStepRow(row, entry)
   local step = entry.step
   if step.info then
@@ -1091,15 +1107,20 @@ local function fillStepRow(row, entry)
   row.icon:Show()
   row.icon:SetTexture(step.done and STEP_DONE_ICON or STEP_OPEN_ICON)
   row.title:SetText(step.title or "")
-  if step.done then
-    Theme.textColor(row.title, "dim") -- erledigt: blass
+  if step.done or step.blocked then
+    Theme.textColor(row.title, "dim") -- erledigt oder gesperrt: blass
   elseif entry.isNext then
     Theme.textColor(row.title, "title") -- der nächste Schritt: hervorgehoben
   else
     Theme.textColor(row.title, "body2")
   end
-  row.where:SetText(step.estMinutes and Planner.minutesText(step.estMinutes) or "")
-  row.reason:SetText(entry.isNext and (step.hint or "") or "")
+  local clickable = step.manual and not step.blocked
+  if step.estMinutes then
+    row.where:SetText(Planner.minutesText(step.estMinutes))
+  else
+    row.where:SetText((clickable and not step.done) and L.stepManualShort or "") -- 0.12.0: ein Schritt von Hand: der Klick hakt ihn ab
+  end
+  row.reason:SetText(stepSubText(entry) or "")
 end
 
 local function fillTextRow(row, entry)
@@ -1146,6 +1167,13 @@ local function fillAddRow(row)
   row.hide:SetWidth(170)
   setButtonText(row.hide, L.btnAddGoal)
   row.hide:Show()
+  -- 0.12.0: daneben "Fertige Ziele" (öffnet den Assistenten gleich auf der Bibliotheksseite)
+  row.show:SetWidth(150)
+  row.show:ClearAllPoints()
+  row.show:SetPoint("RIGHT", row, "RIGHT", -174, 0)
+  row.show.goalhubOffset = 174
+  setButtonText(row.show, L.hubLibOpen)
+  row.show:Show()
   row.hideMode = "addgoal"
 end
 
@@ -1430,7 +1458,7 @@ end
 
 -- Dunkel: ein Schritt eines Ziels als kompakte Zeile (22 hoch, mit Hinweis 44): Symbol 18, Titel, die Zeit rechts als Wert
 local function bookCompact(row, entry)
-  local hint = entry.isNext and entry.step and type(entry.step.hint) == "string" and entry.step.hint ~= ""
+  local hint = stepSubText(entry) ~= nil
   local right = 6
   local x = (entry.step and entry.step.info) and 34 or 28 -- Hinweisschritte sind eingerückt
   local valueText = row.where:GetText()
@@ -1599,11 +1627,17 @@ local function rowTooltip(row)
     return lines
   elseif entry.kind == "step" then
     local lines = { entry.step.title or "" }
+    if entry.step.blocked then
+      lines[#lines + 1] = entry.step.blocked
+    end
     if entry.step.detail then
       lines[#lines + 1] = entry.step.detail
     end
     if entry.step.hint then
       lines[#lines + 1] = entry.step.hint
+    end
+    if entry.step.manual and not entry.step.blocked then
+      lines[#lines + 1] = L.stepManualTip -- 0.12.0: ein Klick hakt den Schritt ab oder öffnet ihn wieder
     end
     return lines
   elseif entry.kind == "char" then
@@ -1718,6 +1752,12 @@ local function buildRow(index)
     end
     if entry.kind == "gold" then
       ns.GoldPage.onButton(entry)
+      return
+    end
+    if entry.kind == "addgoal" then
+      if ns.GoalWizard then
+        ns.GoalWizard.openLibrary()
+      end
       return
     end
     if row.hideMode == "goal" and entry.kind == "goal" then
@@ -1871,6 +1911,8 @@ local function buildRow(index)
       return L.tipDone
     elseif row.hideMode == "budget" then
       return L.budgetTip
+    elseif row.hideMode == "addgoal" then
+      return L.tipHubLib
     end
     if row.entry and row.entry.kind == "find" and row.entry.find.action == "shopping" then
       return L.tipShopAdd
@@ -1930,6 +1972,16 @@ local function buildRow(index)
         local key = Hub.goalKey(entry.entry)
         state.expanded[key] = not state.expanded[key] or nil
         Hub.refresh()
+      elseif entry and entry.kind == "step" then
+        -- 0.12.0: ein Schritt "von Hand" (Anleitung): der Klick hakt ihn ab oder öffnet ihn wieder; gesperrte Schritte reagieren nicht
+        local step = entry.step
+        if step and step.manual and not step.blocked and entry.uid and button ~= "RightButton" then
+          local done, err = Goals.tickStep(entry.uid, step.key, not step.done)
+          if not done then
+            ns.print(Goals.errorText(err or "goalErrKind"))
+          end
+          Hub.refreshGoals()
+        end
       elseif entry and entry.kind == "restheading" then
         state.restOpen = not state.restOpen
         Hub.refresh()
@@ -2000,7 +2052,7 @@ local function entryHeight(entry)
       end
     end
   elseif kind == "step" then
-    height = (entry.isNext and entry.step and type(entry.step.hint) == "string" and entry.step.hint ~= "") and ROW_HEIGHT or STEP_HEIGHT
+    height = (stepSubText(entry) ~= nil) and ROW_HEIGHT or STEP_HEIGHT
   else
     height = KIND_HEIGHT[kind] or ROW_HEIGHT
   end

@@ -17,7 +17,7 @@ You log in with an hour to play. GoalHub looks at your character and tells you w
 
 ### What it does
 
-- **My goals** – Set your own goals for today and for the long run. A small bar at the edge of the screen shows your progress. The day changes at 6 am, and whatever was left open yesterday is carried over.
+- **My goals** – Set your own goals for today and for the long run. A small bar at the edge of the screen shows your progress. The day changes at 6 am, and whatever was left open yesterday is carried over. Or pick a ready-made goal from the library – dungeon keys, mounts, raid access, reputation – with the steps to get there.
 - **Tonight** – An evening planner that fits your open tasks into the time you have.
 - **Farm session** – Gold per hour, loot with its value, and time spent per zone. Start it, play, and see what the session was worth.
 - **Gold** – Scan the auction house with one click and get prices for your loot. Your own price comes first, then your own scan, then Auctionator if installed, then the vendor price.
@@ -43,7 +43,7 @@ Beta. Type `/goalhub` to open the window. Please report anything that looks wron
 
 Du loggst dich ein und hast eine Stunde Zeit. GoalHub sieht sich deinen Charakter an und sagt dir, was du damit anfangen kannst: welche Ziele heute noch offen sind, woher dein Gold kommt und was aus den Taschen weg kann.
 
-- **Meine Ziele** – Eigene Ziele für heute und für länger, mit einer kleinen Leiste am Bildschirmrand. Der Tag wechselt um 6 Uhr, Offenes von gestern wird übernommen.
+- **Meine Ziele** – Eigene Ziele für heute und für länger, mit einer kleinen Leiste am Bildschirmrand. Der Tag wechselt um 6 Uhr, Offenes von gestern wird übernommen. Oder such dir ein fertiges Ziel aus der Bibliothek aus – Dungeon-Schlüssel, Reittiere, Raid-Zugänge, Ruf – mit den Schritten dorthin.
 - **Heute** – Ein Abendplaner, der deine offenen Aufgaben in deine Zeit einpasst.
 - **Farm-Sitzung** – Gold pro Stunde, Beute mit Wert und Zeit je Gebiet.
 - **Gold** – Auktionshaus mit einem Klick scannen und Preise für deine Beute sehen.
