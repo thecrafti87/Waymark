@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%">
+      <stop offset="0" stop-color="#4a2c16"/>
+      <stop offset="0.55" stop-color="#2a170b"/>
+      <stop offset="1" stop-color="#120904"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff0b8"/>
+      <stop offset="0.35" stop-color="#f2c75a"/>
+      <stop offset="0.7" stop-color="#c8902a"/>
+      <stop offset="1" stop-color="#8a5a14"/>
+    </linearGradient>
+    <linearGradient id="goldEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6d98a"/>
+      <stop offset="0.5" stop-color="#a87422"/>
+      <stop offset="1" stop-color="#f0c868"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffcf6a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffcf6a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="core" cx="50%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#3b2212"/>
+      <stop offset="1" stop-color="#150a04"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Grund -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect x="14" y="14" width="484" height="484" rx="44" fill="none" stroke="url(#goldEdge)" stroke-width="6"/>
+  <rect x="28" y="28" width="456" height="456" rx="34" fill="none" stroke="#c8902a" stroke-opacity="0.35" stroke-width="2"/>
+
+  <!-- Kompassring im Hintergrund -->
+  <circle cx="256" cy="218" r="230" fill="url(#glow)"/>
+  <g stroke="#e8b858" stroke-opacity="0.22" fill="none">
+    <circle cx="256" cy="218" r="168" stroke-width="2"/>
+    <circle cx="256" cy="218" r="150" stroke-width="1" stroke-dasharray="2 10"/>
+    <path d="M256 36V70M256 366V400M74 218H108M404 218H438" stroke-width="4" stroke-linecap="round"/>
+    <path d="M127 89l22 22M385 89l-22 22M127 347l22-22M385 347l-22-22" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Weg zur Marke -->
+  <path d="M62 468C120 474 150 446 196 440" fill="none" stroke="#f2c75a" stroke-opacity="0.85" stroke-width="9" stroke-linecap="round" stroke-dasharray="4 24"/>
+  <path d="M450 468C392 474 362 446 316 440" fill="none" stroke="#f2c75a" stroke-opacity="0.45" stroke-width="9" stroke-linecap="round" stroke-dasharray="4 24"/>
+
+  <!-- Schatten am Boden -->
+  <ellipse cx="256" cy="436" rx="70" ry="13" fill="#000" fill-opacity="0.55"/>
+  <ellipse cx="256" cy="436" rx="34" ry="6" fill="#ffcf6a" fill-opacity="0.35"/>
+
+  <!-- Wegmarke -->
+  <path d="M256 432C204 338 144 292 144 218A112 112 0 1 1 368 218C368 292 308 338 256 432Z" fill="#000" fill-opacity="0.45" transform="translate(5 7)"/>
+  <path d="M256 432C204 338 144 292 144 218A112 112 0 1 1 368 218C368 292 308 338 256 432Z" fill="url(#gold)" stroke="#5a3a0c" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M168 196A90 90 0 0 1 300 138" fill="none" stroke="#fff6d0" stroke-opacity="0.75" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Kern mit Stern -->
+  <circle cx="256" cy="218" r="70" fill="url(#core)" stroke="#5a3a0c" stroke-width="5"/>
+  <circle cx="256" cy="218" r="60" fill="none" stroke="#c8902a" stroke-opacity="0.6" stroke-width="2"/>
+  <path d="M256 180L263 211L294 218L263 225L256 256L249 225L218 218L249 211Z" fill="#c8902a" transform="rotate(45 256 218)"/>
+  <path d="M256 160L269 205L314 218L269 231L256 276L243 231L198 218L243 205Z" fill="url(#gold)" stroke="#5a3a0c" stroke-width="2.5" stroke-linejoin="round"/>
+  <circle cx="256" cy="218" r="7" fill="#fff6d0"/>
+</svg>
