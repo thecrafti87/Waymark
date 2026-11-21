@@ -55,6 +55,13 @@ local A = {
   scrollThumbTop = "minimal-scrollbar-small-thumb-top",
   scrollThumbMiddle = "minimal-scrollbar-small-thumb-middle",
   scrollThumbBottom = "minimal-scrollbar-small-thumb-bottom",
+  -- 0.10.1: der schlichte Metallrahmen für die kleinen Fenster (Annahme aus Retail-UI-Quellen, in Forever prüfen); fehlt er, gilt der
+  -- normale Metallrahmen (mit der normalen Ecke links oben), fehlt auch der, der feine Rand von Theme
+  sCornerTL = "UI-Frame-SimpleMetal-CornerTopLeft", sCornerTR = "UI-Frame-SimpleMetal-CornerTopRight",
+  sCornerBL = "UI-Frame-SimpleMetal-CornerBottomLeft", sCornerBR = "UI-Frame-SimpleMetal-CornerBottomRight",
+  sEdgeTop = "_UI-Frame-SimpleMetal-EdgeTop", sEdgeBottom = "_UI-Frame-SimpleMetal-EdgeBottom",
+  sEdgeLeft = "!UI-Frame-SimpleMetal-EdgeLeft", sEdgeRight = "!UI-Frame-SimpleMetal-EdgeRight",
+  nCornerTL = "UI-Frame-Metal-CornerTopLeft",
   toastBg = "ui-achievement-alert-background",
   toastGlow = "ui-achievement-alert-glow-glow",
   toastShine = "ui-achievement-alert-glow-shine",
@@ -84,6 +91,7 @@ Skin.REQUIRED = {
 Skin.OPTIONAL = {
   A.ribbon, A.backplate, A.divider, A.iconFrame, A.iconFrameHover, A.iconFrameInactive, A.rowPlate, A.portrait,
   A.exit, A.exitPressed, A.exitHighlight,
+  A.sCornerTL, A.sCornerTR, A.sCornerBL, A.sCornerBR, A.sEdgeTop, A.sEdgeBottom, A.sEdgeLeft, A.sEdgeRight, A.nCornerTL,
   A.searchLeft, A.searchRight, A.searchMiddle, A.searchGlass,
   A.scrollTrackTop, A.scrollTrackMiddle, A.scrollTrackBottom, A.scrollThumbTop, A.scrollThumbMiddle, A.scrollThumbBottom,
   A.toastBg, A.toastGlow, A.toastShine, A.toastIconFrame, A.questBg, A.upgradeArrow,
@@ -98,8 +106,23 @@ Skin.TAB_ICONS = {
   gold = "Interface\\Icons\\INV_Misc_Coin_01", -- 0.10.0 Münze; Annahme, im Spiel prüfen: dieses Symbol gibt es
 }
 
--- Maße des Buchs (Geometrie, die Hub.lua nutzt)
-Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330, RIGHT_X = 360, TITLE_X = 446 } -- 0.10.0: der Titel rückt für den fünften Reiter nach rechts
+-- Maße des Buchs (Geometrie, die Hub.lua nutzt). TITLE_X: bis hierhin reichen die Reiter (der Titel "Waymark" steht seit 0.10.1 im oberen Rahmen).
+Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330, RIGHT_X = 360, TITLE_X = 446 }
+
+-- Sichere Innenflächen der beiden Seiten (0.10.1), in Punkt vom linken oberen Eck des Buchs aus (y nach unten). ALLES, was auf einer Seite
+-- steht (Überschrift, Zierlinie, Texte, Balken, Karten, Bildlaufleiste, Fußzeile), liegt innerhalb dieses Rechtecks und nutzt dieselbe linke
+-- und rechte Kante. Sie sparen aus: die Schnörkel oben an den Seitenecken (mindestens 20 unter der Kopfleiste), das Lesezeichen-Band links
+-- vom Falz und die Wellen am Falz (links/rechts mindestens 28, am Falz mehr), die Zierecken unten (mindestens 60 von der Unterkante, die Ecke ist etwa 50 bis 64 Punkt groß).
+-- Annahme, aus Bennis Bildschirmfoto (0.8.0, Spiel) geschätzt, im Spiel prüfen: die Maße kommen von dort, nicht aus den Grafiken.
+local GEO = Skin.GEO
+Skin.INNER = {
+  left = { x1 = 30, x2 = GEO.FOLD - 41, y1 = GEO.HEAD + 20, y2 = GEO.H - 60 },
+  right = { x1 = GEO.FOLD + 46, x2 = GEO.W - 40, y1 = GEO.HEAD + 20, y2 = GEO.H - 60 },
+}
+
+-- Gleiche Maße in allen Fenstern (0.10.1): Außenabstand, Abstand zwischen Elementen, Höhe einer Karte und einer kompakten Zeile,
+-- Symbolgrößen. Schriftgrößen stehen in Theme.lua (drei Stufen: Überschrift 22 bis 24, Text 12 bis 13, Zweittext 11).
+Skin.METRIC = { pad = 12, gap = 8, card = 44, compact = 22, iconCard = 36, iconCompact = 18, head = 28, scrollbar = 10 }
 
 -- Annahme, im Spiel prüfen: Textur der runden Maske für das Porträt (Datei aus dem Spiel; fehlt sie, bleibt das Porträt eckig)
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -344,6 +367,204 @@ function Skin.raise(widget, base)
   pcall(widget.SetFrameLevel, widget, level + 50)
 end
 
+---------------------------------------------------------------------------
+-- Baukasten der kleinen Fenster (0.10.1): Pergament, schlichter Metallrahmen, "?"-Hilfe, Symbole für Kopf-Knöpfe
+---------------------------------------------------------------------------
+
+-- Pergament-Fläche in einem Fenster: ein ruhiger Ausschnitt (die mittleren 40 Prozent) der rechten Buchseite ohne Schnörkel und Falz.
+-- Ein Atlas hat eigene Koordinaten in einer größeren Datei: C_Texture.GetAtlasInfo liefert Datei und Rand, daraus wird der Ausschnitt
+-- gerechnet und mit SetTexture + SetTexCoord gesetzt. Geht das nicht (alles in pcall), gilt die Pergament-Farbfläche aus Theme.
+-- Annahme, im Spiel prüfen: GetAtlasInfo liefert file (oder filename) und left-/right-/top-/bottomTexCoord; die Mitte der Seite ist ruhig.
+-- Liefert die Textur und true, wenn der Ausschnitt gesetzt ist.
+Skin.CROP = { 0.30, 0.70, 0.30, 0.70 }
+
+function Skin.parchment(frame, sub)
+  local tex = newTex(frame, "BACKGROUND", sub or -6)
+  local info = Compat.atlasInfo(A.right)
+  local file = info and (info.file or info.filename)
+  if info and file and type(info.leftTexCoord) == "number" and type(info.rightTexCoord) == "number"
+    and type(info.topTexCoord) == "number" and type(info.bottomTexCoord) == "number" then
+    local u0, u1, v0, v1 = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+    local c = Skin.CROP
+    local okTex = pcall(tex.SetTexture, tex, file)
+    local okCoord = okTex and pcall(tex.SetTexCoord, tex, u0 + (u1 - u0) * c[1], u0 + (u1 - u0) * c[2], v0 + (v1 - v0) * c[3], v0 + (v1 - v0) * c[4])
+    if okTex and okCoord then
+      tex.waymarkCrop = true
+      return tex, true
+    end
+  end
+  Theme.fill(tex, "parchment")
+  return tex, false
+end
+
+local FRAME_SIMPLE = { A.sCornerTL, A.sCornerTR, A.sCornerBL, A.sCornerBR, A.sEdgeTop, A.sEdgeBottom, A.sEdgeLeft, A.sEdgeRight }
+local FRAME_NORMAL = { A.nCornerTL, A.cornerTR, A.cornerBL, A.cornerBR, A.edgeTop, A.edgeBottom, A.edgeLeft, A.edgeRight }
+
+local function allThere(list)
+  for _, name in ipairs(list) do
+    if not has(name) then
+      return false
+    end
+  end
+  return true
+end
+
+Skin.FRAME_PAD = 8 -- Abstand des Rahmens der kleinen Fenster zum Frame (zusätzlich zur Dicke der Kanten)
+
+-- Metallrahmen für ein kleines Fenster: die schlichte Fassung, sonst der normale Rahmen, sonst nil (dann bleibt der feine Rand von Theme).
+-- Liefert { holder, simple, thickness, ... } oder nil. Der Rahmen sitzt AUSSEN um das Fenster (seine Kanten liegen außerhalb des Frames, nur
+-- die größeren Ecken ragen etwas hinein), damit der Inhalt mit dem Außenabstand von 12 frei bleibt.
+-- Annahme, im Spiel prüfen: Größe der Ecken und Dicke der Kanten (aus dem Atlas gelesen, sonst 10).
+function Skin.smallMetal(frame)
+  local names, simple = nil, false
+  if allThere(FRAME_SIMPLE) then
+    names, simple = FRAME_SIMPLE, true
+  elseif allThere(FRAME_NORMAL) then
+    names = FRAME_NORMAL
+  else
+    return nil
+  end
+  local holder = CreateFrame("Frame", nil, frame)
+  holder:SetAllPoints(frame)
+  local level = 1
+  local okLevel, current = pcall(frame.GetFrameLevel, frame)
+  if okLevel and type(current) == "number" then
+    level = current
+  end
+  pcall(holder.SetFrameLevel, holder, level + 40)
+  local _, edgeH = Compat.atlasSize(names[5])
+  local edgeW = Compat.atlasSize(names[7])
+  local t = math.floor(math.max(edgeH or 10, edgeW or 10, 6))
+  local pad = Skin.FRAME_PAD
+  local out = t + pad -- so weit sitzt die Innenkante des Rahmens außerhalb des Frames: der Inhalt behält Luft, auch unter den Ecken
+  local parts = { holder = holder, simple = simple, atlas = names, thickness = t, pad = pad, outer = out }
+  local function corner(name, point, x, y)
+    local tex = atlasTex(holder, name, "OVERLAY", 4, true)
+    tex:SetPoint(point, frame, point, x, y)
+    return tex
+  end
+  parts.tl = corner(names[1], "TOPLEFT", -out, out)
+  parts.tr = corner(names[2], "TOPRIGHT", out, out)
+  parts.bl = corner(names[3], "BOTTOMLEFT", -out, -out)
+  parts.br = corner(names[4], "BOTTOMRIGHT", out, -out)
+  local function edge(name, horizontal)
+    local tex = atlasTex(holder, name, "OVERLAY", 3, false)
+    local w, h = Compat.atlasSize(name)
+    if horizontal then
+      tex:SetHeight(h or 16)
+      pcall(tex.SetHorizTile, tex, true)
+    else
+      tex:SetWidth(w or 16)
+      pcall(tex.SetVertTile, tex, true)
+    end
+    return tex
+  end
+  parts.top = edge(names[5], true)
+  parts.top:SetPoint("TOPLEFT", parts.tl, "TOPRIGHT", 0, 0)
+  parts.top:SetPoint("TOPRIGHT", parts.tr, "TOPLEFT", 0, 0)
+  parts.bottom = edge(names[6], true)
+  parts.bottom:SetPoint("BOTTOMLEFT", parts.bl, "BOTTOMRIGHT", 0, 0)
+  parts.bottom:SetPoint("BOTTOMRIGHT", parts.br, "BOTTOMLEFT", 0, 0)
+  parts.leftEdge = edge(names[7], false)
+  parts.leftEdge:SetPoint("TOPLEFT", parts.tl, "BOTTOMLEFT", 0, 0)
+  parts.leftEdge:SetPoint("BOTTOMLEFT", parts.bl, "TOPLEFT", 0, 0)
+  parts.rightEdge = edge(names[8], false)
+  parts.rightEdge:SetPoint("TOPRIGHT", parts.tr, "BOTTOMRIGHT", 0, 0)
+  parts.rightEdge:SetPoint("BOTTOMRIGHT", parts.br, "TOPRIGHT", 0, 0)
+  return parts
+end
+
+-- Kleines "?" (16 Punkt): eine Erklärung auf Wunsch, wie der Knopf im Buch (rot-braun mit Goldrand und goldenem Fragezeichen).
+-- tipFn liefert den Text (oder eine Liste von Zeilen) für den Tooltip. Der Aufrufer verankert das Teil.
+function Skin.help(parent, tipFn, size)
+  size = size or 16
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(size, size)
+  b.waymarkIsHelp = true
+  local edge = newTex(b, "BACKGROUND", -4)
+  edge:SetAllPoints(b)
+  Theme.fill(edge, "outline")
+  local rim = newTex(b, "BACKGROUND", -3)
+  rim:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  rim:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  Theme.fill(rim, "goldEdge", 0.9)
+  local face = newTex(b, "BACKGROUND", -2)
+  face:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+  face:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+  Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop")
+  local label = Theme.text(b, "btnSmall")
+  label:SetJustifyH("CENTER")
+  label:SetPoint("CENTER", b, "CENTER", 0, 0)
+  label:SetText("?")
+  Theme.textColor(label, "btnText")
+  b.waymarkLabel, b.waymarkFace = label, face
+  b:HookScript("OnEnter", function()
+    Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop", 1.25)
+  end)
+  b:HookScript("OnLeave", function()
+    Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop")
+  end)
+  local kit = ns.Hub and ns.Hub.kit
+  if kit and kit.attachTip and tipFn then
+    kit.attachTip(b, tipFn)
+  end
+  b.waymarkTipFn = tipFn
+  return b
+end
+
+-- Symbol auf einem kleinen Kopf-Knopf (Theme.button der Art "icon"): "gear" (Zahnrad aus dem Spiel, sonst drei Punkte als Text),
+-- "plus" oder "minus" (aus Flächen gezeichnet). Liefert den Knopf. Annahme, im Spiel prüfen: die Datei Interface\Buttons\UI-OptionsButton
+-- (Zahnrad) gibt es; fehlt sie, zeigt der Knopf "...".
+local GEAR_TEXTURE = "Interface\\Buttons\\UI-OptionsButton"
+
+function Skin.glyph(button, kind)
+  button.waymarkGlyph = button.waymarkGlyph or {}
+  for _, tex in pairs(button.waymarkGlyph) do
+    tex:Hide()
+  end
+  local label = button.waymarkLabel
+  if label then
+    label:SetText("")
+  end
+  local function bar(key, w, h, x, y)
+    local tex = button.waymarkGlyph[key]
+    if not tex then
+      tex = newTex(button, "OVERLAY", 3)
+      button.waymarkGlyph[key] = tex
+    end
+    tex:ClearAllPoints()
+    tex:SetSize(w, h)
+    tex:SetPoint("CENTER", button, "CENTER", x or 0, y or 0)
+    Theme.fill(tex, "btnText")
+    tex:Show()
+  end
+  if kind == "minus" then
+    bar("h", 10, 2)
+  elseif kind == "plus" then
+    bar("h", 10, 2)
+    bar("v", 2, 10)
+  elseif kind == "gear" then
+    local tex = button.waymarkGlyph.gear
+    if not tex then
+      tex = newTex(button, "OVERLAY", 3)
+      button.waymarkGlyph.gear = tex
+    end
+    tex:ClearAllPoints()
+    tex:SetSize(16, 16)
+    tex:SetPoint("CENTER", button, "CENTER", 0, 0)
+    if pcall(tex.SetTexture, tex, GEAR_TEXTURE) then
+      tex:Show()
+    else
+      tex:Hide()
+      if label then
+        label:SetText("...")
+      end
+    end
+  end
+  button.waymarkGlyphKind = kind
+  return button
+end
+
 -- Das Buch: zwei Seiten und Kopf aus den Atlanten, Falz, Lesezeichen-Band, Metallrahmen, Porträt, Titel und Schließen-Knopf.
 -- Liefert { title, close, portrait, metal, head, left, right, ribbon }. Die Maße stehen in Skin.GEO.
 function Skin.book(frame, geo, onClose)
@@ -381,10 +602,15 @@ function Skin.book(frame, geo, onClose)
   end
   parts.portrait = Skin.portrait(frame)
   parts.metal = Skin.metal(frame)
-  -- Titel in der dunklen Kopfleiste, mittig zwischen Oberkante und Reitern: weit genug unter dem Metallrahmen (dessen Oberkante die erste
-  -- Fassung 0.8.0 oben halb überdeckte). Annahme, im Spiel prüfen: die Kante des Metallrahmens ist höchstens etwa 30 Punkt hoch.
-  parts.title = Theme.text(frame, "bookHead")
-  parts.title:SetPoint("LEFT", frame, "TOPLEFT", geo.TITLE_X or 430, -(geo.HEAD / 2) - 2)
+  -- Titel "Waymark" (0.10.1): klein und mittig im oberen Metallrahmen, wie "Spellbook" im Vorbild; in einem eigenen Frame über dem Rahmen,
+  -- damit die Kante ihn nicht überdeckt. Annahme, im Spiel prüfen: die obere Kante des Rahmens ist etwa 16 Punkt hoch.
+  parts.titleHost = CreateFrame("Frame", nil, frame)
+  parts.titleHost:SetSize(160, 14)
+  parts.titleHost:SetPoint("TOP", frame, "TOP", 0, -3)
+  Skin.raise(parts.titleHost, frame)
+  parts.title = Theme.text(parts.titleHost, "headNote")
+  parts.title:SetJustifyH("CENTER")
+  parts.title:SetPoint("CENTER", parts.titleHost, "CENTER", 0, 0)
   parts.close = Skin.close(frame, function()
     if onClose then
       onClose()
@@ -402,12 +628,25 @@ function Skin.close(parent, onClick, size)
   size = size or 26
   local button = Theme.button(parent, size, size, onClick, "icon")
   button:SetText(Theme.CLOSE)
+  Skin.skinClose(button)
+  return button
+end
+
+-- Gibt einem vorhandenen kleinen Knopf (Theme.button der Art "icon") das Aussehen des roten Schließen-Knopfes des Spiels (0.10.1: auch für
+-- Knöpfe, die ein Fenster selbst baut). Fehlt der Atlas, bleibt der Knopf, wie er ist.
+function Skin.skinClose(button)
   if has(A.exit) then
     if button.waymarkFace then
       button.waymarkFace:Hide()
     end
     if button.waymarkEdge then
       button.waymarkEdge:Hide()
+    end
+    for _, part in ipairs({ button.waymarkHi, button.waymarkLo }) do
+      part:Hide()
+    end
+    for _, part in pairs(button.waymarkRim or {}) do
+      part:Hide()
     end
     button.waymarkLabel:SetAlpha(0) -- das Kreuz ist in der Grafik
     local normal = atlasTex(button, A.exit, "ARTWORK", 1, false)
@@ -708,6 +947,21 @@ function Skin.section(parent, text, count, tone)
     self.label:ClearAllPoints()
     self.label:SetPoint("LEFT", self, "LEFT", shown and 22 or 10, 0)
     self.label:SetPoint("RIGHT", self, "RIGHT", -60, 0)
+  end
+  -- 0.10.1: Erklärung auf Wunsch statt als Dauertext: ein kleines "?" rechts im Balken, der Text steht im Tooltip. tipFn nil: kein "?"
+  holder.SetHelp = function(self, tipFn)
+    self.helpFn = tipFn
+    if tipFn and not self.help then
+      self.help = Skin.help(self, function()
+        return self.helpFn and self.helpFn() or nil
+      end, 14)
+      self.help:SetPoint("RIGHT", self, "RIGHT", -5, 0)
+    end
+    if self.help then
+      self.help:SetShown(tipFn ~= nil)
+    end
+    self.countText:ClearAllPoints()
+    self.countText:SetPoint("RIGHT", self, "RIGHT", tipFn and -26 or -8, 0)
   end
   holder.Set = function(self, newText, newCount, newTone)
     local role = TONES[newTone or "green"] or TONES.green

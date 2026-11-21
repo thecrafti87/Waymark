@@ -535,6 +535,8 @@ function textureStand(tex, vertex, ctx) {
   if (/UI-CheckBox-Check/i.test(t)) return { css: "color:#ffd100;font:700 18px Georgia,serif;display:grid;place-items:center", text: "✓" };
   if (/UI-Panel-Button|UI-DialogBox-Button|Buttons[\\/]UI-Panel/i.test(t)) return { css: BUTTON_CSS };
   if (/DialogFrame|UI-DialogBox|Tooltips[\\/]UI-Tooltip|UI-Panel-Background|ChatFrame/i.test(t)) return { css: "background:#17120d;border:1px solid #7d6a3c;box-sizing:border-box" };
+  if (/Mock[\\/]SpellbookAtlas/i.test(t)) return { css: `background:${PARCH}` }; // Ausschnitt der Pergament-Seitengrafik (Skin.parchment)
+  if (/UI-OptionsButton/i.test(t)) return { css: "color:#ffe9a8;font:700 15px Georgia;display:grid;place-items:center", text: "⚙" };
   if (/Interface[\\/]Buttons[\\/]/i.test(t)) return { css: "background:#3a3a46;border:1px solid #777;box-sizing:border-box", label: t.split(/[\\/]/).pop() };
   ctx.warn(`Textur nicht nachgebaut (graue Ersatzfläche): ${t}`);
   return { css: "background:repeating-linear-gradient(45deg,#555 0 4px,#444 4px 8px);opacity:.8", label: t.split(/[\\/]/).pop() };
@@ -542,7 +544,7 @@ function textureStand(tex, vertex, ctx) {
 
 // Atlas des Spiels -> Ersatzfläche im Stil von Entwurf D (Spiegel: Spielgrafiken angenähert). Liefert { css, inner? } oder null.
 // Pergament wie im Spiel (Bildschirmfotos von Benni 2026-11-20): mittleres, fleckiges Ocker (Mittelwert #b8935a, dunkle Flecken #9a7642)
-const PARCH = "radial-gradient(ellipse at 18% 22%,rgba(154,118,66,.55) 0,transparent 26%),radial-gradient(ellipse at 78% 64%,rgba(154,118,66,.5) 0,transparent 30%),radial-gradient(ellipse at 40% 90%,rgba(154,118,66,.45) 0,transparent 24%),radial-gradient(ellipse at 62% 18%,rgba(206,170,108,.45) 0,transparent 26%),linear-gradient(#b8935a,#b08b52)";
+const PARCH = "radial-gradient(ellipse at 18% 22%,rgba(146,108,58,.62) 0,transparent 26%),radial-gradient(ellipse at 78% 64%,rgba(140,102,52,.58) 0,transparent 30%),radial-gradient(ellipse at 40% 90%,rgba(146,108,58,.5) 0,transparent 24%),radial-gradient(ellipse at 90% 12%,rgba(130,94,46,.5) 0,transparent 22%),radial-gradient(ellipse at 8% 70%,rgba(130,94,46,.45) 0,transparent 20%),radial-gradient(ellipse at 62% 18%,rgba(206,170,108,.4) 0,transparent 26%),linear-gradient(#b48f58,#a98350)";
 const DIAMOND = '<i style="position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3px 0 0 -3px;transform:rotate(45deg);background:#8a6a2c;box-shadow:0 0 0 1px #3d2b0e"></i>';
 const ATLAS_CSS = {
   "spellbook-background-evergreen-header": { css: "background:linear-gradient(180deg,#2c2013 0%,#1b130a 55%,#120c06 100%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.10)" },
@@ -560,6 +562,14 @@ const ATLAS_CSS = {
   "UI-Frame-Metal-CornerTopRight": { css: "background:linear-gradient(225deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 12px 3px 3px;opacity:.9" },
   "UI-Frame-Metal-CornerBottomLeft": { css: "background:linear-gradient(45deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 3px 3px 12px;opacity:.9" },
   "UI-Frame-Metal-CornerBottomRight": { css: "background:linear-gradient(315deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 3px 12px 3px;opacity:.9" },
+  "UI-Frame-SimpleMetal-CornerTopLeft": { css: "background:linear-gradient(135deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:6px 3px 3px 3px;opacity:.95" },
+  "UI-Frame-SimpleMetal-CornerTopRight": { css: "background:linear-gradient(225deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 6px 3px 3px;opacity:.95" },
+  "UI-Frame-SimpleMetal-CornerBottomLeft": { css: "background:linear-gradient(45deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 3px 3px 6px;opacity:.95" },
+  "UI-Frame-SimpleMetal-CornerBottomRight": { css: "background:linear-gradient(315deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 3px 6px 3px;opacity:.95" },
+  "_UI-Frame-SimpleMetal-EdgeTop": { css: "background:linear-gradient(180deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset 0 -1px 0 #000" },
+  "_UI-Frame-SimpleMetal-EdgeBottom": { css: "background:linear-gradient(0deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset 0 1px 0 #000" },
+  "!UI-Frame-SimpleMetal-EdgeLeft": { css: "background:linear-gradient(90deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset -1px 0 0 #000" },
+  "!UI-Frame-SimpleMetal-EdgeRight": { css: "background:linear-gradient(270deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset 1px 0 0 #000" },
   "_UI-Frame-Metal-EdgeTop": { css: "background:linear-gradient(180deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset 0 -1px 0 #000" },
   "_UI-Frame-Metal-EdgeBottom": { css: "background:linear-gradient(0deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset 0 1px 0 #000" },
   "!UI-Frame-Metal-EdgeLeft": { css: "background:linear-gradient(90deg,#dcb968,#8a6a2c 60%,#4f3913);box-shadow:inset -1px 0 0 #000" },
@@ -587,6 +597,21 @@ const ATLAS_CSS = {
 
 const BUTTON_CSS = "background:linear-gradient(#8a2216,#4a0e08);border:1px solid #a98a3a;border-radius:3px;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(255,210,100,.25)";
 const TEMPLATE_FRAME = /^(BasicFrameTemplate|BasicFrameTemplateWithInset|ButtonFrameTemplate|DialogBoxFrame|UIPanelDialogTemplate|PortraitFrameTemplate|SimplePanelTemplate)$/;
+
+// Sperrflächen des Buchs (0.10.1): hier liegen die Schnörkel an den Seitenecken, das Lesezeichen-Band, die Wellen am Falz und die Zierecken
+// unten. Kein Text und kein Knopf darf darüber liegen. Maße in Punkt vom linken oberen Eck des Buchs, aus Bennis Bildschirmfoto (0.8.0, Spiel)
+// geschätzt wie Skin.INNER; im Spiegel hell schraffiert eingezeichnet, Überlappungen stehen als Warnung unter der Bühne.
+const KEEP_OUT = [
+  { name: "Schnörkel oben links", x: 0, y: 68, w: 30, h: 46 },
+  { name: "Schnörkel oben am Falz", x: 357, y: 68, w: 44, h: 52 },
+  { name: "Schnörkel oben rechts", x: 930, y: 68, w: 30, h: 46 },
+  { name: "Lesezeichen-Band und Falz-Wellen", x: 321, y: 68, w: 36, h: 532 },
+  { name: "Wellen rechts vom Falz", x: 357, y: 120, w: 40, h: 420 },
+  { name: "Ecke unten links", x: 0, y: 540, w: 64, h: 60 },
+  { name: "Ecke unten rechts", x: 896, y: 540, w: 64, h: 60 },
+  { name: "Seitenrand links", x: 0, y: 120, w: 28, h: 430 },
+  { name: "Seitenrand rechts", x: 932, y: 120, w: 28, h: 430 },
+];
 
 // Baut aus den aufgelösten Knoten die HTML-Elemente einer Bühne.
 // opts.only: Frame-Namen, deren Teilbaum gezeigt wird (sonst alles Sichtbare); opts.title; opts.padding
@@ -652,6 +677,39 @@ function renderStage(dump, opts = {}) {
     for (let i = 0; i < a.sortKey.length; i++) if (a.sortKey[i] !== b.sortKey[i]) return a.sortKey[i] - b.sortKey[i];
     return 0;
   });
+
+  // Sperrflächen des Buchs: einzeichnen und Überlappungen melden (nur Zauberbuch, nur wenn das Hauptfenster gezeigt wird)
+  const keepZones = [];
+  const hubNode = LOOK === "book" ? nodes.find((n) => n.name === "WaymarkHubFrame" && n.visible) : null;
+  if (hubNode && roots.includes(hubNode) && opts.keepCheck !== false) {
+    const fr = lay.rect(hubNode);
+    for (const z of KEEP_OUT) keepZones.push({ ...z, r: { x: fr.x + z.x, y: fr.y + fr.h - (z.y + z.h), w: z.w, h: z.h } });
+    const overlap = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 3 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 3;
+    const seen = new Set();
+    const hubStrata = lay.strata(hubNode);
+    for (const { n, r, alpha, parent } of items) {
+      if (alpha < 0.05) continue;
+      if (lay.strata(n.region ? parent : n) > hubStrata) continue; // Menüs, Rückfragen und andere Fenster darüber liegen auf eigenem Grund
+      const isText = n.kind === "FontString" && n.text && n.text !== "";
+      const isButton = n.kind === "Button" && n.name == null && n.text;
+      if (!isText && !isButton) continue;
+      let box = r;
+      if (isText) {
+        const m = lay.textMetrics(n, r.w);
+        const w = Math.min(r.w, m.width);
+        const j = String(n.justifyH || "LEFT").toUpperCase();
+        box = { x: j === "RIGHT" ? r.x + r.w - w : j === "CENTER" ? r.x + (r.w - w) / 2 : r.x, y: r.y + r.h - Math.min(r.h, m.height), w, h: Math.min(r.h, m.height) };
+      }
+      for (const z of keepZones) {
+        if (overlap(box, z.r)) {
+          const key = `${z.name}|${n.text}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          lay.warn(`Sperrfläche „${z.name}“ überlappt: ${lay.label(n)} „${String(n.text).slice(0, 40)}“ bei ${Math.round(box.x - fr.x)},${Math.round(fr.y + fr.h - box.y - box.h)}`);
+        }
+      }
+    }
+  }
 
   // Tooltip(s)
   const tips = [];
@@ -816,6 +874,9 @@ function renderStage(dump, opts = {}) {
     out.push(`<div class="${cls}" style="${style};${css}" data-a="${info}">${inner}</div>`);
   }
 
+  for (const z of keepZones) {
+    out.push(`<div class="n keepout" style="${place(z.r)};z-index:99998;background:repeating-linear-gradient(45deg,rgba(255,255,255,.0) 0 5px,rgba(255,60,60,.16) 5px 7px);border:1px dashed rgba(255,80,80,.45);pointer-events:none" data-a="Sperrfläche: ${esc(z.name)}"></div>`);
+  }
   for (const t of tips) {
     const html = t.lines.map((line, i) => {
       const c = line.rich.r != null ? `color:${rgba([line.rich.r, line.rich.g, line.rich.b, 1])}` : i === 0 ? "color:#fff" : "color:#ffd100";
@@ -948,10 +1009,10 @@ const SCENES = [
       stages.push({ title: "Reiter Stand, ganz nach unten geblättert (0.8.2)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Reiter Stand unten" }) });
       env.exec("ns.Hub.scrollTo(0)");
       env.exec("ns.Hub.openGoalMenu()");
-      stages.push({ title: "Einstellungen „Meine Ziele“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Einstellungen" }) });
+      stages.push({ title: "Einstellungen „Meine Ziele“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Einstellungen", keepCheck: false }) });
       // Das Menü „…“ mit der Spalte „Allgemein“: Sprache und Aussehen mit dem Satz „Ein Wechsel gilt nach /reload“
       env.exec("ns.Hub.ui.goalMenu:Hide() ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
-      stages.push({ title: "Menü „…“: Allgemein mit der Einstellung „Aussehen“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Menü Allgemein" }) });
+      stages.push({ title: "Menü „…“: Allgemein mit der Einstellung „Aussehen“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Menü Allgemein", keepCheck: false }) });
       return stages;
     },
   },
@@ -975,7 +1036,7 @@ const SCENES = [
       const stages = [{ title: "Reiter Schätze, Abschnitt „Kann weg“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Kann weg" }) }];
       // Das Menü „…“ mit dem neuen Schalter
       env.exec("ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
-      stages.push({ title: "Menü „…“: Schalter „Kann weg“ unter den Hilfen", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Menü Kann weg" }) });
+      stages.push({ title: "Menü „…“: Schalter „Kann weg“ unter den Hilfen", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Menü Kann weg", keepCheck: false }) });
       return stages;
     },
   },

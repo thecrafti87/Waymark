@@ -168,12 +168,28 @@ local function fillLoot(row, entry)
       line = line .. " · " .. string.format(L.farmLootSoldLater, item.soldLater)
     end
     row.where:SetText(line)
+    if Theme.book() then
+      -- 0.10.1: der Wert rechtsbündig in der Wertespalte, links Quelle und Verkäufe
+      local sub = { sourceWord(item) }
+      if item.sold > 0 then
+        sub[#sub + 1] = string.format(L.farmLootSold, item.sold)
+      end
+      if (item.soldLater or 0) > 0 then
+        sub[#sub + 1] = string.format(L.farmLootSoldLater, item.soldLater)
+      end
+      row.cardValue = Theme.moneyText(item.value, false, 11)
+      row.cardSub = table.concat(sub, " · ")
+    end
   else
     local other = entry.other
     row.icon:SetTexture(GENERIC_ICON)
     Theme.tintIcon(row.icon, nil)
     row.title:SetText(string.format(L.farmOtherTitle, other.count or 0))
     row.where:SetText(Theme.moneyText(other.value or 0, false, 11))
+    if Theme.book() then
+      row.cardValue = Theme.moneyText(other.value or 0, false, 11)
+      row.cardSub = ""
+    end
   end
   row.reason:SetText("")
   row.title:SetWidth(300)
@@ -745,7 +761,19 @@ function Page.build(page)
   for index = 1, 5 do
     local tile = CreateFrame("Frame", nil, h)
     tile:SetSize(tileW, 34)
-    tile.card = Theme.card(tile)
+    if Theme.book() then
+      -- 0.10.1: keine Kästen in Kästen: eine dünne Linie unter der Kachel (Beschriftung gedämpft, darunter der Wert)
+      local line = tile:CreateTexture(nil, "BORDER")
+      line:SetPoint("BOTTOMLEFT", tile, "BOTTOMLEFT", 0, 0)
+      line:SetPoint("BOTTOMRIGHT", tile, "BOTTOMRIGHT", -6, 0)
+      line:SetHeight(1)
+      Theme.fill(line, "rowLine")
+      tile.card = { setShown = function(on)
+        line:SetShown(on and true or false)
+      end }
+    else
+      tile.card = Theme.card(tile)
+    end
     tile.name = makeText(tile, "note")
     tile.name:SetPoint("TOPLEFT", tile, "TOPLEFT", 8, -4)
     tile.name:SetWidth(tileW - 14)

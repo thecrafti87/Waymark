@@ -26,6 +26,8 @@ const KEY = "Waldläufer-Testrealm";
 const LOOK = process.env.WAYMARK_LOOK === "classic" ? "classic" : process.env.WAYMARK_LOOK === "warm" ? "warm" : "book";
 const WARM = LOOK !== "classic"; // "modern gebaut": warm und book zeichnen eigene Flächen (gleiche Texte, Zeichen und Maße)
 const BOOK = LOOK === "book";
+// Der Tooltip-Text eines "?" des Buchs (ns.Hub.ui.<name>): was beim Darüberfahren erscheint
+const helpText = (env, name) => env.ev(`(function() GameTooltip._added = nil ns.Hub.ui.${name}._scripts.OnEnter(ns.Hub.ui.${name}) return table.concat(GameTooltip._added or {}, "|") end)()`);
 // Texte und Maße, die vom Aussehen abhängen: Überschriften der Leiste in Großbuchstaben (Locale.lua), Knöpfe als Zeichen, Balkenbreite
 const caps = (de, upper) => (WARM ? upper : de);
 const GLYPH = { close: WARM ? "×" : "X", collapse: WARM ? "‹" : "-", expand: WARM ? "›" : "+" };
@@ -236,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
   ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.10.0");
+  same("Version", env.ev("ns.version"), "0.10.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -258,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.10\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.10\.1 geladen/g) || []).length === 1, env.chat());
   same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -1214,10 +1216,11 @@ function ablauf10Fenster(env) {
   same("250 Funde: 5 sichtbare Zeilen", env.ev("(function() local n = 0 for i = 1, 5 do if ns.Hub.ui.rows[i]:IsShown() then n = n + 1 end end return n end)()"), 5);
   same("250 Funde: keine neuen Frames für die Liste", env.ev("#Mock.frames"), framesBefore);
   env.exec("ns.Hub.scrollTo(1000)");
-  same("ans Ende scrollen: letzte Zeile sagt '… und 50 weitere'", env.ev("ns.Hub.ui.rows[5].title:GetText()"), "… und 50 weitere");
+  same("ans Ende scrollen: letzte Zeile sagt '… und 50 weitere'", env.ev("(function() local last for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then last = r end end return last.title:GetText() end)()"), "… und 50 weitere");
   same("Deckel: Zeilen-Pool bleibt bei 12", env.ev("#ns.Hub.ui.rows"), 12);
+  const endFirst = Number(/(\d+)$/.exec(env.ev("ns.Hub.ui.rows[1].title:GetText()"))[1]);
   env.exec("local f = ns.Hub.ui.frame f._scripts.OnMouseWheel(f, 1) f._scripts.OnMouseWheel(f, 1)");
-  same("Mausrad scrollt zeilenweise", env.ev("ns.Hub.ui.rows[1].title:GetText()"), "Fund 195");
+  same("Mausrad scrollt zeilenweise", env.ev("ns.Hub.ui.rows[1].title:GetText()"), `Fund ${endFirst - 2}`);
   env.exec("ns.Hub.scrollTo(0)");
   same("zurück an den Anfang", env.ev("ns.Hub.ui.rows[1].title:GetText()"), "Fund 1");
 
@@ -1878,11 +1881,13 @@ function korrekturFenster2(env) {
   env.exec("ns.Hub.scrollTo(0)");
   const { finds } = findAll(env);
   same("Befund 6: Plunder-Fund hat canShow = false", finds.find((f) => f.key === "junk").canShow, false);
+  let seidenClicked = false;
   for (let offset = 0; offset < finds.length; offset++) {
     env.exec(`ns.Hub.scrollTo(${offset})`);
     const row = env.ev("{ ns.Hub.ui.rows[1].title:GetText(), ns.Hub.ui.rows[1].show:IsShown() }");
     if (/^Plunder verkaufen/.test(row[0])) same("Befund 6: beim Plunder-Fund gibt es kein 'Zeigen'", row[1], false);
-    if (row[0] === "Seidenballen") {
+    if (row[0] === "Seidenballen" && !seidenClicked) {
+      seidenClicked = true; // im Buch erreichen mehrere Anfänge dieselbe Zeile (Ende der Liste): nur einmal klicken, ein zweiter Klick schaltet die Suche wieder aus
       env.exec("local row = ns.Hub.ui.rows[1] row.show._scripts.OnClick(row.show)");
       same("Befund 6: 'Zeigen' setzt die Suche auf den Gegenstandsnamen", env.ev("Mock.itemSearch"), "Seidenballen");
     }
@@ -1890,10 +1895,12 @@ function korrekturFenster2(env) {
   env.exec("ns.Hub.scrollTo(0)");
   ok("Befund 6: nur Funde mit Namen als Suchtext", rows.length === 12);
   // Befund 15: Grund umbricht über zwei Zeilen
-  same("Befund 15: Grund darf über zwei Zeilen umbrechen (Zauberbuch: bis drei, 0.8.1)", [env.ev("ns.Hub.ui.rows[1].reason._wordWrap"), env.ev("ns.Hub.ui.rows[1].reason._maxLines")], [true, BOOK ? 3 : 2]);
   if (BOOK) {
-    ok("Befund 15: Zeilenhöhe im Zauberbuch wächst mit dem Text (mindestens 58, der Grund passt ganz hinein)", env.ev("ns.Hub.ui.rows[1]._h") >= 58, env.ev("ns.Hub.ui.rows[1]._h"));
+    // 0.10.1: im Buch hat eine Karte Titel (eine Zeile) und Zweittext (eine Zeile, gekürzt); der volle Text steht im Tooltip
+    same("Befund 15: Karte im Buch: Titel und Zweittext je eine Zeile, Wort und Grund nur als Textträger", [env.ev("ns.Hub.ui.rows[1].title._maxLines"), env.ev("ns.Hub.ui.rows[1].sub._maxLines"), env.ev("ns.Hub.ui.rows[1].reason:IsShown()")], [1, 1, false]);
+    same("Befund 15: Karte im Buch ist 44 hoch", env.ev("ns.Hub.ui.rows[1]._h"), 44);
   } else {
+    same("Befund 15: Grund darf über zwei Zeilen umbrechen", [env.ev("ns.Hub.ui.rows[1].reason._wordWrap"), env.ev("ns.Hub.ui.rows[1].reason._maxLines")], [true, 2]);
     same("Befund 15: Zeilenhöhe etwa 54", env.ev("ns.Hub.ui.rows[1]._h"), 54);
   }
   // Befund 8: Schieberegler sichtbar
@@ -1908,7 +1915,7 @@ function korrekturFenster2(env) {
   ok("Befund 8: Regler hat einen eigenen Hintergrund (Textur mit Farbe; im Zauberbuch die Bildlaufleiste aus Atlanten)", env.ev("(ns.Hub.ui.sliderBg ~= nil and (ns.Hub.ui.sliderBg._color ~= nil or ns.Hub.ui.sliderBg._texture ~= nil)) or (ns.Theme.book() and ns.Hub.ui.slider._thumb ~= nil and ns.Hub.ui.slider._thumb._atlas ~= nil)") === true);
   ok("Befund 8: Regler hat einen Griff über SetThumbTexture", env.ev("ns.Hub.ui.slider ~= nil and ns.Hub.ui.slider._thumb ~= nil") === true);
   same("Befund 8: viele Funde: Regler sichtbar", env.ev("ns.Hub.ui.slider:IsShown()"), true);
-  ok("Befund 8: Zeile 'N von M – mit dem Mausrad blättern'", /^\d+ von 250 – mit dem Mausrad blättern$/.test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
+  ok("Befund 8: Zeile 'N von M' (im Buch ohne den Satz zum Mausrad: der steht im Tooltip des Fragezeichens)", (BOOK ? /^\d+ von 250$/ : /^\d+ von 250 – mit dem Mausrad blättern$/).test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
   env.exec("Mock.currentFinds = { Mock.currentFinds[1], Mock.currentFinds[2] } ns.Hub.refresh()");
   same("Befund 8: wenige Funde: Regler verborgen, keine Blätter-Zeile", [env.ev("ns.Hub.ui.slider:IsShown()"), env.ev("ns.Hub.ui.position:GetText()")], [false, ""]);
   env.clean("Fenster Korrekturen");
@@ -2718,7 +2725,7 @@ function ablaufG8_FensterStand(env) {
   env.exec("ns.Hub.refresh()");
   const framesBefore = env.ev("#Mock.frames");
   same("G8: 12 Ziele: zwölf Karten", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'goal' then n = n + 1 end end return n end)()"), 12);
-  ok("G8: 12 Ziele: der Reiter scrollt (Regler sichtbar, Position 'N von M')", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && /^\d+ von \d+ – mit dem Mausrad blättern$/.test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
+  ok("G8: 12 Ziele: der Reiter scrollt (Regler sichtbar, Position 'N von M')", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && ((BOOK && env.variant !== "nothing") ? /^\d+ von \d+$/ : /^\d+ von \d+ – mit dem Mausrad blättern$/).test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
   env.exec("ns.Hub.scrollTo(1000)");
   ok("G8: ganz unten stehen die Charaktere", env.ev("(function() local last = ns.Hub.entries()[#ns.Hub.entries()] return last.kind == 'char' or last.kind == 'role' or last.kind == 'note' end)()") === true);
   same("G8: 12 Ziele erzeugen keine neuen Frames (wiederverwendete Zeilen)", env.ev("#Mock.frames"), framesBefore);
@@ -7395,7 +7402,8 @@ function ablaufB2a_Leiste(env) {
   // Standardort
   env.exec(`local f = ${BAR}.ui.frame f.SetPoint = function(self, ...) self._pt = { ... } end ${BAR}.place()`);
   same("B2 Standardort: rechts am Rand, 300 Punkte unter dem oberen Rand", env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[2] == UIParent, p[3], p[4], p[5] } end)()`), ["TOPRIGHT", true, "TOPRIGHT", -12, -300]);
-  same("B2 Kopfzeile: Titel 'Meine Ziele' und die Knöpfe '+', '-', 'X'", [env.ev(`${BAR}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.add)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.close)`)], ["Meine Ziele", "+", GLYPH.collapse, GLYPH.close]);
+  same("B2 Kopfzeile: Titel 'Meine Ziele' und die Knöpfe '+', '-', 'X'", [env.ev(`${BAR}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.add)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.close)`)], ["Meine Ziele", (BOOK && env.variant !== "nothing") ? "" : "+", (BOOK && env.variant !== "nothing") ? "" : GLYPH.collapse, GLYPH.close]); // Buch (0.10.1): Symbole statt Zeichen
+  if ((BOOK && env.variant !== "nothing")) same("B2 Kopfzeile im Buch: Plus und Minus als Symbole, Zahnrad, Schließen als roter Knopf des Spiels", [env.ev(`${BAR}.ui.add.waymarkGlyphKind`), env.ev(`${BAR}.ui.collapse.waymarkGlyphKind`), env.ev(`${BAR}.ui.gear.waymarkGlyphKind`), env.ev(`${BAR}.ui.close.waymarkSkinned`)], ["plus", "minus", "gear", true]);
   // 0 Ziele
   let rows = barRows(env);
   same("B2 0 Ziele: der leere Zustand nennt den nächsten Schritt", rows.map((r) => r.title), ["Noch keine Ziele. Mit „+“ legst du eins an, zum Beispiel „heute 100 Gold farmen“."]);
@@ -7459,9 +7467,9 @@ function ablaufB2a_Leiste(env) {
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
   rows = barRows(env);
   same("B2 Leiste einklappen: schmal (64), ein Symbol und Prozent je Ziel, Titel und '+' weg", [env.ev(`${BAR}.ui.frame._w`), rows.length, rows[0].pct, env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`${BAR}.ui.add:IsShown()`), env.ev("ns.db.settings.goals.barCollapsed")], [64, 12, "0 %", false, false, true]);
-  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+' bzw. '›'", env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), GLYPH.expand);
+  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+' bzw. '›' (im Buch ein Plus-Symbol)", (BOOK && env.variant !== "nothing") ? [env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`${BAR}.ui.collapse.waymarkGlyphKind`)] : env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), (BOOK && env.variant !== "nothing") ? ["", "plus"] : GLYPH.expand);
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
-  same("B2 wieder aufgeklappt: breit, Titel und Knöpfe da", [env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`)], [260, true, GLYPH.collapse]);
+  same("B2 wieder aufgeklappt: breit, Titel und Knöpfe da", [env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`)], [260, true, (BOOK && env.variant !== "nothing") ? "" : GLYPH.collapse]);
   // mehr als die Höchstzahl: ein Hinweis nennt den Rest
   for (let i = 7; i <= 20; i++) make(env, { id: "check", span: "long", text: `Extra ${i}` });
   barRefresh(env);
@@ -7618,9 +7626,9 @@ function ablaufB2d_Einstellungen(env) {
   same("B2 'an den Ausgangsort zurücksetzen': gemerkter Ort weg, Standardort angesetzt", [env.ev("ns.db.settings.goals.barPoint == nil"), env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[4], p[5] } end)()`)], [true, ["TOPRIGHT", -12, -300]]);
   // Größe und Deckkraft
   env.exec(`ns.db.settings.goals.barScale = 1.3 ns.db.settings.goals.barAlpha = 0.5 ${BAR}.applySettings()`);
-  same("B2 Größe und Deckkraft aus den Einstellungen", [env.ev(`${BAR}.ui.frame._scale or 1`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.3, BOOK ? 0.92 : 0.5]); // Zauberbuch: der dunkle Grund bleibt deckend (mindestens 0,92)
+  same("B2 Größe und Deckkraft aus den Einstellungen", [env.ev(`${BAR}.ui.frame._scale or 1`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.3, BOOK ? 0.85 : 0.5]); // Zauberbuch (0.10.1): die Deckkraft gilt fürs Pergament, mindestens 0,85
   env.exec(`ns.db.settings.goals.barScale = 9 ns.db.settings.goals.barAlpha = 0 ${BAR}.applySettings()`);
-  same("B2 unsinnige Werte werden begrenzt (Größe höchstens 1,5, Deckkraft mindestens 0,3)", [env.ev(`${BAR}.ui.frame._scale`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.5, BOOK ? 0.92 : 0.3]);
+  same("B2 unsinnige Werte werden begrenzt (Größe höchstens 1,5, Deckkraft mindestens 0,3)", [env.ev(`${BAR}.ui.frame._scale`), env.ev(`${BAR}.ui.bg._color[4]`)], [1.5, BOOK ? 0.85 : 0.3]);
   // schließen und wieder holen
   env.exec(`${BAR}.ui.close._scripts.OnClick(${BAR}.ui.close)`);
   same("B2 'X' schließt die Leiste (Einstellung aus)", [env.ev(`${BAR}.ui.frame:IsShown()`), env.ev("ns.db.settings.goals.bar")], [false, false]);
@@ -7862,7 +7870,7 @@ function ablaufB5_Einstellungen(env) {
     slide("barScale", 1.26);
     same("B5 Größe: auf 0,05 gerundet, die Leiste ändert ihre Größe", [g("barScale"), env.ev(`${BAR}.ui.frame._scale`), env.ev("ns.Hub.ui.goalMenu.values.barScale:GetText()")], [1.25, 1.25, "125 %"]);
     slide("barAlpha", 0.61);
-    same("B5 Deckkraft: gerundet, der Hintergrund ändert sich", [g("barAlpha"), env.ev(`${BAR}.ui.bg._color[4]`), env.ev("ns.Hub.ui.goalMenu.values.barAlpha:GetText()")], [0.6, BOOK ? 0.92 : 0.6, "60 %"]);
+    same("B5 Deckkraft: gerundet, der Hintergrund ändert sich", [g("barAlpha"), env.ev(`${BAR}.ui.bg._color[4]`), env.ev("ns.Hub.ui.goalMenu.values.barAlpha:GetText()")], [0.6, BOOK ? 0.85 : 0.6, "60 %"]);
     same("B5 die Regler haben Grenzen 0,7 bis 1,5 und 0,3 bis 1", [env.ev("ns.Hub.ui.goalMenu.sliders.barScale._min"), env.ev("ns.Hub.ui.goalMenu.sliders.barScale._max"), env.ev("ns.Hub.ui.goalMenu.sliders.barAlpha._min"), env.ev("ns.Hub.ui.goalMenu.sliders.barAlpha._max")], [0.7, 1.5, 0.3, 1]);
   }
   // Zurücksetzen
@@ -8194,7 +8202,7 @@ function ablaufC5_LeisteDetails(env) {
   ok("C5 das Rückfragefeld ist in UISpecialFrames", env.ev("(function() for _, n in ipairs(UISpecialFrames) do if n == 'WaymarkGoalDialog' then return true end end return false end)()") === true);
   env.exec(`${BAR}.ui.dialog.frame:Hide()`);
   // Zahnrad
-  same("C5 Kopfzeile: Zahnrad '...' neben '+'", env.ev(`ns.Hub.buttonText(${BAR}.ui.gear)`), "...");
+  same("C5 Kopfzeile: Zahnrad '...' neben '+' (im Buch das Zahnrad-Symbol)", env.ev(`ns.Hub.buttonText(${BAR}.ui.gear)`), BOOK ? "" : "...");
   env.exec(`${BAR}.ui.gear._scripts.OnClick(${BAR}.ui.gear)`);
   same("C5 das Zahnrad öffnet die Einstellungen 'Meine Ziele' (Hauptfenster mit dem Feld)", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.ui.goalMenu:IsShown()")], [true, true]);
   env.exec(`Mock.clearTip() local g = ${BAR}.ui.gear g._scripts.OnEnter(g)`);
@@ -8535,7 +8543,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.10.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.10.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8701,7 +8709,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.10.0", env.ev("ns.version"), "0.10.0");
+  same("E1 Version 0.10.1", env.ev("ns.version"), "0.10.1");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9019,6 +9027,269 @@ function bookEnv(variant, before = null) {
   return e;
 }
 
+// ---------------------------------------------------------------------------
+// D101 (0.10.1): Design einheitlich, ruhiger, sauber ausgerichtet (Zauberbuch)
+// ---------------------------------------------------------------------------
+
+// Kleiner Layout-Auflöser im Mock (mit Mock.renderAids() merken die Rahmen ihre Anker): Rechteck eines Rahmens oder einer Region in Punkt,
+// Ursprung oben links im Bildschirm (y nach unten). Dazu Mock.checkInner(): alle sichtbaren Texte, Knöpfe und der Regler im Teilbaum einer
+// Seite liegen in deren Innenfläche.
+const D101_GEOM = `
+local PT = { TOPLEFT = {0, 0}, TOP = {0.5, 0}, TOPRIGHT = {1, 0}, LEFT = {0, 0.5}, CENTER = {0.5, 0.5}, RIGHT = {1, 0.5}, BOTTOMLEFT = {0, 1}, BOTTOM = {0.5, 1}, BOTTOMRIGHT = {1, 1} }
+local cache = {}
+local rect
+local function axis(lo, hi, mid, size)
+  if lo and hi then return lo, hi - lo end
+  size = size or 0
+  if lo then return lo, size end
+  if hi then return hi - size, size end
+  if mid then return mid - size / 2, size end
+  return 0, size
+end
+rect = function(o)
+  if o == UIParent then return { x = 0, y = 0, w = UIParent._w or 1600, h = UIParent._h or 900 } end
+  if cache[o] then return cache[o] end
+  local parent = o._parent or UIParent
+  local r
+  if o._allPoints then
+    local pr = rect((o._allPoints == true) and parent or o._allPoints)
+    r = { x = pr.x, y = pr.y, w = pr.w, h = pr.h }
+  else
+    local w, h = o._w, o._h
+    if o._type == "FontString" then
+      if not w then w = o:GetStringWidth() end
+      if not h then h = o:GetStringHeight() end
+    end
+    local L, R, T, B, CX, CY
+    for _, p in ipairs(o._points or {}) do
+      local pr = rect(p.rel or parent)
+      local f = PT[p.relPoint or p.point]
+      local ax = pr.x + pr.w * f[1] + (p.x or 0)
+      local ay = pr.y + pr.h * f[2] - (p.y or 0)
+      local g = PT[p.point]
+      if g[1] == 0 then L = ax elseif g[1] == 1 then R = ax else CX = ax end
+      if g[2] == 0 then T = ay elseif g[2] == 1 then B = ay else CY = ay end
+    end
+    local x, ww = axis(L, R, CX, w)
+    local y, hh = axis(T, B, CY, h)
+    r = { x = x, y = y, w = ww, h = hh }
+  end
+  cache[o] = r
+  return r
+end
+local function shown(o)
+  local guard = 0
+  while o and guard < 80 do
+    if o._shown == false then return false end
+    o = o._parent
+    guard = guard + 1
+  end
+  return true
+end
+local function under(o, root)
+  local guard = 0
+  while o and guard < 80 do
+    if o == root then return true end
+    o = o._parent
+    guard = guard + 1
+  end
+  return false
+end
+-- Rechteck des sichtbaren Textes: nie breiter als sein Feld, links-, mittig- oder rechtsbündig darin
+local function textRect(o)
+  local r = rect(o)
+  local w = math.min(r.w, o:GetStringWidth())
+  local x = r.x
+  if o._justifyH == "RIGHT" then x = r.x + r.w - w elseif o._justifyH == "CENTER" then x = r.x + (r.w - w) / 2 end
+  local h = math.min(r.h, o:GetStringHeight())
+  return { x = x, y = r.y, w = w, h = h }
+end
+Mock.rectOf = function(o) cache = {} return rect(o) end
+Mock.textRectOf = function(o) cache = {} return textRect(o) end
+-- Alles, was in der Seite sichtbar ist (Text, Knopf mit Text, Regler), muss in der Innenfläche liegen (inner = { x1, x2, y1, y2 } vom Buch aus)
+Mock.checkInner = function(root, frame, inner, extra)
+  cache = {}
+  local fr = rect(frame)
+  local bad = {}
+  local function check(o, box, label)
+    local l, r, t, b = fr.x + inner.x1, fr.x + inner.x2, fr.y + inner.y1, fr.y + inner.y2
+    if box.x < l - 1 or box.x + box.w > r + 1 or box.y < t - 1 or box.y + box.h > b + 1 then
+      bad[#bad + 1] = label .. " " .. math.floor(box.x - fr.x) .. "," .. math.floor(box.y - fr.y) .. " " .. math.floor(box.w) .. "x" .. math.floor(box.h)
+    end
+  end
+  local objects = {}
+  for _, f in ipairs(Mock.frames) do
+    objects[#objects + 1] = f
+    for _, region in ipairs(f._regions or {}) do objects[#objects + 1] = region end
+  end
+  for _, o in ipairs(objects) do
+    if shown(o) and (under(o, root) or (extra and extra[o])) then
+      if o._type == "FontString" and type(o._text) == "string" and o._text ~= "" and (o._alpha or 1) > 0.05 then
+        check(o, textRect(o), "Text '" .. string.sub(o._text, 1, 24) .. "'")
+      elseif o._type == "Button" and (o._w or 0) > 0 and o.waymarkLabel and o.waymarkLabel:GetText() ~= "" then
+        check(o, rect(o), "Knopf '" .. tostring(o.waymarkLabel:GetText()) .. "'")
+      elseif o._type == "Slider" then
+        check(o, rect(o), "Regler")
+      end
+    end
+  end
+  return bad
+end
+`;
+
+function ablaufD101_Design(env) {
+  if (env.variant === "nothing") return;
+  const e = bookEnv(env.variant, "Mock.renderAids()");
+  e.exec("UIParent._w, UIParent._h = 1600, 900");
+  e.exec(D101_GEOM);
+  // Beispieldaten: lange Texte (müssen gekürzt werden), mehrere Ziele, eine laufende Farm-Sitzung
+  e.exec(`Mock.currentFinds = {}
+    for i = 1, 30 do Mock.currentFinds[i] = ns.Treasures.newFind("valuables", 1000 + i, nil, { char = ns.charKey(), container = "bags", bag = 0, slot = 1 }, { title = "Fund " .. i .. " mit einem recht langen Namen, damit er gekürzt werden muss", reason = "Grund " .. i .. " der ebenfalls sehr lang ausfällt und in der Karte gekürzt werden muss", score = 300 - i }) end
+    ns.Treasures.find = function() return Mock.currentFinds, {} end
+    for i = 1, 8 do ns.Goals.create({ id = "counter", span = i % 2 == 0 and "today" or "long", text = "Ziel Nummer " .. i .. " mit einem sehr langen Titel, der in der Karte nicht umbrechen darf", target = 10 }) end
+    ns.Goals.invalidate()`);
+  e.exec("ns.Hub.show()");
+  e.exec("ns.Farm.start()");
+  const inner = e.ev("ns.Skin.INNER");
+  const tabs = ["today", "stock", "treasures", "farm", "gold"];
+
+  // 1. Alles innerhalb der Innenfläche, gleiche Kanten, Werte rechtsbündig, Karten mit höchstens zwei Textzeilen
+  for (const tab of tabs) {
+    e.exec(`ns.Hub.setTab(${JSON.stringify(tab)})`);
+    e.advance(1);
+    const bad = e.ev(`Mock.checkInner(ns.Hub.ui.page, ns.Hub.ui.frame, ns.Skin.INNER.right, { [ns.Hub.ui.pageTitle] = true, [ns.Hub.ui.version] = true, [ns.Hub.ui.position] = true })`);
+    same(`D101 ${tab}: alles auf der rechten Seite liegt in der Innenfläche (kein Text und kein Knopf über Schnörkel, Band oder Rand)`, bad, []);
+    const shownRows = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then local rc = Mock.rectOf(r) out[#out + 1] = { kind = r.entry and r.entry.kind, x = rc.x, w = rc.w, h = rc.h } end end return out end)()`);
+    ok(`D101 ${tab}: es gibt gezeigte Zeilen`, shownRows.length > 0, shownRows.length);
+    same(`D101 ${tab}: alle Zeilen haben dieselbe linke Kante und dieselbe Breite (Karten, Balken, Hinweise)`, [...new Set(shownRows.map((r) => Math.round(r.x)))].length + "/" + [...new Set(shownRows.map((r) => Math.round(r.w)))].length, "1/1");
+    const first = shownRows[0];
+    const frameX = e.ev(`Mock.rectOf(ns.Hub.ui.frame).x`);
+    same(`D101 ${tab}: die linke Kante der Zeilen ist die linke Kante der Innenfläche`, Math.round(first.x - frameX), inner.right.x1);
+    const sliderEdge = e.ev(`(function() if not ns.Hub.ui.slider:IsShown() then return false end local rc = Mock.rectOf(ns.Hub.ui.slider) return rc.x + rc.w end)()`);
+    if (sliderEdge) same(`D101 ${tab}: die Bildlaufleiste schließt mit der rechten Kante der Innenfläche ab`, Math.round(sliderEdge - frameX), inner.right.x2);
+    const cards = e.ev(`(function() local CARDS = { loot = true, fsession = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true } local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and CARDS[r.entry.kind] and r.sub then
+      local titled = (r.title:GetText() or "") ~= ""
+      local lines = 0
+      for _, fs in ipairs({ r.title, r.sub, r.where, r.reason }) do if fs:IsShown() and (fs:GetText() or "") ~= "" then lines = lines + 1 end end
+      out[#out + 1] = { r.entry.kind, titled, lines, r.title._maxLines, r.sub._maxLines or 0 } end end return out end)()`);
+    for (const c of cards) {
+      if (["step"].includes(c[0])) continue;
+      if (c[1]) ok(`D101 ${tab}: Karte '${c[0]}' hat höchstens zwei Textzeilen (Titel und Zweittext, je eine Zeile)`, c[2] <= 2 && c[3] === 1 && c[4] <= 1, c);
+      else ok(`D101 ${tab}: Karte '${c[0]}' ohne Titel zeigt ihren Satz auf höchstens zwei Zeilen`, c[2] <= 1 && c[4] <= 2, c);
+    }
+    const values = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.value and r.value:IsShown() and (r.value:GetText() or "") ~= "" and r.entry.kind ~= "step" then local rc = Mock.rectOf(r.value) out[#out + 1] = { r.value._justifyH, rc.x + rc.w } end end return out end)()`);
+    if (values.length > 0) {
+      same(`D101 ${tab}: Werte stehen rechtsbündig in einer festen Spalte (gleiche rechte Kante)`, [values.every((v) => v[0] === "RIGHT"), new Set(values.map((v) => Math.round(v[1]))).size], [true, 1]);
+    }
+  }
+
+  // Gegenprobe: ein Text außerhalb der Innenfläche wird von der Prüfung gefunden (sonst prüfte sie nichts)
+  e.exec(`local fs = ns.Hub.ui.page:CreateFontString(nil, "OVERLAY") fs:SetText("Ausreisser") fs:SetPoint("TOPLEFT", ns.Hub.ui.page, "TOPLEFT", -40, -60) Mock.bogus = fs`);
+  ok("D101 Gegenprobe: ein Text über dem Seitenrand wird von der Innenflächen-Prüfung gefunden", e.ev("Mock.checkInner(ns.Hub.ui.page, ns.Hub.ui.frame, ns.Skin.INNER.right)").length >= 1);
+  e.exec("Mock.bogus:Hide()");
+  // 2. Die linke Seite: Plätze, Modell, Name, Balken und Buffs liegen in der Innenfläche und bündig mit ihren Kanten
+  e.exec("ns.Hub.setTab('today')");
+  e.advance(1);
+  const leftBad = e.ev(`Mock.checkInner(ns.Hub.ui.leftPage, ns.Hub.ui.frame, ns.Skin.INNER.left, { [ns.Hub.ui.leftTitle] = true })`);
+  same("D101 linke Seite: alles liegt in der Innenfläche", leftBad, []);
+  const edges = e.ev(`(function() local P = ns.CharacterPage.ui local fx = Mock.rectOf(ns.Hub.ui.frame).x
+    local first, last = Mock.rectOf(P.slots[1]), Mock.rectOf(P.slots[10]) local xp = Mock.rectOf(P.xp) local box = Mock.rectOf(P.modelBox)
+    return { first.x - fx, first.x + first.w - fx, last.x - fx, last.x + last.w - fx, xp.x - fx, xp.x + xp.w - fx, box.x - fx, box.x + box.w - fx } end)()`);
+  same("D101 linke Seite: Plätze links und rechts bündig mit der Innenfläche, der Erfahrungsbalken über die volle Breite, das Modell dazwischen",
+    edges.map(Math.round), [inner.left.x1, inner.left.x1 + 30, inner.left.x2 - 30, inner.left.x2, inner.left.x1, inner.left.x2, inner.left.x1 + 38, inner.left.x2 - 38]);
+
+  // 3. Überschriften: dunkel und satt, Zierlinie über die volle Breite der Innenfläche, kleines "?" daneben
+  same("D101 Überschriften der Seiten: dunkle Rolle 'title' in voller Deckkraft", [e.ev("ns.Hub.ui.pageTitle._textColor"), e.ev("ns.Hub.ui.leftTitle._textColor")], [e.ev("ns.Theme.c('title')"), e.ev("ns.Theme.c('title')")]);
+  same("D101 Überschriften: die Schrift ist dunkel (Helligkeit der Farbe unter 0,2)", e.ev("ns.Hub.ui.pageTitle._textColor[1] < 0.2 and ns.Hub.ui.pageTitle._textColor[2] < 0.2"), true);
+  same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
+  ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.waymarkIsHelp and ns.Hub.ui.leftHelp.waymarkIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
+  same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.waymarkGlyphKind } end)()`), [true, true, true, "gear"]);
+  same("D101 Kopf des Buchs: 'Waymark' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["Waymark", "Version 0.10.1", true]);
+
+  // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
+  const fresh = bookEnv(env.variant);
+  fresh.exec("ns.Hub.show() ns.Hub.setTab('today')");
+  fresh.advance(1);
+  same("D101 erstes Öffnen: die ausführliche Einleitung steht da, mit dem Knopf 'Verstanden'", [fresh.ev("ns.Hub.ui.intro:GetText() == ns.L.todayIntro"), fresh.ev("ns.Hub.ui.introOk:IsShown()"), fresh.ev("ns.Hub.buttonText(ns.Hub.ui.introOk)")], [true, true, "Verstanden"]);
+  fresh.exec("ns.Hub.ui.introOk._scripts.OnClick(ns.Hub.ui.introOk)");
+  same("D101 nach 'Verstanden': nur noch die kurze Zeile (höchstens 70 Zeichen), der Knopf ist weg", [fresh.ev("ns.Hub.ui.intro:GetText() == ns.L.todayShort"), fresh.ev("#ns.Hub.ui.intro:GetText() <= 70"), fresh.ev("ns.Hub.ui.introOk:IsShown()")], [true, true, false]);
+  fresh.exec("ns.Hub.setTab('stock') ns.Hub.setTab('today')");
+  same("D101 beim nächsten Öffnen bleibt es bei der kurzen Zeile; ein anderer Reiter zeigt seine ausführliche Erklärung noch einmal", [fresh.ev("ns.Hub.ui.intro:GetText() == ns.L.todayShort"), fresh.ev("ns.db.settings.introSeen.today"), fresh.ev("ns.db.settings.introSeen.stock")], [true, true, null]);
+  for (const tab of ["today", "stock", "treasures", "farm", "gold"]) {
+    fresh.exec(`ns.Hub.setTab(${JSON.stringify(tab)})`);
+    const longText = fresh.ev("ns.Hub.introLong()");
+    ok(`D101 Fragezeichen ${tab}: der Tooltip enthält die ausführliche Erklärung`, helpText(fresh, "pageHelp").includes(longText.slice(0, 40)), helpText(fresh, "pageHelp"));
+    ok(`D101 kurze Zeile ${tab}: höchstens 70 Zeichen`, fresh.ev("#ns.Hub.introShort()") <= 70, fresh.ev("ns.Hub.introShort()"));
+  }
+  fresh.exec("ns.setLanguage('en')");
+  fresh.exec("ns.Hub.setTab('today')");
+  ok("D101 englisch: kurze Zeile, Knopf und Tooltip auf Englisch", fresh.ev("ns.Hub.introShort()") === "Your evening, arranged into steps that fit." && fresh.ev("ns.L.introOk") === "Got it" && /evening/.test(helpText(fresh, "pageHelp")), helpText(fresh, "pageHelp"));
+  fresh.clean("D101 Einleitung");
+
+  // 5. Erklärsatz unter einem Abschnittsbalken ist der Tooltip des Balkens (kleines Fragezeichen im Balken)
+  e.exec("ns.Hub.setTab('treasures') ns.Act.setEnabled('shopping', true) ns.Hub.refresh()");
+  e.advance(1);
+  e.exec("ns.Hub.scrollTo(1000)");
+  const bar = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "heading" and r.section and r.section.help and r.section.help:IsShown() then GameTooltip._added = nil r.section.help._scripts.OnEnter(r.section.help) return { r.entry.help, table.concat(GameTooltip._added or {}, "|") } end end return nil end)()`);
+  ok("D101 Abschnittsbalken mit Erklärung: ein Fragezeichen im Balken zeigt sie im Tooltip (kein Dauertext darunter)", !!bar && bar[0] === bar[1] || (bar && bar[1].includes(bar[0])), bar);
+  same("D101 unter den Abschnittsbalken steht kein Erklärsatz mehr als Zeile", e.ev(`(function() local n = 0 for i, en in ipairs(ns.Hub.entries()) do if en.kind == "note" and ns.Hub.entries()[i - 1] and ns.Hub.entries()[i - 1].kind == "heading" and (en.text == ns.L.shopExplain or en.text == ns.L.ruleObsoleteExplain or en.text == ns.L.obsoleteCheckExplain or en.text == ns.L.carryExplain) then n = n + 1 end end return n end)()`), 0);
+  e.exec("ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
+  e.advance(1);
+  same("D101 Reiter Gold ohne Scan: der leere Zustand nennt groß den nächsten Schritt (Satz unter dem Stand bleibt)", e.ev("ns.GoldPage.ui.note:IsShown()"), true);
+
+  // 6. Alle Fenster nutzen dieselben Bausteine: Pergament-Ausschnitt, schlichter Metallrahmen, Knöpfe mit Tiefe
+  e.exec(`ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh() ns.GoalWizard.open() ns.Hub.ui.menu:Show() ns.Hub.ui.confirm:Show() ns.Hub.openGoalMenu()
+    ns.GoalBar.dialog({ text = "Frage", hint = "Hinweis", edit = true, value = "x", yes = "OK", onYes = function() end })
+    ns.Planner.active = function() return { title = "Test", startedAt = time(), kind = "quest", char = ns.charKey() } end ns.Tracker.refresh()`);
+  const wins = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w then
+    out[#out + 1] = { f._name or "?", w.paper == true, w.art ~= nil and w.artCropped == true, w.metal ~= nil and w.metal.simple == true, w.ornament == nil and w.corners == nil } end end return out end)()`);
+  ok("D101 es gibt mindestens sieben Fenster mit dem Baukasten (Leiste, Tracker, Assistent, Menü, Einstellungen, Rückfrage, Feld)", wins.length >= 7, wins.length);
+  same("D101 alle kleinen Fenster: Pergament, Ausschnitt der Seitengrafik, schlichter Metallrahmen, keine selbst gezeichneten Linien", wins.map((w) => w.slice(1)), wins.map(() => [true, true, true, true]));
+  const buttons = e.ev(`(function() local n, bad = 0, {} for _, f in ipairs(Mock.frames) do local k = f.waymarkKind
+    if k == "normal" or k == "primary" or k == "small" or k == "icon" then n = n + 1 if not f.waymarkRim and not f.waymarkSkinned then bad[#bad + 1] = f.waymarkLabel and f.waymarkLabel:GetText() or "?" end end end return { n, bad } end)()`);
+  ok("D101 alle Knöpfe sind dieselbe Knopf-Art mit Tiefe (Rand, Oberkante, Unterkante) oder der rote Schließen-Knopf", buttons[0] > 20 && buttons[1].length === 0, buttons);
+  same("D101 Schließen-Knöpfe aller kleinen Fenster: der rote Knopf des Spiels, gleich groß (22)", e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w and w.close then out[#out + 1] = { w.close.waymarkSkinned, w.close._w } end end return out end)()`).every((c) => c[0] === true && c[1] === 22), true);
+  // Qualität: der Name steht dunkel, die Qualität zeigt der Rahmen des Symbols
+  same("D101 Qualitätsfarbe auf Pergament: der Name ist dunkel (Rolle text), nicht in der Qualitätsfarbe", e.ev("{ ns.Theme.qualityTextRGB(4) }"), e.ev("{ ns.Theme.rgba('text') }").slice(0, 3));
+
+  // 7. Kontraste auf Pergament: Haupttext mindestens 7 : 1 gegen #b8935a, alles andere mindestens 4,5 : 1; Knopfschrift auf dem Knopf
+  const contrast = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+    local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+    local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
+    local T = ns.Theme local ground = { 0.722, 0.576, 0.353 } local out = {}
+    for _, role in ipairs({ "text", "title", "valueText" }) do out["main " .. role] = ratio(T.c(role), ground) end
+    for _, role in ipairs({ "muted", "detail", "doneText", "hint", "error", "live", "farmRun", "farmPause", "farmEnd" }) do out["side " .. role] = ratio(T.c(role), ground) end
+    out["btnText auf btnBottom"] = ratio(T.c("btnText"), T.c("btnBottom")) out["btnText auf btnTop"] = ratio(T.c("btnText"), T.c("btnTop"))
+    out["primText auf primBottom"] = ratio(T.c("primText"), T.c("primBottom")) out["primText auf primTop"] = ratio(T.c("primText"), T.c("primTop"))
+    out["btnOffText auf btnOffTop"] = ratio(T.c("btnOffText"), T.c("btnOffTop")) return out end)()`);
+  for (const [name, value] of Object.entries(contrast)) {
+    const need = name.startsWith("main ") ? 7 : name.startsWith("btnOff") ? 3 : 4.5;
+    ok(`D101 Kontrast ${name}: mindestens ${need} : 1`, value >= need, value.toFixed(2));
+  }
+
+  // 8. Ausweichen: fehlt der schlichte Rahmen, gilt der normale; fehlt auch der, der feine Rand; ohne Datei im Atlas die Pergament-Farbfläche
+  const fallback = (before, expr) => {
+    const f = bookEnv(env.variant, before);
+    f.exec("ns.Hub.show() ns.Hub.ui.menu:Show()");
+    const result = f.ev(expr);
+    f.clean("D101 Rückfall");
+    return result;
+  };
+  same("D101 ohne schlichten Rahmen: der normale Metallrahmen", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.waymarkWin.metal ~= nil, ns.Hub.ui.menu.waymarkWin.metal.simple }"), [true, false]);
+  same("D101 ohne jeden kleinen Metallrahmen: der feine Rand von Modern warm (Pergament bleibt)", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true Mock.atlasMissing['UI-Frame-Metal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.waymarkWin.metal == nil, ns.Hub.ui.menu.waymarkWin.edges ~= nil, ns.Hub.ui.menu.waymarkWin.paper }"), [true, true, true]);
+  same("D101 ohne Datei und Koordinaten im Atlas: die Pergament-Farbfläche statt des Ausschnitts", fallback("Mock.atlasNoFile = true", "{ ns.Hub.ui.menu.waymarkWin.artCropped, ns.Hub.ui.menu.waymarkWin.art._color ~= nil }"), [false, true]);
+
+  // 9. Modern warm und Klassisch bleiben, wie sie sind: der Baukasten greift nur im Buch
+  for (const look of ["warm", "classic"]) {
+    const w = bookEnv(env.variant, null);
+    w.exec(`ns.db.settings.look = ${JSON.stringify(look)} ns.Theme.forget()`);
+    w.exec("ns.GoalWizard.open()");
+    same(`D101 ${look}: kein Pergament-Baukasten (waymarkWin.paper ist nicht gesetzt)`, w.ev("ns.GoalWizard.ui.win.paper == nil"), true);
+    w.clean(`D101 ${look}`);
+  }
+  e.clean("D101 Design");
+}
+
 function ablaufB1_Zauberbuch(env) {
   const nothing = env.variant === "nothing";
   // 1. Alle Atlanten da: das Buch wird gebaut
@@ -9032,7 +9303,7 @@ function ablaufB1_Zauberbuch(env) {
     e.clean("B1 nothing");
     return;
   }
-  same("B1 Buch: Fenster 960 x 600, rechte Seite 580 breit, linke Seite 'Dein Charakter'", [e.ev("ns.Hub.ui.frame._w"), e.ev("ns.Hub.ui.frame._h"), e.ev("ns.Hub.ui.page._w"), e.ev("ns.Hub.ui.leftTitle:GetText()")], [960, 600, 580, "Dein Charakter"]);
+  same("B1 Buch: Fenster 960 x 600, rechte Seite so breit wie ihre Innenfläche plus 2 x 16, linke Seite 'Dein Charakter'", [e.ev("ns.Hub.ui.frame._w"), e.ev("ns.Hub.ui.frame._h"), e.ev("ns.Hub.ui.page._w"), e.ev("ns.Hub.ui.leftTitle:GetText()")], [960, 600, e.ev("ns.Skin.INNER.right.x2 - ns.Skin.INNER.right.x1 + 32"), "Dein Charakter"]);
   same("B1 Buch: Kopf, linke und rechte Seite kommen aus den Atlanten", [e.ev("ns.Hub.ui.win.head._atlas"), e.ev("ns.Hub.ui.win.left._atlas"), e.ev("ns.Hub.ui.win.right._atlas")],
     ["spellbook-background-evergreen-header", "spellbook-background-evergreen-left", "spellbook-background-evergreen-right"]);
   same("B1 Buch: Metallrahmen mit vier Ecken (in Atlas-Größe) und vier Kanten", [e.ev("ns.Hub.ui.win.metal.tl._atlas"), e.ev("ns.Hub.ui.win.metal.tr._atlas"), e.ev("ns.Hub.ui.win.metal.bl._atlas"), e.ev("ns.Hub.ui.win.metal.br._atlas"), e.ev("ns.Hub.ui.win.metal.top._atlas"), e.ev("ns.Hub.ui.win.metal.bottom._atlas"), e.ev("ns.Hub.ui.win.metal.leftEdge._atlas"), e.ev("ns.Hub.ui.win.metal.rightEdge._atlas"), e.ev("ns.Hub.ui.win.metal.tl._w")],
@@ -9045,7 +9316,7 @@ function ablaufB1_Zauberbuch(env) {
   same("B1 Buch: Klick auf Stand wechselt den Reiter, die Überschrift der Seite folgt", [e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.pageTitle:GetText()")], [false, true, "Stand"]);
   same("B1 Buch: Überschriften als farbige Abschnittsbalken (Stand: Deine Ziele grün, Charaktere blau)", e.ev(`(function() local out = {} for _, row in ipairs(ns.Hub.ui.rows) do if row:IsShown() and row.entry and row.entry.kind == "heading" then out[#out + 1] = { row.entry.tone, row.section:IsShown() } end end return out end)()`),
     [["green", true], ["blue", true]]);
-  same("B1 Buch: Zierlinien unter beiden Überschriften (Atlas) und Fußzeilen mit Bedienhinweis", [e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.pageDivider._atlas"), /ziehst|Maustaste/.test(e.ev("ns.Hub.ui.footLeft:GetText()")), /Mausrad/.test(e.ev("ns.Hub.ui.footRight:GetText()"))], ["spellbook-divider", "spellbook-divider", true, true]);
+  same("B1 Buch: Zierlinien unter beiden Überschriften (Atlas); die Bedienhinweise stehen im Tooltip des Fragezeichens neben der Überschrift", [e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.pageDivider._atlas"), /ziehst|Maustaste|dreht/.test(helpText(e, "leftHelp")), /Mausrad/.test(helpText(e, "pageHelp"))], ["spellbook-divider", "spellbook-divider", true, true]);
   same("B1 Buch: Bildlaufleiste aus Atlanten, Suchfeld mit Lupe", [e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.goalSearch.waymarkSkinned")], ["minimal-scrollbar-small-thumb-middle", true]);
   same("B1 Buch: Schließen-Knopf ist der rote Knopf des Spiels", [e.ev("ns.Hub.ui.close.waymarkSkinned"), e.ev("ns.Hub.ui.close:GetText()")], [true, "×"]);
   e.exec("ns.Hub.ui.close._scripts.OnClick(ns.Hub.ui.close)");
@@ -9098,7 +9369,7 @@ function ablaufB1_Zauberbuch(env) {
   // 5. Englisch
   e = bookEnv(env.variant);
   e.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.show()");
-  same("B1 englisch: Überschriften und Fußzeile des Buchs", [e.ev("ns.Hub.ui.leftTitle:GetText()"), e.ev("ns.Hub.ui.pageTitle:GetText()"), /Drag to turn the model/.test(e.ev("ns.Hub.ui.footLeft:GetText()"))], ["Your character", "Today", true]);
+  same("B1 englisch: Überschriften und Fußzeile des Buchs", [e.ev("ns.Hub.ui.leftTitle:GetText()"), e.ev("ns.Hub.ui.pageTitle:GetText()"), /Drag to turn the model/.test(helpText(e, "leftHelp"))], ["Your character", "Today", true]);
   e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   same("B1 englisch: Einstellung Effekte mit Satz 'wofür'", [e.ev("ns.Hub.ui.settings.labels.effects:GetText()"), /Turn off if this feels too busy/.test(e.ev("ns.Hub.ui.settings.whys.effects:GetText()"))], ["Effects", true]);
   e.clean("B1 englisch");
@@ -9137,7 +9408,7 @@ function ablaufB2_Kontrast(env) {
   ok("B2 Schriftgrößen: Seitenüberschrift ab 22, Fließtext ab 12, Zweitzeilen ab 11", sizes.display >= 22 && sizes.body >= 12 && sizes.line >= 12 && sizes.intro >= 12 && sizes.rowTitle >= 12 && sizes.note >= 11, sizes);
   // Auf dunklem Grund: die Leiste ist dunkel, ihre Texte sind hell und tragen die Schrift für Dunkel
   e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
-  same("B2 Leiste: dunkler Grund (Zauberbuch), Texte darin sind hell (Schrift für Dunkel)", e.ev(`(function() local fs = ns.GoalBar.ui.title local font = _G[fs._inherits] return { ns.GoalBar.ui.win.dark, fs.waymarkDark, string.sub(fs._inherits, -2), font.color[1] > 0.6 } end)()`), [true, true, "Dk", true]);
+  same("B2 Leiste: Pergament (Zauberbuch), nur der Titel auf der dunklen Kopfleiste ist hell (Schrift für Dunkel)", e.ev(`(function() local fs = ns.GoalBar.ui.title local font = _G[fs._inherits] return { ns.GoalBar.ui.win.paper, fs.waymarkDark, string.sub(fs._inherits, -2), font.color[1] > 0.6 } end)()`), [true, true, "Dk", true]);
   e.clean("B2");
 }
 
@@ -9182,7 +9453,7 @@ function ablaufB4_LeisteBuch(env) {
   if (env.variant === "nothing") return;
   const e = bookEnv(env.variant);
   e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.create({ id = "check", span = "long", text = "Post leeren" }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
-  same("B4 Leiste im Zauberbuch: dunkler, deckender Grund (kein Pergament-Atlas), Deckkraft mindestens 0,92", [e.ev("ns.GoalBar.ui.win.art"), e.ev("ns.GoalBar.ui.win.dark"), e.ev("ns.GoalBar.ui.win.alpha >= 0.92")], [null, true, true]);
+  same("B4 Leiste im Zauberbuch: Pergament mit Metallrahmen (wie alle Fenster), Deckkraft mindestens 0,85", [e.ev("ns.GoalBar.ui.win.art ~= nil"), e.ev("ns.GoalBar.ui.win.paper"), e.ev("ns.GoalBar.ui.win.metal ~= nil"), e.ev("ns.GoalBar.ui.win.alpha >= 0.85")], [true, true, true, true]);
   const heads = e.ev(`(function() local out = {} for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.section and row.section:IsShown() then out[#out + 1] = { row.title:GetText(), row.section.label:GetText() } end end return out end)()`);
   same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["HEUTE", "HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
   same("B4 Leiste: Breite wie bisher (260), Symbole in Rahmen aus dem Atlas", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.waymarkBorder._atlas")], [260, "spellbook-item-iconframe"]);
@@ -9224,11 +9495,11 @@ function ablaufB5_Charakterseite(env) {
   e.exec("local b = ns.CharacterPage.ui.slots[2] b._scripts.OnLeave(b)");
   // Name, Stufe, Klasse
   same("B5 Name, Stufe und Klasse", [e.ev(`${P}.name:GetText()`), e.ev(`${P}.level.label:GetText()`)], ["Waldläufer", "Stufe 60 · Jäger"]);
-  same("B5 Klassenfarbe aus RAID_CLASS_COLORS auf dem dunklen Balken", e.ev(`${P}.level.label._textColor`), [0.67, 0.83, 0.45, 1]);
+  same("B5 Klassenfarbe aus RAID_CLASS_COLORS als kleiner Punkt vor der Zeile (die Schrift bleibt dunkel)", e.ev(`${P}.level.dot._color`), [0.67, 0.83, 0.45]);
   // Erfahrung, Erholung, EXP-Buffs: Stufe 20
   e.exec("GetMaxPlayerLevel = function() return 60 end Mock.world.player.level = 20 Mock.world.player.rested = 400 Mock.setAura(1243969, 720, 1) ns.XpBuffs.check() ns.Hub.refresh()");
   same("B5 Erfahrungsbalken Stufe 20: ein Viertel gefüllt, Text mit Tausenderpunkt und Erholung", [e.ev(`${P}.xp.waymarkProgress`), e.ev(`${P}.xpText:GetText()`), e.ev(`${P}.xpRest:IsShown()`)], [0.25, "250 von 1.000 Erfahrung · Erholung: 40 %", true]);
-  same("B5 Erholung in Blau: 40 Prozent der Stufe (der Rest des Balkens ist 75 Prozent lang)", e.ev(`${P}.xpRest._w`), 120);
+  same("B5 Erholung in Blau: 40 Prozent der Stufe (der Rest des Balkens ist 75 Prozent lang)", e.ev(`${P}.xpRest._w`), Math.floor((e.ev("ns.Skin.INNER.left.x2 - ns.Skin.INNER.left.x1") - 2) * 0.4));
   same("B5 EXP-Buffs: Abschnitt grün mit Zähler, drei Zeilen mit Spielsymbol, Text der Leiste", [e.ev(`${P}.buffHead:IsShown()`), e.ev(`${P}.buffHead.label:GetText()`), e.ev(`${P}.buffHead.countText:GetText()`), e.ev(`${P}.buffRows[1]:IsShown()`), e.ev(`${P}.buffRows[1].text:GetText()`), e.ev(`${P}.buffRows[3]:IsShown()`)],
     [true, "EXP-BUFFS", "2/3", true, "Essen +5 % · noch 12 min", true]);
   same("B5 EXP-Buffs: dieselben Daten wie die Leiste (Zeile für Zeile)", e.ev(`(function() local rows = ns.XpBuffs.rows() local out = {} for i, r in ipairs(rows) do out[i] = r.text end return out end)()`), e.ev(`(function() local out = {} for i, row in ipairs(${P}.buffRows) do if row:IsShown() then out[#out + 1] = row.text:GetText() end end return out end)()`));
@@ -9650,7 +9921,7 @@ function ablaufK2_KannWegFenster(env) {
     const seen = [];
     for (let offset = 0; offset < 12; offset++) {
       const part = env.ev(`(function() ns.Hub.scrollTo(${offset}) local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then
-        out[#out + 1] = { r.title:GetText() or "", r.reason:GetText() or "", (r.section and r.section:IsShown()) and r.section.countText:GetText() or "" } end end return out end)()`);
+        out[#out + 1] = { r.title:GetText() or "", r.reason:GetText() or "", (r.section and r.section:IsShown()) and r.section.countText:GetText() or "", (r.section and r.section:IsShown() and r.section.helpFn) and r.section.helpFn() or "" } end end return out end)()`);
       for (const row of part) if (!seen.some((x) => x[0] === row[0] && x[1] === row[1])) seen.push(row);
     }
     return seen;
@@ -9661,14 +9932,14 @@ function ablaufK2_KannWegFenster(env) {
   same("Kann weg: der Abschnitt nennt die Anzahl der sicheren Funde (1)", BOOK ? head[2] : / \(1\)$/.test(head[0]), BOOK ? "1" : true);
   const check = rows.find((r) => /^(BITTE PRÜFEN|Bitte prüfen)/.test(r[0]));
   ok("Kann weg: unsichere Funde stehen unter einem eigenen Unterabschnitt 'Bitte prüfen' mit eigener Anzahl (2) und eigenem Satz",
-    !!check && (BOOK ? check[2] === "2" : / \(2\)$/.test(check[0])) && rows.some((r) => r[1] === "Hier ist Waymark nicht sicher. Nichts davon ungeprüft wegwerfen."), rows);
+    !!check && (BOOK ? check[2] === "2" : / \(2\)$/.test(check[0])) && rows.some((r) => (BOOK ? r[3] : r[1]) === "Hier ist Waymark nicht sicher. Nichts davon ungeprüft wegwerfen."), rows);
   const at = (title) => rows.findIndex((r) => r[0] === title);
   const checkAt = rows.indexOf(check);
   ok("Kann weg: erst der sichere Fund, dann der Unterabschnitt, darunter die unsicheren Funde",
     at("Verlorenes Amulett") > rows.indexOf(head) && at("Verlorenes Amulett") < checkAt && at("Unbekannter Schlüssel") > checkAt && at("Verkäufliche Rolle") > checkAt, rows.map((r) => r[0]));
   ok("Kann weg: ohne Schatz-Funde steht der leere Zustand als Zeile oben (nicht als Text über der Liste)",
     /Nichts gefunden|Bank und deinen Briefkasten/.test(rows[0][1]) && env.ev("ns.Hub.ui.empty:IsShown()") === false, rows[0]);
-  ok("Kann weg: der Satz 'wofür' steht unter der Überschrift", rows.some((r) => /Wegwerfen oder verkaufen machst du selbst/.test(r[1])), rows);
+  ok("Kann weg: der Satz 'wofür' steht unter der Überschrift (im Buch im Tooltip des Balkens)", rows.some((r) => /Wegwerfen oder verkaufen machst du selbst/.test(BOOK ? r[3] : r[1])), rows);
   same("Kann weg: die drei Funde stehen mit Namen im Abschnitt", ["Verlorenes Amulett", "Unbekannter Schlüssel", "Verkäufliche Rolle"].map((t) => rows.some((r) => r[0] === t)), [true, true, true]);
   // Die Einstellung im Menü: Satz 'wofür', an, Wechsel blendet den Abschnitt aus und ein
   same("Kann weg: Einstellung im Menü ist an und hat einen Satz 'wofür'",
@@ -9703,7 +9974,7 @@ function ablaufK2_KannWegFenster(env) {
   env.fire("BAG_UPDATE_DELAYED");
   env.advance(2);
   const enCheck = collectRows();
-  ok("Kann weg: englischer Unterabschnitt 'Please check' mit Satz", enCheck.some((r) => /^(PLEASE CHECK|Please check)/.test(r[0])) && enCheck.some((r) => r[1] === "Waymark isn't sure about these. Don't throw any of them away without checking."), enCheck);
+  ok("Kann weg: englischer Unterabschnitt 'Please check' mit Satz", enCheck.some((r) => /^(PLEASE CHECK|Please check)/.test(r[0])) && enCheck.some((r) => (BOOK ? r[3] : r[1]) === "Waymark isn't sure about these. Don't throw any of them away without checking."), enCheck);
   env.clean("Kann weg Fenster");
 }
 
@@ -9727,7 +9998,7 @@ function ablaufK82_KleinePunkte(env) {
   // 1. Bildlauf im Buch: viele hohe Karten, ganz nach unten blättern. Der letzte Eintrag ist mit EINEM Bildlauf ganz zu sehen (Schätzwert 62 < echte Höhe).
   e.exec(`for i = 1, 14 do ns.Goals.create({ id = "counter", span = "long", text = "Ziel Nummer " .. i .. " mit einem sehr langen Titel, der in der Karte auf mehrere Zeilen umbricht und sie hoch macht", target = 10 }) end ns.Goals.invalidate() ns.Hub.show() ns.Hub.setTab('stock')`);
   const bottom = () => e.ev(`(function() local shown, last, sum, tallest = 0, nil, 0, 0 for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then shown = shown + 1 last = r.entry sum = sum + r:GetHeight() tallest = math.max(tallest, r:GetHeight()) end end
-    local entries = ns.Hub.entries() return { ns.Hub.offset() + shown == #entries, last == entries[#entries], ns.Hub.offset(), tallest > 62, sum } end)()`);
+    local entries = ns.Hub.entries() return { ns.Hub.offset() + shown == #entries, last == entries[#entries], ns.Hub.offset(), tallest >= 44, sum } end)()`);
   // Je ein weiterer Zweitcharakter mit langem Namen macht die Karten am Ende der Liste höher als der Schätzwert: mehrere Längen der Liste prüfen
   const atEnd = [];
   for (let i = 1; i <= 24; i++) {
@@ -9742,7 +10013,7 @@ function ablaufK82_KleinePunkte(env) {
   same("K82 Bildlauf im Buch: auch wenn die Schätzung für die letzten Karten viel zu klein war, zeigt EIN Blättern ans Ende den letzten Eintrag ganz", [stale[0], stale[1]], [true, true]);
   e.exec("ns.Hub.scrollTo(1000)");
   const first = bottom(); if (false) console.log("DBG", JSON.stringify(first), JSON.stringify(e.ev("(function() local t = {} for i, en in ipairs(ns.Hub.entries()) do t[#t+1] = en.height or -1 end return t end)()")), e.ev("ns.Hub.ui.slider._max"), e.ev("(function() local t = {} for i, en in ipairs(ns.Hub.entries()) do t[#t+1] = en.kind end return table.concat(t, \",\") end)()"), e.ev("#ns.Goals.list()"));
-  same("K82 Bildlauf im Buch: ein einziges Blättern ans Ende zeigt den letzten Eintrag (Karten sind höher als 62)", [first[0], first[1], first[3]], [true, true, true]);
+  same("K82 Bildlauf im Buch: ein einziges Blättern ans Ende zeigt den letzten Eintrag (Karten sind 44 hoch)", [first[0], first[1], first[3]], [true, true, true]);
   e.exec("ns.Hub.scrollBy(1)");
   const second = bottom();
   same("K82 Bildlauf im Buch: ein weiterer Schritt nach unten ändert nichts mehr (nicht zweimal blättern)", [second[0], second[1], second[2]], [true, true, first[2]]);
@@ -9752,8 +10023,8 @@ function ablaufK82_KleinePunkte(env) {
   same("K82 Bildlauf im Buch: der Regler endet genau am gezeigten Ende", e.ev("ns.Hub.ui.slider._max == ns.Hub.offset()"), true);
   // 2. Balkengrund auf Dunkel: Leiste und Tracker nehmen dkBarBg und dkBarEdge, das Buch (Pergament) bleibt bei barBg
   e.exec("ns.GoalBar.applySettings() ns.GoalBar.refresh()");
-  const barRow = e.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj and row.barObj.waymarkDark then return { row.barObj.waymarkDark, row.barObj.track._color, row.barObj.edge._color } end end end)()`);
-  same("K82 Leiste: leerer Balkengrund auf dunklem Grund ist die Rolle dkBarBg mit feinem Rand dkBarEdge", barRow, [true, e.ev("ns.Theme.c('dkBarBg')"), e.ev("ns.Theme.c('dkBarEdge')")]);
+  const barRow = e.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj then return { row.barObj.waymarkDark or false, row.barObj.track._color, row.barObj.edge._color } end end end)()`);
+  same("K82 Leiste (Pergament seit 0.10.1): der Balkengrund ist wie im Hauptfenster die Rolle barBg", barRow, [false, e.ev("ns.Theme.c('barBg')"), e.ev("ns.Theme.c('barEdge')")]);
   same("K82 Hauptfenster (Pergament): der Balken bleibt bei barBg", e.ev(`(function() local bar = ns.Hub.ui.rows[1].barObj return { bar.waymarkDark or false, bar.track._color } end)()`), [false, e.ev("ns.Theme.c('barBg')")]);
   const bars = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
@@ -9778,10 +10049,9 @@ function ablaufK82_KleinePunkte(env) {
   e.exec("ns.Planner.active = function() return { title = 'Test', startedAt = time(), kind = 'quest', char = ns.charKey() } end ns.Tracker.refresh()");
   const frames = { Assistent: "ns.GoalWizard.ui.frame", Leiste: "ns.GoalBar.ui.frame", Tracker: "ns.Tracker.ui.frame", Menü: "ns.Hub.ui.menu", Rückfrage: "ns.Hub.ui.confirm", Einstellungen: "ns.Hub.ui.goalMenu" };
   for (const [name, expr] of Object.entries(frames)) {
-    same(`K82 ${name}: Rahmen mit feiner zweiter Linie und acht Eckzierden`, e.ev(`(function() local w = ${expr}.waymarkWin return { w ~= nil and w.ornament ~= nil, w ~= nil and w.corners ~= nil and #w.corners } end)()`), [true, 8]);
+    // 0.10.1: alle kleinen Fenster haben dieselben Bausteine: Pergament (Ausschnitt der Seitengrafik), schlichter Metallrahmen (acht Atlanten)
+    same(`K82 ${name}: Pergament und schlichter Metallrahmen (vier Ecken, vier Kanten) statt selbst gezeichneter Linien`, e.ev(`(function() local w = ${expr}.waymarkWin return { w ~= nil and w.paper, w ~= nil and w.art ~= nil and w.artCropped, w ~= nil and w.metal ~= nil and w.metal.simple, w ~= nil and w.ornament == nil and w.corners == nil } end)()`), [true, true, true, true]);
   }
-  same("K82 Eckzierden: auf Dunkel in Gold (goldEdge), auf Pergament in der Randfarbe border", [e.ev("ns.GoalBar.ui.win.corners[1]._color").slice(0, 3), e.ev("ns.GoalWizard.ui.win.corners[1]._color").slice(0, 3)],
-    [e.ev("ns.Theme.c('goldEdge')").slice(0, 3), e.ev("ns.Theme.c('border')").slice(0, 3)]);
   // 7. Hinweis-Farbe auf allen Gründen des Buchs
   const hint = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
@@ -9790,10 +10060,10 @@ function ablaufK82_KleinePunkte(env) {
   ok("K82 Rolle 'hint' hat auf bgTop, bgBottom und parchment mindestens 4,5 : 1", hint.every((r) => r >= 4.5), hint);
   // 9. Deckkraft-Regler: im Zauberbuch ein zusätzlicher Satz
   e.exec("ns.Hub.refreshGoalMenu()");
-  same("K82 Einstellungen: im Zauberbuch nennt der Satz zur Deckkraft, dass die Leiste gut deckend bleibt", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("Im Aussehen Zauberbuch bleibt die Leiste immer gut deckend, damit die Schrift lesbar ist."), true);
+  same("K82 Einstellungen: im Zauberbuch nennt der Satz zur Deckkraft, dass sie für das Pergament gilt und nie unter 0,85 fällt", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("Im Aussehen Zauberbuch gilt die Deckkraft für das Pergament und fällt nie unter 85 %, damit die Schrift lesbar ist."), true);
   same("K82 Einstellungen: die anderen Sätze bleiben unverändert (Größe)", e.ev("ns.Hub.ui.goalMenu.whys.barScale:GetText() == ns.L.gsScaleWhy"), true);
   e.exec("ns.setLanguage('en') ns.Hub.refreshGoalMenu()");
-  same("K82 Einstellungen englisch: der Satz zur Deckkraft im Zauberbuch", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("In the Spellbook look the bar always stays mostly opaque so the text remains readable."), true);
+  same("K82 Einstellungen englisch: der Satz zur Deckkraft im Zauberbuch", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("In the Spellbook look the opacity applies to the parchment and never drops below 85 %, so the text stays readable."), true);
   e.exec("ns.setLanguage('de')");
   // 6. Tooltip-Farben stehen als Rollen im Theme
   same("K82 Tooltip-Zeilen im Charakterfenster: Farben kommen aus Theme (tipText, tipMuted, tipBetter)", [e.ev("ns.Theme.c('tipText')"), e.ev("ns.Theme.c('tipMuted')"), e.ev("ns.Theme.c('tipBetter')")], [[1, 1, 1, 1], [0.8, 0.8, 0.8, 1], [0.4, 1, 0.4, 1]]);
@@ -10589,7 +10859,8 @@ function ablaufF9_FarmFenster(env) {
   const rows = () => env.ev(`(function() local t = {} for i, r in ipairs(${T}.rows) do if r:IsShown() then t[#t + 1] = { r.name:GetText(), r.count:GetText(), r.src:GetText() } end end return t end)()`);
   same("F9 Liste nach Wert: Mondstein (A), Wolfsfell x10 (H), Lappen x2 (E)", rows().map((r) => [/^Zerrissener L.*…$/.test(r[0]) ? "Zerrissener L…" : r[0], r[1], r[2]]), [["Mondstein", "", "A"], ["Wolfsfell", "x10", "H"], ["Zerrissener L…", "x2", "E"]]); // der Name wird auf die Breite gekürzt
   const colors = env.ev(`(function() local t = {} for i = 1, 3 do local c = ${T}.rows[i].name._textColor or {} t[i] = { c[1] or c.r, c[2] or c.g, c[3] or c.b } end return t end)()`);
-  same("F9 Namen in Qualitätsfarbe (rare blau, gewöhnlich weiß, Plunder grau)", colors, [[0.3, 0.62, 1], [1, 1, 1], [0.62, 0.62, 0.62]]);
+  same("F9 Namen in Qualitätsfarbe (rare blau, gewöhnlich weiß, Plunder grau); im Buch (0.10.1) steht der Name dunkel und die Qualität zeigt der Rahmen des Symbols", colors,
+    BOOK ? [0, 1, 2].map(() => env.ev("ns.Theme.c('text')").slice(0, 3)) : [[0.3, 0.62, 1], [1, 1, 1], [0.62, 0.62, 0.62]]);
   const tip = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()"); };
   const tipA = tip(`${T}.rows[1]`);
   ok("F9 Tooltip der Zeile: Gegenstand und Preisquelle ausgeschrieben", tipA.some((c) => /^SetHyperlink:/.test(c)) && tipA.some((c) => /A = Auktionshaus/.test(c)), tipA);
@@ -11283,7 +11554,7 @@ function ablaufG5_ReiterGold(env) {
   const texts = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.rate then t[#t + 1] = e.reason end end return t end)()");
   ok("G5 Zuversicht: eine Sitzung 'grobe Schätzung', zwei Sitzungen mit Dauer", /aus 1 Sitzung, 2 h 0 min – grobe Schätzung$/.test(texts[0]) && /aus 2 Sitzungen, 2 h 30 min$/.test(texts[1]), texts);
   // Tooltip der Zeilen
-  env.exec("Mock.clearTip() local w = ns.Hub.ui.rows[3] w._scripts.OnEnter(w)");
+  env.exec("Mock.clearTip() local w = (function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'gold' then return r end end end)() w._scripts.OnEnter(w)");
   ok("G5 Tooltips nennen die Herkunft (Quelle, Alter, Abzug)", env.ev("Mock.tipCalls()").some((c) => /Preis: |Abzug|Scan|Auctionator/.test(c)), env.ev("Mock.tipCalls()"));
   // Aussehen: im Buch passen fünf Symbolknöpfe vor den Titel
   const tabs = env.ev("(function() local t = {} for _, b in ipairs({ ns.Hub.ui.tabToday, ns.Hub.ui.tabStock, ns.Hub.ui.tabTreasures, ns.Hub.ui.tabFarm, ns.Hub.ui.tabGold }) do t[#t + 1] = b:IsShown() end return t end)()");
@@ -11307,7 +11578,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in Waymark.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.10.0", "0.10.0"]);
+  same("G6 Version in Waymark.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.10.1", "0.10.1"]);
   env.clean("G6");
 }
 
@@ -11573,6 +11844,7 @@ const PLAN = [
   [ablaufB3_Effekte, BOTH],
   [ablaufB4_LeisteBuch, BOTH],
   [ablaufB5_Charakterseite, [...BOTH, "nothing"]],
+  [ablaufD101_Design, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
   [ablaufK5_LogUnvollstaendig, BOTH],

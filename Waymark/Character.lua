@@ -25,12 +25,13 @@ ns.CharacterPage = Page
 local ui = { slots = {}, buffRows = {} }
 Page.ui = ui
 
-local W = 302 -- Breite des Inhalts der Seite
-local X0 = 14 -- Abstand vom linken Rand der Seite
-local SLOT, GAP = 32, 3 -- Größe eines Platzes und Abstand
+-- 0.10.1: alles liegt in der Innenfläche der linken Seite (Skin.INNER.left): Plätze links und rechts bündig mit ihren Kanten, das Modell dazwischen
+local W = Skin.INNER.left.x2 - Skin.INNER.left.x1 -- Breite des Inhalts der Seite
+local X0 = 0 -- Abstand vom linken Rand der Seite (die Seite beginnt an der linken Kante der Innenfläche)
+local SLOT, GAP = 30, 3 -- Größe eines Platzes und Abstand
 local COL_H = 6 * SLOT + 5 * GAP -- Höhe einer Spalte mit sechs Plätzen
 local MODEL_W = W - 2 * (SLOT + 8)
-local ROW_H = 19 -- Höhe einer Zeile der EXP-Buffs
+local ROW_H = Skin.METRIC.compact -- Höhe einer Zeile der EXP-Buffs (kompakte Zeile)
 local MAX_BUFF_ROWS = 3
 local ZOOM_MAX, ZOOM_STEP = 0.6, 0.1
 local TURN_SPEED = 0.012 -- Bogenmaß je Punkt Mausweg
@@ -292,6 +293,9 @@ local function buildModel(parent)
   ui.rim:SetAllPoints(ui.modelBox)
   pcall(ui.rim.SetFrameLevel, ui.rim, (select(2, pcall(ui.modelBox.GetFrameLevel, ui.modelBox)) or 1) + 6)
   ui.ornate = Theme.ornate(ui.rim, "OVERLAY", 1)
+  for _, corner in ipairs(ui.ornate.corners) do
+    corner:Hide() -- 0.10.1: ruhiger Rahmen, nur die feine Linie (keine selbst gezeichneten Eckwinkel)
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -302,11 +306,11 @@ local function buildBuffRow(parent, index)
   local row = CreateFrame("Button", nil, parent)
   row:SetSize(W, ROW_H)
   row:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -(ui.buffTop + (index - 1) * ROW_H))
-  row.icon = Theme.icon(row, 16)
+  row.icon = Theme.icon(row, Skin.METRIC.iconCompact)
   row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
   row.text = Theme.text(row, "line")
-  row.text:SetPoint("LEFT", row, "LEFT", 26, 0)
-  row.text:SetWidth(W - 30)
+  row.text:SetPoint("LEFT", row, "LEFT", 28, 0)
+  row.text:SetWidth(W - 32)
   pcall(row.text.SetWordWrap, row.text, false)
   pcall(row.text.SetMaxLines, row.text, 1)
   Hub.kit.attachTip(row, function()
@@ -343,19 +347,37 @@ function Page.build(parent)
     ui.slots[slot] = button
   end
   buildModel(parent)
-  -- Name (MORPHEUS), Stufe und Klasse (in Klassenfarbe auf dunklem Balken)
-  local y = COL_H + 6 + SLOT + 6
+  -- Name (MORPHEUS, dunkel), darunter eine normale Zeile "Stufe 42 - Jäger" mit einem kleinen Punkt in der Klassenfarbe (kein schwarzer Kasten)
+  local y = COL_H + 8 + SLOT + 8
   ui.name = Theme.text(parent, "displaySmall")
+  Theme.textColor(ui.name, "title")
+  Theme.noShadow(ui.name)
   ui.name:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.name:SetWidth(W)
   pcall(ui.name.SetWordWrap, ui.name, false)
   pcall(ui.name.SetMaxLines, ui.name, 1)
-  y = y + 25
-  ui.level = Skin.section(parent, "", nil, "dark")
+  y = y + 24
+  ui.level = CreateFrame("Frame", nil, parent)
+  ui.level:SetSize(W, 16)
   ui.level:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
-  ui.level:SetWidth(W)
-  ui.level:SetHeight(20)
-  y = y + 23
+  ui.level.dotEdge = ui.level:CreateTexture(nil, "ARTWORK", nil, 0)
+  ui.level.dotEdge:SetSize(10, 10)
+  ui.level.dotEdge:SetPoint("LEFT", ui.level, "LEFT", 0, 0)
+  Theme.fill(ui.level.dotEdge, "outline")
+  ui.level.dot = ui.level:CreateTexture(nil, "ARTWORK", nil, 1)
+  ui.level.dot:SetSize(8, 8)
+  ui.level.dot:SetPoint("CENTER", ui.level.dotEdge, "CENTER", 0, 0)
+  ui.level.label = Theme.text(ui.level, "bodyStrong")
+  ui.level.label:SetPoint("LEFT", ui.level, "LEFT", 16, 0)
+  ui.level.label:SetWidth(W - 16)
+  pcall(ui.level.label.SetWordWrap, ui.level.label, false)
+  pcall(ui.level.label.SetMaxLines, ui.level.label, 1)
+  ui.level.Set = function(self, text, token)
+    self.label:SetText(text or "")
+    local r, g, b = Theme.classColor(token)
+    Compat.solidColor(self.dot, r, g, b)
+  end
+  y = y + 20
   -- Erfahrungsbalken (Gold) mit Erholung (Blau)
   ui.xp = Theme.bar(parent, W, 12)
   ui.xp:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
@@ -377,7 +399,7 @@ function Page.build(parent)
   ui.xpText:SetWidth(W)
   pcall(ui.xpText.SetWordWrap, ui.xpText, false)
   pcall(ui.xpText.SetMaxLines, ui.xpText, 1)
-  y = y + 17
+  y = y + 16
   -- EXP-Buffs
   ui.buffHead = Skin.section(parent, "", nil, "green")
   ui.buffHead:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
@@ -516,8 +538,7 @@ function Page.refresh()
   ui.name:SetText((rec and rec.name) or "")
   local level = Compat.playerLevel() or (rec and rec.level)
   local token = rec and rec.class
-  ui.level:Set(string.format(L.bookLevelClass, tostring(level or "?"), Hub.className(token)), nil, "dark")
-  Compat.callMethod(ui.level.label, "SetTextColor", Theme.classColor(token))
+  ui.level:Set(string.format(L.bookLevelClass, tostring(level or "?"), Hub.className(token)), token)
   fillExperience()
   fillBuffs()
 end

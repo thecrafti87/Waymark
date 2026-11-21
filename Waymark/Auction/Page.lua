@@ -187,6 +187,8 @@ local function haveEntries()
           title = string.format(L.goldHaveTitle, details.name, t.count),
           where = string.format(L.goldHaveWhere, table.concat(places, "; "), money(price)),
           reason = join({ string.format(L.goldHaveReason, money(net)), trendText(trend), info and supplyText(info.qty) or nil }),
+          cardValue = money(net), -- Zauberbuch: der Erlös rechtsbündig in der Wertespalte, links Ort, Trend und Angebot
+          cardSub = join({ table.concat(places, "; "), trendText(trend), info and supplyText(info.qty) or nil }),
           tip = { L.goldTipHave, sourceLine(source, info, details) },
         }
       end
@@ -242,6 +244,9 @@ local function farmEntries()
           title = details.name,
           where = where,
           reason = join({ trendText(info and info.trend or "unknown"), info and supplyText(info.qty) or nil }),
+          cardValue = money(price),
+          cardSub = join({ material.prof and string.format(L.goldFarmSub, L[Materials.PROFESSION_KEYS[material.prof]], material.skill) or L.goldClothSub,
+            trendText(info and info.trend or "unknown"), info and supplyText(info.qty) or nil }),
           tip = { L.goldTipFarm, sourceLine(source, info, details) },
         }
       end
@@ -403,6 +408,8 @@ local function sessionEntries()
       title = g.name, -- Gebiet und Sitzungsname gehören dem Spiel bzw. dem Spieler
       where = rate and string.format(L.goldSessWhere, money(rate)) or L.goldSessNoRate,
       reason = join({ string.format(L.goldSessValue, money(math.floor(g.value))), conf }),
+      cardValue = rate and (money(rate) .. " " .. L.goldPerHourShort) or nil,
+      cardSub = join({ rate and string.format(L.goldSessValue, money(math.floor(g.value))) or L.goldSessNoRate, conf }),
       tip = { L.goldTipSess, conf },
     }
   end
@@ -445,13 +452,13 @@ function Page.collect(entries)
     end
   end
   entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.goldHeadHave, L.goldHeadHaveCaps), count = data.haveTotal }
-  entries[#entries + 1] = { kind = "note", text = L.goldHaveExplain }
+  Hub.explainNote(entries, L.goldHaveExplain) -- Buch: Erklärung im Tooltip des Balkens (?)
   noteAndRows(data.have, "goldHaveEmpty")
   if data.haveTotal > #data.have then
     entries[#entries + 1] = { kind = "more", count = data.haveTotal - #data.have }
   end
   entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadFarm, L.goldHeadFarmCaps), count = #data.farm }
-  entries[#entries + 1] = { kind = "note", text = L.goldFarmExplain }
+  Hub.explainNote(entries, L.goldFarmExplain)
   if not data.anyGatherer then
     entries[#entries + 1] = { kind = "note", text = L.goldFarmNoProf }
   end
@@ -464,7 +471,7 @@ function Page.collect(entries)
     entries[#entries + 1] = row
   end
   entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.goldHeadSess, L.goldHeadSessCaps), count = data.sessionTotal }
-  entries[#entries + 1] = { kind = "note", text = L.goldSessExplain }
+  Hub.explainNote(entries, L.goldSessExplain)
   if #data.sessions == 0 then
     entries[#entries + 1] = { kind = "note", text = L.goldSessEmpty }
   end
@@ -490,6 +497,9 @@ function Page.fill(row, entry)
   row.title:SetWidth(width)
   row.where:SetWidth(width)
   row.reason:SetWidth(width)
+  if Theme.book() then
+    row.cardValue, row.cardSub = entry.cardValue, entry.cardSub -- 0.10.1: Wert rechts, Zweittext eine Zeile (Hub.bookLayout)
+  end
   if entry.canShow then
     row.show:ClearAllPoints()
     row.show:SetWidth(78)
@@ -511,6 +521,14 @@ function Page.tooltip(entry)
   end
   for _, line in ipairs(entry.tip) do
     lines[#lines + 1] = line
+  end
+  if Theme.book() then
+    -- Zusatzinfos, die die Karte nicht mehr zeigt (Preis je Stück, Erlös), stehen im Tooltip
+    for _, text in ipairs({ entry.where or "", entry.reason or "" }) do
+      if text ~= "" then
+        lines[#lines + 1] = text
+      end
+    end
   end
   return lines, entry.link
 end
@@ -553,7 +571,11 @@ function Page.build(page)
   end)
   ui.scan = newButton(h, 160, 24, scanClick, "primary")
   attachTip(ui.scan, function()
-    return Scan.isRunning() and L.goldTipCancel or L.goldTipScan
+    local base = Scan.isRunning() and L.goldTipCancel or L.goldTipScan
+    if Theme.book() and ui.note and not ui.note:IsShown() then
+      return { base, Page.noteText() } -- 0.10.1: der Satz darunter steht im Buch nur im Tooltip (außer im leeren Zustand)
+    end
+    return base
   end)
   ui.note = makeText(h, "note")
   ui.note:SetWidth(layout.rowW)
@@ -653,6 +675,15 @@ function Page.layout(top)
   local y = math.max(26, statusH + 6)
   ui.note:SetPoint("TOPLEFT", h, "TOPLEFT", 0, -y)
   local height = y + noteH + 4
+  if Theme.book() then
+    -- 0.10.1: Stand und Knopf stehen in einer Zeile; der Satz darunter nur, solange gescannt wird oder noch gar keine Preise da sind
+    -- (der leere Zustand nennt groß den nächsten Schritt), sonst steht er im Tooltip des Knopfes
+    local showNote = running or not hasPrices()
+    ui.note:SetShown(showNote)
+    if not showNote then
+      height = 28
+    end
+  end
   h:SetHeight(height)
   return height
 end

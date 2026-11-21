@@ -1988,14 +1988,23 @@ local function installCommon()
     if type(name) ~= "string" or M.atlasAll == false or M.atlasMissing[name] then return nil end
     -- Größen nur geschätzt (die echten kennt erst das Spiel)
     local w, h = 32, 32
-    if string.find(name, "Corner", 1, true) then w, h = 64, 64
+    if string.find(name, "SimpleMetal-Corner", 1, true) then w, h = 28, 28
+    elseif string.find(name, "SimpleMetal-Edge", 1, true) then w, h = 10, 10
+    elseif string.find(name, "Corner", 1, true) then w, h = 64, 64
     elseif string.find(name, "Edge", 1, true) then w, h = 16, 16
     elseif string.find(name, "scrollbar", 1, true) then w, h = 8, 8
     elseif string.find(name, "search-border", 1, true) then w, h = 8, 22
     elseif string.find(name, "magnifyingglass", 1, true) then w, h = 12, 12
     elseif string.find(name, "ribbon", 1, true) then w, h = 24, 72
     elseif string.find(name, "divider", 1, true) then w, h = 200, 8 end
-    return { width = w, height = h }
+    local info = { width = w, height = h }
+    if name == "spellbook-background-evergreen-right" and not M.atlasNoFile then
+      -- 0.10.1: die Pergament-Seite liegt in einer größeren Datei; Skin.parchment schneidet daraus die ruhige Mitte
+      info.width, info.height = 560, 520
+      info.file = "Interface/Mock/SpellbookAtlas"
+      info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord = 0.10, 0.60, 0.05, 0.85
+    end
+    return info
   end }
   RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, MAGE = { r = 0.41, g = 0.80, b = 0.94 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
   function SetPortraitTexture(tex, unit)

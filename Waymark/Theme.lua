@@ -110,12 +110,15 @@ local BOOK = {
   text = c(0.050, 0.026, 0.008), muted = c(0.190, 0.115, 0.050),
   detail = c(0.190, 0.115, 0.050), soft = c(0.190, 0.115, 0.050), plain = c(0.050, 0.026, 0.008),
   dim = c(0.190, 0.115, 0.050), body2 = c(0.050, 0.026, 0.008),
-  barBg = c(0.200, 0.140, 0.075), barEdge = c(0, 0, 0),
+  barBg = c(0.200, 0.140, 0.075), barEdge = c(0.720, 0.560, 0.220), -- 0.10.1: dunkle Rinne mit feinem Goldrand
   dkBarBg = c(0.298, 0.231, 0.141), dkBarEdge = c(0.620, 0.500, 0.280), -- Balkengrund auf dunklem Grund (Leiste, Tracker, Meldungen), 0.8.2
   tipText = c(1, 1, 1), tipMuted = c(0.8, 0.8, 0.8), tipBetter = c(0.4, 1, 0.4), tipAccent = c(0.6, 0.8, 1),
   barFrom = c(0.690, 0.470, 0.110), barTo = c(0.949, 0.780, 0.300),
   doneFrom = c(0.250, 0.450, 0.140), doneTo = c(0.480, 0.720, 0.260), doneText = c(0.078, 0.220, 0.050),
-  btnTop = c(0.400, 0.286, 0.141), btnBottom = c(0.251, 0.169, 0.078), btnText = c(0.973, 0.910, 0.753),
+  -- 0.10.1: Knöpfe wie im Zauberbuch des Spiels: rot-braun mit goldener Schrift und Goldrand; ausgeschaltet ein graubraunes Feld
+  btnTop = c(0.620, 0.190, 0.125), btnBottom = c(0.345, 0.072, 0.052), btnText = c(1.000, 0.880, 0.530),
+  btnOffTop = c(0.470, 0.405, 0.335), btnOffBottom = c(0.345, 0.290, 0.235), btnOffText = c(0.940, 0.895, 0.800),
+  rowLine = c(0.290, 0.188, 0.075, 0.40),
   primTop = c(0.980, 0.820, 0.400), primBottom = c(0.820, 0.620, 0.200), primText = c(0.110, 0.063, 0.016),
   card = c(0.200, 0.120, 0.030, 0.12), cardBorder = c(0.290, 0.188, 0.075, 0.70), hover = c(0.949, 0.780, 0.300, 0.26),
   error = c(0.360, 0.040, 0.030), hint = c(0.340, 0.045, 0.025), live = c(0.050, 0.150, 0.380),
@@ -152,7 +155,8 @@ local function farmRoles(run, pause, done, track, thumb, alt, line)
 end
 for name, roles in pairs({
   [WARM] = farmRoles(c(0.549, 0.757, 0.322), c(1, 0.82, 0.30), c(0.639, 0.580, 0.471), c(0, 0, 0, 0.35), c(0.851, 0.663, 0.247), c(0.941, 0.812, 0.478, 0.05), c(0.431, 0.353, 0.212, 0.6)),
-  [BOOK] = farmRoles(c(0.600, 0.850, 0.420), c(1, 0.82, 0.30), c(0.788, 0.714, 0.557), c(0, 0, 0, 0.35), c(0.780, 0.620, 0.280), c(0.941, 0.812, 0.478, 0.06), c(0.780, 0.620, 0.280, 0.5)),
+  -- Zauberbuch (0.10.1): das Farm-Fenster steht wie alle Fenster auf Pergament, also dunkle, satte Töne
+  [BOOK] = farmRoles(c(0.078, 0.220, 0.050), c(0.340, 0.045, 0.025), c(0.190, 0.115, 0.050), c(0.200, 0.140, 0.075, 0.22), c(0.470, 0.300, 0.050), c(0.200, 0.120, 0.030, 0.07), c(0.290, 0.188, 0.075, 0.45)),
   [CLASSIC] = farmRoles(c(0.55, 0.9, 0.6), c(1, 0.82, 0), c(0.7, 0.7, 0.7), c(0, 0, 0, 0.5), c(0.6, 0.6, 0.7, 0.9), c(1, 1, 1, 0.05), c(0.5, 0.5, 0.5, 0.6)),
 }) do
   for role, value in pairs(roles) do
@@ -386,6 +390,11 @@ local QUALITY_TEXT = {
 }
 
 function Theme.qualityTextRGB(quality)
+  if lookName() == "book" then
+    -- 0.10.1: auf Pergament steht der Name dunkel; die Qualität zeigt der Rahmen des Symbols (Theme.tintIcon), nicht die Schriftfarbe
+    local r, g, b = Theme.rgba("text")
+    return r, g, b
+  end
   local v = QUALITY_TEXT[quality or 1] or QUALITY_TEXT[1]
   return v[1], v[2], v[3]
 end
@@ -599,11 +608,11 @@ end
 
 -- Ein Text. kind: eine Art aus KINDS (oder ein alter Name einer Schrift des Spiels). Ohne Schrift fällt es auf einen Text ohne Vorlage zurück.
 -- Steht der Text auf dunklem Grund (Zauberbuch), bekommt er die helle Schrift und fs.waymarkDark; Theme.textColor wählt dann die helle Rolle.
-function Theme.text(parent, kind)
+function Theme.text(parent, kind, forceDark)
   if kind and not KINDS[kind] then
     kind = LEGACY_KIND[kind] or "body"
   end
-  local dark = onDark(parent)
+  local dark = onDark(parent) or (forceDark == true and lookName() == "book")
   local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", Theme.font(kind or "body", dark))
   if not ok or type(fs) ~= "table" then
     fs = parent:CreateFontString(nil, "OVERLAY")
@@ -627,20 +636,27 @@ function Theme.setWindowAlpha(parts, alpha)
   if not parts or not parts.bg then
     return
   end
-  if parts.dark then
-    alpha = math.max(alpha or 0.95, 0.92) -- Zauberbuch: der dunkle Grund bleibt deckend, sonst schimmert das Spiel durch und die Schrift verliert Kontrast
+  if parts.paper then
+    -- Zauberbuch (0.10.1): die Einstellung "Deckkraft" gilt für das Pergament, aber nie unter 0,85 (sonst schimmert das Spiel durch und die
+    -- Schrift verliert Kontrast); Menüs und Rückfragen sind ganz deckend
+    alpha = math.max(alpha or 0.95, 0.85)
+    parts.alpha = alpha
+    fill(parts.bg, "parchment", alpha)
+    parts.bg.waymarkAlpha = alpha
+    if parts.art then
+      parts.art:SetAlpha(alpha)
+    end
+    return
   end
   parts.alpha = alpha
-  if parts.dark then
-    gradient(parts.bg, "VERTICAL", "dkBgBottom", "dkBgTop", 1, alpha)
-  elseif isWarm() then
+  if isWarm() then
     gradient(parts.bg, "VERTICAL", "bgBottom", "bgTop", 1, alpha)
   else
     fill(parts.bg, parts.bgRole or (parts.popup and "popupBg" or "bgTop"), alpha)
   end
   parts.bg.waymarkAlpha = alpha
   if parts.art then
-    parts.art:SetAlpha(alpha) -- Zauberbuch: Pergament-Grund der Leiste (Skin.panelArt)
+    parts.art:SetAlpha(alpha)
   end
 end
 
@@ -664,6 +680,27 @@ local function newCorners(frame, layer, sub, inset, length, thickness, role, alp
   return out
 end
 
+-- Nimmt einer Schrift den Schatten (dunkle Überschrift auf Pergament: kein Schatten, kein Umriss, volle Deckkraft)
+function Theme.noShadow(fs)
+  pcall(fs.SetShadowColor, fs, 0, 0, 0, 0)
+  pcall(fs.SetShadowOffset, fs, 0, 0)
+  return fs
+end
+
+-- Schrift auf dunklem Grund (Zauberbuch): Kopfleiste eines Fensters, Titel, Balken. Ohne Zauberbuch bleibt die Schrift, wie sie ist.
+function Theme.darkText(fs, kind)
+  if lookName() ~= "book" then
+    return fs
+  end
+  fs.waymarkDark = true
+  Theme.setFont(fs, kind or "window")
+  return fs
+end
+
+local function Skin_parchment(frame)
+  return ns.Skin.parchment(frame, -3)
+end
+
 -- Gibt einem Frame das Aussehen eines Fensters. opts: alpha, popup (Menü, Rückfrage), head (Kopfzeile mit Glanz), title (Titeltext),
 -- close (Schließen-Knopf), onClose, template (das Fenster bringt sein Aussehen schon mit: nichts zeichnen), titleX, titleY,
 -- noOrnament (Zauberbuch: ohne die feine Zierlinie innen).
@@ -671,49 +708,55 @@ end
 function Theme.window(frame, opts)
   opts = opts or {}
   local parts = { frame = frame, alpha = opts.alpha or 0.95, popup = opts.popup, bgRole = opts.bgRole }
-  if opts.popup and Theme.book() then
+  local book = Theme.book() and ns.Skin ~= nil
+  if opts.popup and book then
     parts.alpha = 1 -- Zauberbuch: Menüs und Rückfragen sind ganz deckend, sonst schimmert die Seite dahinter durch
   end
-  if opts.dark and Theme.book() then
-    -- Zauberbuch: dunkler, deckender Grund mit feinem Goldrand; alle Texte darin sind hell (Theme.text, Theme.textColor)
-    parts.dark = true
-    frame.waymarkDark = true
-  end
   local warm = isWarm()
+  local paper = book and not opts.template
   if not opts.template then
-    parts.bg = newTex(frame, "BACKGROUND", -3)
+    parts.bg = newTex(frame, "BACKGROUND", -4)
     if warm then
       parts.bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
       parts.bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
     else
       parts.bg:SetAllPoints(frame)
     end
+    if paper then
+      -- Zauberbuch (0.10.1): alle Fenster haben dieselben Bausteine: Pergament (ein ruhiger Ausschnitt der Seitengrafik), der schlichte
+      -- Metallrahmen des Spiels, eine dunkle Kopfleiste mit goldenem Titel und der rote Schließen-Knopf des Spiels. Schrift darauf ist dunkel.
+      parts.paper = true
+      parts.art, parts.artCropped = Skin_parchment(frame)
+      parts.metal = ns.Skin.smallMetal(frame)
+      local out = parts.metal and (parts.metal.outer - 2) or -3 -- das Pergament reicht bis unter die Kanten des Rahmens (der sitzt außen)
+      parts.art:SetPoint("TOPLEFT", frame, "TOPLEFT", -out, out)
+      parts.art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", out, -out)
+      parts.fringe = out
+    end
     Theme.setWindowAlpha(parts, parts.alpha)
     if warm then
-      parts.outline = newEdges(frame, "BORDER", 0, -1, 1, "outline")
-      parts.edges = newEdges(frame, "BORDER", 1, 0, 1, parts.dark and "dkEdge" or "border")
-      if Theme.book() and not opts.noOrnament then
-        -- Zauberbuch: eine zweite, feine Linie in Gold innen (Zierrand)
-        parts.ornament = newEdges(frame, "BORDER", 2, 3, 1, parts.dark and "dkEdge" or "accent", 0.45)
-        -- 0.8.2: alle kleinen Fenster im Buch (Leiste, Tracker, Assistent, Menüs, Rückfragen) tragen denselben Rahmen: feine doppelte Linie
-        -- mit Eckzierden
-        parts.corners = newCorners(frame, "BORDER", 3, 3, 9, 2, parts.dark and "goldEdge" or "border", parts.dark and 0.9 or 1)
+      if not paper or not parts.metal then
+        -- ohne Grafiken des Spiels: der feine Rand von "Modern warm"
+        parts.outline = newEdges(frame, "BORDER", 0, -1, 1, "outline")
+        parts.edges = newEdges(frame, "BORDER", 1, 0, 1, "border")
       end
       if opts.head then
-        parts.head = newTex(frame, "BACKGROUND", -2)
-        parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-        parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
-        parts.head:SetHeight(HEAD - 1)
-        if parts.dark then
-          Theme.ramp(parts.head, "VERTICAL", "dkTitle", 0, 0.12)
+        -- mit dem Rahmen außen reicht die dunkle Kopfleiste bis unter die Kanten des Rahmens (outer - 2 über den Rand des Frames hinaus)
+        local headIn = (paper and parts.metal) and -(parts.metal.outer - 2) or (paper and 4 or 1)
+        parts.head = newTex(frame, "BACKGROUND", paper and -1 or -2)
+        parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -headIn)
+        parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -headIn)
+        parts.head:SetHeight(paper and (HEAD - headIn + 1) or (HEAD - 1))
+        if paper then
+          gradient(parts.head, "VERTICAL", "dkBgBottom", "dkBgTop", 1, 1)
         else
           gradient(parts.head, "VERTICAL", "sheenBottom", "sheenTop")
         end
         parts.sep = newTex(frame, "BORDER", 2)
-        parts.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -HEAD)
-        parts.sep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -HEAD)
+        parts.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -HEAD - (paper and 1 or 0))
+        parts.sep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -HEAD - (paper and 1 or 0))
         parts.sep:SetHeight(1)
-        fill(parts.sep, parts.dark and "dkEdge" or "border")
+        fill(parts.sep, paper and "goldEdge" or "border", paper and 0.8 or nil)
       end
     end
   end
@@ -725,15 +768,21 @@ function Theme.window(frame, opts)
     end
   end
   if opts.title then
-    parts.title = Theme.text(frame, "window")
-    if warm then
+    parts.title = Theme.text(frame, "window", paper) -- Zauberbuch: auf der dunklen Kopfleiste goldene Schrift
+    if paper then
+      parts.title:SetPoint("LEFT", frame, "TOPLEFT", opts.titleX or 11, -(HEAD / 2))
+    elseif warm then
       parts.title:SetPoint("LEFT", frame, "TOPLEFT", opts.titleX or 11, -HEAD / 2)
     else
       parts.title:SetPoint("TOPLEFT", frame, "TOPLEFT", opts.titleX or 16, opts.titleY or -8)
     end
   end
   if opts.close and not opts.template then
-    if warm then
+    if paper then
+      parts.close = ns.Skin.close(frame, close, 22)
+      parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -2)
+      ns.Skin.raise(parts.close, frame)
+    elseif warm then
       parts.close = Theme.button(frame, 18, 18, close, "icon")
       parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -5, -4)
       parts.close:SetText(Theme.CLOSE)
@@ -746,7 +795,7 @@ function Theme.window(frame, opts)
   parts.setAlpha = function(alpha)
     Theme.setWindowAlpha(parts, alpha)
   end
-  frame.waymarkWin = parts -- der Probelauf prüft damit Rahmen und Eckzierden aller Fenster
+  frame.waymarkWin = parts -- der Probelauf prüft damit Rahmen und Grund aller Fenster
   return parts
 end
 
@@ -781,6 +830,40 @@ end
 -- Knöpfe
 ---------------------------------------------------------------------------
 
+-- Zauberbuch (0.10.1): ein Knopf mit Tiefe wie im Vorbild: rot-braune Fläche mit Verlauf, heller Oberkante, dunkler Unterkante und
+-- Goldrand, Schrift in Gold. Gewählt: goldene Fläche, dunkle Schrift und ein Leuchten außen herum. Ausgeschaltet: graubraunes Feld
+-- mit blasser Schrift (kein Fleck). Hover heller, gedrückt dunkler.
+local function paintBookButton(button, kind, enabled, hover, down, selected)
+  local topRole, bottomRole, textRole = "btnTop", "btnBottom", "btnText"
+  local rimRole, rimAlpha = "goldEdge", 0.75
+  local factor = 1
+  if kind == "primary" then
+    topRole, bottomRole, textRole = "primTop", "primBottom", "primText"
+  end
+  if selected and kind ~= "primary" then
+    topRole, bottomRole, textRole, rimAlpha = "goldTop", "goldBottom", "primText", 1
+  elseif not enabled then
+    topRole, bottomRole, textRole, rimRole, rimAlpha = "btnOffTop", "btnOffBottom", "btnOffText", "border", 0.6
+  elseif hover then
+    factor, rimAlpha = 1.18, 1
+  end
+  if down then
+    factor = 0.8
+  end
+  fill(button.waymarkEdge, "outline")
+  edgeColor(button.waymarkRim, rimRole, rimAlpha)
+  gradient(button.waymarkFace, "VERTICAL", bottomRole, topRole, factor)
+  fill(button.waymarkHi, "mist", enabled and 0.30 or 0.12)
+  fill(button.waymarkLo, "outline", 0.35)
+  edgeShown(button.waymarkGlow, selected and enabled)
+  local label = button.waymarkLabel
+  Theme.textColor(label, textRole)
+  label:ClearAllPoints()
+  label:SetPoint("LEFT", button, "LEFT", 4, down and -1 or 0)
+  label:SetPoint("RIGHT", button, "RIGHT", -4, down and -1 or 0)
+  button:SetAlpha(1)
+end
+
 -- Zeichnet einen Knopf des Aussehens "warm" nach seinem Zustand (Maus darüber, gedrückt, ausgewählt, aus)
 local function paintButton(button)
   local kind = button.waymarkKind
@@ -813,6 +896,10 @@ local function paintButton(button)
     fill(button.waymarkFace, "card", (hover and 0.08) or nil)
     Theme.textColor(button.waymarkLabel, selected and "title" or "text")
     button:SetAlpha(enabled and 1 or 0.35)
+    return
+  end
+  if button.waymarkRim then
+    paintBookButton(button, kind, enabled, hover, down, selected)
     return
   end
   local topRole, bottomRole, edgeRole, textRole = "btnTop", "btnBottom", "border", "btnText"
@@ -861,6 +948,20 @@ local function buildWarmButton(button, width, height, kind)
     button.waymarkFace = newTex(button, "BACKGROUND", -3)
     button.waymarkFace:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
     button.waymarkFace:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+  end
+  if Theme.book() and kind ~= "booktab" and kind ~= "card" and kind ~= "tab" then
+    -- Tiefe (0.10.1): Goldrand innen, helle Oberkante, dunkle Unterkante, Leuchten außen (nur gewählt)
+    button.waymarkRim = newEdges(button, "BACKGROUND", -2, 1, 1, "goldEdge", 0.75)
+    button.waymarkHi = newTex(button, "BACKGROUND", -1)
+    button.waymarkHi:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
+    button.waymarkHi:SetPoint("TOPRIGHT", button, "TOPRIGHT", -2, -2)
+    button.waymarkHi:SetHeight(1)
+    button.waymarkLo = newTex(button, "BACKGROUND", -1)
+    button.waymarkLo:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 2, 2)
+    button.waymarkLo:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
+    button.waymarkLo:SetHeight(1)
+    button.waymarkGlow = newEdges(button, "BACKGROUND", -5, -2, 2, "glow", 0.5)
+    edgeShown(button.waymarkGlow, false)
   end
   if kind == "tab" then
     button.waymarkLine = newTex(button, "ARTWORK", 1)
