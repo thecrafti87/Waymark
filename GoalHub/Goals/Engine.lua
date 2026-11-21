@@ -336,6 +336,7 @@ local function track(entry, events)
     return
   end
   goal.doneAt = nil
+  goal.announced = nil -- nicht mehr erreicht: beim nächsten Erreichen kommt die Meldung wieder (Reset, Gold ausgegeben, Zielwert angehoben)
   if goal.span == "today" then
     goal.milestones = goal.milestones or {}
     local best
@@ -671,6 +672,15 @@ local function cleanText(value, what)
 end
 Goals.cleanText = cleanText
 
+-- Der Fehlertext zu einem Fehler-Schlüssel (Locale). Bei "goalErrMin" nennt er den kleinsten erlaubten Wert, wenn er bekannt ist
+-- (min; money = der Wert ist Kupfer und wird als Geld gezeigt). Unbekannte Schlüssel ergeben den allgemeinen Auswahl-Fehler.
+function Goals.errorText(err, min, money)
+  if err == "goalErrMin" and type(min) == "number" then
+    return string.format(L.goalErrMinAt, money and ns.formatMoney(min) or ns.formatNumber(min))
+  end
+  return L[err] or L.goalErrParam
+end
+
 -- Zahlen prüfen: Zahl, ganz, nicht kleiner als min, nicht größer als max. Liefert true oder false und einen Fehler-Schlüssel.
 local function checkNumber(value, min, max)
   if type(value) ~= "number" or value ~= value then
@@ -703,6 +713,16 @@ local function rangeOf(def, fields, span)
     end
   end
   return 1, 1000000
+end
+
+-- Kleinster und größter erlaubter Zielwert eines gespeicherten Ziels (für die Rückfrage "Zielwert ändern"), oder nil
+function Goals.targetRange(uid)
+  local goal = Goals.byUid(uid)
+  local def = goal and Goals.defs[goal.id]
+  if not def or def.noTarget then
+    return nil
+  end
+  return rangeOf(def, goal, goal.span)
 end
 
 -- Kann diese Art mit diesem Zeitraum gerade angeboten werden? true oder false und ein Grund-Schlüssel (Locale).
@@ -993,6 +1013,10 @@ function Goals.update(uid, changes)
     goal.mode = staged.loot and "loot" or nil
   end
   if staged.target ~= nil then
+    if goal.target ~= staged.target then
+      goal.announced = nil -- neuer Zielwert: wird er erreicht, meldet sich das Ziel neu
+      goal.doneAt = nil
+    end
     goal.target = staged.target
     if goal.span == "today" then
       goal.milestones = {} -- mit neuem Zielwert gelten die Schwellen neu
@@ -1015,6 +1039,33 @@ end
 ---------------------------------------------------------------------------
 -- Tageswechsel: abgelaufene Heute-Ziele
 ---------------------------------------------------------------------------
+
+-- Misst die offenen Heute-Ziele einmal frisch (auch wenn Leiste und Meldungen aus sind und niemand die Liste liest): Der Tageswechsel
+-- entscheidet nach dem zuletzt gemessenen Stand ("lastDone"). Läuft jede Minute vor dem Tageswechsel und vor dem Logout.
+-- Verwirft den Zwischenspeicher, ohne die Oberfläche zu benachrichtigen. Im Kampf passiert nichts. Liefert true, wenn gemessen wurde.
+function Goals.measure()
+  if ns.inCombat() or not ns.db then
+    return false
+  end
+  local list = stored()
+  if not list then
+    return false
+  end
+  local today = ns.dayKey()
+  local open = false
+  for _, goal in ipairs(list) do
+    if goal.span == "today" and goal.day == today then
+      open = true
+      break
+    end
+  end
+  if not open then
+    return false
+  end
+  cache = nil
+  Goals.list()
+  return true
+end
 
 -- Wendet den Tageswechsel an (Tag beginnt um 6 Uhr, siehe ns.dayKey): Abgelaufene, erreichte Heute-Ziele verschwinden still
 -- (sie bleiben im Verlauf), abgelaufene, offene kommen in GoalHubDB.carryOver ("Gestern offen"). Langfristige Ziele laufen nie ab.
@@ -1062,8 +1113,8 @@ function Goals.rollover()
     if done and not goal.announced then
       goal.announced = true
       goal.doneAt = goal.doneAt or nowTime()
-      title = def and goal.text or tostring(goal.id)
-      local rec = ctx.chars[goal.char]
+      title = goal.text or (def and L[def.titleKey]) or tostring(goal.id)
+      local rec = (goal.char == "*") and true or ctx.chars[goal.char] -- kontoweite Ziele ("*") haben keinen Charakter, der Titel kommt trotzdem aus der Art
       if def and rec then
         local ok, raw = ns.safe("goal:" .. tostring(goal.id), def.evaluate, goal, ctx)
         if ok and type(raw) == "table" then
@@ -1147,19 +1198,27 @@ function Goals.resume(uid)
   return nil, "goalErrKind"
 end
 
--- Alle aus "Gestern offen" wieder aufnehmen. Liefert die Zahl der aufgenommenen Ziele.
+-- Alle aus "Gestern offen" wieder aufnehmen. Liefert die Zahl der aufgenommenen Ziele und die Zahl der Ziele, die nicht gingen.
+-- Ging etwas nicht (zum Beispiel im Kampf), steht eine Zeile im Chat; die nicht aufgenommenen Ziele bleiben unter "Gestern offen".
 function Goals.resumeAll()
   local uids = {}
   for _, old in ipairs(carryList() or {}) do
     uids[#uids + 1] = old.uid
   end
-  local count = 0
+  local count, failed, firstErr = 0, 0, nil
   for _, uid in ipairs(uids) do
-    if Goals.resume(uid) then
+    local goal, err = Goals.resume(uid)
+    if goal then
       count = count + 1
+    else
+      failed = failed + 1
+      firstErr = firstErr or err
     end
   end
-  return count
+  if failed > 0 then
+    ns.print(string.format(L.resumeAllFailed, failed, #uids, L[firstErr or "goalErrParam"] or L.goalErrParam))
+  end
+  return count, failed
 end
 
 -- "Weg damit": ein Ziel aus "Gestern offen" verwerfen
@@ -1224,8 +1283,10 @@ local function tick()
     return
   end
   ticking = true
-  Goals.rollover()
-  ns.schedule("goalsRollover", 60, tick)
+  -- Geschützt: ein Fehler im Tageswechsel darf weder den Zeitgeber noch "ticking" festhalten
+  ns.safe("goalsMeasure", Goals.measure) -- erst messen, dann wechseln: sonst fehlt der Stand des alten Tages
+  ns.safe("goalsRollover", Goals.rollover)
+  ns.safe("goalsRolloverSchedule", ns.schedule, "goalsRollover", 60, tick)
   ticking = false
 end
 

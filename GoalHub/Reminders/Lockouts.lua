@@ -16,9 +16,24 @@ local DEBOUNCE = 1
 local REQUEST_DELAY = 6
 local DAY_KEYS = { "daySun", "dayMon", "dayTue", "dayWed", "dayThu", "dayFri", "daySat" }
 
+-- Gibt es mindestens ein Raid-Ziel? Dann werden Raid-IDs und Raid-Namen immer gelesen: Der Schalter "Raid-IDs" steuert nur die Anzeige.
+local function hasRaidGoal()
+  for _, goal in ipairs(type(ns.db) == "table" and type(ns.db.goals) == "table" and ns.db.goals or {}) do
+    if type(goal) == "table" and goal.id == "raid" then
+      return true
+    end
+  end
+  return false
+end
+
+local function needed()
+  return Reminders.enabled("lockouts") or hasRaidGoal()
+end
+Lockouts.needed = needed
+
 -- Liest die gespeicherten Instanzen (nur außerhalb des Kampfes) und merkt sie beim aktuellen Charakter
 function Lockouts.read()
-  if not Reminders.enabled("lockouts") then
+  if not needed() then
     return
   end
   if ns.inCombat() then
@@ -42,8 +57,14 @@ function Lockouts.read()
     -- gesperrt, verlängert, Kennung, Raid ja/nein
     local info = Compat.pack(Compat.try("GetSavedInstanceInfo", i))
     local name, reset, locked, raid = Compat.str(info[2]), Compat.num(info[4]), Compat.knownFlag(info[6]), Compat.knownFlag(info[9])
+    -- Annahme, im Spiel prüfen: info[12] = Zahl der Bosse, info[13] = besiegte Bosse (ohne die Zahlen gilt "im Raid gewesen")
+    local bosses, defeated = Compat.num(info[12]), Compat.num(info[13])
     if name and reset and reset > 0 and locked ~= false then
-      out[#out + 1] = { name = name, resetAt = now + reset, raid = raid == true }
+      local entry = { name = name, resetAt = now + reset, raid = raid == true }
+      if bosses and defeated and bosses > 0 and defeated >= 0 then
+        entry.bosses, entry.defeated = math.floor(bosses), math.min(math.floor(defeated), math.floor(bosses))
+      end
+      out[#out + 1] = entry
     end
     -- 0.6.0: Raid-Namen merken (Ziel "Raid" bietet sie an)
     if name and raid == true and type(ns.db.raidNames) == "table" then
@@ -63,7 +84,7 @@ end
 
 -- Fragt das Spiel nach den Raid-IDs: höchstens einmal je Sitzung, nie im Kampf
 function Lockouts.request()
-  if Lockouts.requested or not Reminders.enabled("lockouts") then
+  if Lockouts.requested or not needed() then
     return
   end
   if ns.inCombat() then
@@ -79,7 +100,7 @@ local handlers = {}
 local requestScheduled = false
 
 ns.addHook("enterWorld", function(start)
-  if not start or requestScheduled or Lockouts.requested or not Reminders.enabled("lockouts") then
+  if not start or requestScheduled or Lockouts.requested or not needed() then
     return
   end
   requestScheduled = true
@@ -96,11 +117,13 @@ end
 local frame
 
 local function applySwitch()
-  local wanted = Reminders.enabled("lockouts")
+  local wanted = needed()
   if wanted and not frame then
     frame = Reminders.newEventFrame("lockouts", handlers)
   end
-  Reminders.setEvents(frame, EVENTS, wanted)
+  if Lockouts.registered ~= (wanted and frame ~= nil) then
+    Reminders.setEvents(frame, EVENTS, wanted)
+  end
   Lockouts.registered = wanted and frame ~= nil
 end
 
@@ -111,6 +134,16 @@ Reminders.onSwitch(function(name)
 end)
 
 ns.addHook("init", applySwitch)
+
+-- Wird ein Raid-Ziel angelegt oder entfernt, ändert sich, ob gelesen werden muss (der Schalter "Raid-IDs" gilt nur für die Anzeige)
+if ns.Goals then
+  ns.Goals.addListener(function()
+    applySwitch()
+    if hasRaidGoal() and not Lockouts.requested and not requestScheduled and ns.db then
+      ns.after(1, Lockouts.request)
+    end
+  end)
+end
 
 -- Die Zeile fürs Fenster: "Diese Woche erledigt: X (frei ab Mittwoch), Y (frei ab Donnerstag)" oder nil
 function Lockouts.line(rec)

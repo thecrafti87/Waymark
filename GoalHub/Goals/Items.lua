@@ -37,6 +37,11 @@ local function evaluate(goal, ctx)
     if type(goal.base) ~= "number" then
       return { progress = 0, unavailable = "reasonGoalNoData" }
     end
+    -- Post, die beim Anlegen noch nie gelesen war: Beim ersten Lesen des Briefkastens gehört sie zum Startwert (kein "heute gesammelt")
+    if goal.mailKnown == false and type(rec.mail) == "table" then
+      goal.base = goal.base + info.mail
+      goal.mailKnown = true
+    end
     shown = Goals.gain(goal, have)
     result = { title = string.format(L.goalItemsToday, target, name) }
   else
@@ -94,6 +99,13 @@ Goals.register({
       return nil
     end
     return (Goals.countItem(rec, draft.param))
+  end,
+  -- Merkt, ob der Briefkasten beim Anlegen schon gelesen war (nur Heute-Ziele; siehe evaluate)
+  init = function(goal, _, ctx)
+    if goal.span == "today" then
+      local rec = ctx.chars[goal.char]
+      goal.mailKnown = type(rec) == "table" and type(rec.mail) == "table"
+    end
   end,
   fields = function()
     return {

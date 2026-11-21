@@ -81,9 +81,9 @@ local function dialogYes()
     return
   end
   local text = dialog.edit:GetText()
-  local err = dialog.onYes(text)
+  local err, errText = dialog.onYes(text)
   if err then
-    dialog.error:SetText(L[err] or L.goalErrParam)
+    dialog.error:SetText(errText or L[err] or L.goalErrParam) -- errText: ein fertiger Satz (zum Beispiel mit dem Mindestwert)
     return
   end
   dialogClose()
@@ -129,7 +129,8 @@ local function buildDialog()
 end
 
 -- Öffnet das Feld. opts: text (Frage), hint (kleiner Satz darunter), edit (true = mit Eingabefeld), value (Vorgabe im Eingabefeld),
--- yes (Beschriftung), onYes(text) -> nil bei Erfolg oder ein Fehler-Schlüssel (dann bleibt das Feld offen und der Satz steht rot da).
+-- yes (Beschriftung), onYes(text) -> nil bei Erfolg oder ein Fehler-Schlüssel und optional ein fertiger Fehlersatz
+-- (dann bleibt das Feld offen und der Satz steht rot da).
 function Bar.dialog(opts)
   if not dialog then
     dialog = buildDialog()
@@ -196,13 +197,18 @@ local function askTarget(uid)
   Bar.dialog({
     text = L.dlgTarget, hint = money and L.dlgTargetGold or L.dlgTargetNumber, edit = true, value = value, yes = L.btnSave,
     onYes = function(text)
+      -- Gold nur ganz: "2,5" oder "2.5" werden nicht still zu 25
+      if money and string.find(text, "[%.,]") then
+        return "goalErrGoldWhole"
+      end
       local digits = string.gsub(text, "[^%d]", "")
       if digits == "" then
         return "goalErrNumber"
       end
       local ok, err = Goals.update(uid, { target = tonumber(digits) * (money and 10000 or 1) })
       if not ok then
-        return err or "goalErrNumber"
+        local lo = Goals.targetRange(uid)
+        return err or "goalErrNumber", Goals.errorText(err or "goalErrNumber", lo, money)
       end
       Hub.refresh()
       Bar.refresh()
@@ -210,9 +216,20 @@ local function askTarget(uid)
   })
 end
 
+-- Der Titel eines Ziels, wie die Liste ihn zeigt (für Rückfragen); der Text des Spielers bleibt, wie er ist
+local function goalTitle(uid)
+  for _, e in ipairs(Goals.list()) do
+    if e.uid == uid and e.result and e.result.title and e.result.title ~= "" then
+      return e.result.title
+    end
+  end
+  local goal, def = goalAndDef(uid)
+  return goal and (goal.text or (def and L[def.titleKey])) or ""
+end
+
 local function askRemove(uid)
   Bar.dialog({
-    text = L.confirmRemoveGoal, yes = L.btnRemoveYes,
+    text = L.confirmRemoveGoal, hint = goalTitle(uid), yes = L.btnRemoveYes,
     onYes = function()
       Goals.removeUid(uid) -- ist das Ziel nicht mehr da, wird nichts entfernt
       Hub.refresh()
@@ -731,19 +748,14 @@ local function fillCarry(row, item)
     Bar.refresh()
   end
   row.act.b = function()
-    if book then
-      -- das Kreuz liegt neben dem Hauptknopf: kurze Rückfrage (dieselbe wie im Reiter Stand)
-      Bar.dialog({
-        text = L.confirmCarryDrop, hint = item.title or "", yes = L.btnCarryDropYes,
-        onYes = function()
-          Goals.dismissCarry(item.uid)
-          Bar.refresh()
-        end,
-      })
-    else
-      Goals.dismissCarry(item.uid)
-      Bar.refresh()
-    end
+    -- "Weg damit" verwirft das Ziel: in allen drei Aussehen dieselbe kurze Rückfrage (dieselbe wie im Reiter Stand)
+    Bar.dialog({
+      text = L.confirmCarryDrop, hint = item.title or "", yes = L.btnCarryDropYes,
+      onYes = function()
+        Goals.dismissCarry(item.uid)
+        Bar.refresh()
+      end,
+    })
   end
   row.tip = function()
     return { item.title or "", L.carryExplain }
@@ -1288,8 +1300,10 @@ local function watching()
   if not (flag("celebrate", true) or flag("sound", true) or flag("milestones", true)) then
     return false
   end
+  -- Auch ein schon gemeldetes Ziel will beobachtet werden: Fällt es wieder unter den Zielwert, muss die Auswertung das merken,
+  -- sonst bliebe die nächste Meldung aus
   for _, goal in ipairs(ns.db and type(ns.db.goals) == "table" and ns.db.goals or {}) do
-    if type(goal) == "table" and not goal.announced then
+    if type(goal) == "table" then
       return true
     end
   end
@@ -1348,9 +1362,7 @@ function Bar.carryHint()
     ns.afterCombat(Bar.carryHint)
     return
   end
-  if not flag("milestones", true) then
-    return
-  end
+  -- Der Hinweis hängt nicht am Schalter "Zwischenstände": Er sagt, dass etwas von gestern liegen geblieben ist
   local count = #Goals.carryOver()
   if count == 1 then
     ns.print(L.carryHintOne)

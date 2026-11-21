@@ -303,6 +303,9 @@ local function targetValue()
       if field.kind == "standing" then
         return tonumber(value)
       end
+      if field.kind == "money" and string.find(tostring(value or ""), "[%.,]") then
+        return nil -- "2,5" ist kein ganzer Goldbetrag (checkFields sagt es)
+      end
       local digits = string.gsub(tostring(value or ""), "[^%d]", "")
       if digits == "" then
         return nil
@@ -327,7 +330,13 @@ local function liveText(value, info)
       text = text .. " " .. L.itemsBankUnknown
     end
     return text
-  elseif id == "gold" or id == "goldfarm" then
+  elseif id == "goldfarm" then
+    -- Nicht das ganze Vermögen, sondern das, was heute dazukam (Einnahmen minus Ausgaben, wie die graue Zeile des Ziels)
+    local rec = myRec()
+    local ledger = rec and rec.ledger
+    local net = (type(ledger) == "table" and ledger.day == ns.dayKey() and type(ledger.net) == "number") and ledger.net or 0
+    return string.format(L.wizLiveFarm, (net >= 0 and "+" or "-") .. ns.formatMoney(math.abs(net)))
+  elseif id == "gold" then
     return string.format(L.wizLiveGold, ns.formatMoney(value))
   elseif id == "profession" then
     return string.format(L.wizLiveProf, ns.formatNumber(value))
@@ -349,7 +358,7 @@ end
 
 -- Liest den Stand neu (nie im Kampf: Goals.current liefert dort nichts)
 function Wizard.updateLive()
-  state.live, state.liveInfo = nil, nil
+  state.live, state.liveInfo, state.liveValue = nil, nil, nil
   if ns.inCombat() or not state.id then
     return
   end
@@ -363,6 +372,40 @@ function Wizard.updateLive()
   local value, info = Goals.current(draft)
   state.live = liveText(value, info)
   state.liveInfo = info
+  state.liveValue = value
+end
+
+-- Ist das langfristige Ziel schon erreicht? Dann ein Satz dazu, sonst nil. Für "Heute" zählt nur, was nach dem Anlegen passiert.
+-- Es zählt der Stand, den Goals.current liefert (nach dem letzten Auslesen); ohne Stand oder im Kampf bleibt es offen (nil).
+local function reachedText()
+  local value, info, id = state.liveValue, state.liveInfo, state.id
+  if state.span ~= "long" or type(value) ~= "number" or not id or ns.inCombat() then
+    return nil
+  end
+  local target = targetValue()
+  local reached = false
+  if id == "gold" then
+    if target and value >= target then
+      return string.format(L.wizAlreadyDoneGold, ns.formatMoney(value), ns.formatMoney(target))
+    end
+    return nil
+  elseif id == "reputation" then
+    if state.vals.mode == "points" then
+      reached = target ~= nil and value >= target
+    else
+      local standing, goalStanding = info and info.standing, tonumber(state.vals.target)
+      reached = type(standing) == "number" and goalStanding ~= nil and standing >= goalStanding
+    end
+  elseif id == "level" then
+    reached = target ~= nil and info ~= nil and type(info.level) == "number" and info.level >= target
+  elseif id == "profession" or id == "altlevel" or id == "items" then
+    reached = target ~= nil and value >= target
+  elseif id == "questchain" then
+    reached = info ~= nil and type(info.total) == "number" and info.total > 0 and value >= info.total
+  elseif id == "quest" or id == "spell" or id == "raid" then
+    reached = value == 1
+  end
+  return reached and L.wizAlreadyDone or nil
 end
 
 ---------------------------------------------------------------------------
@@ -374,6 +417,9 @@ local function checkFields()
   for _, field in ipairs(state.fields) do
     local key, kind, value = field.key, field.kind, state.vals[field.key]
     if kind == "number" or kind == "level" or kind == "money" then
+      if kind == "money" and string.find(tostring(value or ""), "[%.,]") then
+        return key, "goalErrGoldWhole" -- "2,5" oder "2.5" nicht still zu 25 machen
+      end
       local digits = string.gsub(tostring(value or ""), "[^%d]", "")
       if digits == "" then
         return key, "goalErrNumber"
@@ -383,6 +429,12 @@ local function checkFields()
         return key, "goalErrMin"
       elseif field.max and number > field.max then
         return key, "goalErrMax"
+      end
+    elseif kind == "standing" then
+      -- Eine Ziel-Stufe, die schon erreicht ist oder darunter liegt (die Ruf-Art lehnt sie beim Anlegen ebenfalls ab)
+      local standing = state.liveInfo and state.liveInfo.standing
+      if state.id == "reputation" and state.span == "long" and type(standing) == "number" and tonumber(value) and tonumber(value) <= standing then
+        return key, "goalErrRepStage"
       end
     elseif kind == "text" then
       if value == nil or string.gsub(value, "%s", "") == "" then
@@ -875,13 +927,19 @@ local function newSlot(index)
     end
     local key = field.key
     if field.kind == "number" or field.kind == "level" or field.kind == "money" then
-      local clean = string.gsub(text, "[^%d]", "")
+      -- Gold: Komma und Punkt bleiben stehen (sonst würde aus "2,5" still 25); die Prüfung weist sie mit einem Satz ab
+      local clean = string.gsub(text, field.kind == "money" and "[^%d%.,]" or "[^%d]", "")
       if clean ~= text then
         slot.syncing = true
         slot.edit:SetText(clean)
         slot.syncing = false
       end
       state.vals[key] = clean
+      if byUser and field.kind == "money" and string.find(clean, "[%.,]") then
+        state.errors[key] = "goalErrGoldWhole"
+        slot.error:SetText(L.goalErrGoldWhole)
+        return
+      end
     else
       state.vals[key] = text
     end
@@ -956,7 +1014,7 @@ local function configureSlot(slot, field)
   slot.select:Hide()
   slot.edit:Hide()
   slot.hint:SetText("")
-  slot.error:SetText(state.errors[key] and (L[state.errors[key]] or L.goalErrParam) or "")
+  slot.error:SetText(state.errors[key] and Goals.errorText(state.errors[key], field.min, kind == "money") or "")
   for _, button in ipairs(slot.choices) do
     button:Hide()
   end
@@ -1180,7 +1238,9 @@ local function renderStep3()
   ui.noteLabel:SetText(L.wizNoteLabel)
   ui.noteWhy:SetText(L.wizNoteWhy)
   ui.noteError:SetText(state.noteError and (L[state.noteError] or L.goalErrNote) or "")
-  ui.general:SetText(state.general and (L[state.general] or L.goalErrParam) or "")
+  -- Schon erreicht: Das Anlegen ist gesperrt, bis ein höherer Wert oder ein anderes Ziel gewählt ist
+  state.reached = reachedText()
+  ui.general:SetText(state.general and (L[state.general] or L.goalErrParam) or state.reached or "")
 end
 
 render = function()
@@ -1188,6 +1248,7 @@ render = function()
     return
   end
   local combat = inCombat()
+  state.reached = nil
   ui.title:SetText(L.wizTitle)
   ui.stepText:SetText(string.format(L.wizStepOf, state.step))
   ui.steps:SetSteps(state.step)
@@ -1219,7 +1280,7 @@ render = function()
   ui.back:SetShown(state.step > 1)
   ui.next:SetShown(state.step > 1)
   setEnabled(ui.back, not combat)
-  setEnabled(ui.next, not combat)
+  setEnabled(ui.next, not combat and not state.reached)
   ui.status:SetText(combat and L.goalErrCombat or (state.status and L[state.status]) or "")
   ui.notice:SetText((state.step == 2 and state.notice) or "")
 end
@@ -1308,7 +1369,7 @@ end
 -- Fehler von Goals.create dem Feld zuordnen, zu dem sie gehören
 local function showCreateError(err)
   state.errors, state.noteError, state.general = {}, nil, nil
-  local numberKeys = { goalErrNumber = true, goalErrWhole = true, goalErrMin = true, goalErrMax = true }
+  local numberKeys = { goalErrNumber = true, goalErrWhole = true, goalErrMin = true, goalErrMax = true, goalErrGoldWhole = true, goalErrRepStage = true }
   local textKeys = { goalErrText = true, goalErrTextLong = true, goalErrTextEmpty = true }
   local fieldKey
   if numberKeys[err] then
@@ -1341,6 +1402,10 @@ local function create()
   if inCombat() then
     state.status = "goalErrCombat"
     render()
+    return
+  end
+  if reachedText() then
+    render() -- schon erreicht: nichts anlegen, der Satz steht schon da
     return
   end
   local goal, err = Goals.create(buildGoal())
@@ -1740,6 +1805,7 @@ function Wizard.open()
     build()
   end
   state.step, state.cat, state.id, state.span = 1, nil, nil, nil
+  state.liveValue = nil
   state.fields, state.vals, state.names, state.sig, state.errors = {}, {}, {}, {}, {}
   state.general, state.noteError, state.status, state.note = nil, nil, nil, ""
   state.notice = nil

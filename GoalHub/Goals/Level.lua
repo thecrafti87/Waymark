@@ -104,6 +104,9 @@ Goals.register({
     if not ctx.me or type(ctx.me.level) ~= "number" then
       return false, "reasonGoalNoData"
     end
+    if ctx.me.level >= MAX_LEVEL then
+      return false, "reasonOfferMaxLevel" -- auf der Höchststufe gibt es nichts mehr zu erreichen
+    end
     return true
   end,
   validate = function(draft, ctx, span)

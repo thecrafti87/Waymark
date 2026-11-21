@@ -61,7 +61,7 @@ local function run(ctx)
     return {}
   end
   local out = {}
-  local day = math.floor(ctx.now / 86400) -- gilt für den Tag: die nächste Erinnerung erscheint morgen wieder
+  local day = ns.dayKey(ctx.now) -- gilt für den Spieltag (Beginn 6 Uhr, wie bei den Zielen): die nächste Erinnerung erscheint morgen wieder
   local who = ctx.chars[ctx.me] and ctx.chars[ctx.me].name or ctx.me
   if (state.lowest and state.lowest < PIECE_LIMIT) or (state.average and state.average < AVERAGE_LIMIT) then
     out[#out + 1] = {

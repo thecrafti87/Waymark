@@ -2115,8 +2115,9 @@ local function installCommon()
     read()
     local e = M.saved[i]
     if not e then return nil end
-    -- Name, ID, verbleibende Sekunden, Schwierigkeit, gesperrt, verlängert, Kennung, Raid ja/nein
-    return maybeSecret(e.name), e.id or i, maybeSecret(e.reset), 1, e.locked ~= false, false, 0, e.raid ~= false
+    -- Name, ID, verbleibende Sekunden, Schwierigkeit, gesperrt, verlängert, Kennung, Raid ja/nein, Spielerzahl, Schwierigkeitsname,
+    -- Zahl der Bosse, besiegte Bosse (0.11.1; ohne e.bosses liefert der Mock wie früher keine Bossanzahl)
+    return maybeSecret(e.name), e.id or i, maybeSecret(e.reset), 1, e.locked ~= false, false, 0, e.raid ~= false, 10, "10", e.bosses, e.defeated
   end
   function RequestRaidInfo() M.raidRequests = M.raidRequests + 1 end
   function GetInventoryItemDurability(slot)

@@ -1769,12 +1769,7 @@ local function buildRow(index)
         ns.GoalWizard.open()
       end
     elseif row.hideMode == "carry" and entry.kind == "carry" then
-      if Theme.book() then
-        askDropCarry(entry.item.uid)
-      else
-        Goals.dismissCarry(entry.item.uid) -- Modern warm und Klassisch: wie bisher ohne Rückfrage
-        Hub.refreshGoals()
-      end
+      askDropCarry(entry.item.uid) -- in allen drei Aussehen mit Rückfrage (0.11.1)
     elseif row.hideMode == "carryall" then
       Goals.resumeAll()
       Hub.refreshGoals()

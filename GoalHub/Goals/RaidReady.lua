@@ -133,6 +133,12 @@ local function hasItem(rec, itemID)
       end
     end
   end
+  -- Angelegt zählt auch (ein getragenes Stück steht weder in den Taschen noch auf der Bank); die Plätze sind nicht lückenlos
+  for _, item in pairs(type(rec.equipped) == "table" and rec.equipped or {}) do
+    if type(item) == "table" and item.id == itemID then
+      return true
+    end
+  end
   return false
 end
 

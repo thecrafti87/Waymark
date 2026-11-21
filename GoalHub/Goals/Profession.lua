@@ -14,13 +14,36 @@ local MAX_RANK = 300
 -- Annahme, im Spiel prüfen: grobe Faustregel für den Zeitbedarf je Fertigkeitspunkt
 local MINUTES_PER_SKILL = 3
 
-local function findProfession(rec, name)
+-- Den Beruf finden: zuerst über die sprachunabhängige Nummer (skill, wenn das Spiel sie liefert), sonst über den Namen.
+-- Der Name ist übersetzt und ändert sich mit der Spielsprache, die Nummer nicht.
+local function findProfession(rec, name, skill)
+  if type(skill) == "number" then
+    for _, profession in ipairs(rec.professions or {}) do
+      if profession.id == skill then
+        return profession
+      end
+    end
+  end
   for _, profession in ipairs(rec.professions or {}) do
     if profession.name == name then
       return profession
     end
   end
   return nil
+end
+
+-- Hält das Ziel an der Nummer fest: Ein Ziel ohne Nummer (aus einer älteren Fassung) übernimmt sie beim ersten Auswerten; der gespeicherte
+-- Name folgt der Spielsprache.
+local function adopt(goal, profession)
+  if type(profession.id) ~= "number" then
+    return
+  end
+  if goal.skill == nil then
+    goal.skill = profession.id
+  end
+  if goal.skill == profession.id and type(profession.name) == "string" and goal.param ~= profession.name then
+    goal.param = profession.name
+  end
 end
 
 -- Die Rezeptliste des Berufs, wie gemerkt (neue Fassung { rank, list }, ältere Daten nur die Liste)
@@ -50,10 +73,11 @@ local function evaluate(goal, ctx)
   if type(rec) ~= "table" then
     return { progress = 0, unavailable = "reasonGoalNoData" }
   end
-  local profession = findProfession(rec, goal.param)
+  local profession = findProfession(rec, goal.param, goal.skill)
   if not profession or type(profession.rank) ~= "number" then
     return { progress = 0, unavailable = "reasonGoalNoProfession" }
   end
+  adopt(goal, profession)
   local target = goal.target or 300
   local rank = profession.rank
   local result
@@ -168,6 +192,13 @@ Goals.register({
     local profession = findProfession(ctx.chars[draft.char] or {}, draft.param)
     return profession and type(profession.rank) == "number" and profession.rank or nil
   end,
+  init = function(goal, _, ctx)
+    -- die sprachunabhängige Nummer des Berufs merken (fehlt sie im Spiel, bleibt es beim Namen)
+    local profession = findProfession(ctx.chars[goal.char] or {}, goal.param)
+    if profession and type(profession.id) == "number" then
+      goal.skill = profession.id
+    end
+  end,
   fields = function(ctx, span)
     local values, best = {}, nil
     for _, profession in ipairs(ctx.me and ctx.me.professions or {}) do
@@ -194,7 +225,7 @@ Goals.register({
   end,
   current = function(goal, ctx)
     local rec = ctx.chars[goal.char or ctx.myKey]
-    local profession = rec and findProfession(rec, goal.param)
+    local profession = rec and findProfession(rec, goal.param, goal.skill)
     return profession and type(profession.rank) == "number" and profession.rank or nil
   end,
 })
