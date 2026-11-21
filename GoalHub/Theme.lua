@@ -4,8 +4,10 @@ local ADDON, ns = ...
 -- Balken, Karten, Symbole ...). Kein anderer Code nennt Farbwerte oder Vorlagen des Spiels, er fragt ns.Theme.
 --
 -- Drei Aussehen, gewählt mit settings.look ("book", "warm" oder "classic"), gültig nach /reload (die Wahl wird beim ersten Bauen gemerkt):
---   book     Zauberbuch (0.8.0, Standard): wie warm gebaut (eigene Flächen, keine Vorlagen), aber mit Pergament-Farben für dunkle Schrift auf
---            hellem Grund; die Grafiken des Spiels kommen über Skin.lua (Atlanten). Fehlt ein Pflicht-Atlas, gilt intern "warm".
+--   book     "Dunkel" (Standard; der interne Schlüssel "book" stammt vom Zauberbuch-Aussehen bis 0.10.1 und bleibt, damit gespeicherte Einstellungen
+--            gelten): wie warm gebaut (eigene Flächen, keine Vorlagen), mit einer ruhigen dunkelbraunen Fläche, heller Schrift und Goldlinien; Metallrahmen
+--            und roter Schließen-Knopf des Spiels kommen über Skin.lua (Atlanten, fehlt einer, ersetzt ihn ein einfacher Baustein). Kein Hintergrund aus
+--            einer Grafik des Spiels.
 --   warm     Modern warm: flache, ruhige Flächen in Gold, Metall und Bronze, eigene Texturen statt Vorlagen des Spiels.
 --   classic  Klassisch: wie 0.6.0, mit den Vorlagen des Spiels (UIPanelButtonTemplate, InputBoxTemplate, UICheckButtonTemplate,
 --            BasicFrameTemplateWithInset); gibt es sie nicht, ein schlichtes eigenes Aussehen.
@@ -21,7 +23,7 @@ ns.Theme = Theme
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local FRIZ, ARIAL = "Fonts\\FRIZQT__.TTF", "Fonts\\ARIALN.TTF"
--- Überschriften der Seiten im Zauberbuch. Annahme, im Spiel prüfen: "Fonts\MORPHEUS.TTF" liegt in Forever (sonst gilt FRIZQT, siehe ensureFonts)
+-- Überschriften der Spalten im Aussehen "Dunkel". Annahme, im Spiel prüfen: "Fonts\MORPHEUS.TTF" liegt in Forever (sonst gilt FRIZQT, siehe ensureFonts)
 local MORPHEUS = "Fonts\\MORPHEUS.TTF"
 local HEAD = 26 -- Höhe der Kopfzeile eines Fensters
 
@@ -46,8 +48,6 @@ local WARM = {
   detail = c(0.639, 0.580, 0.471), soft = c(0.639, 0.580, 0.471), plain = c(0.937, 0.902, 0.831),
   dim = c(0.639, 0.580, 0.471), body2 = c(0.937, 0.902, 0.831),
   barBg = c(0.165, 0.129, 0.090), barEdge = c(0, 0, 0),
-  -- Modern warm: wie barBg/barEdge (der hellere Balkengrund auf Dunkel gilt nur im Zauberbuch)
-  dkBarBg = c(0.165, 0.129, 0.090), dkBarEdge = c(0, 0, 0),
   -- Zeilen in Tooltips des Spiels (der GameTooltip ist immer dunkel): Text, Zweitzeile, "besser"
   tipText = c(1, 1, 1), tipMuted = c(0.8, 0.8, 0.8), tipBetter = c(0.4, 1, 0.4), tipAccent = c(0.6, 0.8, 1),
   barFrom = c(0.659, 0.471, 0.122), barTo = c(0.941, 0.812, 0.478),
@@ -64,7 +64,7 @@ local WARM = {
   markToday = c(0.851, 0.663, 0.247), markLong = c(0.639, 0.580, 0.471),
   restFrom = c(0.176, 0.435, 0.839), restTo = c(0.455, 0.706, 1.000), toneDark = c(0.20, 0.13, 0.07), selText = c(0.941, 0.812, 0.478), headText = c(0.941, 0.812, 0.478), headMuted = c(0.639, 0.580, 0.471), toastCaption = c(0.941, 0.812, 0.478), toastText = c(0.937, 0.902, 0.831),
   bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
-  parchment = c(0.110, 0.086, 0.059), glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
+  glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
 }
 
 -- Klassisch: die Werte aus 0.6.0
@@ -77,7 +77,6 @@ local CLASSIC = {
   detail = c(0.6, 0.6, 0.6), soft = c(0.75, 0.75, 0.75), plain = c(0.85, 0.85, 0.85),
   dim = c(0.5, 0.5, 0.5), body2 = c(0.9, 0.9, 0.9),
   barBg = c(0.15, 0.15, 0.18, 0.9), barEdge = c(0, 0, 0, 0),
-  dkBarBg = c(0.15, 0.15, 0.18, 0.9), dkBarEdge = c(0, 0, 0, 0), -- klassisch bleibt wie 0.6.0 (Rolle nur der Vollständigkeit halber)
   tipText = c(1, 1, 1), tipMuted = c(0.8, 0.8, 0.8), tipBetter = c(0.4, 1, 0.4), tipAccent = c(0.6, 0.8, 1),
   barFrom = c(0.9, 0.75, 0.2), barTo = c(0.9, 0.75, 0.2),
   doneFrom = c(0.25, 0.75, 0.35), doneTo = c(0.25, 0.75, 0.35), doneText = c(0.55, 0.9, 0.6),
@@ -93,66 +92,50 @@ local CLASSIC = {
   markToday = c(1, 1, 1), markLong = c(1, 1, 1),
   restFrom = c(0.176, 0.435, 0.839), restTo = c(0.455, 0.706, 1.000), toneDark = c(0.20, 0.13, 0.07), selText = c(1, 0.82, 0), headText = c(1, 0.82, 0), headMuted = c(0.7, 0.7, 0.7), toastCaption = c(1, 0.82, 0), toastText = c(1, 1, 1),
   bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
-  parchment = c(0.04, 0.04, 0.07), glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
+  glow = c(1, 0.86, 0.45), mist = c(1, 1, 1),
 }
 
--- Zauberbuch (0.8.0, Lesbarkeit 0.8.1): zwei Textsätze. "Auf Pergament": sattes Dunkelbraun in voller Deckkraft ohne Schatten auf dem
--- mittleren, fleckigen Ocker der Seiten (Rolle "parchment" = Mittelwert #b8935a, "parchmentDark" = dunkler Fleck #9a7642; so sieht das
--- Pergament im Spiel aus, Bildschirmfotos von Benni 2026-11-20). Haupttext hält zum Mittelwert 7 : 1, Zweittext und farbige Zustände
--- mindestens 4,5 : 1; auf dem dunklen Fleck sind 7 : 1 rechnerisch unmöglich (selbst Schwarz hat dort nur 5,0 : 1), dort gelten 4,5 : 1
--- für den Haupttext und 3 : 1 für alles andere. "Auf Dunkel" (Rollen dk...): helle Schrift auf dem deckenden dunklen Grund der Leiste,
--- des Trackers, der Meldungen und ihrer Menüs; Theme.textColor und Theme.text wählen den Satz nach der Fläche (goalhubDark).
+-- "Dunkel" (Standard, 0.11.1): eine einfarbige dunkelbraune Fläche (Rolle "surface" #1b120b, unten höchstens 6 % dunkler), die Kopfleiste etwas
+-- dunkler ("headBg" #130d07), Karten und Zeilen etwas heller ("card" #261a10), Goldlinien. Schrift ist hell: Fließtext #e8dcc4, Zweitzeilen #b3a58a,
+-- Überschriften Gold #f2c75a. Alle Schriftrollen halten zur Fläche mindestens 4,5 : 1 (der Probelauf rechnet es nach). Ein dunkler Schatten
+-- (1 Punkt, schwarz) liegt unter jeder Schrift. Die Knöpfe bleiben rot-braun mit Goldrand.
 local BOOK = {
-  bgTop = c(0.753, 0.612, 0.380), bgBottom = c(0.690, 0.549, 0.322), popupBg = c(0.722, 0.576, 0.353),
-  border = c(0.290, 0.188, 0.075), outline = c(0, 0, 0),
-  sheenTop = c(0.361, 0.259, 0.122, 0.18), sheenBottom = c(0.361, 0.259, 0.122, 0),
-  title = c(0.050, 0.026, 0.008), accent = c(0.470, 0.300, 0.050),
-  text = c(0.050, 0.026, 0.008), muted = c(0.190, 0.115, 0.050),
-  detail = c(0.190, 0.115, 0.050), soft = c(0.190, 0.115, 0.050), plain = c(0.050, 0.026, 0.008),
-  dim = c(0.190, 0.115, 0.050), body2 = c(0.050, 0.026, 0.008),
-  barBg = c(0.200, 0.140, 0.075), barEdge = c(0.720, 0.560, 0.220), -- 0.10.1: dunkle Rinne mit feinem Goldrand
-  dkBarBg = c(0.298, 0.231, 0.141), dkBarEdge = c(0.620, 0.500, 0.280), -- Balkengrund auf dunklem Grund (Leiste, Tracker, Meldungen), 0.8.2
+  bgTop = c(0.106, 0.071, 0.043), bgBottom = c(0.0997, 0.0668, 0.0405), popupBg = c(0.106, 0.071, 0.043),
+  surface = c(0.106, 0.071, 0.043), surfaceBottom = c(0.0997, 0.0668, 0.0405), headBg = c(0.075, 0.051, 0.027),
+  border = c(0.431, 0.353, 0.212), outline = c(0, 0, 0),
+  sheenTop = c(0.941, 0.812, 0.478, 0.10), sheenBottom = c(0.941, 0.812, 0.478, 0),
+  title = c(0.949, 0.780, 0.353), accent = c(0.949, 0.780, 0.353),
+  text = c(0.910, 0.863, 0.769), muted = c(0.702, 0.647, 0.541),
+  detail = c(0.702, 0.647, 0.541), soft = c(0.702, 0.647, 0.541), plain = c(0.910, 0.863, 0.769),
+  dim = c(0.702, 0.647, 0.541), body2 = c(0.910, 0.863, 0.769),
+  barBg = c(0.059, 0.039, 0.020), barEdge = c(0.550, 0.440, 0.240), -- dunkle Rinne mit feinem Goldrand
   tipText = c(1, 1, 1), tipMuted = c(0.8, 0.8, 0.8), tipBetter = c(0.4, 1, 0.4), tipAccent = c(0.6, 0.8, 1),
   barFrom = c(0.690, 0.470, 0.110), barTo = c(0.949, 0.780, 0.300),
-  doneFrom = c(0.250, 0.450, 0.140), doneTo = c(0.480, 0.720, 0.260), doneText = c(0.078, 0.220, 0.050),
-  -- 0.10.1: Knöpfe wie im Zauberbuch des Spiels: rot-braun mit goldener Schrift und Goldrand; ausgeschaltet ein graubraunes Feld
+  doneFrom = c(0.250, 0.450, 0.140), doneTo = c(0.480, 0.720, 0.260), doneText = c(0.600, 0.850, 0.420),
+  -- 0.10.1: Knöpfe wie im Aussehen Dunkel des Spiels: rot-braun mit goldener Schrift und Goldrand; ausgeschaltet ein graubraunes Feld
   btnTop = c(0.620, 0.190, 0.125), btnBottom = c(0.345, 0.072, 0.052), btnText = c(1.000, 0.880, 0.530),
   btnOffTop = c(0.470, 0.405, 0.335), btnOffBottom = c(0.345, 0.290, 0.235), btnOffText = c(0.940, 0.895, 0.800),
-  rowLine = c(0.290, 0.188, 0.075, 0.40),
-  -- 0.10.1 Feinschliff: kleine quadratische Symbolknöpfe (dezenter dunkelbrauner Grund, Goldrand, Symbol in Gold) und die Rinne der Balken
+  rowLine = c(0.949, 0.780, 0.300, 0.22),
+  -- kleine quadratische Symbolknöpfe (dezenter dunkelbrauner Grund, Goldrand, Symbol in Gold) und die Rinne der Balken
   symTop = c(0.235, 0.140, 0.085), symBottom = c(0.125, 0.072, 0.042), symGlyph = c(1.000, 0.880, 0.530), symOffGlyph = c(0.780, 0.700, 0.560),
   barHi = c(1, 0.96, 0.82), barShade = c(0, 0, 0),
   primTop = c(0.980, 0.820, 0.400), primBottom = c(0.820, 0.620, 0.200), primText = c(0.110, 0.063, 0.016),
-  card = c(0.200, 0.120, 0.030, 0.12), cardBorder = c(0.290, 0.188, 0.075, 0.70), hover = c(0.949, 0.780, 0.300, 0.26),
-  error = c(0.360, 0.040, 0.030), hint = c(0.340, 0.045, 0.025), live = c(0.050, 0.150, 0.380),
-  tileName = c(0.050, 0.026, 0.008), tileNameOff = c(0.190, 0.115, 0.050), tileWhy = c(0.190, 0.115, 0.050), tileWhyOff = c(0.190, 0.115, 0.050),
-  inputBg = c(0.980, 0.940, 0.820, 0.70), sliderBg = c(0.200, 0.140, 0.075, 0.60), sliderThumb = c(0.470, 0.300, 0.050),
-  flatBtn = c(0.400, 0.286, 0.141), flatBtnOn = c(0.620, 0.431, 0.110), flatInput = c(0.980, 0.940, 0.820, 0.70), flatBox = c(0.980, 0.940, 0.820, 0.70),
+  card = c(0.149, 0.102, 0.063), cardBorder = c(0.949, 0.780, 0.300, 0.25), hover = c(0.200, 0.141, 0.082),
+  error = c(1.000, 0.500, 0.420), hint = c(1.000, 0.780, 0.350), live = c(0.550, 0.780, 1.000),
+  tileName = c(0.910, 0.863, 0.769), tileNameOff = c(0.702, 0.647, 0.541), tileWhy = c(0.702, 0.647, 0.541), tileWhyOff = c(0.702, 0.647, 0.541),
+  inputBg = c(0.055, 0.035, 0.018, 0.90), sliderBg = c(0.055, 0.035, 0.018, 0.70), sliderThumb = c(0.851, 0.663, 0.247),
+  flatBtn = c(0.400, 0.286, 0.141), flatBtnOn = c(0.620, 0.431, 0.110), flatInput = c(0.055, 0.035, 0.018, 0.90), flatBox = c(0.055, 0.035, 0.018, 0.90),
   flatTick = c(0.110, 0.063, 0.016), toastGoal = c(0.110, 0.086, 0.059),
-  whereText = c(0.190, 0.115, 0.050), noteText = c(0.190, 0.115, 0.050), valueText = c(0.050, 0.026, 0.008),
-  markToday = c(0.300, 0.150, 0.000), markLong = c(0.190, 0.115, 0.050),
-  restFrom = c(0.176, 0.435, 0.839), restTo = c(0.455, 0.706, 1.000), toneDark = c(0.20, 0.13, 0.07), selText = c(1.000, 0.902, 0.553), headText = c(0.953, 0.878, 0.659), headMuted = c(0.753, 0.690, 0.529), toastCaption = c(0.949, 0.820, 0.450), toastText = c(0.980, 0.940, 0.820),
+  whereText = c(0.702, 0.647, 0.541), noteText = c(0.702, 0.647, 0.541), valueText = c(0.957, 0.918, 0.824),
+  markToday = c(0.949, 0.780, 0.353), markLong = c(0.702, 0.647, 0.541),
+  restFrom = c(0.176, 0.435, 0.839), restTo = c(0.455, 0.706, 1.000), toneDark = c(0.330, 0.250, 0.160), selText = c(1.000, 0.902, 0.553), headText = c(0.953, 0.878, 0.659), headMuted = c(0.753, 0.690, 0.529), toastCaption = c(0.949, 0.820, 0.450), toastText = c(0.980, 0.940, 0.820),
   bandText = c(0.980, 0.941, 0.820), toneGreen = c(0.24, 0.42, 0.20), toneOchre = c(0.52, 0.36, 0.08), toneBlue = c(0.22, 0.36, 0.56), toneRed = c(0.62, 0.20, 0.16),
-  parchment = c(0.722, 0.576, 0.353), parchmentDark = c(0.604, 0.463, 0.259), glow = c(1, 0.86, 0.45), mist = c(1, 0.96, 0.82),
-  -- Auf Dunkel: Grund (deckend) und helle Schrift; der Rand ist ein feines Gold
-  dkBgTop = c(0.165, 0.118, 0.067), dkBgBottom = c(0.118, 0.082, 0.047), dkEdge = c(0.780, 0.620, 0.280), dkSheenTop = c(0.941, 0.812, 0.478, 0.10),
-  dkText = c(0.953, 0.902, 0.784), dkTitle = c(0.980, 0.850, 0.480), dkMuted = c(0.788, 0.714, 0.557),
-  dkGood = c(0.600, 0.850, 0.420), dkWarn = c(1.000, 0.620, 0.300), dkHint = c(1.000, 0.780, 0.350), dkError = c(1.000, 0.500, 0.420), dkLive = c(0.550, 0.780, 1.000),
+  glow = c(1, 0.86, 0.45), mist = c(1, 0.96, 0.82),
   goldEdge = c(1.000, 0.880, 0.450), goldTop = c(1.000, 0.880, 0.480), goldBottom = c(0.900, 0.700, 0.270),
 }
 
--- Welche Rolle eine Schrift auf dunklem Grund bekommt (Zauberbuch); was hier fehlt, bleibt, wie es ist (zum Beispiel bandText)
-local DARK_ROLE = {
-  text = "dkText", plain = "dkText", body2 = "dkText", tileName = "dkText",
-  title = "dkTitle", valueText = "dkTitle", markToday = "dkTitle", accent = "dkTitle",
-  muted = "dkMuted", detail = "dkMuted", soft = "dkMuted", dim = "dkMuted", whereText = "dkMuted", noteText = "dkMuted",
-  tileNameOff = "dkMuted", tileWhy = "dkMuted", tileWhyOff = "dkMuted", markLong = "dkMuted",
-  doneText = "dkGood", error = "dkError", hint = "dkWarn", live = "dkLive",
-}
-Theme.DARK_ROLE = DARK_ROLE
-
 -- Farm-Fenster (0.9.2): Zustände, Liste und Bildlaufleiste. Das Fenster steht in allen Aussehen auf dunklem Grund; darum gelten diese Rollen
--- überall als helle Farben (kein Eintrag in DARK_ROLE nötig).
+-- überall als helle Farben.
 local function farmRoles(run, pause, done, track, thumb, alt, line, srcVendor, srcAuction, srcOwn)
   return {
     farmRun = run, farmPause = pause, farmEnd = done, listTrack = track, listThumb = thumb, listAlt = alt, listLine = line,
@@ -163,10 +146,9 @@ end
 for name, roles in pairs({
   [WARM] = farmRoles(c(0.549, 0.757, 0.322), c(1, 0.82, 0.30), c(0.639, 0.580, 0.471), c(0, 0, 0, 0.35), c(0.851, 0.663, 0.247), c(0.941, 0.812, 0.478, 0.05), c(0.431, 0.353, 0.212, 0.6),
     c(0.639, 0.580, 0.471), c(0.937, 0.902, 0.831), c(0.851, 0.663, 0.247)),
-  -- Zauberbuch (0.10.1): das Farm-Fenster steht wie alle Fenster auf Pergament, also dunkle, satte Töne (Feinschliff: dunkelgrün läuft,
-  -- dunkles Ocker pausiert, dunkelgrau beendet; alle mindestens 4,5 : 1 gegen #b8935a, die Quellen-Zeichen ebenso)
-  [BOOK] = farmRoles(c(0.020, 0.200, 0.030), c(0.270, 0.120, 0.000), c(0.170, 0.150, 0.130), c(0.200, 0.140, 0.075, 0.22), c(0.470, 0.300, 0.050), c(0.200, 0.120, 0.030, 0.07), c(0.290, 0.188, 0.075, 0.45),
-    c(0.150, 0.105, 0.060), c(0.040, 0.110, 0.300), c(0.270, 0.120, 0.000)),
+  -- "Dunkel" (0.11.1): helle Töne auf der dunkelbraunen Fläche (grün läuft, gelb pausiert, gedämpft beendet; alle mindestens 4,5 : 1)
+  [BOOK] = farmRoles(c(0.549, 0.757, 0.322), c(1, 0.82, 0.30), c(0.702, 0.647, 0.541), c(0, 0, 0, 0.35), c(0.851, 0.663, 0.247), c(0.941, 0.812, 0.478, 0.05), c(0.949, 0.780, 0.300, 0.25),
+    c(0.702, 0.647, 0.541), c(0.55, 0.78, 1), c(0.851, 0.663, 0.247)),
   [CLASSIC] = farmRoles(c(0.55, 0.9, 0.6), c(1, 0.82, 0), c(0.7, 0.7, 0.7), c(0, 0, 0, 0.5), c(0.6, 0.6, 0.7, 0.9), c(1, 1, 1, 0.05), c(0.5, 0.5, 0.5, 0.6),
     c(0.7, 0.7, 0.7), c(0.5, 0.8, 1), c(1, 0.82, 0)),
 }) do
@@ -183,7 +165,7 @@ Theme.palettes = { book = BOOK, warm = WARM, classic = CLASSIC }
 
 local chosen -- "book", "warm" oder "classic", beim ersten Bauen gemerkt (ein Wechsel gilt erst nach /reload)
 
--- Die gespeicherte Wahl bleibt "book", auch wenn dem Spiel ein Pflicht-Atlas fehlt; dann gilt intern "warm" (nach einem Spiel-Update klappt es von selbst).
+-- Ohne gespeicherte Wahl oder bei einem unbekannten Wert gilt "book" (das Aussehen "Dunkel"); es braucht keine Grafik des Spiels als Pflicht.
 local function lookName()
   if chosen then
     return chosen
@@ -196,7 +178,7 @@ local function lookName()
     elseif value == "warm" then
       chosen = "warm"
     else
-      chosen = (ns.Skin and ns.Skin.available()) and "book" or "warm"
+      chosen = "book"
     end
     return chosen
   end
@@ -216,7 +198,7 @@ function Theme.warm()
   return isWarm()
 end
 
--- Zauberbuch: Pergament-Farben und die Grafiken aus Skin.lua
+-- "Dunkel" (Standard): dunkle Fläche, helle Schrift, Metallrahmen und Bausteine aus Skin.lua
 function Theme.book()
   return lookName() == "book"
 end
@@ -246,12 +228,8 @@ function Theme.rgba(role, alpha)
   return v[1], v[2], v[3], alpha or v[4]
 end
 
--- Färbt einen Text mit einer Farbe aus dem Satz. Im Zauberbuch wählt die Fläche den Satz: Texte auf dunklem Grund (fs.goalhubDark, siehe
--- Theme.text) bekommen zur Rolle die helle Entsprechung (DARK_ROLE).
+-- Färbt einen Text mit einer Farbe aus dem Satz
 function Theme.textColor(fs, role, alpha)
-  if fs.goalhubDark and lookName() == "book" then
-    role = DARK_ROLE[role] or role
-  end
   fs:SetTextColor(Theme.rgba(role, alpha))
 end
 
@@ -344,68 +322,109 @@ function Theme.ring(parent, around, layer, sub, role, thickness, alpha)
   return e
 end
 
--- Farben der Qualität eines Gegenstands für den Rahmen eines Platzes (hell auf Pergament gut sichtbar, darum etwas dunkler als im Spiel).
--- Fehlt die Qualität (leerer Platz) oder ist sie "gewöhnlich", gilt die Rolle "border".
+-- Farben der Qualität eines Gegenstands für Rahmen in "warm" und "classic" (etwas dunkler als im Spiel)
 local QUALITY = {
   [0] = c(0.50, 0.50, 0.50), [2] = c(0.10, 0.60, 0.10), [3] = c(0.05, 0.38, 0.80), [4] = c(0.58, 0.20, 0.85),
   [5] = c(0.90, 0.45, 0.00), [6] = c(0.80, 0.62, 0.30), [7] = c(0.00, 0.62, 0.80),
 }
 
--- Färbt die vier Linien eines Rahmens (Theme.ring) nach der Qualität
-function Theme.paintQuality(rim, quality)
-  local v = QUALITY[quality or -1]
+-- "Dunkel" (0.11.1): die echten Farben der Qualität, wie die Ränder in den Taschen des Spiels (grau, grün, blau, episch, legendär, Erbstück, Marke).
+-- Fehlt die Qualität (leerer Platz, kein Gegenstand) oder ist sie "gewöhnlich", gilt gedämpftes Gold (BOOK_RIM_NONE).
+local QUALITY_BOOK = {
+  [0] = c(0.616, 0.616, 0.616), [2] = c(0.118, 1.000, 0.000), [3] = c(0.000, 0.439, 0.867), [4] = c(0.639, 0.208, 0.933),
+  [5] = c(1.000, 0.502, 0.000), [6] = c(0.902, 0.800, 0.502), [7] = c(0.000, 0.800, 1.000),
+}
+Theme.QUALITY_BOOK = QUALITY_BOOK
+local BOOK_RIM_NONE = 0.35 -- Deckkraft des Goldrands ohne Qualität
+local BOOK_RIM_HOVER = 0.8 -- ... unter der Maus
+local BOOK_RIM_OFF = 0.18 -- ... inaktiv
+
+-- Färbt die vier Linien eines Rahmens (Theme.ring) nach der Qualität ("Dunkel": echte Qualitätsfarben, sonst gedämpftes Gold; bei hover voll)
+function Theme.paintQuality(rim, quality, hover)
+  local v = QUALITY_BOOK[quality or -1]
   for _, name in ipairs(EDGE_NAMES) do
     if v then
       Compat.solidColor(rim[name], v[1], v[2], v[3], 1)
     else
-      fill(rim[name], "border")
+      fill(rim[name], "goldEdge", hover and BOOK_RIM_HOVER or BOOK_RIM_NONE)
     end
   end
 end
 
--- Rahmen eines Symbols in der Farbe der Qualität (Farm-Sitzung: Beute). quality nil oder gewöhnlich: der normale Rahmen. Zauberbuch: der Atlas-Rahmen
--- wird eingefärbt; Modern warm und klassisch: die Fläche hinter dem Symbol. Setzt vorher alles zurück, was ein früherer Aufruf eingestellt hat
--- (Zeilen werden wiederverwendet).
+-- Der Rand eines Symbols (Theme.icon) nach seinem Zustand: Qualitätsfarbe (voll sichtbar, inaktiv gedämpft) oder gedämpftes Gold; unter der Maus heller
+local function paintIconRim(icon)
+  local border = icon.goalhubBorder
+  if not border then
+    return
+  end
+  local v = QUALITY_BOOK[icon.goalhubQuality or -1]
+  if v then
+    Compat.solidColor(border, v[1], v[2], v[3], icon.goalhubInactive and 0.5 or 1)
+  else
+    local r, g, b = Theme.rgba("goldEdge")
+    local alpha = icon.goalhubInactive and BOOK_RIM_OFF or (icon.goalhubHover and BOOK_RIM_HOVER or BOOK_RIM_NONE)
+    Compat.solidColor(border, r, g, b, alpha)
+  end
+end
+
+-- Rand eines Symbols in der Farbe der Qualität (Farm-Sitzung: Beute, Auktionshaus). quality nil oder gewöhnlich: gedämpftes Gold. "Dunkel": ein
+-- dünner Rand in der echten Qualitätsfarbe wie in den Taschen des Spiels; Modern warm und klassisch: die Fläche hinter dem Symbol. Setzt vorher alles
+-- zurück, was ein früherer Aufruf eingestellt hat (Zeilen werden wiederverwendet).
 function Theme.tintIcon(icon, quality)
   local border = icon and icon.goalhubBorder
   if not border then
     return
   end
+  if icon.goalhubBookRim then
+    icon.goalhubQuality = quality
+    paintIconRim(icon)
+    return
+  end
   local v = QUALITY[quality or -1]
-  if border.goalhubAtlas then
-    if v then
-      pcall(border.SetVertexColor, border, v[1], v[2], v[3], 1)
-    else
-      pcall(border.SetVertexColor, border, 1, 1, 1, 1)
-    end
-  elseif v then
+  if v then
     Compat.solidColor(border, v[1], v[2], v[3], 1)
   else
     fill(border, "cardBorder")
   end
 end
 
+-- Symbol "inaktiv" zeigen (entsättigt, Rand gedämpft) oder wieder normal. Nur im Aussehen "Dunkel" mit Wirkung auf den Rand.
+function Theme.setIconInactive(icon, inactive)
+  if not icon then
+    return
+  end
+  icon.goalhubInactive = inactive and true or false
+  pcall(icon.SetDesaturated, icon, inactive and true or false)
+  if icon.goalhubBookRim then
+    paintIconRim(icon)
+  end
+end
+
+-- Symbol unter der Maus: der Rand wird heller (nur "Dunkel")
+function Theme.setIconHover(icon, on)
+  if icon and icon.goalhubBookRim then
+    icon.goalhubHover = on and true or false
+    paintIconRim(icon)
+  end
+end
+
 -- Farbe der Qualität für Text (r, g, b); ohne Qualität die Farbe "text"
 function Theme.qualityRGB(quality)
-  local v = QUALITY[quality or -1]
+  local v = (lookName() == "book" and QUALITY_BOOK or QUALITY)[quality or -1]
   if v then
     return v[1], v[2], v[3]
   end
   return Theme.rgba("text")
 end
 
--- Farbe der Qualität für Text auf dunklem Grund (r, g, b): die Farben der Gegenstandsnamen im Spiel, das Blau etwas heller, damit es lesbar bleibt
+-- Farbe der Qualität für Text auf dunklem Grund (r, g, b): die Farben der Gegenstandsnamen im Spiel, das Blau etwas heller, damit es lesbar bleibt.
+-- Plunder (grau) hält mindestens #9d9d9d.
 local QUALITY_TEXT = {
   [0] = c(0.62, 0.62, 0.62), [1] = c(1, 1, 1), [2] = c(0.12, 1, 0), [3] = c(0.30, 0.62, 1), [4] = c(0.78, 0.45, 1),
   [5] = c(1, 0.50, 0), [6] = c(0.90, 0.80, 0.50), [7] = c(0.30, 0.80, 1),
 }
 
 function Theme.qualityTextRGB(quality)
-  if lookName() == "book" then
-    -- 0.10.1: auf Pergament steht der Name dunkel; die Qualität zeigt der Rahmen des Symbols (Theme.tintIcon), nicht die Schriftfarbe
-    local r, g, b = Theme.rgba("text")
-    return r, g, b
-  end
   local v = QUALITY_TEXT[quality or 1] or QUALITY_TEXT[1]
   return v[1], v[2], v[3]
 end
@@ -465,14 +484,13 @@ local KINDS = {
   heading = { ARIAL, 14, "text", "GameFontNormal" }, -- Frage eines Schrittes
   big = { ARIAL, 15, "text", "GameFontNormal" }, -- Name im Toast
   hero = { ARIAL, 17, "text", "GameFontNormalLarge" }, -- die wichtigste Zahl einer Seite (Zusammenfassung im Reiter Farmen)
-  clock = { ARIAL, 17, "text", "GameFontNormalLarge" }, -- 0.10.1: die Uhr der Farm-Sitzung (im Zauberbuch die größte Zahl des Fensters)
+  clock = { ARIAL, 17, "text", "GameFontNormalLarge" }, -- 0.10.1: die Uhr der Farm-Sitzung (im Aussehen Dunkel die größte Zahl des Fensters)
   btn = { ARIAL, 12, "btnText", "GameFontNormal", nil, "dark" },
   btnSmall = { ARIAL, 11, "btnText", "GameFontNormal", nil, "dark" },
   input = { ARIAL, 12, "text", "ChatFontNormal" },
   status = { ARIAL, 12, "error", "GameFontNormal" },
-  -- Zauberbuch (0.8.0): Überschriften der Seiten und Name des Charakters in MORPHEUS (Rückfall FRIZQT), Zahlen in ARIALN
-  -- Zauberbuch: Schrift auf farbigem oder dunklem Grund (Balken, Kopf des Buchs, Meldung) mit dunklem Schatten; sonst hat die Schrift auf
-  -- Pergament keinen Schatten (0.8.1: der helle Schatten wirkte im Spiel wie ein Lichthof). 6. Eintrag "dark" = dunkler Schatten.
+  -- "Dunkel": Überschriften der Spalten und Name des Charakters in MORPHEUS (Rückfall FRIZQT), Zahlen in ARIALN. Jede Schrift hat einen dunklen
+  -- Schatten (1 Punkt schwarz), weil sie auf dunklem Grund steht.
   band = { FRIZ, 10, "bandText", "GameFontNormal", nil, "dark" },
   bandCount = { ARIAL, 10, "bandText", "GameFontHighlightSmall", nil, "dark" },
   bookHead = { FRIZ, 13, "headText", "GameFontNormal", nil, "dark" },
@@ -486,7 +504,7 @@ local KINDS = {
 -- Alte Namen der Schriften des Spiels (Aufrufer aus 0.6.0) -> Art
 local LEGACY_KIND = { GameFontNormal = "label", GameFontHighlight = "bodyStrong", GameFontHighlightSmall = "body" }
 
--- Zauberbuch (0.8.1): größere Schriften auf Pergament (Art -> { Datei, Größe, Rolle }); was hier fehlt, gilt wie in KINDS
+-- "Dunkel" (0.8.1): größere Schriften (Art -> { Datei, Größe, Rolle }); was hier fehlt, gilt wie in KINDS
 local BOOK_KINDS = {
   window = { FRIZ, 14, "title" },
   section = { FRIZ, 11, "title" },
@@ -506,7 +524,7 @@ local BOOK_KINDS = {
   display = { MORPHEUS, 24, "title", nil, FRIZ },
   displaySmall = { MORPHEUS, 20, "title", nil, FRIZ },
   number = { ARIAL, 12, "text" },
-  -- Schrift auf farbigem oder dunklem Grund (Abschnittsbalken, Kopf des Buchs): hell, mit schwarzem Schatten (6. Eintrag "dark")
+  -- Schrift auf farbigem Grund (Abschnittsbalken) und in der Kopfleiste: hell
   band = { FRIZ, 11, "bandText", "GameFontNormal", nil, "dark" },
   bandCount = { ARIAL, 11, "bandText", "GameFontHighlightSmall", nil, "dark" },
   bookHead = { FRIZ, 14, "headText", "GameFontNormal", nil, "dark" },
@@ -515,8 +533,8 @@ local BOOK_KINDS = {
 
 local fontNames -- Art -> Name der eigenen Schrift (nur "warm"; fehlt ein Eintrag, gilt die Schrift des Spiels); Art .. "Dk" = auf dunklem Grund
 
--- Legt eine Schrift an (oder stellt eine vorhandene neu ein). dark: helle Rolle und schwarzer Schatten.
-local function makeFont(name, spec, role, shadow)
+-- Legt eine Schrift an (oder stellt eine vorhandene neu ein): Datei, Größe, Farbe der Rolle, schwarzer Schatten (1 Punkt, keine Kontur).
+local function makeFont(name, spec, role)
   local font = rawget(_G, name)
   if type(font) ~= "table" and type(CreateFont) == "function" then
     local ok, made = pcall(CreateFont, name)
@@ -534,13 +552,8 @@ local function makeFont(name, spec, role, shadow)
   end
   local r, g, b, a = Theme.rgba(role)
   pcall(font.SetTextColor, font, r, g, b, a)
-  if shadow == "none" then
-    pcall(font.SetShadowColor, font, 0, 0, 0, 0) -- dunkle Schrift auf Pergament: kein Schatten, kein Umriss
-    pcall(font.SetShadowOffset, font, 0, 0)
-  else
-    pcall(font.SetShadowColor, font, 0, 0, 0, 1) -- Schatten 1 Punkt schwarz, keine Kontur
-    pcall(font.SetShadowOffset, font, 1, -1)
-  end
+  pcall(font.SetShadowColor, font, 0, 0, 0, 1)
+  pcall(font.SetShadowOffset, font, 1, -1)
   return true
 end
 
@@ -550,7 +563,7 @@ local function ensureFonts()
   -- Die Wahl des Aussehens steht erst mit den gespeicherten Daten fest (lookName gibt davor "warm" zurück, ohne es zu merken). Wer vorher
   -- eine Schrift braucht, bekommt die vorläufige; sie wird neu eingestellt, sobald die Daten da sind (die Schriften sind benannte Objekte,
   -- alle Texte folgen von selbst). Reine Absicherung: Im Spiel entstehen die Fenster erst nach dem Laden der Daten. Die blasse Schrift in
-  -- 0.8.0 kam vom dunkleren echten Pergament, der zu hellen Zweitfarbe und dem hellen Schatten, nicht von dieser Reihenfolge.
+  -- 0.8.0 kam nicht von dieser Reihenfolge.
   local look = lookName()
   if fontNames and fontLook == look and ns.db then
     return
@@ -561,83 +574,44 @@ local function ensureFonts()
   for kind, spec in pairs(KINDS) do
     local base = string.upper(string.sub(kind, 1, 1)) .. string.sub(kind, 2)
     local role = spec[3]
-    local shadow = "black"
     if book then
       local bookSpec = BOOK_KINDS[kind]
       if bookSpec then
         spec, role = bookSpec, bookSpec[3]
       end
-      if spec[6] ~= "dark" and kind ~= "band" then
-        shadow = "none"
-      end
     end
-    if makeFont("GoalHubFont" .. base, spec, role, shadow) then
+    if makeFont("GoalHubFont" .. base, spec, role) then
       fontNames[kind] = "GoalHubFont" .. base
-    end
-    -- Zauberbuch: dieselbe Art noch einmal für dunklen Grund (helle Rolle, schwarzer Schatten)
-    if book and spec[6] ~= "dark" then
-      local darkRole = DARK_ROLE[role] or role
-      if makeFont("GoalHubFont" .. base .. "Dk", spec, darkRole, "black") then
-        fontNames[kind .. "Dk"] = "GoalHubFont" .. base .. "Dk"
-      end
     end
   end
 end
 
--- Name der Schrift zu einer Art (für CreateFontString und SetFontObject). dark: Schrift für dunklen Grund (nur im Zauberbuch)
-function Theme.font(kind, dark)
+-- Name der Schrift zu einer Art (für CreateFontString und SetFontObject)
+function Theme.font(kind)
   local spec = KINDS[kind] or KINDS.body
   if not isWarm() then
     return spec[4]
   end
   ensureFonts()
-  if dark and fontNames[kind .. "Dk"] then
-    return fontNames[kind .. "Dk"]
-  end
   return fontNames[kind] or spec[4]
 end
 
--- Steht ein Teil auf dunklem Grund (Zauberbuch)? Ein Fenster mit opts.dark merkt es sich in goalhubDark; alle Kinder erben es.
-local function onDark(parent)
-  if lookName() ~= "book" then
-    return false
-  end
-  local node = parent
-  for _ = 1, 12 do
-    if type(node) ~= "table" then
-      return false
-    end
-    if node.goalhubDark then
-      return true
-    end
-    local ok, up = pcall(node.GetParent, node)
-    if not ok then
-      return false
-    end
-    node = up
-  end
-  return false
-end
-
 -- Ein Text. kind: eine Art aus KINDS (oder ein alter Name einer Schrift des Spiels). Ohne Schrift fällt es auf einen Text ohne Vorlage zurück.
--- Steht der Text auf dunklem Grund (Zauberbuch), bekommt er die helle Schrift und fs.goalhubDark; Theme.textColor wählt dann die helle Rolle.
-function Theme.text(parent, kind, forceDark)
+function Theme.text(parent, kind)
   if kind and not KINDS[kind] then
     kind = LEGACY_KIND[kind] or "body"
   end
-  local dark = onDark(parent) or (forceDark == true and lookName() == "book")
-  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", Theme.font(kind or "body", dark))
+  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", Theme.font(kind or "body"))
   if not ok or type(fs) ~= "table" then
     fs = parent:CreateFontString(nil, "OVERLAY")
   end
-  fs.goalhubDark = dark or nil
   fs:SetJustifyH("LEFT")
   return fs
 end
 
--- Setzt die Schrift einer Art auf einen Text und beachtet dabei seinen Grund (SetFontObject setzt die Farbe zurück: danach Theme.textColor)
+-- Setzt die Schrift einer Art auf einen Text (SetFontObject setzt die Farbe zurück: danach Theme.textColor)
 function Theme.setFont(fs, kind)
-  Compat.callMethod(fs, "SetFontObject", Theme.font(kind, fs.goalhubDark))
+  Compat.callMethod(fs, "SetFontObject", Theme.font(kind))
 end
 
 ---------------------------------------------------------------------------
@@ -650,20 +624,17 @@ function Theme.setWindowAlpha(parts, alpha)
     return
   end
   if parts.paper then
-    -- Zauberbuch (0.10.1): die Einstellung "Deckkraft" gilt für das Pergament, aber nie unter 0,85 (sonst schimmert das Spiel durch und die
-    -- Schrift verliert Kontrast); Menüs und Rückfragen sind ganz deckend
+    -- "Dunkel" (0.10.1): die Einstellung "Deckkraft" gilt für die Fensterfläche, aber nie unter 0,85 (sonst schimmert das Spiel durch und die
+    -- Schrift verliert Kontrast); Menüs und Rückfragen sind ganz deckend. Die Fläche ist einfarbig, unten höchstens 6 % dunkler.
     alpha = math.max(alpha or 0.95, 0.85)
     parts.alpha = alpha
-    fill(parts.bg, "parchment", alpha)
+    gradient(parts.bg, "VERTICAL", "surfaceBottom", "surface", 1, alpha)
     parts.bg.goalhubAlpha = alpha
-    if parts.art then
-      parts.art:SetAlpha(alpha)
-    end
     return
   end
   parts.alpha = alpha
   if parts.bare then
-    -- Fenster ohne Pergament-Baukasten (Zauberbuch, zum Beispiel die Meldung "Ziel erreicht" mit ihrer Erfolgsgrafik): dunkler Grund darunter
+    -- Fenster ohne Flächen-Baukasten ("Dunkel", zum Beispiel die Meldung "Ziel erreicht" mit ihrer Erfolgsgrafik): dunkler Grund darunter
     fill(parts.bg, parts.bgRole or "toastGoal", alpha)
   elseif isWarm() then
     gradient(parts.bg, "VERTICAL", "bgBottom", "bgTop", 1, alpha)
@@ -671,12 +642,9 @@ function Theme.setWindowAlpha(parts, alpha)
     fill(parts.bg, parts.bgRole or (parts.popup and "popupBg" or "bgTop"), alpha)
   end
   parts.bg.goalhubAlpha = alpha
-  if parts.art then
-    parts.art:SetAlpha(alpha)
-  end
 end
 
--- Kleine Eckzierden (Zauberbuch): an jeder Ecke ein Winkel aus zwei Strichen, innen an der feinen zweiten Linie. Eigene Formen aus Flächen,
+-- Kleine Eckzierden: an jeder Ecke ein Winkel aus zwei Strichen, innen an der feinen zweiten Linie. Eigene Formen aus Flächen,
 -- keine Atlanten. Liefert die acht Flächen.
 local function newCorners(frame, layer, sub, inset, length, thickness, role, alpha)
   local out = {}
@@ -696,31 +664,10 @@ local function newCorners(frame, layer, sub, inset, length, thickness, role, alp
   return out
 end
 
--- Nimmt einer Schrift den Schatten (dunkle Überschrift auf Pergament: kein Schatten, kein Umriss, volle Deckkraft)
-function Theme.noShadow(fs)
-  pcall(fs.SetShadowColor, fs, 0, 0, 0, 0)
-  pcall(fs.SetShadowOffset, fs, 0, 0)
-  return fs
-end
-
--- Schrift auf dunklem Grund (Zauberbuch): Kopfleiste eines Fensters, Titel, Balken. Ohne Zauberbuch bleibt die Schrift, wie sie ist.
-function Theme.darkText(fs, kind)
-  if lookName() ~= "book" then
-    return fs
-  end
-  fs.goalhubDark = true
-  Theme.setFont(fs, kind or "window")
-  return fs
-end
-
-local function Skin_parchment(frame)
-  return ns.Skin.parchment(frame, -3)
-end
-
 -- Gibt einem Frame das Aussehen eines Fensters. opts: alpha, popup (Menü, Rückfrage), head (Kopfzeile mit Glanz), title (Titeltext),
 -- close (Schließen-Knopf), onClose, template (das Fenster bringt sein Aussehen schon mit: nichts zeichnen), titleX, titleY,
--- noOrnament (Zauberbuch: ohne die feine Zierlinie innen), noFade (Zauberbuch: kein weiches Einblenden, weil das Fenster ein eigenes hat),
--- bare (Zauberbuch: kein Pergament und kein Metallrahmen, weil das Fenster seine eigene Grafik mitbringt: ein dunkler Grund mit der Rolle bgRole).
+-- noOrnament ("Dunkel": ohne die feine Zierlinie innen), noFade ("Dunkel": kein weiches Einblenden, weil das Fenster ein eigenes hat),
+-- bare ("Dunkel": keine Fläche und kein Metallrahmen, weil das Fenster seine eigene Grafik mitbringt: ein dunkler Grund mit der Rolle bgRole).
 -- Liefert parts: frame, bg, head, title, close, setAlpha.
 function Theme.window(frame, opts)
   opts = opts or {}
@@ -728,7 +675,7 @@ function Theme.window(frame, opts)
   pcall(frame.SetClampedToScreen, frame, true) -- 0.11.1: kein Fenster des Baukastens lässt sich aus dem Bildschirm schieben
   local book = Theme.book() and ns.Skin ~= nil
   if opts.popup and book then
-    parts.alpha = 1 -- Zauberbuch: Menüs und Rückfragen sind ganz deckend, sonst schimmert die Seite dahinter durch
+    parts.alpha = 1 -- "Dunkel": Menüs und Rückfragen sind ganz deckend, sonst schimmert die Seite dahinter durch
   end
   local warm = isWarm()
   local paper = book and not opts.template and not parts.bare
@@ -741,22 +688,21 @@ function Theme.window(frame, opts)
       parts.bg:SetAllPoints(frame)
     end
     if paper then
-      -- Zauberbuch (0.10.1): alle Fenster haben dieselben Bausteine: Pergament (ein ruhiger Ausschnitt der Seitengrafik), der schlichte
-      -- Metallrahmen des Spiels, eine dunkle Kopfleiste mit goldenem Titel und der rote Schließen-Knopf des Spiels. Schrift darauf ist dunkel.
+      -- "Dunkel" (0.11.1): alle Fenster haben dieselben Bausteine: die einfarbige dunkelbraune Fläche (parts.bg), der schlichte Metallrahmen des
+      -- Spiels, eine etwas dunklere Kopfleiste mit goldener Linie darunter und der rote Schließen-Knopf des Spiels. Schrift darauf ist hell.
       parts.paper = true
-      parts.art, parts.artCropped = Skin_parchment(frame)
       parts.metal = ns.Skin.smallMetal(frame)
       -- Mitte der sichtbaren Kopfleiste (0.10.1 Feinschliff): sie reicht von der Innenkante des oberen Rahmens (pad über dem Fenster; ohne
       -- Rahmen 4 darunter) bis zur Goldlinie (HEAD + 1 darunter). Titel und Kopf-Knöpfe sitzen auf dieser Mitte, auf einer Linie.
       local top = parts.metal and parts.metal.pad or -4
       parts.headCenter = -math.floor((HEAD + 1 - top) / 2 + 0.5)
-      -- Pergament und Kopfleiste reichen bis unter die Kanten des Rahmens (der sitzt außen). 0.10.1 nach Prüfung: das Maß folgt der Größe des Fensters
+      -- Fläche und Kopfleiste reichen bis unter die Kanten des Rahmens (der sitzt außen). 0.10.1 nach Prüfung: das Maß folgt der Größe des Fensters
       -- (Skin.smallMetal: kleine Fenster bekommen schmalere Kanten oder nur eine Goldlinie) und wird bei jeder Änderung neu verankert.
       parts.layoutPaper = function()
         local out = parts.metal and parts.metal.fitOut or -3
-        parts.art:ClearAllPoints()
-        parts.art:SetPoint("TOPLEFT", frame, "TOPLEFT", -out, out)
-        parts.art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", out, -out)
+        parts.bg:ClearAllPoints()
+        parts.bg:SetPoint("TOPLEFT", frame, "TOPLEFT", -out, out)
+        parts.bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", out, -out)
         parts.fringe = out
         if parts.head then
           local headIn = parts.metal and -out or 4
@@ -791,7 +737,7 @@ function Theme.window(frame, opts)
         parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -headIn)
         parts.head:SetHeight(paper and (HEAD - headIn + 1) or (HEAD - 1))
         if paper then
-          gradient(parts.head, "VERTICAL", "dkBgBottom", "dkBgTop", 1, 1)
+          fill(parts.head, "headBg", 1)
         else
           gradient(parts.head, "VERTICAL", "sheenBottom", "sheenTop")
         end
@@ -799,7 +745,7 @@ function Theme.window(frame, opts)
         parts.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -HEAD - (paper and 1 or 0))
         parts.sep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -HEAD - (paper and 1 or 0))
         parts.sep:SetHeight(1)
-        fill(parts.sep, paper and "goldEdge" or "border", paper and 0.8 or nil)
+        fill(parts.sep, paper and "goldEdge" or "border", paper and 0.5 or nil)
       end
     end
   end
@@ -811,7 +757,7 @@ function Theme.window(frame, opts)
     end
   end
   if opts.title then
-    parts.title = Theme.text(frame, "window", paper) -- Zauberbuch: auf der dunklen Kopfleiste goldene Schrift
+    parts.title = Theme.text(frame, "window") -- "Dunkel": auf der dunklen Kopfleiste goldene Schrift
     if paper then
       parts.title:SetPoint("LEFT", frame, "TOPLEFT", opts.titleX or 11, opts.head and parts.headCenter or -(HEAD / 2))
     elseif warm then
@@ -900,7 +846,7 @@ end
 -- Knöpfe
 ---------------------------------------------------------------------------
 
--- Zauberbuch (0.10.1): ein Knopf mit Tiefe wie im Vorbild: rot-braune Fläche mit Verlauf, heller Oberkante, dunkler Unterkante und
+-- "Dunkel" (0.10.1): ein Knopf mit Tiefe wie im Vorbild: rot-braune Fläche mit Verlauf, heller Oberkante, dunkler Unterkante und
 -- Goldrand, Schrift in Gold. Gewählt: goldene Fläche, dunkle Schrift und ein Leuchten außen herum. Ausgeschaltet: graubraunes Feld
 -- mit blasser Schrift (kein Fleck). Hover heller, gedrückt dunkler.
 -- Symbolknopf (0.10.1 Feinschliff, Skin.symbolize): quadratisch, dezenter dunkelbrauner Grund mit Goldrand, Symbol in Gold. In Ruhe zurückhaltend
@@ -969,7 +915,7 @@ local function paintButton(button)
   local down = button.goalhubDown and enabled
   local selected = button.goalhubSelected == true
   if kind == "booktab" then
-    -- Zauberbuch: quadratisches Symbol (Skin.tab), der aktive Reiter leuchtet; Name darunter
+    -- "Dunkel": quadratisches Symbol (Skin.tab), der aktive Reiter leuchtet; Name darunter
     local active = (not enabled) or selected
     if button.goalhubTabPaint then
       button.goalhubTabPaint(button, active, hover)
@@ -990,9 +936,9 @@ local function paintButton(button)
   if kind == "card" then
     local border = (hover or selected) and "accent" or "cardBorder"
     if Theme.book() then
-      -- Zauberbuch (0.10.1 nach Prüfung): Karte wie im Buch, feiner Goldrand bei Auswahl, weiches Leuchten unter der Maus
+      -- "Dunkel" (0.11.1): Karte etwas heller als das Fenster, Rand in gedämpftem Gold (Deckkraft 0,25), unter der Maus 0,6, gewählt voll
       edgeColor(button.goalhubEdges, selected and "goldEdge" or (hover and "goldEdge" or "cardBorder"), (selected and 1) or (hover and 0.6) or nil)
-      fill(button.goalhubFace, (hover or selected) and "hover" or "card", (selected and not hover) and 0.18 or nil)
+      fill(button.goalhubFace, (hover or selected) and "hover" or "card")
     else
       edgeColor(button.goalhubEdges, border)
       fill(button.goalhubFace, "card", (hover and 0.08) or nil)
@@ -1014,7 +960,7 @@ local function paintButton(button)
   end
   local bookSelected = selected and kind ~= "primary" and Theme.book()
   if bookSelected then
-    -- Zauberbuch: die gewählte Schaltfläche ist deutlich gewählt (Goldrand, helle goldene Fläche, dunkle Schrift), nicht blass
+    -- "Dunkel": die gewählte Schaltfläche ist deutlich gewählt (Goldrand, helle goldene Fläche, dunkle Schrift), nicht blass
     topRole, bottomRole, edgeRole, textRole = "goldTop", "goldBottom", "goldEdge", "primText"
   end
   local factor = 1
@@ -1243,14 +1189,16 @@ function Theme.truncatedText(button)
   return nil
 end
 
--- Stellt die Breiten einer Reihe von Knöpfen nach der Beschriftung ein (Breite des Textes + 20, mindestens minWidth, höchstens so viel,
--- dass die Reihe in total passt) und setzt sie mit 4 Abstand von links nach rechts hintereinander. Der erste Knopf behält seinen Platz.
+-- Stellt die Breiten einer Reihe von Knöpfen nach der Beschriftung ein (Breite des Textes + 20, mindestens minWidth) und setzt sie mit 4 Abstand
+-- von links nach rechts hintereinander. Passt die Reihe nicht in total, werden die breitesten Knöpfe zuerst schmaler (0.11.1: nicht mehr alle auf
+-- dieselbe Breite gekappt, sonst wäre ein langer Name wie "Dunkel (Standard)" abgeschnitten, während kurze Knöpfe Platz übrig lassen).
+-- Der erste Knopf behält seinen Platz.
 function Theme.fitRow(buttons, minWidth, total)
   local count = #buttons
   if count == 0 then
     return
   end
-  local cap = math.floor((total - 4 * (count - 1)) / count)
+  local widths = {}
   for index, button in ipairs(buttons) do
     local label = button.goalhubLabel
     local text = label and label:GetStringWidth()
@@ -1258,7 +1206,28 @@ function Theme.fitRow(buttons, minWidth, total)
     if type(text) == "number" and text == text then
       width = math.max(minWidth, math.ceil(text) + 20)
     end
-    button:SetWidth(math.min(width, cap))
+    widths[index] = width
+  end
+  local room = total - 4 * (count - 1)
+  local sum = 0
+  for _, width in ipairs(widths) do
+    sum = sum + width
+  end
+  while sum > room do
+    local widest = 1
+    for index = 2, count do
+      if widths[index] > widths[widest] then
+        widest = index
+      end
+    end
+    if widths[widest] <= 8 then
+      break
+    end
+    widths[widest] = widths[widest] - 1
+    sum = sum - 1
+  end
+  for index, button in ipairs(buttons) do
+    button:SetWidth(widths[index])
     if index > 1 then
       button:ClearAllPoints()
       button:SetPoint("LEFT", buttons[index - 1], "RIGHT", 4, 0)
@@ -1292,7 +1261,7 @@ function Theme.select(frame, on)
     return
   end
   if not frame.goalhubSel then
-    local role = Theme.book() and "goldEdge" or "accent" -- Zauberbuch: feiner Goldrand bei Auswahl
+    local role = Theme.book() and "goldEdge" or "accent" -- "Dunkel": feiner Goldrand bei Auswahl
     frame.goalhubSel = {
       outer = newEdges(frame, "BORDER", 3, 0, 1, role),
       inner = newEdges(frame, "BORDER", 3, 1, 1, role),
@@ -1440,13 +1409,10 @@ function Theme.bar(parent, width, height, opts)
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetSize(width, height)
   local warm = isWarm()
-  -- Auf dunklem Grund gilt ein hellerer Balkengrund mit feinem Rand; nur im Zauberbuch (Leiste, Tracker, Meldungen). Modern warm bleibt wie 0.7.x.
-  local dark = Theme.book() and onDark(parent)
-  bar.goalhubDark = dark or nil
   if warm then
     bar.edge = newTex(bar, "BACKGROUND", -4)
     bar.edge:SetAllPoints(bar)
-    fill(bar.edge, dark and "dkBarEdge" or "barEdge")
+    fill(bar.edge, "barEdge")
     bar.track = newTex(bar, "BACKGROUND", -3)
     bar.track:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
     bar.track:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", -1, 1)
@@ -1454,7 +1420,7 @@ function Theme.bar(parent, width, height, opts)
     bar.track = newTex(bar, "BACKGROUND", -3)
     bar.track:SetAllPoints(bar)
   end
-  fill(bar.track, dark and "dkBarBg" or "barBg")
+  fill(bar.track, "barBg")
   bar.fill = newTex(bar, "ARTWORK", 1)
   local inset = warm and 1 or 0
   bar.inner = width - 2 * inset
@@ -1462,7 +1428,7 @@ function Theme.bar(parent, width, height, opts)
   bar.fill:SetHeight(height - 2 * inset)
   bar.fill:SetWidth(1)
   if Theme.book() then
-    -- Zauberbuch (0.10.1 Feinschliff): eine dunkle Rinne mit feinem Goldrand (der Rand ist bar.edge), die Füllung mit Verlauf und heller
+    -- "Dunkel" (0.10.1 Feinschliff): eine dunkle Rinne mit feinem Goldrand (der Rand ist bar.edge), die Füllung mit Verlauf und heller
     -- Oberkante; die Rinne wirft einen schmalen Schatten an ihre Oberkante, sichtbar im noch leeren Teil
     bar.shade = newTex(bar, "BACKGROUND", -2)
     bar.shade:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
@@ -1527,8 +1493,8 @@ function Theme.heading(parent, text, count)
   return fs, number
 end
 
--- Zeile unter der Maus: 2 Punkte breite Kante links in accent und leichte Fläche (nur "warm" und "book"). Im Zauberbuch blendet sie weich ein
--- (0.15 s, Skin.fader) und das Symbol der Zeile leuchtet im Rahmen auf.
+-- Zeile unter der Maus: 2 Punkte breite Kante links in accent und leichte Fläche (nur "warm" und "book"). Im Aussehen "Dunkel" blendet sie weich
+-- ein (0.15 s, Skin.fader) und der Rand des Symbols der Zeile wird heller.
 function Theme.rowHover(row)
   if not isWarm() or row.goalhubHoverFill then
     return
@@ -1547,8 +1513,8 @@ function Theme.rowHover(row)
   local fadeFill = book and ns.Skin.fader(row.goalhubHoverFill, 0.15)
   local function iconLight(on)
     local icon = row.icon
-    if book and icon and icon.goalhubFrameFade and icon.goalhubHasTexture and icon.goalhubHasTexture() then
-      icon.goalhubFrameFade(on)
+    if book and icon and icon.goalhubBookRim and icon.goalhubHasTexture and icon.goalhubHasTexture() then
+      Theme.setIconHover(icon, on)
     end
   end
   row.goalhubHoverOff = function()
@@ -1574,24 +1540,27 @@ function Theme.rowHover(row)
   row:HookScript("OnLeave", row.goalhubHoverOff)
 end
 
--- Ein Spielsymbol: beschnitten (SetTexCoord) und mit 1 Punkt Rand. Liefert die Textur des Symbols; Show, Hide, SetShown und SetTexture
--- ziehen den Rand mit. Klassisch eine schlichte Textur wie in 0.6.0.
+-- Ein Spielsymbol: beschnitten (SetTexCoord) und mit Rand. Liefert die Textur des Symbols; Show, Hide, SetShown und SetTexture ziehen den Rand mit.
+-- "Dunkel" (0.11.1): ein schlichter dünner Rand (1 Punkt, ab 36 Punkt Symbolgröße 2) in der Farbe der Qualität, wie in den Taschen des Spiels; ohne
+-- Qualität gedämpftes Gold (Theme.tintIcon, Theme.setIconHover, Theme.setIconInactive). Das Symbol ist leicht beschnitten (0,07 bis 0,93), damit der
+-- eingebaute Rand der Spiel-Symbole verschwindet. Klassisch eine schlichte Textur wie in 0.6.0.
 function Theme.icon(parent, size, texture)
   local icon = newTex(parent, "ARTWORK", 0)
   icon:SetSize(size, size)
   if isWarm() then
-    -- Zauberbuch: Rahmen aus dem Atlas (Skin.iconFrame); fehlt er, der Rand von "Modern warm"
-    local border = Theme.book() and ns.Skin and ns.Skin.iconFrame(parent, icon, size >= 24 and 3 or 2) or nil
-    if border then
-      border.goalhubAtlas = true
-    else
-      border = newTex(parent, "BACKGROUND", 3)
-      border:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
-      border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
-      fill(border, "cardBorder")
-    end
+    local book = Theme.book()
+    local thickness = (book and size >= 36) and 2 or 1
+    local border = newTex(parent, "BACKGROUND", 3)
+    border:SetPoint("TOPLEFT", icon, "TOPLEFT", -thickness, thickness)
+    border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", thickness, -thickness)
+    fill(border, "cardBorder")
     icon.goalhubBorder = border
-    pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
+    if book then
+      icon.goalhubBookRim = true
+      icon.goalhubRimThickness = thickness
+      paintIconRim(icon)
+    end
+    pcall(icon.SetTexCoord, icon, book and 0.07 or 0.08, book and 0.93 or 0.92, book and 0.07 or 0.08, book and 0.93 or 0.92)
     local shown, hasTexture = true, false
     local origShow, origHide, origSetTexture = icon.Show, icon.Hide, icon.SetTexture
     local function sync()
@@ -1677,7 +1646,7 @@ end
 -- classicAlpha (optional): Deckkraft der Flaeche bei "classic" (0.6.0: Liste 0.7, Regler im Menue 0.8)
 function Theme.slider(slider, thumbWidth, thumbHeight, classicAlpha)
   if Theme.book() and ns.Skin and not classicAlpha and ns.Skin.scrollbar(slider, 8, thumbHeight) then
-    return nil, nil -- Zauberbuch: Bildlaufleiste aus den Grafiken des Spiels
+    return nil, nil -- "Dunkel": Bildlaufleiste aus den Grafiken des Spiels
   end
   local bg = newTex(slider, "BACKGROUND", 0)
   bg:SetAllPoints(slider)
@@ -1707,7 +1676,7 @@ function Theme.fadeIn(frame, duration)
     end
   end
   return function()
-    -- Zauberbuch: ohne "Effekte" erscheint das Feld sofort
+    -- "Dunkel": ohne "Effekte" erscheint das Feld sofort
     if group and not (Theme.book() and ns.Skin and not ns.Skin.effectsOn()) then
       pcall(group.Stop, group)
       pcall(group.Play, group)

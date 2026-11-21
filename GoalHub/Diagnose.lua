@@ -332,13 +332,13 @@ function Diagnose.run()
       time = type(info) == "table" and info.time or 0,
     }
   end
-  local atlasRequired, atlasOptional
+  local atlasOptional
   if ns.Skin then
-    atlasRequired, atlasOptional = ns.Skin.missing() -- 0.8.0: fehlende Spielgrafiken fürs Zauberbuch
+    atlasOptional = ns.Skin.missing() -- fehlende Spielgrafiken (Rahmen, Knöpfe); das Aussehen bleibt, einfache Ersatzteile springen ein
   end
   if ns.db then
     ns.db.diagnose = {
-      atlasMissing = ns.Skin and { required = atlasRequired, optional = atlasOptional, canAsk = ns.Skin.canAsk() } or nil,
+      atlasMissing = ns.Skin and { optional = atlasOptional, canAsk = ns.Skin.canAsk() } or nil,
       errors = errors,
       time = (type(time) == "function") and time() or 0,
       build = Diagnose.build,

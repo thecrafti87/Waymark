@@ -931,6 +931,12 @@ function frameMethods:SetVertexColor(r, g, b, a) self._vertexRaw = { r, g, b, a 
 function frameMethods:SetTexCoord(...) if M.capture then self._texCoord = { ... } end end
 function frameMethods:SetAtlas(atlas, useAtlasSize)
   self._atlas = atlas -- immer merken: der Probelauf prüft damit, welche Grafik gesetzt ist
+  -- 0.11.1: das Standard-Aussehen setzt keinen Buch-Atlas ("spellbook-...") mehr; der Probelauf zählt jeden Versuch mit
+  if type(atlas) == "string" and string.find(atlas, "spellbook-", 1, true) then
+    M.spellbookAtlasSets = (M.spellbookAtlasSets or 0) + 1
+    M.spellbookAtlasNames = M.spellbookAtlasNames or {}
+    M.spellbookAtlasNames[atlas] = true
+  end
   if useAtlasSize and C_Texture then
     local info = C_Texture.GetAtlasInfo(atlas)
     if info then self._w, self._h = info.width, info.height end
@@ -2048,16 +2054,8 @@ local function installCommon()
     elseif string.find(name, "scrollbar", 1, true) then w, h = 8, 8
     elseif string.find(name, "search-border", 1, true) then w, h = 8, 22
     elseif string.find(name, "magnifyingglass", 1, true) then w, h = 12, 12
-    elseif string.find(name, "ribbon", 1, true) then w, h = 24, 72
-    elseif string.find(name, "divider", 1, true) then w, h = 200, 8 end
-    local info = { width = w, height = h }
-    if name == "spellbook-background-evergreen-right" and not M.atlasNoFile then
-      -- 0.10.1: die Pergament-Seite liegt in einer größeren Datei; Skin.parchment schneidet daraus die ruhige Mitte
-      info.width, info.height = 560, 520
-      info.file = "Interface/Mock/SpellbookAtlas"
-      info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord = 0.10, 0.60, 0.05, 0.85
     end
-    return info
+    return { width = w, height = h }
   end }
   RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, MAGE = { r = 0.41, g = 0.80, b = 0.94 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
   function SetPortraitTexture(tex, unit)

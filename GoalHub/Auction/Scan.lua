@@ -519,11 +519,11 @@ end
 local function buildDock()
   local frame = CreateFrame("Frame", "GoalHubAuctionDock", UIParent)
   local book = Theme.book()
-  local px, py = book and 14 or 8, book and 6 or 0 -- Zauberbuch (0.10.1): der Rahmen sitzt außen, etwas mehr Luft innen
+  local px, py = book and 14 or 8, book and 6 or 0 -- Dunkel (0.10.1): der Rahmen sitzt außen, etwas mehr Luft innen
   frame:SetSize(DOCK_W, DOCK_H + (book and 12 or 0))
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  local win = Theme.window(frame, { alpha = 0.95, dark = true })
+  local win = Theme.window(frame, { alpha = 0.95 })
   local dock = { frame = frame, win = win }
   dock.title = Theme.text(frame, "rowTitle")
   dock.title:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -6 - py)
@@ -570,8 +570,8 @@ local function anchorDock(dock)
   end
   if dock.anchored ~= host then
     dock.frame:ClearAllPoints()
-    -- unter dem Fenster des Auktionshauses, am linken Rand; im Zauberbuch (0.10.1 nach Prüfung) um die Rahmenbreite (outer) nach unten und
-    -- nach rechts, damit Rahmen und Pergament nicht über dem Fenster des Spiels liegen
+    -- unter dem Fenster des Auktionshauses, am linken Rand; im Dunkel (0.10.1 nach Prüfung) um die Rahmenbreite (outer) nach unten und
+    -- nach rechts, damit Rahmen und Fläche nicht über dem Fenster des Spiels liegen
     local outer = (Theme.book() and dock.win and dock.win.metal and dock.win.metal.outer) or 0
     dock.frame:SetPoint("TOPLEFT", host, "BOTTOMLEFT", outer, -2 - outer)
     pcall(dock.frame.SetClampedToScreen, dock.frame, true)

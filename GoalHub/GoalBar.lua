@@ -95,7 +95,7 @@ local function buildDialog()
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
   pcall(frame.SetFrameStrata, frame, "FULLSCREEN_DIALOG")
   frame:EnableMouse(true) -- fängt Klicks ab, sonst gehen sie zum Fenster darunter durch
-  Theme.window(frame, { popup = true, alpha = 0.98, dark = true }) -- Zauberbuch: dunkler Grund wie die Leiste, helle Schrift
+  Theme.window(frame, { popup = true, alpha = 0.98 }) -- "Dunkel": dunkler Grund wie die Leiste, helle Schrift
   local d = { frame = frame }
   d.text = makeText(frame, "rowTitle")
   d.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -14)
@@ -264,7 +264,7 @@ local function buildMenu()
   m.frame:SetSize(210, 130)
   pcall(m.frame.SetFrameStrata, m.frame, "FULLSCREEN_DIALOG")
   m.frame:EnableMouse(true)
-  Theme.window(m.frame, { popup = true, alpha = 0.98, dark = true })
+  Theme.window(m.frame, { popup = true, alpha = 0.98 })
   -- Esc oder jedes andere Schließen des Menüs nimmt auch das Klick-Fangfeld weg
   m.frame:SetScript("OnHide", function()
     m.catcher:Hide()
@@ -426,11 +426,11 @@ local function newRow()
   row:SetScript("OnDragStop", savePosition)
   Theme.rowHover(row)
   if Theme.book() then
-    -- Zauberbuch: Abschnittsüberschriften als farbiger Balken (Skin.section), Breite wie die Zeile
+    -- Dunkel: Abschnittsüberschriften als farbiger Balken (Skin.section), Breite wie die Zeile
     row.section = Skin.section(row, "", nil, "green")
     row.section:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
     row.section:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
-    row.section:SetHeight(20) -- überall gleich hoch (Buch, Leiste, Charakterseite)
+    row.section:SetHeight(20) -- überall gleich hoch (Hauptfenster, Leiste, Charakterspalte)
     row.section:Hide()
   end
   row.icon = Theme.icon(row, 16)
@@ -1036,7 +1036,7 @@ function Bar.render()
         pcall(row.title.SetMaxLines, row.title, 1)
         row.title:SetText(line.text)
         if row.section then
-          -- Zauberbuch: Text und Zahl stehen im farbigen Balken
+          -- Dunkel: Text und Zahl stehen im farbigen Balken
           row.title:SetAlpha(0) -- der Text bleibt (Probelauf, Tooltip), gezeigt wird der Balken
           row.value:SetAlpha(0)
           row.section:Set(line.text, line.count, line.tone)
@@ -1106,7 +1106,7 @@ function Bar.render()
   for index = used + 1, #pool do
     pool[index]:Hide()
   end
-  frame:SetHeight(y + (Theme.book() and 8 or 6)) -- Zauberbuch: etwas Luft über dem unteren Rahmen
+  frame:SetHeight(y + (Theme.book() and 8 or 6)) -- Dunkel: etwas Luft über dem unteren Rahmen
   Bar.lines = lines
 end
 
@@ -1142,9 +1142,9 @@ local function build()
   frame:SetClampedToScreen(true)
   frame:SetScript("OnDragStart", startMoving)
   frame:SetScript("OnDragStop", savePosition)
-  -- Zauberbuch (0.8.1): dunkler, deckender Grund mit feinem Goldrand und heller Schrift (der Pergament-Atlas der ersten Fassung fehlte im
+  -- Dunkel (0.8.1): dunkler, deckender Grund mit feinem Goldrand und heller Schrift (die Buch-Grafik der ersten Fassung fehlte im
   -- Spiel und ließ graue Schrift auf durchsichtigem Grund zurück); Theme.window hält die Deckkraft dort bei mindestens 0,92
-  ui.win = Theme.window(frame, { head = true, alpha = DEFAULT_ALPHA, dark = true })
+  ui.win = Theme.window(frame, { head = true, alpha = DEFAULT_ALPHA })
   ui.bg = ui.win.bg
   local warm = Theme.warm()
   local book = Theme.book()

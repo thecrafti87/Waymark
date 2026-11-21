@@ -1,13 +1,13 @@
 local ADDON, ns = ...
 
--- Character (0.8.0): die linke Seite des Zauberbuchs, "Dein Charakter". Ein drehbares 3D-Modell des Spielers, die Ausrüstungsplätze links
--- und rechts davon (mit Rahmen in der Farbe der Qualität), darunter Name, Stufe und Klasse, der Erfahrungsbalken mit Erholung und der
+-- Character (0.8.0): die linke Spalte des Hauptfensters, "Dein Charakter". Ein drehbares 3D-Modell des Spielers, die Ausrüstungsplätze links
+-- und rechts davon (mit dünnem Rand in der Farbe der Qualität), darunter Name, Stufe und Klasse, der Erfahrungsbalken mit Erholung und der
 -- Abschnitt "EXP-Buffs" (dieselben Daten wie in der Leiste, Reminders/XpBuffs.lua).
 --
 -- Hat GoalHub für einen Platz bessere Ausrüstung gefunden (Schatz "Bessere Ausrüstung", Treasures/GearUpgrade.lua), steht an dem Platz ein
 -- kleiner grüner Pfeil; ein leerer Platz mit Schatz pulsiert. Ein Klick öffnet den Reiter "Schätze".
 --
--- Im Kampf liest die Seite nichts: das Buch ist dann zu, aktualisiert wird nur bei sichtbarem Fenster und außerhalb des Kampfes.
+-- Im Kampf liest die Seite nichts: das Fenster ist dann zu, aktualisiert wird nur bei sichtbarem Fenster und außerhalb des Kampfes.
 -- Annahmen, im Spiel prüfen: CreateFrame("PlayerModel") mit SetUnit (erst nach OnShow), RefreshUnit, SetRotation, SetPortraitZoom (0 bis 0,6);
 -- GetInventoryItemTexture/-Quality, GetInventorySlotInfo; GameTooltip:SetInventoryItem; die Ereignisse UNIT_MODEL_CHANGED und
 -- PLAYER_EQUIPMENT_CHANGED; GetCursorPosition (zum Drehen).
@@ -25,7 +25,7 @@ ns.CharacterPage = Page
 local ui = { slots = {}, buffRows = {} }
 Page.ui = ui
 
--- 0.10.1: alles liegt in der Innenfläche der linken Seite (Skin.INNER.left): Plätze links und rechts bündig mit ihren Kanten, das Modell dazwischen
+-- 0.10.1: alles liegt in der Innenfläche der linken Spalte (Skin.INNER.left): Plätze links und rechts bündig mit ihren Kanten, das Modell dazwischen
 local W = Skin.INNER.left.x2 - Skin.INNER.left.x1 -- Breite des Inhalts der Seite
 local X0 = 0 -- Abstand vom linken Rand der Seite (die Seite beginnt an der linken Kante der Innenfläche)
 local SLOT, GAP = 30, 3 -- Größe eines Platzes und Abstand
@@ -122,26 +122,23 @@ local function newSlot(parent, slot)
   button.icon = parent:CreateTexture(nil, "ARTWORK", nil, 0)
   button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 3, -3)
   button.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -3, 3)
-  pcall(button.icon.SetTexCoord, button.icon, 0.08, 0.92, 0.08, 0.92)
-  -- Rahmen: der Rahmen des Spiels (Atlas) und darunter eine Linie in der Farbe der Qualität, in einem eigenen Frame (pulsiert bei einem Schatz)
-  button.frameTex = Skin.iconFrame(parent, button.icon, 3)
+  pcall(button.icon.SetTexCoord, button.icon, 0.07, 0.93, 0.07, 0.93)
+  -- 0.11.1: schlichter 1-Punkt-Rand in der Farbe der Qualität (leerer Platz: gedämpftes Gold), in einem eigenen Frame (pulsiert bei einem Schatz)
   button.rimFrame = CreateFrame("Frame", nil, button)
   button.rimFrame:SetAllPoints(button)
-  button.rim = Theme.ring(button.rimFrame, button.icon, "OVERLAY", 3, "border", 1)
+  button.rim = Theme.ring(button.rimFrame, button.icon, "OVERLAY", 3, "goldEdge", 1, 0.35)
   button.pulse = Skin.pulse(button.rimFrame)
   button.arrow = Skin.arrow(button.rimFrame, 14)
   button.arrow:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -1) -- 0.11.1: innerhalb des Platzes, nicht über die Innenfläche hinaus
   button.arrow:Hide()
   button:SetScript("OnEnter", function(self)
-    if self.icon.goalhubFrameFade then
-      self.icon.goalhubFrameFade(true)
-    end
+    self.hover = true
+    Theme.paintQuality(self.rim, self.quality, true) -- unter der Maus: gedämpftes Gold wird heller, der Rand in Qualitätsfarbe bleibt voll
     showSlotTip(self)
   end)
   button:SetScript("OnLeave", function(self)
-    if self.icon.goalhubFrameFade then
-      self.icon.goalhubFrameFade(false)
-    end
+    self.hover = false
+    Theme.paintQuality(self.rim, self.quality, false)
     hideSlotTip()
   end)
   button:SetScript("OnClick", function(self)
@@ -167,13 +164,13 @@ local function fillSlot(button, find)
     pcall(button.icon.SetDesaturated, button.icon, false)
     button.icon:SetAlpha(1)
   else
-    -- leer: die Leer-Textur des Platzes, blass
+    -- leer: die Leer-Textur des Platzes, entsättigt und blass, der Rand gedämpft
     local empty = Compat.inventoryEmptyTexture(SLOT_DEFS[slot][1])
     button.icon:SetTexture(empty)
     pcall(button.icon.SetDesaturated, button.icon, true)
     button.icon:SetAlpha(0.55)
   end
-  Theme.paintQuality(button.rim, quality)
+  Theme.paintQuality(button.rim, quality, button.hover)
   if find then
     button.arrow:Show()
     -- ein leerer Platz mit Schatz pulsiert (Effekt, nur mit "Effekte"), ein belegter zeigt nur den Pfeil
@@ -281,7 +278,7 @@ local function buildModel(parent)
       ui.zoom = math.max(0, math.min(ZOOM_MAX, (ui.zoom or 0) + (delta > 0 and ZOOM_STEP or -ZOOM_STEP)))
       Compat.callMethod(model, "SetPortraitZoom", ui.zoom)
     end)
-    model:Hide() -- OnShow setzt das Modell (Page.onShow zeigt es, wenn das Buch offen ist)
+    model:Hide() -- OnShow setzt das Modell (Page.onShow zeigt es, wenn das Fenster offen ist)
   else
     -- Ohne PlayerModel: das große Porträt
     ui.portrait = ui.modelBox:CreateTexture(nil, "ARTWORK", nil, 0)
@@ -347,7 +344,7 @@ function Page.build(parent)
     ui.slots[slot] = button
   end
   buildModel(parent)
-  -- Name (MORPHEUS, dunkel), darunter eine normale Zeile "Stufe 42 - Jäger" mit einem kleinen Punkt in der Klassenfarbe (kein schwarzer Kasten)
+  -- Name (MORPHEUS, Gold), darunter eine normale Zeile "Stufe 42 - Jäger" mit einem kleinen Punkt in der Klassenfarbe (kein schwarzer Kasten)
   -- 0.11.1: etwas engere Abstände, damit am Seitenende mit drei Buff-Zeilen noch 12 Punkt Luft bleiben (die Seite ist 410 hoch)
   local y = COL_H + 8 + SLOT + 6
   -- Zierlinie zwischen dem Modell-Block (Plätze, Modell) und dem Daten-Block (Name, Balken, Buffs), 0.10.1 Feinschliff
@@ -355,7 +352,6 @@ function Page.build(parent)
   ui.blockDivider:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -(y - 6))
   ui.name = Theme.text(parent, "displaySmall")
   Theme.textColor(ui.name, "title")
-  Theme.noShadow(ui.name)
   ui.name:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.name:SetWidth(W)
   pcall(ui.name.SetWordWrap, ui.name, false)
@@ -414,7 +410,7 @@ function Page.build(parent)
   for index = 1, MAX_BUFF_ROWS do
     ui.buffRows[index] = buildBuffRow(parent, index)
   end
-  -- Ereignisse: das Modell und die Plätze folgen der Ausrüstung (nur bei offenem Buch und nie im Kampf)
+  -- Ereignisse: das Modell und die Plätze folgen der Ausrüstung (nur bei offenem Fenster und nie im Kampf)
   ui.events = CreateFrame("Frame")
   for _, event in ipairs({ "UNIT_MODEL_CHANGED", "PLAYER_EQUIPMENT_CHANGED" }) do
     pcall(ui.events.RegisterEvent, ui.events, event)
@@ -431,7 +427,7 @@ end
 -- Zeigen und aktualisieren
 ---------------------------------------------------------------------------
 
--- Das Buch wurde geöffnet: das Modell erscheint (OnShow setzt es) und die Seite füllt sich
+-- Das Fenster wurde geöffnet: das Modell erscheint (OnShow setzt es) und die Spalte füllt sich
 function Page.onShow()
   if ui.model and not ui.model:IsShown() then
     ui.model:Show()
@@ -481,7 +477,7 @@ local function fillBuffs()
       row.icon:SetTexture(info.icon)
       row.icon:Show()
       row.text:SetText(info.text)
-      -- Zustand in dunklen, satten Tönen auf Pergament: "fehlt" dunkelrot (hint), "aktiv" dunkelgrün (doneText), Erholung dunkelblau (live)
+      -- Zustand in hellen Tönen auf dunklem Grund: "fehlt" gelb (hint), "aktiv" hellgrün (doneText), Erholung hellblau (live)
       Theme.textColor(row.text, (info.id == "rested" and info.role == "doneText") and "live" or info.role)
       row:Show()
     else

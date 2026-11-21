@@ -461,8 +461,8 @@ local function build(context)
   frame:SetSize(WIDTH, 120)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  local win = Theme.window(frame, { alpha = 0.95, dark = true }) -- Zauberbuch: Pergament mit schlichtem Metallrahmen
-  -- Zauberbuch (0.10.1 nach Prüfung): derselbe Innenabstand wie am Feld des Auktionshauses (14 seitlich, 6 oben und unten); der Rahmen sitzt außen
+  local win = Theme.window(frame, { alpha = 0.95 }) -- "Dunkel": dunkle Fläche mit schlichtem Metallrahmen
+  -- "Dunkel" (0.10.1 nach Prüfung): derselbe Innenabstand wie am Feld des Auktionshauses (14 seitlich, 6 oben und unten); der Rahmen sitzt außen
   local book = Theme.book()
   local px, py = book and 14 or 8, book and 6 or 0
   local dock = { frame = frame, rows = {}, win = win, px = px, py = py }
@@ -481,10 +481,14 @@ local function build(context)
   pcall(dock.sentence.SetWordWrap, dock.sentence, true)
   for i = 1, MAX_ROWS do
     local row = {}
-    row.icon = frame:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(24, 24)
+    if book then
+      row.icon = Theme.icon(frame, 22) -- "Dunkel" (0.11.1): schlichter dünner Rand in gedämpftem Gold statt eines Rahmens aus dem Spiel
+    else
+      row.icon = frame:CreateTexture(nil, "ARTWORK")
+      row.icon:SetSize(24, 24)
+    end
     row.text = makeText(frame, "line")
-    row.text:SetWidth(WIDTH - 130 - 2 * (px - 8))
+    row.text:SetWidth(WIDTH - 130 - 2 * (px - 8) - (book and 6 or 0))
     row.text:SetHeight(28)
     pcall(row.text.SetWordWrap, row.text, true)
     pcall(row.text.SetMaxLines, row.text, 2)
@@ -511,7 +515,7 @@ local function anchor(dock, context)
   frame:ClearAllPoints()
   local host = rawget(_G, HOST_FRAMES[context])
   if type(host) == "table" then
-    -- Zauberbuch (0.10.1 nach Prüfung): um die Breite des Metallrahmens (outer) nach rechts, damit Rahmen und Pergament nicht über dem Fenster
+    -- Dunkel (0.10.1 nach Prüfung): um die Breite des Metallrahmens (outer) nach rechts, damit Rahmen und Fläche nicht über dem Fenster
     -- des Spiels und seinem Schließen-Kreuz liegen
     local outer = (Theme.book() and dock.win and dock.win.metal and dock.win.metal.outer) or 0
     frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 4 + outer, 0)
@@ -565,7 +569,7 @@ function Dock.open(context, spec)
       end
       row.icon:Show()
       row.text:ClearAllPoints()
-      row.text:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", px + 22, y - 2)
+      row.text:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", px + (Theme.book() and 28 or 22), y - 2)
       row.text:SetText(item.text)
       row.text:Show()
       row.button:ClearAllPoints()

@@ -31,7 +31,7 @@ local SOURCE = {
   auction = { "farmSrcAuction", "farmSrcLetterAuction", "farmSrcAuction" }, -- Sitzungen aus 0.10.x
   scan = { "farmSrcScan", "farmSrcLetterScan", "farmSrcAuction" }, -- 0.11.1: die Quelle genau: eigener Scan
   auctionator = { "farmSrcAuctionator", "farmSrcLetterAuctionator", "farmSrcAuction" }, -- und Auctionator
-  own = { "farmSrcOwn", "farmSrcLetterOwn", "farmSrcOwn" }, -- 0.10.1 Feinschliff: eigene Rollen, im Zauberbuch dunkel und kräftig (Kontrast mindestens 4,5 : 1)
+  own = { "farmSrcOwn", "farmSrcLetterOwn", "farmSrcOwn" }, -- 0.10.1 Feinschliff: eigene Rollen, im Aussehen Dunkel hell (Kontrast mindestens 4,5 : 1)
 }
 local ZERO = { total = 0, coins = 0, vendor = 0, lootValue = 0, itemCount = 0, items = {}, seconds = 0 }
 local cached = { stats = ZERO } -- die letzten Zahlen der Sitzung; Raten rechnet jede Sekunde aus Summe und Zeit
@@ -275,7 +275,7 @@ local function build()
     frame:SetPoint("TOP", UIParent, "TOP", 0, -150)
   end
   ui.parts = Theme.window(frame, {
-    alpha = 0.95, dark = true, head = true, title = true, close = true, titleX = 34,
+    alpha = 0.95, head = true, title = true, close = true, titleX = 34,
     onClose = function()
       Tiny.dismiss()
     end,
@@ -300,9 +300,6 @@ local function build()
     return L.farmTipWinOpen
   end)
   ui.line = Theme.text(frame, "bodyStrong")
-  if Theme.book() then
-    Theme.darkText(ui.line, "bodyStrong") -- 0.10.1 nach Prüfung: die Zeile im eingeklappten Kopf steht auf der dunklen Kopfleiste, also hell
-  end
   ui.line:SetPoint("LEFT", frame, "TOPLEFT", 34, center)
   ui.line:SetWidth(WIDTH - 34 - 60)
   pcall(ui.line.SetMaxLines, ui.line, 1)
@@ -316,7 +313,7 @@ local function build()
     setLabel(ui.fold, text)
   end
   if Theme.book() then
-    -- 0.10.1: im Buch ein Symbol statt eines Zeichens (Plus = ausklappen, Minus = einklappen), gleich groß wie der Schließen-Knopf
+    -- 0.10.1: im Aussehen Dunkel ein Symbol statt eines Zeichens (Plus = ausklappen, Minus = einklappen), gleich groß wie der Schließen-Knopf
     ui.fold:SetSize(22, 22)
     ui.fold.setText = function(text)
       Skin.glyph(ui.fold, (text == Theme.NEXT or text == "+") and "plus" or "minus")
@@ -340,7 +337,7 @@ local function build()
   ui.state = Theme.text(body, "bodyStrong")
   ui.state:SetPoint("TOPLEFT", body, "TOPLEFT", PAD, -56)
   ui.state:SetWidth(120)
-  ui.clock = Theme.text(body, "clock") -- 0.10.1 Feinschliff: im Zauberbuch die größte Zahl des Fensters
+  ui.clock = Theme.text(body, "clock") -- 0.10.1 Feinschliff: im Aussehen Dunkel die größte Zahl des Fensters
   ui.clock:SetJustifyH("RIGHT")
   ui.clock:SetPoint("TOPRIGHT", body, "TOPRIGHT", -PAD, -50)
   ui.clock:SetWidth(160)
@@ -382,7 +379,7 @@ local function build()
   end
   ui.coins = moneyRow(158, "farmTipTileCoins")
   ui.vendor = moneyRow(176, "farmTipTileVendor")
-  -- Trennlinie zwischen Zahlenblock und Liste (Zauberbuch: die Zierlinie des Spiels, sonst eine feine Linie; Tiny.layout verankert sie)
+  -- Trennlinie zwischen Zahlenblock und Liste (Dunkel: eine schlichte Goldlinie, die zu den Enden ausläuft; Tiny.layout verankert sie)
   if Theme.book() then
     ui.divider = Skin.divider(body, WIDTH - 2 * PAD, 6)
   end
@@ -524,7 +521,7 @@ function Tiny.layout()
   local stats = cached.stats or ZERO
   local withVendor = (stats.vendor or 0) > 0
   ui.vendor:SetShown(withVendor)
-  local listTop = (withVendor and 200 or 182) + (ui.divider and 4 or 0) -- Zauberbuch: Platz für die feine Trennlinie zwischen Zahlenblock und Liste
+  local listTop = (withVendor and 200 or 182) + (ui.divider and 4 or 0) -- Dunkel: Platz für die feine Trennlinie zwischen Zahlenblock und Liste
   if ui.divider then
     ui.divider:ClearAllPoints()
     ui.divider:SetPoint("TOPLEFT", ui.body, "TOPLEFT", PAD, -(listTop - 9))
@@ -539,7 +536,7 @@ function Tiny.layout()
     button:ClearAllPoints()
     button:SetPoint("TOPLEFT", ui.body, "TOPLEFT", button.goalhubX, -buttonY)
   end
-  ui.frame:SetHeight(buttonY + 22 + (Theme.book() and 16 or 10)) -- Zauberbuch: etwas mehr Luft über dem unteren Rahmen
+  ui.frame:SetHeight(buttonY + 22 + (Theme.book() and 16 or 10)) -- Dunkel: etwas mehr Luft über dem unteren Rahmen
 end
 
 local function setMoney(block, copper, short)

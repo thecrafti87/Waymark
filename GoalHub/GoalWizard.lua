@@ -28,7 +28,7 @@ Wizard.ui = ui
 local WIN_W, WIN_H = 500, 560
 local CONTENT_W = 462
 local TILE_W, TILE_H = 226, 50
-local PAD = 16 -- Innenabstand; im Zauberbuch 12 wie in allen Fenstern des Baukastens (Skin.METRIC.pad), Breiten folgen daraus (build)
+local PAD = 16 -- Innenabstand; im Aussehen Dunkel 12 wie in allen Fenstern des Baukastens (Skin.METRIC.pad), Breiten folgen daraus (build)
 local PICK_ROWS = 8
 local MAX_SLOTS = 3
 local MAX_ITEMS = 300
@@ -1177,6 +1177,15 @@ local function renderStep2()
   if #ids > 1 then
     y = y + 44
   end
+  -- Zielart "Raid" ohne bekannten Raid: der leere Zustand sagt, warum es keine Raid-Namen zur Auswahl gibt und was zu tun ist
+  local raidOffer = state.offered and state.offered.raid or {}
+  if state.cat == "raid" and not (raidOffer.long or raidOffer.today) then
+    ui.raidNote:ClearAllPoints()
+    ui.raidNote:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -y)
+    ui.raidNote:SetText(L.reasonOfferNoRaid)
+    ui.raidNote:Show()
+    y = y + 34
+  end
   ui.slotsHolder:ClearAllPoints()
   ui.slotsHolder:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -y)
   local used = 0
@@ -1261,6 +1270,7 @@ render = function()
     button:Hide()
   end
   ui.kindsLabel:SetText("")
+  ui.raidNote:Hide()
   ui.live:SetText("")
   Wizard.syncLive()
   for _, slot in ipairs(slots) do
@@ -1306,6 +1316,11 @@ local function chooseCategory(cat)
     state.status = "goalErrCombat"
     render()
     return
+  end
+  if cat == "raid" and ns.Lockouts and ns.Lockouts.probe then
+    -- 0.11.1: auch ohne die Anzeige "Raid-IDs" und ohne Raid-Ziel kennt der Assistent die Raid-Namen: die Raid-IDs werden einmal gelesen
+    -- (die Antwort kommt später; Wizard.onRaidNames zeigt sie dann)
+    ns.safe("wizard:raidprobe", ns.Lockouts.probe)
   end
   if not info or not info.ok then
     state.status = info and info.reason or "goalErrKind"
@@ -1534,9 +1549,6 @@ local function build()
   end)
   ui.title = win.title
   ui.stepText = makeText(frame, "note")
-  if book then
-    Theme.darkText(ui.stepText, "note") -- 0.10.1 nach Prüfung: "Schritt 1 von 3" steht auf der dunklen Kopfleiste, also in heller Schrift
-  end
   if warm then
     ui.stepText:SetPoint("RIGHT", frame, "TOPRIGHT", -30, -13)
   else
@@ -1563,7 +1575,7 @@ local function build()
   ui.content:SetSize(CONTENT_W, WIN_H - 190)
   ui.content:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -100)
   if book then
-    -- Zierlinie unter Frage und Erklärung, wie unter den Überschriften der Buchseiten (Skin.divider, mit Rückfall auf eine feine Linie)
+    -- Zierlinie unter Frage und Erklärung, wie unter den Überschriften der Spalten (Skin.divider, mit Rückfall auf eine feine Linie)
     ui.divider = ns.Skin.divider(frame, CONTENT_W, 8)
     ui.divider:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -92)
   end
@@ -1594,7 +1606,7 @@ local function build()
     end, warm and "card" or "normal")
     local column, row = (index - 1) % 2, math.floor((index - 1) / 2)
     tile:SetPoint("TOPLEFT", ui.tiles, "TOPLEFT", column * (TILE_W + 10), -row * (TILE_H + 6))
-    local iconSize = book and ns.Skin.METRIC.iconCard or (warm and 26 or 32) -- Zauberbuch: Symbolgröße der Karten (36) wie im Buch
+    local iconSize = book and ns.Skin.METRIC.iconCard or (warm and 26 or 32) -- Dunkel: Symbolgröße der Karten (36) wie im Hauptfenster
     tile.icon = Theme.icon(tile, iconSize)
     tile.icon:SetPoint("LEFT", tile, "LEFT", book and 8 or (warm and 10 or 8), 0)
     local textX = book and 52 or 48
@@ -1638,6 +1650,12 @@ local function build()
     button:Hide()
     ui.kinds[index] = button
   end
+  -- 0.11.1: leerer Zustand der Zielart "Raid": noch kein Raid bekannt (was zu tun ist, steht im Satz)
+  ui.raidNote = makeText(ui.content, "line")
+  ui.raidNote:SetWidth(CONTENT_W)
+  pcall(ui.raidNote.SetWordWrap, ui.raidNote, true)
+  Theme.textColor(ui.raidNote, "hint")
+  ui.raidNote:Hide()
   ui.slotsHolder = CreateFrame("Frame", nil, ui.content)
   ui.slotsHolder:SetSize(CONTENT_W, 10)
   ui.slotsHolder:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
@@ -1671,7 +1689,7 @@ local function build()
   ui.step3 = CreateFrame("Frame", nil, ui.content)
   ui.step3:SetSize(CONTENT_W, 330)
   ui.step3:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
-  local spanW = book and math.floor((CONTENT_W - 14) / 2) or 222 -- Zauberbuch: die beiden Karten füllen die Breite bündig
+  local spanW = book and math.floor((CONTENT_W - 14) / 2) or 222 -- Dunkel: die beiden Karten füllen die Breite bündig
   local function spanButton(span, x)
     local parts = {}
     parts.button = newButton(ui.step3, spanW, warm and 76 or 34, function()
@@ -1792,6 +1810,15 @@ local function applyTexts()
   ui.templatesLabel:SetText(L.wizTemplates)
   ui.templatesLabel:SetWidth(86)
   ui.picker.title:SetText(L.wizPickTitle)
+  render()
+end
+
+-- Die Raid-IDs wurden gelesen (Reminders/Lockouts.lua): ein offener Ablauf in Schritt 1 oder 2 rechnet neu, was angeboten wird
+function Wizard.onRaidNames()
+  if not (ui.frame and ui.frame:IsShown()) or inCombat() or state.step == 3 then
+    return
+  end
+  Wizard.refreshAvail()
   render()
 end
 

@@ -2064,9 +2064,9 @@ function korrekturC_GebundenUnbekannt(env) {
   same("Befund C: Hinweis als eigener Eintrag in den Zuständen (siehe E3)", states.filter((s) => s.reasonKey === "hintBoundUnknown").map((s) => s.id), ["bound"]);
   env.openWin();
   const hints = env.ev("ns.Hub.ui.hints:GetText()");
-  ok("Befund C: der Reiter nennt den Hinweis (einmal, nicht dreimal)", /Ich kann gerade nicht erkennen, welche Gegenstände an dich gebunden sind\. Deshalb schlage ich nichts zum Verkaufen oder Verschicken vor\./.test(hints) && (hints.match(/Ich kann gerade nicht erkennen/g) || []).length === 1, hints);
+  ok("Befund C: der Reiter nennt den Hinweis (einmal, nicht dreimal)", /Gerade ist nicht erkennbar, welche Gegenstände an dich gebunden sind\. Deshalb gibt es keinen Vorschlag zum Verkaufen oder Verschicken\./.test(hints) && (hints.match(/Gerade ist nicht erkennbar/g) || []).length === 1, hints);
   env.exec("ns.setLanguage('en')");
-  ok("Befund C: auch auf Englisch", /I cannot tell right now which items are bound to you/.test(env.ev("ns.Hub.ui.hints:GetText()")), env.ev("ns.Hub.ui.hints:GetText()"));
+  ok("Befund C: auch auf Englisch", /It is not possible to tell right now which items are bound to you/.test(env.ev("ns.Hub.ui.hints:GetText()")), env.ev("ns.Hub.ui.hints:GetText()"));
   env.clean("Befund C");
   // Gegenprobe: bekannt gebunden gibt den Hinweis nicht
   const normal = new Env(env.variant);
@@ -2172,7 +2172,7 @@ function korrekturE3_HinweisZentral(env) {
   env.openWin();
   const hints = env.ev("ns.Hub.ui.hints:GetText()");
   const count = (re) => (hints.match(re) || []).length;
-  same("E3: im Fenster steht der Hinweis genau einmal, der Auctionator-Hinweis auch", [count(/Ich kann gerade nicht erkennen/g), count(/Reiter Gold\) oder nutze das Addon Auctionator/g)], [1, 1]);
+  same("E3: im Fenster steht der Hinweis genau einmal, der Auctionator-Hinweis auch", [count(/Gerade ist nicht erkennbar/g), count(/Reiter Gold\) oder nutze das Addon Auctionator/g)], [1, 1]);
   const lines = hints.split("\n");
   same("E3: der Hinweisbereich zeigt jeden Text höchstens einmal", new Set(lines).size, lines.length);
   env.clean("E3");
@@ -2678,7 +2678,7 @@ function ablaufG8_FensterStand(env) {
   env.exec("ns.Hub.refresh()");
   let card = focus(env, "e.kind == 'goal'");
   ok("G8: Karte mit Titel, Prozent und Zusammenfassung", /Raidbereit/.test(rowText(card, "title")) && /\d+ %/.test(rowText(card, "where")) && rowText(card, "reason").length > 5, [rowText(card, "title"), rowText(card, "where"), rowText(card, "reason")]);
-  ok("G8: Balken hat Breite im Rahmen (1 bis 150)", env.ev(`ns.Hub.ui.rows[${card}].bar._w`) >= 1 && env.ev(`ns.Hub.ui.rows[${card}].bar._w`) <= 150);
+  ok("G8: Balken hat Breite im Rahmen (mindestens 1, höchstens die Breite des Balkens)", env.ev(`ns.Hub.ui.rows[${card}].bar._w`) >= 1 && env.ev(`ns.Hub.ui.rows[${card}].bar._w`) <= env.ev(`ns.Hub.ui.rows[${card}].barObj._w`));
   const before = env.ev("#ns.Hub.entries()");
   env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
   const after = env.ev("#ns.Hub.entries()");
@@ -2737,7 +2737,7 @@ function ablaufG8_FensterStand(env) {
   env.exec("ns.Hub.refresh()");
   const framesBefore = env.ev("#Mock.frames");
   same("G8: 12 Ziele: zwölf Karten", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'goal' then n = n + 1 end end return n end)()"), 12);
-  ok("G8: 12 Ziele: der Reiter scrollt (Regler sichtbar, Position 'N von M')", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && ((BOOK && env.variant !== "nothing") ? /^\d+ von \d+$/ : /^\d+ von \d+ – mit dem Mausrad blättern$/).test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
+  ok("G8: 12 Ziele: der Reiter scrollt (Regler sichtbar, Position 'N von M')", env.ev("ns.Hub.ui.slider == nil or ns.Hub.ui.slider:IsShown()") === true && (BOOK ? /^\d+ von \d+$/ : /^\d+ von \d+ – mit dem Mausrad blättern$/).test(env.ev("ns.Hub.ui.position:GetText()")), env.ev("ns.Hub.ui.position:GetText()"));
   env.exec("ns.Hub.scrollTo(1000)");
   ok("G8: ganz unten stehen die Charaktere", env.ev("(function() local last = ns.Hub.entries()[#ns.Hub.entries()] return last.kind == 'char' or last.kind == 'role' or last.kind == 'note' end)()") === true);
   same("G8: 12 Ziele erzeugen keine neuen Frames (wiederverwendete Zeilen)", env.ev("#Mock.frames"), framesBefore);
@@ -4208,7 +4208,7 @@ function ablaufH3_Brief(env) {
   env.exec("Mock.world.bags[0][8].bound = true");
   env.clearChat();
   dockClick(env, "mail", 1);
-  ok("H3: inzwischen gebundenes Stück wird nicht eingelegt, Satz sagt es", env.ev("#Mock.sendMail().items") === 0 && /1 Gegenstände habe ich nicht eingelegt/.test(env.chat()), env.chat());
+  ok("H3: inzwischen gebundenes Stück wird nicht eingelegt, Satz sagt es", env.ev("#Mock.sendMail().items") === 0 && /1 Gegenstände wurden nicht eingelegt/.test(env.chat()), env.chat());
   noForbidden(env, "H3 gebunden");
 
   // Mehr als 12: nur 12 und ein Hinweis
@@ -6366,7 +6366,7 @@ function ablaufA6b_Gegenstaende(env) {
   env.advance(2);
   const item = make(env, { id: "items", span: "long", param: 6001, target: 40 }).goal;
   let e = entryOf(env, item.uid).result;
-  ok("A6 Gegenstände: nur Taschen bekannt (12), Bank unbekannt: Hinweis", e.current === 12 && e.detail === "Öffne einmal deine Bank, dann zähle ich sie mit.", e);
+  ok("A6 Gegenstände: nur Taschen bekannt (12), Bank unbekannt: Hinweis", e.current === 12 && e.detail === "Öffne einmal deine Bank, dann wird sie mitgezählt.", e);
   same("A6 Gegenstände: Live-Stand nennt die Verteilung", env.ev(`(function() local v, i = ns.Goals.current({ id = "items", char = ns.charKey(), param = 6001 }) return { v, i.bags, i.bank, i.mail, i.bankKnown } end)()`), [12, 12, 0, 0, false]);
   env.exec("Mock.openBank()");
   env.advance(1);
@@ -7611,7 +7611,7 @@ function ablaufB1c_Gegenstand(env) {
   env.exec(`${WZ}.ui.picker.search:SetText("mond")`);
   same("B1 Suche: 'mond' findet die Mondblume", w.pickerRows(), ["Mondblume"]);
   env.exec(`${WZ}.ui.picker.search:SetText("xyz")`);
-  ok("B1 Suche ohne Treffer: ein Satz sagt, was zu tun ist", /^Ich finde keinen passenden Gegenstand/.test(env.ev(`${WZ}.ui.picker.empty:GetText()`)), env.ev(`${WZ}.ui.picker.empty:GetText()`));
+  ok("B1 Suche ohne Treffer: ein Satz sagt, was zu tun ist", /^Kein passender Gegenstand in deinen Taschen/.test(env.ev(`${WZ}.ui.picker.empty:GetText()`)), env.ev(`${WZ}.ui.picker.empty:GetText()`));
   env.exec(`${WZ}.ui.picker.search:SetText("")`);
   // Umschalt-Klick: das Spiel ruft ChatEdit_InsertLink; hat das Suchfeld den Fokus, wird der Link eingefügt
   env.exec(`${WZ}.ui.picker.search:SetFocus() ChatEdit_InsertLink(Mock.link(4001))`);
@@ -7757,8 +7757,8 @@ function ablaufB2a_Leiste(env) {
   // Standardort
   env.exec(`local f = ${BAR}.ui.frame f.SetPoint = function(self, ...) self._pt = { ... } end ${BAR}.place()`);
   same("B2 Standardort: rechts am Rand, 300 Punkte unter dem oberen Rand", env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[2] == UIParent, p[3], p[4], p[5] } end)()`), ["TOPRIGHT", true, "TOPRIGHT", -12, -300]);
-  same("B2 Kopfzeile: Titel 'Meine Ziele' und die Knöpfe '+', '-', 'X'", [env.ev(`${BAR}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.add)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.close)`)], ["Meine Ziele", (BOOK && env.variant !== "nothing") ? "" : "+", (BOOK && env.variant !== "nothing") ? "" : GLYPH.collapse, GLYPH.close]); // Buch (0.10.1): Symbole statt Zeichen
-  if ((BOOK && env.variant !== "nothing")) same("B2 Kopfzeile im Buch: Plus und Minus als Symbole, Zahnrad, Schließen als roter Knopf des Spiels", [env.ev(`${BAR}.ui.add.goalhubGlyphKind`), env.ev(`${BAR}.ui.collapse.goalhubGlyphKind`), env.ev(`${BAR}.ui.gear.goalhubGlyphKind`), env.ev(`${BAR}.ui.close.goalhubSkinned`)], ["plus", "minus", "gear", true]);
+  same("B2 Kopfzeile: Titel 'Meine Ziele' und die Knöpfe '+', '-', 'X'", [env.ev(`${BAR}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.add)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.close)`)], ["Meine Ziele", BOOK ? "" : "+", BOOK ? "" : GLYPH.collapse, GLYPH.close]); // Buch (0.10.1): Symbole statt Zeichen
+  if (BOOK) same("B2 Kopfzeile im Buch: Plus und Minus als Symbole, Zahnrad, Schließen als roter Knopf des Spiels", [env.ev(`${BAR}.ui.add.goalhubGlyphKind`), env.ev(`${BAR}.ui.collapse.goalhubGlyphKind`), env.ev(`${BAR}.ui.gear.goalhubGlyphKind`), env.ev(`${BAR}.ui.close.goalhubSkinned`)], ["plus", "minus", "gear", env.variant !== "nothing" ? true : null]);
   // 0 Ziele
   let rows = barRows(env);
   same("B2 0 Ziele: der leere Zustand nennt den nächsten Schritt", rows.map((r) => r.title), ["Noch keine Ziele. Mit „+“ legst du eins an, zum Beispiel „heute 100 Gold farmen“."]);
@@ -7822,9 +7822,9 @@ function ablaufB2a_Leiste(env) {
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
   rows = barRows(env);
   same("B2 Leiste einklappen: schmal (64), ein Symbol und Prozent je Ziel, Titel und '+' weg", [env.ev(`${BAR}.ui.frame._w`), rows.length, rows[0].pct, env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`${BAR}.ui.add:IsShown()`), env.ev("ns.db.settings.goals.barCollapsed")], [64, 12, "0 %", false, false, true]);
-  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+' bzw. '›' (im Buch ein Plus-Symbol)", (BOOK && env.variant !== "nothing") ? [env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`${BAR}.ui.collapse.goalhubGlyphKind`)] : env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), (BOOK && env.variant !== "nothing") ? ["", "plus"] : GLYPH.expand);
+  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+' bzw. '›' (im Buch ein Plus-Symbol)", BOOK ? [env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`${BAR}.ui.collapse.goalhubGlyphKind`)] : env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), BOOK ? ["", "plus"] : GLYPH.expand);
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
-  same("B2 wieder aufgeklappt: breit, Titel und Knöpfe da", [env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`)], [260, true, (BOOK && env.variant !== "nothing") ? "" : GLYPH.collapse]);
+  same("B2 wieder aufgeklappt: breit, Titel und Knöpfe da", [env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`)], [260, true, BOOK ? "" : GLYPH.collapse]);
   // mehr als die Höchstzahl: ein Hinweis nennt den Rest
   for (let i = 7; i <= 20; i++) make(env, { id: "check", span: "long", text: `Extra ${i}` });
   barRefresh(env);
@@ -8851,29 +8851,29 @@ function ablaufT4_AussehenEinstellung(env) {
   e.boot({ look: null }); // nichts erzwingen: die Vorgabe zählt
   if (env.variant === "nothing") e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   e.advance(2);
-  // 0.8.0: Standard ist das Zauberbuch; fehlt dem Spiel ein Pflicht-Atlas (hier: Variante nothing hat gar kein C_Texture), gilt intern "warm"
-  same("T4 Vorgabe: Zauberbuch gespeichert, es gilt Zauberbuch (oder Modern warm, wenn Pflicht-Atlanten fehlen)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], ["book", env.variant === "nothing" ? "warm" : "book"]);
+  // 0.11.1: Standard ist das Aussehen Dunkel (Schlüssel "book"), auch wenn dem Spiel Atlanten fehlen (Variante nothing hat gar kein C_Texture)
+  same("T4 Vorgabe: book gespeichert, es gilt Dunkel (auch ohne Atlanten)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], ["book", "book"]);
   e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   const set = "ns.Hub.ui.settings";
   const texts = () => e.ev(`{ ${set}.lookLabel:GetText(), ns.Hub.buttonText(${set}.look.book), ns.Hub.buttonText(${set}.look.warm), ns.Hub.buttonText(${set}.look.classic), ${set}.lookWhy:GetText() }`);
   let t = texts();
-  same("T4 deutsch: Beschriftungen", t.slice(0, 4), ["Aussehen", "Zauberbuch", "Modern warm", "Klassisch"]);
-  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Zauberbuch/.test(t[4]) && /Gold und Bronze/.test(t[4]) && /\/reload/.test(t[4]), t[4]);
-  same("T4 Zauberbuch ist gewählt", [e.ev(`ns.Hub.isSelected(${set}.look.book)`), e.ev(`ns.Hub.isSelected(${set}.look.warm)`), e.ev(`ns.Hub.isSelected(${set}.look.classic)`)], [true, false, false]);
+  same("T4 deutsch: Beschriftungen", t.slice(0, 4), ["Aussehen", "Dunkel (Standard)", "Modern warm", "Klassisch"]);
+  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Dunkel \(Standard\): ruhige dunkle Fläche mit Goldlinien/.test(t[4]) && /Gold und Bronze/.test(t[4]) && /\/reload/.test(t[4]) && !/Zauberbuch/.test(t[4]), t[4]);
+  same("T4 Dunkel (book) ist gewählt", [e.ev(`ns.Hub.isSelected(${set}.look.book)`), e.ev(`ns.Hub.isSelected(${set}.look.warm)`), e.ev(`ns.Hub.isSelected(${set}.look.classic)`)], [true, false, false]);
   e.exec(`${set}.look.classic._scripts.OnClick(${set}.look.classic)`);
   same("T4 Wechsel auf Klassisch wird gespeichert, Auswahl zeigt es", [e.ev("ns.db.settings.look"), e.ev(`ns.Hub.isSelected(${set}.look.classic)`), e.ev(`ns.Hub.isSelected(${set}.look.book)`)], ["classic", true, false]);
   ok("T4 eine Chatzeile nennt /reload", /\/reload/.test(e.chat()), e.chat());
-  same("T4 bis zum /reload bleiben die gebauten Fenster, wie sie sind (das Aussehen wird beim ersten Bauen gemerkt)", e.ev("ns.Theme.look()"), env.variant === "nothing" ? "warm" : "book");
+  same("T4 bis zum /reload bleiben die gebauten Fenster, wie sie sind (das Aussehen wird beim ersten Bauen gemerkt)", e.ev("ns.Theme.look()"), "book");
   e.exec("ns.Theme.forget()");
   same("T4 nach /reload gilt Klassisch", e.ev("ns.Theme.look()"), "classic");
   e.exec("ns.Theme.forget() ns.db.settings.look = 'unsinn'");
-  same("T4 ein unbekannter Wert gilt als Standard (Zauberbuch, sonst Modern warm)", e.ev("ns.Theme.look()"), env.variant === "nothing" ? "warm" : "book");
+  same("T4 ein unbekannter Wert gilt als Standard (Dunkel)", e.ev("ns.Theme.look()"), "book");
   e.exec("ns.db.settings.look = 'warm' ns.Theme.forget()");
   same("T4 Modern warm lässt sich wählen", e.ev("ns.Theme.look()"), "warm");
   e.exec("ns.db.settings.look = 'book' ns.Theme.forget() ns.setLanguage('en')");
   t = texts();
-  same("T4 englisch: Beschriftungen", t.slice(0, 4), ["Appearance", "Spellbook", "Modern warm", "Classic"]);
-  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[4]) && /gold and bronze/.test(t[4]) && /Spellbook/.test(t[4]), t[4]);
+  same("T4 englisch: Beschriftungen", t.slice(0, 4), ["Appearance", "Dark (default)", "Modern warm", "Classic"]);
+  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[4]) && /gold and bronze/.test(t[4]) && /Dark \(default\)/.test(t[4]) && !/Spellbook/.test(t[4]), t[4]);
   e.exec("ns.setLanguage('de')");
   e.clean("T4");
 }
@@ -9375,7 +9375,7 @@ function ablaufE5_Leiste(env) {
 }
 
 // ---------------------------------------------------------------------------
-// 0.8.0: Aussehen "Zauberbuch" (Skin.lua, Hauptfenster als Buch, Leiste, Meldung, Effekte)
+// 0.8.0: Aussehen "Dunkel" (intern book, früher "Zauberbuch"; Skin.lua, Hauptfenster, Leiste, Meldung, Effekte)
 // ---------------------------------------------------------------------------
 
 // Ein eigener Lauf mit dem Standard-Aussehen (nichts erzwingen), Mock vorher einstellbar
@@ -9559,8 +9559,8 @@ function ablaufD101_Design(env) {
     edges.map(Math.round), [inner.left.x1, inner.left.x1 + 30, inner.left.x2 - 30, inner.left.x2, inner.left.x1, inner.left.x2, inner.left.x1 + 38, inner.left.x2 - 38]);
 
   // 3. Überschriften: dunkel und satt, Zierlinie über die volle Breite der Innenfläche, kleines "?" daneben
-  same("D101 Überschriften der Seiten: dunkle Rolle 'title' in voller Deckkraft", [e.ev("ns.Hub.ui.pageTitle._textColor"), e.ev("ns.Hub.ui.leftTitle._textColor")], [e.ev("ns.Theme.c('title')"), e.ev("ns.Theme.c('title')")]);
-  same("D101 Überschriften: die Schrift ist dunkel (Helligkeit der Farbe unter 0,2)", e.ev("ns.Hub.ui.pageTitle._textColor[1] < 0.2 and ns.Hub.ui.pageTitle._textColor[2] < 0.2"), true);
+  same("D101 Überschriften der Spalten: Rolle 'title' (Gold) in voller Deckkraft", [e.ev("ns.Hub.ui.pageTitle._textColor"), e.ev("ns.Hub.ui.leftTitle._textColor")], [e.ev("ns.Theme.c('title')"), e.ev("ns.Theme.c('title')")]);
+  same("D101 Überschriften: die Schrift ist Gold, also hell (Rot- und Grünanteil über 0,6)", e.ev("ns.Hub.ui.pageTitle._textColor[1] > 0.6 and ns.Hub.ui.pageTitle._textColor[2] > 0.6"), true);
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
@@ -9602,21 +9602,21 @@ function ablaufD101_Design(env) {
     ns.GoalBar.dialog({ text = "Frage", hint = "Hinweis", edit = true, value = "x", yes = "OK", onYes = function() end })
     ns.Planner.active = function() return { title = "Test", startedAt = time(), kind = "quest", char = ns.charKey() } end ns.Tracker.refresh()`);
   const wins = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.goalhubWin if w then
-    out[#out + 1] = { f._name or "?", w.paper == true, w.art ~= nil and w.artCropped == true, w.metal ~= nil and w.metal.simple == true, w.ornament == nil and w.corners == nil } end end return out end)()`);
+    out[#out + 1] = { f._name or "?", w.paper == true, w.bg ~= nil and w.art == nil and w.bg._gradient ~= nil, w.metal ~= nil and w.metal.simple == true, w.ornament == nil and w.corners == nil } end end return out end)()`);
   ok("D101 es gibt mindestens sieben Fenster mit dem Baukasten (Leiste, Tracker, Assistent, Menü, Einstellungen, Rückfrage, Feld)", wins.length >= 7, wins.length);
-  same("D101 alle kleinen Fenster: Pergament, Ausschnitt der Seitengrafik, schlichter Metallrahmen, keine selbst gezeichneten Linien", wins.map((w) => w.slice(1)), wins.map(() => [true, true, true, true]));
+  same("D101 alle kleinen Fenster: dunkle Fläche (Verlauf aus surface, kein Ausschnitt einer Grafik), schlichter Metallrahmen, keine selbst gezeichneten Linien", wins.map((w) => w.slice(1)), wins.map(() => [true, true, true, true]));
   const buttons = e.ev(`(function() local n, bad = 0, {} for _, f in ipairs(Mock.frames) do local k = f.goalhubKind
     if k == "normal" or k == "primary" or k == "small" or k == "icon" then n = n + 1 if not f.goalhubRim and not f.goalhubSkinned then bad[#bad + 1] = f.goalhubLabel and f.goalhubLabel:GetText() or "?" end end end return { n, bad } end)()`);
   ok("D101 alle Knöpfe sind dieselbe Knopf-Art mit Tiefe (Rand, Oberkante, Unterkante) oder der rote Schließen-Knopf", buttons[0] > 20 && buttons[1].length === 0, buttons);
   same("D101 Schließen-Knöpfe aller kleinen Fenster: der rote Knopf des Spiels, gleich groß (22)", e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.goalhubWin if w and w.close then out[#out + 1] = { w.close.goalhubSkinned, w.close._w } end end return out end)()`).every((c) => c[0] === true && c[1] === 22), true);
-  // Qualität: der Name steht dunkel, die Qualität zeigt der Rahmen des Symbols
-  same("D101 Qualitätsfarbe auf Pergament: der Name ist dunkel (Rolle text), nicht in der Qualitätsfarbe", e.ev("{ ns.Theme.qualityTextRGB(4) }"), e.ev("{ ns.Theme.rgba('text') }").slice(0, 3));
+  // Qualität (0.11.1): Namen von Gegenständen stehen wieder in den echten Qualitätsfarben (auf dunklem Grund gut lesbar), Plunder mindestens #9d9d9d
+  same("D101 Qualitätsfarbe auf dunklem Grund: episch violett, Plunder mindestens #9d9d9d, gewöhnlich weiß", [e.ev("{ ns.Theme.qualityTextRGB(4) }"), e.ev("ns.Theme.qualityTextRGB(0) >= 0.616"), e.ev("{ ns.Theme.qualityTextRGB(1) }")], [[0.78, 0.45, 1], true, [1, 1, 1]]);
 
-  // 7. Kontraste auf Pergament: Haupttext mindestens 7 : 1 gegen #b8935a, alles andere mindestens 4,5 : 1; Knopfschrift auf dem Knopf
+  // 7. Kontraste auf der dunklen Fläche: Fließtext, Werte und Überschriften mindestens 7 : 1, alles andere mindestens 4,5 : 1; Knopfschrift auf dem Knopf
   const contrast = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
     local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
-    local T = ns.Theme local ground = { 0.722, 0.576, 0.353 } local out = {}
+    local T = ns.Theme local ground = T.c("surface") local out = {}
     for _, role in ipairs({ "text", "title", "valueText" }) do out["main " .. role] = ratio(T.c(role), ground) end
     for _, role in ipairs({ "muted", "detail", "doneText", "hint", "error", "live", "farmRun", "farmPause", "farmEnd", "farmSrcVendor", "farmSrcAuction", "farmSrcOwn" }) do out["side " .. role] = ratio(T.c(role), ground) end
     out["btnText auf btnBottom"] = ratio(T.c("btnText"), T.c("btnBottom")) out["btnText auf btnTop"] = ratio(T.c("btnText"), T.c("btnTop"))
@@ -9627,7 +9627,7 @@ function ablaufD101_Design(env) {
     ok(`D101 Kontrast ${name}: mindestens ${need} : 1`, value >= need, value.toFixed(2));
   }
 
-  // 8. Ausweichen: fehlt der schlichte Rahmen, gilt der normale; fehlt auch der, der feine Rand; ohne Datei im Atlas die Pergament-Farbfläche
+  // 8. Ausweichen: fehlt der schlichte Rahmen, gilt der normale; fehlt auch der, der feine Rand; die Fläche ist immer eine eigene Farbfläche
   const fallback = (before, expr) => {
     const f = bookEnv(env.variant, before);
     f.exec("ns.Hub.show() ns.Hub.ui.menu:Show()");
@@ -9636,15 +9636,15 @@ function ablaufD101_Design(env) {
     return result;
   };
   same("D101 ohne schlichten Rahmen: der normale Metallrahmen", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.goalhubWin.metal ~= nil, ns.Hub.ui.menu.goalhubWin.metal.simple }"), [true, false]);
-  same("D101 ohne jeden kleinen Metallrahmen: der feine Rand von Modern warm (Pergament bleibt)", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true Mock.atlasMissing['UI-Frame-Metal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.goalhubWin.metal == nil, ns.Hub.ui.menu.goalhubWin.edges ~= nil, ns.Hub.ui.menu.goalhubWin.paper }"), [true, true, true]);
-  same("D101 ohne Datei und Koordinaten im Atlas: die Pergament-Farbfläche statt des Ausschnitts", fallback("Mock.atlasNoFile = true", "{ ns.Hub.ui.menu.goalhubWin.artCropped, ns.Hub.ui.menu.goalhubWin.art._color ~= nil }"), [false, true]);
+  same("D101 ohne jeden kleinen Metallrahmen: der feine Rand von Modern warm (die dunkle Fläche bleibt)", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true Mock.atlasMissing['UI-Frame-Metal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.goalhubWin.metal == nil, ns.Hub.ui.menu.goalhubWin.edges ~= nil, ns.Hub.ui.menu.goalhubWin.paper, ns.Hub.ui.menu.goalhubWin.bg._gradient ~= nil }"), [true, true, true, true]);
+  same("D101 ohne jeden Atlas: die Fläche ist dieselbe Farbfläche (kein Ausschnitt, nie ein Rückfall auf Modern warm)", fallback("Mock.atlasAll = false", "{ ns.Theme.look(), ns.Hub.ui.menu.goalhubWin.bg._gradient.to[1], tostring(ns.Hub.ui.menu.goalhubWin.art) }"), ["book", 0.106, "nil"]);
 
-  // 9. Modern warm und Klassisch bleiben, wie sie sind: der Baukasten greift nur im Buch
+  // 9. Modern warm und Klassisch bleiben, wie sie sind: der Baukasten greift nur im Aussehen Dunkel
   for (const look of ["warm", "classic"]) {
     const w = bookEnv(env.variant, null);
     w.exec(`ns.db.settings.look = ${JSON.stringify(look)} ns.Theme.forget()`);
     w.exec("ns.GoalWizard.open()");
-    same(`D101 ${look}: kein Pergament-Baukasten (goalhubWin.paper ist nicht gesetzt)`, w.ev("ns.GoalWizard.ui.win.paper == nil"), true);
+    same(`D101 ${look}: kein Flächen-Baukasten von Dunkel (goalhubWin.paper ist nicht gesetzt)`, w.ev("ns.GoalWizard.ui.win.paper == nil"), true);
     w.clean(`D101 ${look}`);
   }
   e.clean("D101 Design");
@@ -9757,14 +9757,14 @@ function ablaufD102_Feinschliff(env) {
   const reused = e.ev(`(function() ns.Hub.setTab('treasures') ns.Hub.scrollTo(0) local bad = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind ~= "goal" and r.entry.kind ~= "carry" then for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b:IsShown() and b.goalhubSymbolKind and not (ns.Hub.BOOK_SYMBOLS[r.entry.kind] and ns.Hub.BOOK_SYMBOLS[r.entry.kind][name]) then bad[#bad + 1] = r.entry.kind .. ":" .. name end end end end return bad end)()`);
   same("D102 wiederverwendete Zeilen: kein Symbol bleibt an einer Zeile hängen, die keines vorsieht", reused, []);
 
-  // 5. Farm-Sitzung auf Pergament: dunkle Zustandsfarben, dunkle Quellen-Zeichen, die Uhr ist die größte Zahl, feine Trennlinie
+  // 5. Farm-Sitzung auf der dunklen Fläche: helle Zustandsfarben, helle Quellen-Zeichen, die Uhr ist die größte Zahl, feine Trennlinie
   e.exec("ns.db.settings.farm = ns.db.settings.farm or {} ns.Farm.start() ns.FarmTiny.refreshNow()");
   e.advance(2);
   const tiny = e.ev(`(function() local U = ns.FarmTiny.ui local T = ns.Theme
     local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
     local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
-    local ground = { 0.722, 0.576, 0.353 }
+    local ground = T.c("surface")
     local out = { state = U.state._textColor and ratio(U.state._textColor, ground), run = ratio(T.c("farmRun"), ground), pause = ratio(T.c("farmPause"), ground), done = ratio(T.c("farmEnd"), ground),
       v = ratio(T.c("farmSrcVendor"), ground), a = ratio(T.c("farmSrcAuction"), ground), o = ratio(T.c("farmSrcOwn"), ground) }
     local maxOther, clockSize = 0, 0
@@ -9773,24 +9773,24 @@ function ablaufD102_Feinschliff(env) {
       if region._type == "FontString" and (region._text or "") ~= "" and region._inherits and _G[region._inherits] then local size = _G[region._inherits].size if region == U.clock then clockSize = size elseif size > maxOther then maxOther = size end end end end end
     out.clock, out.maxOther, out.heading = clockSize, maxOther, _G[T.font("heading")].size
     return out end)()`);
-  ok("D102 Farm-Fenster: Zustand 'Läuft' (dunkelgrün) hat mindestens 4,5 : 1 gegen #b8935a", tiny.state >= 4.5 && tiny.run >= 4.5, tiny);
-  ok("D102 Farm-Fenster: Pause (dunkles Ocker) und Beendet (dunkelgrau) mindestens 4,5 : 1", tiny.pause >= 4.5 && tiny.done >= 4.5, tiny);
+  ok("D102 Farm-Fenster: Zustand 'Läuft' (hellgrün) hat mindestens 4,5 : 1 gegen die dunkle Fläche", tiny.state >= 4.5 && tiny.run >= 4.5, tiny);
+  ok("D102 Farm-Fenster: Pause (helles Gelb) und Beendet (gedämpftes Beige) mindestens 4,5 : 1", tiny.pause >= 4.5 && tiny.done >= 4.5, tiny);
   ok("D102 Farm-Fenster: die Quellen-Zeichen H, A und E haben mindestens 4,5 : 1", tiny.v >= 4.5 && tiny.a >= 4.5 && tiny.o >= 4.5, tiny);
   const run = e.ev("{ ns.Theme.c('farmRun'), ns.Theme.c('farmPause'), ns.Theme.c('farmEnd') }");
-  ok("D102 Farm-Fenster: die drei Zustandsfarben sind dunkel (grün: Grün-Anteil vorn, Pause: Rot vor Grün, beendet: grau) und verschieden", run[0][1] > run[0][0] * 3 && run[1][0] > run[1][1] * 1.8 && Math.abs(run[2][0] - run[2][2]) < 0.06 && JSON.stringify(run[0]) !== JSON.stringify(run[2]), run);
+  ok("D102 Farm-Fenster: die drei Zustandsfarben sind hell und verschieden (grün: Grün-Anteil vorn, Pause: Rot weit vor Blau, beendet: gedämpftes Beige)", run[0][1] > run[0][0] * 1.3 && run[1][0] > run[1][2] * 2 && Math.abs(run[2][0] - run[2][2]) < 0.2 && JSON.stringify(run[0]) !== JSON.stringify(run[2]) && run.every((c) => c[0] + c[1] + c[2] > 1.5), run);
   ok("D102 Farm-Fenster: die Uhr ist die größte Zahl im Fenster (mindestens Kennzahlen + 2)", tiny.clock >= tiny.heading + 2 && tiny.clock > tiny.maxOther, tiny);
   const tinyDiv = e.ev(`(function() local U = ns.FarmTiny.ui local d = U.divider if not d then return false end local rd, rl = Mock.rectOf(d), Mock.rectOf(U.list)
     local last = U.vendor:IsShown() and Mock.rectOf(U.vendor) or Mock.rectOf(U.coins) return { d:IsShown(), rd.y >= last.y + last.h, rd.y + rd.h <= rl.y, rd.w } end)()`);
   same("D102 Farm-Fenster: eine feine Trennlinie zwischen dem Zahlenblock und der Liste", tinyDiv, [true, true, true, 280]);
 
   // 6. Zierlinien: zwischen Modell-Block und Daten-Block (links), zwischen Kopf und Liste (Farmen, Gold)
-  const left = e.ev(`(function() local P = ns.CharacterPage.ui local d, n, s = Mock.rectOf(P.blockDivider), Mock.rectOf(P.name), Mock.rectOf(P.slots[17] or P.slots[18]) return { P.blockDivider:IsShown(), d.y >= s.y + s.h - 1, d.y + d.h <= n.y + 1, d.w, P.blockDivider._atlas } end)()`);
-  same("D102 linke Seite: Zierlinie zwischen Modell-Block und Daten-Block über die volle Breite (Atlas spellbook-divider)", left, [true, true, true, e.ev("ns.Skin.INNER.left.x2 - ns.Skin.INNER.left.x1"), "spellbook-divider"]);
+  const left = e.ev(`(function() local P = ns.CharacterPage.ui local d, n, s = Mock.rectOf(P.blockDivider), Mock.rectOf(P.name), Mock.rectOf(P.slots[17] or P.slots[18]) return { P.blockDivider:IsShown(), d.y >= s.y + s.h - 1, d.y + d.h <= n.y + 1, d.w, P.blockDivider._h } end)()`);
+  same("D102 linke Spalte: schlichte Goldlinie (1 hoch) zwischen Modell-Block und Daten-Block über die volle Breite", left, [true, true, true, e.ev("ns.Skin.INNER.left.x2 - ns.Skin.INNER.left.x1"), 1]);
   const listLine = (tab) => e.ev(`(function() ns.Hub.setTab(${JSON.stringify(tab)}) ns.Hub.scrollTo(0) local d = ns.Hub.ui.listDivider local first for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then first = Mock.rectOf(r) break end end
-    if not d:IsShown() or not first then return { d:IsShown() } end local rd = Mock.rectOf(d) return { true, rd.y + rd.h <= first.y + 0.5, first.y - (rd.y + rd.h) <= 14, d._atlas, rd.w } end)()`);
+    if not d:IsShown() or not first then return { d:IsShown() } end local rd = Mock.rectOf(d) return { true, rd.y + rd.h <= first.y + 0.5, first.y - (rd.y + rd.h) <= 14, d._h, rd.w } end)()`);
   e.advance(1);
-  same("D102 Farmen: Zierlinie zwischen Kopf und Liste", listLine("farm").slice(0, 4), [true, true, true, "spellbook-divider"]);
-  same("D102 Gold: Zierlinie zwischen Kopf und Liste", listLine("gold").slice(0, 4), [true, true, true, "spellbook-divider"]);
+  same("D102 Farmen: Goldlinie zwischen Kopf und Liste", listLine("farm").slice(0, 4), [true, true, true, 1]);
+  same("D102 Gold: Goldlinie zwischen Kopf und Liste", listLine("gold").slice(0, 4), [true, true, true, 1]);
   same("D102 Stand und Heute: keine Zierlinie dort (nur Farmen und Gold)", [listLine("stock")[0], listLine("today")[0]], [false, false]);
 
   // 7. Balken: dunkle Rinne mit feinem Goldrand, Füllung mit Verlauf und heller Oberkante (Erfahrung, Ziele)
@@ -9837,11 +9837,11 @@ function ablaufD102_Feinschliff(env) {
   ok("D102 alle kleinen Fenster mit Titel und Schließen-Knopf: auf einer Linie, Knopf 22", head.windows.length > 0 && head.windows.every((w) => w[0] && w[1] === 22), head.windows);
   same("D102 die Mitte der Kopfleiste liegt zwischen Innenkante des Rahmens und Goldlinie (-10 bei Rahmen 8 und Kopf 26)", head.headCenter, -10);
 
-  // 10. Ausweichen: ohne Zierlinien-Atlas eine feine Linie
-  const f = bookEnv(env.variant, "Mock.atlasMissing['spellbook-divider'] = true");
+  // 10. Die Zierlinie braucht keinen Atlas mehr: schlichte Goldlinie, 1 hoch, läuft zu den Enden aus (auch ohne jeden Atlas)
+  const f = bookEnv(env.variant, "Mock.atlasAll = false");
   f.exec("ns.Hub.show() ns.Hub.setTab('farm') ns.Farm.start() ns.FarmTiny.refreshNow()");
   f.advance(1);
-  same("D102 ohne Atlas 'spellbook-divider': feine Linien (1 hoch) statt der Zierlinie, überall", f.ev("{ ns.CharacterPage.ui.blockDivider._h, ns.Hub.ui.listDivider._h, ns.FarmTiny.ui.divider._h, ns.CharacterPage.ui.blockDivider._atlas == nil and ns.Hub.ui.listDivider._atlas == nil }"), [1, 1, 1, true]);
+  same("D102 ohne Atlanten: dieselben Goldlinien (1 hoch, ohne Atlas, mit zwei auslaufenden Hälften)", f.ev("{ ns.CharacterPage.ui.blockDivider._h, ns.Hub.ui.listDivider._h, ns.FarmTiny.ui.divider._h, ns.CharacterPage.ui.blockDivider._atlas == nil and ns.Hub.ui.listDivider._atlas == nil, ns.Hub.ui.listDivider.left._gradient.from[4], ns.Hub.ui.listDivider.right._gradient.to[4] }"), [1, 1, 1, true, 0, 0]);
   f.clean("D102 ohne Zierlinie");
 
   // 11. Modern warm und Klassisch bleiben, wie sie sind: Text-Knöpfe, keine Zierlinien, keine Rinne
@@ -9862,38 +9862,58 @@ function ablaufD102_Feinschliff(env) {
 }
 
 function ablaufB1_Zauberbuch(env) {
+  // 0.11.1: das Standard-Aussehen heißt "Dunkel (Standard)" (interner Schlüssel "book"): ruhige dunkelbraune Fläche, kein Buch im Hintergrund.
   const nothing = env.variant === "nothing";
-  // 1. Alle Atlanten da: das Buch wird gebaut
+  // 1. Alle Atlanten da
   let e = bookEnv(env.variant);
-  same("B1 Standard: das Zauberbuch gilt, wenn alle Pflicht-Atlanten da sind (sonst Modern warm)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()"), e.ev("ns.Theme.book()")], nothing ? ["book", "warm", false] : ["book", "book", true]);
+  same("B1 Standard: das Aussehen Dunkel (book) gilt, auch wenn dem Spiel Atlanten fehlen (Variante nothing)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()"), e.ev("ns.Theme.book()")], ["book", "book", true]);
   e.exec("ns.Hub.show()");
   if (nothing) {
-    same("B1 ohne C_Texture: kein Buch (kein linkes Blatt), keine Fehler, Fenster ist offen", [e.ev("ns.Hub.ui.leftPage"), e.ev("ns.Hub.ui.frame:IsShown()")], [null, true]);
+    same("B1 ohne C_Texture: das Fenster steht trotzdem als Dunkel (zwei Spalten), der Metallrahmen fällt auf einen feinen Goldrand zurück, ohne Porträt",
+      [e.ev("ns.Hub.ui.leftPage ~= nil"), e.ev("ns.Hub.ui.frame:IsShown()"), e.ev("ns.Hub.ui.win.metal.plain"), e.ev("ns.Hub.ui.win.portrait")], [true, true, true, null]);
     e.slash("/goalhub atlas");
-    ok("B1 /goalhub atlas sagt, dass das Spiel keine Grafiken nennen kann, und nennt Modern warm", /kann nicht sagen/.test(e.chat()) && /Modern warm/.test(e.chat()), e.chat());
+    ok("B1 /goalhub atlas sagt, dass das Spiel keine Grafiken nennen kann, und nennt die einfachen Rahmen", /kann nicht sagen/.test(e.chat()) && /einfache Rahmen/.test(e.chat()) && !/Modern warm/.test(e.chat()), e.chat());
     e.clean("B1 nothing");
     return;
   }
-  same("B1 Buch: Fenster 960 x 600, rechte Seite so breit wie ihre Innenfläche plus 2 x 16, linke Seite 'Dein Charakter'", [e.ev("ns.Hub.ui.frame._w"), e.ev("ns.Hub.ui.frame._h"), e.ev("ns.Hub.ui.page._w"), e.ev("ns.Hub.ui.leftTitle:GetText()")], [960, 600, e.ev("ns.Skin.INNER.right.x2 - ns.Skin.INNER.right.x1 + 32"), "Dein Charakter"]);
-  same("B1 Buch: Kopf, linke und rechte Seite kommen aus den Atlanten", [e.ev("ns.Hub.ui.win.head._atlas"), e.ev("ns.Hub.ui.win.left._atlas"), e.ev("ns.Hub.ui.win.right._atlas")],
-    ["spellbook-background-evergreen-header", "spellbook-background-evergreen-left", "spellbook-background-evergreen-right"]);
-  same("B1 Buch: Metallrahmen mit vier Ecken (in Atlas-Größe) und vier Kanten", [e.ev("ns.Hub.ui.win.metal.tl._atlas"), e.ev("ns.Hub.ui.win.metal.tr._atlas"), e.ev("ns.Hub.ui.win.metal.bl._atlas"), e.ev("ns.Hub.ui.win.metal.br._atlas"), e.ev("ns.Hub.ui.win.metal.top._atlas"), e.ev("ns.Hub.ui.win.metal.bottom._atlas"), e.ev("ns.Hub.ui.win.metal.leftEdge._atlas"), e.ev("ns.Hub.ui.win.metal.rightEdge._atlas"), e.ev("ns.Hub.ui.win.metal.tl._w")],
+  same("B1 Fenster 960 x 600, rechte Spalte so breit wie ihre Innenfläche plus 2 x 16, linke Spalte 'Dein Charakter'", [e.ev("ns.Hub.ui.frame._w"), e.ev("ns.Hub.ui.frame._h"), e.ev("ns.Hub.ui.page._w"), e.ev("ns.Hub.ui.leftTitle:GetText()")], [960, 600, e.ev("ns.Skin.INNER.right.x2 - ns.Skin.INNER.right.x1 + 32"), "Dein Charakter"]);
+  // Gleichmäßige Ränder: 16 zum Rahmen, 16 beidseits der Trennlinie; die rechte Spalte nutzt die gewonnene Breite
+  same("B1 gleichmäßige Ränder: links 16 zum Rahmen, 16 vor und hinter der Trennlinie, rechts 16 zum Rahmen",
+    e.ev("{ ns.Skin.INNER.left.x1, ns.Skin.GEO.FOLD - ns.Skin.INNER.left.x2, ns.Skin.INNER.right.x1 - ns.Skin.GEO.FOLD, ns.Skin.GEO.W - ns.Skin.INNER.right.x2 }"), [16, 16, 16, 16]);
+  ok("B1 die rechte Spalte ist breiter als vorher (vorher 517 Punkt, jetzt 610)", e.ev("ns.Skin.INNER.right.x2 - ns.Skin.INNER.right.x1") === 610, e.ev("ns.Skin.INNER.right.x2 - ns.Skin.INNER.right.x1"));
+  // Flächen: einfarbig dunkelbraun (unten höchstens 6 % dunkler), Kopf dunkler mit Goldlinie, EINE senkrechte Goldlinie, keine Grafik als Hintergrund
+  const surf = e.ev(`(function() local T, w = ns.Theme, ns.Hub.ui.win
+    local g = w.base._gradient
+    return { g.orientation, g.to[1], g.to[2], g.to[3], g.to[4], g.from[1] / g.to[1], tostring(w.base._atlas), tostring(w.base._texture),
+      w.head._color[1], w.head._color[2], w.head._color[3], w.head._color[4], tostring(w.head._atlas),
+      w.headLine._color[4], w.headLine._h, w.fold._color[4], w.fold._w, tostring(w.fold._atlas), tostring(w.ribbon), tostring(w.left), tostring(w.right), tostring(w.shadeLeft) } end)()`);
+  same("B1 Fensterfläche: einfarbig #1b120b mit Deckkraft 0,96, sanfter Verlauf nach unten (höchstens 6 % dunkler), keine Textur", [surf[0], surf.slice(1, 5), surf[5] >= 0.94 && surf[5] < 1, surf[6], surf[7]],
+    ["VERTICAL", [0.106, 0.071, 0.043, 0.96], true, "nil", "nil"]);
+  same("B1 Kopfleiste: dunkler als die Fläche (#130d07), 1 Punkt Goldlinie mit Deckkraft 0,5 darunter", [surf.slice(8, 12), surf[12], surf[13], surf[14]], [[0.075, 0.051, 0.027, 1], "nil", 0.5, 1]);
+  same("B1 eine senkrechte Trennlinie (1 Punkt, Deckkraft 0,3) zwischen den Spalten; keine Buch-Teile mehr (Band, Seiten, Falz-Schatten)", [surf[15], surf[16], surf[17], surf[18], surf[19], surf[20], surf[21]], [0.3, 1, "nil", "nil", "nil", "nil", "nil"]);
+  same("B1 Metallrahmen mit vier Ecken (in Atlas-Größe) und vier Kanten", [e.ev("ns.Hub.ui.win.metal.tl._atlas"), e.ev("ns.Hub.ui.win.metal.tr._atlas"), e.ev("ns.Hub.ui.win.metal.bl._atlas"), e.ev("ns.Hub.ui.win.metal.br._atlas"), e.ev("ns.Hub.ui.win.metal.top._atlas"), e.ev("ns.Hub.ui.win.metal.bottom._atlas"), e.ev("ns.Hub.ui.win.metal.leftEdge._atlas"), e.ev("ns.Hub.ui.win.metal.rightEdge._atlas"), e.ev("ns.Hub.ui.win.metal.tl._w")],
     ["UI-Frame-PortraitMetal-CornerTopLeft", "UI-Frame-Metal-CornerTopRight", "UI-Frame-Metal-CornerBottomLeft", "UI-Frame-Metal-CornerBottomRight", "_UI-Frame-Metal-EdgeTop", "_UI-Frame-Metal-EdgeBottom", "!UI-Frame-Metal-EdgeLeft", "!UI-Frame-Metal-EdgeRight", 64]);
-  same("B1 Buch: Porträt des Spielers im Ring, Ring aus dem Atlas", [e.ev("ns.Hub.ui.win.portrait.tex._portraitUnit"), e.ev("ns.Hub.ui.win.portrait.ring._atlas")], ["player", "UI-Frame-Portrait"]);
-  same("B1 Buch: die Reiter sind quadratische Symbolknöpfe (Heute, Stand, Schätze) mit Spielsymbol und Namen darunter", [e.ev("ns.Hub.ui.tabToday.goalhubKind"), e.ev("ns.Hub.ui.tabToday.goalhubIcon._texture"), e.ev("ns.Hub.ui.tabStock.goalhubIcon._texture"), e.ev("ns.Hub.ui.tabTreasures.goalhubIcon._texture"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)")],
+  same("B1 Porträt des Spielers im Ring, Ring aus dem Atlas", [e.ev("ns.Hub.ui.win.portrait.tex._portraitUnit"), e.ev("ns.Hub.ui.win.portrait.ring._atlas")], ["player", "UI-Frame-Portrait"]);
+  same("B1 die Reiter sind quadratische Symbolknöpfe (Heute, Stand, Schätze) mit Spielsymbol und Namen darunter", [e.ev("ns.Hub.ui.tabToday.goalhubKind"), e.ev("ns.Hub.ui.tabToday.goalhubIcon._texture"), e.ev("ns.Hub.ui.tabStock.goalhubIcon._texture"), e.ev("ns.Hub.ui.tabTreasures.goalhubIcon._texture"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)")],
     ["booktab", "Interface\\Icons\\INV_Misc_PocketWatch_01", "Interface\\Icons\\INV_Scroll_03", "Interface\\Icons\\INV_Box_02", "Heute", "Stand", "Schätze"]);
-  same("B1 Buch: der aktive Reiter (Heute) leuchtet, die anderen nicht", [e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabTreasures:IsEnabled()")], [false, true, true]);
+  same("B1 der aktive Reiter (Heute) leuchtet, die anderen nicht", [e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabTreasures:IsEnabled()")], [false, true, true]);
   e.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
-  same("B1 Buch: Klick auf Stand wechselt den Reiter, die Überschrift der Seite folgt", [e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.pageTitle:GetText()")], [false, true, "Stand"]);
-  same("B1 Buch: Überschriften als farbige Abschnittsbalken (Stand: Deine Ziele grün, Charaktere blau)", e.ev(`(function() local out = {} for _, row in ipairs(ns.Hub.ui.rows) do if row:IsShown() and row.entry and row.entry.kind == "heading" then out[#out + 1] = { row.entry.tone, row.section:IsShown() } end end return out end)()`),
+  same("B1 Klick auf Stand wechselt den Reiter, die Überschrift der Spalte folgt", [e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.pageTitle:GetText()")], [false, true, "Stand"]);
+  same("B1 Überschriften als farbige Abschnittsbalken (Stand: Deine Ziele grün, Charaktere blau)", e.ev(`(function() local out = {} for _, row in ipairs(ns.Hub.ui.rows) do if row:IsShown() and row.entry and row.entry.kind == "heading" then out[#out + 1] = { row.entry.tone, row.section:IsShown() } end end return out end)()`),
     [["green", true], ["blue", true]]);
-  same("B1 Buch: Zierlinien unter beiden Überschriften (Atlas); die Bedienhinweise stehen im Tooltip des Fragezeichens neben der Überschrift", [e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.pageDivider._atlas"), /ziehst|Maustaste|dreht/.test(helpText(e, "leftHelp")), /Mausrad/.test(helpText(e, "pageHelp"))], ["spellbook-divider", "spellbook-divider", true, true]);
-  same("B1 Buch: Bildlaufleiste aus Atlanten, Suchfeld mit Lupe", [e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.goalSearch.goalhubSkinned")], ["minimal-scrollbar-small-thumb-middle", true]);
-  same("B1 Buch: Schließen-Knopf ist der rote Knopf des Spiels", [e.ev("ns.Hub.ui.close.goalhubSkinned"), e.ev("ns.Hub.ui.close:GetText()")], [true, "×"]);
+  same("B1 Zierlinien unter beiden Überschriften: schlichte Goldlinie, 1 hoch, läuft zu den Enden aus (kein Atlas); die Bedienhinweise stehen im Tooltip des Fragezeichens neben der Überschrift",
+    [e.ev("ns.Hub.ui.leftDivider._h"), e.ev("ns.Hub.ui.pageDivider._h"), e.ev("ns.Hub.ui.pageDivider.left._gradient.from[4]"), e.ev("ns.Hub.ui.pageDivider.left._gradient.to[4]"), e.ev("ns.Hub.ui.pageDivider.right._gradient.from[4]"), e.ev("ns.Hub.ui.pageDivider.right._gradient.to[4]"), e.ev("ns.Hub.ui.pageDivider.left._atlas"), /ziehst|Maustaste|dreht/.test(helpText(e, "leftHelp")), /Mausrad/.test(helpText(e, "pageHelp"))],
+    [1, 1, 0, 0.6, 0.6, 0, null, true, true]);
+  same("B1 Bildlaufleiste aus Atlanten, Suchfeld mit Lupe", [e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.goalSearch.goalhubSkinned")], ["minimal-scrollbar-small-thumb-middle", true]);
+  same("B1 Schließen-Knopf ist der rote Knopf des Spiels", [e.ev("ns.Hub.ui.close.goalhubSkinned"), e.ev("ns.Hub.ui.close:GetText()")], [true, "×"]);
+  // Kein Buch-Atlas ("spellbook-...") wird im ganzen Standard-Aussehen noch gesetzt: Hauptfenster, alle Reiter, Fenster des Baukastens
+  e.exec(`ns.Hub.show() ns.Hub.openGoalMenu() ns.Hub.ui.menu:Show() ns.GoalWizard.open() ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
+  for (const tab of ["today", "stock", "treasures", "farm", "gold"]) { e.exec(`ns.Hub.setTab(${JSON.stringify(tab)})`); e.advance(1); }
+  same("B1 (a) im Standard-Aussehen wird kein Atlas 'spellbook-...' mehr gesetzt (Mock zählt jeden Versuch)", [e.ev("Mock.spellbookAtlasSets or 0"), e.ev("(function() local n = {} for name in pairs(Mock.spellbookAtlasNames or {}) do n[#n + 1] = name end return n end)()")], [0, []]);
   e.exec("ns.Hub.ui.close._scripts.OnClick(ns.Hub.ui.close)");
-  same("B1 Buch: der Schließen-Knopf schließt das Fenster", e.ev("ns.Hub.ui.frame:IsShown()"), false);
+  same("B1 der Schließen-Knopf schließt das Fenster", e.ev("ns.Hub.ui.frame:IsShown()"), false);
   // Schriften: Überschriften in MORPHEUS
-  same("B1 Schrift: Überschriften der Seiten in MORPHEUS (Name, Datei, Größe)", [e.ev("ns.Theme.font('display')"), e.ev("GoalHubFontDisplay.path"), e.ev("GoalHubFontDisplay.size")], ["GoalHubFontDisplay", "Fonts\\MORPHEUS.TTF", 24]);
+  same("B1 Schrift: Überschriften der Spalten in MORPHEUS (Name, Datei, Größe)", [e.ev("ns.Theme.font('display')"), e.ev("GoalHubFontDisplay.path"), e.ev("GoalHubFontDisplay.size")], ["GoalHubFontDisplay", "Fonts\\MORPHEUS.TTF", 24]);
   e.clean("B1 alle Atlanten");
 
   // 1b. Fehlt die Schrift MORPHEUS, gilt FRIZQT
@@ -9902,45 +9922,47 @@ function ablaufB1_Zauberbuch(env) {
   same("B1 Schrift fehlt: MORPHEUS fällt auf FRIZQT zurück", [e.ev("GoalHubFontDisplay.path"), e.ev("GoalHubFontDisplaySmall.path")], ["Fonts\\FRIZQT__.TTF", "Fonts\\FRIZQT__.TTF"]);
   e.clean("B1 MORPHEUS fehlt");
 
-  // 2. Pflicht-Atlas fehlt: Modern warm, die Wahl bleibt gespeichert, /goalhub atlas nennt den Namen
-  e = bookEnv(env.variant, "Mock.atlasMissing['spellbook-background-evergreen-left'] = true");
-  same("B1 Pflicht fehlt: es gilt Modern warm, gespeichert bleibt das Zauberbuch", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()"), e.ev("ns.Skin.available()")], ["book", "warm", false]);
-  e.exec("ns.Hub.show()");
-  same("B1 Pflicht fehlt: das Fenster ist das von Modern warm (kein linkes Blatt, 580 breit)", [e.ev("ns.Hub.ui.leftPage"), e.ev("ns.Hub.ui.frame._w")], [null, 580]);
-  e.clearChat();
-  e.slash("/goalhub atlas");
-  ok("B1 Pflicht fehlt: /goalhub atlas nennt den fehlenden Namen und sagt, dass Modern warm gilt", /spellbook-background-evergreen-left/.test(e.chat()) && /Modern warm/.test(e.chat()), e.chat());
-  e.clearChat();
-  e.exec("ns.Diagnose.run()");
-  ok("B1 Pflicht fehlt: auch /goalhub diagnose nennt den Namen", /spellbook-background-evergreen-left/.test(e.chat()), e.chat());
-  same("B1 Pflicht fehlt: die Diagnose merkt sich die fehlenden Namen", e.ev("ns.db.diagnose.atlasMissing.required[1]"), "spellbook-background-evergreen-left");
-  // Nach einem Spiel-Update: der Atlas ist da, nach /reload gilt das Zauberbuch von selbst
-  e.exec("Mock.atlasMissing = {} ns.Theme.forget()");
-  same("B1 Pflicht fehlt: kommt der Atlas später dazu, gilt nach /reload das Zauberbuch (die Wahl blieb gespeichert)", e.ev("ns.Theme.look()"), "book");
-  e.clean("B1 Pflicht fehlt");
+  // 2. (e) Fehlt irgendein Atlas (auch einer der alten Buch-Namen), bleibt das Aussehen Dunkel: kein Rückfall auf Modern warm
+  for (const missing of ["spellbook-background-evergreen-left", "!UI-Frame-Metal-EdgeLeft", "UI-Frame-PortraitMetal-CornerTopLeft", "UI-Frame-Portrait"]) {
+    e = bookEnv(env.variant, `Mock.atlasMissing[${JSON.stringify(missing)}] = true`);
+    same(`B1 (e) fehlt der Atlas ${missing}: das Aussehen bleibt Dunkel (kein Rückfall auf Modern warm), gespeichert bleibt book`, [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], ["book", "book"]);
+    e.exec("ns.Hub.show()");
+    same(`B1 (e) ohne ${missing}: das Fenster ist das zweispaltige Dunkel (960 breit, linke Spalte da)`, [e.ev("ns.Hub.ui.leftPage ~= nil"), e.ev("ns.Hub.ui.frame._w")], [true, 960]);
+    if (missing === "!UI-Frame-Metal-EdgeLeft") {
+      same("B1 fehlt ein Teil des Metallrahmens: feiner Goldrand um das Fenster (2 Punkt) statt der Kanten, ohne Porträt", [e.ev("ns.Hub.ui.win.metal.plain"), e.ev("ns.Hub.ui.win.metal.rim.top ~= nil"), e.ev("ns.Hub.ui.win.portrait")], [true, true, null]);
+      e.clearChat();
+      e.slash("/goalhub atlas");
+      ok("B1 /goalhub atlas nennt den fehlenden Namen, kein Wort von 'Modern warm'", /!UI-Frame-Metal-EdgeLeft/.test(e.chat()) && /Ersatzteile/.test(e.chat()) && !/Modern warm/.test(e.chat()), e.chat());
+      e.clearChat();
+      e.exec("ns.Diagnose.run()");
+      ok("B1 auch /goalhub diagnose nennt den Namen und merkt ihn sich (nur als Kür)", /!UI-Frame-Metal-EdgeLeft/.test(e.chat()) && e.ev("(function() for _, n in ipairs(ns.db.diagnose.atlasMissing.optional) do if n == '!UI-Frame-Metal-EdgeLeft' then return true end end return false end)()") === true && e.ev("ns.db.diagnose.atlasMissing.required == nil") === true, e.chat());
+    }
+    e.clean(`B1 ohne ${missing}`);
+  }
 
-  // 3. Alle Atlanten fehlen
+  // 3. Alle Atlanten fehlen: Dunkel mit einfachen Teilen
   e = bookEnv(env.variant, "Mock.atlasAll = false");
-  same("B1 alle Atlanten fehlen: Modern warm", e.ev("ns.Theme.look()"), "warm");
-  e.exec("ns.Hub.show() ns.GoalBar.applySettings()");
+  same("B1 alle Atlanten fehlen: es gilt trotzdem Dunkel", e.ev("ns.Theme.look()"), "book");
+  e.exec("ns.Hub.show() ns.GoalBar.applySettings() ns.GoalWizard.open() ns.Hub.ui.menu:Show()");
+  same("B1 alle Atlanten fehlen: Fläche, Kopf und Trennlinie stehen (eigene Farbflächen), der Rahmen ist ein Goldrand", [e.ev("ns.Hub.ui.win.base._gradient ~= nil"), e.ev("ns.Hub.ui.win.fold._color[4]"), e.ev("ns.Hub.ui.win.metal.plain"), e.ev("ns.Hub.ui.menu.goalhubWin.paper")], [true, 0.3, true, true]);
   e.clean("B1 alle fehlen");
 
   // 4. Nur Kür-Atlanten fehlen: Ersatzbausteine, kein Fehler
-  const optional = ["spellbook-item-iconframe", "spellbook-divider", "RedButton-Exit", "common-search-border-middle", "minimal-scrollbar-track-top", "spellbook-item-backplate", "spellbook-list-backplate", "UI-Frame-Portrait", "spellbook-background-evergreen-ribbon", "QuestLog-main-background", "ui-achievement-alert-background"];
+  const optional = ["RedButton-Exit", "common-search-border-middle", "minimal-scrollbar-track-top", "UI-Frame-Portrait", "ui-achievement-alert-background", "bags-greenarrow"];
   e = bookEnv(env.variant, optional.map((n) => `Mock.atlasMissing[${JSON.stringify(n)}] = true`).join(" "));
-  same("B1 Kür fehlt: das Zauberbuch gilt trotzdem", e.ev("ns.Theme.look()"), "book");
+  same("B1 Kür fehlt: das Aussehen Dunkel gilt trotzdem", e.ev("ns.Theme.look()"), "book");
   e.exec("ns.Hub.show() ns.Hub.setTab('stock') ns.GoalBar.applySettings()");
-  same("B1 Kür fehlt: Schließen-Knopf, Suchfeld, Bildlaufleiste, Zierlinie und Symbolrahmen fallen auf Ersatzteile zurück", [e.ev("ns.Hub.ui.close.goalhubSkinned"), e.ev("ns.Hub.ui.goalSearch.goalhubSkinned"), e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.win.ribbon"), e.ev("ns.Hub.ui.win.portrait.ring:IsShown()")], [null, null, null, null, null, false]);
-  same("B1 Kür fehlt: das Buch selbst steht (Seiten aus Atlanten)", e.ev("ns.Hub.ui.win.left._atlas"), "spellbook-background-evergreen-left");
+  same("B1 Kür fehlt: Schließen-Knopf, Suchfeld, Bildlaufleiste und Porträtring fallen auf Ersatzteile zurück", [e.ev("ns.Hub.ui.close.goalhubSkinned"), e.ev("ns.Hub.ui.goalSearch.goalhubSkinned"), e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.win.portrait.ring:IsShown()")], [null, null, null, false]);
+  same("B1 Kür fehlt: das Fenster selbst steht (eigene Fläche, kein Atlas, Metallrahmen unverändert)", [e.ev("ns.Hub.ui.win.base._atlas"), e.ev("ns.Hub.ui.win.metal.plain == nil")], [null, true]);
   e.clearChat();
   e.slash("/goalhub atlas");
-  ok("B1 Kür fehlt: /goalhub atlas nennt die fehlenden Verzierungen, aber kein Pflicht-Atlas fehlt", /spellbook-divider/.test(e.chat()) && /Verzierungen/.test(e.chat()) && !/Dem Spiel fehlen Grafiken/.test(e.chat()), e.chat());
+  ok("B1 Kür fehlt: /goalhub atlas nennt die fehlenden Teile und sagt, dass einfache Ersatzteile gelten", /RedButton-Exit/.test(e.chat()) && /Ersatzteile/.test(e.chat()) && /Dunkel/.test(e.chat()), e.chat());
   e.clean("B1 Kür fehlt");
 
   // 5. Englisch
   e = bookEnv(env.variant);
   e.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.show()");
-  same("B1 englisch: Überschriften und Fußzeile des Buchs", [e.ev("ns.Hub.ui.leftTitle:GetText()"), e.ev("ns.Hub.ui.pageTitle:GetText()"), /Drag to turn the model/.test(helpText(e, "leftHelp"))], ["Your character", "Today", true]);
+  same("B1 englisch: Überschriften und Fußzeile des Fensters", [e.ev("ns.Hub.ui.leftTitle:GetText()"), e.ev("ns.Hub.ui.pageTitle:GetText()"), /Drag to turn the model/.test(helpText(e, "leftHelp"))], ["Your character", "Today", true]);
   e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   same("B1 englisch: Einstellung Effekte mit Satz 'wofür'", [e.ev("ns.Hub.ui.settings.labels.effects:GetText()"), /Turn off if this feels too busy/.test(e.ev("ns.Hub.ui.settings.whys.effects:GetText()"))], ["Effects", true]);
   e.clean("B1 englisch");
@@ -9953,33 +9975,34 @@ function ablaufB2_Kontrast(env) {
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
     Mock.ratio = function(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end`);
   if (env.variant === "nothing") return;
-  // 0.8.1 Lesbarkeit: das Pergament im Spiel ist ein mittleres Ocker (Rolle "parchment" = #b8935a) mit dunklen Flecken ("parchmentDark" = #9a7642).
-  // Haupttext: 7 : 1 zum Mittelwert (zum dunklen Fleck sind 7 : 1 unmöglich, selbst Schwarz hat dort nur 5,0 : 1: dort 4,5 : 1).
-  // Zweittext und farbige Zustände: 4,5 : 1 zum Mittelwert, 3 : 1 zum dunklen Fleck.
-  const ratios = (roles, ground, min) => e.ev(`(function() local out = {} for _, role in ipairs(${luaListOf(roles)}) do local r = Mock.ratio(ns.Theme.c(role), ns.Theme.c(${JSON.stringify(ground)})) if r < ${min} then out[#out + 1] = role .. " " .. string.format("%.2f", r) end end return out end)()`);
-  const main = ["text", "plain", "body2", "title", "valueText", "tileName"];
-  const second = ["muted", "detail", "soft", "dim", "whereText", "noteText", "markToday", "markLong", "tileNameOff", "tileWhy", "tileWhyOff", "doneText", "error", "hint", "live"];
-  same("B2 Zauberbuch: Haupttext auf Pergament hat mindestens 7 : 1 Kontrast (zum Mittelwert #b8935a)", ratios(main, "parchment", 7), []);
-  same("B2 Zauberbuch: Haupttext hat auch zum dunklen Fleck (#9a7642) mindestens 4,5 : 1", ratios(main, "parchmentDark", 4.5), []);
-  same("B2 Zauberbuch: Zweittext und farbige Zustände (dunkelrot, dunkelgrün, dunkelblau) haben mindestens 4,5 : 1 zum Mittelwert", ratios(second, "parchment", 4.5), []);
-  same("B2 Zauberbuch: Zweittext und farbige Zustände haben mindestens 3 : 1 zum dunklen Fleck", ratios(second, "parchmentDark", 3), []);
+  // 0.11.1: das Aussehen Dunkel: Fenster #1b120b (Rolle surface, unten 6 % dunkler), Karten #261a10 (card), Kopfleiste #130d07 (headBg).
+  // Fließtext #e8dcc4, Zweitzeilen #b3a58a, Überschriften Gold #f2c75a. Jede Schriftrolle hält zu jedem dieser Gründe mindestens 4,5 : 1 (Fließtext und Überschriften 7 : 1).
+  const grounds = ["surface", "surfaceBottom", "card", "hover"];
+  const roleLow = (roles, min) => e.ev(`(function() local out = {} for _, role in ipairs(${luaListOf(roles)}) do for _, ground in ipairs(${luaListOf(grounds)}) do local r = Mock.ratio(ns.Theme.c(role), ns.Theme.c(ground)) if r < ${min} then out[#out + 1] = role .. "/" .. ground .. " " .. string.format("%.2f", r) end end end return out end)()`);
+  const main = ["text", "plain", "body2", "title", "valueText", "tileName", "accent", "markToday"];
+  const second = ["muted", "detail", "soft", "dim", "whereText", "noteText", "markLong", "tileNameOff", "tileWhy", "tileWhyOff", "doneText", "error", "hint", "live", "farmRun", "farmPause", "farmEnd", "farmSrcVendor", "farmSrcAuction", "farmSrcOwn"];
+  same("B2 Dunkel: Fließtext, Werte und Überschriften haben auf Fenster, Karte und Karte unter der Maus mindestens 7 : 1 Kontrast", roleLow(main, 7), []);
+  same("B2 Dunkel: Zweitzeilen und farbige Zustände (hell: grün, gelb, rot, blau) haben mindestens 4,5 : 1 Kontrast", roleLow(second, 4.5), []);
+  const kopf = e.ev(`(function() local out = {} for _, role in ipairs({ "headText", "headMuted", "title", "text", "muted" }) do local r = Mock.ratio(ns.Theme.c(role), ns.Theme.c("headBg")) out[#out + 1] = role .. " " .. string.format("%.2f", r) end return out end)()`);
+  ok("B2 Dunkel: Schrift in der Kopfleiste (#130d07) hat mindestens 4,5 : 1", kopf.every((s) => Number(s.split(" ")[1]) >= 4.5), kopf);
+  // Die Rechnung selbst, damit der Bericht Zahlen nennen kann: wichtigste Paare
+  const werte = e.ev(`(function() local R, c = Mock.ratio, ns.Theme.c return { R(c("text"), c("surface")), R(c("muted"), c("surface")), R(c("title"), c("surface")), R(c("text"), c("card")), R(c("muted"), c("card")), R(c("title"), c("card")), R(c("hint"), c("card")), R(c("error"), c("card")), R(c("live"), c("card")), R(c("doneText"), c("card")) } end)()`);
+  if (verbose) console.log("  Kontraste Dunkel (text/muted/title auf surface; text/muted/title/hint/error/live/doneText auf card):", werte.map((v) => v.toFixed(2)).join(" "));
   // Knöpfe und Balken: helle Schrift auf dunklem Grund, gewählter Knopf: dunkle Schrift auf goldener Fläche
   const pairs = [["btnText", "btnTop"], ["btnText", "btnBottom"], ["selText", "btnTop"], ["primText", "primTop"], ["primText", "primBottom"], ["primText", "goldTop"], ["primText", "goldBottom"], ["bandText", "toneGreen"], ["bandText", "toneOchre"], ["bandText", "toneBlue"], ["bandText", "toneRed"], ["bandText", "toneDark"]];
   const lowPairs = e.ev(`(function() local out = {} for _, p in ipairs(${JSON.stringify(pairs).replace(/\[/g, "{").replace(/\]/g, "}")}) do local r = Mock.ratio(ns.Theme.c(p[1]), ns.Theme.c(p[2])) if r < 4.5 then out[#out + 1] = p[1] .. "/" .. p[2] .. " " .. string.format("%.2f", r) end end return out end)()`);
-  same("B2 Zauberbuch: Schrift auf Knöpfen und farbigen Abschnittsbalken hat mindestens 4,5 : 1 Kontrast", lowPairs, []);
-  // Auf Dunkel (Leiste, Tracker, Meldungen, ihre Menüs): helle Schrift auf deckendem dunklem Grund, jede Rolle des Satzes
-  const dark = e.ev(`(function() local out = {} for role, dk in pairs(ns.Theme.DARK_ROLE) do for _, ground in ipairs({ "dkBgTop", "dkBgBottom" }) do local r = Mock.ratio(ns.Theme.c(dk), ns.Theme.c(ground)) if r < 4.5 then out[#out + 1] = role .. ">" .. dk .. "/" .. ground .. " " .. string.format("%.2f", r) end end end return out end)()`);
-  same("B2 Zauberbuch: jede helle Schrift auf dunklem Grund hat mindestens 4,5 : 1 Kontrast", dark, []);
-  same("B2 Zauberbuch: Zweitzeilen auf Dunkel sind nicht dunkler als #c9b68e, der Grund ist deckend (Deckkraft 1 in der Farbe)", e.ev(`(function() local m = ns.Theme.c("dkMuted") local g = ns.Theme.c("dkBgTop") return { m[1] >= 0.78 and m[2] >= 0.70 and m[3] >= 0.55, g[4] } end)()`), [true, 1]);
-  // Schriften auf Pergament: volle Deckkraft, kein Schatten (weder hell noch dunkel); Seitenüberschriften ab 22, Fließtext ab 12, Zweitzeilen ab 11 Punkt
+  same("B2 Dunkel: Schrift auf Knöpfen und farbigen Abschnittsbalken hat mindestens 4,5 : 1 Kontrast", lowPairs, []);
+  same("B2 Dunkel: es gibt keine Rollen mehr für Pergament oder 'auf Dunkel' (alles ist hell auf dunkel)", e.ev(`ns.Theme.DARK_ROLE == nil and ns.Theme.palettes.book.parchment == nil and ns.Theme.palettes.book.dkText == nil and ns.Theme.palettes.book.dkBgTop == nil`), true);
+  // Schriften: heller Text mit dunklem Schatten (1 Punkt, schwarz, volle Deckkraft); Spaltenüberschriften ab 22, Fließtext ab 12, Zweitzeilen ab 11 Punkt
   e.exec("ns.Hub.show()");
-  const fonts = e.ev(`(function() local out = {} for _, kind in ipairs({ "body", "line", "note", "intro", "rowTitle", "display", "displaySmall", "label" }) do local f = _G[ns.Theme.font(kind)] out[#out + 1] = { kind, f.color[4], f.shadowColor and f.shadowColor[4] or -1, f.size } end return out end)()`);
-  same("B2 Schrift auf Pergament: volle Deckkraft und kein Schatten", fonts.filter((f) => f[1] !== 1 || f[2] !== 0).map((f) => f[0]), []);
+  const fonts = e.ev(`(function() local out = {} for _, kind in ipairs({ "body", "line", "note", "intro", "rowTitle", "display", "displaySmall", "label" }) do local f = _G[ns.Theme.font(kind)] out[#out + 1] = { kind, f.color[4], f.shadowColor and f.shadowColor[4] or -1, f.size, f.color[1] } end return out end)()`);
+  same("B2 Schrift: volle Deckkraft und ein dunkler Schatten (Deckkraft 1) unter jeder Schrift", fonts.filter((f) => f[1] !== 1 || f[2] !== 1).map((f) => f[0]), []);
+  same("B2 Schrift: jede Schrift ist hell (rote Farbanteil über 0,6)", fonts.filter((f) => f[4] < 0.6).map((f) => f[0]), []);
   const sizes = Object.fromEntries(fonts.map((f) => [f[0], f[3]]));
-  ok("B2 Schriftgrößen: Seitenüberschrift ab 22, Fließtext ab 12, Zweitzeilen ab 11", sizes.display >= 22 && sizes.body >= 12 && sizes.line >= 12 && sizes.intro >= 12 && sizes.rowTitle >= 12 && sizes.note >= 11, sizes);
-  // Auf dunklem Grund: die Leiste ist dunkel, ihre Texte sind hell und tragen die Schrift für Dunkel
+  ok("B2 Schriftgrößen: Spaltenüberschrift ab 22, Fließtext ab 12, Zweitzeilen ab 11", sizes.display >= 22 && sizes.body >= 12 && sizes.line >= 12 && sizes.intro >= 12 && sizes.rowTitle >= 12 && sizes.note >= 11, sizes);
+  // Die Leiste: dieselbe Fläche, ihre Texte sind hell
   e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
-  same("B2 Leiste: Pergament (Zauberbuch), nur der Titel auf der dunklen Kopfleiste ist hell (Schrift für Dunkel)", e.ev(`(function() local fs = ns.GoalBar.ui.title local font = _G[fs._inherits] return { ns.GoalBar.ui.win.paper, fs.goalhubDark, string.sub(fs._inherits, -2), font.color[1] > 0.6 } end)()`), [true, true, "Dk", true]);
+  same("B2 Leiste: dunkle Fläche mit Metallrahmen, Titel hell (kein 'Dk'-Schriftsatz mehr)", e.ev(`(function() local fs = ns.GoalBar.ui.title local font = _G[fs._inherits] return { ns.GoalBar.ui.win.paper, fs.goalhubDark == nil, string.sub(fs._inherits, -2) ~= "Dk", font.color[1] > 0.6 } end)()`), [true, true, true, true]);
   e.clean("B2");
 }
 
@@ -10024,19 +10047,20 @@ function ablaufB4_LeisteBuch(env) {
   if (env.variant === "nothing") return;
   const e = bookEnv(env.variant);
   e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.create({ id = "check", span = "long", text = "Post leeren" }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
-  same("B4 Leiste im Zauberbuch: Pergament mit Metallrahmen (wie alle Fenster), Deckkraft mindestens 0,85", [e.ev("ns.GoalBar.ui.win.art ~= nil"), e.ev("ns.GoalBar.ui.win.paper"), e.ev("ns.GoalBar.ui.win.metal ~= nil"), e.ev("ns.GoalBar.ui.win.alpha >= 0.85")], [true, true, true, true]);
+  same("B4 Leiste im Aussehen Dunkel: dunkle Fläche mit Metallrahmen (wie alle Fenster), Deckkraft mindestens 0,85", [e.ev("ns.GoalBar.ui.win.bg._gradient ~= nil and ns.GoalBar.ui.win.art == nil"), e.ev("ns.GoalBar.ui.win.paper"), e.ev("ns.GoalBar.ui.win.metal ~= nil"), e.ev("ns.GoalBar.ui.win.alpha >= 0.85")], [true, true, true, true]);
   const heads = e.ev(`(function() local out = {} for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.section and row.section:IsShown() then out[#out + 1] = { row.title:GetText(), row.section.label:GetText() } end end return out end)()`);
   same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["HEUTE", "HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
-  same("B4 Leiste: Breite wie bisher (260), Symbole in Rahmen aus dem Atlas", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.goalhubBorder._atlas")], [260, "spellbook-item-iconframe"]);
+  same("B4 Leiste: Breite wie bisher (260), Symbole mit schlichtem Rand (kein Atlas-Rahmen)", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.goalhubBookRim"), e.ev("ns.GoalBar.ui.rows[2].icon.goalhubBorder._atlas")], [260, true, null]);
   e.clean("B4");
 }
 
 // 0.8.0: Seite "Dein Charakter" (Character.lua): 3D-Modell, Ausrüstungsplätze, Schatz-Pfeile, Erfahrung, EXP-Buffs
 function ablaufB5_Charakterseite(env) {
   if (env.variant === "nothing") {
+    // 0.11.1: auch ohne Grafiken des Spiels gilt das Aussehen Dunkel: die linke Spalte ist da, die Plätze haben einen einfachen Goldrand
     const n = bookEnv("nothing");
     n.exec("ns.Hub.show()");
-    same("B5 ohne Grafiken des Spiels: keine Charakterseite, kein Fehler", [n.ev("ns.Hub.ui.leftPage"), n.ev("ns.CharacterPage.ui.built")], [null, null]);
+    same("B5 ohne Grafiken des Spiels: die Charakterspalte steht trotzdem (einfacher Rand), kein Fehler", [n.ev("ns.Hub.ui.leftPage ~= nil"), n.ev("ns.CharacterPage.ui.built")], [true, true]);
     n.clean("B5 nothing");
     return;
   }
@@ -10056,8 +10080,12 @@ function ablaufB5_Charakterseite(env) {
   same("B5 Plätze: belegt gilt als voll sichtbar, leer als blass", [e.ev(`${P}.slots[1].icon._alpha`), e.ev(`${P}.slots[2].icon._alpha`)], [1, 0.55]);
   // Qualität -> Rahmenfarbe
   e.exec("Mock.items[1003].quality = 4 ns.Hub.refresh()");
-  same("B5 Rahmen in der Farbe der Qualität (episch: violett), leer in Bronze", [e.ev(`${P}.slots[1].quality`), e.ev(`${P}.slots[1].rim.top._color`), e.ev(`${P}.slots[2].rim.top._color[1]`) === e.ev("ns.Theme.c('border')[1]")],
-    [4, [0.58, 0.2, 0.85, 1], true]);
+  same("B5 Rand in der echten Farbe der Qualität (episch: violett), leerer Platz in gedämpftem Gold (Deckkraft 0,35), 1 Punkt dick, kein Atlas-Rahmen", [e.ev(`${P}.slots[1].quality`), e.ev(`${P}.slots[1].rim.top._color`), e.ev(`${P}.slots[2].rim.top._color`), e.ev(`${P}.slots[1].rim.top._h`), e.ev(`tostring(${P}.slots[1].frameTex)`)],
+      [4, [0.639, 0.208, 0.933, 1], [1, 0.88, 0.45, 0.35], 1, "nil"]);
+  e.exec("local b = ns.CharacterPage.ui.slots[2] b._scripts.OnEnter(b)");
+  same("B5 unter der Maus: der Goldrand eines leeren Platzes wird heller (0,8), der Rand in Qualitätsfarbe bleibt voll", [e.ev(`${P}.slots[2].rim.top._color[4]`), e.ev(`${P}.slots[1].rim.top._color[4]`)], [0.8, 1]);
+  e.exec("local b = ns.CharacterPage.ui.slots[2] b._scripts.OnLeave(b)");
+  same("B5 Maus weg: der Rand ist wieder gedämpft", e.ev(`${P}.slots[2].rim.top._color[4]`), 0.35);
   // Tooltips
   e.exec("local b = ns.CharacterPage.ui.slots[1] b._scripts.OnEnter(b)");
   ok("B5 Tooltip belegter Platz: der echte Gegenstands-Tooltip (SetInventoryItem)", e.ev("table.concat(GameTooltip._calls, ',')").indexOf("SetInventoryItem:player:1") >= 0, e.ev("table.concat(GameTooltip._calls, ',')"));
@@ -10145,11 +10173,11 @@ function ablaufB5_Charakterseite(env) {
   e.exec("ns.Hub.ui.frame:Hide() ns.Hub.show() ns.Hub.refresh()");
   e.clean("B5 ohne PlayerModel");
 
-  // Pflicht-Atlas fehlt: keine Seite (Modern warm)
+  // Fehlt ein Atlas des Metallrahmens: die Charakterspalte steht trotzdem (0.11.1: kein Rückfall auf Modern warm)
   e = bookEnv(env.variant, "Mock.atlasMissing['!UI-Frame-Metal-EdgeLeft'] = true");
   e.exec("ns.Hub.show()");
-  same("B5 Modern warm: die Charakterseite gibt es dort nicht", [e.ev("ns.Hub.ui.leftPage"), e.ev("ns.CharacterPage.ui.built")], [null, null]);
-  e.clean("B5 Modern warm");
+  same("B5 fehlt ein Atlas des Metallrahmens: die Charakterspalte gibt es trotzdem (einfacher Goldrand statt Metallrahmen)", [e.ev("ns.Hub.ui.leftPage ~= nil"), e.ev("ns.CharacterPage.ui.built")], [true, true]);
+  e.clean("B5 ohne Metallkante");
 }
 
 // ---------------------------------------------------------------------------
@@ -11045,17 +11073,17 @@ function ablaufK82_KleinePunkte(env) {
   same("K82 Bildlauf im Buch: auch mit dem Mausrad-Schritt (scrollBy) ans Ende", [bottom()[0], bottom()[1]], [true, true]);
   e.exec("ns.Hub.scrollTo(1000)");
   same("K82 Bildlauf im Buch: der Regler endet genau am gezeigten Ende", e.ev("ns.Hub.ui.slider._max == ns.Hub.offset()"), true);
-  // 2. Balkengrund auf Dunkel: Leiste und Tracker nehmen dkBarBg und dkBarEdge, das Buch (Pergament) bleibt bei barBg
+  // 2. Balken: eine dunkle Rinne mit feinem Goldrand (barBg, barEdge) in allen Fenstern, auch in Leiste und Tracker
   e.exec("ns.GoalBar.applySettings() ns.GoalBar.refresh()");
   const barRow = e.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj then return { row.barObj.goalhubDark or false, row.barObj.track._color, row.barObj.edge._color } end end end)()`);
-  same("K82 Leiste (Pergament seit 0.10.1): der Balkengrund ist wie im Hauptfenster die Rolle barBg", barRow, [false, e.ev("ns.Theme.c('barBg')"), e.ev("ns.Theme.c('barEdge')")]);
-  same("K82 Hauptfenster (Pergament): der Balken bleibt bei barBg", e.ev(`(function() local bar = ns.Hub.ui.rows[1].barObj return { bar.goalhubDark or false, bar.track._color } end)()`), [false, e.ev("ns.Theme.c('barBg')")]);
+  same("K82 Leiste: der Balkengrund ist wie im Hauptfenster die Rolle barBg (kein eigener Satz 'auf Dunkel' mehr)", barRow, [false, e.ev("ns.Theme.c('barBg')"), e.ev("ns.Theme.c('barEdge')")]);
+  same("K82 Hauptfenster: der Balken bleibt bei barBg", e.ev(`(function() local bar = ns.Hub.ui.rows[1].barObj return { bar.goalhubDark or false, bar.track._color } end)()`), [false, e.ev("ns.Theme.c('barBg')")]);
   const bars = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
     local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
     local T = ns.Theme
-    return { ratio(T.c("dkBarBg"), T.c("dkBgTop")), ratio(T.c("dkBarBg"), T.c("dkBgBottom")), ratio(T.c("dkBarEdge"), T.c("dkBgTop")) } end)()`);
-  ok("K82 Balkengrund hebt sich vom dunklen Fenstergrund ab (mindestens 1,4 : 1, der Rand 2,5 : 1)", bars[0] >= 1.4 && bars[1] >= 1.4 && bars[2] >= 2.5, bars);
+    return { ratio(T.c("barEdge"), T.c("surface")), ratio(T.c("barEdge"), T.c("card")), ratio(T.c("card"), T.c("barBg")) } end)()`);
+  ok("K82 Die Rinne hebt sich ab: ihr Goldrand hat zu Fenster und Karte mindestens 2,5 : 1, der Grund ist dunkler als die Karte", bars[0] >= 2.5 && bars[1] >= 2.5 && bars[2] >= 1.05, bars);
   // 3. Einklapp-Zeichen in der Leiste: Dreieck links, nur bei einklappbaren Abschnitten, zu = nach rechts, offen = nach unten
   const heads = () => e.ev(`(function() local out = {} for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.section and row.section:IsShown() then
     local n = 0 for _, t in ipairs(row.section.caret) do if t:IsShown() then n = n + 1 end end
@@ -11073,21 +11101,21 @@ function ablaufK82_KleinePunkte(env) {
   e.exec("ns.Planner.active = function() return { title = 'Test', startedAt = time(), kind = 'quest', char = ns.charKey() } end ns.Tracker.refresh()");
   const frames = { Assistent: "ns.GoalWizard.ui.frame", Leiste: "ns.GoalBar.ui.frame", Tracker: "ns.Tracker.ui.frame", Menü: "ns.Hub.ui.menu", Rückfrage: "ns.Hub.ui.confirm", Einstellungen: "ns.Hub.ui.goalMenu" };
   for (const [name, expr] of Object.entries(frames)) {
-    // 0.10.1: alle kleinen Fenster haben dieselben Bausteine: Pergament (Ausschnitt der Seitengrafik), schlichter Metallrahmen (acht Atlanten)
-    same(`K82 ${name}: Pergament und schlichter Metallrahmen (vier Ecken, vier Kanten) statt selbst gezeichneter Linien`, e.ev(`(function() local w = ${expr}.goalhubWin return { w ~= nil and w.paper, w ~= nil and w.art ~= nil and w.artCropped, w ~= nil and w.metal ~= nil and w.metal.simple, w ~= nil and w.ornament == nil and w.corners == nil } end)()`), [true, true, true, true]);
+    // 0.11.1: alle kleinen Fenster haben dieselben Bausteine: dunkle Fläche, schlichter Metallrahmen (acht Atlanten)
+    same(`K82 ${name}: dunkle Fläche und schlichter Metallrahmen (vier Ecken, vier Kanten) statt selbst gezeichneter Linien`, e.ev(`(function() local w = ${expr}.goalhubWin return { w ~= nil and w.paper, w ~= nil and w.art == nil and w.bg._gradient ~= nil and w.bg._gradient.to[1] == ns.Theme.c("surface")[1], w ~= nil and w.metal ~= nil and w.metal.simple, w ~= nil and w.ornament == nil and w.corners == nil } end)()`), [true, true, true, true]);
   }
   // 7. Hinweis-Farbe auf allen Gründen des Buchs
   const hint = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
     local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
-    local T = ns.Theme local out = {} for _, ground in ipairs({ "bgTop", "bgBottom", "parchment" }) do out[#out + 1] = ratio(T.c("hint"), T.c(ground)) end return out end)()`);
-  ok("K82 Rolle 'hint' hat auf bgTop, bgBottom und parchment mindestens 4,5 : 1", hint.every((r) => r >= 4.5), hint);
+    local T = ns.Theme local out = {} for _, ground in ipairs({ "bgTop", "bgBottom", "surface", "card" }) do out[#out + 1] = ratio(T.c("hint"), T.c(ground)) end return out end)()`);
+  ok("K82 Rolle 'hint' hat auf bgTop, bgBottom, surface und card mindestens 4,5 : 1", hint.every((r) => r >= 4.5), hint);
   // 9. Deckkraft-Regler: im Zauberbuch ein zusätzlicher Satz
   e.exec("ns.Hub.refreshGoalMenu()");
-  same("K82 Einstellungen: im Zauberbuch nennt der Satz zur Deckkraft, dass sie für das Pergament gilt und nie unter 0,85 fällt", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("Im Aussehen Zauberbuch gilt die Deckkraft für das Pergament und fällt nie unter 85 %, damit die Schrift lesbar ist."), true);
+  same("K82 Einstellungen: im Aussehen Dunkel nennt der Satz zur Deckkraft, dass sie für die Fensterfläche gilt und nie unter 0,85 fällt", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("Im Aussehen „Dunkel“ gilt die Deckkraft für die Fensterfläche und fällt nie unter 85 %, damit die Schrift lesbar bleibt."), true);
   same("K82 Einstellungen: die anderen Sätze bleiben unverändert (Größe)", e.ev("ns.Hub.ui.goalMenu.whys.barScale:GetText() == ns.L.gsScaleWhy"), true);
   e.exec("ns.setLanguage('en') ns.Hub.refreshGoalMenu()");
-  same("K82 Einstellungen englisch: der Satz zur Deckkraft im Zauberbuch", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("In the Spellbook look the opacity applies to the parchment and never drops below 85 %, so the text stays readable."), true);
+  same("K82 Einstellungen englisch: der Satz zur Deckkraft im Aussehen Dunkel", e.ev("ns.Hub.ui.goalMenu.whys.barAlpha:GetText()").endsWith("In the Dark look the opacity applies to the window surface and never drops below 85 %, so the text stays readable."), true);
   e.exec("ns.setLanguage('de')");
   // 6. Tooltip-Farben stehen als Rollen im Theme
   same("K82 Tooltip-Zeilen im Charakterfenster: Farben kommen aus Theme (tipText, tipMuted, tipBetter)", [e.ev("ns.Theme.c('tipText')"), e.ev("ns.Theme.c('tipMuted')"), e.ev("ns.Theme.c('tipBetter')")], [[1, 1, 1, 1], [0.8, 0.8, 0.8, 1], [0.4, 1, 0.4, 1]]);
@@ -11114,7 +11142,7 @@ function ablaufK82_KleinePunkte(env) {
     w.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh() ns.Hub.show()`);
     same(`K82 ${look}: keine Eckzierden an der Leiste`, w.ev("ns.GoalBar.ui.win.corners == nil"), true);
     const bar = w.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj and row.barObj:IsShown() then return { row.barObj.goalhubDark or false, row.barObj.track._color } end end end)()`);
-    same(`K82 ${look}: Balkengrund auf der Leiste bleibt barBg (nur das Zauberbuch hat den helleren Grund auf Dunkel)`, bar, [false, w.ev("ns.Theme.c('barBg')")]);
+    same(`K82 ${look}: Balkengrund auf der Leiste bleibt barBg`, bar, [false, w.ev("ns.Theme.c('barBg')")]);
     if (look === "warm") {
       same("K82 warm: Theme.bar nutzt weiter barBg und barEdge", w.ev(`(function() local bar = ns.Theme.bar(UIParent, 100, 5) return { bar.track._color, bar.edge._color } end)()`), [w.ev("ns.Theme.c('barBg')"), w.ev("ns.Theme.c('barEdge')")]);
     }
@@ -11885,8 +11913,8 @@ function ablaufF9_FarmFenster(env) {
   const rows = () => env.ev(`(function() local t = {} for i, r in ipairs(${T}.rows) do if r:IsShown() then t[#t + 1] = { r.name:GetText(), r.count:GetText(), r.src:GetText() } end end return t end)()`);
   same("F9 Liste nach Wert: Mondstein (A), Wolfsfell ×10 (H), Lappen ×2 (E)", rows().map((r) => [/^Zerrissener .*…$/.test(r[0]) ? "Zerrissener L…" : r[0], r[1], r[2]]), [["Mondstein", "", "A"], ["Wolfsfell", "×10", "H"], ["Zerrissener L…", "×2", "E"]]); // der Name wird auf die Breite gekürzt
   const colors = env.ev(`(function() local t = {} for i = 1, 3 do local c = ${T}.rows[i].name._textColor or {} t[i] = { c[1] or c.r, c[2] or c.g, c[3] or c.b } end return t end)()`);
-  same("F9 Namen in Qualitätsfarbe (rare blau, gewöhnlich weiß, Plunder grau); im Buch (0.10.1) steht der Name dunkel und die Qualität zeigt der Rahmen des Symbols", colors,
-    BOOK ? [0, 1, 2].map(() => env.ev("ns.Theme.c('text')").slice(0, 3)) : [[0.3, 0.62, 1], [1, 1, 1], [0.62, 0.62, 0.62]]);
+  same("F9 Namen in Qualitätsfarbe (rare blau, gewöhnlich weiß, Plunder grau; auch im Aussehen Dunkel, dort mindestens #9d9d9d fürs Grau)", colors,
+      [[0.3, 0.62, 1], [1, 1, 1], [0.62, 0.62, 0.62]]);
   const tip = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()"); };
   const tipA = tip(`${T}.rows[1]`);
   ok("F9 Tooltip der Zeile: Gegenstand und Preisquelle ausgeschrieben", tipA.some((c) => /^SetHyperlink:/.test(c)) && tipA.some((c) => /A = Auctionator/.test(c)), tipA);
@@ -12913,7 +12941,7 @@ function ablaufG5_ReiterGold(env) {
   ahInstall(env);
   env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Hub.refresh()");
   const note = env.ev(`${T}.note:GetText()`);
-  ok("G5 Auktionshaus zu: 'Geh zu einem Auktionator ...' und der Satz zu Auctionator", /^Geh zu einem Auktionator und öffne das Auktionshaus, dann kannst du hier scannen\./.test(note) && /Bis dahin rechne ich mit den Preisen aus Auctionator\.$/.test(note), note);
+  ok("G5 Auktionshaus zu: 'Geh zu einem Auktionator ...' und der Satz zu Auctionator", /^Geh zu einem Auktionator und öffne das Auktionshaus, dann kannst du hier scannen\./.test(note) && /Bis dahin gelten die Preise aus Auctionator\.$/.test(note), note);
   same("G5 Knopf aus, solange das Auktionshaus zu ist", env.ev(`${T}.scan:IsEnabled()`), false);
   env.exec("Mock.openAuction()");
   env.advance(1);
@@ -12940,8 +12968,8 @@ function ablaufG5_ReiterGold(env) {
   env.exec("Mock.skipTime(3 * 86400) ns.Hub.refresh()");
   same("G5 drei Tage alt: 'neuer Scan lohnt sich'", env.ev(`${T}.status:GetText()`), "Preise sind 3 Tage alt – neuer Scan lohnt sich");
   env.exec("Mock.skipTime(6 * 86400) ns.Hub.refresh()");
-  same("G5 neun Tage alt: zu alt", env.ev(`${T}.status:GetText()`), "Preise sind 9 Tage alt – zu alt, ich rechne nicht mehr damit. Scanne neu.");
-  ok("G5 zu alter Scan: die Liste fällt auf Auctionator zurück (Seide weiter da), Auctionator-Satz im Kopf", goldRows().some((r) => r[1] === "Seidenballen ×5") && /Bis dahin rechne ich mit den Preisen aus Auctionator/.test(env.ev(`${T}.note:GetText()`)), env.ev(`${T}.note:GetText()`));
+  same("G5 neun Tage alt: zu alt", env.ev(`${T}.status:GetText()`), "Preise sind 9 Tage alt – zu alt, sie zählen nicht mehr. Scanne neu.");
+  ok("G5 zu alter Scan: die Liste fällt auf Auctionator zurück (Seide weiter da), Auctionator-Satz im Kopf", goldRows().some((r) => r[1] === "Seidenballen ×5") && /Bis dahin gelten die Preise aus Auctionator/.test(env.ev(`${T}.note:GetText()`)), env.ev(`${T}.note:GetText()`));
   // Ohne Berufe
   env.exec("ns.Prices.commit({ [2447] = 300 }, { [2447] = 3 }, time(), 1) ns.db.chars[ns.charKey()].professions = {} ns.Hub.refresh()");
   ok("G5 ohne Berufe: der Satz nennt den nächsten Schritt", entries().some((e) => e[0] === "note" && /^Du hast noch keinen Sammelberuf/.test(e[1])), entries());
@@ -13020,7 +13048,7 @@ function ablaufF6_FastNichts(env) {
 // ausgeschalteten Knöpfen, Symbolknöpfe, Kopfleiste als Griff, Meldung ohne Doppelung, "?" per Klick
 // ---------------------------------------------------------------------------
 
-// Lua-Hilfen: wirksame Farbe eines Textes (SetTextColor oder Schrift), Helligkeit, Rolle nach Lage (Kopfleiste hell, Pergament dunkel)
+// Lua-Hilfen: wirksame Farbe eines Textes (SetTextColor oder Schrift), Helligkeit, Rolle nach Lage (alles hell auf dunkel)
 const D103_LUA = `
 local HEAD = 26
 local function fsColor(fs)
@@ -13054,7 +13082,7 @@ local function insideButton(o)
   end
   return false
 end
--- Liefert die Verstöße: ein Text in der dunklen Kopfleiste muss hell sein, jeder andere Text auf dem Pergament dunkel
+-- Liefert die Verstöße: jeder Text (in der Kopfleiste wie auf der Fläche) muss hell sein (Helligkeit mindestens 0,22: das ergibt gegen #1b120b und #261a10 mindestens 4,5 : 1)
 Mock.checkRoles = function()
   local bad, count = {}, 0
   for _, f in ipairs(Mock.frames) do
@@ -13071,8 +13099,8 @@ Mock.checkRoles = function()
           local inHead = win.goalhubWin.head ~= nil and mid < HEAD + 1 and mid > -pad - 6
           local l = lum(c)
           count = count + 1
-          if inHead and l < 0.40 then bad[#bad + 1] = "Kopfleiste zu dunkel: '" .. string.sub(text, 1, 28) .. "' in " .. tostring(win._name) .. " " .. string.format("%.2f", l) end
-          if (not inHead) and l > 0.30 and not fs.goalhubDark then bad[#bad + 1] = "Pergament zu hell: '" .. string.sub(text, 1, 28) .. "' in " .. tostring(win._name) .. " " .. string.format("%.2f", l) end
+          local shortText = string.gsub(string.sub(text, 1, 24), "[\\128-\\255]", "?")
+          if l < 0.22 then bad[#bad + 1] = (inHead and "Kopfleiste" or "Fläche") .. " zu dunkel: '" .. shortText .. "' in " .. tostring(win._name) .. " " .. string.format("%.2f", l) end
         end
       end
     end
@@ -13108,14 +13136,14 @@ function ablaufD103_Nachpruefung(env) {
   ok("D103 Neues Ziel: Kachel unter der Maus leuchtet (Rolle 'hover')", Math.abs(hov[0] - e.ev("ns.Theme.c('hover')")[0]) < 0.01, hov);
   e.exec(`local t = ${W}.tileList[2] t._scripts.OnLeave(t) ns.Theme.markSelected(${W}.tileList[1], false)`);
 
-  // 2. Rollen nach Lage: jeder Text in einer dunklen Kopfleiste ist hell, jeder Text auf Pergament dunkel (alle Fenster des Buchs)
+  // 2. Rollen nach Lage: jeder Text, in der Kopfleiste wie auf der Fläche, ist hell (alle Fenster im Aussehen Dunkel)
   e.exec(`ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh() ns.Hub.ui.menu:Show() ns.Hub.ui.confirm:Show() ns.Hub.openGoalMenu()
     ns.GoalBar.dialog({ text = "Frage", hint = "Hinweis", edit = true, value = "x", yes = "OK", onYes = function() end })
     ns.Planner.active = function() return { title = "Test", startedAt = time(), kind = "quest", char = ns.charKey() } end ns.Tracker.refresh()
     ns.Farm.start() ns.FarmTiny.refreshNow() ns.Toast.goal("Ziel erreicht: Test", "Test")`);
   e.advance(1);
   let roles = e.ev("Mock.checkRoles()");
-  same("D103 alle Texte: Kopfleiste hell, Pergament dunkel (Fenster offen)", roles.bad, []);
+  same("D103 alle Texte: hell auf dunkel, in Kopfleiste und auf der Fläche (Fenster offen)", roles.bad, []);
   ok("D103 die Prüfung hat Texte gesehen (mindestens 25)", roles.count >= 25, roles.count);
   e.exec("ns.Farm.settings().tinyCollapsed = true ns.FarmTiny.layout() ns.FarmTiny.refreshNow()");
   roles = e.ev("Mock.checkRoles()");
@@ -13214,8 +13242,8 @@ function ablaufD103_Nachpruefung(env) {
   f.exec("ns.Toast.goal('Ziel erreicht: Test', 'Test')");
   f.advance(1);
   const t2 = f.ev(`(function() local U = ns.Toast.goalUi local c = U.text._textColor or U.text._fontObject.color local lcap = U.caption._textColor or U.caption._fontObject.color
-    return { U.withArt, U.win.paper == true, U.win.metal ~= nil, U.art == nil, 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3] < 0.3, 0.2126 * lcap[1] + 0.7152 * lcap[2] + 0.0722 * lcap[3] < 0.3 } end)()`);
-  same("D103 Meldung ohne Erfolgsgrafik: Pergament mit Metallrahmen, die Texte stehen dunkel darauf", t2, [false, true, true, true, true, true]);
+    return { U.withArt, U.win.paper == true, U.win.metal ~= nil, U.art == nil, 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3] > 0.5, 0.2126 * lcap[1] + 0.7152 * lcap[2] + 0.0722 * lcap[3] > 0.5 } end)()`);
+  same("D103 Meldung ohne Erfolgsgrafik: dunkle Fläche mit Metallrahmen, die Texte stehen hell darauf", t2, [false, true, true, true, true, true]);
   f.clean("D103 Meldung ohne Grafik");
 
   // 10. Gold-Reiter: ein ausgeschalteter Scan-Knopf sagt darunter, warum
@@ -13235,6 +13263,104 @@ function ablaufD103_Nachpruefung(env) {
   g.advance(1);
   same("D103 Gold englisch: 'Available at the auction house.'", g.ev("ns.GoldPage.ui.offNote:GetText()"), "Available at the auction house.");
   g.clean("D103 Gold");
+}
+
+// ---------------------------------------------------------------------------
+// E111 (0.11.1 Paket E): Standard-Aussehen dunkel und ruhig (Flächen, Karten, Symbolränder in Qualitätsfarbe, Raid-Namen im Assistenten)
+// ---------------------------------------------------------------------------
+
+function ablaufE111_DunkelFlaechen(env) {
+  if (env.variant === "nothing") return;
+  const e = bookEnv(env.variant, "Mock.renderAids()");
+  e.exec(`
+    local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+    local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+    Mock.ratio = function(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end`);
+  // (b) Fenster- und Kartenfläche haben die neuen Farben
+  same("E111 (b) Farben: Fenster #1b120b, unten höchstens 6 % dunkler, Kopfleiste #130d07, Karte #261a10", e.ev("{ ns.Theme.c('surface'), ns.Theme.c('surfaceBottom'), ns.Theme.c('headBg'), ns.Theme.c('card') }"),
+    [[0.106, 0.071, 0.043, 1], [0.0997, 0.0668, 0.0405, 1], [0.075, 0.051, 0.027, 1], [0.149, 0.102, 0.063, 1]]);
+  const card = e.ev(`(function() local f = CreateFrame("Frame", nil, UIParent) f:SetSize(100, 40) local p = ns.Theme.card(f) return { p.fill._color, p.edges.top._color } end)()`);
+  same("E111 (b) Karte (Theme.card): Fläche #261a10, 1-Punkt-Rand in gedämpftem Gold (Deckkraft 0,25), keine Atlas-Unterlage", card, [[0.149, 0.102, 0.063, 1], [0.949, 0.78, 0.3, 0.25]]);
+  const cardBtn = e.ev(`(function() local b = ns.Theme.button(UIParent, 100, 44, nil, "card")
+    local rest = { b.goalhubFace._color[1], b.goalhubEdges.top._color[4] }
+    b._scripts.OnEnter(b) local hov = { b.goalhubFace._color[1], b.goalhubEdges.top._color[4] }
+    b._scripts.OnLeave(b)
+    return { rest, hov, b.goalhubFace._atlas } end)()`);
+  same("E111 (b) Karten-Knopf: in Ruhe Fläche #261a10 und Rand 0,25, unter der Maus Rand 0,6 und hellere Fläche", [cardBtn[0], cardBtn[1][1], cardBtn[1][0] > cardBtn[0][0], cardBtn[2]], [[0.149, 0.25], 0.6, true, null]);
+  // (c) Symbolrand in der Qualitätsfarbe
+  const icons = e.ev(`(function() local f = CreateFrame("Frame", nil, UIParent)
+    local small, big = ns.Theme.icon(f, 22, "Interface\\\\Icons\\\\INV_Misc_Bag_01"), ns.Theme.icon(f, 36, "Interface\\\\Icons\\\\INV_Misc_Bag_01")
+    local out = { thick = { small.goalhubRimThickness, big.goalhubRimThickness }, tex = small._texCoord, atlas = small.goalhubBorder._atlas }
+    for _, q in ipairs({ 2, 3, 4, 0 }) do ns.Theme.tintIcon(big, q) out["q" .. q] = big.goalhubBorder._color end
+    ns.Theme.tintIcon(big, nil) out.none = big.goalhubBorder._color
+    ns.Theme.setIconHover(big, true) out.hover = big.goalhubBorder._color
+    ns.Theme.setIconHover(big, false)
+    ns.Theme.tintIcon(big, 3) ns.Theme.setIconInactive(big, true) out.offQ = big.goalhubBorder._color out.desat = big._desat
+    ns.Theme.tintIcon(big, nil) out.offNone = big.goalhubBorder._color
+    ns.Theme.setIconInactive(big, false) out.back = big.goalhubBorder._color
+    return out end)()`);
+  same("E111 (c) Symbolrand: 1 Punkt (ab 36 Punkt Größe 2), Symbol auf 0,07 bis 0,93 beschnitten, kein Atlas-Rahmen", [icons.thick, icons.tex, icons.atlas], [[1, 2], [0.07, 0.93, 0.07, 0.93], null]);
+  same("E111 (c) Rand in der Qualitätsfarbe: grün, blau, episch, grau (Plunder)", [icons.q2, icons.q3, icons.q4, icons.q0], [[0.118, 1, 0, 1], [0, 0.439, 0.867, 1], [0.639, 0.208, 0.933, 1], [0.616, 0.616, 0.616, 1]]);
+  same("E111 (c) ohne Qualität: gedämpftes Gold (Deckkraft 0,35), unter der Maus heller (0,8)", [icons.none, icons.hover[3]], [[1, 0.88, 0.45, 0.35], 0.8]);
+  same("E111 (c) inaktiv: Symbol entsättigt, Rand gedämpft (Qualität 0,5, Gold 0,18); zurück zu normal", [icons.desat, icons.offQ[3], icons.offNone[3], icons.back[3]], [true, 0.5, 0.18, 0.35]);
+  // Symbolrand überall, wo ein Gegenstandssymbol steht: Hauptfenster-Karten (Beute), Leiste, Dock, Farm-Fenster
+  e.exec("ns.Hub.show()");
+  e.exec(`_G.MerchantFrame = _G.MerchantFrame or CreateFrame("Frame", "MerchantFrame") ns.Dock.open("merchant", { title = "T", sentence = "S", rows = { { icon = "Interface\\\\Icons\\\\INV_Misc_Bag_01", text = "Zeile", label = "Los", onClick = function() end } }, allLabel = "Alle", onAll = function() end })`);
+  same("E111 Reiter-Symbole: schlichter Goldrand aus vier Linien statt eines Atlas-Rahmens (aktiv Deckkraft 1, inaktiv 0,35), Symbol auf 0,07 bis 0,93 beschnitten, inaktive entsättigt",
+    e.ev(`(function() local t, o = ns.Hub.ui.tabToday, ns.Hub.ui.tabStock return { t.goalhubIcon._atlas == nil, t.goalhubIcon._texCoord[1], t.goalhubIcon._texCoord[2], o.goalhubIcon._desat, t.goalhubIcon._desat } end)()`), [true, 0.07, 0.93, true, false]);
+  same("E111 (c) Dock: das Symbol hat den schlichten Rand (kein Atlas, Dicke 1)", e.ev(`(function() local r = ns.Dock.docks.merchant.rows[1] return { r.icon.goalhubBookRim, tostring(r.icon.goalhubBorder._atlas), r.icon.goalhubRimThickness } end)()`), [true, "nil", 1]);
+  e.exec("ns.Dock.hide('merchant')");
+  // (d) Text auf Karten ist hell: Kontrast gegen die Kartenfläche mindestens 4,5 : 1
+  for (const tab of ["today", "stock", "treasures", "farm", "gold"]) {
+    e.exec(`ns.Hub.setTab(${JSON.stringify(tab)}) ns.Hub.scrollTo(0)`);
+    e.advance(1);
+    const bad = e.ev(`(function() local out = {} local n = 0 for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then for _, key in ipairs({ "title", "sub", "where", "reason", "value" }) do local fs = r[key]
+      if fs and fs:IsShown() and (fs:GetText() or "") ~= "" then local c = fs._textColor or (fs._inherits and _G[fs._inherits] and _G[fs._inherits].color) if c then n = n + 1 local ratio = Mock.ratio(c, ns.Theme.c("card"))
+        if ratio < 4.5 then out[#out + 1] = key .. ":" .. string.gsub(string.sub(fs:GetText(), 1, 12), "[\\128-\\255]", "?") .. " " .. string.format("%.2f", ratio) end end end end end end
+      return { bad = out, n = n } end)()`);
+    same(`E111 (d) ${tab}: jeder Text auf den Karten hat gegen die Kartenfläche mindestens 4,5 : 1 (also hell)`, bad.bad, []);
+    if (tab === "stock" || tab === "treasures") ok(`E111 (d) ${tab}: die Prüfung hat Texte gesehen`, bad.n > 0, bad.n);
+  }
+  // Namen in Qualitätsfarbe: jede Qualitätsfarbe für Text hat auf der Fläche mindestens 4,5 : 1
+  same("E111 Namen in Qualitätsfarbe (Text): jede Stufe hat auf der Fläche mindestens 4,5 : 1", e.ev(`(function() local out = {} for q = 0, 7 do local r, g, b = ns.Theme.qualityTextRGB(q) local ratio = Mock.ratio({ r, g, b }, ns.Theme.c("surface")) if ratio < 4.5 then out[#out + 1] = q .. " " .. string.format("%.2f", ratio) end end return out end)()`), []);
+  // Hauptfenster: Karten haben keine Atlas-Unterlage, Zeilen keine Platte
+  same("E111 Hauptfenster: keine Zeilen-Platte (Atlas) und kein Pergament-Rest (parts.art)", e.ev(`(function() local n = 0 for _, r in ipairs(ns.Hub.ui.rows) do if r.plate ~= nil then n = n + 1 end end return { n, tostring(ns.Hub.ui.win.art), tostring(ns.Skin.rowPlate), tostring(ns.Skin.parchment), tostring(ns.Skin.iconFrame), tostring(ns.Skin.available), tostring(ns.Skin.CROP) } end)()`), [0, "nil", "nil", "nil", "nil", "nil", "nil"]);
+  // Fensterfläche reicht in Hauptfenster und kleinen Fenstern bis unter die Kanten, ohne Textur
+  same("E111 Fenster des Baukastens: Fläche aus dem Verlauf von surface, keine Textur und kein Atlas", e.ev(`(function() local w = ns.GoalWizard.ui and ns.GoalWizard.ui.win or ns.Hub.ui.menu.goalhubWin return { tostring(w.bg._texture), tostring(w.bg._atlas), w.bg._gradient ~= nil } end)()`), ["nil", "nil", true]);
+  e.clean("E111 Flächen");
+}
+
+// Raid-Namen im Ziel-Assistenten auch ohne die Anzeige "Raid-IDs" und ohne Raid-Ziel (0.11.1 Paket E)
+function ablaufE111_RaidNamen(env) {
+  env.boot();
+  env.advance(10); // die Anfrage nach dem Einloggen (6 Sekunden) ist durch
+  env.exec("ns.Reminders.setEnabled('lockouts', false) ns.db.raidNames = {} ns.db.goals = {} ns.Goals.invalidate() Mock.saved = {} Mock.raidRequests = 0");
+  same("E111 (f) Anzeige 'Raid-IDs' aus, kein Raid-Ziel: nichts angemeldet, keine Anfrage", [registeredEvent(env, "UPDATE_INSTANCE_INFO"), env.ev("Mock.raidRequests")], [0, 0]);
+  env.exec("ns.GoalWizard.open()");
+  env.advance(1);
+  const tile = env.ev(`(function() for i, t in ipairs(ns.GoalWizard.ui.tileList) do if t.cat == "raid" then return i end end end)()`);
+  ok("E111 (f) die Kachel 'Raid' gibt es im Assistenten", typeof tile === "number", tile);
+  env.exec(`local t = ns.GoalWizard.ui.tileList[${tile}] t._scripts.OnClick(t)`);
+  env.advance(1);
+  same("E111 (f) Zielart 'Raid' geöffnet: die Raid-IDs werden einmal angefragt, das Ereignis ist angemeldet", [env.ev("Mock.raidRequests"), registeredEvent(env, "UPDATE_INSTANCE_INFO")], [1, 1]);
+  const note = () => env.ev("{ ns.GoalWizard.ui.raidNote:IsShown(), ns.GoalWizard.ui.raidNote:GetText() }");
+  same("E111 (f) noch kein Raid bekannt: der leere Zustand sagt, was zu tun ist", note(), [true, "Noch kein Raid bekannt. Geh einmal in einen Raid, dann steht er hier zur Auswahl."]);
+  // Die Antwort des Spiels: ein Raid ist gespeichert
+  env.exec("Mock.saved = { { name = 'Karazhan', reset = 86400, raid = true } } Mock.fire('UPDATE_INSTANCE_INFO')");
+  env.advance(3);
+  same("E111 (f) Antwort gelesen: der Raid-Name ist bekannt, der Hinweis weg, die Zielart 'Raid-ID' wählbar", [env.ev("ns.db.raidNames['Karazhan']"), env.ev("ns.GoalWizard.ui.raidNote:IsShown()"), env.ev("(ns.GoalWizard.state.offered.raid or {}).long")], [true, false, true]);
+  same("E111 (f) danach ist die Abfrage wieder abgemeldet (die Anzeige ist aus, es gibt kein Raid-Ziel)", registeredEvent(env, "UPDATE_INSTANCE_INFO"), 0);
+  // Ein zweites Öffnen sofort danach fragt nicht noch einmal (höchstens alle 20 Sekunden)
+  env.exec("ns.GoalWizard.open() local t for _, x in ipairs(ns.GoalWizard.ui.tileList) do if x.cat == 'raid' then t = x end end t._scripts.OnClick(t)");
+  
+  same("E111 (f) sofort erneut geöffnet: keine zweite Anfrage", env.ev("Mock.raidRequests"), 1);
+  // Mit eingeschalteter Anzeige wird nicht extra angefragt (sie liest ohnehin)
+  env.clean("E111 Raid-Namen");
+  const on = new Env(env.variant);
+  on.boot();
+  on.advance(2);
+  same("E111 (f) Anzeige an: kein Extra-Lesen nötig (probe liefert false)", on.ev("ns.Lockouts.probe()"), false);
+  on.clean("E111 Raid-Namen an");
 }
 
 // ---------------------------------------------------------------------------
@@ -13616,6 +13742,8 @@ const PLAN = [
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],
   [ablaufD111_PaketD, BOTH],
+  [ablaufE111_DunkelFlaechen, BOTH],
+  [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
   [ablaufK5_LogUnvollstaendig, BOTH],

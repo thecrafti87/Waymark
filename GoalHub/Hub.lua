@@ -25,23 +25,23 @@ local WIDTH, HEIGHT = 580, 512
 local ROW_HEIGHT, ROW_COUNT, MAX_SHOWN = 54, 5, 200
 local MAX_OBSOLETE_SHOWN = 40 -- höchstens so viele Funde im Abschnitt "Kann weg"
 local LIST_TOP = -128
-local REASON_HEIGHT = 22 -- Höhe des Grund-Textes einer Zeile (Zauberbuch: 26, damit zwei Zeilen ganz sichtbar sind)
+local REASON_HEIGHT = 22 -- Höhe des Grund-Textes einer Zeile (Dunkel: 26, damit zwei Zeilen ganz sichtbar sind)
 local LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT -- so viel Platz hat die Liste; die Zeilen sind je nach Art unterschiedlich hoch (0.7.0)
 local ROW_POOL = 12 -- so viele Zeilen werden höchstens gleichzeitig gezeigt (kurze Zeilen wie Überschriften brauchen wenig Platz)
 local NOTE_WIDTH = 430 -- Breite der Hinweiszeilen
 -- Feste Höhen je Art der Zeile (alles andere: ROW_HEIGHT; Hinweise und Schritte rechnen sich aus dem Text)
 local KIND_HEIGHT = { loot = 40, heading = 26, restheading = 26, carryall = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
 local STEP_HEIGHT = 40 -- ein Schritt eines Ziels; mit Hinweis ROW_HEIGHT
--- Zauberbuch (0.8.1): Zeilen sind Karten mit Symbol; ihre Höhe wächst mit dem Text (Titel bis 2, Grund bis 3 Zeilen, siehe bookFit).
+-- Dunkel (0.8.1): Zeilen sind Karten mit Symbol; ihre Höhe wächst mit dem Text (Titel bis 2, Grund bis 3 Zeilen, siehe bookFit).
 -- build() stellt die Werte für das Buch ein (schmalere Zeilen, mehr Abstand zu den Seitenrändern).
 local TEXT_X, ROW_W = 42, WIDTH - 52 -- Abstand der Texte vom linken Rand der Zeile, Breite der Zeile
--- 0.10.1: im Buch ist eine Karte immer 44 hoch: Symbol 36, eine Zeile Titel, eine Zeile Zweittext, Werte rechts in einer festen Spalte
+-- 0.10.1: im Aussehen Dunkel ist eine Karte immer 44 hoch: Symbol 36, eine Zeile Titel, eine Zeile Zweittext, Werte rechts in einer festen Spalte
 local BOOK_CARD_H, BOOK_TITLE_Y, BOOK_SUB_Y, BOOK_VALUE_W = 44, 5, 22, 104 -- 0.11.1: Zweitzeile 2 höher, damit der Balken 4 Punkt Luft darunter hat
 local FLASH_ALPHA = 0.3 -- Deckkraft der kurzen Hervorhebung eines Fundes (Hub.showFind)
-local BOOK_INTRO_Y = 42 -- Seite des Buchs: Abstand der Einleitungszeile von der Oberkante der Innenfläche (unter Überschrift und Zierlinie)
-local BOOK_LIST_END = -430 -- Seite des Buchs: unten endet die Liste hier; darunter steht eine kleine Fußzeile
-local BOOK_SLIDER_X = 16 -- Seite des Buchs: die Bildlaufleiste schließt mit der rechten Kante der Innenfläche ab
-local BOOK_PAD_X = 16 -- Seite des Buchs: die Seite (ui.page) beginnt so weit links von der Innenfläche, dass x = 16 an ihrer linken Kante liegt
+local BOOK_INTRO_Y = 42 -- Spalte des Hauptfensters: Abstand der Einleitungszeile von der Oberkante der Innenfläche (unter Überschrift und Zierlinie)
+local BOOK_LIST_END = -430 -- Spalte des Hauptfensters: unten endet die Liste hier; darunter steht eine kleine Fußzeile
+local BOOK_SLIDER_X = 16 -- Spalte des Hauptfensters: die Bildlaufleiste schließt mit der rechten Kante der Innenfläche ab
+local BOOK_PAD_X = 16 -- Spalte des Hauptfensters: die Seite (ui.page) beginnt so weit links von der Innenfläche, dass x = 16 an ihrer linken Kante liegt
 local MIN_VALUES = { 1000, 5000, 10000, 50000, 200000 } -- 10 Silber, 50 Silber, 1 Gold, 5 Gold, 20 Gold
 local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" }
 local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
@@ -515,7 +515,7 @@ local function collect()
       entries[#entries + 1] = { kind = "more", count = #finds - MAX_SHOWN }
     end
     if obsoleteShown then
-      -- Sichere Funde zuerst, darunter der eigene Unterabschnitt "Bitte prüfen" (GoalHub ist nicht sicher; Buch: Balken in Ocker)
+      -- Sichere Funde zuerst, darunter der eigene Unterabschnitt "Bitte prüfen" (GoalHub ist nicht sicher; Dunkel: Balken in Ocker)
       local sureFinds, checkFinds = {}, {}
       for _, find in ipairs(obsoleteFinds) do
         if find.sure == true then
@@ -707,7 +707,7 @@ local function hideRow(row)
   row:Hide()
 end
 
--- Zauberbuch: Symbole für Zeilen, die kein eigenes haben (Erinnerung, Schatz, Zielschritt nach Art). Annahme, im Spiel prüfen: diese Dateien
+-- Dunkel: Symbole für Zeilen, die kein eigenes haben (Erinnerung, Schatz, Zielschritt nach Art). Annahme, im Spiel prüfen: diese Dateien
 -- aus Interface/Icons gibt es seit Classic; fehlt eine, zeigt das Spiel ein Ersatzbild.
 local ICONS = "Interface\\Icons\\"
 local KIND_ICONS = {
@@ -725,7 +725,7 @@ local function candidateIcon(candidate)
   return KIND_ICONS[candidate.kind] or KIND_ICONS.other
 end
 
--- Zeigt im Zauberbuch ein Symbol in der Zeile (sonst bleibt die Zeile ohne)
+-- Zeigt im Aussehen Dunkel ein Symbol in der Zeile (sonst bleibt die Zeile ohne)
 local function bookIcon(row, texture)
   if Theme.book() then
     row.icon:SetTexture(texture)
@@ -979,7 +979,7 @@ local function resetRow(row)
   row.star:Hide()
   row.icon:Hide()
   row.hideMode = nil
-  pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1) -- eine Zeile (Buch: bis zwei); der Tooltip nennt den ganzen Titel
+  pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1) -- eine Zeile (Dunkel: bis zwei); der Tooltip nennt den ganzen Titel
   pcall(row.reason.SetMaxLines, row.reason, Theme.book() and 3 or 2)
   placeButtons(row, "default")
 end
@@ -996,7 +996,7 @@ local function fillGoalRow(row, entry)
   row.title:SetWidth(245)
   pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1)
   if Theme.book() and e.def and e.def.icon then
-    -- Zauberbuch: das Symbol der Art des Ziels im Rahmen (wie in der Leiste)
+    -- Dunkel: das Symbol der Art des Ziels im Rahmen (wie in der Leiste)
     row.icon:SetTexture(e.def.icon)
     row.icon:Show()
   end
@@ -1100,7 +1100,7 @@ local function fillTextRow(row, entry)
     Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
     Theme.textColor(row.title, "title")
     if row.section then
-      -- Zauberbuch: farbiger Abschnittsbalken statt Überschrift mit Linie
+      -- Dunkel: farbiger Abschnittsbalken statt Überschrift mit Linie
       row.title:SetText(entry.text or "")
       row.title:SetAlpha(0) -- der Text bleibt, gezeigt wird der Balken
       row.section:Set(entry.text or "", entry.count ~= nil and tostring(entry.count) or nil, entry.tone)
@@ -1150,7 +1150,7 @@ local function fillBudgetRow(row)
   setButtonText(row.down, L.budget60)
   setButtonText(row.hide, L.budget120)
   if Theme.book() then
-    -- Zauberbuch: die gewählte Schaltfläche ist deutlich gewählt (Goldrand, helle Fläche, dunkle Schrift) statt ausgegraut
+    -- Dunkel: die gewählte Schaltfläche ist deutlich gewählt (Goldrand, helle Fläche, dunkle Schrift) statt ausgegraut
     markSelected(row.show, budget == 30)
     markSelected(row.down, budget == 60)
     markSelected(row.hide, budget == 120)
@@ -1229,7 +1229,7 @@ local function fillGoStandRow(row)
   row.hideMode = "gostand"
 end
 
--- Zauberbuch: Arten von Zeilen mit Unterlage (eine Karte: leicht dunklere, halbtransparente Fläche mit feiner Linie, row.card) und mit
+-- Dunkel: Arten von Zeilen mit Unterlage (eine Karte: etwas hellere Fläche mit feiner Goldlinie, row.card) und mit
 -- wachsender Höhe (bookLayout)
 local PLATE_KINDS = { loot = true, fsession = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
 
@@ -1244,7 +1244,7 @@ local function buttonSpan(row)
   return span
 end
 
--- Zauberbuch (0.10.1): ordnet eine Karte. Symbol links (36), daneben der Titel (eine Zeile) und der Zweittext (eine Zeile, gedämpft),
+-- Dunkel (0.10.1): ordnet eine Karte. Symbol links (36), daneben der Titel (eine Zeile) und der Zweittext (eine Zeile, gedämpft),
 -- Werte rechtsbündig in einer festen Spalte (row.cardValue), die Schaltflächen rechts außen auf einer Linie. Der Zweittext besteht aus
 -- "wo/wann" und Grund, durch " · " verbunden; was nicht passt, wird mit "..." gekürzt, der volle Text steht im Tooltip der Karte. where
 -- und reason bleiben als unsichtbare Textträger (Tooltips und Prüfungen lesen sie). Zeilen ohne Titel (Erinnerung, Rolle) zeigen ihren
@@ -1259,7 +1259,7 @@ local function joinParts(a, b)
   return table.concat(out, " · ")
 end
 
--- Zauberbuch (0.10.1 Feinschliff): höchstens EIN roter Text-Knopf je Zeile (die Hauptaktion), alles Weitere ein kleiner quadratischer
+-- Dunkel (0.10.1 Feinschliff): höchstens EIN roter Text-Knopf je Zeile (die Hauptaktion), alles Weitere ein kleiner quadratischer
 -- Symbolknopf (22) mit demselben Knopftext im Tooltip (Skin.symbolize). Je Art der Zeile: welcher Knopf welches Symbol bekommt. needs: nur,
 -- wenn dieser andere Knopf der Zeile da ist (sonst bleibt der einzige Knopf ein Textknopf).
 local BOOK_SYMBOLS = {
@@ -1313,7 +1313,7 @@ local function bookSymbols(row, entry)
   symbolHot(row, row.goalhubRowHot == true)
 end
 
--- Zauberbuch: die Schaltflächen einer Karte sitzen rechts außen auf einer Linie. Textknöpfe sind alle gleich breit (die Breite der breitesten
+-- Dunkel: die Schaltflächen einer Karte sitzen rechts außen auf einer Linie. Textknöpfe sind alle gleich breit (die Breite der breitesten
 -- Beschriftung, mindestens base), Symbolknöpfe quadratisch (22). Bei Zielen hat jeder Knopf seinen festen Platz, auch wenn er fehlt (Hoch beim
 -- ersten, Runter beim letzten Ziel), damit der Stern in jeder Zeile in derselben Spalte steht.
 local BUTTON_BASE = { goal = 60, fsession = 80, budget = 100, carry = 120 }
@@ -1419,7 +1419,7 @@ local function bookLayout(row, entry)
   return BOOK_CARD_H
 end
 
--- Zauberbuch: ein Schritt eines Ziels als kompakte Zeile (22 hoch, mit Hinweis 44): Symbol 18, Titel, die Zeit rechts als Wert
+-- Dunkel: ein Schritt eines Ziels als kompakte Zeile (22 hoch, mit Hinweis 44): Symbol 18, Titel, die Zeit rechts als Wert
 local function bookCompact(row, entry)
   local hint = entry.isNext and entry.step and type(entry.step.hint) == "string" and entry.step.hint ~= ""
   local right = 6
@@ -1514,7 +1514,7 @@ local function fillRow(row, entry)
     fillMoreRow(row, entry)
   end
   if row.plate then
-    row.plate:SetShown(PLATE_KINDS[entry.kind] == true) -- Zauberbuch: Unterlage hinter den Zeilen mit Inhalt
+    row.plate:SetShown(PLATE_KINDS[entry.kind] == true) -- Dunkel: Unterlage hinter den Zeilen mit Inhalt
   end
   -- 0.11.1: der Fund, zu dem ein Klick auf einen Ausrüstungsplatz geführt hat, leuchtet kurz auf (Hub.showFind)
   if row.flash then
@@ -1654,10 +1654,10 @@ local function buildRow(index)
   local row = makeFrame("Button", nil, ui.page, nil)
   row:SetSize(ROW_W, ROW_HEIGHT)
   row:SetPoint("TOPLEFT", ui.page, "TOPLEFT", 16, LIST_TOP - (index - 1) * ROW_HEIGHT)
-  row.card = Theme.card(row) -- Ziel-Karten zeigen sie immer, im Zauberbuch jede Zeile mit Inhalt (resetRow, fillGoalRow, fillRow)
+  row.card = Theme.card(row) -- Ziel-Karten zeigen sie immer, im Aussehen Dunkel jede Zeile mit Inhalt (resetRow, fillGoalRow, fillRow)
   row.icon = Theme.icon(row, Theme.book() and Skin.METRIC.iconCard or 30)
   if Theme.book() then
-    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -4) -- Zauberbuch: Symbol 36 in einer Karte von 44
+    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -4) -- Dunkel: Symbol 36 in einer Karte von 44
   else
     row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
   end
@@ -1691,7 +1691,7 @@ local function buildRow(index)
   Theme.fill(row.rule, Theme.book() and "rowLine" or "cardBorder")
   row.rule:Hide()
   if Theme.book() then
-    -- Zauberbuch: farbiger Abschnittsbalken für Überschriften (Skin.section), Breite wie die Zeile
+    -- Dunkel: farbiger Abschnittsbalken für Überschriften (Skin.section), Breite wie die Zeile
     row.section = Skin.section(row, "", nil, "green")
     row.section:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -3)
     row.section:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, -3)
@@ -1826,7 +1826,7 @@ local function buildRow(index)
     end
   end)
   placeButtons(row, "default")
-  -- Symbolknöpfe (Zauberbuch) zeigen im Tooltip zuerst den Knopftext, darunter den Satz "wofür ist das"
+  -- Symbolknöpfe (Aussehen Dunkel) zeigen im Tooltip zuerst den Knopftext, darunter den Satz "wofür ist das"
   local function symbolTip(button, textFn)
     attachTip(button, function()
       local text, link = textFn()
@@ -1855,7 +1855,7 @@ local function buildRow(index)
     elseif row.hideMode == "carry" then
       return L.tipResume
     elseif row.hideMode == "goal" then
-      return Theme.book() and L.tipUpBook or L.tipUp -- Zauberbuch: ein ganzer Satz unter dem Knopftext
+      return Theme.book() and L.tipUpBook or L.tipUp -- Dunkel: ein ganzer Satz unter dem Knopftext
     elseif row.hideMode == "plan" then
       return L.tipGo
     elseif row.hideMode == "active" then
@@ -1999,7 +1999,7 @@ local function entryHeight(entry)
   return height
 end
 
--- So viel Höhe hat die Liste. Im Zauberbuch richtet sich der Anfang nach der Länge des Einleitungssatzes (state.listTop), das Ende bleibt.
+-- So viel Höhe hat die Liste. Im Aussehen Dunkel richtet sich der Anfang nach der Länge des Einleitungssatzes (state.listTop), das Ende bleibt.
 local function availHeight()
   if Theme.book() and state.listTop then
     return state.listTop - (state.listEnd or BOOK_LIST_END)
@@ -2037,7 +2037,7 @@ function Hub.renderRows()
     if entry and not stop then
       fillRow(row, entry)
       if entry.bookFit then
-        height = entry.bookFit -- Zauberbuch (0.10.1): Karten sind 44, kompakte Zeilen 24 hoch
+        height = entry.bookFit -- Dunkel (0.10.1): Karten sind 44, kompakte Zeilen 24 hoch
         entry.height = height
       end
     end
@@ -2079,7 +2079,7 @@ function Hub.renderRows()
   end
 end
 
--- Der ausführliche Satz oben: wofür der Reiter da ist (im Buch steht er beim ersten Öffnen eines Reiters da und danach im Tooltip des "?")
+-- Der ausführliche Satz oben: wofür der Reiter da ist (im Aussehen Dunkel steht er beim ersten Öffnen eines Reiters da und danach im Tooltip des "?")
 function Hub.introLong()
   if state.tab == "today" then
     return L.todayIntro
@@ -2093,7 +2093,7 @@ function Hub.introLong()
   return L.stockIntro
 end
 
--- Die kurze Zeile (höchstens etwa 70 Zeichen), die im Buch danach noch steht
+-- Die kurze Zeile (höchstens etwa 70 Zeichen), die im Aussehen Dunkel danach noch steht
 function Hub.introShort()
   if state.tab == "today" then
     return L.todayShort
@@ -2124,7 +2124,7 @@ function Hub.markIntroSeen(tab)
   db.settings.introSeen[tab or state.tab] = true
 end
 
--- Der Satz oben: im Buch erst die ausführliche Erklärung (mit "Verstanden"), danach die kurze Zeile; sonst immer die ausführliche
+-- Der Satz oben: im Aussehen Dunkel erst die ausführliche Erklärung (mit "Verstanden"), danach die kurze Zeile; sonst immer die ausführliche
 function Hub.introText()
   if Theme.book() and Hub.introSeen(state.tab) then
     return Hub.introShort()
@@ -2137,7 +2137,7 @@ function Hub.scrollTo(offset)
   if offset < 0 then
     offset = 0
   end
-  -- 0.8.2: Im Zauberbuch wächst eine Karte erst beim Zeichnen auf ihre wahre Höhe (bis etwa 100); bis dahin zählt maxOffset mit einem
+  -- 0.8.2: Im Aussehen Dunkel wächst eine Karte erst beim Zeichnen auf ihre wahre Höhe (bis etwa 100); bis dahin zählt maxOffset mit einem
   -- Schätzwert. Wer ans Ende blättert, bekommt es deshalb nach dem Zeichnen noch einmal gerechnet (höchstens ein paar Durchgänge), damit
   -- der letzte Eintrag mit EINEM Bildlauf ganz zu sehen ist.
   local wantEnd = offset >= maxOffset()
@@ -2166,7 +2166,7 @@ function Hub.scrollBy(delta)
   Hub.scrollTo(state.offset + delta)
 end
 
--- Überschrift der rechten Seite (nach Reiter) und die festen Texte der Seiten des Buchs
+-- Überschrift der rechten Spalte (nach Reiter) und die festen Texte der Spalten des Hauptfensters
 local TAB_TITLES = { today = "tabToday", treasures = "tabTreasures", stock = "tabStock", farm = "tabFarm", gold = "tabGold" }
 
 function Hub.applyBookTexts()
@@ -2231,7 +2231,7 @@ function Hub.refresh()
   -- Reiter Heute: die Zeitknoepfe stehen direkt unter der Einleitung (Hoehe aus der Texthoehe), keine Leerflaeche dazwischen
   state.listTop = nil
   if Theme.book() then
-    -- Zauberbuch: die Liste beginnt gleich unter der Einleitungszeile (beim ersten Öffnen eines Reiters unter der ausführlichen Erklärung
+    -- Dunkel: die Liste beginnt gleich unter der Einleitungszeile (beim ersten Öffnen eines Reiters unter der ausführlichen Erklärung
     -- mit "Verstanden") und im Reiter Stand unter dem Suchfeld, nie mit einer Lücke
     local unseen = not Hub.introSeen(state.tab)
     ui.introOk:SetShown(unseen)
@@ -2852,7 +2852,7 @@ function Hub.refreshGoalMenu()
     panel.labels[entry[1]]:SetText(L[entry[2]])
     local why = L[entry[3]]
     if entry[1] == "barAlpha" and Theme.book() then
-      why = why .. " " .. L.gsAlphaBook -- 0.8.2: im Zauberbuch hält Theme.window den Grund der Leiste deckend; der Regler wirkt dort nur wenig
+      why = why .. " " .. L.gsAlphaBook -- 0.8.2: im Aussehen Dunkel hält Theme.window den Grund der Leiste deckend; der Regler wirkt dort nur wenig
     end
     panel.whys[entry[1]]:SetText(why)
     if panel.sliders[entry[1]] then
@@ -2869,7 +2869,7 @@ end
 local function buildGoalMenu()
   local panel = CreateFrame("Frame", nil, ui.frame)
   ui.goalMenu = panel
-  local extra = Theme.book() and 28 or 0 -- Zauberbuch: der Satz zur Deckkraft braucht zwei Zeilen mehr
+  local extra = Theme.book() and 28 or 0 -- Dunkel: der Satz zur Deckkraft braucht zwei Zeilen mehr
   panel:SetSize(COLUMN_WIDTH * 2 + 32, 376 + extra)
   panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
@@ -3068,13 +3068,12 @@ local function buildConfirm()
   ui.confirm:Hide()
 end
 
--- Zauberbuch: Rahmen, Kopf, zwei Seiten (Skin.book). Alles auf den Seiten liegt in den Innenflächen Skin.INNER (0.10.1): rechts die Seite
+-- Dunkel: Rahmen, Kopf, zwei Seiten (Skin.book). Alles auf den Seiten liegt in den Innenflächen Skin.INNER (0.10.1): rechts die Seite
 -- mit den Reitern (ui.page: ihre Koordinaten beginnen BOOK_PAD_X links der Innenfläche), links "Dein Charakter" (ui.leftPage).
 local function bookTitle(parent)
-  -- Überschrift der Seite: dunkel und satt (volle Deckkraft, kein Schatten, kein Umriss), auch wenn die Schrift anders eingestellt wäre
+  -- Überschrift der Spalte: Gold auf dunklem Grund (Schatten dunkel, durch die Schrift)
   local fs = Theme.text(parent, "display")
   Theme.textColor(fs, "title")
-  Theme.noShadow(fs)
   return fs
 end
 
@@ -3116,7 +3115,7 @@ local function buildBookFrame()
 end
 
 local function build()
-  -- Zauberbuch: eigener Buch-Rahmen. Klassisch: die Vorlage des Spiels (BasicFrameTemplateWithInset), sonst ein schlichtes eigenes Fenster.
+  -- Dunkel: eigenes Hauptfenster mit Metallrahmen. Klassisch: die Vorlage des Spiels (BasicFrameTemplateWithInset), sonst ein schlichtes eigenes Fenster.
   -- Modern warm: eigene Rahmen.
   local book = Theme.book()
   local frame, template, win
@@ -3129,7 +3128,7 @@ local function build()
   local page = ui.page
   local warm = Theme.warm()
   if book then
-    -- Zauberbuch (0.10.1): Karten sind 44 hoch (Symbol 36, Titel, Zweittext), kompakte Zeilen 24; die Zeilen reichen von der linken Kante der
+    -- Dunkel (0.10.1): Karten sind 44 hoch (Symbol 36, Titel, Zweittext), kompakte Zeilen 24; die Zeilen reichen von der linken Kante der
     -- Innenfläche bis vor die Bildlaufleiste (10 breit, 8 Abstand)
     local inner = Skin.INNER.right
     ROW_HEIGHT, REASON_HEIGHT = BOOK_CARD_H, 30
@@ -3159,7 +3158,7 @@ local function build()
   ui.title = win.title
   ui.version = makeText(book and ui.page or frame, "note")
   if book then
-    -- Zauberbuch (0.10.1): die Version steht klein rechts unten in der Fußzeile der rechten Seite (nicht mehr im Kopf)
+    -- Dunkel (0.10.1): die Version steht klein rechts unten in der Fußzeile der rechten Spalte (nicht mehr im Kopf)
     local inner = Skin.INNER.right
     ui.version:SetJustifyH("RIGHT")
     ui.version:SetWidth(120)
@@ -3206,9 +3205,9 @@ local function build()
   ui.tabGold = newButton(frame, tabW, tabH, function()
     Hub.setTab("gold")
   end, tabKind)
-  -- 0.11.1: EINE Reihenfolge der Reiter für alle drei Aussehen (die des Zauberbuchs): Heute, Bestand, Schätze, Farmen, Gold
+  -- 0.11.1: EINE Reihenfolge der Reiter für alle drei Aussehen (die des Aussehens Dunkel): Heute, Bestand, Schätze, Farmen, Gold
   if book then
-    ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 96, -3) -- Reiter als quadratische Symbolknöpfe im Kopf des Buchs, rechts neben dem Porträt
+    ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 96, -3) -- Reiter als quadratische Symbolknöpfe im Kopf des Hauptfensters, rechts neben dem Porträt
   else
     ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
   end

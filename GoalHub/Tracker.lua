@@ -68,7 +68,7 @@ function Tracker.update()
   ui.titleButton:SetHeight(height)
   ui.time:ClearAllPoints()
   if ns.Theme.book() then
-    -- Zauberbuch (0.10.1): Kopfleiste mit dem Titel (26), darunter der Schritt, die Zeit und die Knöpfe mit etwas Luft zum Rahmen
+    -- Dunkel (0.10.1): Kopfleiste mit dem Titel (26), darunter der Schritt, die Zeit und die Knöpfe mit etwas Luft zum Rahmen
     ui.time:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 14, -(36 + height + 4))
     ui.frame:SetHeight(36 + height + 4 + 14 + 8 + 22 + 12)
   else
@@ -88,7 +88,7 @@ local function build()
   local frame = CreateFrame("Frame", "GoalHubTrackerFrame", UIParent)
   ui.frame = frame
   local book = ns.Theme.book()
-  frame:SetSize(260, book and 128 or 70) -- Zauberbuch: Kopfleiste mit dem Titel, Platz für den Rahmen
+  frame:SetSize(260, book and 128 or 70) -- Dunkel: Kopfleiste mit dem Titel, Platz für den Rahmen
   pcall(frame.SetFrameStrata, frame, "MEDIUM")
   frame:SetMovable(true)
   frame:EnableMouse(true)
@@ -101,7 +101,7 @@ local function build()
   else
     frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
   end
-  local win = Theme.window(frame, { alpha = 0.9, dark = true, head = book, title = book }) -- Zauberbuch: Pergament mit Kopfleiste und Rahmen wie alle Fenster
+  local win = Theme.window(frame, { alpha = 0.9, head = book, title = book }) -- "Dunkel": Fläche mit Kopfleiste und Rahmen wie alle Fenster
   if book then
     ui.caption = win.title
   else

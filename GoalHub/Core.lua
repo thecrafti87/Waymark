@@ -375,7 +375,7 @@ function ns.initDB()
     return
   end
   ns.dbReadOnly = false
-  -- 0.8.0: das Zauberbuch ist die neue Vorgabe, auch für bestehende Spieler, die noch das alte Standard-Aussehen "warm" haben (einmalig;
+  -- 0.8.0: das Aussehen "Dunkel" (intern book, früher Aussehen Dunkel) ist die neue Vorgabe, auch für bestehende Spieler, die noch das alte Standard-Aussehen "warm" haben (einmalig;
   -- wer danach "Modern warm" wählt, behält es)
   if not db.lookBook then
     if type(db.settings) == "table" and (db.settings.look == "warm" or db.settings.look == nil) then
@@ -455,7 +455,7 @@ function ns.handleSlash(message)
   elseif word == "diagnose" then
     ns.Diagnose.run()
   elseif word == "atlas" then
-    -- Zeigt, welche Spielgrafiken für das Zauberbuch da sind und welches Aussehen gilt
+    -- Zeigt, welche Spielgrafiken für das Aussehen Dunkel da sind und welches Aussehen gilt
     ns.Skin.report()
   elseif word == "ziel" or word == "goal" then
     -- Öffnet den Ablauf "Ziel hinzufügen" (drei Schritte)

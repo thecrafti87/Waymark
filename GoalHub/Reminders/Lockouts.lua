@@ -26,10 +26,16 @@ local function hasRaidGoal()
   return false
 end
 
+-- 0.11.1: Öffnet jemand im Ziel-Assistenten die Zielart "Raid", obwohl die Anzeige "Raid-IDs" aus ist und es noch kein Raid-Ziel gibt, wird
+-- einmal gelesen (Lockouts.probe): bis die Antwort da ist und gelesen wurde, gilt der Bedarf; danach fällt er wieder weg.
+local probing = false
+
 local function needed()
-  return Reminders.enabled("lockouts") or hasRaidGoal()
+  return Reminders.enabled("lockouts") or hasRaidGoal() or probing
 end
 Lockouts.needed = needed
+
+local applySwitch -- unten definiert
 
 -- Liest die gespeicherten Instanzen (nur außerhalb des Kampfes) und merkt sie beim aktuellen Charakter
 function Lockouts.read()
@@ -76,6 +82,14 @@ function Lockouts.read()
   if ns.Goals then
     ns.Goals.scheduleInvalidate() -- das Ziel "Raid" hängt an den Raid-IDs
   end
+  if probing then
+    probing = false -- die einmalige Abfrage für den Ziel-Assistenten ist durch
+    applySwitch()
+  end
+  local wizard = ns.GoalWizard
+  if wizard and wizard.onRaidNames then
+    ns.safe("lockouts:wizard", wizard.onRaidNames) -- die Raid-Namen sind da (oder weiterhin leer): der Assistent zeigt es
+  end
 end
 
 local function readLater()
@@ -116,7 +130,7 @@ end
 
 local frame
 
-local function applySwitch()
+function applySwitch()
   local wanted = needed()
   if wanted and not frame then
     frame = Reminders.newEventFrame("lockouts", handlers)
@@ -134,6 +148,32 @@ Reminders.onSwitch(function(name)
 end)
 
 ns.addHook("init", applySwitch)
+
+-- 0.11.1: Der Ziel-Assistent lässt die Raid-IDs einmal lesen (nie im Kampf: dann wartet die Abfrage das Kampfende ab). Liefert true, wenn eine
+-- Abfrage gestartet wurde; false, wenn schon gelesen wird, die Daten ohnehin laufend gelesen werden oder die letzte Abfrage keine 20 Sekunden her ist.
+local PROBE_GAP = 20
+function Lockouts.probe()
+  local now = time()
+  if probing or needed() or (Lockouts.probedAt and now - Lockouts.probedAt < PROBE_GAP) then
+    return false
+  end
+  Lockouts.probedAt = now
+  probing = true
+  applySwitch()
+  local function ask()
+    local ok = Compat.try("RequestRaidInfo") -- Annahme, im Spiel prüfen: die Antwort kommt als UPDATE_INSTANCE_INFO
+    if not ok then
+      probing = false
+      applySwitch()
+    end
+  end
+  if ns.inCombat() then
+    ns.afterCombat(ask)
+  else
+    ask()
+  end
+  return true
+end
 
 -- Wird ein Raid-Ziel angelegt oder entfernt, ändert sich, ob gelesen werden muss (der Schalter "Raid-IDs" gilt nur für die Anzeige)
 if ns.Goals then

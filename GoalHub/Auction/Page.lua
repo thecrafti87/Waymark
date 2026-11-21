@@ -201,7 +201,7 @@ local function haveEntries()
           title = string.format(L.goldHaveTitle, details.name, t.count),
           where = string.format(L.goldHaveWhere, table.concat(places, "; "), money(price)),
           reason = join({ string.format(L.goldHaveReason, money(net)), trendText(trend), info and supplyText(info.qty) or nil }),
-          cardValue = money(net), -- Zauberbuch: der Erlös rechtsbündig in der Wertespalte, links Ort, Trend und Angebot
+          cardValue = money(net), -- Dunkel: der Erlös rechtsbündig in der Wertespalte, links Ort, Trend und Angebot
           cardSub = join({ table.concat(places, "; "), trendText(trend), info and supplyText(info.qty) or nil }),
           tip = { L.goldTipHave, sourceLine(source, vinfo) },
         }
@@ -473,7 +473,7 @@ function Page.collect(entries)
     end
   end
   entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.goldHeadHave, L.goldHeadHaveCaps), count = data.haveTotal }
-  Hub.explainNote(entries, L.goldHaveExplain) -- Buch: Erklärung im Tooltip des Balkens (?)
+  Hub.explainNote(entries, L.goldHaveExplain) -- Dunkel: Erklärung im Tooltip des Balkens (?)
   noteAndRows(data.have, "goldHaveEmpty")
   if data.haveTotal > #data.have then
     entries[#entries + 1] = { kind = "more", count = data.haveTotal - #data.have }
@@ -594,7 +594,7 @@ function Page.build(page)
   attachTip(ui.scan, function()
     local base = Scan.isRunning() and L.goldTipCancel or L.goldTipScan
     if Theme.book() and ui.note and not ui.note:IsShown() then
-      return { base, Page.noteText() } -- 0.10.1: der Satz darunter steht im Buch nur im Tooltip (außer im leeren Zustand)
+      return { base, Page.noteText() } -- 0.10.1: der Satz darunter steht im Aussehen Dunkel nur im Tooltip (außer im leeren Zustand)
     end
     return base
   end)
@@ -602,7 +602,7 @@ function Page.build(page)
   ui.note:SetWidth(layout.rowW)
   pcall(ui.note.SetWordWrap, ui.note, true)
   pcall(ui.note.SetMaxLines, ui.note, 3)
-  -- 0.10.1 nach Prüfung (Zauberbuch): solange der Knopf aus ist, steht ein kurzer Satz sichtbar darunter, warum (der Tooltip sagt mehr)
+  -- 0.10.1 nach Prüfung (Aussehen Dunkel): solange der Knopf aus ist, steht ein kurzer Satz sichtbar darunter, warum (der Tooltip sagt mehr)
   ui.offNote = makeText(h, "note")
   ui.offNote:SetWidth(160)
   ui.offNote:SetJustifyH("RIGHT")

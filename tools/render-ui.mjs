@@ -535,28 +535,15 @@ function textureStand(tex, vertex, ctx) {
   if (/UI-CheckBox-Check/i.test(t)) return { css: "color:#ffd100;font:700 18px Georgia,serif;display:grid;place-items:center", text: "✓" };
   if (/UI-Panel-Button|UI-DialogBox-Button|Buttons[\\/]UI-Panel/i.test(t)) return { css: BUTTON_CSS };
   if (/DialogFrame|UI-DialogBox|Tooltips[\\/]UI-Tooltip|UI-Panel-Background|ChatFrame/i.test(t)) return { css: "background:#17120d;border:1px solid #7d6a3c;box-sizing:border-box" };
-  if (/Mock[\\/]SpellbookAtlas/i.test(t)) return { css: `background:${PARCH}` }; // Ausschnitt der Pergament-Seitengrafik (Skin.parchment)
   if (/UI-OptionsButton/i.test(t)) return { css: "color:#ffe9a8;font:700 15px Georgia;display:grid;place-items:center", text: "⚙" };
   if (/Interface[\\/]Buttons[\\/]/i.test(t)) return { css: "background:#3a3a46;border:1px solid #777;box-sizing:border-box", label: t.split(/[\\/]/).pop() };
   ctx.warn(`Textur nicht nachgebaut (graue Ersatzfläche): ${t}`);
   return { css: "background:repeating-linear-gradient(45deg,#555 0 4px,#444 4px 8px);opacity:.8", label: t.split(/[\\/]/).pop() };
 }
 
-// Atlas des Spiels -> Ersatzfläche im Stil von Entwurf D (Spiegel: Spielgrafiken angenähert). Liefert { css, inner? } oder null.
-// Pergament wie im Spiel (Bildschirmfotos von Benni 2026-11-20): mittleres, fleckiges Ocker (Mittelwert #b8935a, dunkle Flecken #9a7642)
-const PARCH = "radial-gradient(ellipse at 18% 22%,rgba(146,108,58,.62) 0,transparent 26%),radial-gradient(ellipse at 78% 64%,rgba(140,102,52,.58) 0,transparent 30%),radial-gradient(ellipse at 40% 90%,rgba(146,108,58,.5) 0,transparent 24%),radial-gradient(ellipse at 90% 12%,rgba(130,94,46,.5) 0,transparent 22%),radial-gradient(ellipse at 8% 70%,rgba(130,94,46,.45) 0,transparent 20%),radial-gradient(ellipse at 62% 18%,rgba(206,170,108,.4) 0,transparent 26%),linear-gradient(#b48f58,#a98350)";
-const DIAMOND = '<i style="position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3px 0 0 -3px;transform:rotate(45deg);background:#8a6a2c;box-shadow:0 0 0 1px #3d2b0e"></i>';
+// Atlas des Spiels -> Ersatzfläche (Spiegel: Spielgrafiken angenähert). Liefert { css, inner? } oder null.
+// Seit 0.11.1 gibt es im Standard-Aussehen keine Buch-Atlanten mehr: Flächen, Karten und Linien sind eigene Farbflächen und kommen aus den Knoten.
 const ATLAS_CSS = {
-  "spellbook-background-evergreen-header": { css: "background:linear-gradient(180deg,#2c2013 0%,#1b130a 55%,#120c06 100%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.10)" },
-  "spellbook-background-evergreen-left": { css: `background:${PARCH},linear-gradient(90deg,rgba(90,60,20,.18),transparent 12%)` },
-  "spellbook-background-evergreen-right": { css: `background:${PARCH},linear-gradient(270deg,rgba(90,60,20,.18),transparent 12%)` },
-  "spellbook-background-evergreen-ribbon": { css: "background:linear-gradient(90deg,#0f3a47,#1d6a78 50%,#0f3a47);clip-path:polygon(0 0,100% 0,100% 100%,50% 94%,0 100%);box-shadow:inset 0 0 0 2px rgba(201,160,80,.55)" },
-  "spellbook-list-backplate": { css: "background:rgba(70,44,14,.16)" },
-  "spellbook-divider": { css: "background:linear-gradient(90deg,transparent,#8a6a2c 16%,#8a6a2c 84%,transparent) center/100% 2px no-repeat", inner: DIAMOND },
-  "spellbook-item-iconframe": { css: "border:2px solid #c9a050;border-radius:4px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000" },
-  "spellbook-item-iconframe-hover": { css: "border-radius:5px;box-shadow:0 0 10px 3px rgba(255,214,120,.85)" },
-  "spellbook-item-iconframe-inactive": { css: "border:2px solid #7d6a48;border-radius:4px;box-shadow:0 0 0 1px #000" },
-  "spellbook-item-backplate": { css: "background:linear-gradient(90deg,rgba(70,44,14,.20),rgba(70,44,14,.10));border:1px solid rgba(70,44,14,.45);border-radius:3px" },
   "UI-Frame-Portrait": { css: "border-radius:50%;border:4px solid #c9a050;box-shadow:inset 0 0 0 2px #000,0 0 0 1px #000,0 2px 6px rgba(0,0,0,.5)" },
   "UI-Frame-PortraitMetal-CornerTopLeft": { css: "background:radial-gradient(circle at 38px 39px,transparent 0 31px,#e2c072 32px,#7a5a22 38px,transparent 39px),linear-gradient(135deg,transparent 0 55%,rgba(122,90,34,.0) 56%)" },
   "UI-Frame-Metal-CornerTopRight": { css: "background:linear-gradient(225deg,#e2c072,#7a5a22);border:1px solid #2a1a08;border-radius:3px 12px 3px 3px;opacity:.9" },
@@ -577,13 +564,13 @@ const ATLAS_CSS = {
   "RedButton-Exit": { css: "background:linear-gradient(#cf3d2d,#7b170f);border:2px solid #dcb968;border-radius:4px;box-shadow:0 0 0 1px #000", inner: '<span style="position:absolute;inset:0;display:grid;place-items:center;color:#ffe9a8;font:700 16px Georgia">×</span>' },
   "RedButton-exit-pressed": { css: "background:linear-gradient(#7b170f,#4e0d08);border:2px solid #b8913f;border-radius:4px" },
   "RedButton-Highlight": { css: "background:rgba(255,200,120,.35);border-radius:4px" },
-  "common-search-border-left": { css: "background:rgba(255,250,230,.6);border:1px solid #8a6a2c;border-right:0;border-radius:9px 0 0 9px" },
-  "common-search-border-right": { css: "background:rgba(255,250,230,.6);border:1px solid #8a6a2c;border-left:0;border-radius:0 9px 9px 0" },
-  "common-search-border-middle": { css: "background:rgba(255,250,230,.6);border-top:1px solid #8a6a2c;border-bottom:1px solid #8a6a2c" },
-  "common-search-magnifyingglass": { css: "", inner: '<i style="position:absolute;left:1px;top:1px;width:8px;height:8px;border:2px solid #5a4118;border-radius:50%"></i><i style="position:absolute;left:8px;top:9px;width:5px;height:2px;background:#5a4118;transform:rotate(45deg)"></i>' },
-  "minimal-scrollbar-track-top": { css: "background:rgba(70,44,14,.4);border-radius:4px 4px 0 0" },
-  "!minimal-scrollbar-track-middle": { css: "background:rgba(70,44,14,.4)" },
-  "minimal-scrollbar-track-bottom": { css: "background:rgba(70,44,14,.4);border-radius:0 0 4px 4px" },
+  "common-search-border-left": { css: "background:rgba(0,0,0,.45);border:1px solid #6b5a38;border-right:0;border-radius:9px 0 0 9px" },
+  "common-search-border-right": { css: "background:rgba(0,0,0,.45);border:1px solid #6b5a38;border-left:0;border-radius:0 9px 9px 0" },
+  "common-search-border-middle": { css: "background:rgba(0,0,0,.45);border-top:1px solid #6b5a38;border-bottom:1px solid #6b5a38" },
+  "common-search-magnifyingglass": { css: "", inner: '<i style="position:absolute;left:1px;top:1px;width:8px;height:8px;border:2px solid #b3a58a;border-radius:50%"></i><i style="position:absolute;left:8px;top:9px;width:5px;height:2px;background:#b3a58a;transform:rotate(45deg)"></i>' },
+  "minimal-scrollbar-track-top": { css: "background:rgba(0,0,0,.45);border-radius:4px 4px 0 0" },
+  "!minimal-scrollbar-track-middle": { css: "background:rgba(0,0,0,.45)" },
+  "minimal-scrollbar-track-bottom": { css: "background:rgba(0,0,0,.45);border-radius:0 0 4px 4px" },
   "minimal-scrollbar-small-thumb-top": { css: "background:#a8844a;border-radius:4px 4px 0 0" },
   "minimal-scrollbar-small-thumb-middle": { css: "background:linear-gradient(90deg,#b8935a,#7a5a24);border-radius:1px" },
   "minimal-scrollbar-small-thumb-bottom": { css: "background:#7a5a24;border-radius:0 0 4px 4px" },
@@ -592,25 +579,16 @@ const ATLAS_CSS = {
   "ui-achievement-alert-glow-shine": { css: "background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)" },
   "ui-achievement-iconframe": { css: "border:2px solid #dcb968;border-radius:4px;box-shadow:0 0 0 1px #000,0 0 8px rgba(255,200,90,.5)" },
   "bags-greenarrow": { css: "background:linear-gradient(#b4f07a,#3c9a1e);clip-path:polygon(50% 0,100% 55%,70% 55%,70% 100%,30% 100%,30% 55%,0 55%);filter:drop-shadow(0 0 1px #000)" },
-  "QuestLog-main-background": { css: "background:linear-gradient(180deg,#e6d4a4,#d4bc86)" },
 };
 
 const BUTTON_CSS = "background:linear-gradient(#8a2216,#4a0e08);border:1px solid #a98a3a;border-radius:3px;box-sizing:border-box;box-shadow:inset 0 0 0 1px rgba(255,210,100,.25)";
 const TEMPLATE_FRAME = /^(BasicFrameTemplate|BasicFrameTemplateWithInset|ButtonFrameTemplate|DialogBoxFrame|UIPanelDialogTemplate|PortraitFrameTemplate|SimplePanelTemplate)$/;
 
-// Sperrflächen des Buchs (0.10.1): hier liegen die Schnörkel an den Seitenecken, das Lesezeichen-Band, die Wellen am Falz und die Zierecken
-// unten. Kein Text und kein Knopf darf darüber liegen. Maße in Punkt vom linken oberen Eck des Buchs, aus Bennis Bildschirmfoto (0.8.0, Spiel)
-// geschätzt wie Skin.INNER; im Spiegel hell schraffiert eingezeichnet, Überlappungen stehen als Warnung unter der Bühne.
+// Sperrflächen (0.11.1): nur noch die großen Metallecken unten (die Fläche selbst hat keine Schnörkel mehr). Kein Text und kein Knopf darf darüber liegen.
+// Maße in Punkt vom linken oberen Eck des Fensters, geschätzt (Annahme: Ecken etwa 64 mal 60); im Spiegel schraffiert, Überlappungen stehen als Warnung.
 const KEEP_OUT = [
-  { name: "Schnörkel oben links", x: 0, y: 68, w: 30, h: 46 },
-  { name: "Schnörkel oben am Falz", x: 357, y: 68, w: 44, h: 52 },
-  { name: "Schnörkel oben rechts", x: 930, y: 68, w: 30, h: 46 },
-  { name: "Lesezeichen-Band und Falz-Wellen", x: 321, y: 68, w: 36, h: 532 },
-  { name: "Wellen rechts vom Falz", x: 357, y: 120, w: 40, h: 420 },
-  { name: "Ecke unten links", x: 0, y: 540, w: 64, h: 60 },
-  { name: "Ecke unten rechts", x: 896, y: 540, w: 64, h: 60 },
-  { name: "Seitenrand links", x: 0, y: 120, w: 28, h: 430 },
-  { name: "Seitenrand rechts", x: 932, y: 120, w: 28, h: 430 },
+  { name: "Metallecke unten links", x: 0, y: 540, w: 64, h: 60 },
+  { name: "Metallecke unten rechts", x: 896, y: 540, w: 64, h: 60 },
 ];
 
 // Baut aus den aufgelösten Knoten die HTML-Elemente einer Bühne.
@@ -678,7 +656,7 @@ function renderStage(dump, opts = {}) {
     return 0;
   });
 
-  // Sperrflächen des Buchs: einzeichnen und Überlappungen melden (nur Zauberbuch, nur wenn das Hauptfenster gezeigt wird)
+  // Sperrflächen: einzeichnen und Überlappungen melden (nur Aussehen "Dunkel", nur wenn das Hauptfenster gezeigt wird)
   const keepZones = [];
   const hubNode = LOOK === "book" ? nodes.find((n) => n.name === "GoalHubHubFrame" && n.visible) : null;
   if (hubNode && roots.includes(hubNode) && opts.keepCheck !== false) {
@@ -1340,7 +1318,7 @@ ${s.html}
 <label><input type="checkbox" id="frames"> Rahmen der Frames zeigen</label>
 <label>Zoom <select id="zoom"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
 <span id="hover">Mit der Maus über ein Teil fahren: Name, Art, Datei:Zeile, Maße</span></div>
-<div class="intro">${esc(title)} – ${esc(intro)} Version ${esc(VERSION)}, Sprache ${LANG}.${LOOK === "book" ? ` <b>${APPROX}</b> (Atlanten des Spiels sind hier Ersatzflächen).` : ""}</div>
+<div class="intro">${esc(title)} – ${esc(intro)} Version ${esc(VERSION)}, Sprache ${LANG}.${LOOK === "book" ? ` <b>${APPROX}</b> (Metallrahmen und Knöpfe des Spiels sind hier Ersatzflächen).` : ""}</div>
 ${stageHtml}
 <footer>${esc(NOT_CAN)}</footer>
 <script>${SCRIPT}</script>

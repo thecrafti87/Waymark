@@ -1,16 +1,16 @@
 local ADDON, ns = ...
 
--- Skin (0.8.0): das Aussehen "Zauberbuch". Hier stehen die Grafiken des Spiels (Atlanten), die Prüfung, ob es sie in Forever gibt, und die
--- Bausteine, die sie benutzen: Buch (Rahmen, Kopf, zwei Seiten, Band), Porträt, Symbolrahmen, farbige Abschnittsbalken, Zierlinie, Bildlaufleiste,
--- Suchfeld, Schließen-Knopf, Reiter-Symbole, Glanz auf Balken, Aufleuchten, Meldung "Ziel erreicht".
+-- Skin (0.8.0, seit 0.11.1 dunkel): das Standard-Aussehen "Dunkel" (intern settings.look = "book"). Hier stehen die Bausteine, die es braucht: die
+-- Fläche des Hauptfensters mit Kopf und einer Trennlinie, der Metallrahmen und der rote Schließen-Knopf des Spiels (Atlanten), Porträt, schlichte
+-- Zierlinie, farbige Abschnittsbalken, Bildlaufleiste, Suchfeld, Reiter-Symbole, Glanz auf Balken, Aufleuchten, Meldung "Ziel erreicht".
 --
 -- GoalHub liefert KEINE Dateien des Spiels aus: jede Grafik wird zur Laufzeit per Name geholt (Texture:SetAtlas). Gibt es einen Atlas nicht,
--- ersetzt ihn der passende Baustein von "Modern warm" (Kür-Atlas) oder das ganze Aussehen fällt auf "Modern warm" zurück (Pflicht-Atlas, siehe
--- Skin.available und Theme.lua). /goalhub atlas nennt, was fehlt.
+-- ersetzt ihn ein einfacher Baustein (feiner Goldrand statt Metallrahmen, flacher Knopf statt rotem Knopf ...); das Aussehen bleibt "Dunkel".
+-- /goalhub atlas nennt, was fehlt. Die Flächen selbst (dunkelbraun, Karten, Linien) sind eigene Farbflächen und brauchen keinen Atlas.
 --
 -- Annahme (alle Namen unten): aus den Oberflächen-Quellen für Retail (Recherche 2026-11-20); ob jeder Atlas in Forever vorhanden ist, ist
--- UNGEPRÜFT und im Spiel zu prüfen (/goalhub atlas). Ebenso ungeprüft: Größen und Lage der Teile (Ecken des Metallrahmens, Porträtring,
--- Band), die Textur der Porträt-Maske, die Symbole der Reiter. Alles Unsichere läuft über Compat und pcall.
+-- UNGEPRÜFT und im Spiel zu prüfen (/goalhub atlas). Ebenso ungeprüft: Größen und Lage der Teile (Ecken des Metallrahmens, Porträtring),
+-- die Textur der Porträt-Maske, die Symbole der Reiter. Alles Unsichere läuft über Compat und pcall.
 
 local Compat = ns.Compat
 local Theme = ns.Theme
@@ -23,16 +23,6 @@ ns.Skin = Skin
 ---------------------------------------------------------------------------
 
 local A = {
-  head = "spellbook-background-evergreen-header",
-  left = "spellbook-background-evergreen-left",
-  right = "spellbook-background-evergreen-right",
-  ribbon = "spellbook-background-evergreen-ribbon",
-  backplate = "spellbook-list-backplate",
-  divider = "spellbook-divider",
-  iconFrame = "spellbook-item-iconframe",
-  iconFrameHover = "spellbook-item-iconframe-hover",
-  iconFrameInactive = "spellbook-item-iconframe-inactive",
-  rowPlate = "spellbook-item-backplate",
   portrait = "UI-Frame-Portrait",
   cornerTL = "UI-Frame-PortraitMetal-CornerTopLeft",
   cornerTR = "UI-Frame-Metal-CornerTopRight",
@@ -66,35 +56,20 @@ local A = {
   toastGlow = "ui-achievement-alert-glow-glow",
   toastShine = "ui-achievement-alert-glow-shine",
   toastIconFrame = "ui-achievement-iconframe",
-  questBg = "QuestLog-main-background",
   -- Seite "Dein Charakter": grüner Pfeil an einem Platz, für den GoalHub etwas Besseres kennt (Annahme aus Retail-UI-Quellen, in Forever prüfen)
   upgradeArrow = "bags-greenarrow",
-  -- Namen aus der Spezifikation, die GoalHub noch nicht benutzt (Größe und Lage sind unbekannt, ohne das Spiel nicht zu prüfen):
-  questFiligree = "questlog-frame-filigree",
-  tabActiveLeft = "uiframe-activetab-left",
-  tabActiveRight = "uiframe-activetab-right",
-  tabActiveCenter = "_uiframe-activetab-center",
-  tabLeft = "uiframe-tab-left",
-  tabRight = "uiframe-tab-right",
-  tabCenter = "_uiframe-tab-center",
 }
 Skin.atlas = A
 
--- Pflicht: fehlt eines, fällt das ganze Aussehen auf "Modern warm" zurück
-Skin.REQUIRED = {
-  A.head, A.left, A.right,
-  A.cornerTL, A.cornerTR, A.cornerBL, A.cornerBR,
-  A.edgeTop, A.edgeBottom, A.edgeLeft, A.edgeRight,
-}
-
--- Kür: fehlt eines, ersetzt nur dieses Teil der Baustein von "Modern warm"
+-- Alle Atlanten sind Kür: fehlt eines, ersetzt nur dieses Teil ein einfacher Baustein; das Aussehen "Dunkel" bleibt immer.
+-- (Bis 0.10.1 fiel das Aussehen bei einem fehlenden Atlas der Spalten auf "Modern warm" zurück; diese Grafiken gibt es nicht mehr.)
 Skin.OPTIONAL = {
-  A.ribbon, A.backplate, A.divider, A.iconFrame, A.iconFrameHover, A.iconFrameInactive, A.rowPlate, A.portrait,
+  A.portrait, A.cornerTL, A.cornerTR, A.cornerBL, A.cornerBR, A.edgeTop, A.edgeBottom, A.edgeLeft, A.edgeRight,
   A.exit, A.exitPressed, A.exitHighlight,
   A.sCornerTL, A.sCornerTR, A.sCornerBL, A.sCornerBR, A.sEdgeTop, A.sEdgeBottom, A.sEdgeLeft, A.sEdgeRight, A.nCornerTL,
   A.searchLeft, A.searchRight, A.searchMiddle, A.searchGlass,
   A.scrollTrackTop, A.scrollTrackMiddle, A.scrollTrackBottom, A.scrollThumbTop, A.scrollThumbMiddle, A.scrollThumbBottom,
-  A.toastBg, A.toastGlow, A.toastShine, A.toastIconFrame, A.questBg, A.upgradeArrow,
+  A.toastBg, A.toastGlow, A.toastShine, A.toastIconFrame, A.upgradeArrow,
 }
 
 -- Symbole der Reiter. Annahme, im Spiel prüfen: diese Dateien aus Interface\Icons gibt es seit Classic.
@@ -106,18 +81,23 @@ Skin.TAB_ICONS = {
   gold = "Interface\\Icons\\INV_Misc_Coin_01", -- 0.10.0 Münze; Annahme, im Spiel prüfen: dieses Symbol gibt es
 }
 
--- Maße des Buchs (Geometrie, die Hub.lua nutzt). TITLE_X: bis hierhin reichen die Reiter (der Titel "GoalHub" steht seit 0.10.1 im oberen Rahmen).
-Skin.GEO = { W = 960, H = 600, HEAD = 68, FOLD = 357, LEFT_X = 24, LEFT_W = 330, RIGHT_X = 360, TITLE_X = 446 }
-
--- Sichere Innenflächen der beiden Seiten (0.10.1), in Punkt vom linken oberen Eck des Buchs aus (y nach unten). ALLES, was auf einer Seite
--- steht (Überschrift, Zierlinie, Texte, Balken, Karten, Bildlaufleiste, Fußzeile), liegt innerhalb dieses Rechtecks und nutzt dieselbe linke
--- und rechte Kante. Sie sparen aus: die Schnörkel oben an den Seitenecken (mindestens 20 unter der Kopfleiste), das Lesezeichen-Band links
--- vom Falz und die Wellen am Falz (links/rechts mindestens 28, am Falz mehr), die Zierecken unten (mindestens 60 von der Unterkante, die Ecke ist etwa 50 bis 64 Punkt groß).
--- Annahme, aus Bennis Bildschirmfoto (0.8.0, Spiel) geschätzt, im Spiel prüfen: die Maße kommen von dort, nicht aus den Grafiken.
+-- Maße des Hauptfensters (Geometrie, die Hub.lua nutzt). TITLE_X: bis hierhin reichen die Reiter (der Titel "GoalHub" steht im oberen Rahmen).
+-- FOLD ist die senkrechte Trennlinie zwischen den zwei Spalten (links Charakter, rechts Listen).
+Skin.PAD = 16 -- gleichmäßiger Rand: 16 zum Rahmen und 16 beidseits der Trennlinie
+Skin.GEO = { W = 960, H = 600, HEAD = 68, LEFT_W = 286, TITLE_X = 446 }
 local GEO = Skin.GEO
+GEO.FOLD = Skin.PAD + GEO.LEFT_W + Skin.PAD -- 318
+GEO.LEFT_X = Skin.PAD
+GEO.RIGHT_X = GEO.FOLD + Skin.PAD
+
+-- Innenflächen der beiden Spalten (0.11.1: gleichmäßige Ränder statt geschätzter Maße einer Hintergrundgrafik), in Punkt vom linken oberen Eck des Fensters aus
+-- (y nach unten). ALLES, was in einer Spalte steht (Überschrift, Zierlinie, Texte, Balken, Karten, Bildlaufleiste, Fußzeile), liegt innerhalb
+-- dieses Rechtecks und nutzt dieselbe linke und rechte Kante. Seitlich 16 zum Rahmen und 16 beidseits der Trennlinie; oben 20 unter der Kopfleiste;
+-- unten 60 vom Rand (die Ecken des Metallrahmens sind unten etwa 50 Punkt groß, die Liste ist darauf ausgelegt). Die rechte Spalte nutzt die Breite,
+-- die die Ränder der alten Hintergrundgrafik vorher gekostet haben. Annahme, im Spiel prüfen: die Größe der Metallecken.
 Skin.INNER = {
-  left = { x1 = 30, x2 = GEO.FOLD - 41, y1 = GEO.HEAD + 20, y2 = GEO.H - 60 },
-  right = { x1 = GEO.FOLD + 46, x2 = GEO.W - 40, y1 = GEO.HEAD + 20, y2 = GEO.H - 60 },
+  left = { x1 = GEO.LEFT_X, x2 = GEO.FOLD - Skin.PAD, y1 = GEO.HEAD + 20, y2 = GEO.H - 60 },
+  right = { x1 = GEO.RIGHT_X, x2 = GEO.W - Skin.PAD, y1 = GEO.HEAD + 20, y2 = GEO.H - 60 },
 }
 
 -- Gleiche Maße in allen Fenstern (0.10.1): Außenabstand, Abstand zwischen Elementen, Höhe einer Karte und einer kompakten Zeile,
@@ -155,26 +135,15 @@ function Skin.forget()
   cache = {}
 end
 
--- Liste der fehlenden Atlanten: Pflicht, Kür
+-- Liste der fehlenden Atlanten (lauter Kür: fehlt einer, ersetzt ihn ein einfacher Baustein, das Aussehen bleibt)
 function Skin.missing()
-  local required, optional = {}, {}
-  for _, name in ipairs(Skin.REQUIRED) do
-    if not has(name) then
-      required[#required + 1] = name
-    end
-  end
+  local optional = {}
   for _, name in ipairs(Skin.OPTIONAL) do
     if not has(name) then
       optional[#optional + 1] = name
     end
   end
-  return required, optional
-end
-
--- Sind alle Pflicht-Atlanten da? Dann darf das Zauberbuch gebaut werden.
-function Skin.available()
-  local required = Skin.missing()
-  return #required == 0
+  return optional
 end
 
 -- Kann das Spiel überhaupt sagen, welche Atlanten es hat?
@@ -190,15 +159,11 @@ function Skin.report()
     ns.print(L.atlasNoApi)
     return
   end
-  local required, optional = Skin.missing()
-  if #required > 0 then
-    ns.print(string.format(L.atlasMissingRequired, table.concat(required, ", ")))
-  end
+  local optional = Skin.missing()
   if #optional > 0 then
     ns.print(string.format(L.atlasMissingOptional, table.concat(optional, ", ")))
-  end
-  if #required == 0 and #optional == 0 then
-    ns.print(string.format(L.atlasAllThere, #Skin.REQUIRED + #Skin.OPTIONAL))
+  else
+    ns.print(string.format(L.atlasAllThere, #Skin.OPTIONAL))
   end
   ns.print(string.format(L.atlasLook, L["look" .. string.upper(string.sub(Theme.look(), 1, 1)) .. string.sub(Theme.look(), 2)]))
   Skin.reportSizes()
@@ -301,19 +266,24 @@ end
 -- Zierlinie
 ---------------------------------------------------------------------------
 
--- Zierlinie unter einer Überschrift und zwischen großen Blöcken: Atlas "spellbook-divider", sonst eine feine Linie (Kür mit Rückfall).
--- Liefert die Textur; der Aufrufer verankert sie. maxHeight (Standard 16) begrenzt die Höhe, wo wenig Platz zwischen zwei Blöcken ist.
+-- Zierlinie unter einer Überschrift und zwischen großen Blöcken (0.11.1): eine schlichte Goldlinie, 1 hoch, die zu den Enden ausläuft
+-- (zwei Verläufe: von der Mitte nach links und nach rechts durchsichtig). Liefert ein Feld (Breite width, Höhe 1); der Aufrufer verankert es.
+-- Der Parameter maxHeight bleibt aus Gründen der Aufrufer; die Linie ist immer 1 Punkt hoch.
+Skin.DIVIDER_ALPHA = 0.6
 function Skin.divider(parent, width, maxHeight)
-  local tex, set = atlasTex(parent, A.divider, "ARTWORK", 1, false)
-  if set then
-    local _, h = Compat.atlasSize(A.divider)
-    tex:SetSize(width, math.min(math.max(h or 8, 4), maxHeight or 16))
-  else
-    Theme.fill(tex, "border", 0.55)
-    tex:SetSize(width, 1)
-  end
-  tex.goalhubAtlas = set
-  return tex
+  local holder = CreateFrame("Frame", nil, parent)
+  holder:SetSize(width, 1)
+  local r, g, b = Theme.rgba("goldEdge")
+  local alpha = Skin.DIVIDER_ALPHA
+  holder.left = unsnap(newTex(holder, "ARTWORK", 1))
+  holder.left:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+  holder.left:SetPoint("BOTTOMRIGHT", holder, "BOTTOM", 0, 0)
+  Compat.gradient(holder.left, "HORIZONTAL", { r, g, b, 0 }, { r, g, b, alpha })
+  holder.right = unsnap(newTex(holder, "ARTWORK", 1))
+  holder.right:SetPoint("TOPLEFT", holder, "TOP", 0, 0)
+  holder.right:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+  Compat.gradient(holder.right, "HORIZONTAL", { r, g, b, alpha }, { r, g, b, 0 })
+  return holder
 end
 
 -- Weiches Einblenden beim Öffnen (0,15 s) für ein ganzes Fenster; mit der Einstellung "Effekte" aus erscheint es sofort. Einmal je Fenster.
@@ -354,11 +324,14 @@ function Skin.fadeIn(frame, duration)
 end
 
 ---------------------------------------------------------------------------
--- Buch
+-- Hauptfenster
 ---------------------------------------------------------------------------
 
--- Metallrahmen um das Buch: vier Ecken (in Größe des Atlas) und vier Kanten, in einem Überlagerungs-Frame über dem Inhalt.
+local FRAME_BIG = { A.cornerTL, A.cornerTR, A.cornerBL, A.cornerBR, A.edgeTop, A.edgeBottom, A.edgeLeft, A.edgeRight }
+
+-- Metallrahmen um das Hauptfenster: vier Ecken (in Größe des Atlas) und vier Kanten, in einem Überlagerungs-Frame über dem Inhalt.
 -- Annahme, im Spiel prüfen: Lage der Ecken wie bei der Vorlage "PortraitFrameTemplate" (links oben ragt die Ecke mit dem Porträtring heraus).
+-- Fehlt einer der acht Atlanten, gilt ein feiner Goldrand um das Fenster (parts.plain = true) und es gibt kein Porträt.
 function Skin.metal(frame)
   local holder = CreateFrame("Frame", nil, frame)
   holder:SetAllPoints(frame)
@@ -369,6 +342,11 @@ function Skin.metal(frame)
   end
   pcall(holder.SetFrameLevel, holder, level + 40)
   local parts = { holder = holder }
+  if not Skin.allThere(FRAME_BIG) then
+    parts.plain = true
+    parts.rim = Theme.ring(holder, frame, "OVERLAY", 4, "goldEdge", 2, 0.85)
+    return parts
+  end
   local function corner(name, point, x, y)
     local tex = atlasTex(holder, name, "OVERLAY", 4, true)
     tex:SetPoint(point, frame, point, x, y)
@@ -407,7 +385,7 @@ function Skin.metal(frame)
   return parts
 end
 
--- Hebt ein Teil über den Metallrahmen des Buchs (Knöpfe im Kopf liegen sonst unter den Ecken)
+-- Hebt ein Teil über den Metallrahmen des Hauptfensters (Knöpfe im Kopf liegen sonst unter den Ecken)
 function Skin.raise(widget, base)
   local level = 1
   local ok, current = pcall(base.GetFrameLevel, base)
@@ -418,34 +396,8 @@ function Skin.raise(widget, base)
 end
 
 ---------------------------------------------------------------------------
--- Baukasten der kleinen Fenster (0.10.1): Pergament, schlichter Metallrahmen, "?"-Hilfe, Symbole für Kopf-Knöpfe
+-- Baukasten der kleinen Fenster (0.10.1): schlichter Metallrahmen, "?"-Hilfe, Symbole für Kopf-Knöpfe
 ---------------------------------------------------------------------------
-
--- Pergament-Fläche in einem Fenster: ein ruhiger Ausschnitt (die mittleren 40 Prozent) der rechten Buchseite ohne Schnörkel und Falz.
--- Ein Atlas hat eigene Koordinaten in einer größeren Datei: C_Texture.GetAtlasInfo liefert Datei und Rand, daraus wird der Ausschnitt
--- gerechnet und mit SetTexture + SetTexCoord gesetzt. Geht das nicht (alles in pcall), gilt die Pergament-Farbfläche aus Theme.
--- Annahme, im Spiel prüfen: GetAtlasInfo liefert file (oder filename) und left-/right-/top-/bottomTexCoord; die Mitte der Seite ist ruhig.
--- Liefert die Textur und true, wenn der Ausschnitt gesetzt ist.
-Skin.CROP = { 0.30, 0.70, 0.30, 0.70 }
-
-function Skin.parchment(frame, sub)
-  local tex = newTex(frame, "BACKGROUND", sub or -6)
-  local info = Compat.atlasInfo(A.right)
-  local file = info and (info.file or info.filename)
-  if info and file and type(info.leftTexCoord) == "number" and type(info.rightTexCoord) == "number"
-    and type(info.topTexCoord) == "number" and type(info.bottomTexCoord) == "number" then
-    local u0, u1, v0, v1 = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
-    local c = Skin.CROP
-    local okTex = pcall(tex.SetTexture, tex, file)
-    local okCoord = okTex and pcall(tex.SetTexCoord, tex, u0 + (u1 - u0) * c[1], u0 + (u1 - u0) * c[2], v0 + (v1 - v0) * c[3], v0 + (v1 - v0) * c[4])
-    if okTex and okCoord then
-      tex.goalhubCrop = true
-      return tex, true
-    end
-  end
-  Theme.fill(tex, "parchment")
-  return tex, false
-end
 
 local FRAME_SIMPLE = { A.sCornerTL, A.sCornerTR, A.sCornerBL, A.sCornerBR, A.sEdgeTop, A.sEdgeBottom, A.sEdgeLeft, A.sEdgeRight }
 local FRAME_NORMAL = { A.nCornerTL, A.cornerTR, A.cornerBL, A.cornerBR, A.edgeTop, A.edgeBottom, A.edgeLeft, A.edgeRight }
@@ -458,6 +410,7 @@ local function allThere(list)
   end
   return true
 end
+Skin.allThere = allThere
 
 Skin.FRAME_PAD = 8 -- Abstand des Rahmens der kleinen Fenster zum Frame (zusätzlich zur Dicke der Kanten)
 
@@ -483,7 +436,7 @@ end
 -- Liefert { holder, simple, thickness, corner, outer, fitOut, line, fit, ... } oder nil. Der Rahmen sitzt AUSSEN um das Fenster (seine Kanten liegen
 -- außerhalb des Frames, nur die größeren Ecken ragen etwas hinein), damit der Inhalt mit dem Außenabstand von 12 frei bleibt.
 -- outer ist das Höchstmaß (Kante 8 plus Abstand 8): so weit reicht der Rahmen höchstens über den Frame hinaus (Dock-Felder rücken darum weg).
--- fitOut ist das aktuelle Maß, bis zu dem Pergament und Kopfleiste reichen; parts.onFit(fitOut) meldet jede Änderung (Theme.window verankert neu).
+-- fitOut ist das aktuelle Maß, bis zu dem Fläche und Kopfleiste reichen; parts.onFit(fitOut) meldet jede Änderung (Theme.window verankert neu).
 -- Die Ebene ist die des Fensters plus 1 (kein pauschales Anheben): der Rahmen liegt über dem Grund seines Fensters, nicht über Fremdem.
 -- Annahme, im Spiel prüfen: SetClampRectInsets (Außenrand zählt beim Begrenzen an den Bildschirmrand mit); Offsets der Kanten nach außen:
 -- links negativ, rechts positiv, oben positiv, unten negativ.
@@ -617,7 +570,7 @@ function Skin.smallMetal(frame)
   return parts
 end
 
--- Diagnose (0.10.1 nach Prüfung): die Größen der benutzten Rahmen-Atlanten (Buch, schlichter Rahmen, normaler Rahmen der kleinen Fenster), damit sie
+-- Diagnose (0.10.1 nach Prüfung): die Größen der benutzten Rahmen-Atlanten (Hauptfenster, schlichter Rahmen, normaler Rahmen der kleinen Fenster), damit sie
 -- sich ablesen lassen: die echte Größe kennt nur das Spiel. Liefert die Zeilen (für /goalhub atlas und den Probelauf).
 function Skin.sizeLines()
   local L = ns.L
@@ -650,7 +603,7 @@ function Skin.reportSizes()
   end
 end
 
--- Kleines "?" (16 Punkt): eine Erklärung auf Wunsch, wie der Knopf im Buch (rot-braun mit Goldrand und goldenem Fragezeichen).
+-- Kleines "?" (16 Punkt): eine Erklärung auf Wunsch, wie die Knöpfe des Spiels (rot-braun mit Goldrand und goldenem Fragezeichen).
 -- tipFn liefert den Text (oder eine Liste von Zeilen) für den Tooltip. Der Aufrufer verankert das Teil.
 function Skin.help(parent, tipFn, size)
   size = size or 16
@@ -1015,45 +968,41 @@ function Skin.symbolize(button, kind)
   return button
 end
 
--- Das Buch: zwei Seiten und Kopf aus den Atlanten, Falz, Lesezeichen-Band, Metallrahmen, Porträt, Titel und Schließen-Knopf.
--- Liefert { title, close, portrait, metal, head, left, right, ribbon }. Die Maße stehen in Skin.GEO.
+-- Das Hauptfenster: eine einfarbige dunkelbraune Fläche, darüber die etwas dunklere Kopfleiste mit einer feinen Goldlinie darunter, EINE senkrechte
+-- Goldlinie zwischen den zwei Spalten, Metallrahmen, Porträt, Titel und Schließen-Knopf. Keine Grafik des Spiels als Hintergrund.
+-- Liefert { title, close, portrait, metal, base, head, headLine, fold }. Die Maße stehen in Skin.GEO.
+Skin.FOLD_ALPHA = 0.3
+Skin.HEAD_LINE_ALPHA = 0.5
+
 function Skin.book(frame, geo, onClose)
   geo = geo or Skin.GEO
   frame:SetSize(geo.W, geo.H)
   local parts = {}
-  local function art(name, sub)
-    return atlasTex(frame, name, "BACKGROUND", sub or -8, false)
-  end
-  parts.right = art(A.right)
-  parts.right:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.FOLD, -geo.HEAD)
-  parts.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-  parts.left = art(A.left)
-  parts.left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -geo.HEAD)
-  parts.left:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", geo.FOLD, 0)
-  parts.head = art(A.head, -7)
+  parts.base = newTex(frame, "BACKGROUND", -8)
+  parts.base:SetAllPoints(frame)
+  Theme.gradient(parts.base, "VERTICAL", "surfaceBottom", "surface", 1, 0.96)
+  parts.head = newTex(frame, "BACKGROUND", -7)
   parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
   parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
   parts.head:SetHeight(geo.HEAD)
-  -- Falz: ein weicher Schatten links und rechts der Mitte
-  parts.shadeLeft = newTex(frame, "BACKGROUND", -6)
-  parts.shadeLeft:SetPoint("TOPRIGHT", frame, "TOPLEFT", geo.FOLD, -geo.HEAD)
-  parts.shadeLeft:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", geo.FOLD, 0)
-  parts.shadeLeft:SetWidth(14)
-  Theme.ramp(parts.shadeLeft, "HORIZONTAL", "sheenTop", 0, 1)
-  parts.shadeRight = newTex(frame, "BACKGROUND", -6)
-  parts.shadeRight:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.FOLD, -geo.HEAD)
-  parts.shadeRight:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.FOLD, 0)
-  parts.shadeRight:SetWidth(14)
-  Theme.ramp(parts.shadeRight, "HORIZONTAL", "sheenTop", 1, 0)
-  -- Lesezeichen-Band: hängt vom Kopf in den Falz
-  if has(A.ribbon) then
-    parts.ribbon = atlasTex(frame, A.ribbon, "BACKGROUND", -5, true)
-    parts.ribbon:SetPoint("TOP", frame, "TOPLEFT", geo.FOLD, -geo.HEAD + 6)
-  end
-  parts.portrait = Skin.portrait(frame)
+  Theme.fill(parts.head, "headBg", 1)
+  parts.headLine = unsnap(newTex(frame, "BACKGROUND", -6))
+  parts.headLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -geo.HEAD)
+  parts.headLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -geo.HEAD)
+  parts.headLine:SetHeight(1)
+  Theme.fill(parts.headLine, "goldEdge", Skin.HEAD_LINE_ALPHA)
+  -- senkrechte Trennlinie zwischen den Spalten (1 Punkt breit)
+  parts.fold = unsnap(newTex(frame, "BACKGROUND", -6))
+  parts.fold:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.FOLD, -(geo.HEAD + Skin.PAD))
+  parts.fold:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.FOLD, Skin.PAD + 8)
+  parts.fold:SetWidth(1)
+  Theme.fill(parts.fold, "goldEdge", Skin.FOLD_ALPHA)
   parts.metal = Skin.metal(frame)
-  -- Titel "GoalHub" (0.10.1): klein und mittig im oberen Metallrahmen, wie "Spellbook" im Vorbild; in einem eigenen Frame über dem Rahmen,
-  -- damit die Kante ihn nicht überdeckt. Annahme, im Spiel prüfen: die obere Kante des Rahmens ist etwa 16 Punkt hoch.
+  if not parts.metal.plain then
+    parts.portrait = Skin.portrait(frame)
+  end
+  -- Titel "GoalHub": klein und mittig im oberen Metallrahmen; in einem eigenen Frame über dem Rahmen, damit die Kante ihn nicht überdeckt.
+  -- Annahme, im Spiel prüfen: die obere Kante des Rahmens ist etwa 16 Punkt hoch.
   parts.titleHost = CreateFrame("Frame", nil, frame)
   parts.titleHost:SetSize(160, 14)
   parts.titleHost:SetPoint("TOP", frame, "TOP", 0, -3)
@@ -1187,54 +1136,30 @@ function Skin.portrait(frame)
   return parts
 end
 
--- Ein Reiter-Symbol: quadratischer Rahmen mit Spielsymbol, darunter (vom Aufrufer) der Name; der aktive Reiter leuchtet.
+-- Ein Reiter-Symbol: quadratischer Rand mit Spielsymbol, darunter (vom Aufrufer) der Name; der aktive Reiter leuchtet.
 -- button ist ein Theme.button der Art "booktab". Liefert die Teile; Theme.paintButton ruft button.goalhubTabPaint(button, active, hover).
+-- 0.11.1: der Rand ist ein schlichter dünner Goldrand (kein Atlas-Rahmen); aktiv voll, unter der Maus kräftig, sonst gedämpft.
 function Skin.tab(button, iconPath)
   local box = 40
   local icon = newTex(button, "ARTWORK", 0)
   icon:SetSize(box - 6, box - 6)
   icon:SetPoint("TOP", button, "TOP", 0, -5)
-  pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
+  pcall(icon.SetTexCoord, icon, 0.07, 0.93, 0.07, 0.93)
   if iconPath then
     pcall(icon.SetTexture, icon, iconPath)
   end
-  local frameTex, framed = atlasTex(button, A.iconFrame, "OVERLAY", 1, false)
-  frameTex:SetSize(box + 6, box + 6)
-  frameTex:SetPoint("CENTER", icon, "CENTER", 0, 0)
-  local rim
-  if not framed then
-    frameTex:Hide()
-    rim = Theme.ring(button, icon, "OVERLAY", 1, "border")
-  end
-  -- Leuchten des aktiven Reiters
-  local glow, glowSet = atlasTex(button, A.iconFrameHover, "OVERLAY", 2, false)
-  glow:SetSize(box + 10, box + 10)
-  glow:SetPoint("CENTER", icon, "CENTER", 0, 0)
-  pcall(glow.SetBlendMode, glow, "ADD")
-  local accent
-  if not glowSet then
-    glow:Hide()
-    accent = Theme.ring(button, icon, "OVERLAY", 2, "glow", 2)
-  end
-  local fade = Skin.fader(glow, 0.15)
-  local parts = { icon = icon, frame = frameTex, glow = glow }
+  local rim = Theme.ring(button, icon, "OVERLAY", 1, "goldEdge", 1)
+  -- Leuchten des aktiven Reiters: ein zweiter, hellerer Rand außen herum
+  local accent = Theme.ring(button, icon, "OVERLAY", 2, "glow", 2)
+  local parts = { icon = icon, rim = rim, glow = accent }
   button.goalhubIcon = icon
   button.goalhubTabPaint = function(self, active, hover)
-    if glowSet then
-      if active then
-        fade(true)
-      else
-        fade(false)
-      end
-    elseif accent then
-      for _, e in pairs(accent) do
-        e:SetShown(active == true)
-      end
+    for _, e in pairs(accent) do
+      e:SetShown(active == true)
     end
-    if rim then
-      for _, e in pairs(rim) do
-        e:SetShown(true)
-      end
+    local alpha = active and 1 or (hover and 0.8 or 0.35)
+    for _, e in pairs(rim) do
+      Theme.fill(e, "goldEdge", alpha)
     end
     icon:SetAlpha((active or hover) and 1 or 0.8)
     pcall(icon.SetDesaturated, icon, not (active or hover))
@@ -1243,30 +1168,8 @@ function Skin.tab(button, iconPath)
 end
 
 ---------------------------------------------------------------------------
--- Symbolrahmen, Zeilen-Unterlage
+-- Pfeil und Pulsieren (Symbolrahmen: Theme.icon und Theme.tintIcon, ein 1-Punkt-Rand in der Farbe der Qualität)
 ---------------------------------------------------------------------------
-
--- Rahmen um ein Symbol (Atlas "spellbook-item-iconframe"). Liefert die Textur des Rahmens (OVERLAY) oder nil, wenn der Atlas fehlt;
--- icon.goalhubFrameHover ist das Aufleuchten beim Darüberfahren (Atlas "...-hover", ADD), wenn es das gibt.
-function Skin.iconFrame(parent, icon, pad)
-  if not has(A.iconFrame) then
-    return nil
-  end
-  pad = pad or 3
-  local frameTex = atlasTex(parent, A.iconFrame, "OVERLAY", 2, false)
-  frameTex:SetPoint("TOPLEFT", icon, "TOPLEFT", -pad, pad)
-  frameTex:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", pad, -pad)
-  if has(A.iconFrameHover) then
-    local hoverTex = atlasTex(parent, A.iconFrameHover, "OVERLAY", 3, false)
-    hoverTex:SetPoint("TOPLEFT", icon, "TOPLEFT", -pad - 1, pad + 1)
-    hoverTex:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", pad + 1, -pad - 1)
-    pcall(hoverTex.SetBlendMode, hoverTex, "ADD")
-    hoverTex:Hide()
-    icon.goalhubFrameHover = hoverTex
-    icon.goalhubFrameFade = Skin.fader(hoverTex, 0.15)
-  end
-  return frameTex
-end
 
 -- Kleiner grüner Pfeil nach oben (an einem Platz: "hier gibt es etwas Besseres"). Liefert die Textur, Größe size, noch ohne Anker.
 function Skin.arrow(parent, size)
@@ -1310,19 +1213,6 @@ function Skin.pulse(region)
   end
 end
 
--- Unterlage hinter einer Zeile (Atlas "spellbook-item-backplate"); liefert die Textur oder nil
-function Skin.rowPlate(row)
-  if not has(A.rowPlate) then
-    return nil
-  end
-  local plate = atlasTex(row, A.rowPlate, "BACKGROUND", -6, false)
-  plate:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -1)
-  plate:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 1)
-  plate:SetAlpha(0.9)
-  plate:Hide()
-  return plate
-end
-
 ---------------------------------------------------------------------------
 -- Abschnittsbalken
 ---------------------------------------------------------------------------
@@ -1330,16 +1220,11 @@ end
 local TONES = { green = "toneGreen", ochre = "toneOchre", blue = "toneBlue", red = "toneRed", dark = "toneDark" }
 Skin.TONES = TONES
 
--- Farbiger Balken wie im Zauberbuch (Grün: "Jetzt möglich", Ocker: "Es fehlt etwas", Blau: "Bald/Langfristig", Rot: "Noch nicht") mit Text links
+-- Farbiger Balken (Grün: "Jetzt möglich", Ocker: "Es fehlt etwas", Blau: "Bald/Langfristig", Rot: "Noch nicht") mit Text links
 -- und einer Zahl rechts. Liefert ein Feld mit holder:Set(text, count, tone), :SetShown(an), .label, .countText. Der Aufrufer verankert ihn.
 function Skin.section(parent, text, count, tone)
   local holder = CreateFrame("Frame", nil, parent)
   holder:SetHeight(20)
-  local plate, plated = atlasTex(holder, A.backplate, "BACKGROUND", -5, false)
-  plate:SetAllPoints(holder)
-  if not plated then
-    plate:Hide()
-  end
   holder.body = newTex(holder, "BACKGROUND", -4)
   holder.body:SetAllPoints(holder)
   holder.shade = newTex(holder, "BACKGROUND", -3)
@@ -1502,7 +1387,7 @@ end
 ---------------------------------------------------------------------------
 
 -- Glanz, der alle paar Sekunden einmal über die Füllung eines Balkens läuft, und ein zartes goldenes Leuchten, wenn der Balken voll ist.
--- Wird von Theme.bar nach jedem SetProgress gerufen. Nur im Zauberbuch und nur mit "Effekte". Alles über Animationsgruppen, nie über OnUpdate.
+-- Wird von Theme.bar nach jedem SetProgress gerufen. Nur im Aussehen "Dunkel" und nur mit "Effekte". Alles über Animationsgruppen, nie über OnUpdate.
 -- 0.8.1: Der Glanz ist ein schmaler Rahmen mit zwei weichen Verläufen (hell in der Mitte, zu beiden Seiten durchsichtig), höchstens 25 %
 -- sichtbar, und er ist nur zu sehen, solange seine Animation läuft: Ruhezustand = versteckt und Deckkraft 0; OnPlay zeigt ihn, OnStop und
 -- OnFinished verstecken ihn wieder. Während des Wischens hält eine Alpha-Animation die Deckkraft auf dem Höchstwert, danach folgt eine
@@ -1614,18 +1499,6 @@ end
 ---------------------------------------------------------------------------
 -- Leiste und Meldung
 ---------------------------------------------------------------------------
-
--- Pergament-Grund der Leiste "Meine Ziele" (Atlas "QuestLog-main-background"); liefert die Textur oder nil. Theme.setWindowAlpha stellt ihre Deckkraft nach.
-function Skin.panelArt(frame, alpha)
-  if not has(A.questBg) then
-    return nil
-  end
-  local art = atlasTex(frame, A.questBg, "BACKGROUND", -2, false)
-  art:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-  art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-  art:SetAlpha(alpha or 0.9)
-  return art
-end
 
 -- Meldung "Ziel erreicht": Erfolgs-Hintergrund, Rahmen für das Symbol, Glanz-Wischer und kurzes Funkeln (2 bis 3 Sterne).
 -- Liefert { play = Funktion, hasBackground = bool } oder nil, wenn der Hintergrund fehlt (dann bleibt es beim Fenster von Theme).

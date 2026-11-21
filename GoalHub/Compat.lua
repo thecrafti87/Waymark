@@ -1314,7 +1314,7 @@ function Compat.gradient(tex, orientation, from, to)
 end
 
 ---------------------------------------------------------------------------
--- Atlanten des Spiels (0.8.0, Aussehen "Zauberbuch")
+-- Atlanten des Spiels (0.8.0, Aussehen "Dunkel")
 ---------------------------------------------------------------------------
 
 -- Gibt es den Atlas (die benannte Grafik des Spiels)? Annahme, im Spiel prüfen: C_Texture.GetAtlasInfo(name) liefert eine Tabelle
