@@ -84,16 +84,10 @@ end
 
 Planner.budgets = BUDGETS
 
--- Der Kalendertag des Rechners als Zahl (Jahr * 1000 + Tag im Jahr); "Heute nicht" gilt bis zum nächsten Tag
+-- Der Spieltag als Text "JJJJ-MM-TT" mit Tagesbeginn um 6 Uhr (ns.dayKey, wie bei den Zielen); "Heute nicht" gilt bis zum nächsten Tag.
+-- Ältere Einträge tragen eine Zahl (Jahr * 1000 + Tag im Jahr): Sie gelten als abgelaufen und werden beim nächsten Plan entfernt.
 function Planner.today()
-  local stamp = now()
-  if type(date) == "function" then
-    local ok, parts = pcall(date, "*t", stamp)
-    if ok and type(parts) == "table" and type(parts.year) == "number" and type(parts.yday) == "number" then
-      return parts.year * 1000 + parts.yday
-    end
-  end
-  return math.floor(stamp / 86400)
+  return ns.dayKey()
 end
 
 local function validActive(active)
@@ -724,6 +718,8 @@ end)
 
 -- Beim Ausloggen die bisher gelaufene Zeit sichern: Offline-Zeit zählt nicht
 local function onLogout()
+  -- Zuerst die offenen Heute-Ziele ein letztes Mal messen (auch bei ausgeschalteter Leiste), damit "Gestern offen" stimmt
+  ns.safe("goalsMeasure:logout", Goals.measure)
   local active = Planner.active()
   if active and type(active.startedAt) == "number" then
     active.elapsed = Planner.elapsedSeconds(active, active.goneAt) -- mit goneAt nur bis dahin, nicht bis zum Logout

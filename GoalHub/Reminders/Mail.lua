@@ -50,8 +50,9 @@ local function run(ctx)
       if not forMe then
         text = text .. " " .. string.format(L.remindLoginWith, who)
       end
+      -- Der Schlüssel trägt den Spieltag des Ablaufs (6 Uhr), nicht die Uhrzeit: Er ändert sich nicht, wenn der Briefkasten neu gelesen wird
       out[#out + 1] = {
-        key = "mail:" .. key .. ":" .. tostring(math.floor(earliest / DAY)), text = text, char = key, due = earliest,
+        key = "mail:" .. key .. ":" .. ns.dayKey(earliest), text = text, char = key, due = earliest,
         urgent = (earliest - ctx.now) <= DAY, count = count,
         kind = forMe and "other" or nil, minutes = forMe and 2 or nil, benefit = forMe and 50 or nil,
       }

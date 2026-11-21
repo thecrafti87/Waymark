@@ -224,6 +224,11 @@ Goals.register({
     if (span == "today" or draft.mode == "points") and type(faction.value) ~= "number" then
       return "goalErrNoValue"
     end
+    -- Eine Ziel-Stufe, die schon erreicht ist (oder darunter liegt), ist kein Ziel
+    if span == "long" and draft.mode ~= "points" and type(draft.target) == "number" and type(faction.standing) == "number"
+      and draft.target <= faction.standing then
+      return "goalErrRepStage"
+    end
   end,
   -- Startwert: der Gesamtwert (bei "heute" und bei Zielen in Punkten)
   capture = function(draft, ctx)
@@ -248,9 +253,12 @@ Goals.register({
         { key = "target", kind = "number", default = 1000, min = 1, max = MAX_POINTS, suggestions = { 1000, 3000 } },
       }
     end
+    -- Vorbelegung: die Stufe über der aktuellen der ersten Fraktion (eine schon erreichte Stufe wird nicht angenommen)
+    local first = values[1] and values[1].standing
+    local default = (type(first) == "number") and math.max(MIN_NEW_STANDING, math.min(MAX_STANDING, first + 1)) or MIN_NEW_STANDING
     return {
       { key = "param", kind = "faction", values = values, default = values[1] and values[1].key },
-      { key = "target", kind = "standing", default = MIN_NEW_STANDING, min = MIN_NEW_STANDING, max = MAX_STANDING },
+      { key = "target", kind = "standing", default = default, min = MIN_NEW_STANDING, max = MAX_STANDING },
     }
   end,
   -- Live-Stand: Gesamtwert und Info (Stufe, Punkte in der Stufe, Stufengröße, Ende der Stufe als Gesamtwert)

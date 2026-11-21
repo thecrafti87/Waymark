@@ -2283,6 +2283,9 @@ function ablaufG2_Raidbereit(env) {
   ok("G2: Amulett in der Bank erfüllt den Zugang", r.result.steps.filter((x) => x.key === "amulet").length === 1 && r.result.steps.find((x) => x.key === "amulet").done === true && near(r.result.progress, 1), r.result.steps);
   r = raid(env, { bags: [{ id: 16309, count: 1 }], equipped: ALL_SLOTS_OK });
   ok("G2: Amulett in der Tasche erfüllt den Zugang ebenfalls", r.result.steps.find((x) => x.key === "amulet").done === true);
+  // 0.11.1: ein angelegtes Amulett zählt ebenfalls (es steht weder in den Taschen noch auf der Bank)
+  r = raid(env, { bags: [], bank: [], equipped: { ...ALL_SLOTS_OK, 2: { id: 16309 } } });
+  ok("G2: Amulett angelegt erfüllt den Zugang ebenfalls (0.11.1)", r.result.steps.find((x) => x.key === "amulet").done === true, r.result.steps);
   r = raid(env, { faction: "Horde", questsDone: Object.fromEntries(HORDE_QUESTS.slice(0, 3).map((q) => [q, true])), equipped: ALL_SLOTS_OK });
   let quests = r.result.steps.filter((x) => x.kind === "quest");
   ok("G2: Horde-Reihe: 14 Schritte, 3 erledigt", quests.length === 14 && quests.filter((x) => x.done).length === 3, quests.length);
@@ -3265,7 +3268,7 @@ function ablaufP5_Laufen(env) {
   // Heute nicht
   const kb = planOf(env).items.find((c) => c.title === "Schritt B").key;
   env.exec(`ns.Planner.skip(${JSON.stringify(kb)})`);
-  ok("P5: 'Heute nicht' blendet den Vorschlag aus und merkt den Tag", !planKeys(planOf(env)).includes(kb) && typeof env.ev(`ns.db.skipped[ns.charKey()][${JSON.stringify(kb)}]`) === "number");
+  ok("P5: 'Heute nicht' blendet den Vorschlag aus und merkt den Tag", !planKeys(planOf(env)).includes(kb) && env.ev(`ns.db.skipped[ns.charKey()][${JSON.stringify(kb)}]`) === env.ev("ns.dayKey()"));
   env.exec("Mock.skipTime(3600 * 3) ns.Planner.invalidate()");
   ok("P5: am selben Tag bleibt er ausgeblendet", !planKeys(planOf(env)).includes(kb) || env.ev("ns.Planner.today()") !== env.ev(`ns.db.skipped[ns.charKey()][${JSON.stringify(kb)}]`));
   env.exec("Mock.skipTime(86400) ns.Planner.invalidate()");
@@ -3895,7 +3898,9 @@ function korrekturK35_JeCharakter(env) {
   ok("K5: der fremde Eintrag bleibt für sein Einloggen gespeichert", e.ev("ns.db.activeByChar['Fremd-Testrealm'].title") === "Fremder Schritt");
   e.clean("K5 fremd");
   e = make(`GoalHubDB = { schema = 1, ${chars}, active = { key = "goal:z", title = "Alter Vorschlag", kind = "quest", startedAt = 1699999990, char = ${JSON.stringify(KEY)} }, skipped = { ["goal:q"] = ${legacyDay} } }`);
-  ok("K5: Daten aus 0.3.0 werden einmalig dem Charakter zugeordnet (Vorschlag und 'Heute nicht')", e.ev("ns.Planner.active().title") === "Alter Vorschlag" && e.ev("ns.db.active") === null && e.ev(`ns.db.skipped[${JSON.stringify(KEY)}]['goal:q']`) === legacyDay && e.ev("ns.db.skipped['goal:q']") === null, e.ev("ns.db.skipped"));
+  ok("K5: Daten aus 0.3.0 werden einmalig dem Charakter zugeordnet (Vorschlag und 'Heute nicht')", e.ev("ns.Planner.active().title") === "Alter Vorschlag" && e.ev("ns.db.active") === null && e.ev("ns.db.skipped['goal:q']") === null && e.ev(`type(ns.db.skipped[${JSON.stringify(KEY)}])`) === "table", e.ev("ns.db.skipped"));
+  // 0.11.1: "Heute nicht" gilt nach dem Spieltag (6 Uhr); ein alter Zahlenwert (Kalendertag) gilt als abgelaufen und wird beim ersten Plan entfernt
+  same("K5: der alte Zahlenwert aus 0.3.0 ist abgelaufen und aufgeräumt", e.ev(`ns.db.skipped[${JSON.stringify(KEY)}]['goal:q']`), null);
   e.clean("K5 Migration");
   e = make(`GoalHubDB = { schema = 1, ${chars} }`);
   e.exec("local rec = ns.db.chars[ns.charKey()] rec.level = 60");
@@ -6582,7 +6587,7 @@ function ablaufA8_Haken(env) {
   same("A8 goalDone genau einmal, keine Schwellenmeldung bei 100 %", [eventsOf(env, "done").filter((e) => e[1] === t.uid).length, eventsOf(env, "milestone").filter((e) => e[1] === t.uid).length], [1, 3]);
   setCount(t.uid, 20);
   setCount(t.uid, 100);
-  same("A8 auch nach Zurückgehen und erneutem Erreichen nur eine Meldung", eventsOf(env, "done").filter((e) => e[1] === t.uid).length, 1);
+  same("A8 (0.11.1) nach Zurückgehen und erneutem Erreichen meldet sich das Ziel noch einmal", eventsOf(env, "done").filter((e) => e[1] === t.uid).length, 2);
   ok("A8 die Meldung trägt den Titel (Nutzertext)", eventsOf(env, "done").find((e) => e[1] === t.uid)[2] === "Heute");
   setCount(jump.uid, 80);
   same("A8 springt der Balken über mehrere Schwellen, kommt nur die höchste", eventsOf(env, "milestone").filter((e) => e[1] === jump.uid).map((e) => e[2]), [75]);
@@ -6593,7 +6598,7 @@ function ablaufA8_Haken(env) {
   same("A8 langfristige Ziele melden keine Schwellen", eventsOf(env, "milestone").filter((e) => e[1] === l.uid).length, 0);
   setCount(l.uid, 100);
   same("A8 langfristig erreicht: goalDone einmal", eventsOf(env, "done").filter((e) => e[1] === l.uid).length, 1);
-  same("A8 der Verlauf hat beide erreichten Ziele", env.ev("ns.Goals.history()").map((h) => h.uid).sort(), [t.uid, l.uid].sort());
+  same("A8 der Verlauf hat beide erreichten Ziele (das Heute-Ziel zweimal, weil es sich erneut gemeldet hat)", env.ev("ns.Goals.history()").map((h) => h.uid).sort(), [t.uid, t.uid, l.uid].sort());
   // Ein Fehler in einem Haken bricht nichts ab
   env.exec(`ns.addHook("goalDone", function() error("Haken kaputt") end)`);
   const more = make(env, { id: "check", span: "long", text: "Haken-Test" }).goal;
@@ -6676,7 +6681,7 @@ function ablaufA10b_Geheim(env) {
 // 10c. Fehlende Schnittstellen und beide Sprachen
 function ablaufA10c_Fehlendes(env) {
   const bare = new Env(env.variant);
-  bare.boot({ login: false, before: "IsPlayerSpell = nil IsSpellKnown = nil GetPVPSessionStats = nil UnitXP = nil UnitXPMax = nil C_QuestLog = nil GetNumQuestLogEntries = nil GetQuestLogTitle = nil hooksecurefunc = nil C_Spell = nil GetSpellInfo = nil" });
+  bare.boot({ login: false, before: "IsPlayerSpell = nil IsSpellKnown = nil GetPVPSessionStats = nil UnitXP = nil UnitXPMax = nil C_QuestLog = nil GetNumQuestLogEntries = nil GetQuestLogTitle = nil hooksecurefunc = nil C_Spell = nil GetSpellInfo = nil Mock.world.player.level = 40" });
   bare.exec("Mock.login()");
   bare.advance(2);
   same("A10 fehlend: Zauber und Ehre werden nicht angeboten", [bare.ev(`{ ns.Goals.offer("spell", "long") }`), bare.ev(`{ ns.Goals.offer("honor", "today") }`)], [[false, "reasonOfferNoSpell"], [false, "reasonOfferNoHonor"]]);
@@ -6709,6 +6714,7 @@ function ablaufA10c_Fehlendes(env) {
   env.exec(`Mock.world.reputations = { { name = "Orgrimmar", factionID = 76, standing = 5, value = 3400, min = 3000, max = 9000 } }`);
   env.fire("UPDATE_FACTION");
   env.advance(2);
+  env.exec("ns.db.chars[ns.charKey()].level = 40 ns.Goals.invalidate()"); // auf der Höchststufe (60) bietet GoalHub kein Stufen-Ziel an (0.11.1)
   const made = kinds.map((k) => make(env, k));
   same("A10 Sprachen: alle 18 Beispiel-Ziele lassen sich anlegen", made.map((m) => m.err), kinds.map(() => null));
   const brackets = [];
@@ -6812,10 +6818,10 @@ function ablaufA11_Nachbesserung(env) {
   upd(c.uid, { checked: false });
   upd(d.uid, { count: 0 });
   env.exec("ns.Goals.list()");
-  same("A11: doneAt fällt weg, sobald ein Ziel nicht mehr erreicht ist; announced bleibt", [env.ev("ns.Goals.byUid(" + JSON.stringify(b.uid) + ").doneAt"), env.ev("ns.Goals.byUid(" + JSON.stringify(b.uid) + ").announced")], [null, true]);
+  same("A11 (0.11.1): doneAt und announced fallen weg, sobald ein Ziel nicht mehr erreicht ist", [env.ev("ns.Goals.byUid(" + JSON.stringify(b.uid) + ").doneAt"), env.ev("ns.Goals.byUid(" + JSON.stringify(b.uid) + ").announced")], [null, null]);
   upd(d.uid, { count: 2 });
   env.exec("ns.Goals.list()");
-  same("A11: nach erneutem Erreichen kommt goalDone nicht noch einmal", eventsOf(env, "done").filter((x) => x[1] === d.uid).length, 1);
+  same("A11 (0.11.1): nach erneutem Erreichen meldet sich das Ziel noch einmal", eventsOf(env, "done").filter((x) => x[1] === d.uid).length, 2);
   upd(b.uid, { count: 0 });
   // Tageswechsel
   setTime(env, day2);
@@ -6826,7 +6832,7 @@ function ablaufA11_Nachbesserung(env) {
   same("A11: Zielwert erhöht, Zähler zurück, Häkchen weg: alle drei wandern nach Gestern offen", [a.uid, b.uid, c.uid].every((u) => carry.includes(u)), true);
   ok("A11: Ruf nach dem letzten Stand von gestern: erreicht (trotz Verlust nach 6 Uhr) verschwindet, nicht erreicht (trotz Sprung nach 6 Uhr) bleibt offen", !carry.includes(re.uid) && carry.includes(rf.uid), carry);
   same("A11: genau diese vier kommen nach Gestern offen", carry.length, 4);
-  same("A11: goalDone kam je erreichtem Ziel genau einmal", eventsOf(env, "done").map((x) => x[1]).sort(), [a.uid, b.uid, c.uid, d.uid, re.uid].sort());
+  same("A11: goalDone kam je erreichtem Ziel einmal, bei D (zurück und wieder erreicht) zweimal", eventsOf(env, "done").map((x) => x[1]).sort(), [a.uid, b.uid, c.uid, d.uid, d.uid, re.uid].sort());
   same("A11: das langfristige Ziel D und das langfristige Ruf-Ziel bleiben", env.ev("#ns.db.goals"), 2);
   // Hub öffnen ruft den Tageswechsel auf
   env.exec("ns.db.goals[#ns.db.goals + 1] = { id = 'counter', uid = 'alt-hub', char = ns.charKey(), span = 'today', day = '1999-01-01', text = 'Hub', target = 3, count = 0 }");
@@ -6994,6 +7000,331 @@ function wiz(env) {
   return w;
 }
 
+// ---------------------------------------------------------------------------
+// 0.11.1 Paket A: Befunde der Gegenprüfung (Ziele, Leiste, Planer, Erinnerungen)
+// ---------------------------------------------------------------------------
+
+// 1. Ein erreichtes Ziel meldet sich wieder, wenn es zwischendurch nicht mehr erreicht war oder der Zielwert steigt
+function ablaufA16a_Neumeldung(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  recordHooks(env);
+  const doneCount = (uid) => eventsOf(env, "done").filter((e) => e[1] === uid).length;
+  const c = make(env, { id: "counter", span: "long", text: "Neu melden", target: 2 }).goal;
+  const upd = (changes) => env.exec(`ns.Goals.update(${JSON.stringify(c.uid)}, ${luaLit(changes)}) ns.Goals.list()`);
+  const stored = (field) => env.ev(`ns.Goals.byUid(${JSON.stringify(c.uid)}).${field}`);
+  upd({ count: 2 });
+  same("A16 Punkt 1: erreicht und gemeldet", [doneCount(c.uid), stored("announced")], [1, true]);
+  upd({ count: 1 });
+  same("A16 Punkt 1: nicht mehr erreicht: announced und doneAt fallen weg", [stored("announced"), stored("doneAt")], [null, null]);
+  upd({ count: 2 });
+  same("A16 Punkt 1: wieder erreicht: eine zweite Meldung", doneCount(c.uid), 2);
+  upd({ target: 4 });
+  same("A16 Punkt 1: Zielwert angehoben: das Ziel ist wieder offen", [stored("announced"), doneCount(c.uid)], [null, 2]);
+  upd({ count: 4 });
+  same("A16 Punkt 1: mit dem neuen Zielwert erreicht: dritte Meldung", doneCount(c.uid), 3);
+  // Gold ausgegeben und wieder erreicht
+  env.exec("ns.db.chars[ns.charKey()].money = 20000000");
+  const g = make(env, { id: "gold", span: "long", target: 10000000 }).goal;
+  env.exec("ns.Goals.list()");
+  same("A16 Punkt 1: Gold erreicht, eine Meldung", doneCount(g.uid), 1);
+  env.exec("ns.db.chars[ns.charKey()].money = 100 ns.Goals.invalidate() ns.Goals.list()");
+  env.exec("ns.db.chars[ns.charKey()].money = 20000000 ns.Goals.invalidate() ns.Goals.list()");
+  same("A16 Punkt 1: Gold ausgegeben und wieder erreicht: zweite Meldung", doneCount(g.uid), 2);
+  env.clean("A16a");
+}
+
+// 2 und 3. Raid-Ziel: hängt nicht am Schalter "Raid-IDs", zählt Bosse
+function ablaufA16b_Raid(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.setLanguage('de')");
+  barOff(env);
+  recordHooks(env);
+  env.exec("ns.Reminders.setEnabled('lockouts', false) ns.db.raidNames = { Onyxia = true }");
+  const saved = (bosses, defeated) => env.exec(`Mock.saved = { { name = "Onyxia", reset = 3 * 86400, raid = true${bosses ? `, bosses = ${bosses}, defeated = ${defeated}` : ""} } }`);
+  const read = () => {
+    env.fire("UPDATE_INSTANCE_INFO");
+    env.advance(3);
+  };
+  saved(8, 3);
+  read();
+  same("A16 Punkt 2: ohne Raid-Ziel und mit abgeschaltetem Schalter wird nichts gelesen", env.ev("ns.db.chars[ns.charKey()].lockouts"), null);
+  const goal = make(env, { id: "raid", span: "long", param: "Onyxia" }).goal;
+  ok("A16 Punkt 2: das Raid-Ziel lässt sich anlegen", goal && goal.uid, goal);
+  env.advance(3);
+  read();
+  const lockouts = env.ev("ns.db.chars[ns.charKey()].lockouts");
+  ok("A16 Punkt 2: mit Raid-Ziel werden die Raid-IDs trotz abgeschaltetem Schalter gelesen (samt Bossen)", lockouts && lockouts.length === 1 && lockouts[0].name === "Onyxia" && lockouts[0].bosses === 8 && lockouts[0].defeated === 3, lockouts);
+  same("A16 Punkt 2: der Schalter steuert nur die Anzeige: die Zeile im Fenster bleibt aus", env.ev("ns.Lockouts.line(ns.db.chars[ns.charKey()])"), null);
+  ok("A16 Punkt 2: die Raid-IDs wurden beim Spiel angefragt", env.ev("Mock.raidRequests") >= 1, env.ev("Mock.raidRequests"));
+  // Punkt 3: Fortschritt nach Bossen
+  let e = entryOf(env, goal.uid).result;
+  ok("A16 Punkt 3: nach 3 von 8 Bossen ist der Raid nicht geschafft", e.done === false && near(e.progress, 3 / 8) && e.valueText === "3 / 8", e);
+  ok("A16 Punkt 3: die Zusammenfassung sagt '3 von 8 Bossen', der Schritt nennt den Rest", /3 von 8 Bossen besiegt/.test(e.summary) && /noch 5 von 8 Bossen/.test(e.steps[0].title), e);
+  saved(8, 8);
+  read();
+  e = entryOf(env, goal.uid).result;
+  ok("A16 Punkt 3: alle 8 Bosse besiegt: geschafft, mit 'frei ab'", e.done === true && e.progress === 1 && /Diese Woche erledigt/.test(e.summary), e);
+  same("A16 Punkt 3: die Meldung kam einmal", eventsOf(env, "done").filter((x) => x[1] === goal.uid).length, 1);
+  // Reset: keine ID mehr, dann wieder durch: zweite Meldung
+  env.exec("Mock.saved = {}");
+  read();
+  ok("A16 Punkt 1: nach dem Reset ist das Raid-Ziel wieder offen", entryOf(env, goal.uid).result.done === false);
+  saved(8, 8);
+  read();
+  entryOf(env, goal.uid);
+  same("A16 Punkt 1: nach dem Reset und erneutem Durchspielen meldet sich das Raid-Ziel noch einmal", eventsOf(env, "done").filter((x) => x[1] === goal.uid).length, 2);
+  // Das Spiel liefert keine Bossanzahl: wie bisher "im Raid gewesen", und der Text sagt es
+  saved(null, null);
+  read();
+  e = entryOf(env, goal.uid).result;
+  ok("A16 Punkt 3: ohne Bossanzahl gilt 'im Raid gewesen', und der Text nennt das", e.done === true && /Das Spiel nennt die Bosse nicht/.test(e.summary) && /frei ab/.test(e.summary), e);
+  // Ohne Raid-Ziel und mit eingeschaltetem Schalter bleibt alles wie vorher
+  env.exec(`ns.Goals.removeUid(${JSON.stringify(goal.uid)}) ns.Reminders.setEnabled('lockouts', true)`);
+  saved(8, 2);
+  read();
+  ok("A16 Punkt 2: Schalter an: die Zeile zeigt die Raid-ID wie vorher", /Onyxia/.test(env.ev("ns.Lockouts.line(ns.db.chars[ns.charKey()])") || ""));
+  env.clean("A16b");
+}
+
+// 4. Ein Tagesbeginn überall (6 Uhr)
+function ablaufA16c_Spieltag(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  setTime(env, localEpoch(2026, 11, 19, 5, 30));
+  same("A16 Punkt 4: Planner.today ist der Spieltag: 5:30 gehört zum Vortag", env.ev("ns.Planner.today()"), "2026-11-18");
+  setTime(env, localEpoch(2026, 11, 19, 6, 30));
+  same("A16 Punkt 4: Planner.today: 6:30 gehört zum neuen Tag", env.ev("ns.Planner.today()"), "2026-11-19");
+  const keys = () => env.ev("(function() local t = {} for _, r in ipairs(ns.Reminders.list()) do t[#t + 1] = r.key end return t end)()");
+  env.exec(`ns.Upkeep.state = { char = ns.charKey(), lowest = 5, average = 10 } ns.Reminders.invalidate()`);
+  ok("A16 Punkt 4: die Verbrauchs-Erinnerung trägt den Spieltag (6 Uhr) im Schlüssel", keys().includes(`upkeep:dur:${KEY}:2026-11-19`), keys());
+  setTime(env, localEpoch(2026, 11, 19, 5, 30));
+  env.exec("ns.Reminders.invalidate()");
+  ok("A16 Punkt 4: um 5:30 gilt noch der Vortag", keys().includes(`upkeep:dur:${KEY}:2026-11-18`), keys());
+  // Post: der Schlüssel hängt nicht an der Uhrzeit des Öffnens
+  setTime(env, localEpoch(2026, 11, 19, 12, 0));
+  const expiry = localEpoch(2026, 11, 21, 12, 0);
+  env.exec(`ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = ${expiry}, hasItems = true, money = 0 } } ns.Reminders.invalidate()`);
+  const mailKey = () => keys().find((k) => k.startsWith("mail:"));
+  const first = mailKey();
+  env.exec(`ns.db.chars[ns.charKey()].mailExpiry[1].expiresAt = ${expiry + 3000} ns.Reminders.invalidate()`);
+  same("A16 Punkt 4: derselbe Brief hat nach dem erneuten Lesen (anderer Ablaufzeitpunkt, derselbe Tag) denselben Schlüssel", mailKey(), first);
+  same("A16 Punkt 4: der Schlüssel trägt den Spieltag des Ablaufs", first, `mail:${KEY}:2026-11-21`);
+  env.clean("A16c");
+}
+
+// 5. Alte Post zählt nicht als "heute gesammelt"
+function ablaufA16d_PostStart(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec(`Mock.addMail{ sender = "Freund", items = { { id = 6001, count = 7 } } }`);
+  const today = make(env, { id: "items", span: "today", param: 6001, target: 5 }).goal;
+  same("A16 Punkt 5: der Briefkasten war beim Anlegen noch nie gelesen", [today.mailKnown, today.base], [false, 12]);
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  env.exec("Mock.closeMail()");
+  const e = entryOf(env, today.uid).result;
+  ok("A16 Punkt 5: die Post von vorher zählt nicht als heute gesammelt (0 von 5)", e.progress === 0 && e.valueText === "0 / 5" && e.done === false, e);
+  same("A16 Punkt 5: der Startwert hat den Post-Anteil übernommen", [env.ev(`ns.Goals.byUid(${JSON.stringify(today.uid)}).base`), env.ev(`ns.Goals.byUid(${JSON.stringify(today.uid)}).mailKnown`)], [19, true]);
+  env.exec("Mock.put(0, 10, 6001, 5)");
+  env.fire("BAG_UPDATE_DELAYED");
+  env.advance(2);
+  ok("A16 Punkt 5: was danach dazukommt, zählt", entryOf(env, today.uid).result.done === true && entryOf(env, today.uid).result.valueText === "5 / 5");
+  // Bei schon gelesenem Briefkasten gibt es nichts nachzuziehen
+  const known = make(env, { id: "items", span: "today", param: 6001, target: 6 }).goal;
+  same("A16 Punkt 5: war der Briefkasten schon gelesen, bleibt der Startwert", [known.mailKnown, known.base], [true, known.base]);
+  env.clean("A16d");
+}
+
+// 6 und 7. Tageswechsel überlebt einen Fehler; offene Heute-Ziele werden vor Tageswechsel und Logout gemessen
+function ablaufA16e_Tageswechsel(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec(`Mock.rcount = 0 ns.Goals.rollover = function() Mock.rcount = Mock.rcount + 1 error("kaputt") end`);
+  env.fire("PLAYER_ENTERING_WORLD", true, false);
+  env.advance(125);
+  ok("A16 Punkt 6: ein Fehler im Tageswechsel hält den Zeitgeber nicht an (er läuft jede Minute weiter)", env.ev("Mock.rcount") >= 3, env.ev("Mock.rcount"));
+  env.exec("Mock.forgetErrors()");
+  env.clean("A16e Fehler");
+
+  // Punkt 7: Messung durch den Zeitgeber vor dem Tageswechsel
+  const e1 = new Env(env.variant);
+  e1.boot();
+  e1.advance(2);
+  barOff(e1);
+  setTime(e1, localEpoch(2026, 11, 19, 23, 50));
+  const g = make(e1, { id: "items", span: "today", param: 6001, target: 5 }).goal;
+  e1.exec("Mock.put(0, 10, 6001, 5)");
+  e1.fire("BAG_UPDATE_DELAYED");
+  e1.advance(2);
+  const stored = (e, uid, field) => e.ev(`ns.Goals.byUid(${JSON.stringify(uid)}).${field}`);
+  ok("A16 Punkt 7: Leiste und Meldungen sind aus: bisher hat niemand das Ziel ausgewertet", stored(e1, g.uid, "lastDone") === null, stored(e1, g.uid, "lastDone"));
+  e1.advance(61);
+  same("A16 Punkt 7: der Minutentakt misst die offenen Heute-Ziele (erreicht)", stored(e1, g.uid, "lastDone"), true);
+  e1.exec("Mock.removeItem(0, 10)");
+  e1.fire("BAG_UPDATE_DELAYED");
+  e1.advance(2);
+  setTime(e1, localEpoch(2026, 11, 20, 6, 30));
+  e1.exec("ns.Goals.rollover()");
+  same("A16 Punkt 7: 'Gestern offen' ist richtig: das gestern erreichte Ziel steht dort nicht", e1.ev("#ns.db.carryOver"), 0);
+  same("A16 Punkt 7: es steht im Verlauf", e1.ev("ns.Goals.history()").map((h) => h.uid), [g.uid]);
+  e1.clean("A16e Messen");
+
+  // Punkt 7: vor dem Logout
+  const e2 = new Env(env.variant);
+  e2.boot();
+  e2.advance(2);
+  barOff(e2);
+  setTime(e2, localEpoch(2026, 11, 19, 23, 50));
+  const g2 = make(e2, { id: "items", span: "today", param: 6001, target: 5 }).goal;
+  e2.exec("Mock.put(0, 10, 6001, 5)");
+  e2.fire("BAG_UPDATE_DELAYED");
+  e2.advance(2);
+  e2.fire("PLAYER_LOGOUT");
+  same("A16 Punkt 7: vor dem Logout wird noch einmal gemessen", stored(e2, g2.uid, "lastDone"), true);
+  e2.clean("A16e Logout");
+}
+
+// 8. Kontoweite Ziele ("*") im Verlauf mit lesbarem Titel
+function ablaufA16f_KontoTitel(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec(`ns.db.chars[ns.charKey()].money = 50000000
+    ns.db.goals[#ns.db.goals + 1] = { id = "gold", uid = "konto1", char = "*", span = "today", day = "1999-01-01", target = 1000000 }
+    ns.Goals.rollover()`);
+  const h = env.ev("ns.Goals.history()");
+  ok("A16 Punkt 8: das kontoweite Ziel steht mit einem lesbaren Titel im Verlauf, nicht mit der rohen Kennung", h.length === 1 && h[0].title !== "gold" && /Gold/.test(h[0].title), h);
+  env.clean("A16f");
+}
+
+// 9, 12, 15. Gold nur ganz; Rückfrage mit Titel; Mindestwert im Fehlertext; "Alle fortsetzen" meldet Fehler
+function ablaufA16g_Eingaben(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.setLanguage('de')");
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  const goldWhole = "Nur ganze Goldbeträge, zum Beispiel 25. Ohne Komma und Punkt.";
+  w.open();
+  w.tile("gold");
+  w.text(2, "2,5");
+  same("A16 Punkt 9: Assistent: '2,5' wird nicht still zu 25, es steht ein Satz da", [env.ev(`${WZ}.ui.slots[2].edit:GetText()`), w.slotError(2)], ["2,5", goldWhole]);
+  w.next();
+  same("A16 Punkt 9: Assistent: mit '2,5' geht es nicht weiter", [w.step(), w.slotError(2)], [2, goldWhole]);
+  w.text(2, "2.5");
+  w.next();
+  same("A16 Punkt 9: auch '2.5' wird abgewiesen", w.step(), 2);
+  w.text(2, "0");
+  w.next();
+  ok("A16 Punkt 15: der Mindestwert steht im Fehlertext (1 G)", /Der kleinste erlaubte Wert ist 1 G\./.test(w.slotError(2)), w.slotError(2));
+  w.text(2, "6000");
+  w.next();
+  same("A16 Punkt 9: mit ganzem Betrag geht es weiter", w.step(), 3);
+  w.cancel();
+  // Leiste: Zielwert ändern
+  const g = make(env, { id: "gold", span: "long", target: 90000000 }).goal;
+  env.exec(`${BAR}.openMenu(${JSON.stringify(g.uid)})`);
+  env.exec(`local t = ${BAR}.ui.menu.items.target t._scripts.OnClick(t)`);
+  env.exec(`${BAR}.ui.dialog.edit:SetText("2,5") local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
+  same("A16 Punkt 9: Leiste: '2,5' bleibt offen mit einem Satz, das Ziel ist unverändert", [env.ev(`${BAR}.ui.dialog.frame:IsShown()`), env.ev(`${BAR}.ui.dialog.error:GetText()`), env.ev(`ns.Goals.byUid(${JSON.stringify(g.uid)}).target`)], [true, goldWhole, 90000000]);
+  env.exec(`${BAR}.ui.dialog.edit:SetText("0") local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
+  ok("A16 Punkt 15: Leiste: der Mindestwert steht im Satz", /Der kleinste erlaubte Wert ist 1 G\./.test(env.ev(`${BAR}.ui.dialog.error:GetText()`)), env.ev(`${BAR}.ui.dialog.error:GetText()`));
+  env.exec(`local n = ${BAR}.ui.dialog.no n._scripts.OnClick(n)`);
+  // Rückfrage nennt das Ziel
+  const c = make(env, { id: "counter", span: "long", text: "Mein Zähler", target: 3 }).goal;
+  env.exec(`${BAR}.openMenu(${JSON.stringify(c.uid)})`);
+  env.exec(`local t = ${BAR}.ui.menu.items.remove t._scripts.OnClick(t)`);
+  same("A16 Punkt 12: die Rückfrage zum Entfernen nennt das Ziel", [env.ev(`${BAR}.ui.dialog.text:GetText()`), env.ev(`${BAR}.ui.dialog.hint:GetText()`)], ["Dieses Ziel wirklich entfernen?", "Mein Zähler"]);
+  env.exec(`local n = ${BAR}.ui.dialog.no n._scripts.OnClick(n)`);
+  // Alle fortsetzen meldet, wenn etwas nicht ging
+  env.exec(`ns.db.carryOver = { { id = "counter", uid = "c1", char = ns.charKey(), span = "today", day = "1999-01-01", text = "Alt eins", target = 3 },
+    { id = "kaputt", uid = "c2", char = ns.charKey(), span = "today", day = "1999-01-01", text = "Alt zwei", target = 3 } }`);
+  env.clearChat();
+  same("A16 Punkt 15: 'Alle fortsetzen' liefert Erfolge und Fehlschläge", env.ev("{ ns.Goals.resumeAll() }"), [1, 1]);
+  ok("A16 Punkt 15: eine Chatzeile nennt, dass etwas nicht ging", /1 von 2 Zielen konnten nicht wieder aufgenommen werden/.test(env.chat()), env.chat());
+  same("A16 Punkt 15: das nicht aufgenommene Ziel bleibt unter Gestern offen", env.ev("#ns.db.carryOver"), 1);
+  env.exec("Mock.forgetErrors()");
+  env.clean("A16g");
+}
+
+// 10. Kleinere Auswertungsfehler
+function ablaufA16h_Auswertung(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.setLanguage('de')");
+  barOff(env);
+  wizardWorld(env);
+  // Stufe: auf der Höchststufe nicht anbieten
+  env.exec("ns.db.chars[ns.charKey()].level = 60 ns.Goals.invalidate()");
+  same("A16 Punkt 10: Stufen-Ziel auf Höchststufe wird nicht angeboten (langfristig und heute)", [env.ev(`{ ns.Goals.offer("level", "long") }`), env.ev(`{ ns.Goals.offer("level", "today") }`)], [[false, "reasonOfferMaxLevel"], [false, "reasonOfferMaxLevel"]]);
+  env.exec("ns.db.chars[ns.charKey()].level = 40 ns.Goals.invalidate()");
+  same("A16 Punkt 10: darunter wird es angeboten", env.ev(`{ ns.Goals.offer("level", "long") }`), [true]);
+  // Ruf: Zielstufe nicht über der aktuellen
+  same("A16 Punkt 10: Ruf-Zielstufe gleich der aktuellen Stufe wird abgelehnt", make(env, { id: "reputation", span: "long", param: 81, target: 5 }).err, "goalErrRepStage");
+  same("A16 Punkt 10: Ruf-Zielstufe unter der aktuellen Stufe wird abgelehnt", make(env, { id: "reputation", span: "long", param: 76, target: 5 }).err, "goalErrRepStage");
+  const higher = make(env, { id: "reputation", span: "long", param: 81, target: 6 });
+  ok("A16 Punkt 10: eine höhere Zielstufe wird angenommen", higher.err === null && higher.goal, higher);
+  same("A16 Punkt 10: der Assistent belegt die Zielstufe mit der nächsthöheren vor", env.ev(`ns.Goals.fields("reputation", "long")[2].default`), 6);
+  // Beruf: sprachunabhängige Kennung
+  env.exec(`ns.db.chars[ns.charKey()].professions = { { name = "Schmiedekunst", rank = 150, maxRank = 300, id = 164 } } ns.Goals.invalidate()`);
+  const prof = make(env, { id: "profession", span: "long", param: "Schmiedekunst", target: 225 }).goal;
+  same("A16 Punkt 10: das Berufs-Ziel merkt die Nummer des Berufs", prof.skill, 164);
+  env.exec(`ns.db.chars[ns.charKey()].professions = { { name = "Blacksmithing", rank = 160, maxRank = 300, id = 164 } } ns.Goals.invalidate()`);
+  let e = entryOf(env, prof.uid).result;
+  ok("A16 Punkt 10: nach einem Sprachwechsel des Spiels (anderer Berufsname) wird das Ziel über die Nummer gefunden", !e.unavailable && e.current === 160 && /Blacksmithing/.test(e.title), e);
+  same("A16 Punkt 10: der gespeicherte Name folgt der Spielsprache", env.ev(`ns.Goals.byUid(${JSON.stringify(prof.uid)}).param`), "Blacksmithing");
+  // Übernahme: ein altes Ziel ohne Nummer bekommt sie beim Auswerten
+  env.exec(`ns.db.goals[#ns.db.goals + 1] = { id = "profession", uid = "pold", char = ns.charKey(), span = "long", param = "Blacksmithing", target = 300 } ns.Goals.invalidate()`);
+  e = entryOf(env, "pold").result;
+  same("A16 Punkt 10: ein vorhandenes Ziel ohne Nummer übernimmt sie", [e.unavailable === undefined, env.ev(`ns.Goals.byUid("pold").skill`)], [true, 164]);
+  // Berufe ohne Nummer vom Spiel: es bleibt beim Namen
+  env.exec(`ns.db.chars[ns.charKey()].professions = { { name = "Kochen", rank = 40, maxRank = 75 } } ns.Goals.invalidate()`);
+  const cook = make(env, { id: "profession", span: "long", param: "Kochen", target: 75 }).goal;
+  ok("A16 Punkt 10: ohne Nummer vom Spiel bleibt es beim Namen", cook && cook.skill === undefined && entryOf(env, cook.uid).result.current === 40, cook);
+  env.clean("A16h");
+}
+
+// 13 und 14: schon erreichte Ziele im Assistenten; Gold farmen zeigt "Heute bisher"
+function ablaufA16i_Assistent(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.setLanguage('de')");
+  barOff(env);
+  wizardWorld(env);
+  const w = wiz(env);
+  // Punkt 14: Gold farmen zeigt, was heute dazukam
+  env.exec("ns.db.chars[ns.charKey()].ledger = { day = ns.dayKey(), gross = 0, net = 12500, ownMail = 0, start = 0 }");
+  w.open();
+  w.tile("gold");
+  w.kind(2);
+  same("A16 Punkt 14: 'Gold farmen' zeigt 'Heute bisher: +X' statt des ganzen Vermögens", w.live(), "Heute bisher: +1 G 25 S.");
+  w.cancel();
+  // Punkt 13: schon erreichte Ziele
+  const state3 = () => [w.step(), env.ev(`${WZ}.ui.next:IsEnabled()`)];
+  w.open();
+  w.tile("profession");
+  if (w.span() !== "long") w.span3("long");
+  env.exec(`${WZ}.state.vals.target = "150"`);
+  w.next();
+  ok("A16 Punkt 13: Beruf auf den Rang, den er schon hat (150): Hinweis, Anlegen gesperrt", w.step() === 3 && /Das hast du schon erreicht/.test(w.general()) && state3()[1] === false, [w.step(), w.general()]);
+  const n = w.count();
+  w.next();
+  same("A16 Punkt 13: es wird nichts angelegt", [w.count(), w.step()], [n, 3]);
+  w.back();
+  env.exec(`${WZ}.state.vals.target = "200"`);
+  w.next();
+  ok("A16 Punkt 13: mit höherem Rang kein Hinweis mehr, Anlegen frei", w.step() === 3 && w.general() === "" && state3()[1] === true, [w.step(), w.general()]);
+  w.cancel();
+  env.clean("A16i");
+}
+
 // B1: alle Kategorien durchklicken bis "Ziel anlegen"
 function ablaufB1a_AblaufKategorien(env) {
   const nothing = env.variant === "nothing";
@@ -7019,8 +7350,16 @@ function ablaufB1a_AblaufKategorien(env) {
   w.next();
   same("B1 Gold: Weiter führt zu Schritt 3 mit dem Ziel als Satz", [w.step(), w.heading()], [3, "Für wann?"]);
   ok("B1 Gold: der Kontrollsatz nennt den Zeitraum und das Ziel", /^Langfristig: Gold sparen: /.test(w.sentence()), w.sentence());
+  // 0.11.1: 1000 Gold hat der Charakter schon (5000): "Das hast du schon erreicht", das Anlegen ist gesperrt
+  ok("B1 Gold: schon erreicht (1000 von 5000 Gold vorhanden): Hinweis mit dem Bestand, Anlegen gesperrt", /Das hast du schon erreicht: Du hast gerade 5000 G/.test(w.general()) && env.ev(`${WZ}.ui.next:IsEnabled()`) === false, w.general());
   w.next();
-  same("B1 Gold: 'Ziel anlegen' legt das Ziel an und schließt den Ablauf", [w.count(), w.shown(), w.last().id, w.last().span, w.last().target], [n + 1, false, "gold", "long", 10000000]);
+  same("B1 Gold: bei schon erreichtem Ziel legt 'Ziel anlegen' nichts an", [w.count(), w.shown(), w.step()], [n, true, 3]);
+  w.back();
+  w.text(2, "6000");
+  w.next();
+  ok("B1 Gold: mit höherem Betrag kein Hinweis mehr, Anlegen frei", w.general() === "" && env.ev(`${WZ}.ui.next:IsEnabled()`) === true, w.general());
+  w.next();
+  same("B1 Gold: 'Ziel anlegen' legt das Ziel an und schließt den Ablauf", [w.count(), w.shown(), w.last().id, w.last().span, w.last().target], [n + 1, false, "gold", "long", 60000000]);
   ok("B1 Gold: eine Chatzeile nennt das angelegte Ziel", /Ziel angelegt: Langfristig: Gold sparen/.test(env.chat()), env.chat());
 
   w.open();
@@ -7528,7 +7867,7 @@ function ablaufB2b_Menue(env) {
   // Zielwert bei Gold: in Gold
   open(env.ev(`(function() for _, r in ipairs(${BAR}.ui.rows) do if r:IsShown() and r.title:GetText():find("farmen") then return r.title:GetText() end end end)()`));
   menuClick("target");
-  same("B2 Zielwert bei Gold: der Betrag steht in Gold (100)", [env.ev(`${BAR}.ui.dialog.edit:GetText()`), env.ev(`${BAR}.ui.dialog.hint:GetText()`)], ["100", "Betrag in Gold, zum Beispiel 100"]);
+  same("B2 Zielwert bei Gold: der Betrag steht in Gold (100)", [env.ev(`${BAR}.ui.dialog.edit:GetText()`), env.ev(`${BAR}.ui.dialog.hint:GetText()`)], ["100", "Betrag in ganzen Gold, zum Beispiel 100"]);
   env.exec(`${BAR}.ui.dialog.edit:SetText("250") local y = ${BAR}.ui.dialog.yes y._scripts.OnClick(y)`);
   same("B2 Zielwert bei Gold: 250 Gold = 2.500.000 Kupfer", env.ev(`ns.Goals.byUid(${JSON.stringify(g.uid)}).target`), 2500000);
   // Ziele ohne Zahl: der Eintrag ist aus
@@ -7575,11 +7914,9 @@ function ablaufB2c_GesternOffen(env) {
   rows = barRows(env);
   same("B2 'Wieder aufnehmen': ein neues Heute-Ziel mit demselben Zielwert, aus 'Gestern offen' weg", [env.ev("#ns.Goals.carryOver()"), rows.map((r) => r.title).slice(0, 4), env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.text == 'Gestern A' then return { g.span, g.target, g.day == ns.dayKey(), g.count } end end end)()")], [1, [caps("Gestern offen", "GESTERN OFFEN"), "Gestern B", caps("Heute", "HEUTE"), "Gestern A"], ["today", 5, true, 0]]);
   barClick(env, barRowOf(env, "Gestern B").i, "btnB");
-  if (BOOK) {
-    // 0.10.1 nach Prüfung: im Zauberbuch fragt das Kreuz kurz nach; erst "Ja, weglegen" wirft das Ziel weg
-    same("B2 Zauberbuch: 'Weg damit' fragt erst nach, das Ziel steht noch da", [env.ev("#ns.Goals.carryOver()"), env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("ns.GoalBar.ui.dialog.text:GetText()")], [1, true, "Ziel weglegen? Es steht dann nicht mehr unter „Gestern offen“."]);
-    env.exec("local d = ns.GoalBar.ui.dialog d.yes._scripts.OnClick(d.yes)");
-  }
+  // 0.11.1: in allen drei Aussehen fragt "Weg damit" kurz nach; erst "Ja, weglegen" wirft das Ziel weg
+  same("B2 'Weg damit' fragt erst nach, das Ziel steht noch da", [env.ev("#ns.Goals.carryOver()"), env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("ns.GoalBar.ui.dialog.text:GetText()")], [1, true, "Ziel weglegen? Es steht dann nicht mehr unter „Gestern offen“."]);
+  env.exec("local d = ns.GoalBar.ui.dialog d.yes._scripts.OnClick(d.yes)");
   same("B2 'Weg damit' wirft es weg", [env.ev("#ns.Goals.carryOver()"), barRows(env).some((r) => r.title === caps("Gestern offen", "GESTERN OFFEN"))], [0, false]);
   // Alle wieder aufnehmen
   setTime(env, localEpoch(2026, 11, 21, 7));
@@ -7600,10 +7937,8 @@ function ablaufB2c_GesternOffen(env) {
   const row = focus(env, "e.kind == 'carry'");
   same("B4 Karten in 'Gestern offen': Knöpfe 'Wieder aufnehmen' und 'Weg damit'", [env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].show)`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].hide)`), env.ev(`ns.Hub.ui.rows[${row}].where:GetText()`)], ["Wieder aufnehmen", "Weg damit", "Gestern offen"]);
   env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide)`);
-  if (BOOK) {
-    same("B4 Zauberbuch: 'Weg damit' fragt erst nach (Rückfrage im Fenster), das Ziel steht noch da", [env.ev("#ns.Goals.carryOver()"), env.ev("ns.Hub.ui.confirm:IsShown()"), env.ev("ns.Hub.ui.confirmText:GetText()")], [n, true, "Ziel weglegen? Es steht dann nicht mehr unter „Gestern offen“."]);
-    env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
-  }
+  same("B4 (0.11.1, alle Aussehen): 'Weg damit' fragt erst nach (Rückfrage im Fenster), das Ziel steht noch da", [env.ev("#ns.Goals.carryOver()"), env.ev("ns.Hub.ui.confirm:IsShown()"), env.ev("ns.Hub.ui.confirmText:GetText()")], [n, true, "Ziel weglegen? Es steht dann nicht mehr unter „Gestern offen“."]);
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
   same("B4 'Weg damit' im Fenster entfernt das Ziel auch aus der Leiste", env.ev("#ns.Goals.carryOver()"), n - 1);
   noForbidden(env, "B2 Gestern offen");
   env.clean("B2 Gestern offen");
@@ -7768,7 +8103,7 @@ function ablaufB3b_LoginHinweis(env) {
   off.boot({ before: carry(2) });
   off.exec("ns.db.settings.goals.milestones = false");
   off.advance(8);
-  ok("B3 Login: abgeschaltet (Fortschritt im Chat melden aus): keine Zeile", !/von gestern/.test(off.chat()), off.chat());
+  ok("B3 Login: der Hinweis hängt nicht mehr am Schalter 'Fortschritt im Chat melden' (0.11.1): die Zeile kommt trotzdem", /von gestern/.test(off.chat()), off.chat());
   const none = new Env(env.variant);
   none.boot({ before: carry(0) });
   none.advance(8);
@@ -8368,7 +8703,7 @@ function ablaufT1_BeideAussehen(env) {
     e.exec("ns.GoalWizard.open()");
     e.exec("local t = ns.GoalWizard.ui.tileList[2] t._scripts.OnClick(t)");
     e.exec("local n = ns.GoalWizard.ui.next n._scripts.OnClick(n)");
-    if (!nothing) ok(`${tag}: Ablauf Schritt 3 mit Kontrollsatz`, e.ev("ns.GoalWizard.state.step") === 3 && e.ev("ns.GoalWizard.ui.sentence:GetText()").length > 0, e.ev("ns.GoalWizard.state.step"));
+    if (!nothing) ok(`${tag}: Ablauf Schritt 3 mit Kontrollsatz`, e.ev("ns.GoalWizard.state.step") === 3 && e.ev("ns.GoalWizard.ui.sentence:GetText()").length > 0, [e.ev("ns.GoalWizard.state.step"), e.ev("ns.GoalWizard.state.errors")]);
     e.exec("ns.GoalWizard.ui.frame:Hide()");
     // Leiste: Menü, Rückfrage, schmal
     const uid = e.ev("ns.db.goals[1].uid");
@@ -12252,6 +12587,15 @@ const PLAN = [
   [ablaufA13_Briefkasten, BOTH],
   [ablaufA14_Kampfsperre, BOTH],
   [ablaufA15_Texte, BOTH],
+  [ablaufA16a_Neumeldung, BOTH],
+  [ablaufA16b_Raid, BOTH],
+  [ablaufA16c_Spieltag, BOTH],
+  [ablaufA16d_PostStart, BOTH],
+  [ablaufA16e_Tageswechsel, BOTH],
+  [ablaufA16f_KontoTitel, BOTH],
+  [ablaufA16g_Eingaben, BOTH],
+  [ablaufA16h_Auswertung, BOTH],
+  [ablaufA16i_Assistent, BOTH],
   [ablaufB1a_AblaufKategorien, [...BOTH, "nothing"]],
   [ablaufB1b_ZurueckFehler, BOTH],
   [ablaufB1c_Gegenstand, BOTH],
