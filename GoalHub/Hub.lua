@@ -1647,7 +1647,7 @@ local function askForget(key)
 end
 
 local function newRowButton(parent, width, height, onClick)
-  return newButton(parent, width, height, onClick, "small")
+  return newButton(parent, width, height, onClick, "quiet") -- 0.11.1: ruhige Knöpfe in Listenzeilen
 end
 
 local function buildRow(index)
@@ -2504,21 +2504,28 @@ local function togglePawn()
   Hub.refreshMenu()
 end
 
-local COLUMN_WIDTH = 360
+local COLUMN_WIDTH = 420
+local FRAME_MARGIN = 2 * 16 -- der Metallrahmen sitzt außen um das Fenster: je 16 links und rechts bzw. oben und unten
 
--- 0.11.1: ein breites Fenster (die Einstellungen sind 1120 breit) darf nie breiter sein als der Bildschirm: es wird dafür verkleinert
--- (nie vergrößert). Gerechnet wird in Einheiten von UIParent, mit dem Maßstab des Hauptfensters als Eltern.
+-- 0.11.1: ein großes Fenster (die Einstellungen sind zwei Spalten breit und knapp 700 hoch) darf nie größer sein als der Bildschirm: es wird dafür
+-- verkleinert (nie vergrößert). Gerechnet wird in Einheiten von UIParent, mit dem Maßstab des Hauptfensters als Eltern; Breite und Höhe je abzüglich
+-- Rahmen (FRAME_MARGIN), die engere Seite entscheidet.
 local function fitToScreen(panel)
   local okAll, scale = pcall(function()
-    local width, screen = panel:GetWidth(), UIParent and UIParent:GetWidth()
-    if type(width) ~= "number" or type(screen) ~= "number" or width <= 0 or screen <= 0 then
+    local width, height = panel:GetWidth(), panel:GetHeight()
+    local screenW, screenH = UIParent and UIParent:GetWidth(), UIParent and UIParent:GetHeight()
+    if type(width) ~= "number" or type(screenW) ~= "number" or width <= 0 or screenW <= 0 then
       return 1
     end
     local parentScale = (ui.frame and ui.frame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
     if type(parentScale) ~= "number" or parentScale <= 0 or parentScale ~= parentScale then
       parentScale = 1
     end
-    return math.min(1, (screen - 20) / (width * parentScale))
+    local best = (screenW - FRAME_MARGIN) / (width * parentScale)
+    if type(height) == "number" and height > 0 and type(screenH) == "number" and screenH > 0 then
+      best = math.min(best, (screenH - FRAME_MARGIN) / (height * parentScale))
+    end
+    return math.min(1, best)
   end)
   Compat.callMethod(panel, "SetScale", (okAll and type(scale) == "number" and scale > 0.3) and scale or 1)
 end
@@ -2609,7 +2616,7 @@ end
 local function buildMenu()
   local panel = CreateFrame("Frame", nil, ui.frame)
   ui.menu = panel
-  panel:SetSize(COLUMN_WIDTH * 3 + 40, 508)
+  panel:SetSize(COLUMN_WIDTH * 2 + 32, 520) -- zwei Spalten; die Höhe wird am Ende nach dem Inhalt gesetzt
   panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
   panel:EnableMouse(true)
@@ -2732,6 +2739,31 @@ local function buildMenu()
     ui.menu:Hide()
     ns.Diagnose.run()
   end, "menuDiagnoseTip")
+  -- Erinnerungen: unter "Allgemein" in derselben Spalte (0.11.1: zwei Spalten statt drei)
+  y = y - 6
+  set.remindersHeading = heading()
+  for _, rem in ipairs(REMINDERS) do
+    local name = rem[1]
+    set.rem[name] = checkRow(name, function()
+      toggleReminder(name)
+    end, nil, true)
+  end
+  local colEnd1 = y
+  -- Spalte 2: Hilfen, Bewertung
+  column(2)
+  set.helpsHeading = heading()
+  for _, act in ipairs(ACTS) do
+    local name = act[1]
+    set.acts[name] = checkRow(name, function()
+      toggleAct(name)
+    end, nil, true)
+  end
+  -- Schätze (0.8.1): der Abschnitt "Kann weg" an oder aus, mit Satz "wofür"
+  set.obsolete = checkRow("obsolete", toggleObsolete, "setObsoleteTip", true)
+  -- Darstellung (0.8.0): Effekte an oder aus, mit Satz "wofür"
+  y = y - 6
+  set.effects = checkRow("effects", toggleEffects, "setEffectsTip", true)
+  -- Bewertung: unter den Hilfen in Spalte 2
   y = y - 6
   set.ratingHeading = heading()
   set.roleLabel = label()
@@ -2756,29 +2788,8 @@ local function buildMenu()
     ui.menu:Hide()
     Hub.openGoalMenu()
   end, "gsOpenTip")
-  -- Spalte 2: Hilfen
-  column(2)
-  set.helpsHeading = heading()
-  for _, act in ipairs(ACTS) do
-    local name = act[1]
-    set.acts[name] = checkRow(name, function()
-      toggleAct(name)
-    end, nil, true)
-  end
-  -- Schätze (0.8.1): der Abschnitt "Kann weg" an oder aus, mit Satz "wofür"
-  set.obsolete = checkRow("obsolete", toggleObsolete, "setObsoleteTip", true)
-  -- Darstellung (0.8.0): Effekte an oder aus, mit Satz "wofür"
-  y = y - 6
-  set.effects = checkRow("effects", toggleEffects, "setEffectsTip", true)
-  -- Spalte 3: Erinnerungen
-  column(3)
-  set.remindersHeading = heading()
-  for _, rem in ipairs(REMINDERS) do
-    local name = rem[1]
-    set.rem[name] = checkRow(name, function()
-      toggleReminder(name)
-    end, nil, true)
-  end
+  local colEnd2 = y
+  panel:SetHeight(-math.min(colEnd1, colEnd2) + 12)
   panel:Hide()
 end
 

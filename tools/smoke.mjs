@@ -261,7 +261,7 @@ function ablauf01Start(env) {
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
   ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.11\.0 geladen/g) || []).length === 1, env.chat());
-  same("/goalhub, /gh und /wm angemeldet", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", "/wm"]);
+  same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
   // Entprellen: viele Ereignisse hintereinander ergeben genau einen Lesedurchgang
@@ -499,7 +499,7 @@ function ablauf07ItemDetailsNil(env) {
 function ablauf08FastNichts(env) {
   env.boot();
   same("Sprache ohne GetLocale: Englisch", env.ev("ns.lang"), "en");
-  same("/goalhub, /gh und /wm angemeldet", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", "/wm"]);
+  same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   same("/goalhub ist bekannt", env.ev("Mock.slash('/goalhub')"), true);
   same("/goalhub ohne Vorlagen: schlichtes Ersatzfenster ist gebaut und offen", [env.ev("ns.Hub.ui.frame ~= nil"), env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.ui.template")], [true, true, null]);
   env.clearChat();
@@ -749,27 +749,39 @@ function zusatzDaten(env) {
   newer.clean("neueres Schema");
 }
 
-// Zusatz: /gh und /wm nur anmelden, wenn sie frei sind (lückenlos nummeriert)
+// Zusatz: /goalhub immer, /gh nur wenn es bei PLAYER_LOGIN frei ist; /wm gibt es nicht mehr (0.11.1-g)
 function zusatzSlash(env) {
   env.boot();
   same("/goalhub ist angemeldet", env.ev("SLASH_GOALHUB1"), "/goalhub");
-  same("/gh und /wm frei: angemeldet", [env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/gh", "/wm"]);
-  same("/gh und /wm sind dem Spiel bekannt", [env.ev("Mock.slash('/gh')"), env.ev("Mock.slash('/wm')")], [true, true]);
+  same("/gh frei: angemeldet, sonst nichts (kein /wm)", [env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/gh", null]);
+  same("/gh ist dem Spiel bekannt, /wm nicht", [env.ev("Mock.slash('/gh')"), env.ev("Mock.slash('/wm')")], [true, false]);
   const taken = new Env(env.variant);
-  taken.boot({ before: `SLASH_ANDERES1 = "/wm"` });
-  same("/wm von anderem Addon belegt: nicht überschrieben, /gh bekommt die 2", [taken.ev("SLASH_GOALHUB1"), taken.ev("SLASH_GOALHUB2"), taken.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
-  same("/wm gehört weiter dem anderen Addon", taken.ev("SLASH_ANDERES1"), "/wm");
-  const ghTaken = new Env(env.variant);
-  ghTaken.boot({ before: `SLASH_ANDERES1 = "/gh"` });
-  same("/gh belegt, /wm frei: /wm bekommt die 2 (lückenlos)", [ghTaken.ev("SLASH_GOALHUB2"), ghTaken.ev("SLASH_GOALHUB3")], ["/wm", null]);
+  taken.boot({ before: `SLASH_ANDERES1 = "/gh"` });
+  same("/gh von anderem Addon belegt: nicht überschrieben, nur /goalhub", [taken.ev("SLASH_GOALHUB1"), taken.ev("SLASH_GOALHUB2"), taken.ev("SLASH_GOALHUB3")], ["/goalhub", null, null]);
+  same("/gh gehört weiter dem anderen Addon", taken.ev("SLASH_ANDERES1"), "/gh");
+  const wmTaken = new Env(env.variant);
+  wmTaken.boot({ before: `SLASH_ANDERES1 = "/wm"` });
+  same("/wm von anderem Addon belegt: GoalHub rührt es nicht an, /gh bleibt", [wmTaken.ev("SLASH_GOALHUB2"), wmTaken.ev("SLASH_GOALHUB3"), wmTaken.ev("SLASH_ANDERES1")], ["/gh", null, "/wm"]);
   const hashed = new Env(env.variant);
-  hashed.boot({ before: `hash_SlashCmdList = { ["/WM"] = true }` });
-  same("/wm in hash_SlashCmdList belegt: nicht angemeldet", [hashed.ev("SLASH_GOALHUB2"), hashed.ev("SLASH_GOALHUB3")], ["/gh", null]);
+  hashed.boot({ before: `hash_SlashCmdList = { ["/GH"] = true }` });
+  same("/gh in hash_SlashCmdList belegt: nicht angemeldet", [hashed.ev("SLASH_GOALHUB2"), hashed.ev("SLASH_GOALHUB3")], [null, null]);
   const lower = new Env(env.variant);
-  lower.boot({ before: `SLASH_ANDERES1 = "/WM"` });
-  same("/WM groß geschrieben zählt als belegt", [lower.ev("SLASH_GOALHUB2"), lower.ev("SLASH_GOALHUB3")], ["/gh", null]);
+  lower.boot({ before: `SLASH_ANDERES1 = "/GH"` });
+  same("/GH groß geschrieben zählt als belegt", [lower.ev("SLASH_GOALHUB2"), lower.ev("SLASH_GOALHUB3")], [null, null]);
+  // 0.11.1-g: die Prüfung läuft erst bei PLAYER_LOGIN, nicht beim Laden der Datei: ein Addon, das nach GoalHub lädt, gewinnt
+  const late = new Env(env.variant);
+  late.boot({ login: false });
+  late.exec(`Mock.fire("ADDON_LOADED", "GoalHub")`);
+  same("nach ADDON_LOADED: nur /goalhub, /gh noch nicht geprüft", [late.ev("SLASH_GOALHUB1"), late.ev("SLASH_GOALHUB2")], ["/goalhub", null]);
+  late.exec(`SLASH_SPAETES1 = "/gh"`);
+  late.exec(`Mock.fire("PLAYER_LOGIN")`);
+  same("/gh erst nach dem Laden von GoalHub, aber vor PLAYER_LOGIN belegt: GoalHub nimmt es nicht", [late.ev("SLASH_GOALHUB2"), late.ev("SLASH_SPAETES1")], [null, "/gh"]);
+  const lateFree = new Env(env.variant);
+  lateFree.boot({ login: false });
+  lateFree.exec(`Mock.fire("ADDON_LOADED", "GoalHub") Mock.fire("PLAYER_LOGIN")`);
+  same("PLAYER_LOGIN ohne Belegung: /gh ist da", lateFree.ev("SLASH_GOALHUB2"), "/gh");
   same("Datenbank heißt GoalHubDB, WaymarkDB entsteht nirgends", [env.ev("type(_G.GoalHubDB)"), env.ev("_G.WaymarkDB == nil")], ["table", true]);
-  for (const e of [env, taken, ghTaken, hashed, lower]) e.clean("Slash");
+  for (const e of [env, taken, wmTaken, hashed, lower, late, lateFree]) e.clean("Slash");
 }
 
 // Zusatz: ns.safe, ns.after
@@ -1133,7 +1145,7 @@ function zusatzEngineKampf(env) {
 function zusatzTexte(env) {
   env.boot();
   same("Geld de", [env.ev("ns.formatMoney(123456)"), env.ev("ns.formatMoney(10000)"), env.ev("ns.formatMoney(5)"), env.ev("ns.formatMoney(0)"), env.ev("ns.formatMoney(10005)")],
-    ["12 G 34 S 56 K", "1 G", "5 K", "0 K", "1 G 0 S 5 K"]);
+    ["12 G 34 S 56 K", "1 G", "5 K", "0 K", "1 G 5 K"]);
   env.exec("ns.setLanguage('en')");
   same("Geld en", [env.ev("ns.formatMoney(123456)"), env.ev("ns.formatMoney(100)")], ["12g 34s 56c", "1s"]);
   for (const [lang, expected] of [
@@ -3024,7 +3036,7 @@ function korrekturK8_Konto(env) {
   env.openWin();
   env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
   const line = env.ev("(function() for _, x in ipairs(ns.Hub.entries()) do if x.kind == 'note' and x.text:find('Gold auf') then return x.text end end return nil end)()");
-  ok("K8: die Summenzeile zeigt die erreichbare Summe und dahinter 'dazu … auf anderen Realms oder in der anderen Fraktion'", /300 G/.test(line) && /dazu 1200 G auf anderen Realms oder in der anderen Fraktion/.test(line), line);
+  ok("K8: die Summenzeile zeigt die erreichbare Summe und dahinter 'dazu … auf anderen Realms oder in der anderen Fraktion'", /300 G/.test(line) && /dazu 1\.200 G auf anderen Realms oder in der anderen Fraktion/.test(line), line);
   setGoals(env, []);
   const options = env.ev("(function() local t = {} for _, a in ipairs(ns.Goals.available()) do if a.id == 'gold' then for _, o in ipairs(a.options) do t[#t+1] = o.label end end end return t end)()");
   ok("K8: das Konto-Ziel heißt 'auf diesem Realm und in dieser Fraktion'", options.some((l) => /alle deine Charaktere auf diesem Realm und in dieser Fraktion/.test(l)), options);
@@ -7361,7 +7373,7 @@ function ablaufB1a_AblaufKategorien(env) {
   same("B1 Gold: Weiter führt zu Schritt 3 mit dem Ziel als Satz", [w.step(), w.heading()], [3, "Für wann?"]);
   ok("B1 Gold: der Kontrollsatz nennt den Zeitraum und das Ziel", /^Langfristig: Gold sparen: /.test(w.sentence()), w.sentence());
   // 0.11.1: 1000 Gold hat der Charakter schon (5000): "Das hast du schon erreicht", das Anlegen ist gesperrt
-  ok("B1 Gold: schon erreicht (1000 von 5000 Gold vorhanden): Hinweis mit dem Bestand, Anlegen gesperrt", /Das hast du schon erreicht: Du hast gerade 5000 G/.test(w.general()) && env.ev(`${WZ}.ui.next:IsEnabled()`) === false, w.general());
+  ok("B1 Gold: schon erreicht (1000 von 5000 Gold vorhanden): Hinweis mit dem Bestand, Anlegen gesperrt", /Das hast du schon erreicht: Du hast gerade 5\.000 G/.test(w.general()) && env.ev(`${WZ}.ui.next:IsEnabled()`) === false, w.general());
   w.next();
   same("B1 Gold: bei schon erreichtem Ziel legt 'Ziel anlegen' nichts an", [w.count(), w.shown(), w.step()], [n, true, 3]);
   w.back();
@@ -9623,7 +9635,7 @@ function ablaufD101_Design(env) {
     out["primText auf primBottom"] = ratio(T.c("primText"), T.c("primBottom")) out["primText auf primTop"] = ratio(T.c("primText"), T.c("primTop"))
     out["btnOffText auf btnOffTop"] = ratio(T.c("btnOffText"), T.c("btnOffTop")) return out end)()`);
   for (const [name, value] of Object.entries(contrast)) {
-    const need = name.startsWith("main ") ? 7 : name.startsWith("btnOff") ? 3 : 4.5;
+    const need = name.startsWith("main ") ? 7 : 4.5 /* 0.11.1-g: auch ausgeschaltete Knöpfe mindestens 4,5 : 1 (vorher 3) */;
     ok(`D101 Kontrast ${name}: mindestens ${need} : 1`, value >= need, value.toFixed(2));
   }
 
@@ -11880,7 +11892,7 @@ function ablaufF9_FarmFenster(env) {
   same("F9 Aufbau: Fenster da, Titel, Gebiet, Zustand 'Läuft'", [env.ev(`${T}.frame:IsShown()`), txt(`${T}.parts.title`), txt(`${T}.zone`), txt(`${T}.state`)], [true, "Farm-Sitzung", "Brachland", "Läuft"]);
   same("F9 Uhr als Stunden:Minuten:Sekunden", txt(`${T}.clock`), "0:00:00");
   same("F9 die Beschriftungen der Blöcke und Knöpfe", env.ev(`{ ${T}.items.label:GetText(), ${T}.itemsHour.label:GetText(), ${T}.lootValue.label:GetText(), ${T}.goldHour.label:GetText(), ${T}.coins.label:GetText(), ns.Hub.buttonText(${T}.start), ns.Hub.buttonText(${T}.pause), ns.Hub.buttonText(${T}.reset), ns.Hub.buttonText(${T}.areasButton) }`),
-    ["Gegenstände", "Gegenstände / Stunde", "Wert der Beute", "Gold / Stunde", "Aufgehobenes Gold", "Stopp", "Pause", "Zurücksetzen", "Gebiete"]);
+    ["Gegenstände", "Gegenstände / Stunde", "Wert der Beute", "Gold/Std.", "Aufgehobenes Gold", "Stopp", "Pause", "Zurücksetzen", "Gebiete"]);
   same("F9 leere Liste: Satz mit dem nächsten Schritt", [env.ev(`${T}.empty:IsShown()`), txt(`${T}.empty`)], [true, "Noch keine Beute. Plündere etwas, dann erscheint es hier."]);
   same("F9 unter einer Minute keine Rate", [txt(`${T}.goldHour.value`), txt(`${T}.itemsHour.value`)], ["–", "–"]);
   // Zahlen
@@ -11996,7 +12008,7 @@ function ablaufF9_FarmFenster(env) {
   env.exec("ns.db.settings.language = 'en' ns.setLanguage('en')");
   env.advance(1);
   same("F9 Englisch: Titel, Zustand, Beschriftungen, Knöpfe", env.ev(`{ ${T}.parts.title:GetText(), ${T}.state:GetText(), ${T}.itemsHour.label:GetText(), ${T}.goldHour.label:GetText(), ${T}.coins.label:GetText(), ns.Hub.buttonText(${T}.start), ns.Hub.buttonText(${T}.reset), ns.Hub.buttonText(${T}.areasButton), ${T}.empty:GetText() }`),
-    ["Farming session", "Running", "Items / hour", "Gold / hour", "Gold picked up", "Stop", "Reset", "Areas", "No loot yet. Loot something and it will show up here."]);
+    ["Farming session", "Running", "Items / hour", "Gold/h", "Gold picked up", "Stop", "Reset", "Areas", "No loot yet. Loot something and it will show up here."]);
   env.exec("ns.Theme.setMoneyIcons(false)");
   same("F9 Englisch ohne Grafiken: g/s/c", env.ev("ns.Theme.moneyText(123456, true)"), "12g 34s");
   env.exec("ns.Theme.setMoneyIcons(true)");
@@ -12485,7 +12497,7 @@ function ablaufPB10_KleinesFenster(env) {
   env.advance(1);
   const row = () => env.ev("ns.FarmTiny.ui.rows[1].count:GetText()");
   same("PB10 10 aufgehoben: '×10'", row(), "×10");
-  same("PB10 Beutewert dabei: die Rate heißt 'geschätzt'", env.ev("ns.FarmTiny.ui.goldHour.label:GetText()"), "Gold / Stunde (geschätzt)");
+  same("PB10 Beutewert dabei: die Rate heißt 'geschätzt'", env.ev("ns.FarmTiny.ui.goldHour.label:GetText()"), "Gold/Std. (geschätzt)");
   env.exec("Mock.put(0, 9, 9001, 10) Mock.openMerchant({}) Mock.removeItem(0, 9) Mock.put(0, 9, 9001, 2)");
   farmMoney(env, 1600);
   env.advance(1);
@@ -12495,7 +12507,7 @@ function ablaufPB10_KleinesFenster(env) {
   env.exec("Mock.removeItem(0, 9) Mock.closeMerchant()");
   env.exec("ns.Farm.ignore(9001)");
   env.advance(1);
-  same("PB10 ohne Beutewert steht keine Schätzung da", env.ev("ns.FarmTiny.ui.goldHour.label:GetText()"), "Gold / Stunde");
+  same("PB10 ohne Beutewert steht keine Schätzung da", env.ev("ns.FarmTiny.ui.goldHour.label:GetText()"), "Gold/Std.");
   env.clean("PB10");
 }
 
@@ -13269,6 +13281,114 @@ function ablaufD103_Nachpruefung(env) {
 // E111 (0.11.1 Paket E): Standard-Aussehen dunkel und ruhig (Flächen, Karten, Symbolränder in Qualitätsfarbe, Raid-Namen im Assistenten)
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// 0.11.1-g: Oberflächen-Korrekturen der Nachprüfung (Geld, ruhige Knöpfe, Abschnittsbänder, Einstellungsfenster, Pixelraster)
+// ---------------------------------------------------------------------------
+
+function ablaufUI111g_Oberflaeche(env) {
+  const e = bookEnv(env.variant, "Mock.renderAids()");
+  e.exec("UIParent._w, UIParent._h = 1600, 900");
+  e.exec(D101_GEOM);
+  const near = (a, b) => Math.abs(a - b) < 0.002;
+  const byte = (v) => Math.round(v * 255);
+  // 1 + 2: Geld ohne Nullstellen, Gold mit Tausendertrennung
+  e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  same("G1 Geld de: keine Nullstellen, 0 bleibt 0 K", e.ev("{ ns.formatMoney(120005), ns.formatMoney(120500), ns.formatMoney(5), ns.formatMoney(120000), ns.formatMoney(0), ns.formatMoney(1234500) }"), ["12 G 5 K", "12 G 5 S", "5 K", "12 G", "0 K", "123 G 45 S"]);
+  same("G2 Gold mit Tausendertrennung (de)", e.ev("{ ns.formatMoney(123450000), ns.formatMoney(12345670000) }"), ["12.345 G", "1.234.567 G"]);
+  same("G2 Münztext ohne Grafiken ebenso (de)", e.ev("(function() ns.Theme.setMoneyIcons(false) local out = { ns.Theme.moneyText(123450000), ns.Theme.moneyText(120005), ns.Theme.moneyText(0) } ns.Theme.setMoneyIcons(true) return out end)()"), ["12.345 G", "12 G 5 K", "0 K"]);
+  e.exec("ns.db.settings.language = 'en' ns.setLanguage('en')");
+  same("G2 Gold mit Tausendertrennung (en) und ohne Nullstellen", e.ev("{ ns.formatMoney(123450000), ns.formatMoney(120005) }"), ["12,345g", "12g 5c"]);
+  // 14: Preiseingabe mit Leerzeichen und Großbuchstaben
+  same("G14 Preis: '12 G 50 S', '12 g 50 s 3 k', '12G50S3C' und '12g 50s' lesen gleich", e.ev("{ ns.Farm.parsePrice('12 G 50 S'), ns.Farm.parsePrice('12 g 50 s 3 k'), ns.Farm.parsePrice('12G50S3C'), ns.Farm.parsePrice('12g 50s') }"), [125000, 125003, 125003, 125000]);
+  ok("G14 Hinweis nennt '12 G 50 S' (en)", /12 G 50 S/.test(e.ev("ns.L.farmDlgPriceHint")) && /12 G 50 S/.test(e.ev("ns.L.farmErrPrice")), e.ev("ns.L.farmDlgPriceHint"));
+  e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  ok("G14 Hinweis nennt '12 G 50 S' (de)", /12 G 50 S/.test(e.ev("ns.L.farmDlgPriceHint")) && /12 G 50 S/.test(e.ev("ns.L.farmErrPrice")), e.ev("ns.L.farmDlgPriceHint"));
+  // 13: Beschriftung "Gold/Std."
+  same("G13 Beschriftungen Gold/Std. und Gold/h", [e.ev("ns.L.farmWinGoldHour"), (e.exec("ns.setLanguage('en')"), e.ev("ns.L.farmWinGoldHour"))], ["Gold/Std.", "Gold/h"]);
+  e.exec("ns.setLanguage('de')");
+  // 15: Theme.qualityRGB ist weg
+  same("G15 Theme.qualityRGB entfernt, qualityTextRGB bleibt", e.ev("{ ns.Theme.qualityRGB == nil, type(ns.Theme.qualityTextRGB) }"), [true, "function"]);
+  // 3: /wm gibt es nicht mehr
+  same("G3 /wm ist unbekannt, /goalhub und /gh gehen", [e.ev("Mock.slash('/wm')"), e.ev("Mock.slash('/goalhub help')"), e.ev("Mock.slash('/gh help')")], [false, true, true]);
+  ok("G3 keine Hilfezeile nennt /wm", !/\/wm/i.test(e.ev("table.concat({ ns.L.helpOpen, ns.L.helpGoal, ns.L.helpGoals, ns.L.helpFarm, ns.L.helpDiagnose, ns.L.helpAtlas, ns.L.helpHelp, ns.L.greeting }, ' ')")));
+  // 4: Abschnittsband im dunklen Standard: einheitlicher Ton, Goldschrift, Ton nur als 3-Punkt-Streifen
+  const band = e.ev(`(function() local f = CreateFrame("Frame", nil, UIParent) local out = {}
+    for _, tone in ipairs({ "green", "ochre", "blue", "red", "dark" }) do
+      local s = ns.Skin.section(f, "Test", 3, tone)
+      local stripe = ns.Theme.c(ns.Skin.TONES[tone])
+      local tc = s.label._textColor or {}
+      out[#out + 1] = { s.body._color[1], s.body._color[2], s.body._color[3], s.notch._color[1], s.notch._color[2], s.notch._color[3], s.notch._w, tc[1], tc[2], tc[3], stripe[1], stripe[2], stripe[3] }
+    end
+    return { out, ns.Theme.c("bandBg"), ns.Theme.c("title") } end)()`);
+  const [bands, bandBg, gold] = band;
+  ok("G4 alle Bänder haben denselben Dunkelton (#2e2014), unabhängig vom Ton", bands.every((b) => near(b[0], bandBg[0]) && near(b[1], bandBg[1]) && near(b[2], bandBg[2])) && byte(bandBg[0]) === 0x2e && byte(bandBg[1]) === 0x20 && byte(bandBg[2]) === 0x14, bands);
+  ok("G4 Goldschrift (#f2c75a) auf allen Bändern", bands.every((b) => near(b[7], gold[0]) && near(b[8], gold[1]) && near(b[9], gold[2])) && byte(gold[0]) === 0xf2 && byte(gold[1]) === 0xc7 && byte(gold[2]) === 0x5a, bands);
+  ok("G4 die Farbe des Tons steht nur als 3 Punkt breiter Streifen links", bands.every((b) => b[6] === 3 && near(b[3], b[10]) && near(b[4], b[11]) && near(b[5], b[12])), bands);
+  // 5: ruhige Knöpfe, kräftig nur die Hauptaktion
+  const btn = e.ev(`(function() local T = ns.Theme local f = CreateFrame("Frame", nil, UIParent)
+    local quiet, normal, small, primary = T.button(f, 80, 22, nil, "quiet"), T.button(f, 80, 22, nil, "normal"), T.button(f, 80, 22, nil, "small"), T.button(f, 80, 22, nil, "primary")
+    local function face(b) local g = b.goalhubFace._gradient.to return { g[1], g[2], g[3] } end
+    local function text(b) local c = b.goalhubLabel._textColor or {} return { c[1], c[2], c[3] } end
+    local before = face(quiet)
+    quiet:GetScript("OnEnter")(quiet)
+    local hover = face(quiet)
+    quiet:GetScript("OnLeave")(quiet)
+    return { face(quiet), face(normal), face(small), face(primary), text(quiet), T.c("quietTop"), T.c("primTop"), T.c("quietText"), before, hover, T.c("btnTop") } end)()`);
+  ok("G5 'quiet', 'normal' und 'small' haben dieselbe ruhige dunkle Fläche (quietTop), nicht das Rot", [btn[0], btn[1], btn[2]].every((f) => near(f[0], btn[5][0]) && near(f[1], btn[5][1]) && near(f[2], btn[5][2])) && btn[5][0] < btn[10][0], btn);
+  ok("G5 die Hauptaktion ('primary') bleibt kräftig (Gold)", near(btn[3][0], btn[6][0]) && btn[6][0] > btn[5][0] * 3, btn);
+  ok("G5 ruhige Schrift ist hell, unter der Maus wird die Fläche etwas heller", near(btn[4][0], btn[7][0]) && btn[9][0] > btn[8][0] && btn[9][0] < btn[8][0] * 1.4, btn);
+  const contrast = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+    local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+    local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
+    local T = ns.Theme local out = {}
+    out.offTop = ratio(T.c("btnOffText"), T.c("btnOffTop")) out.offBottom = ratio(T.c("btnOffText"), T.c("btnOffBottom"))
+    out.quiet = math.min(ratio(T.c("quietText"), T.c("quietTop")), ratio(T.c("quietText"), T.c("quietBottom")))
+    local q = T.c("quietTop")
+    out.quietHover = ratio(T.c("quietText"), { q[1] * 1.25, q[2] * 1.25, q[3] * 1.25 })
+    out.quietOff = math.min(ratio(T.c("quietOffText"), T.c("quietOffTop")), ratio(T.c("quietOffText"), T.c("quietOffBottom")))
+    out.band = ratio(T.c("title"), T.c("bandBg")) return out end)()`);
+  for (const [name, value] of Object.entries(contrast)) ok(`G11 Kontrast ${name} mindestens 4,5 : 1`, value >= 4.5, value.toFixed(2));
+  // 8: Pixelraster
+  same("G8 ohne Bildschirmgröße gilt der Wert unverändert", e.ev("{ ns.Theme.pixel(1), ns.Theme.pixel(2) }"), [1, 2]);
+  const px = e.ev(`(function() local out = {}
+    GetPhysicalScreenSize = function() return 2560, 1440 end
+    out[1] = ns.Theme.pixel(1) out[2] = ns.Theme.pixel(2)
+    GetPhysicalScreenSize = function() return 1920, 1080 end
+    local f = CreateFrame("Frame", nil, UIParent) f.GetEffectiveScale = function() return 0.5 end
+    out[3] = ns.Theme.pixel(1, f)
+    GetPhysicalScreenSize = function() return 0, 0 end out[4] = ns.Theme.pixel(1)
+    GetPhysicalScreenSize = function() error("kaputt") end out[5] = ns.Theme.pixel(1)
+    GetPhysicalScreenSize = nil return out end)()`);
+  ok("G8 Theme.pixel: 768 / Höhe / Maßstab (1440 hoch: 0,533; 1080 hoch, Maßstab 0,5: 1,422), bei Unsinn der Rückfall 1", near(px[0], 768 / 1440) && near(px[1], 2 * 768 / 1440) && near(px[2], 768 / 1080 / 0.5) && px[3] === 1 && px[4] === 1, px);
+  const lines = e.ev(`(function() GetPhysicalScreenSize = function() return 2560, 1440 end
+    local f = CreateFrame("Frame", nil, UIParent) f:SetSize(100, 100)
+    local card = ns.Theme.card(f) local d = ns.Skin.divider(f, 100, 6, 0.25)
+    local out = { card.edges.top._h, d._h, d.left._gradient.to[4] }
+    GetPhysicalScreenSize = nil return out end)()`);
+  ok("G8 Kartenrand und Trennlinie sind genau ein Bildschirmpunkt hoch, Trennlinie Gold mit Deckkraft 0,25", near(lines[0], 768 / 1440) && near(lines[1], 768 / 1440) && near(lines[2], 0.25), lines);
+  same("G9 Trenner unter den Ausrüstungsplätzen: 1 hoch, Deckkraft 0,25", e.ev("(function() ns.Hub.show() local d = ns.CharacterPage.ui.blockDivider return { d._h, d.left._gradient.to[4] } end)()"), [1, 0.25]);
+  // 6 + 7: Einstellungsfenster zwei Spalten, höchstens 930 breit, passt in 768 Höhe; fitToScreen rechnet Breite und Höhe mit Rahmen
+  e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  const menu = e.ev("(function() local m = ns.Hub.ui.menu return { m._w, m._h } end)()");
+  ok("G6 Einstellungsfenster höchstens 930 breit und samt Rahmen niedriger als 768", menu[0] <= 930 && menu[0] >= 700 && menu[1] + 32 <= 768, menu);
+  const cols = e.ev(`(function() local S = ns.Hub.ui.settings
+    local function x(w) local r = Mock.rectOf(w) return r and r.x end
+    return { x(S.generalHeading), x(S.remindersHeading), x(S.helpsHeading), x(S.ratingHeading) } end)()`);
+  ok("G6 zwei Spalten: Allgemein und Erinnerungen links, Hilfen und Bewertung rechts", cols[0] === cols[1] && cols[2] === cols[3] && cols[2] > cols[0] + 300, cols);
+  const fit = e.ev(`(function() local out = {}
+    local scale = ns.Hub.ui.frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local realW, realH = UIParent._w, UIParent._h
+    UIParent._w, UIParent._h = 1920, 1080
+    local p = CreateFrame("Frame", nil, ns.Hub.ui.frame) p:SetSize(800, 600) ns.Hub.fitToScreen(p) out[1] = p:GetScale()
+    p:SetSize(800, 1200) ns.Hub.fitToScreen(p) out[2] = p:GetScale()
+    UIParent._w, UIParent._h = 700, 768
+    p:SetSize(800, 600) ns.Hub.fitToScreen(p) out[3] = p:GetScale()
+    UIParent._w, UIParent._h = realW, realH
+    out[4] = scale return out end)()`);
+  ok("G7 fitToScreen: passt es, bleibt 1; zu hoch: Höhe minus Rahmen entscheidet; zu breit: Breite minus Rahmen", near(fit[0], 1) && near(fit[1], (1080 - 32) / 1200 / fit[3]) && near(fit[2], (700 - 32) / 800 / fit[3]), fit);
+  e.clean("G Oberflächen-Korrekturen");
+}
+
 function ablaufE111_DunkelFlaechen(env) {
   if (env.variant === "nothing") return;
   const e = bookEnv(env.variant, "Mock.renderAids()");
@@ -13431,7 +13551,7 @@ function ablaufD111_PaketD(env) {
   // 7: Einstellungen nie breiter als der Bildschirm, alle Fenster des Baukastens am Rand gehalten
   e.exec("UIParent._w = 800 ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   const scale = e.ev("ns.Hub.ui.menu:GetScale()");
-  ok("D111-7 Einstellungen (1120 breit) werden auf einen Bildschirm von 800 Breite verkleinert", scale < 0.71 && scale > 0.3 && e.ev("ns.Hub.ui.menu._w") * scale <= 780, scale);
+  ok("D111-7 Einstellungen (zwei Spalten, 872 breit) werden auf einen Bildschirm von 800 Breite verkleinert (0.11.1-g: Rahmen 2 x 16 abgezogen)", scale < 0.89 && scale > 0.3 && e.ev("ns.Hub.ui.menu._w") * scale <= 800 - 32 + 0.5, scale);
   e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton) UIParent._w = 1600 ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   same("D111-7 auf einem breiten Bildschirm bleibt es bei 1", e.ev("ns.Hub.ui.menu:GetScale()"), 1);
   e.exec("ns.Hub.ui.menu:Hide()");
@@ -13743,6 +13863,7 @@ const PLAN = [
   [ablaufD103_Nachpruefung, BOTH],
   [ablaufD111_PaketD, BOTH],
   [ablaufE111_DunkelFlaechen, BOTH],
+  [ablaufUI111g_Oberflaeche, BOTH], // 0.11.1-g
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

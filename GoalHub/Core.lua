@@ -70,26 +70,49 @@ function ns.safe(label, fn, ...)
   return false, info.message
 end
 
--- Geldbetrag in Kupfer als Text: "12 G 34 S 56 K" (de) bzw. "12g 34s 56c" (en); Nullteile vorn entfallen
-function ns.formatMoney(copper)
+-- Teile eines Geldbetrags (Kupfer), gemeinsam für ns.formatMoney und Theme.moneyText: Liste { { "gold"|"silver"|"copper", Zahl }, ... }.
+-- Nullteile fehlen ("12 G 5 K", nicht "12 G 0 S 5 K"); bei 0 insgesamt bleibt "0 K". short: Summen und Raten, ab 1 Gold ohne Kupfer,
+-- ab 100 Gold nur Gold.
+function ns.moneyParts(copper, short)
   copper = math.floor(tonumber(copper) or 0)
   if copper < 0 then
     copper = 0
   end
-  local gold = math.floor(copper / 10000)
-  local silver = math.floor((copper % 10000) / 100)
-  local rest = copper % 100
+  if short then
+    if copper >= 1000000 then
+      copper = math.floor(copper / 10000) * 10000
+    elseif copper >= 10000 then
+      copper = math.floor(copper / 100) * 100
+    end
+  end
+  local gold, silver, rest = math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100
   local parts = {}
   if gold > 0 then
-    parts[#parts + 1] = string.format(L.moneyGold, gold)
+    parts[#parts + 1] = { "gold", gold }
   end
-  if silver > 0 or (gold > 0 and rest > 0) then
-    parts[#parts + 1] = string.format(L.moneySilver, silver)
+  if silver > 0 then
+    parts[#parts + 1] = { "silver", silver }
   end
   if rest > 0 or #parts == 0 then
-    parts[#parts + 1] = string.format(L.moneyCopper, rest)
+    parts[#parts + 1] = { "copper", rest }
   end
-  return table.concat(parts, " ")
+  return parts
+end
+
+local MONEY_KEYS = { gold = "moneyGold", silver = "moneySilver", copper = "moneyCopper" }
+
+-- Ein Geldteil als Buchstabentext; die Zahl trägt die Tausendertrennung ("12.345 G" bzw. "12,345g")
+function ns.moneyPartText(part)
+  return string.format(L[MONEY_KEYS[part[1]]], ns.formatNumber(part[2]))
+end
+
+-- Geldbetrag in Kupfer als Text: "12 G 34 S 56 K" (de) bzw. "12g 34s 56c" (en); Nullteile entfallen
+function ns.formatMoney(copper, short)
+  local out = {}
+  for _, part in ipairs(ns.moneyParts(copper, short)) do
+    out[#out + 1] = ns.moneyPartText(part)
+  end
+  return table.concat(out, " ")
 end
 
 -- Zahl mit Tausendertrennung ("12.345" auf Deutsch, "12,345" auf Englisch); ganze Zahlen, Brüche werden abgerundet
@@ -483,17 +506,19 @@ local function registerSlash()
     return
   end
   _G.SLASH_GOALHUB1 = "/goalhub"
-  -- Annahme, im Spiel prüfen: "/gh" und "/wm" gehören vielleicht schon einem anderen Addon, dann lassen wir sie.
-  -- Frei gebliebene Kurzformen werden lückenlos nummeriert (SLASH_GOALHUB2, SLASH_GOALHUB3).
-  local nextIndex = 2
-  for _, short in ipairs({ "/gh", "/wm" }) do
-    if not slashTaken(short) then
-      _G["SLASH_GOALHUB" .. nextIndex] = short
-      nextIndex = nextIndex + 1
-    end
-  end
   SlashCmdList["GOALHUB"] = function(message)
     ns.safe("slash", ns.handleSlash, message)
+  end
+end
+
+-- 0.11.1: "/gh" kommt erst bei PLAYER_LOGIN dazu und nur, wenn es dann noch frei ist (andere Addons laden später als diese Datei).
+-- "/wm" gibt es nicht mehr: im Spiel gehört es vermutlich den Welt-Markierungen.
+local function registerShortSlash()
+  if type(SlashCmdList) ~= "table" or _G.SLASH_GOALHUB2 then
+    return
+  end
+  if not slashTaken("/gh") then
+    _G.SLASH_GOALHUB2 = "/gh"
   end
 end
 
@@ -629,6 +654,10 @@ function handlers.PLAYER_REGEN_ENABLED()
 end
 
 handlers.GET_ITEM_INFO_RECEIVED = onItemInfoReceived
+
+function handlers.PLAYER_LOGIN()
+  registerShortSlash()
+end
 
 local function startEvents()
   if not Compat.has("CreateFrame") then
