@@ -374,7 +374,7 @@ local function reasonFor(candidate, ownClass)
     if result.empty then
       text = string.format(L.gearSendEmpty, candidate.who, slotName)
     elseif result.worthless then
-      text = string.format(L.gearSendWorthless, candidate.who, slotName)
+      text = string.format(L.gearSendWorthless, candidate.who, slotName, className(candidate.otherClass)) -- 0.11.1-f: die Klasse des anderen Charakters, nicht die eigene
     else
       text = string.format(L.gearSendBetter, candidate.who, slotName, math.floor(result.gain * 100))
     end
@@ -442,7 +442,7 @@ local function run(ctx)
     if best then
       ctx.shared.upgrades[item.id] = true
       candidates[#candidates + 1] = { item = item, details = details, where = where, result = best.result,
-        owner = best.other.key, who = best.other.rec.name or best.other.key, score = best.score }
+        owner = best.other.key, who = best.other.rec.name or best.other.key, otherClass = best.other.rec.class, score = best.score }
     end
   end)
   -- Je Platz nur das beste Stück (Doppelplätze: höchstens zwei): erst Wert, dann Bewertung, dann Gegenstandsstufe
@@ -455,7 +455,7 @@ local function run(ctx)
     end
     return a.result.ilvl > b.result.ilvl
   end)
-  local finds, taken = {}, {}
+  local finds, taken, twoHanded = {}, {}, {}
   for _, candidate in ipairs(candidates) do
     -- Jeder Platz wird je Charakter nur einmal vergeben (0.11.1): das nächstbeste noch freie Platzangebot dieses Stücks nehmen
     local chosen
@@ -469,6 +469,9 @@ local function run(ctx)
       taken[candidate.owner .. ":" .. chosen.slot] = true
       candidate.result = chosen
       candidate.score = scoreFor(chosen, candidate.owner ~= "me")
+      if candidate.details.equipLoc == "INVTYPE_2HWEAPON" and chosen.slot == 16 then
+        twoHanded[candidate.owner] = true
+      end
       finds[#finds + 1] = Treasures.newFind(RULE, candidate.item.id, candidate.item.link, candidate.where, {
         title = candidate.details.name, score = candidate.score, reason = reasonFor(candidate, me.class),
         tooltipLink = candidate.item.link,
@@ -478,7 +481,15 @@ local function run(ctx)
       })
     end
   end
-  return finds
+  -- 0.11.1-f: Wird für einen Charakter eine Zweihandwaffe empfohlen, bekommt er keine Nebenhand-Empfehlung (mit Zweihandwaffe nicht nutzbar)
+  local kept = {}
+  for _, find in ipairs(finds) do
+    local owner = find.owner or "me"
+    if not (find.slot == 17 and twoHanded[owner]) then
+      kept[#kept + 1] = find
+    end
+  end
+  return kept
 end
 
 -- Fürs Tooltip (Tooltip.lua): dieselbe Bewertung wie in "Schätze" für einen beliebigen Gegenstand-Link.

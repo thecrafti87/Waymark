@@ -280,17 +280,13 @@ local function farmEntries()
   return shown, any
 end
 
--- Preis eines Gegenstands aus einer früheren Sitzung zu heutigen Preisen: die eine Bewertung Prices.value; sind die Daten des Gegenstands noch nicht
--- da (oder ist Kampf), gilt der Preis, den die Sitzung festgehalten hat
-local function todayUnit(id, entry)
-  local unit = Prices.value(id)
-  if unit then
-    return unit
-  end
-  return (ns.Farm.unitOf(entry, id))
+-- Preis eines Gegenstands (0.11.1): derselbe wie im Farmfenster, der Wert, den die Sitzung führt (eigener Preis vor Sitzungspreis, Farm.sessionUnit).
+-- "Preise neu berechnen" (Farm.recalc) holt die heutigen Preise in die Sitzung.
+local todayUnit = function(id, entry)
+  return (ns.Farm.sessionUnit(entry, id))
 end
 
--- Wert einer beendeten Sitzung zu heutigen Preisen, aufgeteilt nach Gebiet. Liefert { byZone, unknown, total }.
+-- Wert einer beendeten Sitzung mit dem Preis, den die Sitzung führt, aufgeteilt nach Gebiet. Liefert { byZone, unknown, total }.
 local function sessionValue(s)
   local skip = ns.db.farmIgnored or {}
   local spend = ns.Farm.settings().spend == true
@@ -344,7 +340,7 @@ local function sessionValue(s)
 end
 Page.sessionValue = sessionValue
 
--- "Aus deinen Farm-Sitzungen": je Gebiet (sonst je Sitzungsname) der Wert zu heutigen Preisen und Gold pro Stunde.
+-- "Aus deinen Farm-Sitzungen": je Gebiet (sonst je Sitzungsname) der Wert der Sitzung (Preis der Sitzung) und Gold pro Stunde.
 -- 0.11.1: zwischengespeichert, bis sich etwas an den Sitzungen (Farm.rev; auch eigene Preise, Ignoriertes, Ausgaben-Schalter) oder an den Preisen
 -- (priceRev, vom Preisspeicher gemeldet) ändert oder die Sprache wechselt.
 local priceRev = 0

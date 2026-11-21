@@ -237,16 +237,26 @@ function GoldFarm.baseline()
 end
 
 -- Gehört der Absender einem eigenen Charakter? Name ohne Realm: gleicher Realm wie der aktuelle Charakter, sonst der volle Schlüssel
+-- 0.11.1-f: Groß- und Kleinschreibung zählt nicht, und ein Realm-Anhang ("Name-Realm") wird verglichen, ohne Leerzeichen im Realm
 local function ownSender(sender)
   if type(sender) ~= "string" or sender == "" or not ns.db then
     return false
   end
   local myKey = ns.charKey()
   local me = myKey and ns.db.chars[myKey]
+  local function plain(text)
+    return string.lower((string.gsub(text, "%s", "")))
+  end
   if string.find(sender, "-", 1, true) then
-    local wanted = string.lower((string.gsub(sender, "%s", "")))
+    local wanted = plain(sender)
     for key in pairs(ns.db.chars) do
-      if string.lower((string.gsub(key, "%s", ""))) == wanted then
+      if plain(key) == wanted then
+        return true
+      end
+    end
+    -- Absender "Name-Realm" eines Charakters auf dem Realm des aktuellen Charakters: auch gegen Name und Realm der Aufzeichnung vergleichen
+    for _, rec in pairs(ns.db.chars) do
+      if type(rec) == "table" and type(rec.name) == "string" and type(rec.realm) == "string" and plain(rec.name .. "-" .. rec.realm) == wanted then
         return true
       end
     end
@@ -255,13 +265,16 @@ local function ownSender(sender)
   if type(me) ~= "table" or type(me.realm) ~= "string" then
     return false
   end
+  local wantedName = plain(sender)
   for _, rec in pairs(ns.db.chars) do
-    if type(rec) == "table" and rec.name == sender and rec.realm == me.realm then
+    if type(rec) == "table" and type(rec.name) == "string" and plain(rec.name) == wantedName and rec.realm == me.realm then
       return true
     end
   end
   return false
 end
+
+GoldFarm.ownSender = ownSender -- 0.11.1-f: für die Prüfpunkte
 
 -- Absender und Geld eines Briefes aus der Kopfzeile (Annahme, im Spiel prüfen: dritter und fünfter Wert des Spiels)
 local function headerOf(index)

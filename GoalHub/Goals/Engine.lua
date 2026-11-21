@@ -188,6 +188,13 @@ local function addHistory(goal, title)
   if not history then
     return
   end
+  -- 0.11.1-f: je Ziel und Tag höchstens ein Eintrag "erreicht" (pendelt der Wert um den Zielwert, steht es nicht mehrfach da)
+  local day = goal.day or ns.dayKey()
+  for _, old in ipairs(history) do
+    if old.uid == goal.uid and old.day == day then
+      return
+    end
+  end
   history[#history + 1] = {
     uid = goal.uid, id = goal.id, span = goal.span, title = title, day = goal.day or ns.dayKey(), doneAt = goal.doneAt,
   }
@@ -322,6 +329,7 @@ local function track(entry, events)
     goal.doneAt = goal.doneAt or nowTime()
     if not goal.announced then
       goal.announced = true
+      goal.announcedAt = nowTime()
       if not migrated then
         addHistory(goal, result.title)
         events[#events + 1] = { "goalDone", goal, result }
@@ -336,7 +344,13 @@ local function track(entry, events)
     return
   end
   goal.doneAt = nil
-  goal.announced = nil -- nicht mehr erreicht: beim nächsten Erreichen kommt die Meldung wieder (Reset, Gold ausgegeben, Zielwert angehoben)
+  -- Nicht mehr erreicht: beim nächsten Erreichen kommt die Meldung wieder (Reset, Gold ausgegeben, Zielwert angehoben), aber erst, wenn der Fortschritt
+  -- deutlich zurückgefallen ist (unter 90 Prozent) und die letzte Meldung mindestens 10 Minuten her ist (0.11.1-f: pendelt der Wert um das Ziel, kommt
+  -- die Meldung nicht mehrfach)
+  if goal.announced and (result.progress or 0) < 0.9 and nowTime() - (goal.announcedAt or 0) >= 600 then
+    goal.announced = nil
+    goal.announcedAt = nil
+  end
   if goal.span == "today" then
     goal.milestones = goal.milestones or {}
     local best

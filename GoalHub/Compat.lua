@@ -945,7 +945,7 @@ function Compat.questLogEntries(withDone)
         if not questID or not title then
           return nil
         end
-        local entry = { questID = questID, title = title, index = i }
+        local entry = { questID = questID, title = title, index = i, frequency = num(info.frequency) } -- 0.11.1-f: Häufigkeit (0 = Standard; Annahme, im Spiel prüfen: Enum.QuestFrequency.Default = 0)
         if withDone then
           local okDone, done = try("C_QuestLog.IsComplete", questID)
           entry.isComplete = okDone and flag(done) == true or false
@@ -966,7 +966,7 @@ function Compat.questLogEntries(withDone)
         if not questID then
           return nil
         end
-        local entry = { questID = questID, title = title, index = i }
+        local entry = { questID = questID, title = title, index = i, frequency = num(r[8]) }
         if withDone then
           entry.isComplete = (done == 1)
         end

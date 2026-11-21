@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 -- Regel "Wertvolles": ungebundene Gegenstände, die sich zu verkaufen lohnen.
--- Preis (0.10.0, ns.Prices.resolve): dein eigener Preis, der eigene Scan des Auktionshauses, Auctionator (wenn geladen), sonst der Händlerpreis. Mehrere Stapel desselben Gegenstands werden zusammengefasst.
+-- Preis (0.11.1-f, ns.Prices.value, die eine Bewertung mit Abzug des Auktionshauses): dein eigener Preis, der eigene Scan des Auktionshauses, Auctionator (wenn geladen), sonst der Händlerpreis. Mehrere Stapel desselben Gegenstands werden zusammengefasst.
 -- Graue Gegenstände werden zu einem einzigen Fund "Plunder verkaufen" gebündelt.
 -- Angelegte Gegenstände (stehen nicht in Taschen) und Gegenstände, die "Bessere Ausrüstung" meldet, fehlen hier.
 -- 0.11.1: Zutaten, die die Regel "Material" zum Behalten meldet (ctx.shared.keep), werden nicht zugleich zum Verkauf angeboten.
@@ -60,10 +60,15 @@ local function run(ctx)
   local finds = {}
   for _, id in ipairs(order) do
     local group = groups[id]
-    local price, source, _, why = ns.Prices.resolve(id, group.details.sellPrice)
+    -- 0.11.1-f: die eine Bewertung (Prices.value, mit Abzug des Auktionshauses), nicht mehr die ältere Preisfolge ohne Gebühr
+    local price, source = ns.Prices.value(id)
+    price = price or 0 -- Daten noch nicht da: diesmal kein Fund
     local auction = source == "scan" or source == "auctionator"
-    if why == "error" then
-      auctionFailed = true
+    if not auction and source ~= "own" then
+      local _, why = Compat.auctionPrice(id) -- warum kein Marktpreis? ("error": Auctionator liefert einen Fehler)
+      if why == "error" then
+        auctionFailed = true
+      end
     end
     local total = price * group.count
     if total >= minValue and total > 0 then
