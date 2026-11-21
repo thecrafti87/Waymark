@@ -28,7 +28,9 @@ local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_07" -- Annahme, im Spiel prüfe
 local GENERIC_ICON = BAG_ICON
 local SOURCE = {
   vendor = { "farmSrcVendor", "farmSrcLetterVendor", "farmSrcVendor" },
-  auction = { "farmSrcAuction", "farmSrcLetterAuction", "farmSrcAuction" },
+  auction = { "farmSrcAuction", "farmSrcLetterAuction", "farmSrcAuction" }, -- Sitzungen aus 0.10.x
+  scan = { "farmSrcScan", "farmSrcLetterScan", "farmSrcAuction" }, -- 0.11.1: die Quelle genau: eigener Scan
+  auctionator = { "farmSrcAuctionator", "farmSrcLetterAuctionator", "farmSrcAuction" }, -- und Auctionator
   own = { "farmSrcOwn", "farmSrcLetterOwn", "farmSrcOwn" }, -- 0.10.1 Feinschliff: eigene Rollen, im Zauberbuch dunkel und kräftig (Kontrast mindestens 4,5 : 1)
 }
 local ZERO = { total = 0, coins = 0, vendor = 0, lootValue = 0, itemCount = 0, items = {}, seconds = 0 }
@@ -163,12 +165,12 @@ local function buildRows(list)
     row.icon:SetPoint("LEFT", row, "LEFT", 2, 0)
     row.name = Theme.text(row, "line")
     row.name:SetPoint("LEFT", row, "LEFT", 26, 0)
-    row.name:SetWidth(96)
+    row.name:SetWidth(88)
     pcall(row.name.SetMaxLines, row.name, 1)
     row.count = Theme.text(row, "note")
     row.count:SetJustifyH("RIGHT")
-    row.count:SetPoint("LEFT", row, "LEFT", 122, 0)
-    row.count:SetWidth(36) -- 0.10.0: breit genug für "x1000"
+    row.count:SetPoint("LEFT", row, "LEFT", 114, 0)
+    row.count:SetWidth(44) -- 0.10.0: breit genug für "x1000"; 0.11.1: auch für "2 übrig"
     row.money = Theme.money(row, "line", 12)
     row.money.text:SetJustifyH("RIGHT")
     row.money.text:SetPoint("LEFT", row, "LEFT", 160, 0)
@@ -354,7 +356,11 @@ local function build()
     return L.farmTipTileLoot
   end, true)
   ui.goldHour = newBlock(body, x2, 116, half, function()
-    return string.format(L.farmTipWinGoldHour, settings().spend and L.farmSpendOnSentence or L.farmSpendOffSentence)
+    local tip = string.format(L.farmTipWinGoldHour, settings().spend and L.farmSpendOnSentence or L.farmSpendOffSentence)
+    if (cached.stats.lootValue or 0) > 0 then
+      return { tip, L.farmTipWinEstimated } -- 0.11.1: der Beutewert steckt drin, er ist geschätzt
+    end
+    return tip
   end, true)
   local function moneyRow(y, tipKey)
     local row = CreateFrame("Frame", nil, body)
@@ -550,7 +556,9 @@ local function writeClock(s)
     itemRate = math.floor((stats.itemCount or 0) / seconds * 3600)
   end
   ui.clock:SetText(ns.Farm.clockHMS(seconds))
-  ui.line:SetText(string.format(L.farmTinyLine, rate and ns.Farm.shortMoney(rate) or L.farmDash, ns.Farm.shortMoney(stats.total or 0), ns.Farm.clockText(seconds)))
+  local estimated = (stats.lootValue or 0) > 0 -- 0.11.1: mit Beutewert ist die Rate geschätzt (eingeklappt ein "~" davor, im Block steht es dabei)
+  ui.line:SetText(string.format(L.farmTinyLine, rate and ((estimated and "~" or "") .. ns.Farm.shortMoney(rate)) or L.farmDash, ns.Farm.shortMoney(stats.total or 0), ns.Farm.clockText(seconds)))
+  ui.goldHour.label:SetText(estimated and string.format(L.farmWinGoldHourEst, L.farmWinGoldHour) or L.farmWinGoldHour)
   if rate then
     setMoney(ui.goldHour, rate, true)
     ui.itemsHour.value:SetText(ns.formatNumber(itemRate))
@@ -598,9 +606,14 @@ local function writeLoot(s)
     if item then
       row.icon:SetTexture(item.icon or ((not ns.inCombat()) and Compat.itemIcon(item.id)) or GENERIC_ICON) -- im Kampf liest GoalHub kein Symbol
       Theme.tintIcon(row.icon, item.quality)
-      fitText(row.name, item.name or string.format(L.itemN, tostring(item.id)), 94) -- der Name kommt aus dem Spiel
+      fitText(row.name, item.name or string.format(L.itemN, tostring(item.id)), 86) -- der Name kommt aus dem Spiel
       row.name:SetTextColor(Theme.qualityTextRGB(item.quality))
-      row.count:SetText(item.count > 1 and string.format(L.farmWinCount, item.count) or "")
+      -- 0.11.1: Menge und Wert passen zusammen: ist etwas verkauft, steht "2 übrig" neben dem Restwert (nicht "x10"); der Tooltip sagt "8 verkauft, 2 übrig"
+      if (item.sold or 0) > 0 then
+        row.count:SetText(string.format(L.farmWinLeft, item.net or 0))
+      else
+        row.count:SetText(item.count > 1 and string.format(L.farmWinCount, item.count) or "")
+      end
       row.money.set(item.value, item.value >= 10000) -- ab 1 Gold ohne Kupfer, damit nichts umbricht
       local source = (not item.pending) and SOURCE[item.src or ""] or nil
       row.src:SetText(item.pending and "…" or (source and L[source[2]] or ""))
@@ -608,7 +621,7 @@ local function writeLoot(s)
     elseif row.other then
       row.icon:SetTexture(GENERIC_ICON)
       Theme.tintIcon(row.icon, nil)
-      fitText(row.name, string.format(L.farmOtherTitle, row.other.count or 0), 100)
+      fitText(row.name, string.format(L.farmOtherTitle, row.other.count or 0), 86)
       Theme.textColor(row.name, "text")
       row.count:SetText("")
       row.money.set(row.other.value or 0, (row.other.value or 0) >= 10000)
@@ -705,7 +718,6 @@ function Tiny.update()
     ui.itemsHour.label:SetText(L.farmTileItemsHour)
     ui.lootValue.label:SetText(L.farmTileLoot)
     setMoney(ui.lootValue, stats.lootValue or 0, true)
-    ui.goldHour.label:SetText(L.farmWinGoldHour)
     ui.coins.label:SetText(L.farmWinCoins)
     ui.coins.money.set(stats.coins or 0, false)
     ui.vendor.label:SetText(L.farmTileVendor)

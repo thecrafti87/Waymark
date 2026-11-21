@@ -6,12 +6,19 @@ local ADDON, ns = ...
 -- Regeln: Start nur auf Klick (Act.click). Keine Schleife von selbst. GoalHub kauft, bietet, verkauft und storniert nie. Im Kampf wird nichts
 -- gelesen (ein laufender Scan pausiert und geht danach weiter; ist das Auktionshaus dann zu, bricht er ab).
 -- Ablauf: eine leere Suche (SendBrowseQuery), dann RequestMoreBrowseResults, bis HasFullBrowseResults wahr ist. Die Ergebnisliste des Spiels
--- ist kumulativ: nur das Neue wird verarbeitet. Je Gegenstand zählt der niedrigste Preis, die Mengen werden summiert.
+-- ist kumulativ: nur das Neue wird verarbeitet. Je Gegenstand zählt (0.11.1) der niedrigste Preis der Variante mit der größten Menge
+-- (Variante = itemLevel und itemSuffix des itemKey, z. B. "… des Bären"); die Mengen aller Varianten werden summiert.
+-- GRENZE: Ein einzelnes Lockangebot (ein Stück weit unter dem Markt) innerhalb einer Variante erkennt der Scan nicht: der Mindestpreis einer
+-- Variante ist der niedrigste Preis, den das Spiel dort meldet. Der Hilfetext des Knopfes sagt das auch.
 -- Nur solange der eigene Scan auf eine Antwort wartet, reagiert GoalHub auf die Ergebnis-Ereignisse (der Spieler kann nebenher selbst suchen).
 -- Drossel: jede Anfrage nur, wenn IsThrottledMessageSystemReady wahr ist (sonst warten, höchstens ein Versuch je Sekunde); Zeitlimit je Seite 20 s.
 -- Pause, solange das Verkaufsfenster des Auktionshauses sichtbar ist (dort stören eigene Anfragen die Oberfläche des Spiels).
--- Sucht der Spieler währenddessen selbst, ersetzt das Spiel die Liste: GoalHub hängt sich per hooksecurefunc an SendBrowseQuery,
--- SearchForFavorites und SendSearchQuery; ein Aufruf, den nicht der eigene Scan macht (Merker Scan.ownCall), bricht den Scan ab ("foreign").
+-- Sucht der Spieler währenddessen selbst, ersetzt das Spiel die Liste: GoalHub hängt sich per hooksecurefunc an SendBrowseQuery;
+-- ein Aufruf, den nicht der eigene Scan macht (Merker Scan.ownCall), bricht den Scan ab ("foreign"). 0.11.1: SendSearchQuery und
+-- SearchForFavorites lösen keinen Abbruch mehr aus (das Spiel ruft sie selbst im Verkaufen-Reiter und beim Öffnen auf; sie ersetzen die Liste
+-- der Durchsuchen-Ansicht nicht). Auch ein fremdes SendBrowseQuery zählt nicht, solange die Pause im Verkaufen-Reiter gilt und in den ersten
+-- 3 Sekunden nach dem Öffnen des Auktionshauses (OPEN_GRACE): so ruft das Spiel selbst die Durchsuchen-Ansicht auf.
+-- Annahme, in Forever prüfen: das Spiel ruft SendBrowseQuery und SendSearchQuery beim Öffnen und im Verkaufen-Reiter selbst auf.
 -- Zusätzlich bricht er ab, wenn die Liste kürzer wird als das schon Verarbeitete. Obergrenzen: 3 Antworten ohne neue Zeilen in Folge,
 -- höchstens 10 Minuten und 500 Seiten. Ohne Zeitgeber (kein C_Timer, kein Ersatz) bricht der Scan ab statt sich selbst aufzurufen.
 -- Abbruch: das bisher Gelesene wird nicht gespeichert (es überschriebe vollständige Daten); der Versuch bleibt als "abgebrochen" vermerkt.
@@ -32,6 +39,7 @@ local RETRY_GAP = 1 -- Sekunden zwischen zwei Versuchen (Drossel, Pause)
 local MAX_EMPTY = 3 -- so viele Antworten in Folge ohne neue Zeilen, dann Abbruch
 local MAX_SECONDS = 600 -- Gesamtgrenze: 10 Minuten
 local MAX_PAGES = 500 -- Gesamtgrenze: Seiten (Antworten)
+local OPEN_GRACE = 3 -- Sekunden nach dem Öffnen des Auktionshauses, in denen eine Suche des Spiels keinen Abbruch auslöst
 
 local EVENTS = {
   "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
@@ -131,7 +139,7 @@ function Scan.abort(reason)
   st.phase = "failed"
   st.reason = reason
   Prices.recordTry(st.distinct or 0, now(), reason)
-  st.price, st.qty = nil, nil
+  st.price, st.qty, st.top, st.topKey, st.vprice, st.vqty = nil, nil, nil, nil, nil, nil
   ns.print(L[FAIL_KEYS[reason] or "goldFailError"])
   changed()
 end
@@ -161,13 +169,15 @@ end
 local function finish()
   local st = Scan.state
   local seconds = math.max(0, now() - (st.startedAt or now()))
-  local count = Prices.commit(st.price, st.qty, now(), seconds)
+  -- 0.11.1: der Preisspeicher schreibt in Scheiben; die Schätze rechnen erst danach mit den neuen Preisen (done)
+  local count = Prices.commit(st.price, st.qty, now(), seconds, function()
+    if ns.Treasures then
+      ns.Treasures.invalidate()
+    end
+  end)
   st.phase, st.count, st.seconds = "done", count, seconds
-  st.price, st.qty = nil, nil
+  st.price, st.qty, st.top, st.topKey, st.vprice, st.vqty = nil, nil, nil, nil, nil, nil
   ns.print(string.format(L.goldScanDone, ns.formatNumber(count), seconds))
-  if ns.Treasures then
-    ns.Treasures.invalidate() -- die Schätze rechnen mit den neuen Preisen
-  end
   changed()
 end
 
@@ -219,18 +229,27 @@ local function onResults()
     local price = type(entry) == "table" and Compat.num(entry.minPrice) or nil
     local qty = type(entry) == "table" and Compat.num(entry.totalQuantity) or nil
     if id and price and price > 0 and qty and qty > 0 then
-      -- Annahme: Varianten gleicher Nummer (z. B. "… des Bären") werden zum niedrigsten Preis zusammengefasst; grüne Ausrüstung wird damit
-      -- eher unterschätzt.
-      local known = st.price[id]
-      if not known then
-        st.price[id], st.qty[id] = price, qty
-        st.distinct = st.distinct + 1
+      -- 0.11.1: Varianten gleicher Nummer (itemLevel, itemSuffix) werden einzeln geführt; gespeichert wird der niedrigste Preis der Variante
+      -- mit der größten Menge (bei gleicher Menge die billigere), die Menge ist die Summe aller Varianten. Dieselbe Variante noch einmal
+      -- (mehrere Zeilen): niedrigster Preis, Mengen addiert.
+      local vkey = tostring(id) .. ":" .. tostring(Compat.num(key.itemLevel) or 0) .. ":" .. tostring(Compat.num(key.itemSuffix) or 0)
+      local vp, vq = st.vprice[vkey], st.vqty[vkey]
+      if vp then
+        vp, vq = math.min(vp, price), vq + qty
       else
-        if price < known then
-          st.price[id] = price
-        end
-        st.qty[id] = st.qty[id] + qty
+        vp, vq = price, qty
       end
+      st.vprice[vkey], st.vqty[vkey] = vp, vq
+      if st.price[id] == nil then
+        st.distinct = st.distinct + 1
+        st.qty[id] = 0
+        st.price[id], st.top[id], st.topKey[id] = vp, vq, vkey
+      elseif st.topKey[id] == vkey then
+        st.price[id], st.top[id] = vp, vq
+      elseif vq > st.top[id] or (vq == st.top[id] and vp < st.price[id]) then
+        st.price[id], st.top[id], st.topKey[id] = vp, vq, vkey
+      end
+      st.qty[id] = st.qty[id] + qty
     end
   end
   st.processed = #list
@@ -318,7 +337,7 @@ function Scan.start()
   end
   Scan.hookSearches()
   Scan.state = {
-    phase = "running", step = "query", processed = 0, distinct = 0, price = {}, qty = {}, startedAt = now(),
+    phase = "running", step = "query", processed = 0, distinct = 0, price = {}, qty = {}, top = {}, topKey = {}, vprice = {}, vqty = {}, startedAt = now(),
     clock = (type(GetTime) == "function") and GetTime() or nil, pages = 0, empty = 0,
   }
   changed()
@@ -330,10 +349,11 @@ end
 -- Fremde Suche des Spielers
 ---------------------------------------------------------------------------
 
-local SEARCH_CALLS = { "SendBrowseQuery", "SearchForFavorites", "SendSearchQuery" }
+local SEARCH_CALLS = { "SendBrowseQuery" } -- 0.11.1: nur eine fremde Durchsuchen-Anfrage ersetzt die Liste; die anderen Suchen des Spiels brechen nichts ab
 local hooked = {}
 
--- Hängt sich (einmal je Funktion) an die Such-Funktionen des Spiels: ein Aufruf, der nicht vom eigenen Scan kommt, bricht ihn ab.
+-- Hängt sich (einmal je Funktion) an die Such-Funktion des Spiels: ein Aufruf, der nicht vom eigenen Scan kommt, bricht ihn ab
+-- (außer im Verkaufen-Reiter und kurz nach dem Öffnen, siehe oben).
 -- Aufgerufen beim Laden und vor jedem Scan (Annahme: die Tabelle C_AuctionHouse kann später erscheinen; fehlende Funktionen sind kein Fehler).
 function Scan.hookSearches()
   if not Compat.has("hooksecurefunc") or type(C_AuctionHouse) ~= "table" then
@@ -344,6 +364,12 @@ function Scan.hookSearches()
       local ok = pcall(hooksecurefunc, C_AuctionHouse, name, function()
         if Scan.ownCall or not Scan.isRunning() then
           return
+        end
+        if Scan.state.paused == "sell" or sellVisible() then
+          return -- im Verkaufen-Reiter sucht das Spiel selbst
+        end
+        if Scan.openedAt and type(GetTime) == "function" and GetTime() - Scan.openedAt < OPEN_GRACE then
+          return -- gerade erst geöffnet: das Spiel ruft seine Suche selbst auf
         end
         ns.safe("scan:foreign", Scan.abort, "foreign")
       end)
@@ -365,6 +391,7 @@ local function setOpen(on)
     return
   end
   Scan.open = on
+  Scan.openedAt = (on and type(GetTime) == "function") and GetTime() or nil
   if not on and Scan.isRunning() then
     Scan.abort("closed")
   end
@@ -467,6 +494,7 @@ ns.addHook("enterWorld", function()
     Scan.abort("closed")
   end
   Scan.open = false
+  Scan.openedAt = nil
   refreshDock()
 end)
 

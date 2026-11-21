@@ -5,6 +5,8 @@ local ADDON, ns = ...
 -- Die Zeilen sind Karten der Art "gold" (gezeichnet von Hub.lua mit Hilfe dieser Datei). Gerechnet wird nur aus den gespeicherten Daten
 -- (Preisspeicher, Taschen, Bank, Berufe, Farm-Sitzungen); im Kampf öffnet das Hauptfenster nicht. GoalHub kauft, bietet und verkauft nie.
 -- Jede Zahl sagt, woher sie kommt (Tooltip): Preisquelle, Alter, Abzug.
+-- 0.11.1: Alle Stückwerte kommen aus der einen Bewertung Prices.value (eigener Preis, graue Qualität Händlerpreis, sonst das Größere aus Marktpreis
+-- mal 0,95 und Händlerpreis): dieselbe wie in der Farm-Sitzung und im Farmfenster. Die Werte der Sitzungen sind zwischengespeichert.
 
 local Compat = ns.Compat
 local L = ns.L
@@ -76,10 +78,20 @@ end
 -- Gegenstandsklassen Waffe (2) und Rüstung (4): hier fasst der Scan Varianten mit Zusatz ("… des Bären") zum niedrigsten Preis zusammen
 local CLASS_WEAPON, CLASS_ARMOR = 2, 4
 
--- Woher ein Preis kommt, in einem Satz (Tooltip); bei Ausrüstung kommt ein Hinweis dazu (details: Compat.itemDetails oder nil)
-local function sourceLine(source, info, details)
-  local line = (source == "scan" and info) and string.format(L.goldSrcScan, Hub.ageText(info.seen, "goldStatusNone")) or L.goldSrcAuctionator
-  if details and (details.classID == CLASS_WEAPON or details.classID == CLASS_ARMOR) then
+-- Woher ein Preis kommt, in einem Satz (Tooltip); bei Ausrüstung kommt ein Hinweis dazu. info: die vierte Angabe von Prices.value
+local function sourceLine(source, info)
+  local line
+  if source == "scan" and info and info.scan then
+    line = string.format(L.goldSrcScan, Hub.ageText(info.scan.seen, "goldStatusNone"))
+  elseif source == "auctionator" then
+    line = L.goldSrcAuctionator
+  elseif source == "own" then
+    line = L.goldSrcOwn
+  else
+    line = L.goldSrcVendor
+  end
+  local details = info and info.details
+  if info and info.market and details and (details.classID == CLASS_WEAPON or details.classID == CLASS_ARMOR) then
     line = line .. " " .. L.goldSrcGearNote
   end
   return line
@@ -153,12 +165,14 @@ local function haveEntries()
   end
   for _, id in ipairs(order) do
     local t = items[id]
-    local details = Compat.itemDetails(id)
-    local price, _, source, info = Compat.auctionPrice(id)
-    if details and price then
-      local net = Prices.net(price, t.count)
-      local vendorTotal = (details.sellPrice or 0) * t.count
-      if net > vendorTotal and net >= minValue then
+    local unit, source, _, vinfo = Prices.value(id)
+    local details = vinfo.details
+    -- Im Auktionshaus (oder nach deinem eigenen Preis) mehr wert als beim Händler: der Stückwert liegt über dem Händlerpreis
+    if details and unit and (source == "scan" or source == "auctionator" or source == "own") and unit > (vinfo.vendor or 0) then
+      local net = unit * t.count
+      local price = vinfo.market or unit -- je Stück vor dem Abzug (bei deinem eigenen Preis: der Preis selbst)
+      local info = vinfo.scan
+      if net >= minValue then
         local places = {}
         local me = ns.charKey()
         for _, key in ipairs(t.charOrder) do
@@ -189,7 +203,7 @@ local function haveEntries()
           reason = join({ string.format(L.goldHaveReason, money(net)), trendText(trend), info and supplyText(info.qty) or nil }),
           cardValue = money(net), -- Zauberbuch: der Erlös rechtsbündig in der Wertespalte, links Ort, Trend und Angebot
           cardSub = join({ table.concat(places, "; "), trendText(trend), info and supplyText(info.qty) or nil }),
-          tip = { L.goldTipHave, sourceLine(source, info, details) },
+          tip = { L.goldTipHave, sourceLine(source, vinfo) },
         }
       end
     end
@@ -229,9 +243,10 @@ local function farmEntries()
   for _, material in ipairs(Materials.list) do
     local skill = material.prof and skills[material.prof] or nil
     if material.prof == nil or (skill and skill.rank >= material.skill) then
-      local price, _, source, info = Compat.auctionPrice(material.id)
-      local details = price and Compat.itemDetails(material.id) or nil
-      if price and details then
+      local price, source, _, vinfo = Prices.value(material.id)
+      local details = vinfo.details
+      local info = vinfo.scan
+      if price and price > 0 and details and (vinfo.market or source == "own") then
         local where
         if material.prof then
           where = string.format(L.goldFarmWhere, L[Materials.PROFESSION_KEYS[material.prof]], material.skill, money(price))
@@ -247,7 +262,7 @@ local function farmEntries()
           cardValue = money(price),
           cardSub = join({ material.prof and string.format(L.goldFarmSub, L[Materials.PROFESSION_KEYS[material.prof]], material.skill) or L.goldClothSub,
             trendText(info and info.trend or "unknown"), info and supplyText(info.qty) or nil }),
-          tip = { L.goldTipFarm, sourceLine(source, info, details) },
+          tip = { L.goldTipFarm, sourceLine(source, vinfo) },
         }
       end
     end
@@ -265,31 +280,20 @@ local function farmEntries()
   return shown, any
 end
 
--- Preis eines Gegenstands aus einer früheren Sitzung zu heutigen Preisen: eigener Preis; sonst bei Scan oder Auctionator der höhere von
--- Auktionserlös (nach 5 % Abzug, Prices.FEE) und Händlerpreis; sonst der damalige Preis
+-- Preis eines Gegenstands aus einer früheren Sitzung zu heutigen Preisen: die eine Bewertung Prices.value; sind die Daten des Gegenstands noch nicht
+-- da (oder ist Kampf), gilt der Preis, den die Sitzung festgehalten hat
 local function todayUnit(id, entry)
-  local own = ns.Farm.ownPrice(id)
-  if own then
-    return own
+  local unit = Prices.value(id)
+  if unit then
+    return unit
   end
-  local details = (not ns.inCombat()) and Compat.itemDetails(id) or nil
-  local sellable = entry.src ~= "vendor" and entry.src ~= "none"
-  if not sellable and details then
-    sellable = details.bindType ~= 1 and details.bindType ~= 4 -- an sich gebundene Gegenstände gibt es nicht im Auktionshaus
-  end
-  if sellable then
-    local price = Compat.auctionPrice(id)
-    if price then
-      local vendor = (details and details.sellPrice) or (entry.src == "vendor" and entry.unit) or 0
-      return math.max(math.floor(price * Prices.FEE + 0.5), vendor) -- auf ganze Kupfer gerundet
-    end
-  end
-  return entry.unit or 0
+  return (ns.Farm.unitOf(entry, id))
 end
 
 -- Wert einer beendeten Sitzung zu heutigen Preisen, aufgeteilt nach Gebiet. Liefert { byZone, unknown, total }.
 local function sessionValue(s)
   local skip = ns.db.farmIgnored or {}
+  local spend = ns.Farm.settings().spend == true
   local byZone, unknown = {}, 0
   local function add(zone, amount)
     if zone then
@@ -318,24 +322,40 @@ local function sessionValue(s)
   end
   add(nil, s.other and s.other.restValue or 0)
   -- Münzen und Verkäufe: nach Gebiet, was das Gebiet kennt; der Rest ist "unbekannt"
-  for _, pair in ipairs({ { s.coins or 0, s.coinsZ }, { s.vendor or 0, s.vendorZ } }) do
-    local total, zones = pair[1], pair[2] or {}
+  -- 0.11.1: Ausgaben zählen wie im Farmfenster ("Ausgaben abziehen")
+  local parts = { { s.coins or 0, s.coinsZ, 1 }, { s.vendor or 0, s.vendorZ, 1 } }
+  if spend then
+    parts[3] = { s.spent or 0, s.spentZ, -1 }
+  end
+  for _, pair in ipairs(parts) do
+    local total, zones, sign = pair[1], pair[2] or {}, pair[3]
     local named = 0
     for zone, amount in pairs(zones) do
-      add(zone, amount)
+      add(zone, amount * sign)
       named = named + amount
     end
-    add(nil, math.max(0, total - named))
+    add(nil, math.max(0, total - named) * sign)
   end
   local total = unknown
   for _, v in pairs(byZone) do
     total = total + v
   end
-  return { byZone = byZone, unknown = unknown, total = total }
+  return { byZone = byZone, unknown = unknown, total = math.floor(total + 0.5) }
 end
+Page.sessionValue = sessionValue
 
--- "Aus deinen Farm-Sitzungen": je Gebiet (sonst je Sitzungsname) der Wert zu heutigen Preisen und Gold pro Stunde
+-- "Aus deinen Farm-Sitzungen": je Gebiet (sonst je Sitzungsname) der Wert zu heutigen Preisen und Gold pro Stunde.
+-- 0.11.1: zwischengespeichert, bis sich etwas an den Sitzungen (Farm.rev; auch eigene Preise, Ignoriertes, Ausgaben-Schalter) oder an den Preisen
+-- (priceRev, vom Preisspeicher gemeldet) ändert oder die Sprache wechselt.
+local priceRev = 0
+local sessionCache
+
 local function sessionEntries()
+  local spend = ns.Farm.settings().spend == true
+  local cache = sessionCache
+  if cache and cache.rev == ns.Farm.rev and cache.prices == priceRev and cache.spend == spend then
+    return cache.shown, cache.total
+  end
   local groups, order = {}, {}
   local function group(key, name)
     local g = groups[key]
@@ -426,6 +446,7 @@ local function sessionEntries()
   for i = 1, math.min(#out, MAX_SESS) do
     shown[i] = out[i]
   end
+  sessionCache = { rev = ns.Farm.rev, prices = priceRev, spend = spend, shown = shown, total = #out }
   return shown, #out
 end
 
@@ -721,6 +742,7 @@ end
 
 function Page.applyTexts()
   Page.cache = nil
+  sessionCache = nil
 end
 
 -- Neue Preise, ein neuer Stand des Scans oder ein Sprachwechsel: der Reiter zeichnet sich neu (entprellt, nie im Kampf)
@@ -732,9 +754,12 @@ end
 
 Prices.addListener(function()
   Page.cache = nil
+  priceRev = priceRev + 1
+  sessionCache = nil
   refreshIfShown()
 end)
 Scan.addListener(refreshIfShown)
 ns.addHook("language", function()
   Page.cache = nil
+  sessionCache = nil
 end)

@@ -233,7 +233,60 @@ function Prices.hasFreshScan()
   return m ~= nil and type(m.scanned) == "number" and now() - m.scanned <= FRESH_SECONDS
 end
 
--- Die EINE Preisfolge: eigener Preis des Spielers, eigener Scan (nicht älter als 7 Tage), Auctionator, Händlerpreis.
+-- Die EINE Bewertung eines Gegenstands (0.11.1): Farm-Sitzung, Farmfenster, Reiter Gold und Reiter Farmen rechnen nur hiermit.
+-- Reihenfolge: 1. der eigene Preis des Spielers (genau wie eingegeben, auch 0); 2. Quest-Gegenstände zählen 0; 3. graue Qualität und an sich
+-- gebundene Gegenstände: immer der Händlerpreis; 4. sonst das Größere aus Marktpreis mal 0,95 (Abzug des Auktionshauses) und Händlerpreis.
+-- Marktpreis = eigener Scan (höchstens 7 Tage alt) vor Auctionator.
+-- skipOwn: den eigenen Preis übergehen (die Farm-Sitzung hält den eigenen Preis immer live, siehe Farm.unitOf).
+-- Liefert Stückwert in Kupfer, Quelle ("own", "scan", "auctionator", "vendor", "none"), Alter des Scans in Stunden (nur bei "scan") und eine
+-- Tabelle { pending, details, vendor, market, marketSource, scan }: pending = die Daten des Gegenstands sind noch nicht da (dann sind Wert und
+-- Quelle nil, nichts wird festgeschrieben); market = der Marktpreis je Stück vor dem Abzug (oder nil); scan = der Eintrag des Scans (Trend, Menge).
+-- Rechnen: erst den Preis mit 0,95 malnehmen (Kommazahl), dann auf ganze Kupfer runden, nie Kupfer mal Menge als Ganzzahl.
+function Prices.value(id, skipOwn)
+  if not skipOwn and ns.Farm and ns.Farm.ownPrice then
+    local own = ns.Farm.ownPrice(id)
+    if own then
+      local details = (not ns.inCombat()) and Compat.itemDetails(id) or nil
+      return own, "own", nil, { details = details, vendor = details and details.sellPrice or 0 }
+    end
+  end
+  if ns.inCombat() then
+    return nil, nil, nil, { pending = true } -- im Kampf liest GoalHub nichts
+  end
+  local details = Compat.itemDetails(id)
+  if not details then
+    return nil, nil, nil, { pending = true }
+  end
+  local vendor = details.sellPrice or 0
+  local info = { details = details, vendor = vendor }
+  local function vendorOnly()
+    if vendor > 0 then
+      return vendor, "vendor", nil, info
+    end
+    return 0, "none", nil, info
+  end
+  -- Quest-Gegenstände (Klasse 12, Bindung "Quest" = 4) zählen nichts; Annahme, im Spiel prüfen: classID 12 und bindType 4 sind richtig
+  if details.classID == 12 or details.bindType == 4 then
+    return 0, "none", nil, info
+  end
+  -- Graue Gegenstände und an sich gebundene (bindType 1) lohnen sich nicht im Auktionshaus bzw. gehen dort nicht: nur der Händlerpreis
+  if details.quality == 0 or details.bindType == 1 then
+    return vendorOnly()
+  end
+  local market, _, source, scan = Compat.auctionPrice(id)
+  if not market then
+    return vendorOnly()
+  end
+  info.market, info.marketSource, info.scan = market, source, scan
+  local net = math.floor(market * Prices.FEE + 0.5)
+  if net > vendor then
+    return net, source, scan and scan.ageHours or nil, info
+  end
+  return vendorOnly()
+end
+
+-- Die ältere Preisfolge für Aufrufer, die nur den Preis ohne Abzug brauchen (Schätze: "Wertvolles"): eigener Preis des Spielers, eigener Scan
+-- (nicht älter als 7 Tage), Auctionator, Händlerpreis.
 -- vendor: der Händlerpreis je Stück (oder nil). Liefert Preis, Quelle ("own", "scan", "auctionator", "vendor", "none"), die Angaben zum Scan
 -- (nur bei "scan") und den Grund, falls der Marktpreis fehlt ("absent", "error", "none").
 function Prices.resolve(id, vendor)
@@ -273,31 +326,13 @@ local function changed()
 end
 
 -- Übernimmt einen vollständigen Scan: price[id] und qty[id] (Kupfer je Stück, Menge). Liefert die Zahl der Gegenstände.
-function Prices.commit(price, qty, stamp, seconds)
-  local m = market(true)
-  if not m then
-    return 0
-  end
-  stamp = stamp or now()
-  local day = Prices.dayNumber(stamp)
-  local count = 0
-  for id, p in pairs(price) do
-    count = count + 1
-    local _, _, _, hist = decode(m.items[id])
-    hist = hist or {}
-    local last = hist[#hist]
-    if last and last[1] == day - DAY_BASE then
-      last[2] = p -- derselbe Tag: der letzte Stand ersetzt den Eintrag
-    else
-      hist[#hist + 1] = { day - DAY_BASE, p }
-    end
-    while #hist > MAX_DAYS do
-      table.remove(hist, 1)
-    end
-    m.items[id] = encode(p, qty[id] or 0, stamp, hist)
-  end
-  m.scanned, m.count, m.seconds, m.try = stamp, count, seconds or 0, nil
-  -- Obergrenze: die mit der ältesten Sichtung zuerst heraus
+-- 0.11.1: in Scheiben. Die ersten COMMIT_SLICE Gegenstände werden sofort geschrieben, der Rest scheibenweise in den nächsten Bildern (so ruckelt
+-- das Spiel nach dem Scan nicht); Stand, Obergrenze und die Hörer kommen erst nach der letzten Scheibe. done (optional) läuft danach.
+-- Ein neuer Scan beendet vorher einen noch laufenden (Prices.flush).
+local COMMIT_SLICE = 2000
+local job -- der gerade laufende Übertrag { m, ids, at, price, qty, stamp, day, seconds, count, done }
+
+local function trimToLimit(m)
   local total = 0
   for _ in pairs(m.items) do
     total = total + 1
@@ -318,8 +353,84 @@ function Prices.commit(price, qty, stamp, seconds)
       m.items[order[i][1]] = nil
     end
   end
+end
+
+local function commitStep(j)
+  local last = math.min(#j.ids, j.at + COMMIT_SLICE - 1)
+  for i = j.at, last do
+    local id = j.ids[i]
+    local p = j.price[id]
+    local _, _, _, hist = decode(j.m.items[id])
+    hist = hist or {}
+    local tail = hist[#hist]
+    if tail and tail[1] == j.day - DAY_BASE then
+      tail[2] = p -- derselbe Tag: der letzte Stand ersetzt den Eintrag
+    else
+      hist[#hist + 1] = { j.day - DAY_BASE, p }
+    end
+    while #hist > MAX_DAYS do
+      table.remove(hist, 1)
+    end
+    j.m.items[id] = encode(p, j.qty[id] or 0, j.stamp, hist)
+  end
+  j.at = last + 1
+end
+
+local function commitFinish(j)
+  job = nil
+  local m = j.m
+  m.scanned, m.count, m.seconds, m.try = j.stamp, j.count, j.seconds or 0, nil
+  trimToLimit(m) -- Obergrenze: die mit der ältesten Sichtung zuerst heraus
   changed()
-  return count
+  if j.done then
+    ns.safe("prices:done", j.done, j.count)
+  end
+end
+
+local function commitNext()
+  local j = job
+  if not j then
+    return
+  end
+  commitStep(j)
+  if j.at > #j.ids then
+    commitFinish(j)
+  else
+    ns.schedule("pricesCommit", 0, commitNext)
+  end
+end
+
+-- Schreibt einen noch laufenden Übertrag sofort zu Ende (vor einem neuen Scan, im Probelauf)
+function Prices.flush()
+  local j = job
+  while j and job == j do
+    commitStep(j)
+    if j.at > #j.ids then
+      commitFinish(j)
+    end
+  end
+end
+
+function Prices.commit(price, qty, stamp, seconds, done)
+  Prices.flush()
+  local m = market(true)
+  if not m then
+    return 0
+  end
+  stamp = stamp or now()
+  local ids = {}
+  for id in pairs(price) do
+    ids[#ids + 1] = id
+  end
+  local j = { m = m, ids = ids, at = 1, price = price, qty = qty, stamp = stamp, day = Prices.dayNumber(stamp), seconds = seconds, count = #ids, done = done }
+  job = j
+  commitStep(j)
+  if j.at > #j.ids then
+    commitFinish(j)
+  else
+    ns.schedule("pricesCommit", 0, commitNext)
+  end
+  return j.count
 end
 
 -- Ein abgebrochener Scan: nur vermerkt; die alten, vollständigen Preise bleiben unberührt
@@ -331,25 +442,59 @@ function Prices.recordTry(count, stamp, reason)
   changed()
 end
 
--- Beim Einloggen: alte Listenform (0.10.0, Commit b1b3d1f) in den Text umwandeln und Märkte ohne Scan seit 30 Tagen löschen
+-- Beim Einloggen: alte Listenform (0.10.0, Commit b1b3d1f) in den Text umwandeln und Märkte ohne Scan seit 30 Tagen löschen.
+-- 0.11.1: höchstens einmal am Tag (db.auction.maintained = Tagesschlüssel) und über mehrere Bilder verteilt (MAINTAIN_SLICE Gegenstände je Bild).
+local MAINTAIN_SLICE = 1500
+local maintainRun = 0
+
+local function maintainSlice(key, last, run)
+  if run ~= maintainRun then
+    return -- ein neuerer Lauf hat übernommen
+  end
+  local db = ns.db
+  local m = type(db) == "table" and type(db.auction) == "table" and type(db.auction.markets) == "table" and db.auction.markets[key] or nil
+  if type(m) ~= "table" or type(m.items) ~= "table" then
+    return
+  end
+  local id, e = last, nil
+  for _ = 1, MAINTAIN_SLICE do
+    id, e = next(m.items, id)
+    if id == nil then
+      return
+    end
+    if type(e) == "table" then
+      local price, qty, stamp, hist = decode(e)
+      m.items[id] = price and encode(price, qty, stamp, hist) or nil -- nur ein vorhandener Schlüssel wird überschrieben oder gelöscht: next bleibt gültig
+    end
+  end
+  ns.schedule("pricesMaintain:" .. tostring(key), 0, function() -- je Markt ein eigener Name, sonst verschluckt ein anstehender Lauf den anderen
+    maintainSlice(key, id, run)
+  end)
+end
+
 function Prices.maintain()
   local db = ns.db
   if type(db) ~= "table" or type(db.auction) ~= "table" or type(db.auction.markets) ~= "table" then
     return
   end
+  local today = ns.dayKey()
+  if db.auction.maintained == today then
+    return
+  end
+  db.auction.maintained = today
+  maintainRun = maintainRun + 1
   local at = now()
+  local keys = {}
   for key, m in pairs(db.auction.markets) do
     local last = type(m) == "table" and math.max(type(m.scanned) == "number" and m.scanned or 0, type(m.try) == "table" and type(m.try.at) == "number" and m.try.at or 0) or 0
     if type(m) ~= "table" or (at > 0 and last < at - MARKET_KEEP_SECONDS) then
       db.auction.markets[key] = nil
     elseif type(m.items) == "table" then
-      for id, e in pairs(m.items) do
-        if type(e) == "table" then
-          local price, qty, stamp, hist = decode(e)
-          m.items[id] = price and encode(price, qty, stamp, hist) or nil
-        end
-      end
+      keys[#keys + 1] = key
     end
+  end
+  for _, key in ipairs(keys) do
+    maintainSlice(key, nil, maintainRun)
   end
 end
 

@@ -6224,7 +6224,7 @@ function ablaufA4_GoldFarmen(env) {
   same("A4: auch AutoLootMailItem von einem eigenen Charakter zählt nicht", gained(), [29500]);
   rec = env.rec();
   same("A4: die abgezogene eigene Post steht in der Tagesbilanz", rec.ledger.ownMail, 4000 + 2500 + 700);
-  same("A4: der Haken liegt auf beiden Funktionen des Spiels", env.ev("Mock.hooked").sort(), ["AutoLootMailItem", "BuybackItem", "TakeInboxMoney"]); // 0.9.0: dazu der Rückkauf beim Händler (BuybackItem)
+  same("A4: der Haken liegt auf beiden Funktionen des Spiels", env.ev("Mock.hooked").sort(), ["AutoLootMailItem", "BuybackItem", "SendMail", "SetSendMailMoney", "TakeInboxMoney"]); // 0.9.0: dazu der Rückkauf beim Händler (BuybackItem); 0.11.1: Gold an eigene Charaktere (SetSendMailMoney, SendMail)
   // Eigene Post, aber das Geld kommt erst nach dem Fenster von 5 Sekunden: zählt als normale Einnahme
   env.exec("Mock.closeMail()");
   env.exec(`ns.GoldFarm.pending = { amount = 4000, at = GetTime() - 10 }`);
@@ -10715,18 +10715,18 @@ function ablaufF1_Sitzung(env) {
   // Reihenfolge der Wertquellen: eigener Preis, Auctionator, Händler
   env.exec("Mock.enableAuctionator({ [9002] = 7000 })");
   farmLoot(env, 9002);
-  same("F1 Auctionator geht vor dem Händlerpreis", entry(9002), { count: 1, unit: 7000, src: "auction", sold: 0 });
+  same("F1 Auctionator geht vor dem Händlerpreis (0.11.1: nach 5 Prozent Abzug, die Quelle genau)", entry(9002), { count: 1, unit: 6650, src: "auctionator", sold: 0 });
   const row = (id) => env.ev(`(function() for _, i in ipairs(ns.Farm.stats(ns.Farm.current()).items) do if i.id == ${id} then return { i.unit, i.src, i.value } end end end)()`);
   env.exec("ns.Farm.setOwnPrice(9002, 8000)");
   same("F1 ein eigener Preis geht vor Auctionator", row(9002), [8000, "own", 8000]);
   env.exec("ns.Farm.setOwnPrice(9002, nil)");
-  same("F1 ohne eigenen Preis gilt wieder Auctionator", row(9002), [7000, "auction", 7000]);
+  same("F1 ohne eigenen Preis gilt wieder Auctionator", row(9002), [6650, "auctionator", 6650]);
   same("F1 eigener Preis lesen: 12g 50s 3c, 2,5 und Unsinn", env.ev("{ ns.Farm.parsePrice('12g 50s 3c'), ns.Farm.parsePrice('2,5'), ns.Farm.parsePrice('abc') or false }"), [125003, 25000, false]);
   // Ignorierliste
   const before = farmStats(env).total;
   env.exec("ns.Farm.ignore(9002)");
   st = farmStats(env);
-  same("F1 'Nicht mitzählen': der Gegenstand fällt aus Summe und Liste", [st.total, before - st.total, st.n], [before - 7000, 7000, 4]);
+  same("F1 'Nicht mitzählen': der Gegenstand fällt aus Summe und Liste", [st.total, before - st.total, st.n], [before - 6650, 6650, 4]);
   same("F1 die Ignorierliste ist einsehbar und zurücksetzbar", env.ev("{ ns.Farm.ignoredCount(), (function() ns.Farm.clearIgnored() return ns.Farm.ignoredCount() end)() }"), [1, 0]);
   // Pause zählt nicht (Zeit über Zeitstempel)
   const lead = farmStats(env).seconds; // die Prüfungen davor haben ein paar Sekunden gebraucht
@@ -10985,7 +10985,7 @@ function ablaufF5_Reiter(env) {
   const tipOf = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()").filter((c) => /^AddLine:/.test(c)).join("|"); };
   ok("F5 Zusammenfassung: Tooltip 'Gefarmt = aufgehobenes Gold + Verkauf beim Händler + Wert der Beute, die du noch hast.'", /Gefarmt = aufgehobenes Gold \+ Verkauf beim Händler \+ Wert der Beute, die du noch hast\./.test(tipOf("ns.FarmPage.ui.summaryTip")), tipOf("ns.FarmPage.ui.summaryTip"));
   ok("F5 Kachel Münzen: Tooltip nennt Quest-Belohnungen und Handel", /Gold, das du aufgehoben hast\. Auch Quest-Belohnungen und Handel zählen hier\./.test(tipOf("ns.FarmPage.ui.tiles[1]")));
-  ok("F5 Kachel Wert der Beute: Tooltip nennt die Reihenfolge der Preise", /dein eigener Preis, sonst Auktionshaus, sonst Händler\. Verschickte, versteigerte oder verbrauchte Stücke erkennt GoalHub nicht./.test(tipOf("ns.FarmPage.ui.tiles[2]")));
+  ok("F5 Kachel Wert der Beute: Tooltip nennt die Reihenfolge der Preise", /dein eigener Preis, sonst Auktionshaus \(nach 5 Prozent Abzug, mindestens der Händlerpreis\), sonst Händler\. Verschickte, versteigerte oder verbrauchte Stücke erkennt GoalHub nicht./.test(tipOf("ns.FarmPage.ui.tiles[2]")));
   ok("F5 Kachel Verkauf beim Händler: Tooltip nennt auch frühere Dinge", /auch Dinge, die du schon vorher hattest\./.test(tipOf("ns.FarmPage.ui.tiles[3]")));
   ok("F5 die Zusammenfassung steht in der größten Schrift der Seite (mindestens 16 Punkt)", env.ev("(function() local f = _G[ns.FarmPage.ui.summary._inherits] if type(f) == 'table' and f.GetFont then return select(2, f:GetFont()) or 0 end return ns.FarmPage.ui.summary._inherits == 'GameFontNormalLarge' and 16 or 0 end)()") >= 16, env.ev("ns.FarmPage.ui.summary._inherits"));
   // Beute: sortiert nach Wert, mit Quelle als Wort
@@ -11146,7 +11146,7 @@ function ablaufF7_HaendlerRueckkauf(env) {
   let st = farmStats(env);
   same("F7 Verkauf: 1000 Verkauf, die Beute zählt nicht mehr (nichts doppelt)", [st.vendor, st.loot, st.total], [1000, 0, 1000]);
   same("F7 Ziele nach dem Verkauf: 1000 Gold, mit und ohne Beutewert (die Beute aus der Sitzung davor zählt nicht)", [current(plain), current(withLoot)], [1000, 1000]);
-  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 } } BuybackItem(1)");
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 } } ns.GoldFarm.readBuyback() BuybackItem(1)"); // 0.11.1: ohne lesbaren Preis gibt es keinen Rückkauf
   env.advance(2);
   st = farmStats(env);
   same("F7 Zurückkaufen: der Rückkauf mindert den Verkauf (keine Ausgabe), die Beute zählt wieder", [st.vendor, st.spent, st.loot, st.total], [0, 0, 1000, 1000]);
@@ -11154,7 +11154,7 @@ function ablaufF7_HaendlerRueckkauf(env) {
   farmMoney(env, -300);
   st = farmStats(env);
   same("F7 eine Reparatur beim selben Händler bleibt eine Ausgabe", [st.spent, st.vendor, current(plain)], [300, 0, 0]);
-  env.exec("Mock.world.buyback = { { id = 9001, count = 1, price = 50 } } BuybackItem(1)");
+  env.exec("Mock.world.buyback = { { id = 9001, count = 1, price = 50 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
   env.advance(2);
   same("F7 ein Rückkauf über dem Verkauf macht den Verkauf nicht negativ", [farmStats(env).vendor, current(plain)], [0, 0]);
   env.exec("Mock.closeMerchant()");
@@ -11285,6 +11285,8 @@ function ablaufF8_VerkaufRueckkauf(env) {
   env.advance(3);
   same("F8 drei schnelle Rückkäufe: alles zurück, der Verkauf sinkt auf 0, keine Ausgabe", [vendor(1), env.ev(`${sess(1)}.spent`), sold(1, 9001), sold(1, 9002), sold(1, 9004)], [0, 0, 0, 0, 0]);
   env.exec("Mock.removeItem(0, 13) Mock.removeItem(0, 14) Mock.removeItem(0, 15)");
+  // 0.11.1: die Rückkäufe von eben haben die Waren in freie Plätze gelegt; ohne sie wäre der nächste Verkauf in der Gesamtzahl nicht zu sehen
+  env.exec("for _, bag in pairs(Mock.world.bags) do for slot, it in pairs(bag) do if it.id == 9001 or it.id == 9002 or it.id == 9004 then bag[slot] = nil end end end");
   env.exec("Mock.put(0, 13, 9001, 4) Mock.put(0, 14, 9002, 1)");
   sell(0, 13, 800);
   sell(0, 14, 5000);
@@ -11418,13 +11420,13 @@ function ablaufF9_FarmFenster(env) {
   env.exec("ns.Farm.setOwnPrice(9004, 77)");
   env.advance(1);
   const rows = () => env.ev(`(function() local t = {} for i, r in ipairs(${T}.rows) do if r:IsShown() then t[#t + 1] = { r.name:GetText(), r.count:GetText(), r.src:GetText() } end end return t end)()`);
-  same("F9 Liste nach Wert: Mondstein (A), Wolfsfell ×10 (H), Lappen ×2 (E)", rows().map((r) => [/^Zerrissener L.*…$/.test(r[0]) ? "Zerrissener L…" : r[0], r[1], r[2]]), [["Mondstein", "", "A"], ["Wolfsfell", "×10", "H"], ["Zerrissener L…", "×2", "E"]]); // der Name wird auf die Breite gekürzt
+  same("F9 Liste nach Wert: Mondstein (A), Wolfsfell ×10 (H), Lappen ×2 (E)", rows().map((r) => [/^Zerrissener .*…$/.test(r[0]) ? "Zerrissener L…" : r[0], r[1], r[2]]), [["Mondstein", "", "A"], ["Wolfsfell", "×10", "H"], ["Zerrissener L…", "×2", "E"]]); // der Name wird auf die Breite gekürzt
   const colors = env.ev(`(function() local t = {} for i = 1, 3 do local c = ${T}.rows[i].name._textColor or {} t[i] = { c[1] or c.r, c[2] or c.g, c[3] or c.b } end return t end)()`);
   same("F9 Namen in Qualitätsfarbe (rare blau, gewöhnlich weiß, Plunder grau); im Buch (0.10.1) steht der Name dunkel und die Qualität zeigt der Rahmen des Symbols", colors,
     BOOK ? [0, 1, 2].map(() => env.ev("ns.Theme.c('text')").slice(0, 3)) : [[0.3, 0.62, 1], [1, 1, 1], [0.62, 0.62, 0.62]]);
   const tip = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()"); };
   const tipA = tip(`${T}.rows[1]`);
-  ok("F9 Tooltip der Zeile: Gegenstand und Preisquelle ausgeschrieben", tipA.some((c) => /^SetHyperlink:/.test(c)) && tipA.some((c) => /A = Auktionshaus/.test(c)), tipA);
+  ok("F9 Tooltip der Zeile: Gegenstand und Preisquelle ausgeschrieben", tipA.some((c) => /^SetHyperlink:/.test(c)) && tipA.some((c) => /A = Auctionator/.test(c)), tipA);
   env.exec(`local r = ${T}.rows[2] r._scripts.OnClick(r, "RightButton")`);
   same("F9 Rechtsklick auf eine Beutezeile öffnet das Menü mit dem Namen", [env.ev("ns.FarmPage.ui.menu.frame:IsShown()"), txt("ns.FarmPage.ui.menu.title")], [true, "Wolfsfell"]);
   env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide()");
@@ -11450,8 +11452,8 @@ function ablaufF9_FarmFenster(env) {
   env.exec("ns.Farm.setOwnPrice(9002, nil)");
   env.advance(1);
   const zones = env.ev("(function() local t = {} for _, z in ipairs(ns.Farm.zones(ns.Farm.current())) do t[#t + 1] = { z.name or 'unbekannt', math.floor(z.seconds / 10) * 10, z.value, z.perHour or false } end return t end)()");
-  same("F9 Gebiete: Tanaris (300 s, 18000) zuerst, Brachland (600 s, 500); Zeit je Gebiet", zones.map((z) => [z[0], z[1], z[2]]), [["Tanaris", 300, 18000], ["Brachland", 600, 500]]);
-  ok("F9 Gold pro Stunde je Gebiet (Tanaris 216000, Brachland 3000)", zones[0][3] >= 215000 && zones[0][3] <= 216500 && zones[1][3] >= 2990 && zones[1][3] <= 3010, zones);
+  same("F9 Gebiete: Tanaris (300 s, 17100 nach 5 Prozent Abzug) zuerst, Brachland (600 s, 500); Zeit je Gebiet", zones.map((z) => [z[0], z[1], z[2]]), [["Tanaris", 300, 17100], ["Brachland", 600, 500]]);
+  ok("F9 Gold pro Stunde je Gebiet (Tanaris 205200, Brachland 3000)", zones[0][3] >= 204000 && zones[0][3] <= 205500 && zones[1][3] >= 2990 && zones[1][3] <= 3010, zones);
   same("F9 das Fenster nennt das neue Gebiet", txt(`${T}.zone`), "Tanaris");
   click(`${T}.areasButton`);
   same("F9 Knopf 'Gebiete' schaltet um: Kopfzeile, zwei Zeilen, Knopf heißt 'Beute'", [env.ev(`${T}.zhead:IsShown()`), env.ev(`${T}.zrows[1]:IsShown()`), env.ev(`${T}.zrows[2]:IsShown()`), env.ev(`${T}.zrows[3]:IsShown()`), env.ev(`${T}.rows[1]:IsShown()`), env.ev(`ns.Hub.buttonText(${T}.areasButton)`)], [true, true, true, false, false, "Beute"]);
@@ -11667,6 +11669,379 @@ function ablaufF11_Nachbesserung(env) {
 }
 
 // ---------------------------------------------------------------------------
+// 0.11.1 Paket B (Gold, Farm-Sitzung, Auktionshaus): Befunde der Gegenprüfung
+// ---------------------------------------------------------------------------
+
+// PB1: die eine Bewertung (Prices.value) und dieselben Zahlen in Farmfenster und Gold-Seite
+function ablaufPB1_Bewertung(env) {
+  farmEnv(env);
+  env.exec("Mock.defineItem(9010, { name = 'Gold-Sammlerstück', quality = 2, sellPrice = 960 }) Mock.defineItem(9011, { name = 'Seelengebundenes', quality = 3, sellPrice = 400, bindType = 1 })");
+  const value = (id) => env.ev(`(function() local unit, source, age = ns.Prices.value(${id}) return { unit, source, age or false } end)()`);
+  // Marktpreis 1000: Abzug 5 Prozent, 950 (der Händler zahlt nur 200)
+  env.exec("Mock.enableAuctionator({ [9001] = 1000, [9010] = 1000, [9004] = 500, [9011] = 5000, [9002] = 8000 })");
+  same("PB1 Auctionator 1000, Händler 200: 950 (Marktpreis mal 0,95)", value(9001), [950, "auctionator", false]);
+  same("PB1 Marktpreis 1000, Händler 960: das Größere gewinnt, der Händler", value(9010), [960, "vendor", false]);
+  same("PB1 graue Qualität: immer der Händlerpreis (30), auch bei hohem Marktpreis", value(9004), [30, "vendor", false]);
+  same("PB1 an sich gebunden: nur der Händlerpreis", value(9011), [400, "vendor", false]);
+  same("PB1 Quest-Gegenstand zählt 0", value(9003), [0, "none", false]);
+  same("PB1 kein Händlerpreis, kein Markt: 0, keine Quelle", value(9005), [0, "none", false]);
+  env.exec("ns.Prices.commit({ [9001] = 2000 }, { [9001] = 4 }, time(), 1)");
+  same("PB1 der eigene Scan vor Auctionator: 1900, Quelle scan, Alter 0 Stunden", value(9001), [1900, "scan", 0]);
+  env.exec("Mock.skipTime(8 * 86400)");
+  same("PB1 ein Scan, der älter als 7 Tage ist, zählt nicht: Auctionator", value(9001), [950, "auctionator", false]);
+  env.exec("ns.Farm.setOwnPrice(9001, 12345)");
+  same("PB1 eigener Preis geht allem vor, genau wie eingegeben", value(9001), [12345, "own", false]);
+  env.exec("ns.Farm.setOwnPrice(9001, 0)");
+  same("PB1 der eigene Preis 0 ist ein gültiger Preis", [value(9001), env.ev("ns.Farm.ownPrice(9001)")], [[0, "own", false], 0]);
+  env.exec("ns.Farm.setOwnPrice(9001, nil)");
+  same("PB1 nil entfernt den eigenen Preis", [env.ev("ns.Farm.ownPrice(9001)"), value(9001)], [null, [950, "auctionator", false]]);
+  // große Kupferbeträge: erst den Preis mit 0,95 malnehmen (Kommazahl), nie als Ganzzahl überlaufen lassen
+  env.exec("Mock.defineItem(9012, { name = 'Teuer', quality = 4, sellPrice = 10 }) Mock.enableAuctionator({ [9012] = 2100000000 })");
+  same("PB1 2.100.000.000 Kupfer Marktpreis: 1.995.000.000 (kein Überlauf)", value(9012), [1995000000, "auctionator", false]);
+  same("PB1 Daten noch nicht da: nichts festgeschrieben (pending)", env.ev("(function() local u, s, a, info = ns.Prices.value(424242) return { tostring(u), tostring(s), info.pending } end)()"), ["nil", "nil", true]);
+
+  // Farmfenster und Gold-Seite zeigen für dieselbe Sitzung denselben Wert (mit und ohne "Ausgaben abziehen")
+  env.exec("Mock.enableAuctionator({ [9001] = 1000, [9002] = 8000, [9004] = 500 }) ns.Prices.clear()");
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 4);
+  farmLoot(env, 9004, 2);
+  farmLoot(env, 9002, 1);
+  farmMoney(env, 500);
+  farmMoney(env, -200);
+  env.exec("ns.Farm.stop()");
+  const srcs = env.ev("(function() local out = {} for _, it in ipairs(ns.Farm.stats(ns.Farm.list()[1]).items) do out[#out + 1] = it.id .. ':' .. it.src .. ':' .. it.unit end table.sort(out) return out end)()");
+  same("PB1 die Sitzung hält Preis und Quelle genau fest (Auctionator, Händler)", srcs, ["9001:auctionator:950", "9002:auctionator:7600", "9004:vendor:30"]);
+  const both = () => env.ev("(function() local s = ns.Farm.list()[1] return { ns.Farm.stats(s).total, ns.GoldPage.sessionValue(s).total, ns.Farm.statsAll().total } end)()");
+  env.exec("ns.Farm.settings().spend = false ns.Farm.invalidate()");
+  same("PB1 ohne Ausgaben: Farmfenster, Gold-Seite und Alle zusammen = 500 + 3800 + 60 + 7600", both(), [11960, 11960, 11960]);
+  env.exec("ns.Farm.settings().spend = true ns.Farm.invalidate()");
+  same("PB1 mit Ausgaben abziehen: überall 11.760", both(), [11760, 11760, 11760]);
+  // Heutige Preise: die Gold-Seite rechnet neu, die Sitzung hält den alten Preis, bis "Preise neu berechnen" läuft
+  env.exec("Mock.enableAuctionator({ [9001] = 2000, [9002] = 8000, [9004] = 500 })");
+  const totals = both();
+  same("PB1 Preis gestiegen: die Sitzung hält den alten Wert, die Gold-Seite rechnet mit dem heutigen (4 x 1900 statt 3800)", [totals[0], totals[1] - totals[0]], [11760, 3800]);
+  same("PB1 Preise neu berechnen: ein Gegenstand hat sich geändert", env.ev("ns.Farm.recalc(ns.Farm.list()[1])"), 1);
+  same("PB1 danach zeigen Farmfenster und Gold-Seite wieder dasselbe (15.560)", both(), [15560, 15560, 15560]);
+  same("PB1 die Quelle bleibt genau (Auctionator), Zeitpunkt gesetzt", env.ev("(function() local e = ns.Farm.list()[1].loot[9001] return { e.src, e.at ~= nil } end)()"), ["auctionator", true]);
+  // Zwischenspeicher der Gold-Seite: die Werte der Sitzungen werden nicht bei jedem Zeichnen neu gerechnet
+  env.exec("Mock.valueCalls = 0 local orig = ns.Prices.value ns.Prices.value = function(id, ...) if id == 9001 then Mock.valueCalls = Mock.valueCalls + 1 end return orig(id, ...) end");
+  env.exec("ns.GoldPage.cache = nil ns.GoldPage.collect({})");
+  const first = env.ev("Mock.valueCalls");
+  env.exec("ns.GoldPage.cache = nil ns.GoldPage.collect({})");
+  same("PB1 zweites Zeichnen ohne Änderung: die Sitzungswerte kommen aus dem Zwischenspeicher", [first > 0, env.ev("Mock.valueCalls")], [true, first]);
+  env.exec("ns.Prices.commit({ [9001] = 3000 }, { [9001] = 4 }, time(), 1) ns.GoldPage.collect({})");
+  same("PB1 neue Preise leeren den Zwischenspeicher", env.ev("Mock.valueCalls") > first, true);
+  env.clean("PB1");
+}
+
+// PB2: Rückkauf trifft die Sitzung, in der der Verkauf stand
+function ablaufPB2_Rueckkauf(env) {
+  farmEnv(env);
+  const sess = (n) => `ns.Farm.list()[${n}]`; // 1 = neueste
+  const vendor = (n) => env.ev(`${sess(n)}.vendor`);
+  const sold = (n, id) => env.ev(`${sess(n)}.loot[${id}] and ${sess(n)}.loot[${id}].sold or 0`);
+  // Sitzung A: 5 Wolfsfell (je 200) aufheben und beim Händler verkaufen
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.advance(1);
+  same("PB2 Sitzung A: 5 verkauft, Verkauf 1000, Alle zusammen 1000", [sold(1, 9001), vendor(1), env.ev("ns.Farm.statsAll().total")], [5, 1000, 1000]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  // Sitzung B: eigener Verkauf (Mondstein 5000), dann kauft der Spieler das Wolfsfell aus A zurück
+  farmLoot(env, 9002, 1);
+  env.exec("Mock.put(0, 10, 9002, 1) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 10)");
+  farmMoney(env, 5000);
+  env.advance(1);
+  same("PB2 Sitzung B: Verkauf 5000", vendor(1), 5000);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  env.advance(3);
+  same("PB2 (A) Verkauf in A, Rückkauf in B: der Verkauf von A sinkt (A hat 0), A hat die Beute wieder", [vendor(2), sold(2, 9001), farmStats(env, sess(2)).loot], [0, 0, 1000]);
+  same("PB2 (B) der Rückkauf von etwas, das vor B verkauft wurde, senkt B nicht: B behält 5000", vendor(1), 5000);
+  same("PB2 Alle zusammen: A 1000 Beute + B 5000 Verkauf = 6000 (nichts doppelt, nichts verloren)", env.ev("ns.Farm.statsAll().total"), 6000);
+  env.exec("Mock.closeMerchant()");
+  // Ohne erfasste Beute (nie mitgezählt): die laufende Sitzung bucht den Rückkauf (wie bisher)
+  env.exec("Mock.put(0, 11, 9005, 2) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 11)");
+  farmMoney(env, 300);
+  env.advance(1);
+  const before = vendor(1);
+  env.exec("Mock.world.buyback = { { id = 9005, count = 2, price = 300 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  env.advance(3);
+  same("PB2 Ware, die nie als Beute zählte: die laufende Sitzung mindert ihren Verkauf um 300", vendor(1), before - 300);
+  env.exec("Mock.closeMerchant()");
+  env.clean("PB2");
+}
+
+// PB3: Gold farmen mit Beutewert: ins Auktionshaus gestellte oder im Handel weggegebene Beute zählt nicht doppelt
+function ablaufPB3_Weggegeben(env) {
+  farmEnv(env);
+  const goal = () => env.ev("(function() local g = ns.Goals.create({ id = 'goldfarm', span = 'today', target = 5000000, mode = 'loot' }) return g.uid end)()");
+  const current = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == "${uid}" then return e.result.current end end end)()`);
+  env.exec("ns.Farm.start()");
+  const uid = goal();
+  farmLoot(env, 9001, 10);
+  env.exec("Mock.put(0, 30, 9001, 10)");
+  same("PB3 10 Wolfsfell aufgehoben: Beute 2000", current(uid), 2000);
+  // Auktionshaus: 6 Stück eingestellt
+  env.exec("Mock.openAuction()");
+  env.exec("Mock.removeItem(0, 30) Mock.put(0, 30, 9001, 4)");
+  env.exec("Mock.closeAuction()");
+  env.advance(2);
+  same("PB3 6 ins Auktionshaus gestellt: nur noch 4 Stück offene Beute (800)", [current(uid), env.ev("ns.Farm.current().loot[9001].gone")], [800, 6]);
+  // Der Erlös kommt per Post und zählt einmal als Gold
+  env.exec("Mock.openMail() Mock.addMail{ sender = 'Auktionshaus', money = 2400, items = {} }");
+  env.fire("MAIL_INBOX_UPDATE");
+  env.advance(1);
+  env.exec("Mock.playerTake(1)");
+  env.advance(1);
+  same("PB3 der Erlös 2400 zählt einmal als Gold: 2400 + 4 Stück (800) = 3200, nicht 5400", current(uid), 3200);
+  env.exec("Mock.closeMail()");
+  // Handel: 2 Stück weggegeben
+  env.exec("Mock.openTrade()");
+  env.exec("Mock.removeItem(0, 30) Mock.put(0, 30, 9001, 2)");
+  env.exec("Mock.closeTrade()");
+  env.advance(2);
+  same("PB3 2 im Handel weggegeben: noch 2 Stück offene Beute", [current(uid), env.ev("ns.Farm.current().loot[9001].gone")], [2800, 8]);
+  // Ein Fenster ohne Änderung ändert nichts; Händlerverkauf holt nichts zurück
+  env.exec("Mock.openAuction() Mock.closeAuction()");
+  env.advance(2);
+  same("PB3 Auktionshaus ohne Änderung: nichts ändert sich", env.ev("ns.Farm.current().loot[9001].gone"), 8);
+  env.clean("PB3");
+}
+
+// PB4: Gold per Post an eigene Charaktere ist keine Ausgabe
+function ablaufPB4_PostAnTwink(env) {
+  farmEnv(env);
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", level = 20 } Mock.world.player.money = 500000 ns.Farm.settings().spend = true`);
+  env.exec("ns.GoldFarm.baseline() ns.Farm.start()");
+  env.advance(1);
+  const spent = () => env.ev("ns.Farm.current().spent");
+  env.exec("Mock.playerSend('Zweit', 50000)");
+  env.advance(1);
+  same("PB4 50.000 Kupfer an den eigenen Twink: nur die Gebühr (30) zählt als Ausgabe", spent(), 30);
+  env.exec("Mock.playerSend('Zweit-Testrealm', 20000)");
+  env.advance(1);
+  same("PB4 auch mit Realm im Namen: nur die Gebühr", spent(), 60);
+  env.exec("Mock.playerSend('Fremder', 1000)");
+  env.advance(1);
+  same("PB4 an einen Fremden: Betrag und Gebühr sind Ausgaben (1000 + 30)", spent(), 1090);
+  env.exec("ns.GoldFarm.sent = { amount = 5000, at = GetTime() - 20 } Mock.world.player.money = Mock.world.player.money - 5000 Mock.fire('PLAYER_MONEY')");
+  env.advance(1);
+  same("PB4 nach mehr als 10 Sekunden gilt der Merker nicht mehr: normale Ausgabe", [spent(), env.ev("ns.GoldFarm.sent")], [6090, null]);
+  env.clean("PB4");
+}
+
+// PB5: Preiseingabe
+function ablaufPB5_Preiseingabe(env) {
+  farmEnv(env);
+  const parse = (t) => env.ev(`ns.Farm.parsePrice(${JSON.stringify(t)})`);
+  same("PB5 '12,5g' sind 12 G 50 S", parse("12,5g"), 125000);
+  same("PB5 '12.5 g' ebenso", parse("12.5 g"), 125000);
+  same("PB5 '1.000' und '1000' sind 1000 Gold", [parse("1.000"), parse("1000")], [10000000, 10000000]);
+  same("PB5 '1,000' und '1.000,5': Tausender", [parse("1,000"), parse("1.000,5")], [10000000, 10005000]);
+  same("PB5 '2,5' und '2.5' sind 2 G 50 S", [parse("2,5"), parse("2.5")], [25000, 25000]);
+  same("PB5 '0' ist ein gültiger Preis", parse("0"), 0);
+  same("PB5 '12g 50s 3k' und '12 G 50 S 3 K'", [parse("12g 50s 3k"), parse("12 G 50 S 3 K")], [125003, 125003]);
+  same("PB5 nur Silber und Kupfer", [parse("5s"), parse("40c")], [500, 40]);
+  same("PB5 Unbrauchbares ist kein Preis", [parse("abc"), parse(""), parse("-3"), parse("1.2.3")], [null, null, null, null]);
+  same("PB5 ein großer Betrag rechnet ohne Überlauf (99999,5 Gold)", parse("99999,5"), 999995000);
+  env.exec("ns.Farm.setOwnPrice(9001, 0)");
+  same("PB5 0 als eigener Preis bleibt stehen (steht in der Liste, ist nicht entfernt)", [env.ev("ns.Farm.ownPrice(9001)"), env.ev("ns.Farm.ownPriceCount()"), env.ev("ns.Farm.priceList()[1].price")], [0, 1, 0]);
+  env.exec("ns.Farm.setOwnPrice(9001, nil)");
+  same("PB5 nil entfernt ihn (der Knopf 'Eigenen Preis entfernen')", env.ev("ns.Farm.ownPriceCount()"), 0);
+  const hint = env.ev("ns.L.farmDlgPriceHint"), err = env.ev("ns.L.farmErrPrice");
+  ok("PB5 Hinweis und Fehlertext nennen dieselbe Schreibweise (12g 50s 3k, 12,5)", hint.includes("12g 50s 3k") && err.includes("12g 50s 3k") && hint.includes("12,5") && err.includes("12,5"), [hint, err]);
+  env.exec("ns.setLanguage('en')");
+  const hintEn = env.ev("ns.L.farmDlgPriceHint"), errEn = env.ev("ns.L.farmErrPrice");
+  ok("PB5 englisch: dieselbe Schreibweise (12g 50s 3c, 12.5)", hintEn.includes("12g 50s 3c") && errEn.includes("12g 50s 3c") && hintEn.includes("12.5") && errEn.includes("12.5"), [hintEn, errEn]);
+  env.clean("PB5");
+}
+
+// PB6: der Scan: Variante mit der größten Menge, keine Abbrüche durch das Spiel selbst, Übertrag in Scheiben, Pflege einmal am Tag
+function ablaufPB6_Scan(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  // 1) Varianten (Zeilen: Nummer, Preis, Menge, Gegenstandsstufe)
+  env.exec(`Mock.installAuctionHouse({ page = 500, rows = {
+    { 60001, 500, 3, 10 }, { 60001, 300, 1, 20 }, { 60001, 800, 20, 30 },
+    { 60002, 900, 2, 5 }, { 60002, 700, 1, 5 }, { 60002, 100, 2, 6 },
+    { 60003, 400, 5, 1 }, { 60003, 300, 5, 2 },
+    { 60004, 250, 7, 0 },
+  } })`);
+  env.exec("Mock.openAuction() Mock.ah.auto = true");
+  ahClick(env);
+  env.advance(5);
+  const got = (id) => env.ev(`(function() local e = ns.Prices.get(${id}) return e and { e.price, e.qty } or false end)()`);
+  same("PB6 größte Menge gewinnt: 60001 = 800 (nicht die billigste Variante 300), Menge 24", got(60001), [800, 24]);
+  same("PB6 dieselbe Variante noch einmal: niedrigster Preis, Mengen addiert (700, Menge 3 gegen 2): 60002 = 700", got(60002), [700, 5]);
+  same("PB6 gleiche Menge: die billigere Variante, 60003 = 300", got(60003), [300, 10]);
+  same("PB6 ohne Varianten: wie bisher", got(60004), [250, 7]);
+  ok("PB6 der Hilfetext nennt die Grenze (ein einzelnes Lockangebot)", env.ev("ns.L.goldTipScan").includes("Lockangebot"), env.ev("ns.L.goldTipScan"));
+  // 2) Suchen des Spiels brechen den Scan nicht ab
+  env.exec("Mock.ah.auto = false Mock.ah.queries = 0 Mock.ah.mores = 0 Mock.closeAuction() Mock.openAuction()");
+  ahClick(env);
+  same("PB6 der Scan läuft", scanState(env).phase, "running");
+  env.exec("C_AuctionHouse.SendSearchQuery({}) C_AuctionHouse.SearchForFavorites({})");
+  same("PB6 SendSearchQuery und SearchForFavorites brechen nie ab", scanState(env).phase, "running");
+  env.exec("C_AuctionHouse.SendBrowseQuery({})");
+  same("PB6 ein SendBrowseQuery in den ersten 3 Sekunden nach dem Öffnen zählt nicht", scanState(env).phase, "running");
+  env.advance(4);
+  env.exec("Mock.ahSell(true)");
+  env.advance(2);
+  same("PB6 im Verkaufen-Reiter: Pause", scanState(env).paused, "sell");
+  env.exec("C_AuctionHouse.SendBrowseQuery({})");
+  same("PB6 ein SendBrowseQuery in der Pause im Verkaufen-Reiter zählt nicht", scanState(env).phase, "running");
+  env.exec("Mock.ahSell(false)");
+  env.advance(2);
+  env.exec("C_AuctionHouse.SendBrowseQuery({})");
+  same("PB6 ein fremdes SendBrowseQuery danach bricht ab", [scanState(env).phase, scanState(env).reason], ["failed", "foreign"]);
+  env.exec("Mock.closeAuction()");
+  // 3) Übertrag in Scheiben: die ersten 2000 sofort, der Rest in den nächsten Bildern; Stand und Hörer erst danach
+  env.exec("ns.Prices.clear() Mock.slices = 0 ns.Prices.addListener(function() Mock.slices = Mock.slices + 1 end)");
+  env.exec("local p, q = {}, {} for i = 1, 5000 do p[2000000 + i] = 100 q[2000000 + i] = 1 end Mock.sliceCount = ns.Prices.commit(p, q, time(), 3, function(n) Mock.sliceDone = n end)");
+  const countItems = () => env.ev("(function() local n = 0 for _ in pairs(ns.db.auction.markets[ns.Prices.marketKey()].items) do n = n + 1 end return n end)()");
+  same("PB6 Übertrag: sofort 2000 geschrieben, die Zahl der Gegenstände ist schon bekannt, kein Stand und kein Hörer", [countItems(), env.ev("Mock.sliceCount"), env.ev("ns.Prices.hasFreshScan()"), env.ev("Mock.slices")], [2000, 5000, false, 0]);
+  env.advance(1);
+  same("PB6 Übertrag: danach alle 5000, Stand gesetzt, Hörer einmal, fertig gemeldet", [countItems(), env.ev("ns.Prices.hasFreshScan()"), env.ev("Mock.slices"), env.ev("Mock.sliceDone")], [5000, true, 1, 5000]);
+  env.exec("local p, q = {}, {} for i = 1, 4000 do p[3000000 + i] = 100 q[3000000 + i] = 1 end ns.Prices.commit(p, q, time(), 3) ns.Prices.commit({ [1] = 5 }, { [1] = 1 }, time(), 1)");
+  same("PB6 ein neuer Scan schreibt einen laufenden vorher zu Ende (Prices.flush)", [countItems() >= 9000, env.ev("ns.Prices.get(1).price")], [true, 5]);
+  // 4) Pflege höchstens einmal am Tag und in Scheiben
+  env.exec("ns.Prices.clear() ns.db.auction.markets = {} local m = { items = {} } for i = 1, 4000 do m.items[i] = { 100, 1, time(), 20000 - 18262, 100 } end m.scanned = time() ns.db.auction.markets[ns.Prices.marketKey()] = m");
+  const tables = () => env.ev("(function() local n = 0 for _, e in pairs(ns.db.auction.markets[ns.Prices.marketKey()].items) do if type(e) == 'table' then n = n + 1 end end return n end)()");
+  env.exec("ns.Prices.maintain()");
+  same("PB6 Pflege: erste Scheibe sofort (1500 umgewandelt), der Rest in den nächsten Bildern", tables(), 2500);
+  env.advance(1);
+  same("PB6 Pflege: danach alles umgewandelt", tables(), 0);
+  env.exec("ns.db.auction.markets[ns.Prices.marketKey()].items[7] = { 100, 1, time(), 20000 - 18262, 100 } ns.Prices.maintain()");
+  same("PB6 Pflege höchstens einmal am Tag: derselbe Tag, nichts geschieht", tables(), 1);
+  env.exec("Mock.skipTime(86400) ns.Prices.maintain()");
+  same("PB6 am nächsten Tag läuft sie wieder", tables(), 0);
+  env.clean("PB6");
+}
+
+// PB7: Beute aus dem Kampf geht bei Pause nicht verloren
+function ablaufPB7_KampfBeute(env) {
+  farmEnv(env);
+  env.exec("ns.Farm.start()");
+  env.exec("Mock.setCombat(true)");
+  farmLoot(env, 9001, 3);
+  env.exec("ns.Farm.pause()");
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("PB7 Beute im Kampf, Pause im Kampf: nach dem Kampf gehört sie der Sitzung (3 Stück)", env.ev("ns.Farm.list()[1].loot[9001] and ns.Farm.list()[1].loot[9001].count or 0"), 3);
+  env.exec("ns.Farm.resume() Mock.setCombat(true)");
+  farmLoot(env, 9004, 2);
+  env.exec("ns.Farm.stop()");
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("PB7 Beute im Kampf, Sitzung im Kampf beendet: sie bekommt die Beute trotzdem", env.ev("ns.Farm.list()[1].loot[9004] and ns.Farm.list()[1].loot[9004].count or 0"), 2);
+  env.exec("ns.Farm.start() Mock.setCombat(true)");
+  farmLoot(env, 9001, 4);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("PB7 normaler Fall: Beute im Kampf zählt nach dem Kampf der laufenden Sitzung", env.ev("ns.Farm.current().loot[9001].count"), 4);
+  env.exec("Mock.setCombat(true)");
+  farmLoot(env, 9001, 6);
+  env.exec("ns.Farm.reset(ns.Farm.current().id) Mock.setCombat(false)");
+  env.advance(2);
+  same("PB7 Sitzung im Kampf zurückgesetzt: die alte Beute zählt nicht mehr", env.ev("next(ns.Farm.current().loot) == nil"), true);
+  env.clean("PB7");
+}
+
+// PB8: ein Rückkauf-Klick ohne lesbaren Preis schluckt keine Ausgabe
+function ablaufPB8_RueckkaufOhnePreis(env) {
+  farmEnv(env);
+  env.exec("ns.Farm.start() Mock.openMerchant({})");
+  env.exec("ns.GoldFarm.buybackPrices = {} ns.GoldFarm.onBuyback(1)");
+  same("PB8 ohne lesbaren Preis legt der Klick keinen Rückkauf an", env.ev("#ns.GoldFarm.buybacks"), 0);
+  farmMoney(env, -50);
+  same("PB8 der nächste Geldabgang bleibt eine Ausgabe (50)", env.ev("ns.Farm.current().spent"), 50);
+  env.exec("ns.GoldFarm.buybackPrices = { [1] = 80 } ns.GoldFarm.onBuyback(1)");
+  farmMoney(env, -80);
+  same("PB8 mit lesbarem Preis und passendem Betrag bleibt es ein Rückkauf (keine Ausgabe)", env.ev("ns.Farm.current().spent"), 50);
+  env.exec("Mock.closeMerchant()");
+  env.clean("PB8");
+}
+
+// PB9: Bestand vom Start der Sitzung zählt nicht als Sitzungsverkauf
+function ablaufPB9_Bestand(env) {
+  farmEnv(env);
+  env.exec("Mock.put(0, 9, 9001, 20) ns.Farm.start()");
+  same("PB9 beim Start liegen 20 Wolfsfell in den Taschen: der Bestand ist gemerkt", env.ev("ns.Farm.current().stock[9001]"), 20);
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 25) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9) Mock.put(0, 9, 9001, 5)");
+  farmMoney(env, 4000);
+  env.advance(1);
+  same("PB9 20 verkauft: alles aus dem Bestand von vorher, die Beute (5) bleibt unverkauft", [env.ev("ns.Farm.current().loot[9001].sold or 0"), env.ev("ns.Farm.current().vendor")], [0, 4000]);
+  env.exec("Mock.removeItem(0, 9) Mock.put(0, 9, 9001, 3)");
+  farmMoney(env, 400);
+  env.advance(1);
+  same("PB9 22 verkauft, davon 20 aus dem Bestand: 2 zählen als Sitzungsverkauf", env.ev("ns.Farm.current().loot[9001].sold or 0"), 2);
+  env.exec("Mock.closeMerchant()");
+  env.clean("PB9");
+}
+
+// PB10: kleines Fenster: Menge und Wert passen zusammen, "geschätzt" bei Beutewert
+function ablaufPB10_KleinesFenster(env) {
+  farmEnv(env);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 10);
+  env.advance(1);
+  const row = () => env.ev("ns.FarmTiny.ui.rows[1].count:GetText()");
+  same("PB10 10 aufgehoben: '×10'", row(), "×10");
+  same("PB10 Beutewert dabei: die Rate heißt 'geschätzt'", env.ev("ns.FarmTiny.ui.goldHour.label:GetText()"), "Gold / Stunde (geschätzt)");
+  env.exec("Mock.put(0, 9, 9001, 10) Mock.openMerchant({}) Mock.removeItem(0, 9) Mock.put(0, 9, 9001, 2)");
+  farmMoney(env, 1600);
+  env.advance(1);
+  same("PB10 8 verkauft: neben dem Restwert steht '2 übrig', nicht 'x10'", row(), "2 übrig");
+  const lines = env.ev("(function() local item = ns.Farm.stats(ns.Farm.current()).items[1] local l = ns.FarmPage.tooltip({ kind = 'loot', item = item }) return table.concat(l, '|') end)()");
+  ok("PB10 der Tooltip sagt '8 verkauft, 2 übrig'", lines.includes("8 verkauft, 2 übrig"), lines);
+  env.exec("Mock.removeItem(0, 9) Mock.closeMerchant()");
+  env.exec("ns.Farm.ignore(9001)");
+  env.advance(1);
+  same("PB10 ohne Beutewert steht keine Schätzung da", env.ev("ns.FarmTiny.ui.goldHour.label:GetText()"), "Gold / Stunde");
+  env.clean("PB10");
+}
+
+// PB11: Knopf "Preise neu berechnen" im Reiter Farmen
+function ablaufPB11_PreiseNeuKnopf(env) {
+  farmEnv(env);
+  env.exec("Mock.enableAuctionator({ [9001] = 1000 }) ns.Farm.start()");
+  farmLoot(env, 9001, 2);
+  env.exec("Mock.enableAuctionator({ [9001] = 2000 }) ns.Hub.show() ns.Hub.setTab('farm')");
+  env.advance(1);
+  same("PB11 der Knopf steht in der Knopfreihe, Beschriftung 'Preise neu berechnen'", [env.ev("ns.FarmPage.ui.reprice:IsShown()"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.reprice)")], [true, "Preise neu berechnen"]);
+  env.exec("Mock.clearTip() local w = ns.FarmPage.ui.reprice w._scripts.OnEnter(w)");
+  const tip = env.ev("Mock.tipCalls()").filter((c) => /^AddLine:/.test(c)).join("|");
+  ok("PB11 der Tooltip sagt in einem Satz, was er tut", /Holt für diese Sitzung die heutigen Preise\. Sonst bleibt jeder Preis so, wie er beim Aufheben der Beute war\./.test(tip), tip);
+  env.clearChat();
+  env.exec("local b = ns.FarmPage.ui.reprice b._scripts.OnClick(b)");
+  same("PB11 Klick: der Preis ist von heute (1900), die Meldung nennt die Zahl der Änderungen", [env.ev("ns.Farm.current().loot[9001].unit"), env.chat().includes("Preise neu berechnet: bei 1 Gegenständen hat sich der Preis geändert.")], [1900, true]);
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Hub.refresh()");
+  same("PB11 englisch: 'Recalculate prices'", env.ev("ns.Hub.buttonText(ns.FarmPage.ui.reprice)"), "Recalculate prices");
+  env.clean("PB11");
+}
+
+// PB12: Reiter Gold rechnet mit der einen Bewertung (eigener Preis, Quelle im Tooltip)
+function ablaufPB12_GoldSeite(env) {
+  farmEnv(env);
+  env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Hub.show() ns.Hub.setTab('gold')");
+  env.advance(1);
+  const rows = () => env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.net then t[#t + 1] = { e.title, e.net, e.tip and table.concat(e.tip, ' ') or '' } end end return t end)()");
+  same("PB12 Das hast du schon: Seide 5 mal 85.500 (Auctionator 90.000 nach 5 Prozent Abzug)", rows().map((r) => [r[0], r[1]]), [["Seidenballen ×5", 427500]]);
+  ok("PB12 die Quelle steht im Tooltip (Auctionator)", /Preis: Auctionator/.test(rows()[0][2]), rows());
+  env.exec("ns.Farm.setOwnPrice(4001, 100000) ns.Hub.refresh()");
+  same("PB12 mit eigenem Preis 100.000: genau so, ohne Abzug (5 mal 100.000)", rows().map((r) => [r[0], r[1]]), [["Seidenballen ×5", 500000]]);
+  ok("PB12 die Quelle ist dein eigener Preis", /dein eigener Preis/.test(rows()[0][2]), rows());
+  env.clean("PB12");
+}
+
+// ---------------------------------------------------------------------------
 // G (0.10.0): Auktionshaus-Scan, Preisspeicher, Reiter Gold
 // ---------------------------------------------------------------------------
 
@@ -11724,7 +12099,7 @@ function ablaufG1_Preisspeicher(env) {
   // Kappung auf 20.000: die Gegenstände mit der ältesten Sichtung zuerst heraus
   env.exec("ns.Prices.clear()");
   env.exec("local p, q = {}, {} for i = 1, 10 do p[i] = 100 q[i] = 1 end ns.Prices.commit(p, q, time(), 1)");
-  env.exec("Mock.skipTime(60) local p, q = {}, {} for i = 1, 20000 do p[1000 + i] = 100 q[1000 + i] = 1 end ns.Prices.commit(p, q, time(), 1)");
+  env.exec("Mock.skipTime(60) local p, q = {}, {} for i = 1, 20000 do p[1000 + i] = 100 q[1000 + i] = 1 end ns.Prices.commit(p, q, time(), 1) ns.Prices.flush()"); // 0.11.1: der Übertrag läuft in Scheiben, flush schreibt ihn zu Ende
   same("G1 Kappung: genau 20.000 Gegenstände, die zehn ältesten sind weg", env.ev("(function() local n = 0 for _ in pairs(ns.db.auction.markets[ns.Prices.marketKey()].items) do n = n + 1 end return { n, ns.Prices.get(1) == nil, ns.Prices.get(10) == nil, ns.Prices.get(1001) ~= nil } end)()"), [20000, true, true, true]);
   env.clean("G1");
 }
@@ -11748,7 +12123,7 @@ function ablaufG2_Quellen(env) {
   // Die Farm-Sitzung nimmt die gemeinsame Funktion: Scan und Auctionator heißen beide "Auktionshaus"
   env.exec("ns.Prices.commit({ [9002] = 18000 }, { [9002] = 2 }, time(), 1) ns.Farm.start()");
   farmLoot(env, 9002, 2);
-  same("G2 Farm-Sitzung bewertet mit dem Scan und nennt die Quelle 'auction'", env.ev("(function() local e = ns.Farm.current().loot[9002] return { e.unit, e.src } end)()"), [18000, "auction"]);
+  same("G2 Farm-Sitzung bewertet mit dem Scan (nach 5 Prozent Abzug) und nennt die Quelle 'scan'", env.ev("(function() local e = ns.Farm.current().loot[9002] return { e.unit, e.src } end)()"), [17100, "scan"]);
   // Tooltip: Preiszeile mit der Quelle, genauer als in der Farm-Sitzung
   const lines = env.ev("Mock.hoverItem(9002)");
   ok("G2 Tooltip nennt Preis und Quelle: eigener Scan, Alter", lines.some((l) => /Auktionshaus: .* je Stück \(eigener Scan, (gerade eben|vor \d+ \w+)\)/.test(l)), lines);
@@ -11915,6 +12290,7 @@ function ablaufG9a_FremdeSucheUndGrenzen(env) {
   barOff(env);
   ahInstall(env, 1190, 500);
   env.exec("Mock.openAuction()");
+  env.advance(4); // 0.11.1: in den ersten 3 Sekunden nach dem Öffnen zählt eine Suche des Spiels nicht als fremd
   env.exec("Mock.ah.auto = false");
   const failed = () => scanState(env);
   // (1a) fremde Suche, solange der Scan auf die erste Antwort wartet
@@ -11925,14 +12301,15 @@ function ablaufG9a_FremdeSucheUndGrenzen(env) {
   env.exec("C_AuctionHouse.SendBrowseQuery({ searchString = 'Seide', sorts = {}, filters = {}, itemClassFilters = {} })");
   same("G9 fremde Suche beim Warten: Abbruch 'foreign', nichts als vollständig gespeichert", [failed().phase, failed().reason, env.ev("ns.Prices.status().scanned == nil")], ["failed", "foreign", true]);
   ok("G9 die Meldung sagt, was zu tun ist", env.chat().includes("Du hast selbst gesucht – der Scan wurde abgebrochen. Starte ihn danach neu."), env.chat());
-  // (1b) zwischen zwei Seiten, andere Suchfunktionen
+  // (1b) zwischen zwei Seiten: 0.11.1 brechen SearchForFavorites und SendSearchQuery nichts mehr ab, nur ein fremdes SendBrowseQuery
   ahClick(env);
   env.exec("Mock.ahRespond()");
   env.exec("C_AuctionHouse.SearchForFavorites({})");
-  same("G9 fremde Suche zwischen zwei Seiten (SearchForFavorites): Abbruch", [failed().phase, failed().reason], ["failed", "foreign"]);
-  ahClick(env);
+  same("G9 SearchForFavorites zwischen zwei Seiten: kein Abbruch", [failed().phase, env.ev("ns.Scan.isRunning()")], ["running", true]);
   env.exec("C_AuctionHouse.SendSearchQuery({ itemID = 5 }, {}, false)");
-  same("G9 fremde Suche (SendSearchQuery): Abbruch", [failed().phase, failed().reason], ["failed", "foreign"]);
+  same("G9 SendSearchQuery: kein Abbruch", [failed().phase, env.ev("ns.Scan.isRunning()")], ["running", true]);
+  env.exec("C_AuctionHouse.SendBrowseQuery({ searchString = 'Seide', sorts = {}, filters = {}, itemClassFilters = {} })");
+  same("G9 fremdes SendBrowseQuery zwischen zwei Seiten: Abbruch", [failed().phase, failed().reason], ["failed", "foreign"]);
   // ohne laufenden Scan tut ein Aufruf nichts
   env.exec("Mock.ah.shown = 0 Mock.ah.queries = 0");
   env.exec("C_AuctionHouse.SendBrowseQuery({})");
@@ -12786,6 +13163,18 @@ const PLAN = [
   [ablaufF9_FarmFenster, BOTH],
   [ablaufF10_Abgleich, BOTH],
   [ablaufF11_Nachbesserung, BOTH],
+  [ablaufPB1_Bewertung, BOTH],
+  [ablaufPB2_Rueckkauf, BOTH],
+  [ablaufPB3_Weggegeben, BOTH],
+  [ablaufPB4_PostAnTwink, BOTH],
+  [ablaufPB5_Preiseingabe, BOTH],
+  [ablaufPB6_Scan, BOTH],
+  [ablaufPB7_KampfBeute, BOTH],
+  [ablaufPB8_RueckkaufOhnePreis, BOTH],
+  [ablaufPB9_Bestand, BOTH],
+  [ablaufPB10_KleinesFenster, BOTH],
+  [ablaufPB11_PreiseNeuKnopf, BOTH],
+  [ablaufPB12_GoldSeite, BOTH],
   [ablaufF6_FastNichts, ["nothing"]],
   [ablaufG1_Preisspeicher, BOTH],
   [ablaufG2_Quellen, BOTH],
