@@ -918,6 +918,12 @@ function frameMethods:SetPoint(point, rel, relPoint, x, y)
   self._points[#self._points + 1] = entry
 end
 function frameMethods:ClearAllPoints() if M.capture then self._points, self._allPoints = nil, nil end end
+-- Mit Mock.renderAids() liefert GetPoint den gemerkten Anker (0.11.2: Probelauf für das Verschieben); sonst wie bisher die Mitte
+function frameMethods:GetPoint(index)
+  local p = self._points and self._points[index or 1]
+  if p then return p.point, p.rel, p.relPoint, p.x, p.y end
+  return "CENTER", nil, "CENTER", 0, 0
+end
 function frameMethods:SetAllPoints(rel)
   if not M.capture then return end
   if rel == nil or rel == true then rel = self._parent end

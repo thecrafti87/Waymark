@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.11.1");
+  same("Version", env.ev("ns.version"), "0.11.2");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.11\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.11\.2 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -8920,7 +8920,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.11.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.11.2", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9086,7 +9086,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.11.1", env.ev("ns.version"), "0.11.1");
+  same("E1 Version 0.11.2", env.ev("ns.version"), "0.11.2");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9581,7 +9581,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.11.1", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.11.2", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13025,7 +13025,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.11.1", "0.11.1"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.11.2", "0.11.2"]);
   env.clean("G6");
 }
 
@@ -13196,8 +13196,34 @@ function ablaufD103_Nachpruefung(env) {
   e.exec(`Mock.openAuction()`);
   e.advance(1);
   const ah = e.ev(`(function() local d = ns.Scan.dock if not d then return false end local p = d.frame._points[1] return { p.point, p.relPoint, p.x, p.y } end)()`);
-  if (ah) same("D103 Feld am Auktionshaus: um die Rahmenbreite nach rechts und unten (16, -18), nicht über dem Spielfenster", ah, ["TOPLEFT", "BOTTOMLEFT", 16, -18]);
+  if (ah) same("D103 Feld am Auktionshaus (0.11.2): rechts neben dem Fenster, oben bündig (4 plus Rahmenbreite nach rechts, Rahmenbreite nach unten: 20, -16), die Reiter bleiben frei", ah, ["TOPLEFT", "TOPRIGHT", 20, -16]);
   else ok("D103 Feld am Auktionshaus ist gebaut", false, ah);
+  // 0.11.2: der Kasten ist verschiebbar; Platz merken, beim Neuaufbau anwenden, Rechtsklick stellt den Standardplatz wieder her
+  const dockPt = () => e.ev(`(function() local p = ns.Scan.dock.frame._points[1] return { p.point, p.relPoint, p.x, p.y, p.rel == AuctionHouseFrame, p.rel == UIParent } end)()`);
+  ok("M1 der Kasten kann gezogen werden (verschiebbar, bleibt im Bild)", e.ev("ns.Scan.dock.frame._scripts.OnDragStart ~= nil and ns.Scan.dock.frame._scripts.OnDragStop ~= nil and ns.Scan.dock.frame._scripts.OnMouseUp ~= nil"), true);
+  same("M1 ohne gezogenen Platz ist nichts gespeichert, der Standardplatz hängt am Fenster des Auktionshauses", [e.ev("ns.db.settings.dockPos"), dockPt().slice(4)], [null, [true, false]]);
+  e.exec("Mock.setCombat(true) local f = ns.Scan.dock.frame f._scripts.OnDragStart(f) f:ClearAllPoints() f:SetPoint('TOPLEFT', UIParent, 'BOTTOMLEFT', 111, 222) f._scripts.OnDragStop(f)");
+  same("M2 im Kampf lässt sich der Kasten nicht ziehen: nichts wird gespeichert", e.ev("ns.db.settings.dockPos"), null);
+  e.exec("Mock.setCombat(false) local f = ns.Scan.dock.frame f:ClearAllPoints() f:SetPoint('TOPLEFT', ns.Scan.dock.anchored, 'TOPRIGHT', 20, -16)");
+  e.exec("local f = ns.Scan.dock.frame f._scripts.OnDragStart(f) f:ClearAllPoints() f:SetPoint('TOPLEFT', UIParent, 'BOTTOMLEFT', 120, 700) f._scripts.OnDragStop(f)");
+  same("M2 nach dem Ziehen steht der Platz in den Einstellungen (dockPos)", e.ev("ns.db.settings.dockPos"), { point: "TOPLEFT", x: 120, y: 700, rel: "BOTTOMLEFT" });
+  e.exec("ns.Scan.dock.frame:Hide() ns.Scan.dock = nil Mock.fire('AUCTION_HOUSE_CLOSED') Mock.openAuction() Mock.fire('AUCTION_HOUSE_SHOW')");
+  e.advance(1);
+  same("M3 beim nächsten Aufbau gilt der gespeicherte Platz (am Bildschirm, nicht mehr am Fenster)", dockPt(), ["TOPLEFT", "BOTTOMLEFT", 120, 700, false, true]);
+  e.exec("Mock.fire('AUCTION_HOUSE_SHOW')");
+  same("M3 ein Auffrischen überschreibt den Platz nicht", dockPt(), ["TOPLEFT", "BOTTOMLEFT", 120, 700, false, true]);
+  e.exec("local f = ns.Scan.dock.frame f._scripts.OnMouseUp(f, 'LeftButton')");
+  same("M4 ein Linksklick ändert nichts", [e.ev("ns.db.settings.dockPos ~= nil"), dockPt()[2]], [true, 120]);
+  e.exec("Mock.setCombat(true) local f = ns.Scan.dock.frame f._scripts.OnMouseUp(f, 'RightButton') Mock.setCombat(false)");
+  same("M4 im Kampf setzt Rechtsklick den Platz nicht zurück", e.ev("ns.db.settings.dockPos ~= nil"), true);
+  e.exec("local f = ns.Scan.dock.frame f._scripts.OnMouseUp(f, 'RightButton')");
+  e.advance(1);
+  same("M4 Rechtsklick löscht den Platz und stellt den Standardplatz rechts neben dem Fenster wieder her", [e.ev("ns.db.settings.dockPos"), dockPt(), e.ev("ns.Scan.dock.frame:IsShown()")], [null, ["TOPLEFT", "TOPRIGHT", 20, -16, true, false], true]);
+  const hintDe = e.ev("ns.Scan.dock.hint:GetText()");
+  same("M5 der Kasten erklärt, dass er verschiebbar ist (Deutsch)", hintDe, "Ziehen zum Verschieben · Rechtsklick: zurück an den Standardplatz");
+  e.exec("ns.db.settings.language = 'en' ns.setLanguage('en')");
+  same("M5 der Hinweis ist auch auf Englisch da", e.ev("ns.Scan.dock.hint:GetText()"), "Drag to move · Right-click: back to the default spot");
+  e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   // /goalhub atlas: Größen der Rahmen-Atlanten
   const sizes = e.ev("ns.Skin.sizeLines()");
   ok("D103 /goalhub atlas nennt die Größe (Breite × Höhe) der benutzten Rahmen-Atlanten (Buch, schlichter und normaler Rahmen)", sizes.length >= 17 && sizes.every((l) => /: \d+ × \d+$/.test(l)) && sizes.some((l) => l.startsWith("UI-Frame-SimpleMetal-CornerTopLeft: 28 × 28")), sizes);

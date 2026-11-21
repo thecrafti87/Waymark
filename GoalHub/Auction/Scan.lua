@@ -502,7 +502,17 @@ end)
 -- Das kleine Feld am Auktionshaus
 ---------------------------------------------------------------------------
 
-local DOCK_W, DOCK_H = 340, 112
+local DOCK_W, DOCK_H = 340, 150 -- 0.11.2: drei Zeilen Erklärtext und unten die Zeile "Ziehen zum Verschieben"
+
+-- 0.11.2: Die Stelle, an die der Nutzer den Kasten gezogen hat ({ point, x, y, rel }, relativ zu UIParent), liegt in den Einstellungen.
+local function savedPos()
+  local set = ns.db and ns.db.settings
+  local pos = type(set) == "table" and set.dockPos or nil
+  if type(pos) == "table" and type(pos.point) == "string" and type(pos.x) == "number" and type(pos.y) == "number" then
+    return pos
+  end
+  return nil
+end
 
 local function dockStatusLine()
   local progress = Scan.progressText()
@@ -531,11 +541,11 @@ local function buildDock()
   dock.why = Theme.text(frame, "line")
   dock.why:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -24 - py)
   dock.why:SetWidth(DOCK_W - 2 * px)
-  dock.why:SetHeight(30)
+  dock.why:SetHeight(44)
   pcall(dock.why.SetWordWrap, dock.why, true)
-  pcall(dock.why.SetMaxLines, dock.why, 2)
+  pcall(dock.why.SetMaxLines, dock.why, 3)
   dock.status = Theme.text(frame, "line")
-  dock.status:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -58 - py)
+  dock.status:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -72 - py)
   dock.status:SetWidth(DOCK_W - 2 * px)
   pcall(dock.status.SetMaxLines, dock.status, 1)
   dock.button = Theme.button(frame, DOCK_W - 2 * px, 22, Act.click(function()
@@ -547,7 +557,48 @@ local function buildDock()
       end
     end)
   end), "primary")
-  dock.button:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -80 - py)
+  dock.button:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -94 - py)
+  -- 0.11.2: der Kasten lässt sich verschieben (Ziehen mit der linken Maustaste auf seiner Fläche, nicht auf dem Knopf); Rechtsklick stellt den
+  -- Standardplatz wieder her. Nie im Kampf.
+  dock.hint = Theme.text(frame, "note")
+  dock.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -122 - py)
+  dock.hint:SetWidth(DOCK_W - 2 * px)
+  dock.hint:SetHeight(24)
+  pcall(dock.hint.SetWordWrap, dock.hint, true)
+  pcall(dock.hint.SetMaxLines, dock.hint, 2)
+  dock.hint:SetText(L.goldDockMoveHint)
+  pcall(frame.SetMovable, frame, true)
+  pcall(frame.RegisterForDrag, frame, "LeftButton")
+  pcall(frame.SetClampedToScreen, frame, true)
+  frame:SetScript("OnDragStart", function(self)
+    if ns.inCombat() then
+      return
+    end
+    if pcall(self.StartMoving, self) then
+      dock.dragging = true
+    end
+  end)
+  frame:SetScript("OnDragStop", function(self)
+    pcall(self.StopMovingOrSizing, self)
+    if not dock.dragging then
+      return
+    end
+    dock.dragging = nil
+    local ok, point, _, relPoint, x, y = pcall(self.GetPoint, self, 1)
+    if ok and type(point) == "string" and type(x) == "number" and type(y) == "number" and ns.db and type(ns.db.settings) == "table" then
+      ns.db.settings.dockPos = { point = point, x = x, y = y, rel = type(relPoint) == "string" and relPoint or point }
+    end
+  end)
+  frame:SetScript("OnMouseUp", function(_, mouseButton)
+    if mouseButton ~= "RightButton" or ns.inCombat() then
+      return
+    end
+    if ns.db and type(ns.db.settings) == "table" then
+      ns.db.settings.dockPos = nil
+    end
+    dock.anchored = nil
+    refreshDock()
+  end)
   frame:Hide()
   return dock
 end
@@ -570,10 +621,16 @@ local function anchorDock(dock)
   end
   if dock.anchored ~= host then
     dock.frame:ClearAllPoints()
-    -- unter dem Fenster des Auktionshauses, am linken Rand; im Dunkel (0.10.1 nach Prüfung) um die Rahmenbreite (outer) nach unten und
-    -- nach rechts, damit Rahmen und Fläche nicht über dem Fenster des Spiels liegen
-    local outer = (Theme.book() and dock.win and dock.win.metal and dock.win.metal.outer) or 0
-    dock.frame:SetPoint("TOPLEFT", host, "BOTTOMLEFT", outer, -2 - outer)
+    local pos = savedPos()
+    if pos then
+      -- 0.11.2: vom Nutzer verschoben: feste Stelle auf dem Bildschirm
+      dock.frame:SetPoint(pos.point, UIParent, type(pos.rel) == "string" and pos.rel or pos.point, pos.x, pos.y)
+    else
+      -- 0.11.2: Standard rechts neben dem Fenster des Auktionshauses, oben bündig (unten würde der Kasten die Reiter verdecken); im Dunkel
+      -- um die Rahmenbreite (outer) nach rechts und nach unten, damit Rahmen und Fläche nicht über dem Fenster des Spiels liegen
+      local outer = (Theme.book() and dock.win and dock.win.metal and dock.win.metal.outer) or 0
+      dock.frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 4 + outer, -outer)
+    end
     pcall(dock.frame.SetClampedToScreen, dock.frame, true)
     dock.anchored = host
     dock.hooks = dock.hooks or {}
@@ -615,6 +672,7 @@ local function doRefreshDock(retry)
   dock.title:SetText(L.goldDockTitle)
   dock.why:SetText(running and L.goldDockNoSearch or L.goldDockWhy)
   dock.status:SetText(dockStatusLine())
+  dock.hint:SetText(L.goldDockMoveHint)
   setButton(dock.button, running and L.goldBtnCancel or L.goldBtnScan)
   Compat.callMethod(dock.button, "SetEnabled", running or Scan.canStart())
   dock.frame:Show()
