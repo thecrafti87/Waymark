@@ -16,6 +16,7 @@ ns.Tooltip = Tooltip
 
 local MAX_CHARS = 3
 local MAX_LINES = 3
+local RECIPE_INDEX_DELAY = 0.5 -- Sekunden nach einer Bestandsänderung
 
 -- Index: itemID -> { [Charakter] = { bags, bank, mail } }. Wird erst bei einer Bestandsänderung (Treasures.invalidate)
 -- neu gebaut, und zwar faul beim nächsten Tooltip, nicht bei jedem Tooltip.
@@ -144,14 +145,49 @@ local function gearLine(id, link)
   return string.format(L.tipBetterOther, entry.other, entry.slot)
 end
 
+-- Nachschlagetabelle "Rezepte für andere Charaktere" (0.11.1): itemID -> Name. Sie wird nach einer Bestandsänderung EINMAL zeitversetzt aus den
+-- Funden gebaut (nicht beim Überfahren eines Gegenstands); der Tooltip schlägt nur nach. Solange sie fehlt, fehlt nur dieser Teil der Zeile 3.
+Tooltip.recipeWho = nil
+Tooltip.recipeBuilds = 0
+local buildPending = false
+
+local function buildRecipeIndex()
+  buildPending = false
+  if ns.inCombat() then
+    ns.afterCombat(buildRecipeIndex) -- im Kampf wird nichts ausgewertet
+    return
+  end
+  local who = {}
+  for _, find in ipairs((Treasures.find())) do
+    if find.rule == "recipes" and find.action == "send" and find.who and find.itemID and who[find.itemID] == nil then
+      who[find.itemID] = find.who
+    end
+  end
+  Tooltip.recipeWho = who
+  Tooltip.recipeBuilds = Tooltip.recipeBuilds + 1
+end
+
+local function scheduleRecipeIndex()
+  if buildPending then
+    return
+  end
+  buildPending = true
+  if not ns.after(RECIPE_INDEX_DELAY, buildRecipeIndex) then
+    buildPending = false
+  end
+end
+Tooltip.scheduleRecipeIndex = scheduleRecipeIndex
+
 -- Zeile 3: ein anderer Charakter kann das lernen, oder es steht auf der Einkaufsliste
 local function learnOrListLine(id)
   local parts = {}
-  for _, find in ipairs((Treasures.find())) do
-    if find.itemID == id and find.rule == "recipes" and find.action == "send" and find.who then
-      parts[#parts + 1] = string.format(L.tipCanLearn, find.who)
-      break
+  if Tooltip.recipeWho then
+    local who = Tooltip.recipeWho[id]
+    if who then
+      parts[#parts + 1] = string.format(L.tipCanLearn, who)
     end
+  else
+    scheduleRecipeIndex() -- noch nicht gebaut: zeitversetzt bauen, diesmal ohne diesen Teil
   end
   if Shopping.enabled() then
     local need = Shopping.count(id)
@@ -203,10 +239,19 @@ local function addLines(tooltip, id, link)
   end
 end
 
+-- Vergleichs-Tooltips (das Spiel zeigt beim Überfahren den angelegten Gegenstand daneben) bekommen keine Zeilen von GoalHub (0.11.1).
+-- Annahme, im Spiel prüfen: sie heißen ShoppingTooltip1/2 bzw. ItemRefShoppingTooltip1/2.
+local COMPARISON = { ShoppingTooltip1 = true, ShoppingTooltip2 = true, ItemRefShoppingTooltip1 = true, ItemRefShoppingTooltip2 = true }
+
+local function isComparison(tooltip)
+  local ok, name = Compat.callMethod(tooltip, "GetName")
+  return ok and type(name) == "string" and COMPARISON[name] == true
+end
+
 -- Neue Fassung: das Spiel reicht die Daten des Tooltips mit (Annahme, im Spiel prüfen: data.id, data.hyperlink)
 local function onTooltipData(tooltip, data)
   ns.safe("tooltip:data", function()
-    if not Act.enabled("tooltip") or ns.inCombat() or type(data) ~= "table" or Compat.isSecret(data) then
+    if not Act.enabled("tooltip") or ns.inCombat() or type(data) ~= "table" or Compat.isSecret(data) or isComparison(tooltip) then
       return
     end
     local id = Compat.num(data.id)
@@ -221,7 +266,7 @@ end
 -- Alte Fassung: GameTooltip:GetItem() liefert Name und Link (Annahme, im Spiel prüfen)
 local function onTooltipSetItem(tooltip)
   ns.safe("tooltip:item", function()
-    if not Act.enabled("tooltip") or ns.inCombat() or type(tooltip) ~= "table" then
+    if not Act.enabled("tooltip") or ns.inCombat() or type(tooltip) ~= "table" or isComparison(tooltip) then
       return
     end
     local ok, _, link = Compat.callMethod(tooltip, "GetItem")
@@ -259,6 +304,7 @@ end
 Treasures.addListener(function()
   Tooltip.cache = {}
   Tooltip.index = nil -- wird beim nächsten Tooltip neu gebaut
+  Tooltip.recipeWho = nil -- die Rezepte für andere Charaktere baut der erste Tooltip danach zeitversetzt, einmal (er rechnet nicht selbst)
 end)
 
 Act.onSwitch(function(name, on)

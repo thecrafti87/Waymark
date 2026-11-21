@@ -44,6 +44,22 @@ local function requiredSkill(lines)
   return nil
 end
 
+-- Geforderte Charakterstufe aus den Tooltip-Zeilen (Globale ITEM_MIN_LEVEL, "Benötigt Stufe %d"), nur wenn sie sich sicher lesen lässt, sonst nil.
+-- Annahme, im Spiel prüfen: die Zeile entspricht ITEM_MIN_LEVEL.
+local function requiredLevel(lines)
+  local pattern = patternFromFormat(_G.ITEM_MIN_LEVEL)
+  if not pattern then
+    return nil
+  end
+  for _, line in ipairs(lines) do
+    local number = tonumber(string.match(line, pattern))
+    if number then
+      return number
+    end
+  end
+  return nil
+end
+
 local function isKnown(lines)
   local known = _G.ITEM_SPELL_KNOWN
   if type(known) ~= "string" then
@@ -69,27 +85,29 @@ end
 -- Die Tooltip-Auslese eines Rezepts im Beutel ist teuer: je Taschenplatz und Gegenstand gemerkt, bis sich der Platz ändert
 -- (anderer Gegenstand oder anderer Link = anderer Schlüssel). Nicht Gelesenes (nil) wird nie gemerkt.
 local lineCache = {}
+local redCache = {}
 local lineCacheSize = 0
 
 local function cachedLines(bag, slot, item)
   local key = tostring(bag) .. ":" .. tostring(slot) .. ":" .. tostring(item.id) .. ":" .. tostring(item.link)
-  local lines = lineCache[key]
+  local lines, reds = lineCache[key], redCache[key]
   if lines then
-    return lines
+    return lines, reds or {}
   end
-  lines = Compat.tooltipLines(bag, slot)
+  lines, reds = Compat.tooltipLines(bag, slot)
   if lines then
     if lineCacheSize > 300 then
-      lineCache, lineCacheSize = {}, 0
+      lineCache, redCache, lineCacheSize = {}, {}, 0
     end
     lineCache[key] = lines
+    redCache[key] = reds or {}
     lineCacheSize = lineCacheSize + 1
   end
-  return lines
+  return lines, reds or {}
 end
 
 ns.addHook("language", function()
-  lineCache, lineCacheSize = {}, 0
+  lineCache, redCache, lineCacheSize = {}, {}, 0
 end)
 
 local function run(ctx)
@@ -116,20 +134,34 @@ local function run(ctx)
     local mine = professionOf(me, profession)
     if mine then
       if where.container == "bags" then
-        local lines = cachedLines(where.bag, where.slot, item)
+        local lines, reds = cachedLines(where.bag, where.slot, item)
         if not lines then
           noTooltip = true
           return
         end
         if isKnown(lines) then
+          done[item.id] = true -- schon bekannt: weitere Stapel nicht noch einmal lesen und nie als "lernbar" melden (0.11.1)
           return
         end
         done[item.id] = true
         local needed = requiredSkill(lines)
+        local neededLevel = requiredLevel(lines)
         if needed and mine.rank and needed > mine.rank then
           finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
             title = details.name, score = 35, tooltipLink = item.link, action = "keep",
             reason = string.format(L.recipeNotYet, needed, mine.rank, profession),
+          })
+        elseif neededLevel and type(me.level) == "number" and neededLevel > me.level then
+          -- 0.11.1: "Benötigt Stufe N" mit höherer Stufe: noch nicht lernbar
+          finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
+            title = details.name, score = 35, tooltipLink = item.link, action = "keep",
+            reason = string.format(L.recipeNotYetLevel, neededLevel, me.level),
+          })
+        elseif reds and reds[1] then
+          -- 0.11.1: das Spiel färbt eine nicht erfüllte Voraussetzung rot (z. B. Ruf): noch nicht lernbar
+          finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {
+            title = details.name, score = 35, tooltipLink = item.link, action = "keep",
+            reason = string.format(L.recipeNotYetRed, reds[1]),
           })
         else
           finds[#finds + 1] = Treasures.newFind(RULE, item.id, item.link, where, {

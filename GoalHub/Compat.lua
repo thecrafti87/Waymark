@@ -209,6 +209,8 @@ Compat.apiList = {
   { "reagentLink", single = "GetTradeSkillReagentItemLink" },
   { "questDone", modern = "C_QuestLog.IsQuestFlaggedCompleted", alt = "IsQuestFlaggedCompleted" },
   { "questTitle", single = "C_QuestLog.GetTitleForQuestID" },
+  { "questRepeatable", single = "C_QuestLog.IsRepeatableQuest" },
+  { "itemUnique", single = "C_Item.GetItemUniquenessByID" },
   { "onQuest", modern = "C_QuestLog.IsOnQuest", alt = "GetQuestLogIndexByID" },
   { "questRequest", single = "C_QuestLog.RequestLoadQuestByID" },
   { "questLogIndex", modern = "C_QuestLog.GetLogIndexForQuestID", alt = "GetQuestLogIndexByID" },
@@ -352,6 +354,38 @@ function Compat.questInfo(bag, slot)
   return nil
 end
 
+-- Die Taschen des Charakters (Rucksack, Taschenplätze und, wenn es sie gibt, die Reagenzientasche), 0.11.1. Snapshot und bagCounts lesen
+-- dieselben Taschen. Annahme, im Spiel prüfen: Enum.BagIndex.Backpack / Bag_1..Bag_4 / ReagentBag; fehlt das, zählen 0 bis NUM_BAG_SLOTS
+-- und danach NUM_REAGENTBAG_SLOTS Behälter (die Reagenzientasche folgt den normalen Taschen).
+function Compat.playerBags()
+  local list = {}
+  local backpack = resolve("Enum.BagIndex.Backpack")
+  if type(backpack) == "number" then
+    list[1] = backpack
+    local complete = true
+    for i = 1, Compat.globalNumber("NUM_BAG_SLOTS", 4) do
+      local bag = resolve("Enum.BagIndex.Bag_" .. i)
+      if type(bag) ~= "number" then
+        complete = false
+        break
+      end
+      list[#list + 1] = bag
+    end
+    if complete then
+      local reagent = resolve("Enum.BagIndex.ReagentBag")
+      if type(reagent) == "number" then
+        list[#list + 1] = reagent
+      end
+      return list
+    end
+    list = {}
+  end
+  for bag = 0, Compat.globalNumber("NUM_BAG_SLOTS", 4) + Compat.globalNumber("NUM_REAGENTBAG_SLOTS", 0) do
+    list[#list + 1] = bag
+  end
+  return list
+end
+
 -- Behälter der Bank (nur sinnvoll, solange die Bank offen ist)
 function Compat.bankBags()
   local list = {}
@@ -374,9 +408,16 @@ function Compat.bankBags()
   return list
 end
 
--- Textzeilen des Tooltips eines Platzes (Liste von Texten) oder nil, wenn es keinen Weg gibt
+-- Ist das ein "rotes" Textfarbe-Tripel (Voraussetzung nicht erfüllt, wie im Spiel: 1, 0.13, 0.13)? Annahme, im Spiel prüfen.
+local function isRed(r, g, b)
+  return type(r) == "number" and type(g) == "number" and type(b) == "number" and not isSecret(r) and not isSecret(g) and not isSecret(b)
+    and r >= 0.85 and g <= 0.3 and b <= 0.3
+end
+
+-- Textzeilen des Tooltips eines Platzes (Liste von Texten) oder nil, wenn es keinen Weg gibt.
+-- Zweiter Rückgabewert (0.11.1): die Texte der ROT gefärbten Zeilen (ohne die erste, den Namen): das Spiel färbt nicht erfüllte Voraussetzungen rot.
 function Compat.tooltipLines(bag, slot)
-  local lines = {}
+  local lines, reds = {}, {}
   local ok, data = try("C_TooltipInfo.GetBagItem", bag, slot)
   if ok then
     if type(data) == "table" and not isSecret(data) and type(data.lines) == "table" then
@@ -385,11 +426,15 @@ function Compat.tooltipLines(bag, slot)
           local text = str(line.leftText)
           if text then
             lines[#lines + 1] = text
+            local color = line.leftColor
+            if #lines > 1 and type(color) == "table" and not isSecret(color) and isRed(color.r, color.g, color.b) then
+              reds[#reds + 1] = text
+            end
           end
         end
       end
     end
-    return lines
+    return lines, reds
   end
   -- Ausweg: verstecktes eigenes Tooltip auslesen
   if not Compat.has("CreateFrame") then
@@ -419,10 +464,16 @@ function Compat.tooltipLines(bag, slot)
       text = got and str(text) or nil
       if text then
         lines[#lines + 1] = text
+        if #lines > 1 then
+          local okColor, r, g, b = pcall(fs.GetTextColor, fs)
+          if okColor and isRed(r, g, b) then
+            reds[#reds + 1] = text
+          end
+        end
       end
     end
   end
-  return lines
+  return lines, reds
 end
 
 ---------------------------------------------------------------------------
@@ -530,6 +581,32 @@ function Compat.questDone(questID)
     return nil
   end
   return done == true
+end
+
+-- Ist die Quest wiederholbar oder eine Tagesquest? (0.11.1) true/false oder nil = unbekannt (keine Schnittstelle, Fehler, geheimer Wert).
+-- Annahme, im Spiel prüfen: C_QuestLog.IsRepeatableQuest(questID) liefert true/false. Wer "sicher" sagen will, braucht ausdrücklich false.
+function Compat.questRepeatable(questID)
+  if not num(questID) then
+    return nil
+  end
+  local ok, value = try("C_QuestLog.IsRepeatableQuest", questID)
+  if ok and not isSecret(value) and type(value) == "boolean" then
+    return value
+  end
+  return nil
+end
+
+-- Ist der Gegenstand "Einzigartig anlegbar" (oder einzigartig)? (0.11.1) true/false oder nil = unbekannt.
+-- Annahme, im Spiel prüfen: C_Item.GetItemUniquenessByID(itemID) liefert als erstes "isUnique" (true/false).
+function Compat.itemUnique(itemID)
+  if not num(itemID) then
+    return nil
+  end
+  local ok, value = try("C_Item.GetItemUniquenessByID", itemID)
+  if ok and not isSecret(value) and type(value) == "boolean" then
+    return value
+  end
+  return nil
 end
 
 -- Name einer Quest oder nil (noch nicht geladen / keine Schnittstelle)
@@ -1082,8 +1159,8 @@ end
 -- Spiel die Taschen gar nicht hergibt. Spart die Frage je Gegenstand bei jedem Geldereignis am Händler. Bank und Post zählen nicht.
 function Compat.bagCounts()
   local counts, available = {}, false
-  -- 0.10.0: auch die Reagenzientasche. Annahme, im Spiel prüfen: sie zählt als Behälter nach den Taschen (NUM_BAG_SLOTS + 1) und NUM_REAGENTBAG_SLOTS gibt es (sonst 0)
-  for bag = 0, Compat.globalNumber("NUM_BAG_SLOTS", 4) + Compat.globalNumber("NUM_REAGENTBAG_SLOTS", 0) do
+  -- 0.10.0: auch die Reagenzientasche; 0.11.1: dieselben Taschen wie Snapshot (Compat.playerBags)
+  for _, bag in ipairs(Compat.playerBags()) do
     local slots = Compat.numSlots(bag)
     if slots then
       available = true

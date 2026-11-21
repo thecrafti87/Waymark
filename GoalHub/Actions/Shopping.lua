@@ -1,9 +1,12 @@
 local ADDON, ns = ...
 
 -- Einkaufsliste (0.4.0): was dir fehlt und du beim Händler kaufen willst.
--- Gespeichert wird GoalHubDB.shopping[itemID] = { count = Zahl, note = Text oder nil }, dazu zwei Hilfsfelder:
+-- Gespeichert wird GoalHubDB.shopping["<Charakter>|<itemID>"] = { count = Zahl, note = Text oder nil, id = itemID, char = Charakter, seen = Vorrat }.
+-- (0.11.1: je Charakter UND Gegenstand ein eigener Eintrag; vorher gab es nur einen Eintrag je Gegenstand, ein zweiter Charakter überschrieb den ersten.)
 --   seen = Vorrat in Taschen und Bank, als die Menge zuletzt abgeglichen wurde
 --   char = der Charakter, für den der Eintrag gilt (der Vorrat ist je Charakter verschieden)
+-- Alte Einträge (Schlüssel = nur die itemID) werden beim Start übernommen: sie gehören dem Charakter, der sie zuletzt gesehen hat (Feld char), sonst
+-- dem aktuellen.
 -- Mengen sinken von selbst, wenn der Gegenstand im Bestand auftaucht; bei 0 fällt der Eintrag weg.
 -- Die Liste ändert nie etwas im Spiel: Kaufen löst der Spieler beim Händler selbst aus (Merchant.lua).
 
@@ -16,6 +19,11 @@ ns.Shopping = Shopping
 
 local MAX_ENTRIES = 50
 
+-- Schlüssel eines Eintrags: Charakter und Gegenstand
+local function keyOf(charKey, id)
+  return tostring(charKey) .. "|" .. tostring(id)
+end
+
 local function store()
   if not ns.db then
     return nil
@@ -24,6 +32,42 @@ local function store()
     ns.db.shopping = {}
   end
   return ns.db.shopping
+end
+
+-- Übernimmt alte Einträge (Schlüssel = Zahl) in die neue Form. Idempotent; ohne bekannten Charakter bleibt der Eintrag liegen.
+local function migrate()
+  local list = store()
+  local me = ns.charKey()
+  if not list then
+    return
+  end
+  local old = {}
+  for key, entry in pairs(list) do
+    if type(key) == "number" then
+      old[#old + 1] = key
+    end
+  end
+  for _, id in ipairs(old) do
+    local entry = list[id]
+    local owner = type(entry) == "table" and (entry.char or me) or nil
+    if type(entry) ~= "table" then
+      list[id] = nil -- kaputter Eintrag
+    elseif owner then
+      entry.char, entry.id = owner, id
+      local key = keyOf(owner, id)
+      if list[key] == nil then
+        list[key] = entry
+      end
+      list[id] = nil
+    end
+  end
+end
+Shopping.migrate = migrate
+
+-- Der Eintrag eines Charakters zu einem Gegenstand (Rohdaten) oder nil
+local function entryOf(charKey, id)
+  local list = store()
+  return list and list[keyOf(charKey, id)] or nil
 end
 
 local function validCount(count)
@@ -53,9 +97,8 @@ end
 
 -- Ist der Gegenstand für den aktuellen Charakter auf der Liste?
 function Shopping.get(id)
-  local list = store()
-  local entry = list and list[id]
-  if type(entry) == "table" and validCount(entry.count) and (entry.char == nil or entry.char == ns.charKey()) then
+  local entry = entryOf(ns.charKey(), id)
+  if type(entry) == "table" and validCount(entry.count) then
     return entry
   end
   return nil
@@ -76,8 +119,9 @@ function Shopping.count(id)
   return math.max(0, entry.count - (mem and mem.count or 0))
 end
 
--- Alte Fassungen haben "unterwegs" gespeichert: weg damit
+-- Alte Fassungen haben "unterwegs" gespeichert: weg damit. Dazu die alten Einträge in die neue Form (je Charakter und Gegenstand) übernehmen.
 ns.addHook("init", function()
+  migrate()
   for _, entry in pairs(ns.db.shopping or {}) do
     if type(entry) == "table" then
       entry.pending, entry.pendingUntil = nil, nil
@@ -92,8 +136,9 @@ function Shopping.list()
   if not list then
     return out
   end
-  for id, entry in pairs(list) do
-    if type(id) == "number" and Shopping.get(id) and Shopping.count(id) > 0 then
+  for _, entry in pairs(list) do
+    local id = type(entry) == "table" and entry.id or nil
+    if type(id) == "number" and entry.char == ns.charKey() and Shopping.get(id) and Shopping.count(id) > 0 then
       local details = Compat.itemDetails(id)
       out[#out + 1] = { id = id, count = Shopping.count(id), note = entry.note, name = details and details.name or nil }
     end
@@ -114,19 +159,28 @@ function Shopping.add(id, count, note)
   if not list or type(id) ~= "number" or not validCount(count) then
     return false
   end
-  local n = 0
-  for _ in pairs(list) do
-    n = n + 1
+  local me = ns.charKey()
+  if not me then
+    return false
   end
-  if not list[id] and n >= MAX_ENTRIES then
+  migrate()
+  -- Die Obergrenze gilt je Charakter
+  local n = 0
+  for _, entry in pairs(list) do
+    if type(entry) == "table" and entry.char == me then
+      n = n + 1
+    end
+  end
+  if not list[keyOf(me, id)] and n >= MAX_ENTRIES then
     return false
   end
   local mine = Shopping.get(id)
-  list[id] = {
+  list[keyOf(me, id)] = {
     count = mine and math.max(mine.count, count) or count, -- dieselbe Zutat für zwei Rezepte: die größere Menge zählt, nicht die Summe
     note = note or (mine and mine.note) or nil,
     seen = stockOf(id) or 0,
-    char = ns.charKey(),
+    char = me,
+    id = id,
   }
   Treasures.invalidate()
   return true
@@ -164,8 +218,9 @@ end
 
 function Shopping.remove(id)
   local list = store()
-  if list and list[id] then
-    list[id] = nil
+  local key = keyOf(ns.charKey(), id)
+  if list and list[key] then
+    list[key] = nil
     Treasures.invalidate()
   end
 end
@@ -177,11 +232,18 @@ function Shopping.sync()
     return false
   end
   local changed = false
-  for id, entry in pairs(list) do
-    if type(entry) ~= "table" or not validCount(entry.count) then
-      list[id] = nil -- kaputter Eintrag
+  migrate()
+  local keys = {}
+  for key in pairs(list) do
+    keys[#keys + 1] = key
+  end
+  for _, key in ipairs(keys) do
+    local entry = list[key]
+    local id = type(entry) == "table" and entry.id or nil
+    if type(entry) ~= "table" or not validCount(entry.count) or (type(key) == "string" and type(id) ~= "number") then
+      list[key] = nil -- kaputter Eintrag
       changed = true
-    elseif entry.char == ns.charKey() then
+    elseif type(key) == "string" and entry.char == ns.charKey() then
       local stock = stockOf(id)
       if stock then
         local seen = type(entry.seen) == "number" and entry.seen or stock
@@ -200,7 +262,7 @@ function Shopping.sync()
           entry.seen = stock
         end
         if entry.count <= 0 then
-          list[id] = nil
+          list[key] = nil
           changed = true
         end
       end

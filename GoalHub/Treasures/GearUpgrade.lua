@@ -193,11 +193,20 @@ end
 -- Mindestgewinn gegenüber dem Angelegten
 local LIGHT_ARMOR_GAIN = 1.15 -- Jäger: leichtere Rüstungsart als die höchste tragbare nur ab 15 % besser (Annahme, im Spiel prüfen)
 
+-- Ist die Rüstungsart leichter als die höchste, die die Klasse auf dieser Stufe trägt? (ohne Schild, ohne freie Plätze)
+local function isLighterArmor(details, classToken, level)
+  return details.classID == ARMOR and not FREE_LOC[details.equipLoc] and details.subclassID ~= SHIELD
+    and type(details.subclassID) == "number" and details.subclassID < heaviestArmor(classToken, level)
+end
+
 -- Vergleicht einen Gegenstand mit der Ausrüstung eines Charakters.
--- Liefert { empty = bool, gain = Anteil oder nil, slot = Platz, kind = "weights"|"pawn"|"ilvl", role = Namensschlüssel } oder nil (kein Fund).
--- Ist etwas nicht geladen, wird nicht verglichen. Hat das neue Stück Bewertung 0 und das angelegte mehr: kein Fund.
--- Haben beide 0 (oder das angelegte 0), zählt die Gegenstandsstufe.
-local function compareMode(details, link, char, startMode)
+-- Liefert eine Antwort { slot, empty, worthless, gain, kind, value, ilvl, role, alts = { ... } } oder nil (kein Fund).
+-- "alts" sind ALLE Plätze, in die der Gegenstand besser passt, der schwächste Platz zuerst; die Antwort selbst ist der erste (0.11.1: jeder
+-- Platz soll nur einmal vergeben werden, darum kennt die Auswahl in run() die Alternativen, z. B. den zweiten Ringplatz).
+-- Ist etwas nicht geladen, wird nicht verglichen. Hat das neue Stück Werte, aber keinen für die Rolle (Bewertung 0), wird es nicht empfohlen
+-- (außer für einen leeren Platz). Hat es gar keine Werte (und das Angelegte auch keinen für die Rolle), zählt die Gegenstandsstufe, nie aber für
+-- eine leichtere Rüstungsart.
+local function compareMode(details, link, char, mode)
   local classToken, level, equipped = char.class, char.level, char.equipped
   if type(classToken) ~= "string" or type(level) ~= "number" or type(equipped) ~= "table" then
     return nil
@@ -209,7 +218,7 @@ local function compareMode(details, link, char, startMode)
   if not slots then
     return nil
   end
-  -- Zweihandwaffe gegen Einhand + Nebenhand wird in 0.1.0 nicht verglichen (kein Fund), ebenso umgekehrt
+  -- Zweihandwaffe gegen Einhand + Nebenhand wird nicht verglichen (kein Fund), ebenso umgekehrt
   local mainHand = equipped[16] and Compat.itemDetails(equipped[16].id) or nil
   if equipped[16] and not mainHand then
     return nil
@@ -218,85 +227,110 @@ local function compareMode(details, link, char, startMode)
   if details.equipLoc == "INVTYPE_2HWEAPON" and equipped[17] then
     return nil
   end
-  -- Erst die einfache Gewichtung der Rolle des Charakters; nach Gegenstandsstufe nur, wenn beide Bewertungen 0 sind
-  -- (oder die Klasse unbekannt ist)
   local role = ns.Weights.roleOf(char)
-  local mode = startMode
-  for _ = 1, 2 do
-    local newValue = measure(role, mode, details, link)
-    if newValue == NOPAWN then
-      return NOPAWN
-    end
-    if not newValue then
-      return nil
-    end
-    local weakest
+  local newValue = measure(role, mode, details, link)
+  if newValue == NOPAWN then
+    return NOPAWN
+  end
+  if not newValue then
+    return nil
+  end
+  -- Hat das neue Stück überhaupt Werte? (Ein Stück mit Werten, die für die Rolle nichts bringen, ist "ohne passende Werte": nicht empfehlen.)
+  local newStats = Compat.itemStats(link)
+  local hasStats = type(newStats) == "table" and next(newStats) ~= nil
+  -- "Einzigartig anlegbar": ein solches Stück lässt sich nicht noch einmal anlegen, wenn es schon an einem Platz der Gruppe steht
+  local itemID = Compat.idFromLink(link)
+  local unique = itemID ~= nil and Compat.itemUnique(itemID) == true
+  if unique then
     for _, slot in ipairs(slots) do
-      local skip = false
-      if slot == 17 and mainIsTwoHand then
-        skip = true -- Nebenhand ist mit einer Zweihandwaffe nicht nutzbar
-      elseif slot == 16 and mainIsTwoHand and details.equipLoc ~= "INVTYPE_2HWEAPON" then
-        skip = true -- Einhandwaffe gegen angelegte Zweihandwaffe: nicht vergleichen
-      end
-      if not skip then
-        local current = equipped[slot]
-        local entry
-        if not current then
-          entry = { slot = slot, old = 0, empty = true }
-        else
-          local currentDetails = (slot == 16) and mainHand or Compat.itemDetails(current.id)
-          local old = currentDetails and measure(role, mode, currentDetails, linkOf(current)) or nil
-          if old == NOPAWN then
-            return NOPAWN
-          end
-          if not old then
-            return nil -- ohne Vergleichswert lieber kein Fund
-          end
-          entry = { slot = slot, old = old, empty = false }
-        end
-        if not weakest or entry.old < weakest.old then
-          weakest = entry
-        end
-      end
-    end
-    if not weakest then
-      return nil
-    end
-    local base = { slot = weakest.slot, kind = mode, value = newValue, ilvl = details.itemLevel or 0, role = role and role.nameKey or nil }
-    if weakest.empty then
-      -- Ein leerer Platz wird immer gemeldet, auch bei Bewertung 0
-      base.empty = true
-      return base
-    end
-    if mode == "pawn" and weakest.old <= 0 then
-      return NOPAWN -- ohne brauchbaren Vergleichswert von Pawn gilt die eigene Bewertung von GoalHub
-    end
-    if mode == "weights" and weakest.old <= 0 then
-      if newValue > 0 then
-        -- Das Angelegte bringt dieser Rolle nichts, das neue schon: ohne Prozentangabe, die 15-%-Regel gilt hier nicht
-        base.worthless = true
-        return base
-      end
-      mode = "ilvl" -- beide 0: nach Gegenstandsstufe vergleichen
-    else
-      if newValue <= 0 or weakest.old <= 0 then
+      if equipped[slot] and equipped[slot].id == itemID then
         return nil
       end
-      local needed = MIN_GAIN
-      -- Eine leichtere Art als die höchste tragbare (z. B. Stoff statt Kette) nur bei deutlich mehr
-      -- (gilt nur für Rollen, bei denen schwere Rüstung zählt; Heiler und Zauberer wechseln frei)
-      if role and role.heavyArmor and details.classID == ARMOR and not FREE_LOC[details.equipLoc]
-        and details.subclassID ~= SHIELD and details.subclassID < heaviestArmor(classToken, level) then
-        needed = LIGHT_ARMOR_GAIN
-      end
-      if newValue >= weakest.old * needed then
-        base.gain = (newValue - weakest.old) / weakest.old
-        return base
-      end
-      return nil
     end
   end
-  return nil
+  -- Schutz-Rollen: ein angelegter Schild wird nie durch eine Waffe ersetzt
+  local protection = role and role.id == "protection"
+  local entries = {}
+  for _, slot in ipairs(slots) do
+    local skip = false
+    local current = equipped[slot]
+    local currentDetails = current and ((slot == 16) and mainHand or Compat.itemDetails(current.id)) or nil
+    if slot == 17 and mainIsTwoHand then
+      skip = true -- Nebenhand ist mit einer Zweihandwaffe nicht nutzbar
+    elseif slot == 16 and mainIsTwoHand and details.equipLoc ~= "INVTYPE_2HWEAPON" then
+      skip = true -- Einhandwaffe gegen angelegte Zweihandwaffe: nicht vergleichen
+    elseif slot == 17 and protection and details.classID == WEAPON and currentDetails
+      and (currentDetails.subclassID == SHIELD or currentDetails.equipLoc == "INVTYPE_SHIELD") then
+      skip = true
+    end
+    if not skip then
+      if not current then
+        entries[#entries + 1] = { slot = slot, old = 0, empty = true }
+      else
+        local old = currentDetails and measure(role, mode, currentDetails, linkOf(current)) or nil
+        if old == NOPAWN then
+          return NOPAWN
+        end
+        if not old then
+          return nil -- ohne Vergleichswert lieber kein Fund
+        end
+        entries[#entries + 1] = { slot = slot, old = old, empty = false, oldIlvl = currentDetails and currentDetails.itemLevel or nil }
+      end
+    end
+  end
+  if #entries == 0 then
+    return nil
+  end
+  -- Schwächster Platz zuerst, bei Gleichstand der niedrigere Platz
+  table.sort(entries, function(a, b)
+    if a.old ~= b.old then
+      return a.old < b.old
+    end
+    return a.slot < b.slot
+  end)
+  if mode == "pawn" and not entries[1].empty and entries[1].old <= 0 then
+    return NOPAWN -- ohne brauchbaren Vergleichswert von Pawn gilt die eigene Bewertung von GoalHub
+  end
+  -- Die Rüstungsart-Regel gilt immer (0.11.1): eine leichtere Art als die höchste tragbare (z. B. Stoff statt Kette) gewinnt nie bei Wert 0 gegen 0
+  -- und sonst nur bei deutlich mehr (gilt nur für Rollen, bei denen schwere Rüstung zählt; Heiler und Zauberer wechseln frei)
+  local lighter = role and role.heavyArmor and isLighterArmor(details, classToken, level)
+  local alts = {}
+  for _, entry in ipairs(entries) do
+    local base = { slot = entry.slot, kind = mode, value = newValue, ilvl = details.itemLevel or 0, role = role and role.nameKey or nil }
+    if entry.empty then
+      -- Ein leerer Platz wird immer gemeldet, auch bei Bewertung 0
+      base.empty = true
+      alts[#alts + 1] = base
+    elseif mode == "weights" and entry.old <= 0 then
+      if newValue > 0 then
+        -- Das Angelegte bringt dieser Rolle nichts, das neue schon: ohne Prozentangabe, die 15-%-Regel gilt hier nicht (außer eine leichtere Rüstungsart)
+        if not lighter then
+          base.worthless = true
+          alts[#alts + 1] = base
+        end
+      elseif not hasStats and not lighter and (details.itemLevel or 0) > 0 and (entry.oldIlvl or 0) > 0
+        and details.itemLevel >= entry.oldIlvl * MIN_GAIN then
+        -- Beide ohne Wert für die Rolle und das neue Stück ganz ohne Werte: es zählt die Gegenstandsstufe (nie bei einer leichteren Rüstungsart)
+        base.kind = "ilvl"
+        base.value = details.itemLevel
+        base.gain = (details.itemLevel - entry.oldIlvl) / entry.oldIlvl
+        alts[#alts + 1] = base
+      end
+      -- Das neue Stück hat Werte, aber keinen für die Rolle (Bewertung 0): nicht empfehlen (0.11.1)
+    elseif newValue > 0 and entry.old > 0 and not (lighter and mode == "ilvl") then
+      local needed = lighter and LIGHT_ARMOR_GAIN or MIN_GAIN
+      if newValue >= entry.old * needed then
+        base.gain = (newValue - entry.old) / entry.old
+        alts[#alts + 1] = base
+      end
+    end
+  end
+  if #alts == 0 then
+    return nil
+  end
+  local result = alts[1]
+  result.alts = alts
+  return result
 end
 
 -- Der Vergleich. Ist Pawn eingeschaltet und geladen, zählt dessen Wert; liefert es für eines der beiden Stücke nichts,
@@ -323,19 +357,16 @@ local function kindText(result)
   return L.gearKindIlvl
 end
 
--- Plätze, die sich einen Gegenstand teilen: höchstens zwei Funde je Gruppe, sonst einer je Platz
-local function slotGroup(slot)
-  if slot == 11 or slot == 12 then
-    return "ring", 2
-  elseif slot == 13 or slot == 14 then
-    return "trinket", 2
-  elseif slot == 16 or slot == 17 then
-    return "hands", 2
+-- Der Klassenname, wie ihn das Spiel in der Sprache des Clients nennt (Gegenstück zu Hub.className, das erst später geladen wird)
+local function className(token)
+  local names = _G.LOCALIZED_CLASS_NAMES_MALE
+  if type(token) == "string" and type(names) == "table" and type(names[token]) == "string" then
+    return names[token]
   end
-  return "slot" .. slot, 1
+  return L.gearClassFallback
 end
 
-local function reasonFor(candidate)
+local function reasonFor(candidate, ownClass)
   local result = candidate.result
   local slotName = L[SLOT_KEYS[result.slot]]
   local text
@@ -350,7 +381,7 @@ local function reasonFor(candidate)
   elseif result.empty then
     text = string.format(L.gearEmpty, slotName)
   elseif result.worthless then
-    text = string.format(L.gearWorthless, slotName)
+    text = string.format(L.gearWorthless, slotName, className(ownClass))
   else
     text = string.format(L.gearBetter, slotName, math.floor(result.gain * 100))
   end
@@ -426,14 +457,22 @@ local function run(ctx)
   end)
   local finds, taken = {}, {}
   for _, candidate in ipairs(candidates) do
-    local group, limit = slotGroup(candidate.result.slot)
-    local key = candidate.owner .. ":" .. group
-    taken[key] = (taken[key] or 0) + 1
-    if taken[key] <= limit then
+    -- Jeder Platz wird je Charakter nur einmal vergeben (0.11.1): das nächstbeste noch freie Platzangebot dieses Stücks nehmen
+    local chosen
+    for _, alt in ipairs(candidate.result.alts or { candidate.result }) do
+      if not taken[candidate.owner .. ":" .. alt.slot] then
+        chosen = alt
+        break
+      end
+    end
+    if chosen then
+      taken[candidate.owner .. ":" .. chosen.slot] = true
+      candidate.result = chosen
+      candidate.score = scoreFor(chosen, candidate.owner ~= "me")
       finds[#finds + 1] = Treasures.newFind(RULE, candidate.item.id, candidate.item.link, candidate.where, {
-        title = candidate.details.name, score = candidate.score, reason = reasonFor(candidate),
+        title = candidate.details.name, score = candidate.score, reason = reasonFor(candidate, me.class),
         tooltipLink = candidate.item.link,
-        slot = candidate.result.slot, forMe = (candidate.owner == "me"),
+        slot = chosen.slot, forMe = (candidate.owner == "me"),
         action = (candidate.owner == "me") and "equip" or "send",
         owner = (candidate.owner ~= "me") and candidate.owner or nil, who = candidate.who,
       })

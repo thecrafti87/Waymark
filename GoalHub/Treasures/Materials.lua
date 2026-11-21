@@ -150,6 +150,14 @@ local function run(ctx)
         local need = (reagent.count or 1) * c.crafts
         inBank = inBank + math.max(0, need - supplies[reagent.id].bags)
       end
+      -- Die Zutaten dieses Fundes werden behalten: "Wertvolles" bietet sie nicht zugleich zum Verkauf an (0.11.1)
+      for _, reagent in ipairs(c.recipe.reagents) do
+        ctx.shared.keep[reagent.id] = true
+      end
+      local reagentIDs = {}
+      for _, reagent in ipairs(c.recipe.reagents) do
+        reagentIDs[#reagentIDs + 1] = reagent.id
+      end
       local reason = string.format(L.matReason, c.recipe.name, c.crafts)
       if inBank > 0 then
         reason = reason .. " " .. string.format(L.matInBank, inBank)
@@ -162,6 +170,7 @@ local function run(ctx)
         reason = reason,
         score = SCORE[c.recipe.difficulty],
         action = "craft",
+        reagents = reagentIDs, -- 0.11.1: die Bank holt bei "Mitnehmen" alle Stapel dieser Zutaten
         canShow = false,
       })
     end

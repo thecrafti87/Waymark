@@ -748,13 +748,22 @@ function frameMethods:IsPlaying() return self._playing == true end
 function frameMethods:SetToFinalAlpha(flag) self._finalAlpha = flag and true or false end
 function frameMethods:SetLooping(mode) self._looping = mode end
 
+-- Zeilen des Tooltips; ein Eintrag in def.tooltip darf { text = "...", red = true } sein (rote Zeile = Voraussetzung nicht erfüllt, 0.11.1).
+-- Zweiter Rückgabewert: Menge der roten Texte.
 local function itemTooltipLines(id)
   local def = M.items[id]
-  if not def then return {} end
-  local lines = { def.name }
-  for _, text in ipairs(def.tooltip or {}) do lines[#lines + 1] = text end
+  if not def then return {}, {} end
+  local lines, reds = { def.name }, {}
+  for _, text in ipairs(def.tooltip or {}) do
+    if type(text) == "table" then
+      lines[#lines + 1] = text.text
+      if text.red then reds[text.text] = true end
+    else
+      lines[#lines + 1] = text
+    end
+  end
   if def.known and ITEM_SPELL_KNOWN then lines[#lines + 1] = ITEM_SPELL_KNOWN end
-  return lines
+  return lines, reds
 end
 
 local function containerItem(bag, slot)
@@ -810,10 +819,13 @@ local function installTooltip(tip)
     local item = containerItem(bag, slot)
     self:ClearLines()
     if not item then return end
-    local lines = itemTooltipLines(item.id)
+    local lines, reds = itemTooltipLines(item.id)
     for i, text in ipairs(lines) do
       local fs = newObject("FontString", self._name and (self._name .. "TextLeft" .. i) or nil)
       fs._text = maybeSecret(text)
+      local r, g, b = 1, 1, 1
+      if reds[text] then r, g, b = 1, 0.125, 0.125 end
+      fs.GetTextColor = function() return r, g, b, 1 end
       if self._name then _G[self._name .. "TextLeft" .. i] = fs end
     end
     self._n = #lines
@@ -1263,8 +1275,9 @@ end
 
 -- Zeigt den Tooltip eines Gegenstands und liefert die Zeilen, die Addons angehängt haben.
 -- Ein Fehler im Rückruf zerstört im Spiel den Tooltip: hier wird er als Lua-Fehler gezählt.
-function M.hoverItem(id)
-  local tip = GameTooltip
+function M.hoverItem(id, tipName)
+  -- tipName (0.11.1): ein anderes Tooltip (z. B. ShoppingTooltip1, der Vergleich), sonst GameTooltip
+  local tip = tipName and _G[tipName] or GameTooltip
   tip._added = {}
   tip._item = maybeSecret(M.link(id))
   tip._itemID = id
@@ -1753,6 +1766,8 @@ end
 -- 0.8.1 nach Prüfung: "Hat der Charakter die Quest im Log?" Standard: steht sie in M.questLogEntries (keine Kopfzeile) oder in M.questLog.
 -- Überschreibbar mit M.onQuest[questID] = true / false / "error" (die Schnittstelle wirft) / "unknown" (liefert nil)
 M.onQuest = {}
+-- Wiederholbare/tägliche Quests (0.11.1): M.repeatable[questID] = true / "error" / "unknown"; Standard: nicht wiederholbar. opts.noRepeatable entfernt die Funktion.
+M.repeatable = {}
 local function questLogPosition(id)
   for i, e in ipairs(M.questLogEntries or {}) do
     if e.questID == id and not e.isHeader then return i end
@@ -1870,6 +1885,15 @@ local function installGoalsModern(opts)
       if forced == "unknown" then return nil end
       if forced ~= nil then return forced end
       return questLogPosition(id) ~= nil
+    end
+  end
+  if not opts.noRepeatable then
+    C_QuestLog.IsRepeatableQuest = function(id)
+      read()
+      local forced = M.repeatable[id]
+      if forced == "error" then error("IsRepeatableQuest: Fehler") end
+      if forced == "unknown" then return nil end
+      return forced == true
     end
   end
   C_QuestLog.IsComplete = function(id)
@@ -2127,6 +2151,7 @@ local function installCommon()
   TRADE_SKILLS = "Berufe"
   SECONDARY_SKILLS = "Sekundäre Fertigkeiten"
   ITEM_SPELL_KNOWN = "Bereits bekannt"
+  ITEM_MIN_LEVEL = "Benötigt Stufe %d"
   NUM_BAG_SLOTS = 4
   M.saved = {}
   M.raidRequests = 0
@@ -2230,6 +2255,12 @@ local function installModern(opts)
     end,
     GetItemIconByID = function(id) read() local def = M.items[id] return def and def.texture or nil end,
     GetItemCount = countItem,
+    -- 0.11.1: "Einzigartig anlegbar" je Gegenstand (def.unique = true); opts.noUniqueness entfernt die Funktion
+    GetItemUniquenessByID = (not opts.noUniqueness) and function(id)
+      read()
+      local def = M.items[id]
+      return def and def.unique == true or false
+    end or nil,
   }
   C_AddOns = { IsAddOnLoaded = function(name) return M.loaded[name] == true end }
   C_TooltipInfo = {
@@ -2238,7 +2269,10 @@ local function installModern(opts)
       local item = containerItem(bag, slot)
       if not item then return nil end
       local lines = {}
-      for i, text in ipairs(itemTooltipLines(item.id)) do lines[i] = { leftText = maybeSecret(text) } end
+      local texts, reds = itemTooltipLines(item.id)
+      for i, text in ipairs(texts) do
+        lines[i] = { leftText = maybeSecret(text), leftColor = reds[text] and { r = 1, g = 0.125, b = 0.125 } or { r = 1, g = 1, b = 1 } }
+      end
       return { lines = lines }
     end,
   }
@@ -2378,6 +2412,17 @@ local function installAlt(opts)
   end
   function SetItemSearch(text) M.itemSearch = text end
   function IsQuestFlaggedCompleted(id) read() return M.completedQuests[id] == true end
+  -- 0.11.1: die Auskunft "wiederholbar?" gibt es auch in der alten Fassung (das Spiel kennt sie; Rückfall ohne sie: opts.noRepeatable)
+  if not opts.noRepeatable then
+    C_QuestLog = C_QuestLog or {}
+    C_QuestLog.IsRepeatableQuest = function(id)
+      read()
+      local forced = M.repeatable[id]
+      if forced == "error" then error("IsRepeatableQuest: Fehler") end
+      if forced == "unknown" then return nil end
+      return forced == true
+    end
+  end
   M.tracked = {}
   M.questLog = M.questLog or {}
   if not opts.noTracking then

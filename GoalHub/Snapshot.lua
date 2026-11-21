@@ -19,6 +19,25 @@ Snapshot.eventStatus = {}
 -- Welche Abschnitte in dieser Sitzung erfolgreich gelesen wurden (der Planer braucht das für "verschwunden")
 Snapshot.sessionRead = {}
 
+-- Ist das Quest-Log dieser Sitzung glaubwürdig? (0.11.1) Beim Einloggen liefert das Spiel das Log erst spät; ein früh gelesenes Log kann
+-- leer oder unvollständig sein. Glaubwürdig erst nach dem ersten QUEST_LOG_UPDATE oder nach einer kurzen Wartezeit (5 Sekunden nach dem
+-- Laden). Bis dahin sagt die Regel "Kann weg" nie "sicher". Die Wartezeit wird nur beim Fragen gemessen (kein eigener Zeitgeber, keine
+-- zusätzliche Auswertung): die Fundliste merkt sich, dass sie auf das Log wartet, und rechnet beim nächsten Abruf neu (Treasures.find).
+local logEventSeen = false
+local LOG_WAIT_SECONDS = 5
+local loadedAt = (type(GetTime) == "function") and GetTime() or nil
+
+function Snapshot.logTrusted()
+  if logEventSeen then
+    return true
+  end
+  if type(GetTime) ~= "function" or not loadedAt then
+    return false
+  end
+  local ok, nowTime = pcall(GetTime)
+  return ok and type(nowTime) == "number" and nowTime - loadedAt >= LOG_WAIT_SECONDS
+end
+
 local DEBOUNCE_SECONDS = 0.5
 local MAX_RECIPES = 600
 local MAX_KEPT_RECIPES = 150
@@ -149,11 +168,8 @@ local function scanBags(bagList)
 end
 
 function readers.bags(rec)
-  local list = {}
-  for bag = 0, Compat.globalNumber("NUM_BAG_SLOTS", 4) do
-    list[#list + 1] = bag
-  end
-  local items = scanBags(list)
+  -- 0.11.1: dieselben Taschen wie Compat.bagCounts, auch die Reagenzientasche
+  local items = scanBags(Compat.playerBags())
   if not items then
     return false
   end
@@ -452,6 +468,8 @@ function readers.questItems(rec)
       end
     end
   end
+  -- Quests im Log ohne lesbaren Zieltext: ob sie einen Gegenstand brauchen, ist nicht erkennbar (die Regel "Kann weg" sagt dann nie "sicher")
+  local blind = 0
   if any then
     for _, entry in ipairs(log) do
       -- Weg 2: der Quest-Gegenstand zum Benutzen
@@ -460,7 +478,11 @@ function readers.questItems(rec)
         current[special] = entry.questID
       end
       -- Weg 1: die Ziele der Quest
-      for _, text in ipairs(Compat.questObjectives(entry.questID, entry.index) or {}) do
+      local objectives = Compat.questObjectives(entry.questID, entry.index) or {}
+      if #objectives == 0 and not special then
+        blind = blind + 1
+      end
+      for _, text in ipairs(objectives) do
         for _, name in ipairs(objectiveNames(text)) do
           for _, itemID in ipairs(byName[name] or {}) do
             if current[itemID] == nil then
@@ -471,7 +493,8 @@ function readers.questItems(rec)
       end
     end
   end
-  local unchanged = sameMap(rec.questLogItems, current) and sameMap(rec.questLogIDs, titles)
+  local unchanged = sameMap(rec.questLogItems, current) and sameMap(rec.questLogIDs, titles) and (rec.questLogBlind or 0) == blind
+  rec.questLogBlind = blind
   rec.questLogItems = current
   rec.questLogIDs = titles
   rememberQuestItems(rec, current, titles)
@@ -906,6 +929,7 @@ end
 -- Das Log ändert sich oft und beim Einloggen kommt es erst spät (Annahme: beim Einloggen ist das Log evtl. noch leer): lesen, entprellt über
 -- dieselbe Stelle wie alle anderen Ereignisse (ns.schedule, nie im Kampf). Annahme, im Spiel prüfen: das Ereignis heißt QUEST_LOG_UPDATE.
 function handlers.QUEST_LOG_UPDATE()
+  logEventSeen = true
   Snapshot.request("questItems")
 end
 
