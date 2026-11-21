@@ -404,7 +404,7 @@ function ablauf06Kampf(env) {
   ok("im Kampf: /goalhub zeigt die Ruhe-Zeile", /GoalHub ruht im Kampf/.test(env.chat()), env.chat());
   same("im Kampf: Fenster nicht geöffnet (keine Fenster-Meldung)", /Fenster mit deinen Schätzen/.test(env.chat()), false);
   env.slash("/goalhub diagnose");
-  ok("im Kampf: Diagnose zeigt nur einen Hinweis", /Im Kampf prüfe ich nichts/.test(env.chat()), env.chat());
+  ok("im Kampf: Diagnose zeigt nur einen Hinweis", /Im Kampf wird nichts geprüft/.test(env.chat()), env.chat());
   same("im Kampf: Diagnose nicht ausgeführt", env.ev("ns.db.diagnose.time"), diagTime);
   same("im Kampf: weiterhin kein Lesezugriff", env.reads(), startReads);
 
@@ -2245,7 +2245,7 @@ function ablaufG1_Startvorschlag(env) {
   same("G1: nach dem Entfernen legt GoalHub nie wieder von selbst etwas an", env.ev("#ns.db.goals"), 0);
   same("G1: auch ein direkter Aufruf legt nichts an", env.ev("ns.Goals.seedIfNeeded()"), false);
   ok("G1: ohne Ziele steht der leere Zustand da, ohne Startvorschlag-Satz", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Raidbereit') then return false end end return true end)()") === true
-    && env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.text == 'Du hast noch kein Ziel gewählt. Mit einem Ziel zeige ich dir, was dir dafür noch fehlt.' then return true end end return false end)()") === true);
+    && env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.text == 'Du hast noch kein Ziel gewählt. Mit einem Ziel siehst du, was dir dafür noch fehlt.' then return true end end return false end)()") === true);
   env.clean("G1");
   // schon vorhandene Ziele: kein Startvorschlag, nur der Vermerk
   const other = new Env(env.variant);
@@ -2719,7 +2719,7 @@ function ablaufG8_FensterStand(env) {
   // 0, 1 und 12 Ziele
   setGoals(env, []);
   env.exec("ns.Hub.refresh()");
-  ok("G8: 0 Ziele: leerer Zustand mit dem nächsten Schritt", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.text == 'Du hast noch kein Ziel gewählt. Mit einem Ziel zeige ich dir, was dir dafür noch fehlt.' then return true end end return false end)()") === true);
+  ok("G8: 0 Ziele: leerer Zustand mit dem nächsten Schritt", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.text == 'Du hast noch kein Ziel gewählt. Mit einem Ziel siehst du, was dir dafür noch fehlt.' then return true end end return false end)()") === true);
   ok("G8: 0 Ziele: die Schaltfläche 'Ziel hinzufügen' steht da", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'addgoal' then return true end end return false end)()") === true);
   setGoals(env, [{ id: "raidready", char: KEY }]);
   env.exec("ns.Hub.refresh()");
@@ -3481,7 +3481,7 @@ function ablaufP10_FensterHeute(env) {
   stubSteps(env, []);
   stubFinds(env, []);
   env.slash("/goalhub");
-  same("P10: das Fenster öffnet auf 'Heute'", [env.ev("ns.Hub.entries()[1].kind"), /plane ich deinen Abend/.test(env.ev("ns.Hub.ui.intro:GetText()"))], ["budget", true]);
+  same("P10: das Fenster öffnet auf 'Heute'", [env.ev("ns.Hub.entries()[1].kind"), /Dein Abend, geplant/.test(env.ev("ns.Hub.ui.intro:GetText()"))], ["budget", true]);
   same("P10: die Reiter heißen Heute, Schätze, Stand", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)")], ["Heute", "Schätze", "Stand"]);
   const rowText = (row, f) => env.ev(`ns.Hub.ui.rows[${row}].${f}:GetText()`);
   // gewählt: im Zauberbuch deutlich hervorgehoben (Goldrand, bleibt drückbar), sonst nicht mehr drückbar
@@ -4109,7 +4109,7 @@ function ablaufH2_Einkauf(env) {
   ({ finds } = findAll(env));
   same("H2: auf der Liste steht er nicht noch einmal als Fund", byRule(finds, "materials").filter((f) => f.action === "shopping").length, 0);
   const shopRow = focus(env, "e.kind == 'shop'");
-  ok("H2: Schätze zeigt unten die Einkaufsliste mit Menge", shopRow > 0 && env.ev(`ns.Hub.ui.rows[${shopRow}].title:GetText()`) === "Mithrilbarren × 4", shopRow);
+  ok("H2: Schätze zeigt unten die Einkaufsliste mit Menge", shopRow > 0 && env.ev(`ns.Hub.ui.rows[${shopRow}].title:GetText()`) === "Mithrilbarren ×4", shopRow);
   same("H2: Abschnitt mit Überschrift und Erklärung", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'heading' and e.text == (ns.Theme.warm() and ns.L.shopHeadingCaps or ns.L.shopHeading) then n = n + 1 end end return n end)()"), 1);
 
   // Menge sinkt mit dem Bestand
@@ -5625,7 +5625,7 @@ function ablaufW8b_Rollenwahl(env) {
   env.exec("local rec = ns.db.chars[ns.charKey()] rec.class = 'PALADIN' rec.role = nil rec.roleConfirmed = nil ns.Treasures.invalidate()");
   env.openWin("stock");
   const row = focus(env, "e.kind == 'role' and e.key == ns.charKey()");
-  ok("W8b: beim Charakter steht einmalig die Frage mit der Vorgabe 'Heilung'", row > 0 && env.ev(`ns.Hub.ui.rows[${row}].reason:GetText()`) === "Ich bewerte deine Ausrüstung als „Heilung“. Passt das?" && env.ev(`ns.Hub.ui.rows[${row}].show:IsShown()`) === true, row);
+  ok("W8b: beim Charakter steht einmalig die Frage mit der Vorgabe 'Heilung'", row > 0 && env.ev(`ns.Hub.ui.rows[${row}].reason:GetText()`) === "Deine Ausrüstung wird als „Heilung“ bewertet. Passt das?" && env.ev(`ns.Hub.ui.rows[${row}].show:IsShown()`) === true, row);
   env.exec(`local r = ns.Hub.ui.rows[${row}] r.show._scripts.OnClick(r.show)`);
   const row2 = focus(env, "e.kind == 'role' and e.key == ns.charKey()");
   same("W8b: nach 'Passt' verschwindet die Frage (nur noch 'Bewertung: Heilung')", [env.ev(`ns.Hub.ui.rows[${row2}].reason:GetText()`), env.ev(`ns.Hub.ui.rows[${row2}].show:IsShown()`)], ["Bewertung: Heilung", false]);
@@ -7120,7 +7120,7 @@ function ablaufB1a_AblaufKategorien(env) {
     w.next();
     same("B1 Quest angelegt", [w.last().id, w.last().param, w.last().text], ["quest", 777, "Der Brief des Boten"]);
   } else {
-    ok("B1 nothing: ohne lesbares Quest-Log sagt der Ablauf, was zu tun ist", /Quest-Log ist leer/.test(env.ev(`${WZ}.ui.slots[1].hint:GetText()`)), env.ev(`${WZ}.ui.slots[1].hint:GetText()`));
+    ok("B1 nothing: ohne lesbares Quest-Log sagt der Ablauf, was zu tun ist", /Questlog ist leer/.test(env.ev(`${WZ}.ui.slots[1].hint:GetText()`)), env.ev(`${WZ}.ui.slots[1].hint:GetText()`));
     w.cancel();
   }
 
@@ -9407,7 +9407,7 @@ function ablaufD102_Feinschliff(env) {
   e.exec(`ns.Hub.setTab('today') ns.Hub.scrollTo(0)`);
   e.advance(1);
   const plan = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "plan" then return { ns.Hub.buttonText(r.show), r.show.goalhubSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.goalhubSymbolKind or false } end end return false end)()`);
-  if (plan) same("D102 Heute: 'Los' bleibt der Text-Knopf, 'Heute nicht' ist ein Symbolknopf mit Tooltip", plan, ["Los", false, "Heute nicht", "cross"]);
+  if (plan) same("D102 Heute: 'Los' bleibt der Text-Knopf, 'Heute nicht' ist ein Symbolknopf mit Tooltip", plan, ["Los", false, "Heute nicht", "moon"]);
   // Zeilen werden wiederverwendet: nach einem Reiterwechsel ist aus einem Symbolknopf wieder ein Textknopf geworden (kein Symbol in Zeilen mit Text)
   const reused = e.ev(`(function() ns.Hub.setTab('treasures') ns.Hub.scrollTo(0) local bad = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind ~= "goal" and r.entry.kind ~= "carry" then for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b:IsShown() and b.goalhubSymbolKind and not (ns.Hub.BOOK_SYMBOLS[r.entry.kind] and ns.Hub.BOOK_SYMBOLS[r.entry.kind][name]) then bad[#bad + 1] = r.entry.kind .. ":" .. name end end end end return bad end)()`);
   same("D102 wiederverwendete Zeilen: kein Symbol bleibt an einer Zeile hängen, die keines vorsieht", reused, []);
@@ -11070,10 +11070,10 @@ function ablaufF9_FarmFenster(env) {
   same("F9 aufgehobenes Gold mit Münzsymbolen: 2 Gold 50 Silber", txt(`${T}.coins.money.text`), `2${gold} 50${silver}`);
   same("F9 Wert der Beute (2060 Kupfer) und Gold pro Stunde (kurz) mit Symbolen", [txt(`${T}.lootValue.value`), txt(`${T}.goldHour.value`)], [`20${silver14} 60${copper14}`, `2${gold14} 70${silver14}`]);
   // Münz-Anzeige
-  same("F9 Münztext: kleiner Betrag mit Kupfer, 1 Gold 0 Silber 5 Kupfer behält das Silber", env.ev("{ ns.Theme.moneyText(1234), ns.Theme.moneyText(10005), ns.Theme.moneyText(0), ns.Theme.moneyText(-150), ns.Theme.moneyText(123456, true), ns.Theme.moneyText(12345678, true) }"),
-    [`12${silver} 34${copper}`, `1${gold} 0${silver} 5${copper}`, `0${copper}`, `-1${silver} 50${copper}`, `12${gold} 34${silver}`, `1.234${gold}`]);
+  same("F9 Münztext: kleiner Betrag mit Kupfer, 1 Gold 0 Silber 5 Kupfer: Nullstellen fehlen (0.11.1)", env.ev("{ ns.Theme.moneyText(1234), ns.Theme.moneyText(10005), ns.Theme.moneyText(0), ns.Theme.moneyText(-150), ns.Theme.moneyText(123456, true), ns.Theme.moneyText(12345678, true) }"),
+    [`12${silver} 34${copper}`, `1${gold} 5${copper}`, `0${copper}`, `-1${silver} 50${copper}`, `12${gold} 34${silver}`, `1.234${gold}`]);
   env.exec("ns.Theme.setMoneyIcons(false)");
-  same("F9 ohne Münz-Grafiken: Buchstaben wie ns.formatMoney (de)", env.ev("{ ns.Theme.moneyText(1234), ns.Theme.moneyText(10005), ns.Theme.moneyText(123456, true) }"), ["12 S 34 K", "1 G 0 S 5 K", "12 G 34 S"]);
+  same("F9 ohne Münz-Grafiken: Buchstaben wie ns.formatMoney (de)", env.ev("{ ns.Theme.moneyText(1234), ns.Theme.moneyText(10005), ns.Theme.moneyText(123456, true) }"), ["12 S 34 K", "1 G 5 K", "12 G 34 S"]);
   env.exec("ns.FarmTiny.refreshNow()");
   same("F9 ohne Münz-Grafiken zeigt auch das Fenster Buchstaben", txt(`${T}.coins.money.text`), "2 G 50 S");
   env.exec("ns.Theme.setMoneyIcons(true) ns.FarmTiny.refreshNow()");
@@ -11083,7 +11083,7 @@ function ablaufF9_FarmFenster(env) {
   env.exec("ns.Farm.setOwnPrice(9004, 77)");
   env.advance(1);
   const rows = () => env.ev(`(function() local t = {} for i, r in ipairs(${T}.rows) do if r:IsShown() then t[#t + 1] = { r.name:GetText(), r.count:GetText(), r.src:GetText() } end end return t end)()`);
-  same("F9 Liste nach Wert: Mondstein (A), Wolfsfell x10 (H), Lappen x2 (E)", rows().map((r) => [/^Zerrissener L.*…$/.test(r[0]) ? "Zerrissener L…" : r[0], r[1], r[2]]), [["Mondstein", "", "A"], ["Wolfsfell", "x10", "H"], ["Zerrissener L…", "x2", "E"]]); // der Name wird auf die Breite gekürzt
+  same("F9 Liste nach Wert: Mondstein (A), Wolfsfell ×10 (H), Lappen ×2 (E)", rows().map((r) => [/^Zerrissener L.*…$/.test(r[0]) ? "Zerrissener L…" : r[0], r[1], r[2]]), [["Mondstein", "", "A"], ["Wolfsfell", "×10", "H"], ["Zerrissener L…", "×2", "E"]]); // der Name wird auf die Breite gekürzt
   const colors = env.ev(`(function() local t = {} for i = 1, 3 do local c = ${T}.rows[i].name._textColor or {} t[i] = { c[1] or c.r, c[2] or c.g, c[3] or c.b } end return t end)()`);
   same("F9 Namen in Qualitätsfarbe (rare blau, gewöhnlich weiß, Plunder grau); im Buch (0.10.1) steht der Name dunkel und die Qualität zeigt der Rahmen des Symbols", colors,
     BOOK ? [0, 1, 2].map(() => env.ev("ns.Theme.c('text')").slice(0, 3)) : [[0.3, 0.62, 1], [1, 1, 1], [0.62, 0.62, 0.62]]);
@@ -11120,7 +11120,7 @@ function ablaufF9_FarmFenster(env) {
   same("F9 das Fenster nennt das neue Gebiet", txt(`${T}.zone`), "Tanaris");
   click(`${T}.areasButton`);
   same("F9 Knopf 'Gebiete' schaltet um: Kopfzeile, zwei Zeilen, Knopf heißt 'Beute'", [env.ev(`${T}.zhead:IsShown()`), env.ev(`${T}.zrows[1]:IsShown()`), env.ev(`${T}.zrows[2]:IsShown()`), env.ev(`${T}.zrows[3]:IsShown()`), env.ev(`${T}.rows[1]:IsShown()`), env.ev(`ns.Hub.buttonText(${T}.areasButton)`)], [true, true, true, false, false, "Beute"]);
-  same("F9 Gebiete: Kopf Gebiet · Zeit · Wert · Gold / Std., erste Zeile Tanaris", [txt(`${T}.zhead.name`), txt(`${T}.zhead.time`), txt(`${T}.zhead.value`), txt(`${T}.zhead.rate`), txt(`${T}.zrows[1].name`), txt(`${T}.zrows[1].time`), txt(`${T}.zrows[2].name`)], ["Gebiet", "Zeit", "Wert", "Gold / Std.", "Tanaris", "5 min", "Brachland"]);
+  same("F9 Gebiete: Kopf Gebiet · Zeit · Wert · Gold/Std., erste Zeile Tanaris", [txt(`${T}.zhead.name`), txt(`${T}.zhead.time`), txt(`${T}.zhead.value`), txt(`${T}.zhead.rate`), txt(`${T}.zrows[1].name`), txt(`${T}.zrows[1].time`), txt(`${T}.zrows[2].name`)], ["Gebiet", "Zeit", "Wert", "Gold/Std.", "Tanaris", "5 min", "Brachland"]);
   click(`${T}.areasButton`);
   same("F9 nochmal klicken: wieder die Beute", [env.ev(`${T}.zhead:IsShown()`), env.ev(`${T}.rows[1]:IsShown()`)], [false, true]);
   // Alte Sitzung ohne Gebietsdaten
@@ -11728,7 +11728,7 @@ function ablaufG5_ReiterGold(env) {
   same("G5 fünf Reiter, der fünfte heißt 'Gold'", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabGold)"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Gold", true]);
   env.exec("ns.Hub.setTab('gold')");
   env.advance(1);
-  same("G5 Reiter Gold: Einleitung, aktueller Reiter, Titel der Seite", [env.ev("ns.Hub.ui.intro:GetText()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Hier siehst du, was im Auktionshaus gerade Geld bringt. Scanne die Preise am Auktionshaus, dann ordne ich, was sich für dich lohnt.", "gold", false]);
+  same("G5 Reiter Gold: Einleitung, aktueller Reiter, Titel der Seite", [env.ev("ns.Hub.ui.intro:GetText()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Hier siehst du, was im Auktionshaus gerade Geld bringt. Scanne die Preise am Auktionshaus, dann steht hier, was sich für dich lohnt.", "gold", false]);
   // Zustand 1: kein Scan, keine Schnittstelle zum Auktionshaus (Fassung ohne C_AuctionHouse)
   same("G5 ohne Scan: Stand 'Noch kein Scan'", env.ev(`${T}.status:GetText()`), "Noch kein Scan");
   same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann GoalHub das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
@@ -11745,7 +11745,7 @@ function ablaufG5_ReiterGold(env) {
   ok("G5 offen: Satz 'Das Auktionshaus ist offen', Knopf an", /^Das Auktionshaus ist offen\./.test(env.ev(`${T}.note:GetText()`)) && env.ev(`${T}.scan:IsEnabled()`) === true);
   // "Das hast du schon": Auctionator-Preise, Mindestwert, Erlös nach Abzug
   let rows = goldRows();
-  ok("G5 Das hast du schon (Auctionator): Seidenballen x5 mit Erlös nach Abzug 427500", rows.some((r) => r[1] === "Seidenballen x5" && r[2] === 427500), rows);
+  ok("G5 Das hast du schon (Auctionator): Seidenballen ×5 mit Erlös nach Abzug 427500", rows.some((r) => r[1] === "Seidenballen ×5" && r[2] === 427500), rows);
   // Zustand 3: Scan fertig, frisch
   env.exec("Mock.ah.auto = true");
   env.exec("ns.Act.click(ns.Scan.start)()");
@@ -11757,7 +11757,7 @@ function ablaufG5_ReiterGold(env) {
   ok("G5 frisch: 'Preise von heute, HH:MM'", /^Preise von heute, \d\d:\d\d$/.test(env.ev(`${T}.status:GetText()`)), env.ev(`${T}.status:GetText()`));
   rows = goldRows();
   const have = rows.filter((r) => r[2] !== false);
-  same("G5 Das hast du schon: nach Erlös sortiert (Seide 427500, Bogen 190000); Eisenerz liegt unter dem Mindestwert", have.map((r) => [r[1], r[2]]), [["Seidenballen x5", 427500], ["Wolfsjäger-Bogen x1", 190000]]);
+  same("G5 Das hast du schon: nach Erlös sortiert (Seide 427500, Bogen 190000); Eisenerz liegt unter dem Mindestwert", have.map((r) => [r[1], r[2]]), [["Seidenballen ×5", 427500], ["Wolfsjäger-Bogen ×1", 190000]]);
   const farmNames = rows.filter((r) => r[2] === false && r[3] === false).map((r) => r[1]);
   same("G5 Das kannst du farmen: Kräuterkunde 75 passt bis Wilddorn (70), nicht Beulengras (100); nach Preis", farmNames, ["Wilddorn", "Maguskönigskraut", "Erdwurzel", "Friedensblume", "Silberblatt"]);
   same("G5 Das hast du schon: Zeile mit Zeigen-Knopf und Tooltip, Münzsymbole in der Zeile", [env.ev("ns.Hub.entries()[3].canShow"), env.ev("ns.Hub.entries()[3].reason").includes("Erlös nach 5 % Abzug: ")], [true, true]);
@@ -11766,7 +11766,7 @@ function ablaufG5_ReiterGold(env) {
   same("G5 drei Tage alt: 'neuer Scan lohnt sich'", env.ev(`${T}.status:GetText()`), "Preise sind 3 Tage alt – neuer Scan lohnt sich");
   env.exec("Mock.skipTime(6 * 86400) ns.Hub.refresh()");
   same("G5 neun Tage alt: zu alt", env.ev(`${T}.status:GetText()`), "Preise sind 9 Tage alt – zu alt, ich rechne nicht mehr damit. Scanne neu.");
-  ok("G5 zu alter Scan: die Liste fällt auf Auctionator zurück (Seide weiter da), Auctionator-Satz im Kopf", goldRows().some((r) => r[1] === "Seidenballen x5") && /Bis dahin rechne ich mit den Preisen aus Auctionator/.test(env.ev(`${T}.note:GetText()`)), env.ev(`${T}.note:GetText()`));
+  ok("G5 zu alter Scan: die Liste fällt auf Auctionator zurück (Seide weiter da), Auctionator-Satz im Kopf", goldRows().some((r) => r[1] === "Seidenballen ×5") && /Bis dahin rechne ich mit den Preisen aus Auctionator/.test(env.ev(`${T}.note:GetText()`)), env.ev(`${T}.note:GetText()`));
   // Ohne Berufe
   env.exec("ns.Prices.commit({ [2447] = 300 }, { [2447] = 3 }, time(), 1) ns.db.chars[ns.charKey()].professions = {} ns.Hub.refresh()");
   ok("G5 ohne Berufe: der Satz nennt den nächsten Schritt", entries().some((e) => e[0] === "note" && /^Du hast noch keinen Sammelberuf/.test(e[1])), entries());
@@ -12062,6 +12062,133 @@ function ablaufD103_Nachpruefung(env) {
   g.clean("D103 Gold");
 }
 
+// ---------------------------------------------------------------------------
+// D111 (0.11.1 Paket D): Hauptfenster, Baukasten, Texte (Befunde der Gegenprüfung)
+// ---------------------------------------------------------------------------
+
+function ablaufD111_PaketD(env) {
+  if (env.variant === "nothing") return;
+  const e = bookEnv(env.variant, "Mock.renderAids()");
+  e.exec("UIParent._w, UIParent._h = 1600, 900");
+  e.exec(D101_GEOM);
+  e.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = 60 rec.seen = rec.seen or {} rec.seen.bank = 1 rec.seen.mail = 1`);
+  stubSteps(e, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }, { g: 1, key: "b", kind: "craft", benefit: 50, est: 10, title: "Schritt B" }, { g: 2, key: "k", kind: "other", benefit: 70, est: 1, title: "Kleinkram" }]);
+  stubFinds(e, []);
+  e.exec("ns.Planner.invalidate() ns.Hub.show() ns.Hub.setTab('today') ns.Hub.refresh()");
+  e.advance(1);
+  const rowOf = (cond) => focus(e, cond);
+  const tips = () => e.ev("Mock.tipCalls()");
+
+  // 1 und 2: das Kreuz nur noch fürs Entfernen; "Heute nicht" ist ein Mond; "Nein, läuft noch" ein Textknopf
+  same("D111-1 Symbole je Zeilenart: Plan = Mond, Fund und Rolle ohne Bedingung (immer dieselbe Knopfform)", e.ev(`{ ns.Skin.SHAPES.moon ~= nil, ns.Hub.BOOK_SYMBOLS.plan.hide, ns.Hub.BOOK_SYMBOLS.find.needs == nil, ns.Hub.BOOK_SYMBOLS.find.hide, ns.Hub.BOOK_SYMBOLS.role.needs == nil }`), [true, "moon", true, "cross", true]);
+  const first = rowOf("e.kind == 'plan' and e.number == 1");
+  same("D111-1 'Heute nicht' ist ein Mond-Symbolknopf, 'Los' bleibt der Textknopf", e.ev(`(function() local r = ns.Hub.ui.rows[${first}] return { ns.Hub.buttonText(r.hide), r.hide.goalhubSymbolKind or false, r.show.goalhubSymbolKind or false } end)()`), ["Heute nicht", "moon", false]);
+  e.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${first}] r.hide._scripts.OnEnter(r.hide)`);
+  ok("D111-1 Tooltip des Mondes: 'Heute nicht mehr vorschlagen. Morgen ist es wieder da.'", tips().some((c) => /Heute nicht mehr vorschlagen\. Morgen ist es wieder da\./.test(c)), tips());
+  e.exec(`local r = ns.Hub.ui.rows[${first}] r.show._scripts.OnClick(r.show)`);
+  e.advance(1);
+  const act = rowOf("e.kind == 'active'");
+  same("D111-2 laufender Vorschlag: 'Abbrechen' bleibt ein Kreuz", e.ev(`(function() local r = ns.Hub.ui.rows[${act}] return { ns.Hub.buttonText(r.hide), r.hide.goalhubSymbolKind or false } end)()`), ["Abbrechen", "cross"]);
+  e.exec("ns.Planner.active().goneAt = GetTime() ns.Hub.refresh()");
+  const act2 = rowOf("e.kind == 'active'");
+  same("D111-2 'Nein, läuft noch' ist ein Textknopf ohne Kreuz", e.ev(`(function() local r = ns.Hub.ui.rows[${act2}] return { ns.Hub.buttonText(r.hide), r.hide.goalhubSymbolKind or false } end)()`), ["Nein, läuft noch", false]);
+  e.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${act2}] r.hide._scripts.OnEnter(r.hide)`);
+  ok("D111-2 eigener Tooltip: 'Der Vorschlag läuft weiter, die Zeit zählt weiter.'", tips().some((c) => /Der Vorschlag läuft weiter, die Zeit zählt weiter\./.test(c)), tips());
+
+  // 4: Sprachwechsel mitten in der Rückfrage "Wechseln?" und Schließen leert den Wunsch
+  e.exec("ns.Planner.active().goneAt = nil ns.Hub.refresh()");
+  const second = rowOf("e.kind == 'plan' and e.number == 1");
+  e.exec(`local r = ns.Hub.ui.rows[${second}] r.show._scripts.OnClick(r.show)`);
+  same("D111-4 laufender Vorschlag und neuer 'Los': Rückfrage mit 'Ja, wechseln'", e.ev("{ ns.Hub.ui.confirm:IsShown(), ns.Hub.buttonText(ns.Hub.ui.confirmYes) }"), [true, "Ja, wechseln"]);
+  e.exec("ns.setLanguage('en') ns.Hub.applyTexts()");
+  same("D111-4 nach dem Sprachwechsel steht 'Yes, switch' auf dem Knopf (nicht 'Yes, forget')", e.ev("ns.Hub.buttonText(ns.Hub.ui.confirmYes)"), "Yes, switch");
+  e.exec("ns.setLanguage('de') ns.Hub.applyTexts()");
+  const runningKey = e.ev("ns.Planner.active().key");
+  e.exec("ns.Hub.ui.frame:Hide() ns.Hub.show() ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("D111-4 Schließen des Fensters leert den Wechsel-Wunsch (ein späterer Klick auf 'Ja' startet nichts)", e.ev("ns.Planner.active().key"), runningKey);
+  e.exec("ns.Planner.finish(false) ns.Hub.refresh()");
+
+  // 5: eine Reiter-Reihenfolge in allen Aussehen (Heute, Bestand, Schätze, Farmen, Gold)
+  const orderOf = (x) => x.ev(`(function() local t = ns.Hub.ui local function rel(b) for _, p in ipairs(b._points or {}) do if p.point == "LEFT" then return p.rel end end end
+    return { rel(t.tabStock) == t.tabToday, rel(t.tabTreasures) == t.tabStock, rel(t.tabFarm) == t.tabTreasures, rel(t.tabGold) == t.tabFarm } end)()`);
+  same("D111-5 Reiter im Zauberbuch: Heute, Stand, Schätze, Farmen, Gold", orderOf(e), [true, true, true, true]);
+  const other = new Env(env.variant);
+  other.boot({ before: "Mock.renderAids()" });
+  other.exec("ns.Hub.show()");
+  same("D111-5 dieselbe Reihenfolge im gewählten Aussehen (warm, klassisch oder Buch)", orderOf(other), [true, true, true, true]);
+  other.clean("D111-5");
+
+  // 6: Einleitung ohne feste Zeilengrenze, lange Einleitungen gekürzt
+  same("D111-6 Einleitung hat keine Grenze von drei Zeilen", e.ev("ns.Hub.ui.intro._maxLines"), 0);
+  for (const lang of ["de", "en"]) {
+    e.exec(`ns.setLanguage('${lang}')`);
+    const lens = e.ev("{ #ns.L.todayIntro, #ns.L.treasuresIntro, #ns.L.stockIntro, #ns.L.farmIntro, #ns.L.goldIntro }");
+    ok(`D111-6 ${lang}: jede ausführliche Einleitung hat höchstens 260 Zeichen`, lens.every((n) => n <= 260), lens);
+  }
+  e.exec("ns.setLanguage('de') ns.Hub.applyTexts()");
+
+  // 7: Einstellungen nie breiter als der Bildschirm, alle Fenster des Baukastens am Rand gehalten
+  e.exec("UIParent._w = 800 ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  const scale = e.ev("ns.Hub.ui.menu:GetScale()");
+  ok("D111-7 Einstellungen (1120 breit) werden auf einen Bildschirm von 800 Breite verkleinert", scale < 0.71 && scale > 0.3 && e.ev("ns.Hub.ui.menu._w") * scale <= 780, scale);
+  e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton) UIParent._w = 1600 ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  same("D111-7 auf einem breiten Bildschirm bleibt es bei 1", e.ev("ns.Hub.ui.menu:GetScale()"), 1);
+  e.exec("ns.Hub.ui.menu:Hide()");
+  same("D111-7 Theme.window hält jedes Fenster am Bildschirm (SetClampedToScreen)", e.ev("(function() local f = CreateFrame('Frame') f.SetClampedToScreen = function(s, v) s._clamp = v end ns.Theme.window(f, { popup = true }) return f._clamp end)()"), true);
+
+  // 3 und 8: Notiz im Zauberbuch sichtbar (an der Zweitzeile, ganz im Tooltip), 4 Punkt Abstand zum Balken
+  e.exec(`ns.Goals.create({ id = "counter", span = "long", text = "Notizziel", target = 10, note = "Meine Notiz hier" }) ns.Goals.invalidate() ns.Hub.setTab('stock') ns.Hub.scrollTo(0)`);
+  e.advance(1);
+  const goalRow = rowOf("e.kind == 'goal'");
+  const sub = e.ev(`ns.Hub.ui.rows[${goalRow}].sub:GetText()`);
+  ok("D111-3 die Notiz hängt mit ' · ' an der Zweitzeile der Karte", /· .*Meine Notiz hier/.test(sub), sub);
+  e.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${goalRow}] r:GetScript("OnEnter")(r)`);
+  ok("D111-3 der Tooltip der Karte nennt die Notiz vollständig", tips().some((c) => /Meine Notiz hier/.test(c)), tips());
+  const gap = e.ev(`(function() local r = ns.Hub.ui.rows[${goalRow}] local s, b = Mock.rectOf(r.sub), Mock.rectOf(r.barObj) return b.y - (s.y + s.h) end)()`);
+  ok("D111-8 Zweitzeile und Fortschrittsbalken haben mindestens 4 Punkt Abstand", gap >= 4, gap);
+
+  // 9: abgeschnittene Knopftexte: voller Text im Tooltip; Breite nach dem Text
+  same("D111-9 Theme.truncatedText: langer Text im schmalen Knopf kommt vollständig zurück, kurzer nicht", e.ev(`(function() local b = ns.Theme.button(UIParent, 40, 22, nil, "small") b:SetText("Ein sehr langer Knopftext") local long = ns.Theme.truncatedText(b) b:SetText("Ja") return { long, ns.Theme.truncatedText(b) == nil } end)()`), ["Ein sehr langer Knopftext", true]);
+  e.exec(`Mock.clearTip() D111B = ns.Theme.button(UIParent, 40, 22, nil, "small") D111B:SetText("Ein sehr langer Knopftext") D111B._scripts.OnEnter(D111B)`);
+  ok("D111-9 ein abgeschnittener Knopf zeigt den vollen Text im Tooltip", tips().some((c) => /Ein sehr langer Knopftext/.test(c)), tips());
+  e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  const widths = e.ev(`(function() local s = ns.Hub.ui.settings local out = {} for _, group in ipairs({ s.lang, s.look }) do local sum = 0 local n = 0 local cut = 0 for _, b in pairs(group) do sum = sum + b._w n = n + 1 if ns.Theme.truncatedText(b) then cut = cut + 1 end end out[#out + 1] = { sum + 4 * (n - 1) <= 348, cut } end return out end)()`);
+  same("D111-9 Einstellungen: Sprach- und Aussehen-Knöpfe passen in die Spalte, kein Text ist abgeschnitten", widths, [[true, 0], [true, 0]]);
+  e.exec("ns.Hub.ui.menu:Hide()");
+
+  // 10: Abschnittsband: Beschriftung endet am Zähler
+  same("D111-10 Abschnittsband: der rechte Rand der Beschriftung hängt am Zähler, nicht an einem festen Wert", e.ev(`(function() local s = ns.Skin.section(UIParent, "Text", "5", "green") local function rel() for _, p in ipairs(s.label._points or {}) do if p.point == "RIGHT" then return p.rel == s.countText end end end local a = rel() s:SetFold("open") return { a, rel() } end)()`), [true, true]);
+
+  // 15: keine Nullstellen in Geldbeträgen
+  e.exec("ns.Theme.setMoneyIcons(false)");
+  same("D111-15 Geldbetrag: Nullstellen fehlen auch zwischen Gold und Kupfer", e.ev("{ ns.Theme.moneyText(120005), ns.Theme.moneyText(120500), ns.Theme.moneyText(5), ns.Theme.moneyText(120000) }"), ["12 G 5 K", "12 G 5 S", "5 K", "12 G"]);
+  e.exec("ns.Theme.setMoneyIcons(true)");
+
+  // 16: das '?' hört nur zu, solange sein Tooltip angeheftet ist
+  e.exec("ns.Hub.setTab('today')");
+  const H = "ns.Hub.ui.pageHelp";
+  same("D111-16 '?' lauscht in Ruhe nicht auf Mausklicks", e.ev(`${H}:IsEventRegistered("GLOBAL_MOUSE_DOWN")`), false);
+  e.exec(`${H}._scripts.OnClick(${H})`);
+  same("D111-16 angeheftet: es lauscht", e.ev(`${H}:IsEventRegistered("GLOBAL_MOUSE_DOWN")`), true);
+  e.exec(`${H}._scripts.OnClick(${H})`);
+  same("D111-16 gelöst: es lauscht nicht mehr", e.ev(`${H}:IsEventRegistered("GLOBAL_MOUSE_DOWN")`), false);
+
+  // 11: linke Seite: 12 Punkt Luft am Seitenende, Pfeile innerhalb des Platzes
+  same("D111-11 Seite 'Dein Charakter': die letzte der drei Buff-Zeilen endet mindestens 12 Punkt über dem Seitenende", e.ev("ns.Hub.ui.leftPage._h - (ns.CharacterPage.ui.buffTop + 3 * ns.Skin.METRIC.compact) >= 12"), true);
+  same("D111-11 Pfeil am Ausrüstungsplatz liegt innerhalb des Platzes", e.ev(`(function() local a = ns.CharacterPage.ui.slots[1].arrow for _, p in ipairs(a._points or {}) do if p.point == "TOPRIGHT" then return { p.x <= 0, p.y <= 0 } end end end)()`), [true, true]);
+
+  // 17: Klick auf einen Ausrüstungsplatz rollt zum Fund unter Schätze und hebt ihn kurz hervor
+  stubFinds(e, [{ rule: "upgrade", title: "Helm der Probe", slot: 1, forMe: true, where: { container: "bags", bag: 0, slot: 1 }, reason: "Besser", value: 100, canShow: true }, { rule: "upgrade", title: "Anderer Fund", slot: 3, forMe: true, value: 50 }]);
+  e.exec("ns.Hub.setTab('today') ns.Hub.refresh()");
+  e.exec(`local slot = ns.CharacterPage.ui.slots[1] slot.better = { slot = 1, title = "Helm der Probe", forMe = true } slot._scripts.OnClick(slot)`);
+  same("D111-17 Klick auf den Platz: der Reiter 'Schätze' ist offen", e.ev("ns.Hub.currentTab()"), "treasures");
+  const flashed = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "find" then return { r.entry.find.title, r.flash ~= nil and r.flash:IsShown() } end end end)()`);
+  same("D111-17 der Fund 'Helm der Probe' steht in der Liste und leuchtet", flashed, ["Helm der Probe", true]);
+  e.advance(3);
+  same("D111-17 nach kurzer Zeit leuchtet nichts mehr", e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.flash and r.flash:IsShown() then return true end end return false end)()`), false);
+  e.clean("D111");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -12295,6 +12422,7 @@ const PLAN = [
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],
+  [ablaufD111_PaketD, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
   [ablaufK5_LogUnvollstaendig, BOTH],

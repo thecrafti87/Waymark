@@ -36,7 +36,8 @@ local STEP_HEIGHT = 40 -- ein Schritt eines Ziels; mit Hinweis ROW_HEIGHT
 -- build() stellt die Werte für das Buch ein (schmalere Zeilen, mehr Abstand zu den Seitenrändern).
 local TEXT_X, ROW_W = 42, WIDTH - 52 -- Abstand der Texte vom linken Rand der Zeile, Breite der Zeile
 -- 0.10.1: im Buch ist eine Karte immer 44 hoch: Symbol 36, eine Zeile Titel, eine Zeile Zweittext, Werte rechts in einer festen Spalte
-local BOOK_CARD_H, BOOK_TITLE_Y, BOOK_SUB_Y, BOOK_VALUE_W = 44, 5, 24, 104
+local BOOK_CARD_H, BOOK_TITLE_Y, BOOK_SUB_Y, BOOK_VALUE_W = 44, 5, 22, 104 -- 0.11.1: Zweitzeile 2 höher, damit der Balken 4 Punkt Luft darunter hat
+local FLASH_ALPHA = 0.3 -- Deckkraft der kurzen Hervorhebung eines Fundes (Hub.showFind)
 local BOOK_INTRO_Y = 42 -- Seite des Buchs: Abstand der Einleitungszeile von der Oberkante der Innenfläche (unter Überschrift und Zierlinie)
 local BOOK_LIST_END = -430 -- Seite des Buchs: unten endet die Liste hier; darunter steht eine kleine Fußzeile
 local BOOK_SLIDER_X = 16 -- Seite des Buchs: die Bildlaufleiste schließt mit der rechten Kante der Innenfläche ab
@@ -153,10 +154,20 @@ local function attachTip(widget, textFn)
     if type(text) == "string" then
       text = { text }
     end
+    -- 0.11.1: ist die Beschriftung des Knopfes abgeschnitten, steht ihr voller Text als erste Zeile da
+    local full = Theme.truncatedText(self)
+    if full then
+      local joined = { full }
+      for _, line in ipairs(text or {}) do
+        joined[#joined + 1] = line
+      end
+      text = joined
+    end
     if text then
       showTip(self, text, link)
     end
   end
+  widget.goalhubTipOwned = true
   -- Theme haengt Hover per HookScript an; SetScript wuerde ihn ersetzen. Daher haengen, wenn schon ein Handler da ist.
   if widget.GetScript and widget.HookScript and widget:GetScript("OnEnter") then
     widget:HookScript("OnEnter", onEnter)
@@ -998,10 +1009,8 @@ local function fillGoalRow(row, entry)
     row.card.setShown(true)
   end
   local reason = result.unavailable and L[result.unavailable] or result.summary or ""
-  if e.note and e.note ~= "" then
-    reason = reason .. "\n" .. string.format(L.goalNoteLine, e.note) -- die Notiz gehört dem Spieler
-  end
-  row.reason:SetText(reason)
+  local noteLine = (e.note and e.note ~= "") and string.format(L.goalNoteLine, e.note) or nil -- die Notiz gehört dem Spieler
+  row.reason:SetText(noteLine and (reason .. "\n" .. noteLine) or reason)
   row.reason:SetWidth(245)
   row.barObj:SetProgress(result.progress, result.done)
   row.barObj:Show()
@@ -1013,7 +1022,8 @@ local function fillGoalRow(row, entry)
     row.cardValue = (type(valueText) == "string" and valueText ~= "" and #valueText <= 10 and not string.find(valueText, "|", 1, true)) and valueText or percent
     row.cardValueW = 64
     local parts = {}
-    for _, text in ipairs({ mark, reason }) do
+    -- 0.11.1: die Notiz hängt mit " · " an der Zweitzeile (vorher stand sie nach einem Zeilenumbruch und war unsichtbar); ganz steht sie im Tooltip
+    for _, text in ipairs({ mark, reason, noteLine }) do
       if type(text) == "string" and text ~= "" then
         parts[#parts + 1] = text
       end
@@ -1255,11 +1265,11 @@ end
 local BOOK_SYMBOLS = {
   goal = { star = "star", show = "up", down = "down", hide = "cross" },
   carry = { hide = "cross" },
-  plan = { hide = "cross" },
-  active = { hide = "cross" },
-  find = { hide = "cross", needs = "show" },
+  plan = { hide = "moon" }, -- 0.11.1: "Heute nicht" hat ein eigenes Symbol (Mond); das Kreuz bleibt dem Entfernen vorbehalten
+  active = { hide = "cross" }, -- bei "Nein, läuft noch" (goneAt) bleibt es ein Textknopf, siehe bookSymbols
+  find = { hide = "cross" },
   fsession = { down = "edit", hide = "cross" },
-  role = { hide = "more", needs = "show" },
+  role = { hide = "more" },
 }
 Hub.BOOK_SYMBOLS = BOOK_SYMBOLS
 local BUTTON_NAMES = { "hide", "down", "show", "star" } -- von rechts nach links
@@ -1289,6 +1299,10 @@ local function bookSymbols(row, entry)
     local button = row[name]
     local kind = map and map[name]
     if kind and map.needs and not row[map.needs]:IsShown() then
+      kind = nil
+    end
+    -- 0.11.1: "Nein, läuft noch" ist eine Antwort, kein Entfernen: Textknopf ohne Kreuz
+    if kind and entry.kind == "active" and name == "hide" and entry.active and entry.active.goneAt then
       kind = nil
     end
     Skin.symbolize(button, kind)
@@ -1365,7 +1379,7 @@ local function bookLayout(row, entry)
   row.sub:SetWidth(free)
   if hasTitle then
     row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x, -BOOK_SUB_Y)
-    row.sub:SetHeight(14)
+    row.sub:SetHeight(12)
     pcall(row.sub.SetWordWrap, row.sub, false)
     pcall(row.sub.SetMaxLines, row.sub, 1)
     Theme.setFont(row.sub, "note")
@@ -1394,10 +1408,11 @@ local function bookLayout(row, entry)
   if entry.kind == "goal" then
     -- der Fortschritt als dünner Balken unter dem Zweittext, so breit wie der Text
     row.barObj:ClearAllPoints()
-    row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", x, -(BOOK_CARD_H - 8))
-    row.barObj:SetSize(free, 5)
+    -- 0.11.1: Zweitzeile endet bei 34, der Balken (4 hoch) beginnt bei 38: 4 Punkt Abstand
+    row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", x, -(BOOK_CARD_H - 6))
+    row.barObj:SetSize(free, 4)
     row.barObj.inner = free - 2
-    row.barObj.fill:SetHeight(3)
+    row.barObj.fill:SetHeight(2)
     row.barObj:SetProgress(row.barObj.goalhubProgress or 0, row.barObj.goalhubDone)
   end
   row.rule:SetShown(true)
@@ -1500,6 +1515,16 @@ local function fillRow(row, entry)
   end
   if row.plate then
     row.plate:SetShown(PLATE_KINDS[entry.kind] == true) -- Zauberbuch: Unterlage hinter den Zeilen mit Inhalt
+  end
+  -- 0.11.1: der Fund, zu dem ein Klick auf einen Ausrüstungsplatz geführt hat, leuchtet kurz auf (Hub.showFind)
+  if row.flash then
+    row.flash:Hide()
+  end
+  if entry.kind == "find" and Hub.isFlashed(entry.find) then
+    row.flash = row.flash or makeBackground(row, "accent", FLASH_ALPHA)
+    if row.flash then
+      row.flash:Show()
+    end
   end
   if Theme.book() then
     bookSymbols(row, entry) -- 0.10.1 Feinschliff: höchstens ein Textknopf je Zeile, alles Weitere ein Symbolknopf
@@ -1874,7 +1899,7 @@ local function buildRow(index)
     elseif row.hideMode == "plan" then
       return L.tipSkip
     elseif row.hideMode == "active" then
-      return L.tipCancelRun
+      return (row.entry and row.entry.active and row.entry.active.goneAt) and L.tipNoRunning or L.tipCancelRun
     elseif row.hideMode == "budget" then
       return L.budgetTip
     elseif row.hideMode == "shop" then
@@ -2180,7 +2205,16 @@ function Hub.applyTexts()
   ui.goalSearchHint:SetText(L.goalSearchHint)
   ui.hideDoneText:SetText(L.gsHideDone)
   Hub.refreshGoalMenu()
-  setButtonText(ui.confirmYes, state.confirmMode == "goal" and L.btnRemoveYes or (state.confirmMode == "carry" and L.btnCarryDropYes or L.btnForgetYes))
+  -- 0.11.1: auch der Fall "switch" (vorher stand nach einem Sprachwechsel "Ja, vergessen" auf dem Knopf der Rückfrage "Wechseln?")
+  local yesText = L.btnForgetYes
+  if state.confirmMode == "goal" then
+    yesText = L.btnRemoveYes
+  elseif state.confirmMode == "carry" then
+    yesText = L.btnCarryDropYes
+  elseif state.confirmMode == "switch" then
+    yesText = L.btnSwitchYes
+  end
+  setButtonText(ui.confirmYes, yesText)
   setButtonText(ui.confirmNo, L.btnCancel)
   Hub.refreshMenu()
 end
@@ -2475,6 +2509,26 @@ local function togglePawn()
   Hub.refreshMenu()
 end
 
+local COLUMN_WIDTH = 360
+
+-- 0.11.1: ein breites Fenster (die Einstellungen sind 1120 breit) darf nie breiter sein als der Bildschirm: es wird dafür verkleinert
+-- (nie vergrößert). Gerechnet wird in Einheiten von UIParent, mit dem Maßstab des Hauptfensters als Eltern.
+local function fitToScreen(panel)
+  local okAll, scale = pcall(function()
+    local width, screen = panel:GetWidth(), UIParent and UIParent:GetWidth()
+    if type(width) ~= "number" or type(screen) ~= "number" or width <= 0 or screen <= 0 then
+      return 1
+    end
+    local parentScale = (ui.frame and ui.frame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+    if type(parentScale) ~= "number" or parentScale <= 0 or parentScale ~= parentScale then
+      parentScale = 1
+    end
+    return math.min(1, (screen - 20) / (width * parentScale))
+  end)
+  Compat.callMethod(panel, "SetScale", (okAll and type(scale) == "number" and scale > 0.3) and scale or 1)
+end
+Hub.fitToScreen = fitToScreen
+
 function Hub.refreshMenu()
   local set = ui.settings
   if not ui.menu or not set then
@@ -2493,14 +2547,24 @@ function Hub.refreshMenu()
   end
   set.minValueLabel:SetText(L.setMinValue)
   set.roleLabel:SetText(L.setRole)
+  local langButtons, lookButtons, valueButtons = {}, {}, {}
   for _, entry in ipairs(LANGUAGES) do
     setButtonText(set.lang[entry[1]], L[entry[2]])
     markSelected(set.lang[entry[1]], (settings().language or "auto") == entry[1])
+    langButtons[#langButtons + 1] = set.lang[entry[1]]
+  end
+  for _, entry in ipairs(LOOKS) do
+    lookButtons[#lookButtons + 1] = set.look[entry[1]]
   end
   for _, value in ipairs(MIN_VALUES) do
     setButtonText(set.minValue[value], ns.formatMoney(value))
     markSelected(set.minValue[value], (settings().minValue or 10000) == value)
+    valueButtons[#valueButtons + 1] = set.minValue[value]
   end
+  -- 0.11.1: Breite nach dem Text statt feste Maße (der volle Text steht im Tooltip, wenn er doch nicht passt)
+  Theme.fitRow(langButtons, 64, COLUMN_WIDTH - 12)
+  Theme.fitRow(lookButtons, 64, COLUMN_WIDTH - 12)
+  Theme.fitRow(valueButtons, 52, COLUMN_WIDTH - 12)
   set.labels.minimap:SetText(L.menuMinimapShow)
   setChecked(set.minimap, not settings().minimap.hide)
   set.labels.tracker:SetText(L.menuTrackerShow)
@@ -2518,6 +2582,7 @@ function Hub.refreshMenu()
   local rec = ns.db and ns.db.chars[ns.charKey() or ""]
   local roles = rec and ns.Weights.rolesOf(rec.class) or {}
   local current = ns.Weights.roleOf(rec)
+  local roleButtons = {}
   for i = 1, MAX_ROLE_BUTTONS do
     local button = set.roles[i]
     local role = roles[i]
@@ -2525,10 +2590,12 @@ function Hub.refreshMenu()
       setButtonText(button, L[role.nameKey])
       markSelected(button, role == current)
       button:Show()
+      roleButtons[#roleButtons + 1] = button
     else
       button:Hide()
     end
   end
+  Theme.fitRow(roleButtons, 56, COLUMN_WIDTH - 12)
   set.labels.pawn:SetText(L.setPawn)
   setChecked(set.pawn, settings().usePawn == true)
   set.whys.pawn:SetText(L.setPawnWhy)
@@ -2543,8 +2610,6 @@ function Hub.refreshMenu()
     set.whys[rem[1]]:SetText(L[rem[3]])
   end
 end
-
-local COLUMN_WIDTH = 360
 
 local function buildMenu()
   local panel = CreateFrame("Frame", nil, ui.frame)
@@ -2918,6 +2983,7 @@ function Hub.openGoalMenu()
   if not (ui.frame and ui.frame:IsShown()) or not ui.goalMenu then
     return
   end
+  fitToScreen(ui.goalMenu)
   ui.goalMenu:Show()
   Hub.refreshGoalMenu()
 end
@@ -3108,6 +3174,7 @@ local function build()
   end
 
   ui.menuButton = newButton(frame, book and 26 or (warm and 22 or 34), book and 26 or (warm and 18 or 20), function()
+    fitToScreen(ui.menu)
     ui.menu:SetShown(not ui.menu:IsShown())
     Hub.refreshMenu()
   end, warm and "icon" or "normal")
@@ -3144,27 +3211,26 @@ local function build()
   ui.tabGold = newButton(frame, tabW, tabH, function()
     Hub.setTab("gold")
   end, tabKind)
+  -- 0.11.1: EINE Reihenfolge der Reiter für alle drei Aussehen (die des Zauberbuchs): Heute, Bestand, Schätze, Farmen, Gold
   if book then
-    -- Reiter als quadratische Symbolknöpfe im Kopf des Buchs, rechts neben dem Porträt
-    ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 96, -3)
-    ui.tabStock:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
-    ui.tabTreasures:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
-    ui.tabFarm:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
-    ui.tabGold:SetPoint("LEFT", ui.tabFarm, "RIGHT", 4, 0)
+    ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 96, -3) -- Reiter als quadratische Symbolknöpfe im Kopf des Buchs, rechts neben dem Porträt
+  else
+    ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
+  end
+  ui.tabStock:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
+  ui.tabTreasures:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
+  ui.tabFarm:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
+  ui.tabGold:SetPoint("LEFT", ui.tabFarm, "RIGHT", 4, 0)
+  if book then
     for _, pair in ipairs({ { ui.tabToday, "today" }, { ui.tabStock, "stock" }, { ui.tabTreasures, "treasures" }, { ui.tabFarm, "farm" }, { ui.tabGold, "gold" } }) do
       Skin.tab(pair[1], Skin.TAB_ICONS[pair[2]])
       Skin.raise(pair[1], frame)
     end
-  else
-    ui.tabToday:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -34)
-    ui.tabTreasures:SetPoint("LEFT", ui.tabToday, "RIGHT", 4, 0)
-    ui.tabStock:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
-    ui.tabFarm:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
-    ui.tabGold:SetPoint("LEFT", ui.tabFarm, "RIGHT", 4, 0)
   end
 
   ui.intro = makeText(page, book and "intro" or "note")
-  pcall(ui.intro.SetMaxLines, ui.intro, 3)
+  -- 0.11.1: keine feste Grenze von drei Zeilen mehr: die Liste beginnt nach der gemessenen Texthöhe (siehe Hub.refresh); lange Einleitungen sind in Locale.lua gekürzt
+  pcall(ui.intro.SetMaxLines, ui.intro, 0)
   ui.intro:SetPoint("TOPLEFT", page, "TOPLEFT", 16, book and -BOOK_INTRO_Y or -64)
   ui.intro:SetWidth(book and ROW_W or (WIDTH - 40))
   ui.empty = makeText(page, "rowTitle")
@@ -3313,6 +3379,7 @@ local function build()
     state.forgetKey = nil
     state.confirmCarry = nil
     state.confirmGoal = nil
+    state.confirmStart = nil -- 0.11.1: sonst bliebe ein Wechsel-Wunsch über das Schließen hinaus
     state.seedNote = false
     state.forceUid = nil
     state.goalSearch = nil
@@ -3384,6 +3451,43 @@ function Hub.showGoal(uid)
       break
     end
   end
+end
+
+-- Ist das der Fund, der gerade hervorgehoben wird? (derselbe Platz und Titel, gemeint ist ein Fund "Bessere Ausrüstung")
+function Hub.isFlashed(find)
+  local flash = state.flash
+  return flash ~= nil and type(find) == "table" and find.slot == flash.slot and find.title == flash.title
+end
+
+-- 0.11.1: Klick auf einen Ausrüstungsplatz der linken Seite: der Reiter "Schätze" rollt zum Fund und hebt ihn kurz hervor.
+-- Die Hervorhebung geht nach zwei Sekunden wieder weg; ein neuer Klick ersetzt die alte.
+function Hub.showFind(find)
+  if type(find) ~= "table" then
+    return
+  end
+  if ns.inCombat() then
+    ns.print(L.restsInCombat)
+    return
+  end
+  Hub.show()
+  if not (ui.frame and ui.frame:IsShown()) then
+    return
+  end
+  local flash = { slot = find.slot, title = find.title }
+  state.flash = flash
+  Hub.setTab("treasures")
+  for index, entry in ipairs(state.entries) do
+    if entry.kind == "find" and Hub.isFlashed(entry.find) then
+      Hub.scrollTo(index - 1)
+      break
+    end
+  end
+  ns.after(2, function()
+    if state.flash == flash then
+      state.flash = nil
+      Hub.refresh()
+    end
+  end)
 end
 
 -- Öffnet oder schließt das Fenster. Im Kampf öffnet es nicht, es kommt nur eine Chat-Zeile.

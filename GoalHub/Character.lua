@@ -130,7 +130,7 @@ local function newSlot(parent, slot)
   button.rim = Theme.ring(button.rimFrame, button.icon, "OVERLAY", 3, "border", 1)
   button.pulse = Skin.pulse(button.rimFrame)
   button.arrow = Skin.arrow(button.rimFrame, 14)
-  button.arrow:SetPoint("TOPRIGHT", button, "TOPRIGHT", 4, 4)
+  button.arrow:SetPoint("TOPRIGHT", button, "TOPRIGHT", -1, -1) -- 0.11.1: innerhalb des Platzes, nicht über die Innenfläche hinaus
   button.arrow:Hide()
   button:SetScript("OnEnter", function(self)
     if self.icon.goalhubFrameFade then
@@ -147,7 +147,7 @@ local function newSlot(parent, slot)
   button:SetScript("OnClick", function(self)
     ns.safe("character:slot", function()
       if self.better then
-        Hub.setTab("treasures") -- es gibt keinen Filter nach Platz: der Reiter "Schätze" zeigt den Fund
+        Hub.showFind(self.better) -- 0.11.1: der Reiter "Schätze" rollt zum Fund und hebt ihn kurz hervor (es gibt keinen Filter nach Platz)
       end
     end)
   end)
@@ -348,7 +348,8 @@ function Page.build(parent)
   end
   buildModel(parent)
   -- Name (MORPHEUS, dunkel), darunter eine normale Zeile "Stufe 42 - Jäger" mit einem kleinen Punkt in der Klassenfarbe (kein schwarzer Kasten)
-  local y = COL_H + 8 + SLOT + 8
+  -- 0.11.1: etwas engere Abstände, damit am Seitenende mit drei Buff-Zeilen noch 12 Punkt Luft bleiben (die Seite ist 410 hoch)
+  local y = COL_H + 8 + SLOT + 6
   -- Zierlinie zwischen dem Modell-Block (Plätze, Modell) und dem Daten-Block (Name, Balken, Buffs), 0.10.1 Feinschliff
   ui.blockDivider = Skin.divider(parent, W, 6)
   ui.blockDivider:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -(y - 6))
@@ -359,7 +360,7 @@ function Page.build(parent)
   ui.name:SetWidth(W)
   pcall(ui.name.SetWordWrap, ui.name, false)
   pcall(ui.name.SetMaxLines, ui.name, 1)
-  y = y + 24
+  y = y + 22
   ui.level = CreateFrame("Frame", nil, parent)
   ui.level:SetSize(W, 16)
   ui.level:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
@@ -380,7 +381,7 @@ function Page.build(parent)
     local r, g, b = Theme.classColor(token)
     Compat.solidColor(self.dot, r, g, b)
   end
-  y = y + 20
+  y = y + 18
   -- Erfahrungsbalken (Gold) mit Erholung (Blau)
   ui.xp = Theme.bar(parent, W, 12)
   ui.xp:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
@@ -396,20 +397,20 @@ function Page.build(parent)
   Hub.kit.attachTip(ui.xpHit, function()
     return { ui.xpTip or L.bookXpTip }
   end)
-  y = y + 16
+  y = y + 15
   ui.xpText = Theme.text(parent, "note")
   ui.xpText:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.xpText:SetWidth(W)
   pcall(ui.xpText.SetWordWrap, ui.xpText, false)
   pcall(ui.xpText.SetMaxLines, ui.xpText, 1)
-  y = y + 16
+  y = y + 15
   -- EXP-Buffs
   ui.buffHead = Skin.section(parent, "", nil, "green")
   ui.buffHead:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.buffHead:SetWidth(W)
   ui.buffHead:SetHeight(20)
   ui.buffHead:Hide()
-  ui.buffTop = y + 23
+  ui.buffTop = y + 23 -- Ende der letzten Zeile: y + 23 + 3 * 22 = 398 von 410
   for index = 1, MAX_BUFF_ROWS do
     ui.buffRows[index] = buildBuffRow(parent, index)
   end
