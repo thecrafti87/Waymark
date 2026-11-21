@@ -461,19 +461,22 @@ local function build(context)
   frame:SetSize(WIDTH, 120)
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  Theme.window(frame, { alpha = 0.95, dark = true }) -- Zauberbuch: dunkler Grund, helle Schrift
-  local dock = { frame = frame, rows = {} }
+  local win = Theme.window(frame, { alpha = 0.95, dark = true }) -- Zauberbuch: Pergament mit schlichtem Metallrahmen
+  -- Zauberbuch (0.10.1 nach Prüfung): derselbe Innenabstand wie am Feld des Auktionshauses (14 seitlich, 6 oben und unten); der Rahmen sitzt außen
+  local book = Theme.book()
+  local px, py = book and 14 or 8, book and 6 or 0
+  local dock = { frame = frame, rows = {}, win = win, px = px, py = py }
   dock.title = makeText(frame, "rowTitle")
-  dock.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -6)
-  dock.title:SetWidth(WIDTH - 90)
+  dock.title:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -6 - py)
+  dock.title:SetWidth(WIDTH - 90 - (px - 8))
   dock.close = newButton(frame, 76, function()
     Dock.closedByUser[context] = true
     frame:Hide()
   end)
-  dock.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
+  dock.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4 - (px - 8), -4 - py)
   dock.sentence = makeText(frame, "line")
-  dock.sentence:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -26)
-  dock.sentence:SetWidth(WIDTH - 16)
+  dock.sentence:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -26 - py)
+  dock.sentence:SetWidth(WIDTH - 2 * px)
   dock.sentence:SetHeight(26)
   pcall(dock.sentence.SetWordWrap, dock.sentence, true)
   for i = 1, MAX_ROWS do
@@ -481,7 +484,7 @@ local function build(context)
     row.icon = frame:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(24, 24)
     row.text = makeText(frame, "line")
-    row.text:SetWidth(WIDTH - 130)
+    row.text:SetWidth(WIDTH - 130 - 2 * (px - 8))
     row.text:SetHeight(28)
     pcall(row.text.SetWordWrap, row.text, true)
     pcall(row.text.SetMaxLines, row.text, 2)
@@ -493,7 +496,7 @@ local function build(context)
     dock.rows[i] = row
   end
   dock.more = makeText(frame, "note")
-  dock.all = newButton(frame, WIDTH - 16, function()
+  dock.all = newButton(frame, WIDTH - 2 * px, function()
     if dock.onAll then
       dock.onAll()
     end
@@ -508,7 +511,10 @@ local function anchor(dock, context)
   frame:ClearAllPoints()
   local host = rawget(_G, HOST_FRAMES[context])
   if type(host) == "table" then
-    frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 4, 0)
+    -- Zauberbuch (0.10.1 nach Prüfung): um die Breite des Metallrahmens (outer) nach rechts, damit Rahmen und Pergament nicht über dem Fenster
+    -- des Spiels und seinem Schließen-Kreuz liegen
+    local outer = (Theme.book() and dock.win and dock.win.metal and dock.win.metal.outer) or 0
+    frame:SetPoint("TOPLEFT", host, "TOPRIGHT", 4 + outer, 0)
     if not Dock.hostHooked[context] then
       Dock.hostHooked[context] = true
       -- Es schließt mit dem Fenster des Spiels
@@ -539,14 +545,15 @@ function Dock.open(context, spec)
   dock.sentence:SetText(spec.sentence)
   dock.close.setText(L.dockClose)
   local shown = math.min(#spec.rows, MAX_ROWS)
-  local y = -58
+  local px, py = dock.px or 8, dock.py or 0
+  local y = -58 - py
   for i = 1, MAX_ROWS do
     local row = dock.rows[i]
     local item = spec.rows[i]
     if item and i <= shown then
       row.onClick = item.onClick
       row.icon:ClearAllPoints()
-      row.icon:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", 8, y)
+      row.icon:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", px, y)
       if item.icon then
         row.icon:SetTexture(item.icon)
       else
@@ -554,11 +561,11 @@ function Dock.open(context, spec)
       end
       row.icon:Show()
       row.text:ClearAllPoints()
-      row.text:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", 30, y - 2)
+      row.text:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", px + 22, y - 2)
       row.text:SetText(item.text)
       row.text:Show()
       row.button:ClearAllPoints()
-      row.button:SetPoint("TOPRIGHT", dock.frame, "TOPRIGHT", -6, y - 4)
+      row.button:SetPoint("TOPRIGHT", dock.frame, "TOPRIGHT", -(px - 2), y - 4)
       if item.label then
         row.button.setText(item.label)
         Compat.callMethod(row.button, "SetEnabled", true)
@@ -577,7 +584,7 @@ function Dock.open(context, spec)
   end
   if #spec.rows > shown then
     dock.more:ClearAllPoints()
-    dock.more:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", 8, y - 2)
+    dock.more:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", px, y - 2)
     dock.more:SetText(string.format(L.dockMore, #spec.rows - shown))
     dock.more:Show()
     y = y - 16
@@ -588,7 +595,7 @@ function Dock.open(context, spec)
   if spec.allLabel then
     dock.onAll = spec.onAll
     dock.all:ClearAllPoints()
-    dock.all:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", 8, y - 4)
+    dock.all:SetPoint("TOPLEFT", dock.frame, "TOPLEFT", px, y - 4)
     dock.all.setText(spec.allLabel)
     Compat.callMethod(dock.all, "SetEnabled", true)
     dock.all:Show()
@@ -597,7 +604,7 @@ function Dock.open(context, spec)
     dock.onAll = nil
     dock.all:Hide()
   end
-  dock.frame:SetHeight(-y + 8)
+  dock.frame:SetHeight(-y + 8 + py)
   dock.frame:Show()
   return true
 end

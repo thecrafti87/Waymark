@@ -402,19 +402,19 @@ local FRAME = union(REGION, list([[SetScript GetScript HookScript RegisterEvent 
   GetEffectiveScale CreateFontString CreateTexture CreateAnimationGroup SetBackdrop SetBackdropColor
   SetBackdropBorderColor SetToplevel SetID GetID IsMouseOver GetChildren GetRegions GetNumChildren GetNumRegions
   SetClipsChildren SetHitRectInsets SetResizable SetPropagateKeyboardInput SetFixedFrameStrata SetFixedFrameLevel
-  CreateMaskTexture]]))
+  CreateMaskTexture SetClampRectInsets]]))
 local ALLOWED = {
   Frame = FRAME,
   Button = union(FRAME, list([[SetText GetText SetNormalFontObject SetHighlightFontObject SetDisabledFontObject
     SetFontString GetFontString RegisterForClicks Click SetNormalTexture SetPushedTexture SetHighlightTexture
     SetDisabledTexture GetNormalTexture GetPushedTexture GetHighlightTexture GetDisabledTexture Enable Disable
-    IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight]])),
+    IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetMotionScriptsWhileDisabled]])),
   FontString = union(REGION, list([[SetText GetText SetFont SetFontObject SetJustifyH SetJustifyV SetTextColor
     SetShadowColor SetShadowOffset SetWordWrap SetMaxLines SetNonSpaceWrap GetStringWidth GetStringHeight GetFont
     SetSpacing SetFormattedText GetUnboundedStringWidth GetWrappedWidth]])),
   Texture = union(REGION, list([[SetTexture GetTexture SetColorTexture SetVertexColor SetTexCoord SetBlendMode
     SetDesaturated SetRotation SetGradient SetGradientAlpha SetMask SetAtlas SetHorizTile SetVertTile
-    AddMaskTexture CreateAnimationGroup]])),
+    AddMaskTexture CreateAnimationGroup SetSnapToPixelGrid SetTexelSnappingBias]])),
   Slider = union(FRAME, list([[SetOrientation SetMinMaxValues GetMinMaxValues SetValueStep GetValueStep SetValue
     GetValue SetThumbTexture GetThumbTexture SetObeyStepOnDrag Enable Disable IsEnabled SetEnabled]])),
   ScrollFrame = union(FRAME, list([[SetScrollChild GetScrollChild SetVerticalScroll GetVerticalScroll
@@ -617,7 +617,11 @@ function frameMethods:SetThumbTexture(tex) self._thumb = tex end
 function frameMethods:SetMinMaxValues(a, b) self._min, self._max = a, b end
 function frameMethods:SetValue(v) self._value = v end
 function frameMethods:GetValue() return self._value or 0 end
-function frameMethods:SetTexture(tex) self._texture = tex end
+function frameMethods:SetTexture(tex)
+  self._texture = tex
+  -- 0.10.1 nach Prüfung: Mock.textureFails[Pfad] = true lässt SetTexture für diese Datei false liefern (Datei fehlt im Spiel)
+  if M.textureFails and M.textureFails[tex] then return false end
+end
 function frameMethods:SetColorTexture(r, g, b, a) self._color = { r, g, b, a } self._gradient = nil end
 function frameMethods:SetEnabled(flag) self._enabled = flag end
 function frameMethods:SetChecked(flag) self._checked = flag and true or false end
@@ -627,6 +631,10 @@ function frameMethods:UnlockHighlight() self._locked = false end
 function frameMethods:IsEnabled() return self._enabled ~= false end
 function frameMethods:Enable() self._enabled = true end
 function frameMethods:Disable() self._enabled = false end
+function frameMethods:SetMotionScriptsWhileDisabled(flag) self._motionWhileDisabled = flag and true or false end -- 0.10.1 nach Prüfung
+function frameMethods:SetClampRectInsets(l, r, t, b) self._clampInsets = { l, r, t, b } end
+function frameMethods:SetSnapToPixelGrid(flag) self._snapGrid = flag and true or false end
+function frameMethods:SetTexelSnappingBias(bias) self._snapBias = bias end
 
 -- Schätzung der Textmaße wie im Frame-Spiegel (tools/render-ui.mjs): Zeichenbreite 0,55 Schriftgrößen, Zeilenhöhe 1,2 Schriftgrößen
 local function fontSizeOf(self)
@@ -1076,6 +1084,7 @@ local function newWorld()
 end
 
 M.defaultEvents = {
+  "GLOBAL_MOUSE_DOWN", -- 0.10.1 nach Prüfung: Klick irgendwo (löst das angeheftete "?")
   "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
   "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_MONEY", "PLAYER_LEVEL_UP",
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_INBOX_UPDATE", "MAIL_SHOW",

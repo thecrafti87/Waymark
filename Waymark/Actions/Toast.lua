@@ -246,8 +246,12 @@ local function buildGoalToast()
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
   local ui = { frame = frame }
-  local win = Theme.window(frame, { alpha = 0.95, bgRole = "toastGoal", dark = true, noFade = true })
+  -- Zauberbuch (0.10.1 nach Prüfung): entweder die Erfolgsgrafik des Spiels (dunkel, helle Schrift) ODER der Pergament-Baukasten (dunkle Schrift),
+  -- nie beides übereinander: ohne die Grafik fällt die Meldung auf Pergament mit Metallrahmen zurück
+  local withArt = Theme.book() and Skin ~= nil and Skin.has(Skin.atlas.toastBg) == true
+  local win = Theme.window(frame, { alpha = 0.95, bgRole = "toastGoal", dark = true, noFade = true, bare = withArt })
   ui.win = win
+  ui.withArt = withArt
   if warm then
     -- Modern warm: links ein Symbol (grüner Verlauf mit Haken), darüber klein "ZIEL ERREICHT", darunter der Name
     ui.badge = Theme.badge(frame, 38)
@@ -260,7 +264,7 @@ local function buildGoalToast()
     ui.text:SetWidth(310)
     pcall(ui.text.SetWordWrap, ui.text, false)
     pcall(ui.text.SetMaxLines, ui.text, 1)
-    if Theme.book() then
+    if withArt then
       -- Zauberbuch: Erfolgs-Hintergrund, Glanz-Wischer und Funkeln (Skin.toast); heller Text auf dem dunklen Grund
       ui.art = Skin.toast(frame, ui.badge)
       Compat.callMethod(ui.caption, "SetFontObject", Theme.font("toastCaption"))

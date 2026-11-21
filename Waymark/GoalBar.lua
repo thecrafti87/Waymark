@@ -509,6 +509,11 @@ local function resetRow(row)
   row.pct:SetText("")
   row.btnA:Hide()
   row.btnB:Hide()
+  if Theme.book() then
+    Skin.symbolize(row.btnB, nil) -- Zeilen werden wiederverwendet: ein Symbolknopf (Kreuz bei "Gestern offen") wird wieder ein Textknopf
+    row.btnB.waymarkHot = nil
+    row.btnA:SetHeight(16)
+  end
   row.check:Hide()
   row.waymarkNoHover = nil
   if row.waymarkHoverOff then
@@ -697,18 +702,27 @@ local function fillCarry(row, item)
   row.detail:SetText(item.unavailable and L[item.unavailable] or item.summary or "")
   row.detail:Show()
   y = y + textHeight(row.detail, 12) + 3
-  row.btnA:SetSize(116, 16)
+  local book = Theme.book()
+  local buttonH = book and Skin.METRIC.symbol or 16
+  row.btnA:SetSize(116, buttonH)
   row.btnB:SetSize(80, 16)
   row.btnA:ClearAllPoints()
   row.btnB:ClearAllPoints()
   row.btnA:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -y)
-  row.btnB:SetPoint("LEFT", row.btnA, "RIGHT", 4, 0)
+  row.btnB:SetPoint("LEFT", row.btnA, "RIGHT", book and Skin.METRIC.crossGap or 4, 0)
   setButtonText(row.btnA, L.btnResume)
   setButtonText(row.btnB, L.btnCarryDrop)
+  if book then
+    -- 0.10.1 nach Prüfung: "Wieder aufnehmen" bleibt Textknopf, "Weg damit" ist ein Symbolknopf (Kreuz) mit Tooltip und Rückfrage
+    Skin.symbolize(row.btnB, "cross")
+    row.btnB.waymarkHot = true
+    row.btnB:waymarkRepaint()
+  end
   row.btnA:Show()
   row.btnB:Show()
-  row:SetHeight(y + 16 + 2)
-  row.tipA, row.tipB = L.tipResume, L.tipCarryDrop
+  row:SetHeight(y + buttonH + 2)
+  row.tipA = L.tipResume
+  row.tipB = book and { L.btnCarryDrop, L.tipCarryDrop } or L.tipCarryDrop
   row.act.a = function()
     local goal, err = Goals.resume(item.uid)
     if not goal then
@@ -717,8 +731,19 @@ local function fillCarry(row, item)
     Bar.refresh()
   end
   row.act.b = function()
-    Goals.dismissCarry(item.uid)
-    Bar.refresh()
+    if book then
+      -- das Kreuz liegt neben dem Hauptknopf: kurze Rückfrage (dieselbe wie im Reiter Stand)
+      Bar.dialog({
+        text = L.confirmCarryDrop, hint = item.title or "", yes = L.btnCarryDropYes,
+        onYes = function()
+          Goals.dismissCarry(item.uid)
+          Bar.refresh()
+        end,
+      })
+    else
+      Goals.dismissCarry(item.uid)
+      Bar.refresh()
+    end
   end
   row.tip = function()
     return { item.title or "", L.carryExplain }

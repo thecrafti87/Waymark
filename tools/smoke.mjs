@@ -7569,6 +7569,11 @@ function ablaufB2c_GesternOffen(env) {
   rows = barRows(env);
   same("B2 'Wieder aufnehmen': ein neues Heute-Ziel mit demselben Zielwert, aus 'Gestern offen' weg", [env.ev("#ns.Goals.carryOver()"), rows.map((r) => r.title).slice(0, 4), env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.text == 'Gestern A' then return { g.span, g.target, g.day == ns.dayKey(), g.count } end end end)()")], [1, [caps("Gestern offen", "GESTERN OFFEN"), "Gestern B", caps("Heute", "HEUTE"), "Gestern A"], ["today", 5, true, 0]]);
   barClick(env, barRowOf(env, "Gestern B").i, "btnB");
+  if (BOOK) {
+    // 0.10.1 nach Prüfung: im Zauberbuch fragt das Kreuz kurz nach; erst "Ja, weglegen" wirft das Ziel weg
+    same("B2 Zauberbuch: 'Weg damit' fragt erst nach, das Ziel steht noch da", [env.ev("#ns.Goals.carryOver()"), env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("ns.GoalBar.ui.dialog.text:GetText()")], [1, true, "Ziel weglegen? Es steht dann nicht mehr unter „Gestern offen“."]);
+    env.exec("local d = ns.GoalBar.ui.dialog d.yes._scripts.OnClick(d.yes)");
+  }
   same("B2 'Weg damit' wirft es weg", [env.ev("#ns.Goals.carryOver()"), barRows(env).some((r) => r.title === caps("Gestern offen", "GESTERN OFFEN"))], [0, false]);
   // Alle wieder aufnehmen
   setTime(env, localEpoch(2026, 11, 21, 7));
@@ -7589,6 +7594,10 @@ function ablaufB2c_GesternOffen(env) {
   const row = focus(env, "e.kind == 'carry'");
   same("B4 Karten in 'Gestern offen': Knöpfe 'Wieder aufnehmen' und 'Weg damit'", [env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].show)`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].hide)`), env.ev(`ns.Hub.ui.rows[${row}].where:GetText()`)], ["Wieder aufnehmen", "Weg damit", "Gestern offen"]);
   env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide)`);
+  if (BOOK) {
+    same("B4 Zauberbuch: 'Weg damit' fragt erst nach (Rückfrage im Fenster), das Ziel steht noch da", [env.ev("#ns.Goals.carryOver()"), env.ev("ns.Hub.ui.confirm:IsShown()"), env.ev("ns.Hub.ui.confirmText:GetText()")], [n, true, "Ziel weglegen? Es steht dann nicht mehr unter „Gestern offen“."]);
+    env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  }
   same("B4 'Weg damit' im Fenster entfernt das Ziel auch aus der Leiste", env.ev("#ns.Goals.carryOver()"), n - 1);
   noForbidden(env, "B2 Gestern offen");
   env.clean("B2 Gestern offen");
@@ -9320,7 +9329,7 @@ function ablaufD102_Feinschliff(env) {
     local rr = Mock.rectOf(r) local list = {}
     for _, name in ipairs({ "hide", "down", "show", "star" }) do local b = Mock.rectOf(r[name]) list[#list + 1] = { b.x + b.w - (rr.x + rr.w), b.y + b.h / 2 - (rr.y + rr.h / 2) } end
     out = list end end return out end)()`);
-  same("D102 Symbolknöpfe stehen rechtsbündig in einer Reihe (Abstand 4, rechts bündig mit der Zeile, mittig auf einer Linie)", geom.map((g) => [Math.round(g[0]), Math.round(g[1])]), [[0, 0], [-26, 0], [-52, 0], [-78, 0]]);
+  same("D102 Symbolknöpfe stehen rechtsbündig in einer Reihe (Abstand 4, hinter dem Kreuz 10; rechts bündig mit der Zeile, mittig auf einer Linie)", geom.map((g) => [Math.round(g[0]), Math.round(g[1])]), [[0, 0], [-32, 0], [-58, 0], [-84, 0]]);
   const valueCol = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then local v = r.value local rv, rh = Mock.rectOf(v), Mock.rectOf(r.hide) out[#out + 1] = { v:GetText(), v._justifyH, math.floor(rv.x + rv.w), math.floor(rh.x) } end end return out end)()`);
   ok("D102 der Fortschritt steht als Wert in der Werte-Spalte (\"63 %\" oder \"2 / 5\"), rechtsbündig, links neben den Symbolknöpfen", valueCol.length >= 4 && valueCol.every((v) => /^\d+ %$|^\d+ \/ \d+$/.test(v[0]) && v[1] === "RIGHT" && v[2] < v[3]), valueCol);
   same("D102 die Werte-Spalte hat in allen Ziel-Karten dieselbe rechte Kante", new Set(valueCol.map((v) => v[2])).size, 1);
@@ -11825,6 +11834,228 @@ function ablaufF6_FastNichts(env) {
   env.clean("F6");
 }
 
+// ---------------------------------------------------------------------------
+// D103 (0.10.1 nach Prüfung): helle Schrift in dunklen Kopfleisten, Rahmen mit festen Maßen, Dock neben dem Spielfenster, Erklärung bei
+// ausgeschalteten Knöpfen, Symbolknöpfe, Kopfleiste als Griff, Meldung ohne Doppelung, "?" per Klick
+// ---------------------------------------------------------------------------
+
+// Lua-Hilfen: wirksame Farbe eines Textes (SetTextColor oder Schrift), Helligkeit, Rolle nach Lage (Kopfleiste hell, Pergament dunkel)
+const D103_LUA = `
+local HEAD = 26
+local function fsColor(fs)
+  if fs._textColor then return fs._textColor end
+  local f = fs._fontObject
+  if type(f) == "table" and f.color then return f.color end
+  local inh = fs._inherits and _G[fs._inherits]
+  if type(inh) == "table" and inh.color then return inh.color end
+  return nil
+end
+local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+local function paperWindowOf(o)
+  local guard = 0
+  while o and guard < 80 do
+    if o.waymarkWin and o.waymarkWin.paper then return o end
+    o = o._parent guard = guard + 1
+  end
+end
+local function visible(o)
+  local guard = 0
+  while o and guard < 80 do if o._shown == false then return false end o = o._parent guard = guard + 1 end
+  return true
+end
+local function insideButton(o)
+  local guard = 0
+  while o and guard < 80 do
+    if o._type == "Button" and o.waymarkRim then return true end
+    if o.section and o.section.IsShown and o.section:IsShown() then return true end -- Texte auf einem Abschnittsbalken (eigene Farbe, heller Text)
+    o = o._parent guard = guard + 1
+  end
+  return false
+end
+-- Liefert die Verstöße: ein Text in der dunklen Kopfleiste muss hell sein, jeder andere Text auf dem Pergament dunkel
+Mock.checkRoles = function()
+  local bad, count = {}, 0
+  for _, f in ipairs(Mock.frames) do
+    for _, fs in ipairs(f._fontStrings or {}) do
+      local text = fs._text
+      local win = paperWindowOf(fs)
+      if win and type(text) == "string" and text ~= "" and visible(fs) and (fs._alpha or 1) > 0.05 and not insideButton(fs) then
+        local c = fsColor(fs)
+        if c then
+          local fr = Mock.rectOf(win)
+          local r = Mock.textRectOf(fs)
+          local mid = r.y + r.h / 2 - fr.y
+          local pad = win.waymarkWin.metal and win.waymarkWin.metal.pad or 4
+          local inHead = win.waymarkWin.head ~= nil and mid < HEAD + 1 and mid > -pad - 6
+          local l = lum(c)
+          count = count + 1
+          if inHead and l < 0.40 then bad[#bad + 1] = "Kopfleiste zu dunkel: '" .. string.sub(text, 1, 28) .. "' in " .. tostring(win._name) .. " " .. string.format("%.2f", l) end
+          if (not inHead) and l > 0.30 and not fs.waymarkDark then bad[#bad + 1] = "Pergament zu hell: '" .. string.sub(text, 1, 28) .. "' in " .. tostring(win._name) .. " " .. string.format("%.2f", l) end
+        end
+      end
+    end
+  end
+  return { bad = bad, count = count }
+end
+`;
+
+function ablaufD103_Nachpruefung(env) {
+  if (env.variant === "nothing") return;
+  const e = bookEnv(env.variant, "Mock.renderAids()");
+  e.exec("UIParent._w, UIParent._h = 1600, 900");
+  e.exec(D101_GEOM);
+  e.exec(D103_LUA);
+  e.exec(`for i = 1, 3 do ns.Goals.create({ id = "counter", span = i % 2 == 0 and "today" or "long", text = "Ziel " .. i, target = 10 }) end ns.Goals.invalidate()`);
+
+  // 1. "Neues Ziel": Schritt-Anzeige hell auf der Kopfleiste, Innenabstand 12, Kacheln im Karten-Stil
+  e.exec("ns.Hub.show() ns.GoalWizard.open()");
+  e.advance(1);
+  const W = "ns.GoalWizard.ui";
+  const lumOf = (expr) => e.ev(`(function() local c = ${expr}._textColor or ${expr}._fontObject.color return 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3] end)()`);
+  ok("D103 Neues Ziel: 'Schritt 1 von 3' steht hell auf der dunklen Kopfleiste", e.ev(`${W}.stepText:GetText()`) === "Schritt 1 von 3" && lumOf(`${W}.stepText`) > 0.5, lumOf(`${W}.stepText`));
+  same("D103 Neues Ziel: Innenabstand 12 (Schritt-Anzeige, Frage, Inhalt links bündig, Fuß-Knöpfe)", e.ev(`(function() local f = Mock.rectOf(${W}.frame) local function dx(o) return Mock.rectOf(o).x - f.x end
+    return { dx(${W}.steps), dx(${W}.heading), dx(${W}.content), dx(${W}.cancel), f.x + f.w - (Mock.rectOf(${W}.next).x + Mock.rectOf(${W}.next).w) } end)()`), [12, 12, 12, 12, 12]);
+  same("D103 Neues Ziel: Inhalt und Zierlinie so breit wie das Fenster abzüglich 2 x 12", e.ev(`{ ${W}.content._w, ${W}.divider._w, ${W}.frame._w - 24 }`), [476, 476, 476]);
+  const tiles = e.ev(`{ ${W}.tileList[1].icon._w, #${W}.tileList }`);
+  same("D103 Neues Ziel: Kacheln mit Symbol in Kartengröße (36), zehn Kacheln", tiles, [36, 10]);
+  e.exec(`local t = ${W}.tileList[1] ns.Theme.markSelected(t, true)`);
+  const gold = e.ev("ns.Theme.c('goldEdge')");
+  same("D103 Neues Ziel: gewählte Kachel hat den feinen Goldrand", e.ev(`${W}.tileList[1].waymarkEdges.top._color`).slice(0, 3), gold.slice(0, 3));
+  e.exec(`local t = ${W}.tileList[2] t._scripts.OnEnter(t)`);
+  const hov = e.ev(`${W}.tileList[2].waymarkFace._color`);
+  ok("D103 Neues Ziel: Kachel unter der Maus leuchtet (Rolle 'hover')", Math.abs(hov[0] - e.ev("ns.Theme.c('hover')")[0]) < 0.01, hov);
+  e.exec(`local t = ${W}.tileList[2] t._scripts.OnLeave(t) ns.Theme.markSelected(${W}.tileList[1], false)`);
+
+  // 2. Rollen nach Lage: jeder Text in einer dunklen Kopfleiste ist hell, jeder Text auf Pergament dunkel (alle Fenster des Buchs)
+  e.exec(`ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh() ns.Hub.ui.menu:Show() ns.Hub.ui.confirm:Show() ns.Hub.openGoalMenu()
+    ns.GoalBar.dialog({ text = "Frage", hint = "Hinweis", edit = true, value = "x", yes = "OK", onYes = function() end })
+    ns.Planner.active = function() return { title = "Test", startedAt = time(), kind = "quest", char = ns.charKey() } end ns.Tracker.refresh()
+    ns.Farm.start() ns.FarmTiny.refreshNow() ns.Toast.goal("Ziel erreicht: Test", "Test")`);
+  e.advance(1);
+  let roles = e.ev("Mock.checkRoles()");
+  same("D103 alle Texte: Kopfleiste hell, Pergament dunkel (Fenster offen)", roles.bad, []);
+  ok("D103 die Prüfung hat Texte gesehen (mindestens 25)", roles.count >= 25, roles.count);
+  e.exec("ns.Farm.settings().tinyCollapsed = true ns.FarmTiny.layout() ns.FarmTiny.refreshNow()");
+  roles = e.ev("Mock.checkRoles()");
+  same("D103 alle Texte: auch mit eingeklapptem Farm-Fenster", roles.bad, []);
+  const tiny = e.ev(`(function() local U = ns.FarmTiny.ui local c = U.line._textColor or U.line._fontObject.color return { U.line:IsShown(), 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3] } end)()`);
+  ok("D103 Farm-Fenster eingeklappt: die Zeile im Kopf ist sichtbar und hell", tiny[0] === true && tiny[1] > 0.5, tiny);
+  e.exec("ns.Farm.settings().tinyCollapsed = false ns.FarmTiny.layout()");
+
+  // 3. Ausgeschaltete Knöpfe erklären sich
+  same("D103 jeder Knopf aus Theme.button lässt Tooltips auch im ausgeschalteten Zustand zu (SetMotionScriptsWhileDisabled)", e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do if f._type == "Button" and f.waymarkKind and f._motionWhileDisabled ~= true then out[#out + 1] = f._name or f.waymarkKind end end return #out end)()`), 0);
+
+  // 4. Rahmen mit festen Maßen
+  same("D103 Maße: großes Fenster 24 und 8, 100 breit 20 und 7, 60 hoch 12 und 4, unter 56 nur die Goldlinie", e.ev("{ { ns.Skin.metalDims(400, 300) }, { ns.Skin.metalDims(100, 100) }, { ns.Skin.metalDims(300, 60) }, { ns.Skin.metalDims(300, 50) } }"), [[24, 8], [20, 7], [12, 4], []]);
+  const metals = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w and w.metal and f._shown ~= false then local m = w.metal
+    out[#out + 1] = { f._name or "?", m.tl._w <= 24 and m.tr._w <= 24 and m.bl._w <= 24 and m.br._w <= 24, m.top._h <= 8 and m.bottom._h <= 8 and m.leftEdge._w <= 8 and m.rightEdge._w <= 8, m.holder._level <= (f._level or 1) + 2, m.outer } end end return out end)()`);
+  ok("D103 alle kleinen Fenster: Ecken höchstens 24, Kanten höchstens 8, Ebene des Fensters plus 1 (kein pauschales Anheben)", metals.length >= 6 && metals.every((m) => m[1] && m[2] && m[3]), metals);
+  same("D103 Rahmenbreite (outer) 16 bei allen", [...new Set(metals.map((m) => m[4]))], [16]);
+  // Ein kleines Fenster: nur Goldlinie, Pergament und Kopf folgen
+  e.exec(`local f = CreateFrame("Frame", "D103Small", UIParent) f:SetSize(240, 30) f:SetPoint("CENTER") D103 = ns.Theme.window(f, { head = true, title = true, close = true }) D103.metal.fit()`);
+  same("D103 kleines Fenster (240 x 30): nur eine feine Goldlinie, keine Metallteile, Pergament und Kopf bis zur Linie", e.ev(`{ D103.metal.lineOnly, D103.metal.tl:IsShown(), D103.metal.line.top:IsShown(), D103.metal.fitOut, D103.fringe }`), [true, false, true, 8, 8]);
+  e.exec(`D103.frame:SetSize(300, 200) D103.metal.fit()`);
+  same("D103 wird das Fenster größer, kommt der Metallrahmen zurück (Ecke 24, Kante 8, Pergament bis 14)", e.ev(`{ D103.metal.lineOnly, D103.metal.tl:IsShown(), D103.metal.tl._w, D103.metal.top._h, D103.fringe }`), [false, true, 24, 8, 14]);
+  same("D103 Bildschirmrand: der Außenrand des Rahmens zählt beim Begrenzen mit (Leiste 16, Buch 13/4/16/3)", [e.ev("ns.GoalBar.ui.frame._clampInsets"), e.ev("ns.Hub.ui.frame._clampInsets")], [[-16, 16, 16, -16], [-13, 4, 16, -3]]);
+  // Dock-Felder: Innenabstand 14, um die Rahmenbreite nach rechts
+  e.exec(`_G.MerchantFrame = _G.MerchantFrame or CreateFrame("Frame", "MerchantFrame") ns.Dock.open("merchant", { title = "T", sentence = "S", rows = { { text = "Zeile", label = "Los", onClick = function() end } }, allLabel = "Alle", onAll = function() end })`);
+  const dock = e.ev(`(function() local d = ns.Dock.docks.merchant local p = d.frame._points[1] local t = d.title._points[1]
+    return { p.point, p.relPoint, p.x, p.y, t.x, d.all._w, d.frame._w, d.win.metal.outer } end)()`);
+  same("D103 Dock am Händler: 4 plus Rahmenbreite (16) rechts vom Spielfenster, Innenabstand 14, Knopf so breit wie der Innenraum", dock, ["TOPLEFT", "TOPRIGHT", 20, 0, 14, 252, 280, 16]);
+  e.exec("ns.Dock.hide('merchant')");
+  // Feld am Auktionshaus: um outer nach unten und nach rechts
+  ahInstall(e, 20, 500);
+  e.exec(`Mock.openAuction()`);
+  e.advance(1);
+  const ah = e.ev(`(function() local d = ns.Scan.dock if not d then return false end local p = d.frame._points[1] return { p.point, p.relPoint, p.x, p.y } end)()`);
+  if (ah) same("D103 Feld am Auktionshaus: um die Rahmenbreite nach rechts und unten (16, -18), nicht über dem Spielfenster", ah, ["TOPLEFT", "BOTTOMLEFT", 16, -18]);
+  else ok("D103 Feld am Auktionshaus ist gebaut", false, ah);
+  // /waymark atlas: Größen der Rahmen-Atlanten
+  const sizes = e.ev("ns.Skin.sizeLines()");
+  ok("D103 /waymark atlas nennt die Größe (Breite × Höhe) der benutzten Rahmen-Atlanten (Buch, schlichter und normaler Rahmen)", sizes.length >= 17 && sizes.every((l) => /: \d+ × \d+$/.test(l)) && sizes.some((l) => l.startsWith("UI-Frame-SimpleMetal-CornerTopLeft: 28 × 28")), sizes);
+  e.exec("Mock.clearChat() ns.Skin.report()");
+  ok("D103 /waymark atlas: die Überschrift der Größen steht im Chat", /Größen der Rahmen-Grafiken/.test(e.ev("Mock.chatText()")), e.ev("Mock.chatText()"));
+  e.exec("Mock.atlasMissing['!UI-Frame-SimpleMetal-EdgeLeft'] = true ns.Skin.forget()");
+  ok("D103 fehlt ein Atlas, steht 'fehlt' in der Liste", e.ev("ns.Skin.sizeLines()").some((l) => /!UI-Frame-SimpleMetal-EdgeLeft: fehlt$/.test(l)), e.ev("ns.Skin.sizeLines()"));
+  e.exec("Mock.atlasMissing = {} ns.Skin.forget()");
+
+  // 5. Symbolknöpfe: Farbe je Form, Streifen ohne Einrasten
+  e.exec(`local b = ns.Theme.button(UIParent, 22, 22, nil, "small") ns.Skin.symbolize(b, "cross") b:Disable() D103B = b`);
+  const symColors = () => e.ev(`(function() local out = {} for key, list in pairs(D103B.waymarkSym.shapes) do for _, t in ipairs(list) do if t:IsShown() then out[#out + 1] = key .. ":" .. string.format("%.2f", t._color and t._color[1] or -1) end end end return out end)()`);
+  const off = e.ev("ns.Theme.c('symOffGlyph')[1]").toFixed(2);
+  ok("D103 ausgeschalteter Symbolknopf: alle Streifen in der blassen Farbe", symColors().length > 0 && symColors().every((c) => c === `cross:${off}`), symColors());
+  e.exec("ns.Skin.symbolize(D103B, 'up') D103B:Disable()");
+  ok("D103 andere Form ausgeschaltet gezeigt: auch sie ist blass (Rolle je Form gemerkt)", symColors().length > 0 && symColors().every((c) => c === `up:${off}`), symColors());
+  e.exec("D103B:Enable()");
+  const on = e.ev("ns.Theme.c('symGlyph')[1]").toFixed(2);
+  ok("D103 wieder eingeschaltet: Gold", symColors().every((c) => c === `up:${on}`), symColors());
+  e.exec("ns.Skin.symbolize(D103B, 'cross')");
+  ok("D103 zurück zur ersten Form: gefärbt wie der Zustand (Gold)", symColors().every((c) => c === `cross:${on}`), symColors());
+  same("D103 Streifen: kein Einrasten am Pixelraster, kein Versatz (SetSnapToPixelGrid false, SetTexelSnappingBias 0)", e.ev(`(function() local n, bad = 0, 0 for _, list in pairs(D103B.waymarkSym.shapes) do for _, t in ipairs(list) do n = n + 1 if t._snapGrid ~= false or t._snapBias ~= 0 then bad = bad + 1 end end end return { n > 20, bad } end)()`), [true, 0]);
+  // Zahnrad-Rückfall über den Rückgabewert
+  e.exec(`Mock.textureFails = { ["Interface\\\\Buttons\\\\UI-OptionsButton"] = true } local g = ns.Theme.button(UIParent, 22, 22, nil, "icon") ns.Skin.glyph(g, "gear") D103G = g`);
+  same("D103 Zahnrad: liefert SetTexture false (Datei fehlt), erscheint '...' statt eines leeren Knopfes", e.ev(`{ D103G.waymarkGlyph.gear:IsShown(), D103G.waymarkLabel:GetText() }`), [false, "..."]);
+  e.exec(`Mock.textureFails = nil ns.Skin.glyph(D103G, "gear")`);
+  same("D103 Zahnrad: mit Datei wieder das Symbol", e.ev(`{ D103G.waymarkGlyph.gear:IsShown(), D103G.waymarkLabel:GetText() }`), [true, ""]);
+
+  // 6. Einblenden nur einmal
+  same("D103 Hauptfenster: genau eine Einblend-Animation (nicht doppelt)", e.ev("#(ns.Hub.ui.frame._groups or {})"), 1);
+
+  // 7. Kopfleiste als Griff
+  const grabs = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w and w.grab and f._shown ~= false then local g = Mock.rectOf(w.grab) local fr = Mock.rectOf(f)
+    out[#out + 1] = { f._name or "?", w.grab._mouse == true, g.x - fr.x, g.y - fr.y, g.w - fr.w, g.h } end end return out end)()`);
+  ok("D103 Kopfleiste ist ein Griff: Fläche reicht 8 über den Frame und seitlich 8 hinaus, so hoch wie Kopf plus Rahmenabstand, fängt Klicks ab", grabs.length >= 4 && grabs.every((g) => g[1] && g[2] === -8 && g[3] === -8 && g[4] === 16 && g[5] === 35), grabs);
+  e.exec(`local f = ns.GoalBar.ui.frame D103moved = 0 local orig, origStop = f:GetScript("OnDragStart"), f:GetScript("OnDragStop") f:SetScript("OnDragStart", function() D103moved = D103moved + 1 end) f:SetScript("OnDragStop", function() D103moved = D103moved + 10 end)
+    local g = f.waymarkWin.grab g._scripts.OnDragStart(g) g._scripts.OnDragStop(g) f:SetScript("OnDragStart", orig) f:SetScript("OnDragStop", origStop)`);
+  same("D103 Ziehen an der Kopfleiste (auch über dem Frame) startet und beendet das Verschieben des Fensters", e.ev("D103moved"), 11);
+
+  // 9. "?" per Klick: anheften
+  e.exec("ns.Hub.show() ns.Hub.setTab('today')");
+  const H = "ns.Hub.ui.pageHelp";
+  e.exec(`GameTooltip._added = nil ${H}._scripts.OnEnter(${H})`);
+  ok("D103 '?': der Tooltip erscheint beim Darüberfahren", e.ev(`#(GameTooltip._added or {})`) > 0);
+  e.exec(`${H}._scripts.OnClick(${H}) ${H}._scripts.OnLeave(${H})`);
+  same("D103 '?': ein Klick heftet den Tooltip an, er bleibt auch nach dem Verlassen stehen", e.ev(`{ ${H}.waymarkPinned, GameTooltip:IsShown() }`), [true, true]);
+  e.exec(`${H}._scripts.OnClick(${H})`);
+  same("D103 '?': ein zweiter Klick löst ihn wieder (Maus ist nicht mehr darüber)", e.ev(`{ ${H}.waymarkPinned, GameTooltip:IsShown() }`), [false, false]);
+  e.exec(`${H}._scripts.OnClick(${H}) ${H}._scripts.OnLeave(${H})`);
+  e.exec(`${H}._scripts.OnEvent(${H}, "GLOBAL_MOUSE_DOWN")`);
+  same("D103 '?': ein Klick woanders löst den angehefteten Tooltip", e.ev(`{ ${H}.waymarkPinned, GameTooltip:IsShown() }`), [false, false]);
+
+  // 8. Meldung "Ziel erreicht": Erfolgsgrafik ODER Pergament, nie beides
+  const t1 = e.ev(`(function() local U = ns.Toast.goalUi local c = U.text._textColor or U.text._fontObject.color local lcap = U.caption._textColor or U.caption._fontObject.color
+    return { U.withArt, U.win.paper == nil, U.win.metal == nil, U.win.art == nil, U.art ~= nil, 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3] > 0.5, 0.2126 * lcap[1] + 0.7152 * lcap[2] + 0.0722 * lcap[3] > 0.5 } end)()`);
+  same("D103 Meldung mit Erfolgsgrafik: kein Pergament und kein Metallrahmen, helle Schrift auf dunklem Grund", t1, [true, true, true, true, true, true, true]);
+  e.clean("D103");
+  const f = bookEnv(env.variant, "Mock.renderAids() Mock.atlasMissing['ui-achievement-alert-background'] = true");
+  f.exec(D101_GEOM);
+  f.exec("ns.Toast.goal('Ziel erreicht: Test', 'Test')");
+  f.advance(1);
+  const t2 = f.ev(`(function() local U = ns.Toast.goalUi local c = U.text._textColor or U.text._fontObject.color local lcap = U.caption._textColor or U.caption._fontObject.color
+    return { U.withArt, U.win.paper == true, U.win.metal ~= nil, U.art == nil, 0.2126 * c[1] + 0.7152 * c[2] + 0.0722 * c[3] < 0.3, 0.2126 * lcap[1] + 0.7152 * lcap[2] + 0.0722 * lcap[3] < 0.3 } end)()`);
+  same("D103 Meldung ohne Erfolgsgrafik: Pergament mit Metallrahmen, die Texte stehen dunkel darauf", t2, [false, true, true, true, true, true]);
+  f.clean("D103 Meldung ohne Grafik");
+
+  // 10. Gold-Reiter: ein ausgeschalteter Scan-Knopf sagt darunter, warum
+  const g = bookEnv(env.variant, "Mock.renderAids()");
+  g.exec(D101_GEOM);
+  g.exec("ns.Hub.show() ns.Hub.setTab('gold')");
+  ahInstall(g, 20, 500);
+  g.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Prices.commit({ [2447] = 300 }, { [2447] = 3 }, time(), 1) ns.Hub.refresh()");
+  g.advance(1);
+  const off1 = g.ev(`(function() local P = ns.GoldPage.ui return { P.scan:IsEnabled(), P.note:IsShown(), P.offNote:IsShown(), P.offNote:GetText() } end)()`);
+  same("D103 Gold: Knopf aus (Auktionshaus zu), die Erklärung steht kurz darunter", off1, [false, false, true, "Am Auktionshaus möglich."]);
+  g.exec("Mock.openAuction() ns.Hub.refresh()");
+  g.advance(1);
+  same("D103 Gold: Auktionshaus offen, Knopf an, kein Satz darunter", g.ev(`{ ns.GoldPage.ui.scan:IsEnabled(), ns.GoldPage.ui.offNote:IsShown() }`), [true, false]);
+  g.exec("ns.setLanguage('en') ns.Hub.refresh() Mock.closeAuction()");
+  g.exec("ns.Hub.refresh()");
+  g.advance(1);
+  same("D103 Gold englisch: 'Available at the auction house.'", g.ev("ns.GoldPage.ui.offNote:GetText()"), "Available at the auction house.");
+  g.clean("D103 Gold");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -12057,6 +12288,7 @@ const PLAN = [
   [ablaufB5_Charakterseite, [...BOTH, "nothing"]],
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
+  [ablaufD103_Nachpruefung, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
   [ablaufK5_LogUnvollstaendig, BOTH],

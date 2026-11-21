@@ -1335,7 +1335,9 @@ local function bookButtons(row, entry)
       button.waymarkOffset = x
     end
     if button:IsShown() or reserve then
-      x = x + w + 4
+      -- 0.10.1 nach Prüfung: hinter dem Kreuz (entfernen, abbrechen, wegwerfen) mindestens 10 Abstand zum nächsten Knopf, damit man nicht
+      -- aus Versehen das Falsche trifft
+      x = x + w + (button.waymarkSymbolKind == "cross" and Skin.METRIC.crossGap or 4)
     end
   end
 end
@@ -1597,6 +1599,16 @@ local function askRemoveGoal(goal)
   ui.confirm:Show()
 end
 
+-- "Gestern offen" weglegen (0.10.1 nach Prüfung): das Kreuz liegt neben dem Hauptknopf, darum eine kurze Rückfrage
+local function askDropCarry(uid)
+  state.confirmMode = "carry"
+  state.confirmCarry = uid -- die uid, nicht die Listen-Nummer
+  ui.confirmText:SetText(L.confirmCarryDrop)
+  setButtonText(ui.confirmYes, L.btnCarryDropYes)
+  ui.confirm:Show()
+end
+Hub.askDropCarry = askDropCarry
+
 local function askForget(key)
   if key == ns.charKey() then
     return -- den aktuellen Charakter kann man nicht vergessen
@@ -1757,8 +1769,12 @@ local function buildRow(index)
         ns.GoalWizard.open()
       end
     elseif row.hideMode == "carry" and entry.kind == "carry" then
-      Goals.dismissCarry(entry.item.uid)
-      Hub.refreshGoals()
+      if Theme.book() then
+        askDropCarry(entry.item.uid)
+      else
+        Goals.dismissCarry(entry.item.uid) -- Modern warm und Klassisch: wie bisher ohne Rückfrage
+        Hub.refreshGoals()
+      end
     elseif row.hideMode == "carryall" then
       Goals.resumeAll()
       Hub.refreshGoals()
@@ -2164,7 +2180,7 @@ function Hub.applyTexts()
   ui.goalSearchHint:SetText(L.goalSearchHint)
   ui.hideDoneText:SetText(L.gsHideDone)
   Hub.refreshGoalMenu()
-  setButtonText(ui.confirmYes, state.confirmMode == "goal" and L.btnRemoveYes or L.btnForgetYes)
+  setButtonText(ui.confirmYes, state.confirmMode == "goal" and L.btnRemoveYes or (state.confirmMode == "carry" and L.btnCarryDropYes or L.btnForgetYes))
   setButtonText(ui.confirmNo, L.btnCancel)
   Hub.refreshMenu()
 end
@@ -2955,6 +2971,15 @@ local function buildConfirm()
       Hub.refresh()
       return
     end
+    if state.confirmMode == "carry" then
+      local uid = state.confirmCarry
+      state.confirmCarry = nil
+      if uid then
+        Goals.dismissCarry(uid) -- ist das Ziel nicht mehr da, passiert nichts
+      end
+      Hub.refreshGoals()
+      return
+    end
     if state.confirmMode == "goal" then
       local uid = state.confirmGoal
       state.confirmGoal = nil
@@ -2973,6 +2998,7 @@ local function buildConfirm()
   ui.confirmYes:SetPoint("BOTTOMLEFT", ui.confirm, "BOTTOMLEFT", 20, 14)
   ui.confirmNo = newButton(ui.confirm, 130, 24, function()
     state.forgetKey = nil
+    state.confirmCarry = nil
     state.confirmGoal = nil
     state.confirmStart = nil
     ui.confirm:Hide()
@@ -3285,6 +3311,7 @@ local function build()
     ui.menu:Hide()
     ui.confirm:Hide()
     state.forgetKey = nil
+    state.confirmCarry = nil
     state.confirmGoal = nil
     state.seedNote = false
     state.forceUid = nil
@@ -3309,8 +3336,10 @@ function Hub.show()
     ns.print(L.restsInCombat)
     return
   end
+  local justBuilt = false
   if not ui.frame then
     build()
+    justBuilt = true
   end
   Goals.rollover() -- Tageswechsel prüfen, bevor die Ziele gezeigt werden
   -- Das Fenster öffnet auf "Heute"
@@ -3318,11 +3347,10 @@ function Hub.show()
     Hub.setTab("today")
   end
   ui.frame:Show()
-  if Theme.book() then
-    if not ui.fadeIn then
-      ui.fadeIn = Theme.fadeIn(ui.frame, 0.15) -- weiche Einblendung beim Öffnen (0,15 s), mit "Effekte" aus erscheint das Buch sofort
-    end
-    ui.fadeIn()
+  -- Die weiche Einblendung beim Öffnen (0,15 s) hängt Skin.book einmal an OnShow (0.10.1 nach Prüfung: nicht doppelt). Ein frisch gebautes Fenster
+  -- ist schon gezeigt und meldet kein OnShow: nur dann spielt sie von Hand.
+  if justBuilt and Theme.book() and ui.frame.waymarkFadeIn then
+    ui.frame.waymarkFadeIn()
   end
   if ui.leftPage and ns.CharacterPage then
     ns.CharacterPage.onShow() -- das Modell erscheint erst jetzt (SetUnit nach OnShow)

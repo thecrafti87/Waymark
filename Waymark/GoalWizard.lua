@@ -28,6 +28,7 @@ Wizard.ui = ui
 local WIN_W, WIN_H = 500, 560
 local CONTENT_W = 462
 local TILE_W, TILE_H = 226, 50
+local PAD = 16 -- Innenabstand; im Zauberbuch 12 wie in allen Fenstern des Baukastens (Skin.METRIC.pad), Breiten folgen daraus (build)
 local PICK_ROWS = 8
 local MAX_SLOTS = 3
 local MAX_ITEMS = 300
@@ -1444,6 +1445,13 @@ local function build()
       closeWindow()
     end })
   local warm = Theme.warm()
+  local book = Theme.book()
+  if book then
+    -- 0.10.1 nach Prüfung: derselbe Innenabstand (12) wie in allen Fenstern des Baukastens; Inhalt und Kacheln wachsen mit
+    PAD = ns.Skin.METRIC.pad
+    CONTENT_W = WIN_W - 2 * PAD
+    TILE_W = math.floor((CONTENT_W - 10) / 2)
+  end
   ui.frame = frame
   ui.win = win
   frame:SetSize(WIN_W, WIN_H)
@@ -1461,6 +1469,9 @@ local function build()
   end)
   ui.title = win.title
   ui.stepText = makeText(frame, "note")
+  if book then
+    Theme.darkText(ui.stepText, "note") -- 0.10.1 nach Prüfung: "Schritt 1 von 3" steht auf der dunklen Kopfleiste, also in heller Schrift
+  end
   if warm then
     ui.stepText:SetPoint("RIGHT", frame, "TOPRIGHT", -30, -13)
   else
@@ -1473,19 +1484,24 @@ local function build()
     ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
   end
   ui.steps = Theme.steps(frame, 3, CONTENT_W) -- Schrittanzeige (klassisch unsichtbar: dort steht "Schritt 1 von 3")
-  ui.steps:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -31)
+  ui.steps:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -31)
   ui.heading = makeText(frame, "heading")
-  ui.heading:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -40)
+  ui.heading:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -40)
   ui.heading:SetWidth(CONTENT_W)
   ui.explain = makeText(frame, "intro")
-  ui.explain:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -58)
+  ui.explain:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -58)
   ui.explain:SetWidth(CONTENT_W)
   ui.explain:SetHeight(34)
   pcall(ui.explain.SetWordWrap, ui.explain, true)
   pcall(ui.explain.SetMaxLines, ui.explain, 3)
   ui.content = CreateFrame("Frame", nil, frame)
   ui.content:SetSize(CONTENT_W, WIN_H - 190)
-  ui.content:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -100)
+  ui.content:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -100)
+  if book then
+    -- Zierlinie unter Frage und Erklärung, wie unter den Überschriften der Buchseiten (Skin.divider, mit Rückfall auf eine feine Linie)
+    ui.divider = ns.Skin.divider(frame, CONTENT_W, 8)
+    ui.divider:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -92)
+  end
 
   -- Schritt 1: Vorlagen und Kacheln
   ui.templates = CreateFrame("Frame", nil, ui.content)
@@ -1513,14 +1529,16 @@ local function build()
     end, warm and "card" or "normal")
     local column, row = (index - 1) % 2, math.floor((index - 1) / 2)
     tile:SetPoint("TOPLEFT", ui.tiles, "TOPLEFT", column * (TILE_W + 10), -row * (TILE_H + 6))
-    tile.icon = Theme.icon(tile, warm and 26 or 32)
-    tile.icon:SetPoint("LEFT", tile, "LEFT", warm and 10 or 8, 0)
+    local iconSize = book and ns.Skin.METRIC.iconCard or (warm and 26 or 32) -- Zauberbuch: Symbolgröße der Karten (36) wie im Buch
+    tile.icon = Theme.icon(tile, iconSize)
+    tile.icon:SetPoint("LEFT", tile, "LEFT", book and 8 or (warm and 10 or 8), 0)
+    local textX = book and 52 or 48
     tile.name = makeText(tile, "rowTitle")
-    tile.name:SetPoint("TOPLEFT", tile, "TOPLEFT", 48, -6)
-    tile.name:SetWidth(TILE_W - 56)
+    tile.name:SetPoint("TOPLEFT", tile, "TOPLEFT", textX, -6)
+    tile.name:SetWidth(TILE_W - textX - 8)
     tile.why = makeText(tile, "note")
-    tile.why:SetPoint("TOPLEFT", tile, "TOPLEFT", 48, -20)
-    tile.why:SetWidth(TILE_W - 56)
+    tile.why:SetPoint("TOPLEFT", tile, "TOPLEFT", textX, -20)
+    tile.why:SetWidth(TILE_W - textX - 8)
     tile.why:SetHeight(26)
     pcall(tile.why.SetWordWrap, tile.why, true)
     pcall(tile.why.SetMaxLines, tile.why, 2)
@@ -1588,22 +1606,23 @@ local function build()
   ui.step3 = CreateFrame("Frame", nil, ui.content)
   ui.step3:SetSize(CONTENT_W, 330)
   ui.step3:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
+  local spanW = book and math.floor((CONTENT_W - 14) / 2) or 222 -- Zauberbuch: die beiden Karten füllen die Breite bündig
   local function spanButton(span, x)
     local parts = {}
-    parts.button = newButton(ui.step3, 222, warm and 76 or 34, function()
+    parts.button = newButton(ui.step3, spanW, warm and 76 or 34, function()
       setSpan(span)
     end, warm and "card" or "normal")
     parts.button:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", x, 0)
     parts.desc = makeText(ui.step3, "note")
     parts.desc:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", x + (warm and 10 or 2), warm and -28 or -40)
-    parts.desc:SetWidth(warm and 202 or 218)
+    parts.desc:SetWidth(warm and (spanW - 20) or 218)
     parts.desc:SetHeight(48)
     pcall(parts.desc.SetWordWrap, parts.desc, true)
     pcall(parts.desc.SetMaxLines, parts.desc, 3)
     return parts
   end
   ui.spanToday = spanButton("today", 0)
-  ui.spanLong = spanButton("long", 236)
+  ui.spanLong = spanButton("long", book and (spanW + 14) or 236)
   ui.sentenceLabel = makeText(ui.step3, "label")
   ui.sentenceLabel:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -104)
   -- Kontrollsatz: in "warm" auf einer Karte mit 3 Punkt breiter Kante links in accent
@@ -1652,11 +1671,11 @@ local function build()
 
   -- Fuß
   ui.status = makeText(frame, "status")
-  ui.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 46)
+  ui.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 46)
   ui.status:SetWidth(CONTENT_W)
   Theme.textColor(ui.status, "error")
   ui.notice = makeText(frame, "line")
-  ui.notice:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 74)
+  ui.notice:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 74)
   ui.notice:SetWidth(CONTENT_W)
   Theme.textColor(ui.notice, "hint")
   pcall(ui.notice.SetWordWrap, ui.notice, true)
@@ -1665,13 +1684,13 @@ local function build()
   ui.next = newButton(frame, 150, 24, onNext, "primary")
   ui.cancel = newButton(frame, 110, 24, closeWindow)
   if warm then
-    ui.cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 14)
-    ui.next:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 14)
+    ui.cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 14)
+    ui.next:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 14)
     ui.back:SetPoint("RIGHT", ui.next, "LEFT", -6, 0)
   else
-    ui.back:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 14)
+    ui.back:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 14)
     ui.next:SetPoint("BOTTOM", frame, "BOTTOM", 20, 14)
-    ui.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 14)
+    ui.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 14)
   end
   attachTip(ui.back, function()
     return L.wizTipBack

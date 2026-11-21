@@ -298,6 +298,9 @@ local function build()
     return L.farmTipWinOpen
   end)
   ui.line = Theme.text(frame, "bodyStrong")
+  if Theme.book() then
+    Theme.darkText(ui.line, "bodyStrong") -- 0.10.1 nach Prüfung: die Zeile im eingeklappten Kopf steht auf der dunklen Kopfleiste, also hell
+  end
   ui.line:SetPoint("LEFT", frame, "TOPLEFT", 34, center)
   ui.line:SetWidth(WIDTH - 34 - 60)
   pcall(ui.line.SetMaxLines, ui.line, 1)

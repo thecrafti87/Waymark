@@ -122,7 +122,7 @@ Skin.INNER = {
 
 -- Gleiche Maße in allen Fenstern (0.10.1): Außenabstand, Abstand zwischen Elementen, Höhe einer Karte und einer kompakten Zeile,
 -- Symbolgrößen. Schriftgrößen stehen in Theme.lua (drei Stufen: Überschrift 22 bis 24, Text 12 bis 13, Zweittext 11).
-Skin.METRIC = { pad = 12, gap = 8, card = 44, compact = 22, iconCard = 36, iconCompact = 18, head = 28, scrollbar = 10, symbol = 22 }
+Skin.METRIC = { pad = 12, gap = 8, card = 44, compact = 22, iconCard = 36, iconCompact = 18, head = 28, scrollbar = 10, symbol = 22, crossGap = 10 }
 
 -- Annahme, im Spiel prüfen: Textur der runden Maske für das Porträt (Datei aus dem Spiel; fehlt sie, bleibt das Porträt eckig)
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -201,6 +201,7 @@ function Skin.report()
     ns.print(string.format(L.atlasAllThere, #Skin.REQUIRED + #Skin.OPTIONAL))
   end
   ns.print(string.format(L.atlasLook, L["look" .. string.upper(string.sub(Theme.look(), 1, 1)) .. string.sub(Theme.look(), 2)]))
+  Skin.reportSizes()
 end
 
 -- Einstellung "Effekte" (Standard an): Glanz, Leuchten und Funkeln
@@ -215,6 +216,14 @@ end
 
 local function newTex(parent, layer, sub)
   return parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
+end
+
+-- Streifen aus 1-Punkt-Flächen (Symbole) sollen bei anderer UI-Skalierung nicht ausfransen: kein Einrasten am Pixelraster, kein Versatz.
+-- Annahme, im Spiel prüfen: SetSnapToPixelGrid und SetTexelSnappingBias gibt es an Texturen (Retail-Schnittstelle); fehlen sie, bleibt alles wie bisher.
+local function unsnap(tex)
+  pcall(tex.SetSnapToPixelGrid, tex, false)
+  pcall(tex.SetTexelSnappingBias, tex, 0)
+  return tex
 end
 
 -- Eine Textur mit Atlas (true, wenn gesetzt)
@@ -310,13 +319,11 @@ end
 -- Weiches Einblenden beim Öffnen (0,15 s) für ein ganzes Fenster; mit der Einstellung "Effekte" aus erscheint es sofort. Einmal je Fenster.
 function Skin.fadeIn(frame, duration)
   if frame.waymarkFadeIn then
-    return
+    return frame.waymarkFadeIn
   end
   local group
-  frame.waymarkFadeIn = function()
-    return group and true or false
-  end
-  frame:HookScript("OnShow", function(self)
+  -- Spielt die Einblendung einmal (Ereignis OnShow, bei einem frisch gebauten Fenster auch von Hand: es ist dann schon gezeigt und meldet kein OnShow)
+  local function play()
     if not Skin.effectsOn() then
       if group then
         pcall(group.Stop, group)
@@ -340,7 +347,10 @@ function Skin.fadeIn(frame, duration)
       pcall(group.Stop, group)
       pcall(group.Play, group)
     end
-  end)
+  end
+  frame.waymarkFadeIn = play
+  frame:HookScript("OnShow", play)
+  return play
 end
 
 ---------------------------------------------------------------------------
@@ -392,6 +402,8 @@ function Skin.metal(frame)
   parts.rightEdge = edge(A.edgeRight, false)
   parts.rightEdge:SetPoint("TOPRIGHT", parts.tr, "BOTTOMRIGHT", 0, 0)
   parts.rightEdge:SetPoint("BOTTOMRIGHT", parts.br, "TOPRIGHT", 0, 0)
+  -- der Außenrand zählt beim Begrenzen der Lage am Bildschirmrand mit (Annahme, im Spiel prüfen: SetClampRectInsets, Kanten nach außen)
+  pcall(frame.SetClampRectInsets, frame, -13, 4, 16, -3)
   return parts
 end
 
@@ -449,10 +461,32 @@ end
 
 Skin.FRAME_PAD = 8 -- Abstand des Rahmens der kleinen Fenster zum Frame (zusätzlich zur Dicke der Kanten)
 
+-- Feste Höchstmaße des Rahmens der kleinen Fenster (0.10.1 nach Prüfung). Die echte Größe der Atlanten kennt nur das Spiel; deshalb sitzen Ecken
+-- und Kanten auf festen, zum Fenster passenden Maßen und nehmen nie die Eigengröße des Atlas: Ecke höchstens 24, Kante höchstens 8. Ist das
+-- Fenster in Breite oder Höhe unter 120 (soft), schrumpfen beide im Verhältnis; unter 56 (line) bleibt nur eine feine Goldlinie statt des
+-- Metallrahmens, damit ein kleiner Rahmen nie riesig wird oder sich selbst überlappt.
+Skin.METAL = { corner = 24, edge = 8, soft = 120, line = 56 }
+
+-- Maße (Ecke, Kante) für ein Fenster der Größe w mal h; nil, nil heißt: nur die feine Goldlinie. Ist die Größe noch unbekannt (0), gelten die
+-- vollen Maße; der Rahmen rechnet bei OnSizeChanged und beim Zeigen neu.
+function Skin.metalDims(w, h)
+  local m = Skin.METAL
+  local span = math.min((type(w) == "number" and w > 0) and w or m.soft, (type(h) == "number" and h > 0) and h or m.soft)
+  if span < m.line then
+    return nil, nil
+  end
+  local scale = math.min(1, span / m.soft)
+  return math.max(10, math.floor(m.corner * scale + 0.5)), math.max(4, math.floor(m.edge * scale + 0.5))
+end
+
 -- Metallrahmen für ein kleines Fenster: die schlichte Fassung, sonst der normale Rahmen, sonst nil (dann bleibt der feine Rand von Theme).
--- Liefert { holder, simple, thickness, ... } oder nil. Der Rahmen sitzt AUSSEN um das Fenster (seine Kanten liegen außerhalb des Frames, nur
--- die größeren Ecken ragen etwas hinein), damit der Inhalt mit dem Außenabstand von 12 frei bleibt.
--- Annahme, im Spiel prüfen: Größe der Ecken und Dicke der Kanten (aus dem Atlas gelesen, sonst 10).
+-- Liefert { holder, simple, thickness, corner, outer, fitOut, line, fit, ... } oder nil. Der Rahmen sitzt AUSSEN um das Fenster (seine Kanten liegen
+-- außerhalb des Frames, nur die größeren Ecken ragen etwas hinein), damit der Inhalt mit dem Außenabstand von 12 frei bleibt.
+-- outer ist das Höchstmaß (Kante 8 plus Abstand 8): so weit reicht der Rahmen höchstens über den Frame hinaus (Dock-Felder rücken darum weg).
+-- fitOut ist das aktuelle Maß, bis zu dem Pergament und Kopfleiste reichen; parts.onFit(fitOut) meldet jede Änderung (Theme.window verankert neu).
+-- Die Ebene ist die des Fensters plus 1 (kein pauschales Anheben): der Rahmen liegt über dem Grund seines Fensters, nicht über Fremdem.
+-- Annahme, im Spiel prüfen: SetClampRectInsets (Außenrand zählt beim Begrenzen an den Bildschirmrand mit); Offsets der Kanten nach außen:
+-- links negativ, rechts positiv, oben positiv, unten negativ.
 function Skin.smallMetal(frame)
   local names, simple = nil, false
   if allThere(FRAME_SIMPLE) then
@@ -469,30 +503,23 @@ function Skin.smallMetal(frame)
   if okLevel and type(current) == "number" then
     level = current
   end
-  pcall(holder.SetFrameLevel, holder, level + 40)
-  local _, edgeH = Compat.atlasSize(names[5])
-  local edgeW = Compat.atlasSize(names[7])
-  local t = math.floor(math.max(edgeH or 10, edgeW or 10, 6))
+  pcall(holder.SetFrameLevel, holder, level + 1)
   local pad = Skin.FRAME_PAD
-  local out = t + pad -- so weit sitzt die Innenkante des Rahmens außerhalb des Frames: der Inhalt behält Luft, auch unter den Ecken
-  local parts = { holder = holder, simple = simple, atlas = names, thickness = t, pad = pad, outer = out }
-  local function corner(name, point, x, y)
-    local tex = atlasTex(holder, name, "OVERLAY", 4, true)
-    tex:SetPoint(point, frame, point, x, y)
-    return tex
+  local maxOut = Skin.METAL.edge + pad
+  local parts = { holder = holder, simple = simple, atlas = names, pad = pad, outer = maxOut, fitOut = maxOut }
+  parts.thickness, parts.corner = Skin.METAL.edge, Skin.METAL.corner
+  local function corner(name)
+    return (atlasTex(holder, name, "OVERLAY", 4, false))
   end
-  parts.tl = corner(names[1], "TOPLEFT", -out, out)
-  parts.tr = corner(names[2], "TOPRIGHT", out, out)
-  parts.bl = corner(names[3], "BOTTOMLEFT", -out, -out)
-  parts.br = corner(names[4], "BOTTOMRIGHT", out, -out)
+  parts.tl = corner(names[1])
+  parts.tr = corner(names[2])
+  parts.bl = corner(names[3])
+  parts.br = corner(names[4])
   local function edge(name, horizontal)
     local tex = atlasTex(holder, name, "OVERLAY", 3, false)
-    local w, h = Compat.atlasSize(name)
     if horizontal then
-      tex:SetHeight(h or 16)
       pcall(tex.SetHorizTile, tex, true)
     else
-      tex:SetWidth(w or 16)
       pcall(tex.SetVertTile, tex, true)
     end
     return tex
@@ -509,7 +536,118 @@ function Skin.smallMetal(frame)
   parts.rightEdge = edge(names[8], false)
   parts.rightEdge:SetPoint("TOPRIGHT", parts.tr, "BOTTOMRIGHT", 0, 0)
   parts.rightEdge:SetPoint("BOTTOMRIGHT", parts.br, "TOPRIGHT", 0, 0)
+  -- feine Goldlinie für sehr kleine Fenster (sitzt dort, wo sonst die Innenkante des Rahmens läge)
+  parts.line = {}
+  for _, key in ipairs({ "top", "bottom", "left", "right" }) do
+    local tex = newTex(holder, "OVERLAY", 2)
+    Theme.fill(tex, "goldEdge", 0.85)
+    tex:Hide()
+    parts.line[key] = tex
+  end
+  local function lineAt(offset)
+    local l = parts.line
+    for _, tex in pairs(l) do
+      tex:ClearAllPoints()
+    end
+    l.top:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
+    l.top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", offset, offset)
+    l.top:SetHeight(1)
+    l.bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -offset, -offset)
+    l.bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
+    l.bottom:SetHeight(1)
+    l.left:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
+    l.left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -offset, -offset)
+    l.left:SetWidth(1)
+    l.right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", offset, offset)
+    l.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
+    l.right:SetWidth(1)
+  end
+  -- Maße nach der Größe des Fensters setzen (beim Bauen, bei OnSizeChanged, beim Zeigen)
+  function parts.fit()
+    local okW, w = pcall(frame.GetWidth, frame)
+    local okH, h = pcall(frame.GetHeight, frame)
+    local cornerSize, edgeSize = Skin.metalDims(okW and w or nil, okH and h or nil)
+    local lineOnly = cornerSize == nil
+    local key = lineOnly and "line" or (cornerSize .. "x" .. edgeSize)
+    if parts.fitKey == key then
+      return
+    end
+    parts.fitKey = key
+    parts.lineOnly = lineOnly
+    for _, tex in ipairs({ parts.tl, parts.tr, parts.bl, parts.br, parts.top, parts.bottom, parts.leftEdge, parts.rightEdge }) do
+      tex:SetShown(not lineOnly)
+    end
+    for _, tex in pairs(parts.line) do
+      tex:SetShown(lineOnly)
+    end
+    if lineOnly then
+      parts.thickness, parts.corner = 1, 0
+      parts.fitOut = pad
+      lineAt(pad)
+    else
+      local out = edgeSize + pad
+      parts.thickness, parts.corner, parts.fitOut = edgeSize, cornerSize, out - 2
+      local function place(tex, point, x, y)
+        tex:ClearAllPoints()
+        tex:SetSize(cornerSize, cornerSize)
+        tex:SetPoint(point, frame, point, x, y)
+      end
+      place(parts.tl, "TOPLEFT", -out, out)
+      place(parts.tr, "TOPRIGHT", out, out)
+      place(parts.bl, "BOTTOMLEFT", -out, -out)
+      place(parts.br, "BOTTOMRIGHT", out, -out)
+      parts.top:SetHeight(edgeSize)
+      parts.bottom:SetHeight(edgeSize)
+      parts.leftEdge:SetWidth(edgeSize)
+      parts.rightEdge:SetWidth(edgeSize)
+    end
+    if parts.onFit then
+      parts.onFit(parts.fitOut, lineOnly)
+    end
+  end
+  parts.fit()
+  pcall(frame.HookScript, frame, "OnSizeChanged", function()
+    parts.fit()
+  end)
+  pcall(frame.HookScript, frame, "OnShow", function()
+    parts.fit()
+  end)
+  -- der Außenrand zählt beim Begrenzen der Lage am Bildschirmrand mit (Annahme, siehe oben)
+  pcall(frame.SetClampRectInsets, frame, -maxOut, maxOut, maxOut, -maxOut)
   return parts
+end
+
+-- Diagnose (0.10.1 nach Prüfung): die Größen der benutzten Rahmen-Atlanten (Buch, schlichter Rahmen, normaler Rahmen der kleinen Fenster), damit sie
+-- sich ablesen lassen: die echte Größe kennt nur das Spiel. Liefert die Zeilen (für /waymark atlas und den Probelauf).
+function Skin.sizeLines()
+  local L = ns.L
+  local groups = {
+    { A.cornerTL, A.cornerTR, A.cornerBL, A.cornerBR, A.edgeTop, A.edgeBottom, A.edgeLeft, A.edgeRight },
+    FRAME_SIMPLE,
+    { A.nCornerTL },
+  }
+  local seen, entries = {}, {}
+  for _, list in ipairs(groups) do
+    for _, name in ipairs(list) do
+      if not seen[name] then
+        seen[name] = true
+        if has(name) then
+          local w, h = Compat.atlasSize(name)
+          entries[#entries + 1] = string.format(L.atlasSizeOne, name, tostring(w or "?"), tostring(h or "?"))
+        else
+          entries[#entries + 1] = string.format(L.atlasSizeMissing, name)
+        end
+      end
+    end
+  end
+  return entries
+end
+
+function Skin.reportSizes()
+  ns.print(ns.L.atlasSizeHead)
+  for _, line in ipairs(Skin.sizeLines()) do
+    ns.print(line)
+  end
 end
 
 -- Kleines "?" (16 Punkt): eine Erklärung auf Wunsch, wie der Knopf im Buch (rot-braun mit Goldrand und goldenem Fragezeichen).
@@ -536,16 +674,73 @@ function Skin.help(parent, tipFn, size)
   label:SetText("?")
   Theme.textColor(label, "btnText")
   b.waymarkLabel, b.waymarkFace = label, face
-  b:HookScript("OnEnter", function()
-    Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop", 1.25)
-  end)
-  b:HookScript("OnLeave", function()
-    Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop")
-  end)
-  local kit = ns.Hub and ns.Hub.kit
-  if kit and kit.attachTip and tipFn then
-    kit.attachTip(b, tipFn)
+  -- Tooltip: beim Darüberfahren wie überall; 0.10.1 nach Prüfung auch per Klick (für Spieler ohne Gewohnheit, mit der Maus zu verweilen): ein Klick
+  -- heftet den Tooltip an (er bleibt offen, auch wenn die Maus das "?" verlässt), bis man woanders klickt oder das "?" noch einmal anklickt.
+  -- Annahme, im Spiel prüfen: das Ereignis GLOBAL_MOUSE_DOWN (Klick irgendwo) gibt es in Forever; fehlt es, bleibt der zweite Klick auf das "?".
+  local function showTip()
+    local kit = ns.Hub and ns.Hub.kit
+    if not (kit and kit.showTip and tipFn) then
+      return
+    end
+    local text = tipFn()
+    if type(text) == "string" then
+      text = { text }
+    end
+    if text then
+      kit.showTip(b, text)
+    end
   end
+  local function hideTip()
+    local kit = ns.Hub and ns.Hub.kit
+    if kit and kit.hideTip then
+      kit.hideTip()
+    end
+  end
+  local function paintFace()
+    Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop", (b.waymarkHover or b.waymarkPinned) and 1.25 or 1)
+  end
+  local function unpin()
+    if b.waymarkPinned then
+      b.waymarkPinned = false
+      paintFace()
+      if not b.waymarkHover then
+        hideTip()
+      end
+    end
+  end
+  b:SetScript("OnEnter", function()
+    b.waymarkHover = true
+    paintFace()
+    showTip()
+  end)
+  b:SetScript("OnLeave", function()
+    b.waymarkHover = false
+    paintFace()
+    if not b.waymarkPinned then
+      hideTip()
+    end
+  end)
+  b:SetScript("OnClick", function()
+    b.waymarkPinned = not b.waymarkPinned
+    paintFace()
+    if b.waymarkPinned then
+      showTip()
+    elseif not b.waymarkHover then
+      hideTip()
+    end
+  end)
+  b:SetScript("OnHide", unpin)
+  if pcall(b.RegisterEvent, b, "GLOBAL_MOUSE_DOWN") then
+    b:SetScript("OnEvent", function()
+      if b.waymarkPinned then
+        local okOver, over = pcall(b.IsMouseOver, b)
+        if not (okOver and over) then
+          unpin() -- ein Klick woanders löst den Tooltip
+        end
+      end
+    end)
+  end
+  b.waymarkUnpin = unpin
   b.waymarkTipFn = tipFn
   return b
 end
@@ -567,7 +762,7 @@ function Skin.glyph(button, kind)
   local function bar(key, w, h, x, y)
     local tex = button.waymarkGlyph[key]
     if not tex then
-      tex = newTex(button, "OVERLAY", 3)
+      tex = unsnap(newTex(button, "OVERLAY", 3))
       button.waymarkGlyph[key] = tex
     end
     tex:ClearAllPoints()
@@ -590,7 +785,9 @@ function Skin.glyph(button, kind)
     tex:ClearAllPoints()
     tex:SetSize(16, 16)
     tex:SetPoint("CENTER", button, "CENTER", 0, 0)
-    if pcall(tex.SetTexture, tex, GEAR_TEXTURE) then
+    -- 0.10.1 nach Prüfung: auch der Rückgabewert zählt (SetTexture liefert false, wenn die Datei fehlt; Annahme, im Spiel prüfen)
+    local okTex, set = pcall(tex.SetTexture, tex, GEAR_TEXTURE)
+    if okTex and set ~= false then
       tex:Show()
     else
       tex:Hide()
@@ -710,7 +907,7 @@ local function buildShape(button, rows)
         while c < #line and string.sub(line, c + 1, c + 1) == "X" do
           c = c + 1
         end
-        local tex = newTex(button, "OVERLAY", 3)
+        local tex = unsnap(newTex(button, "OVERLAY", 3))
         tex:SetSize(c - from + 1, 1)
         tex:SetPoint("TOPLEFT", button, "CENTER", x0 + from - 1, y0 - (r - 1))
         Theme.fill(tex, "symGlyph")
@@ -735,13 +932,21 @@ function Skin.paintSymbol(button, enabled, selected)
     shown = "starLine"
   end
   local role = enabled and "symGlyph" or "symOffGlyph"
+  -- 0.10.1 nach Prüfung: die Rolle wird je Form gemerkt und beim Zeigen immer angewendet (vorher galt eine Rolle für alle Formen: eine Form, die
+  -- ausgeschaltet gebaut und später gezeigt wurde, behielt die falsche Farbe)
+  sym.roles = sym.roles or {}
   for key, list in pairs(sym.shapes) do
     local visible = key == shown
     for _, tex in ipairs(list) do
       tex:SetShown(visible)
-      if visible and sym.role ~= role then
+      if visible and sym.roles[key] ~= role then
         Theme.fill(tex, role)
       end
+    end
+    if visible then
+      sym.roles[key] = role
+    else
+      sym.roles[key] = nil -- versteckt: beim nächsten Zeigen neu färben
     end
   end
   sym.role = role

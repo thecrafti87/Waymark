@@ -662,7 +662,10 @@ function Theme.setWindowAlpha(parts, alpha)
     return
   end
   parts.alpha = alpha
-  if isWarm() then
+  if parts.bare then
+    -- Fenster ohne Pergament-Baukasten (Zauberbuch, zum Beispiel die Meldung "Ziel erreicht" mit ihrer Erfolgsgrafik): dunkler Grund darunter
+    fill(parts.bg, parts.bgRole or "toastGoal", alpha)
+  elseif isWarm() then
     gradient(parts.bg, "VERTICAL", "bgBottom", "bgTop", 1, alpha)
   else
     fill(parts.bg, parts.bgRole or (parts.popup and "popupBg" or "bgTop"), alpha)
@@ -716,17 +719,18 @@ end
 
 -- Gibt einem Frame das Aussehen eines Fensters. opts: alpha, popup (Menü, Rückfrage), head (Kopfzeile mit Glanz), title (Titeltext),
 -- close (Schließen-Knopf), onClose, template (das Fenster bringt sein Aussehen schon mit: nichts zeichnen), titleX, titleY,
--- noOrnament (Zauberbuch: ohne die feine Zierlinie innen), noFade (Zauberbuch: kein weiches Einblenden, weil das Fenster ein eigenes hat).
+-- noOrnament (Zauberbuch: ohne die feine Zierlinie innen), noFade (Zauberbuch: kein weiches Einblenden, weil das Fenster ein eigenes hat),
+-- bare (Zauberbuch: kein Pergament und kein Metallrahmen, weil das Fenster seine eigene Grafik mitbringt: ein dunkler Grund mit der Rolle bgRole).
 -- Liefert parts: frame, bg, head, title, close, setAlpha.
 function Theme.window(frame, opts)
   opts = opts or {}
-  local parts = { frame = frame, alpha = opts.alpha or 0.95, popup = opts.popup, bgRole = opts.bgRole }
+  local parts = { frame = frame, alpha = opts.alpha or 0.95, popup = opts.popup, bgRole = opts.bgRole, bare = (opts.bare and Theme.book()) or nil }
   local book = Theme.book() and ns.Skin ~= nil
   if opts.popup and book then
     parts.alpha = 1 -- Zauberbuch: Menüs und Rückfragen sind ganz deckend, sonst schimmert die Seite dahinter durch
   end
   local warm = isWarm()
-  local paper = book and not opts.template
+  local paper = book and not opts.template and not parts.bare
   if not opts.template then
     parts.bg = newTex(frame, "BACKGROUND", -4)
     if warm then
@@ -741,14 +745,35 @@ function Theme.window(frame, opts)
       parts.paper = true
       parts.art, parts.artCropped = Skin_parchment(frame)
       parts.metal = ns.Skin.smallMetal(frame)
-      local out = parts.metal and (parts.metal.outer - 2) or -3 -- das Pergament reicht bis unter die Kanten des Rahmens (der sitzt außen)
-      parts.art:SetPoint("TOPLEFT", frame, "TOPLEFT", -out, out)
-      parts.art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", out, -out)
-      parts.fringe = out
       -- Mitte der sichtbaren Kopfleiste (0.10.1 Feinschliff): sie reicht von der Innenkante des oberen Rahmens (pad über dem Fenster; ohne
       -- Rahmen 4 darunter) bis zur Goldlinie (HEAD + 1 darunter). Titel und Kopf-Knöpfe sitzen auf dieser Mitte, auf einer Linie.
       local top = parts.metal and parts.metal.pad or -4
       parts.headCenter = -math.floor((HEAD + 1 - top) / 2 + 0.5)
+      -- Pergament und Kopfleiste reichen bis unter die Kanten des Rahmens (der sitzt außen). 0.10.1 nach Prüfung: das Maß folgt der Größe des Fensters
+      -- (Skin.smallMetal: kleine Fenster bekommen schmalere Kanten oder nur eine Goldlinie) und wird bei jeder Änderung neu verankert.
+      parts.layoutPaper = function()
+        local out = parts.metal and parts.metal.fitOut or -3
+        parts.art:ClearAllPoints()
+        parts.art:SetPoint("TOPLEFT", frame, "TOPLEFT", -out, out)
+        parts.art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", out, -out)
+        parts.fringe = out
+        if parts.head then
+          local headIn = parts.metal and -out or 4
+          parts.head:ClearAllPoints()
+          parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -headIn)
+          parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -headIn)
+          parts.head:SetHeight(HEAD - headIn + 1)
+          parts.sep:ClearAllPoints()
+          parts.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -HEAD - 1)
+          parts.sep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -HEAD - 1)
+        end
+      end
+      parts.layoutPaper()
+      if parts.metal then
+        parts.metal.onFit = function()
+          parts.layoutPaper()
+        end
+      end
     end
     Theme.setWindowAlpha(parts, parts.alpha)
     if warm then
@@ -758,8 +783,8 @@ function Theme.window(frame, opts)
         parts.edges = newEdges(frame, "BORDER", 1, 0, 1, "border")
       end
       if opts.head then
-        -- mit dem Rahmen außen reicht die dunkle Kopfleiste bis unter die Kanten des Rahmens (outer - 2 über den Rand des Frames hinaus)
-        local headIn = (paper and parts.metal) and -(parts.metal.outer - 2) or (paper and 4 or 1)
+        -- mit dem Rahmen außen reicht die dunkle Kopfleiste bis unter die Kanten des Rahmens (parts.layoutPaper verankert sie)
+        local headIn = (paper and parts.metal) and -(parts.metal.fitOut) or (paper and 4 or 1)
         parts.head = newTex(frame, "BACKGROUND", paper and -1 or -2)
         parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -headIn)
         parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -headIn)
@@ -814,6 +839,30 @@ function Theme.window(frame, opts)
   end
   if paper and ns.Skin and ns.Skin.fadeIn and not opts.noFade then
     ns.Skin.fadeIn(frame) -- 0.10.1 Feinschliff: weiches Einblenden (0,15 s) beim Öffnen, über die Einstellung "Effekte" abschaltbar
+  end
+  if paper and opts.head and parts.metal then
+    -- 0.10.1 nach Prüfung: die ganze sichtbare Kopfleiste zieht das Fenster, auch der Teil über dem Frame bis zur Innenkante des Rahmens und die
+    -- Seiten davon; Klicks dort gehen nicht ins Spiel. Die Griff-Fläche liegt unter allen Knöpfen der Kopfleiste und reicht das Ziehen an die
+    -- Behandlung des Fensters weiter (Position speichern, Sperre usw. bleiben bei seinem Besitzer).
+    local pad = parts.metal.pad
+    parts.grab = CreateFrame("Frame", nil, frame)
+    parts.grab:SetPoint("TOPLEFT", frame, "TOPLEFT", -pad, pad)
+    parts.grab:SetPoint("TOPRIGHT", frame, "TOPRIGHT", pad, pad)
+    parts.grab:SetHeight(HEAD + 1 + pad)
+    parts.grab:EnableMouse(true)
+    parts.grab:RegisterForDrag("LeftButton")
+    parts.grab:SetScript("OnDragStart", function()
+      local handler = frame:GetScript("OnDragStart")
+      if handler then
+        handler(frame)
+      end
+    end)
+    parts.grab:SetScript("OnDragStop", function()
+      local handler = frame:GetScript("OnDragStop")
+      if handler then
+        handler(frame)
+      end
+    end)
   end
   frame.waymarkWin = parts -- der Probelauf prüft damit Rahmen und Grund aller Fenster
   return parts
@@ -939,8 +988,14 @@ local function paintButton(button)
   end
   if kind == "card" then
     local border = (hover or selected) and "accent" or "cardBorder"
-    edgeColor(button.waymarkEdges, border)
-    fill(button.waymarkFace, "card", (hover and 0.08) or nil)
+    if Theme.book() then
+      -- Zauberbuch (0.10.1 nach Prüfung): Karte wie im Buch, feiner Goldrand bei Auswahl, weiches Leuchten unter der Maus
+      edgeColor(button.waymarkEdges, selected and "goldEdge" or (hover and "goldEdge" or "cardBorder"), (selected and 1) or (hover and 0.6) or nil)
+      fill(button.waymarkFace, (hover or selected) and "hover" or "card", (selected and not hover) and 0.18 or nil)
+    else
+      edgeColor(button.waymarkEdges, border)
+      fill(button.waymarkFace, "card", (hover and 0.08) or nil)
+    end
     Theme.textColor(button.waymarkLabel, selected and "title" or "text")
     button:SetAlpha(enabled and 1 or 0.35)
     return
@@ -1130,6 +1185,9 @@ function Theme.button(parent, width, height, onClick, kind)
     button:SetSize(width, height)
     button.waymarkKind = kind
   end
+  -- 0.10.1 nach Prüfung: auch ein ausgeschalteter Knopf zeigt seinen Tooltip (er sagt, warum er aus ist). Annahme, im Spiel prüfen:
+  -- SetMotionScriptsWhileDisabled gibt es für Knöpfe und lässt OnEnter/OnLeave trotz Disable laufen; fehlt es, bleibt alles wie bisher.
+  pcall(button.SetMotionScriptsWhileDisabled, button, true)
   if onClick then
     button:SetScript("OnClick", onClick)
   end
@@ -1162,9 +1220,10 @@ function Theme.select(frame, on)
     return
   end
   if not frame.waymarkSel then
+    local role = Theme.book() and "goldEdge" or "accent" -- Zauberbuch: feiner Goldrand bei Auswahl
     frame.waymarkSel = {
-      outer = newEdges(frame, "BORDER", 3, 0, 1, "accent"),
-      inner = newEdges(frame, "BORDER", 3, 1, 1, "accent"),
+      outer = newEdges(frame, "BORDER", 3, 0, 1, role),
+      inner = newEdges(frame, "BORDER", 3, 1, 1, role),
     }
     edgeShown(frame.waymarkSel.outer, false)
     edgeShown(frame.waymarkSel.inner, false)

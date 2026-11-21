@@ -495,8 +495,8 @@ local function buildDock()
   frame:SetSize(DOCK_W, DOCK_H + (book and 12 or 0))
   pcall(frame.SetFrameStrata, frame, "HIGH")
   frame:EnableMouse(true)
-  Theme.window(frame, { alpha = 0.95, dark = true })
-  local dock = { frame = frame }
+  local win = Theme.window(frame, { alpha = 0.95, dark = true })
+  local dock = { frame = frame, win = win }
   dock.title = Theme.text(frame, "rowTitle")
   dock.title:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -6 - py)
   dock.title:SetWidth(DOCK_W - 2 * px)
@@ -542,7 +542,10 @@ local function anchorDock(dock)
   end
   if dock.anchored ~= host then
     dock.frame:ClearAllPoints()
-    dock.frame:SetPoint("TOPLEFT", host, "BOTTOMLEFT", 0, -2) -- unter dem Fenster des Auktionshauses, am linken Rand
+    -- unter dem Fenster des Auktionshauses, am linken Rand; im Zauberbuch (0.10.1 nach Prüfung) um die Rahmenbreite (outer) nach unten und
+    -- nach rechts, damit Rahmen und Pergament nicht über dem Fenster des Spiels liegen
+    local outer = (Theme.book() and dock.win and dock.win.metal and dock.win.metal.outer) or 0
+    dock.frame:SetPoint("TOPLEFT", host, "BOTTOMLEFT", outer, -2 - outer)
     pcall(dock.frame.SetClampedToScreen, dock.frame, true)
     dock.anchored = host
     dock.hooks = dock.hooks or {}

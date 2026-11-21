@@ -581,6 +581,13 @@ function Page.build(page)
   ui.note:SetWidth(layout.rowW)
   pcall(ui.note.SetWordWrap, ui.note, true)
   pcall(ui.note.SetMaxLines, ui.note, 3)
+  -- 0.10.1 nach Prüfung (Zauberbuch): solange der Knopf aus ist, steht ein kurzer Satz sichtbar darunter, warum (der Tooltip sagt mehr)
+  ui.offNote = makeText(h, "note")
+  ui.offNote:SetWidth(160)
+  ui.offNote:SetJustifyH("RIGHT")
+  pcall(ui.offNote.SetWordWrap, ui.offNote, true)
+  pcall(ui.offNote.SetMaxLines, ui.offNote, 2)
+  ui.offNote:Hide()
 end
 
 -- Stand der Preise: Satz und Erklärung
@@ -683,6 +690,24 @@ function Page.layout(top)
     if not showNote then
       height = 28
     end
+    -- 0.10.1 nach Prüfung: ein ausgeschalteter Knopf erklärt sich: der kurze Satz steht darunter (Am Auktionshaus möglich.); im leeren Zustand
+    -- steht der lange Satz ohnehin da
+    local offText
+    if not showNote and not running then
+      local can, reason = Scan.canStart()
+      if can ~= true then
+        offText = (reason == "goldNeedAH" and L.goldOffShort) or (reason and L[reason]) or nil
+      end
+    end
+    ui.offNote:ClearAllPoints()
+    ui.offNote:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, -28)
+    ui.offNote:SetText(offText or "")
+    ui.offNote:SetShown(offText ~= nil)
+    if offText then
+      height = 28 + textHeight(ui.offNote, 14, 28) + 2
+    end
+  else
+    ui.offNote:Hide()
   end
   h:SetHeight(height)
   return height
