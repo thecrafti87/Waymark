@@ -4,6 +4,8 @@ local ADDON, ns = ...
 --   langfristig: bei einer gemerkten Fraktion eine Ziel-Stufe (Freundlich bis Ehrfürchtig, wie bisher) oder ein Gesamtwert in Punkten
 --   heute: der Zuwachs an Rufpunkten seit dem Anlegen (Gesamtwert jetzt minus Gesamtwert beim Anlegen)
 -- Gemessen wird der Gesamtwert (value aus dem Bestand: bei beiden Schnittstellen absolut über alle Stufen).
+-- 0.11.3: Wählbar sind auch Fraktionen, die das Ruffenster nicht listet (Katalog in Data/Factions.lua, "noch nicht getroffen").
+-- Dazu zeigt jeder offene Schritt, wie man den Ruf bekommt (die Wege des Katalogs, eigene Daten, im Spiel ungeprüft).
 
 local Compat = ns.Compat
 local L = ns.L
@@ -39,6 +41,29 @@ local function findFaction(rec, goal)
   return nil
 end
 
+-- Katalogeintrag (Data/Factions.lua) zu einer Fraktionsnummer; nil ohne Katalog oder wenn die Nummer fehlt
+local function catalogEntry(id)
+  local catalog = ns.Factions
+  return catalog and type(id) == "number" and catalog.byId[id] or nil
+end
+
+-- Der Schritt zum Ruf, dazu die Wege des Katalogs (0.11.3). Der erste Schritt behält seinen Titel; sein Hinweis nennt, dass darunter die
+-- Wege stehen. Jeder Weg ist ein eigener reiner Hinweisschritt (info = true): er zählt nicht als offener Schritt der Leiste und des Plans.
+-- Ohne Wege im Katalog bleibt der alte Hinweis.
+local function withWays(first, factionID)
+  local entry = catalogEntry(factionID)
+  local steps = { first }
+  if not entry or #entry.ways == 0 then
+    first.hint = L.stepRepHint
+    return steps
+  end
+  first.hint = L.stepRepWaysHint
+  for index, text in ipairs(ns.Factions.wayTexts(entry)) do
+    steps[#steps + 1] = { key = "repway" .. index, kind = "other", done = false, info = true, benefit = 10, title = text }
+  end
+  return steps
+end
+
 -- Stufengröße: aus Anfang und Ende der Stufe, wenn lesbar, sonst aus der Tabelle
 local function stageSize(faction)
   if type(faction.min) == "number" and type(faction.max) == "number" and faction.max > faction.min then
@@ -62,6 +87,17 @@ local function evaluate(goal, ctx)
   end
   local faction = findFaction(rec, goal)
   if not faction or type(faction.standing) ~= "number" then
+    -- Noch nicht getroffen: bei einem Ziel nach Stufe zählt der Balken erst, wenn die Fraktion im Ruffenster steht
+    local entry = catalogEntry(goal.param)
+    if entry and goal.span ~= "today" and goal.mode ~= "points" then
+      local want = goal.target or MAX_STANDING
+      local name = ns.Factions.name(entry)
+      return {
+        title = string.format(L.goalRepCard, name, standingName(want)),
+        progress = 0, done = false, summary = L.repUnmetSummary, target = want,
+        steps = withWays({ key = "rep", kind = "other", done = false, benefit = 30, title = string.format(L.stepRep, name, standingName(want)) }, goal.param),
+      }
+    end
     return { progress = 0, unavailable = "reasonGoalNoRep" }
   end
   local target = goal.target or MAX_STANDING
@@ -80,10 +116,10 @@ local function evaluate(goal, ctx)
       valueText = Goals.numberText(gained, target), current = gained, target = target,
     }
     if not result.done then
-      result.steps[1] = {
+      result.steps = withWays({
         key = "rep", kind = "other", done = false, benefit = 30,
-        title = string.format(L.stepRepToday, ns.formatNumber(target - gained), faction.name), hint = L.stepRepHint,
-      }
+        title = string.format(L.stepRepToday, ns.formatNumber(target - gained), faction.name),
+      }, faction.factionID)
     end
     return result
   end
@@ -110,10 +146,10 @@ local function evaluate(goal, ctx)
       valueText = standingText(faction), current = have, target = target,
     }
     if not result.done then
-      result.steps[1] = {
+      result.steps = withWays({
         key = "rep", kind = "other", done = false, benefit = 30,
-        title = string.format(L.stepRepToday, ns.formatNumber(target - have), faction.name), hint = L.stepRepHint,
-      }
+        title = string.format(L.stepRepToday, ns.formatNumber(target - have), faction.name),
+      }, faction.factionID)
     end
     return result
   end
@@ -137,11 +173,11 @@ local function evaluate(goal, ctx)
     valueText = standingText(faction), target = target,
   }
   if standing < target then
-    -- Wie man den Ruf bekommt, weiß GoalHub nicht: ein ehrlicher Schritt ohne Zeitangabe
-    result.steps[1] = {
+    -- Ein Schritt ohne Zeitangabe; die Wege dahinter stammen aus dem Katalog, ohne Eintrag gibt es den ehrlichen Hinweis
+    result.steps = withWays({
       key = "rep", kind = "other", done = false, benefit = 30,
-      title = string.format(L.stepRep, faction.name, standingName(target)), hint = L.stepRepHint,
-    }
+      title = string.format(L.stepRep, faction.name, standingName(target)),
+    }, faction.factionID)
   end
   return result
 end
@@ -186,6 +222,37 @@ local function factionsOf(ctx, span)
   return out
 end
 
+-- Fraktionen des Katalogs für die Seite des Charakters, die in seinem Bestand fehlen oder dort ohne lesbare Stufe stehen (0.11.3).
+-- Ist die Seite unbekannt, kommen alle. Alphabetisch nach Name.
+local function unmetFactions(ctx)
+  local catalog = ns.Factions
+  if not catalog then
+    return {}
+  end
+  local have = {}
+  for _, faction in ipairs(factionsOf(ctx, "long")) do
+    have[faction.factionID] = true
+  end
+  local side = ctx.me and ctx.me.faction
+  if side ~= "Alliance" and side ~= "Horde" then
+    side = nil
+  end
+  local out = {}
+  for _, entry in ipairs(catalog.list) do
+    if not have[entry.id] and (entry.side == nil or side == nil or entry.side == side) then
+      out[#out + 1] = { entry = entry, name = catalog.name(entry) }
+    end
+  end
+  table.sort(out, function(a, b)
+    local x, y = string.lower(a.name), string.lower(b.name)
+    if x ~= y then
+      return x < y
+    end
+    return a.entry.id < b.entry.id
+  end)
+  return out
+end
+
 Goals.register({
   id = "reputation",
   order = 40,
@@ -208,19 +275,26 @@ Goals.register({
     return MIN_NEW_STANDING, MAX_STANDING
   end,
   offer = function(ctx, span)
-    if #factionsOf(ctx, span) == 0 then
+    if #factionsOf(ctx, span) == 0 and (span == "today" or #unmetFactions(ctx) == 0) then
       return false, (span == "today") and "reasonOfferNoRepValue" or "reasonGoalNoRep"
     end
     return true
   end,
   validate = function(draft, ctx, span)
-    if not findFaction(ctx.me or {}, draft) then
+    local faction = findFaction(ctx.me or {}, draft)
+    if not faction and not catalogEntry(draft.param) then
       return "goalErrParam"
     end
     if draft.mode ~= nil and draft.mode ~= "points" and draft.mode ~= "standing" then
       return "goalErrParam"
     end
-    local faction = findFaction(ctx.me, draft)
+    if not faction then
+      -- Noch nicht getroffen (nur im Katalog): ohne lesbaren Wert geht nur ein langfristiges Ziel nach Stufe
+      if span == "today" or draft.mode == "points" then
+        return "goalErrNoValue"
+      end
+      return nil
+    end
     if (span == "today" or draft.mode == "points") and type(faction.value) ~= "number" then
       return "goalErrNoValue"
     end
@@ -246,6 +320,12 @@ Goals.register({
     local values = {}
     for _, faction in ipairs(list) do
       values[#values + 1] = { key = faction.factionID, name = faction.name, standing = faction.standing }
+    end
+    if span ~= "today" then
+      -- Danach die Fraktionen, die der Charakter noch nicht getroffen hat (ohne lesbaren Wert gibt es für "heute" nichts zu messen)
+      for _, unmet in ipairs(unmetFactions(ctx)) do
+        values[#values + 1] = { key = unmet.entry.id, name = unmet.name, unmet = true }
+      end
     end
     if span == "today" then
       return {

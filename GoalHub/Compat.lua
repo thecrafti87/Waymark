@@ -200,6 +200,7 @@ Compat.apiList = {
   { "professionInfo", single = "GetProfessionInfo" },
   { "numFactions", modern = "C_Reputation.GetNumFactions", alt = "GetNumFactions" },
   { "factionInfo", modern = "C_Reputation.GetFactionDataByIndex", alt = "GetFactionInfo" },
+  { "factionByID", modern = "C_Reputation.GetFactionDataByID", alt = "GetFactionInfoByID" },
   { "bagTooltip", modern = "C_TooltipInfo.GetBagItem", alt = "GameTooltip.SetBagItem" },
   { "allRecipeIDs", modern = "C_TradeSkillUI.GetAllRecipeIDs", alt = "GetNumTradeSkills" },
   { "recipeInfo", modern = "C_TradeSkillUI.GetRecipeInfo", alt = "GetTradeSkillInfo" },
@@ -865,8 +866,41 @@ function Compat.professions()
   return firstEmpty
 end
 
+-- Eine Fraktion einzeln nach ihrer Nummer fragen (0.11.3). So kommen auch Fraktionen aus zugeklappten Abschnitten des Ruffensters
+-- in den Bestand. Liefert { name, factionID, standing [, value, min, max] } oder nil, wenn Name oder Stufe nicht lesbar sind.
+-- Annahme, im Spiel prüfen: neu C_Reputation.GetFactionDataByID(id) (Tabelle mit denselben Feldern wie GetFactionDataByIndex),
+-- alt GetFactionInfoByID(id) (gleiche Rückgabereihenfolge wie GetFactionInfo). Ob das Spiel für nie getroffene Fraktionen
+-- überhaupt etwas liefert (und welche Stufe), ist ungeprüft.
+local function readFactionByID(id)
+  local function entryOf(name, standing, value, low, high)
+    if not name or not standing then
+      return nil
+    end
+    local entry = { name = name, factionID = id, standing = standing }
+    if value and low and high and high > low then
+      entry.value, entry.min, entry.max = value, low, high
+    end
+    return entry
+  end
+  local ok, data = try("C_Reputation.GetFactionDataByID", id)
+  if ok and type(data) == "table" and not isSecret(data) and flag(data.isHeader) ~= true then
+    local entry = entryOf(str(data.name), num(data.reaction or data.standingID), num(data.currentStanding),
+      num(data.currentReactionThreshold), num(data.nextReactionThreshold))
+    if entry then
+      return entry
+    end
+  end
+  local r = pack(try("GetFactionInfoByID", id))
+  if r[1] and flag(r[10]) ~= true then
+    -- Reihenfolge: Name, Beschreibung, Stand, min, max, Wert, ...
+    return entryOf(str(r[2]), num(r[4]), num(r[7]), num(r[5]), num(r[6]))
+  end
+  return nil
+end
+
 -- Rufwerte: Liste { name, factionID, standing, value, min, max }. nil, wenn es keinen Weg gibt.
 -- value, min, max (Fortschritt innerhalb der Stufe) stehen nur da, wenn das Spiel sie lesbar liefert.
+-- Im Kampf liest der Aufrufer (Snapshot) nichts; diese Funktion selbst prüft das nicht.
 function Compat.reputations()
   local kind, n = tryBoth("C_Reputation.GetNumFactions", "GetNumFactions")
   n = kind and num(n) or nil
@@ -901,6 +935,25 @@ function Compat.reputations()
         entry.value, entry.min, entry.max = value, low, high
       end
       out[#out + 1] = entry
+    end
+  end
+  -- 0.11.3: Fraktionen des Katalogs (Data/Factions.lua), die das Ruffenster gerade nicht auflistet, einzeln nachfragen.
+  -- Ohne den Katalog läuft alles wie vorher. Kopfzeilen werden dabei nicht auf- oder zugeklappt.
+  local catalog = ns.Factions
+  if type(catalog) == "table" and type(catalog.list) == "table" then
+    local have = {}
+    for _, entry in ipairs(out) do
+      if entry.factionID then
+        have[entry.factionID] = true
+      end
+    end
+    for _, faction in ipairs(catalog.list) do
+      if not have[faction.id] then
+        local entry = readFactionByID(faction.id)
+        if entry then
+          out[#out + 1] = entry
+        end
+      end
     end
   end
   return out

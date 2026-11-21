@@ -455,7 +455,7 @@ function Goals.openSteps()
   local out = {}
   for _, entry in ipairs(Goals.list()) do
     for _, step in ipairs(entry.result.steps) do
-      if not step.done and not step.later then
+      if not step.done and not step.later and not step.info then
         out[#out + 1] = {
           goal = entry, step = step, kind = step.kind, benefit = step.benefit,
           estMinutes = step.estMinutes, title = step.title, hint = step.hint,

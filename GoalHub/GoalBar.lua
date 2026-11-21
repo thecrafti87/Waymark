@@ -565,7 +565,13 @@ local function detailLine(result)
   if result.detail then
     return result.detail
   end
-  local steps = result.steps or {}
+  -- Reine Hinweisschritte (info, z. B. die Wege zum Ruf) sind keine Schritte zum Abarbeiten: sie zählen nicht mit
+  local steps = {}
+  for _, step in ipairs(result.steps or {}) do
+    if not step.info then
+      steps[#steps + 1] = step
+    end
+  end
   for index, step in ipairs(steps) do
     if not step.done and not step.later then
       if #steps > 1 then

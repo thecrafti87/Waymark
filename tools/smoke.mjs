@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.11.2");
+  same("Version", env.ev("ns.version"), "0.11.3");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.11\.2 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.11\.3 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -669,6 +669,12 @@ function zusatzCompat(env) {
     { name: "Orgrimmar", factionID: 76, standing: 5 },
     { name: "Dunkelmond-Jahrmarkt", factionID: 909, standing: 4 },
   ]);
+  // 0.11.3: Katalog-Fraktionen, die das Ruffenster nicht listet (zugeklappter Abschnitt), kommen einzeln über ihre Nummer dazu
+  env.exec("Mock.world.reputationsById = { [21] = { name = 'Beutebucht', standing = 5, value = 100, min = 0, max = 6000 }, [909] = { name = 'Doppelt', standing = 8 }, [72] = { name = 'Kopfzeile', standing = 4, isHeader = true }, [999999] = { name = 'Nicht im Katalog', standing = 4 } }");
+  const byIdList = env.ev("C.reputations()");
+  same("reputations: eine Katalog-Fraktion, die nur per Nummer lesbar ist, wird aufgenommen (Kopfzeile, doppelte und Nicht-Katalog-Nummern nicht)", byIdList.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4], ["Beutebucht", 21, 5]]);
+  same("reputations: die Werte der nachgefragten Fraktion (Gesamtwert, Anfang und Ende der Stufe) stimmen", byIdList.filter((r) => r.factionID === 21).map((r) => [r.value, r.min, r.max]), [[100, 0, 6000]]);
+  env.exec("Mock.world.reputationsById = {}");
   const tip = env.ev("(C.tooltipLines(0, 2))");
   ok("tooltipLines: Rezept-Text", tip.includes("Rezept: Eisenschwert") && tip.includes("Erfordert Schmiedekunst (50)"), tip);
   ok("tooltipLines: unbekanntes Rezept ohne 'Bereits bekannt'", !tip.includes("Bereits bekannt"), tip);
@@ -825,7 +831,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Farm/Session.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua", "Auction/Page.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Farm/Session.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua", "Auction/Page.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -2441,8 +2447,11 @@ function ablaufG3_WeitereZiele(env) {
   // Ruf
   const reps = (standing, extra = {}) => [{ name: "Orgrimmar", factionID: 76, standing, ...extra }];
   r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(4, { value: 500, min: 0, max: 3000 }) });
-  ok("G3 Ruf offen: Balken aus Stufe und Fortschritt (500 von 3000)", near(r.result.progress, 500 / 3000) && !r.result.done && r.result.steps.length === 1 && r.result.steps[0].estMinutes === undefined, r.result);
-  ok("G3 Ruf: der Schritt sagt ehrlich, dass GoalHub nicht weiß, wie man den Ruf bekommt", /weiß nicht/.test(r.result.steps[0].hint), r.result.steps[0].hint);
+  ok("G3 Ruf offen: Balken aus Stufe und Fortschritt (500 von 3000), der erste Schritt ohne Zeitangabe", near(r.result.progress, 500 / 3000) && !r.result.done && r.result.steps[0].key === "rep" && r.result.steps[0].estMinutes === undefined, r.result);
+  ok("G3 Ruf: Fraktion mit Katalog-Wegen: der Hinweis des ersten Schritts verweist auf die Wege (0.11.3), nicht mehr auf 'weiß nicht'", /So bekommst du den Ruf/.test(r.result.steps[0].hint) && !/weiß nicht/.test(r.result.steps[0].hint), r.result.steps[0].hint);
+  ok("G3 Ruf: die zwei Wege der Hauptstadt stehen als eigene Hinweisschritte dahinter (ohne Haken, ohne Zeit)", r.result.steps.length === 3 && r.result.steps.slice(1).every((s, i) => s.info === true && s.done === false && s.key === `repway${i + 1}` && s.kind === "other" && s.estMinutes === undefined && s.benefit < r.result.steps[0].benefit) && /Hauptstadt/.test(r.result.steps[1].title), r.result.steps);
+  r = evalGoal({ id: "reputation", char: KEY, param: 999, target: 5, from: 4 }, { reputations: [{ name: "Fremde Fraktion", factionID: 999, standing: 4 }] });
+  ok("G3 Ruf: Fraktion ohne Katalog-Eintrag: weiter der ehrliche Hinweis 'weiß nicht', nur ein Schritt", r.result.steps.length === 1 && /weiß nicht/.test(r.result.steps[0].hint), r.result.steps);
   r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(4) });
   ok("G3 Ruf ohne lesbaren Fortschritt: Balken 0, kein Fehler", r.result.progress === 0 && !r.result.unavailable);
   r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(5) });
@@ -2453,6 +2462,55 @@ function ablaufG3_WeitereZiele(env) {
   setGoals(env, []);
   same("G3 Ruf: je Fraktion die nächsthöhere Stufe, 'Ehrfürchtig' ist die Grenze (nichts darüber)", optionsOf("reputation").map((o) => [o.goal.param, o.goal.target]), [[1, 5], [3, 8]]);
   same("G3 Ruf: der Stufenname kommt aus dem Spiel", env.ev("ns.Goals.standingName(8)"), "Ehrfürchtig");
+
+  // 0.11.3: alle Fraktionen wählbar, Wege zum Ruf
+  const facCatalog = env.ev(`(function() local out = {} for _, f in ipairs(ns.Factions.list) do
+    local good = type(f.id) == "number" and type(f.name) == "string" and #f.ways > 0
+    for _, lang in ipairs({ "de", "en" }) do
+      local t = ns.texts[lang]
+      if type(t[f.name]) ~= "string" or t[f.name] == "" then good = false end
+      for _, w in ipairs(f.ways) do if type(t[w]) ~= "string" or t[w] == "" then good = false end end
+    end
+    out[#out + 1] = { f.id, good }
+  end return out end)()`);
+  ok("G3 Katalog: jede Fraktion hat Nummer, Namen und mindestens einen Weg in Deutsch und Englisch", facCatalog.length >= 30 && facCatalog.every(([, good]) => good), facCatalog.filter(([, good]) => !good));
+  ok("G3 Katalog: die Nummern sind eindeutig", new Set(facCatalog.map(([id]) => id)).size === facCatalog.length);
+  const unmetIds = (side, span = "long") => {
+    putChar(env, KEY, { ...base, faction: side, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5 }] });
+    return env.ev(`(function() local t = {} for _, f in ipairs(ns.Goals.fields("reputation", ${JSON.stringify(span)})[1].values) do t[#t + 1] = { f.key, f.unmet == true, f.name } end return t end)()`);
+  };
+  const hordeValues = unmetIds("Horde");
+  const hordeUnmet = hordeValues.filter(([, unmet]) => unmet).map(([id]) => id);
+  ok("G3 Auswahl (Horde): Bestand zuerst, dann die noch nicht getroffenen; keine Allianz-Fraktion, neutrale und eigene Seite da", hordeValues[0][0] === 76 && hordeValues[0][1] === false && hordeUnmet.includes(81) && hordeUnmet.includes(21) && hordeUnmet.includes(729) && !hordeUnmet.includes(72) && !hordeUnmet.includes(47) && !hordeUnmet.includes(730) && !hordeUnmet.includes(76), hordeValues);
+  const allyUnmet = unmetIds("Alliance").filter(([, unmet]) => unmet).map(([id]) => id);
+  ok("G3 Auswahl (Allianz): keine Horde-Fraktion, neutrale und eigene Seite da", allyUnmet.includes(72) && allyUnmet.includes(21) && allyUnmet.includes(730) && !allyUnmet.includes(81) && !allyUnmet.includes(729) && !allyUnmet.includes(530), allyUnmet);
+  const unknownSideUnmet = unmetIds(undefined).filter(([, unmet]) => unmet).map(([id]) => id);
+  ok("G3 Auswahl: bei unbekannter Seite kommen alle", unknownSideUnmet.includes(72) && unknownSideUnmet.includes(81), unknownSideUnmet);
+  const unmetNames = hordeValues.filter(([, unmet]) => unmet).map(([, , name]) => name.toLowerCase());
+  same("G3 Auswahl: die noch nicht getroffenen stehen alphabetisch", unmetNames, [...unmetNames].sort());
+  ok("G3 Auswahl 'heute': keine noch nicht getroffene Fraktion", unmetIds("Horde", "today").every(([, unmet]) => !unmet), unmetIds("Horde", "today"));
+  // Ziel auf eine noch nicht getroffene Fraktion
+  putChar(env, KEY, { ...base, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5, value: 100, min: 0, max: 3000 }] });
+  setGoals(env, []);
+  const unmetGoal = make(env, { id: "reputation", span: "long", param: 21, target: 6 });
+  same("G3 Ziel auf eine noch nicht getroffene Fraktion lässt sich anlegen", unmetGoal.err, null);
+  r = goalList(env)[0];
+  ok("G3 noch nicht getroffen: Fortschritt 0, nicht erledigt, kein 'unavailable', Name aus dem Katalog im Titel", r.result.progress === 0 && !r.result.done && !r.result.unavailable && /Beutebucht/.test(r.result.title), r.result);
+  same("G3 noch nicht getroffen: die Zusammenfassung sagt es", r.result.summary, "Noch nicht getroffen. Der Balken zählt, sobald die Fraktion in deinem Ruffenster steht.");
+  ok("G3 noch nicht getroffen: die Wege des Dampfdruckkartells stehen als Schritte da", r.result.steps.length === 3 && /So bekommst du den Ruf/.test(r.result.steps[0].hint) && /Piraten/.test(r.result.steps[2].title), r.result.steps);
+  same("G3 noch nicht getroffen: 'heute' und Punkte lassen sich nicht anlegen", [make(env, { id: "reputation", span: "today", param: 369, target: 100 }).err, make(env, { id: "reputation", span: "long", mode: "points", param: 369, target: 3000 }).err], ["goalErrNoValue", "goalErrNoValue"]);
+  same("G3 unbekannte Fraktion (nicht im Katalog, nicht im Bestand) wird weiter abgelehnt", make(env, { id: "reputation", span: "long", param: 424242, target: 6 }).err, "goalErrParam");
+  // Sobald die Fraktion im Bestand steht, rechnet dasselbe Ziel normal
+  putChar(env, KEY, { ...base, reputations: [{ name: "Beutebucht", factionID: 21, standing: 5, value: 100, min: 0, max: 6000 }] });
+  r = goalList(env)[0];
+  ok("G3 jetzt im Bestand: dasselbe Ziel rechnet normal (Stufe 5, Ziel 6, 100 von 6000)", near(r.result.progress, 100 / 6000) && r.result.summary !== "Noch nicht getroffen. Der Balken zählt, sobald die Fraktion in deinem Ruffenster steht." && /Beutebucht/.test(r.result.title) && r.result.steps.length === 3, r.result);
+  // schlechter Start: der Hinweis steht als erster Weg
+  putChar(env, KEY, { ...base, reputations: [{ name: "Holzschlundfeste", factionID: 576, standing: 4 }] });
+  r = evalGoal({ id: "reputation", char: KEY, param: 576, target: 5, from: 4 }, { reputations: [{ name: "Holzschlundfeste", factionID: 576, standing: 4 }] });
+  same("G3 schlechter Start: der erste Weg ist der Hinweis darauf", r.result.steps[1].title, "Du startest hier mit schlechtem Ruf.");
+  // Die Wege sind keine offenen Schritte der Leiste und des Plans, und sie zählen nicht in "Schritt x von y"
+  ok("G3 Wege: Goals.openSteps liefert nur den ersten Schritt", env.ev(`(function() local n = 0 for _, s in ipairs(ns.Goals.openSteps()) do if s.goal.goal.id == "reputation" then n = n + 1 end end return n end)()`) === 1);
+  setGoals(env, []);
 
   // Twink
   putChar(env, "Zweit-Testrealm", { name: "Zweit", realm: "Testrealm", class: "WARRIOR", level: 20, seen: { bags: 1700000000 } });
@@ -2645,7 +2703,7 @@ function ablaufG7_Grenzfaelle(env) {
   bare.exec("ns.db.chars[ns.charKey()].professions = {} ns.db.chars[ns.charKey()].reputations = {} ns.Goals.invalidate()");
   const optionKinds = bare.ev("(function() local t = {} for _, a in ipairs(ns.Goals.available()) do t[#t+1] = a.id end return t end)()");
   ok("G7 keine Berufe und kein Ruf lesbar: keine Beruf- und Ruf-Ziele angeboten, kein Fehler", !optionKinds.includes("profession") && !optionKinds.includes("reputation"), optionKinds);
-  bare.exec(`ns.db.goals = { { id = "profession", char = ns.charKey(), param = "Schmiedekunst", target = 150 }, { id = "reputation", char = ns.charKey(), param = 76, target = 5 } } ns.Goals.invalidate()`);
+  bare.exec(`ns.db.goals = { { id = "profession", char = ns.charKey(), param = "Schmiedekunst", target = 150 }, { id = "reputation", char = ns.charKey(), param = 424242, target = 5 } } ns.Goals.invalidate()`);
   const missing = goalList(bare);
   same("G7 gespeicherte Ziele ohne lesbare Daten: verständliche Hinweise", missing.map((x) => x.result.unavailable), ["reasonGoalNoProfession", "reasonGoalNoRep"]);
   bare.clean("G7 fehlende Schnittstellen");
@@ -7717,7 +7775,7 @@ function ablaufB1e_KachelnKampf(env) {
   same("B1 ein Klick auf eine ausgegraute Kachel bringt nicht weiter", w.step(), 1);
   env.exec("ns.db.chars[ns.charKey()].reputations = {}");
   w.open();
-  ok("B1 Ruf ohne lesbare Fraktion: ausgegraut mit Grund 'Öffne einmal das Rufänderungsfenster'", w.tileEnabled("reputation") === false && /Rufänderungsfenster/.test(w.tileWhy("reputation")), w.tileWhy("reputation"));
+  ok("B1 Ruf ohne lesbare Fraktion: die Kachel bleibt wählbar (seit 0.11.3 bietet der Katalog Fraktionen an, die noch nicht getroffen sind)", w.tileEnabled("reputation") === true, w.tileWhy("reputation"));
   env.exec("ns.db.chars = { [ns.charKey()] = { name = 'Waldläufer', realm = 'Testrealm', seen = {} } }");
   if (nothing) return env.clean("B1 Kacheln");
   // Kampf: das Fenster bleibt offen, die Knöpfe sind aus, es wird nichts gelesen
@@ -8920,7 +8978,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.11.2", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.11.3", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9086,7 +9144,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.11.2", env.ev("ns.version"), "0.11.2");
+  same("E1 Version 0.11.3", env.ev("ns.version"), "0.11.3");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9581,7 +9639,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.11.2", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.11.3", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13025,7 +13083,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.11.2", "0.11.2"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.11.3", "0.11.3"]);
   env.clean("G6");
 }
 

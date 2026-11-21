@@ -618,6 +618,10 @@ local function pickerItems(field)
     local entry = { key = value.key or value.questID, label = nameOfEntry(field, value) }
     if kind == "profession" and value.rank then
       entry.label = string.format(L.wizPickProfession, value.name, value.rank)
+    elseif kind == "faction" and value.unmet then
+      entry.label = string.format(L.wizPickFactionUnmet, value.name) -- 0.11.3: der Ruf ist noch nicht im Ruffenster
+    elseif kind == "faction" and type(value.standing) == "number" then
+      entry.label = string.format(L.wizPickFaction, value.name, Goals.standingName(value.standing))
     elseif kind == "character" and value.level then
       entry.label = string.format(L.wizPickChar, value.name, value.level)
     elseif kind == "quest" and value.isComplete then

@@ -1096,6 +1096,7 @@ local function newWorld()
     mail = {}, -- { sender, money, items = { {id, count} } }
     skills = {}, -- { name, header, rank, max }
     reputations = {}, -- { name, factionID, standing, isHeader, hasRep }
+    reputationsById = {}, -- 0.11.3: Fraktionen, die nur über ihre Nummer lesbar sind (zugeklappte Abschnitte): [id] = { name, standing, value, min, max, isHeader }
     tradeskill = nil, -- { name, recipes = { { name, difficulty, reagents = { {id, count} } } } }
     inCombat = false,
     merchantOpen = false,
@@ -2290,6 +2291,13 @@ local function installModern(opts)
         isHeaderWithRep = f.hasRep == true,
         currentStanding = f.value, currentReactionThreshold = f.min, nextReactionThreshold = f.max }
     end,
+    GetFactionDataByID = function(id)
+      read()
+      local f = (W.reputationsById or {})[id]
+      if not f then return nil end
+      return { name = f.name, factionID = id, reaction = maybeSecret(f.standing), isHeader = f.isHeader == true,
+        currentStanding = f.value, currentReactionThreshold = f.min, nextReactionThreshold = f.max }
+    end,
   }
   M.installChangingModern()
   M.tooltipPostCalls = {}
@@ -2449,6 +2457,13 @@ local function installAlt(opts)
   end
   function GetItemIcon(id) read() local def = M.items[id] return def and def.texture or nil end
   function IsAddOnLoaded(name) return M.loaded[name] == true end
+  function GetFactionInfoByID(id)
+    read()
+    local f = (W.reputationsById or {})[id]
+    if not f then return nil end
+    return f.name, "", maybeSecret(f.standing), f.min or 0, f.max or 1000, f.value or 0, false, false, f.isHeader and 1 or nil, false, false,
+      false, false, id
+  end
   function GetNumFactions() read() return #W.reputations end
   function GetFactionInfo(i)
     read()
