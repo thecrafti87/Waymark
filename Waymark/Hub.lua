@@ -942,7 +942,7 @@ local function resetRow(row)
     row.sub:Hide()
     row.value:SetText("")
     row.value:Hide()
-    row.cardValue, row.cardSub, row.subRole = nil, nil, nil
+    row.cardValue, row.cardSub, row.subRole, row.cardValueW = nil, nil, nil, nil
     row.icon:ClearAllPoints()
     row.icon:SetSize(Skin.METRIC.iconCard, Skin.METRIC.iconCard)
     row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -4)
@@ -956,6 +956,12 @@ local function resetRow(row)
   Compat.callMethod(row.show, "SetEnabled", true)
   Compat.callMethod(row.down, "SetEnabled", true)
   Compat.callMethod(row.hide, "SetEnabled", true)
+  if Theme.book() then
+    for _, name in ipairs({ "show", "down", "hide", "star" }) do
+      Skin.symbolize(row[name], nil) -- Zeilen werden wiederverwendet: ein Symbolknopf wird wieder ein Textknopf
+      row[name]:SetHeight(20)
+    end
+  end
   row.down:Hide()
   row.show:Hide()
   row.hide:Hide()
@@ -999,6 +1005,21 @@ local function fillGoalRow(row, entry)
   row.reason:SetWidth(245)
   row.barObj:SetProgress(result.progress, result.done)
   row.barObj:Show()
+  if Theme.book() then
+    -- 0.10.1 Feinschliff: der Fortschritt steht als Wert rechtsbündig in der Werte-Spalte links neben den Symbolknöpfen ("63 %" oder "2 / 5"),
+    -- der Zweittext ohne die Prozentzahl; der Balken unter dem Titel geht über die volle Textbreite
+    local valueText = result.valueText
+    local percent = string.format(L.goalPercent, math.floor(result.progress * 100 + 0.5))
+    row.cardValue = (type(valueText) == "string" and valueText ~= "" and #valueText <= 10 and not string.find(valueText, "|", 1, true)) and valueText or percent
+    row.cardValueW = 64
+    local parts = {}
+    for _, text in ipairs({ mark, reason }) do
+      if type(text) == "string" and text ~= "" then
+        parts[#parts + 1] = text
+      end
+    end
+    row.cardSub = table.concat(parts, " · ")
+  end
   setButtonText(row.show, L.glyphUp)
   setButtonText(row.down, L.glyphDown)
   setButtonText(row.hide, L.glyphRemove)
@@ -1228,35 +1249,94 @@ local function joinParts(a, b)
   return table.concat(out, " · ")
 end
 
--- Zauberbuch: die Schaltflächen einer Karte sitzen rechts außen auf einer Linie und sind alle gleich breit (die Breite der breitesten
--- Beschriftung, mindestens base)
+-- Zauberbuch (0.10.1 Feinschliff): höchstens EIN roter Text-Knopf je Zeile (die Hauptaktion), alles Weitere ein kleiner quadratischer
+-- Symbolknopf (22) mit demselben Knopftext im Tooltip (Skin.symbolize). Je Art der Zeile: welcher Knopf welches Symbol bekommt. needs: nur,
+-- wenn dieser andere Knopf der Zeile da ist (sonst bleibt der einzige Knopf ein Textknopf).
+local BOOK_SYMBOLS = {
+  goal = { star = "star", show = "up", down = "down", hide = "cross" },
+  carry = { hide = "cross" },
+  plan = { hide = "cross" },
+  active = { hide = "cross" },
+  find = { hide = "cross", needs = "show" },
+  fsession = { down = "edit", hide = "cross" },
+  role = { hide = "more", needs = "show" },
+}
+Hub.BOOK_SYMBOLS = BOOK_SYMBOLS
+local BUTTON_NAMES = { "hide", "down", "show", "star" } -- von rechts nach links
+
+-- Die Maus ist über der Zeile (oder einem ihrer Knöpfe): die Symbolknöpfe sind voll sichtbar, sonst zurückhaltend (Deckkraft 0,55)
+local function symbolHot(row, on)
+  for _, name in ipairs(BUTTON_NAMES) do
+    local button = row[name]
+    if button.waymarkSymbolKind then
+      button.waymarkHot = on
+      if button.waymarkRepaint then
+        button:waymarkRepaint()
+      end
+    end
+  end
+end
+
+local function mouseIsOver(frame)
+  local ok, over = pcall(frame.IsMouseOver, frame)
+  return ok and over == true
+end
+
+-- Setzt die Symbole der Knöpfe dieser Zeile (nach dem Füllen, vor der Anordnung); Zeilen ohne Eintrag bekommen nur Textknöpfe
+local function bookSymbols(row, entry)
+  local map = BOOK_SYMBOLS[entry.kind]
+  for _, name in ipairs(BUTTON_NAMES) do
+    local button = row[name]
+    local kind = map and map[name]
+    if kind and map.needs and not row[map.needs]:IsShown() then
+      kind = nil
+    end
+    Skin.symbolize(button, kind)
+    if not kind then
+      button:SetHeight(20)
+    end
+  end
+  symbolHot(row, row.waymarkRowHot == true)
+end
+
+-- Zauberbuch: die Schaltflächen einer Karte sitzen rechts außen auf einer Linie. Textknöpfe sind alle gleich breit (die Breite der breitesten
+-- Beschriftung, mindestens base), Symbolknöpfe quadratisch (22). Bei Zielen hat jeder Knopf seinen festen Platz, auch wenn er fehlt (Hoch beim
+-- ersten, Runter beim letzten Ziel), damit der Stern in jeder Zeile in derselben Spalte steht.
 local BUTTON_BASE = { goal = 60, fsession = 80, budget = 100, carry = 120 }
 
 local function bookButtons(row, entry)
-  local list = {}
-  for _, button in ipairs({ row.hide, row.down, row.show, row.star }) do
-    if button:IsShown() then
-      list[#list + 1] = button
+  local any = false
+  for _, name in ipairs(BUTTON_NAMES) do
+    if row[name]:IsShown() then
+      any = true
     end
   end
-  if #list == 0 then
+  if not any then
     return
   end
   local width = BUTTON_BASE[entry.kind == "goal" and "goal" or (entry.kind == "fsession" and "fsession" or (entry.kind == "carry" and "carry" or "other"))] or 84
-  for _, button in ipairs(list) do
+  for _, name in ipairs(BUTTON_NAMES) do
+    local button = row[name]
     local label = button.waymarkLabel
     local text = label and label:GetStringWidth()
-    if type(text) == "number" and text == text then
+    if button:IsShown() and not button.waymarkSymbolKind and type(text) == "number" and text == text then
       width = math.max(width, math.ceil(text) + 20)
     end
   end
+  local reserve = entry.kind == "goal"
   local x = 0
-  for _, button in ipairs(list) do
-    button:SetWidth(width)
-    button:ClearAllPoints()
-    button:SetPoint("RIGHT", row, "RIGHT", -x, 0)
-    button.waymarkOffset = x
-    x = x + width + 4
+  for _, name in ipairs(BUTTON_NAMES) do
+    local button = row[name]
+    local w = button.waymarkSymbolKind and Skin.METRIC.symbol or width
+    if button:IsShown() then
+      button:SetWidth(w)
+      button:ClearAllPoints()
+      button:SetPoint("RIGHT", row, "RIGHT", -x, 0)
+      button.waymarkOffset = x
+    end
+    if button:IsShown() or reserve then
+      x = x + w + 4
+    end
   end
 end
 
@@ -1266,7 +1346,7 @@ local function bookLayout(row, entry)
   local x = row.icon:IsShown() and TEXT_X or 12 -- ohne Symbol rückt der Text nach links (kein Loch)
   local right = (span > 0) and (span + 12) or 6
   local valueText = row.cardValue
-  local valueW = (type(valueText) == "string" and valueText ~= "") and BOOK_VALUE_W or 0
+  local valueW = (type(valueText) == "string" and valueText ~= "") and (row.cardValueW or BOOK_VALUE_W) or 0
   local free = ROW_W - x - right - (valueW > 0 and (valueW + 8) or 0)
   row.where:Hide()
   row.reason:Hide()
@@ -1418,6 +1498,17 @@ local function fillRow(row, entry)
   end
   if row.plate then
     row.plate:SetShown(PLATE_KINDS[entry.kind] == true) -- Zauberbuch: Unterlage hinter den Zeilen mit Inhalt
+  end
+  if Theme.book() then
+    bookSymbols(row, entry) -- 0.10.1 Feinschliff: höchstens ein Textknopf je Zeile, alles Weitere ein Symbolknopf
+    if entry.kind == "role" and row.hide:IsShown() and row.hide.waymarkSymbolKind then
+      -- Rollenzeile (keine Karte): "Passt" als Textknopf, "Ändern" als Symbol rechts außen
+      row.hide:ClearAllPoints()
+      row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+      row.show:ClearAllPoints()
+      row.show:SetPoint("RIGHT", row, "RIGHT", -(Skin.METRIC.symbol + 4), 0)
+      row.show.waymarkOffset = Skin.METRIC.symbol + 4
+    end
   end
   if Theme.book() and PLATE_KINDS[entry.kind] then
     entry.bookFit = bookLayout(row, entry) -- 0.10.1: eine Karte ohne Kasten, mit dünner Trennlinie darunter
@@ -1699,10 +1790,28 @@ local function buildRow(index)
     end
   end)
   placeButtons(row, "default")
-  attachTip(row.star, function()
+  -- Symbolknöpfe (Zauberbuch) zeigen im Tooltip zuerst den Knopftext, darunter den Satz "wofür ist das"
+  local function symbolTip(button, textFn)
+    attachTip(button, function()
+      local text, link = textFn()
+      if button.waymarkSymbolKind and text then
+        local lines = { Hub.buttonText(button) }
+        if type(text) == "string" then
+          lines[#lines + 1] = text
+        else
+          for _, line in ipairs(text) do
+            lines[#lines + 1] = line
+          end
+        end
+        return lines, link
+      end
+      return text, link
+    end)
+  end
+  symbolTip(row.star, function()
     return L.tipFavorite
   end)
-  attachTip(row.show, function()
+  symbolTip(row.show, function()
     if row.hideMode == "fsession" then
       return L.farmTipContinue
     elseif row.hideMode == "gold" then
@@ -1710,7 +1819,7 @@ local function buildRow(index)
     elseif row.hideMode == "carry" then
       return L.tipResume
     elseif row.hideMode == "goal" then
-      return L.tipUp
+      return Theme.book() and L.tipUpBook or L.tipUp -- Zauberbuch: ein ganzer Satz unter dem Knopftext
     elseif row.hideMode == "plan" then
       return L.tipGo
     elseif row.hideMode == "active" then
@@ -1725,15 +1834,15 @@ local function buildRow(index)
     end
     return L.tipShow
   end)
-  attachTip(row.down, function()
+  symbolTip(row.down, function()
     if row.hideMode == "fsession" then
       return L.farmTipRename
     elseif row.hideMode == "budget" then
       return L.budgetTip
     end
-    return L.tipDown
+    return Theme.book() and L.tipDownBook or L.tipDown
   end)
-  attachTip(row.hide, function()
+  symbolTip(row.hide, function()
     if row.hideMode == "fsession" then
       return L.farmTipDelete
     elseif row.hideMode == "forget" then
@@ -1785,6 +1894,34 @@ local function buildRow(index)
     end)
   end)
   Theme.rowHover(row) -- warm: Hover der Listenzeilen (resetRow und fillTextRow steuern es ueber waymarkNoHover)
+  if Theme.book() then
+    -- 0.10.1 Feinschliff: Symbolknöpfe sind in Ruhe zurückhaltend und voll sichtbar, wenn die Maus über der Zeile oder einem Knopf ist
+    row:HookScript("OnEnter", function()
+      row.waymarkRowHot = true
+      symbolHot(row, true)
+    end)
+    row:HookScript("OnLeave", function()
+      if mouseIsOver(row) then
+        return -- die Maus ist nur auf einen Knopf der Zeile gewandert
+      end
+      row.waymarkRowHot = false
+      symbolHot(row, false)
+    end)
+    for _, name in ipairs(BUTTON_NAMES) do
+      local button = row[name]
+      button:HookScript("OnEnter", function()
+        row.waymarkRowHot = true
+        symbolHot(row, true)
+      end)
+      button:HookScript("OnLeave", function()
+        if mouseIsOver(row) then
+          return
+        end
+        row.waymarkRowHot = false
+        symbolHot(row, false)
+      end)
+    end
+  end
   attachTip(row, function()
     return rowTooltip(row)
   end)
@@ -2066,11 +2203,19 @@ function Hub.refresh()
       ui.filterBar:SetPoint("TOPLEFT", ui.page, "TOPLEFT", BOOK_PAD_X, top)
       top = top - 30
     elseif state.tab == "farm" then
-      top = top - ns.FarmPage.layout(top) - 6
+      top = top - ns.FarmPage.layout(top) - 10 -- 0.10.1 Feinschliff: Platz für die Zierlinie zwischen Kopf und Liste
     elseif state.tab == "gold" then
-      top = top - ns.GoldPage.layout(top) - 6
+      top = top - ns.GoldPage.layout(top) - 10
     end
     state.listTop = top
+    if ui.listDivider then
+      local line = state.tab == "farm" or state.tab == "gold"
+      ui.listDivider:SetShown(line)
+      if line then
+        ui.listDivider:ClearAllPoints()
+        ui.listDivider:SetPoint("TOPLEFT", ui.page, "TOPLEFT", BOOK_PAD_X, top + 9)
+      end
+    end
     -- Hinweise unter der Liste (zwei Zeilen, der volle Text im Tooltip) verkürzen die Liste
     local hintsHeight = 0
     if #hints > 0 then
@@ -2877,6 +3022,9 @@ local function buildBookFrame()
     return { Hub.introLong(), L.bookFootRight }
   end, 16)
   ui.pageHelp:SetPoint("LEFT", ui.pageTitle, "RIGHT", 8, -2)
+  -- Zierlinie zwischen dem Kopf und der Liste in den Reitern Farmen und Gold (0.10.1 Feinschliff; Hub.refresh verankert sie)
+  ui.listDivider = Skin.divider(ui.page, r.x2 - r.x1, 8)
+  ui.listDivider:Hide()
   return frame, win
 end
 

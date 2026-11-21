@@ -27,9 +27,9 @@ local LIST_W, LIST_H = WIDTH - 2 * PAD, ROW_H * VISIBLE
 local BAG_ICON = "Interface\\Icons\\INV_Misc_Bag_07" -- Annahme, im Spiel prüfen: dieses Symbol gibt es (der Reiter Farmen nutzt es auch)
 local GENERIC_ICON = BAG_ICON
 local SOURCE = {
-  vendor = { "farmSrcVendor", "farmSrcLetterVendor", "muted" },
-  auction = { "farmSrcAuction", "farmSrcLetterAuction", "live" },
-  own = { "farmSrcOwn", "farmSrcLetterOwn", "accent" },
+  vendor = { "farmSrcVendor", "farmSrcLetterVendor", "farmSrcVendor" },
+  auction = { "farmSrcAuction", "farmSrcLetterAuction", "farmSrcAuction" },
+  own = { "farmSrcOwn", "farmSrcLetterOwn", "farmSrcOwn" }, -- 0.10.1 Feinschliff: eigene Rollen, im Zauberbuch dunkel und kräftig (Kontrast mindestens 4,5 : 1)
 }
 local ZERO = { total = 0, coins = 0, vendor = 0, lootValue = 0, itemCount = 0, items = {}, seconds = 0 }
 local cached = { stats = ZERO } -- die letzten Zahlen der Sitzung; Raten rechnet jede Sekunde aus Summe und Zeit
@@ -282,12 +282,13 @@ local function build()
     return L.farmTipWinClose
   end)
   -- Kopf: Symbol (Klick öffnet den Reiter Farmen), Titel, Einklappen
+  local center = Theme.book() and ui.parts.headCenter or -13 -- Mitte der Kopfleiste: Symbol, Titel und Knöpfe sitzen auf einer Linie
   ui.bag = Theme.icon(frame, 20, BAG_ICON)
   local bagX = 9
-  ui.bag:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX, -3)
+  ui.bag:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX, center + 10)
   ui.bagButton = CreateFrame("Button", nil, frame)
   ui.bagButton:SetSize(22, 22)
-  ui.bagButton:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX - 1, -2)
+  ui.bagButton:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX - 1, center + 11)
   ui.bagButton:SetScript("OnClick", function()
     ns.safe("farmwin:open", function()
       ns.Hub.openTab("farm")
@@ -297,7 +298,7 @@ local function build()
     return L.farmTipWinOpen
   end)
   ui.line = Theme.text(frame, "bodyStrong")
-  ui.line:SetPoint("LEFT", frame, "TOPLEFT", 34, -13)
+  ui.line:SetPoint("LEFT", frame, "TOPLEFT", 34, center)
   ui.line:SetWidth(WIDTH - 34 - 60)
   pcall(ui.line.SetMaxLines, ui.line, 1)
   ui.fold = Theme.button(frame, 20, 18, function()
@@ -315,7 +316,7 @@ local function build()
     ui.fold.setText = function(text)
       Skin.glyph(ui.fold, (text == Theme.NEXT or text == "+") and "plus" or "minus")
     end
-    ui.fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -29, -2)
+    ui.fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -29, center + 11)
     Skin.raise(ui.fold, frame)
   else
     ui.fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", Theme.warm() and -26 or -30, -4)
@@ -334,7 +335,7 @@ local function build()
   ui.state = Theme.text(body, "bodyStrong")
   ui.state:SetPoint("TOPLEFT", body, "TOPLEFT", PAD, -56)
   ui.state:SetWidth(120)
-  ui.clock = Theme.text(body, "hero")
+  ui.clock = Theme.text(body, "clock") -- 0.10.1 Feinschliff: im Zauberbuch die größte Zahl des Fensters
   ui.clock:SetJustifyH("RIGHT")
   ui.clock:SetPoint("TOPRIGHT", body, "TOPRIGHT", -PAD, -50)
   ui.clock:SetWidth(160)
@@ -372,6 +373,10 @@ local function build()
   end
   ui.coins = moneyRow(158, "farmTipTileCoins")
   ui.vendor = moneyRow(176, "farmTipTileVendor")
+  -- Trennlinie zwischen Zahlenblock und Liste (Zauberbuch: die Zierlinie des Spiels, sonst eine feine Linie; Tiny.layout verankert sie)
+  if Theme.book() then
+    ui.divider = Skin.divider(body, WIDTH - 2 * PAD, 6)
+  end
   -- Liste
   local list = CreateFrame("Frame", nil, body)
   ui.list = list
@@ -510,7 +515,11 @@ function Tiny.layout()
   local stats = cached.stats or ZERO
   local withVendor = (stats.vendor or 0) > 0
   ui.vendor:SetShown(withVendor)
-  local listTop = withVendor and 200 or 182
+  local listTop = (withVendor and 200 or 182) + (ui.divider and 4 or 0) -- Zauberbuch: Platz für die feine Trennlinie zwischen Zahlenblock und Liste
+  if ui.divider then
+    ui.divider:ClearAllPoints()
+    ui.divider:SetPoint("TOPLEFT", ui.body, "TOPLEFT", PAD, -(listTop - 9))
+  end
   ui.list:ClearAllPoints()
   ui.list:SetPoint("TOPLEFT", ui.body, "TOPLEFT", PAD, -listTop)
   local footerY = listTop + LIST_H + 4
@@ -592,7 +601,7 @@ local function writeLoot(s)
       row.money.set(item.value, item.value >= 10000) -- ab 1 Gold ohne Kupfer, damit nichts umbricht
       local source = (not item.pending) and SOURCE[item.src or ""] or nil
       row.src:SetText(item.pending and "…" or (source and L[source[2]] or ""))
-      Theme.textColor(row.src, source and source[3] or "muted")
+      Theme.textColor(row.src, source and source[3] or "farmSrcVendor")
     elseif row.other then
       row.icon:SetTexture(GENERIC_ICON)
       Theme.tintIcon(row.icon, nil)

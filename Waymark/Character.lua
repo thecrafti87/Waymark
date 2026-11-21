@@ -349,6 +349,9 @@ function Page.build(parent)
   buildModel(parent)
   -- Name (MORPHEUS, dunkel), darunter eine normale Zeile "Stufe 42 - Jäger" mit einem kleinen Punkt in der Klassenfarbe (kein schwarzer Kasten)
   local y = COL_H + 8 + SLOT + 8
+  -- Zierlinie zwischen dem Modell-Block (Plätze, Modell) und dem Daten-Block (Name, Balken, Buffs), 0.10.1 Feinschliff
+  ui.blockDivider = Skin.divider(parent, W, 6)
+  ui.blockDivider:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -(y - 6))
   ui.name = Theme.text(parent, "displaySmall")
   Theme.textColor(ui.name, "title")
   Theme.noShadow(ui.name)

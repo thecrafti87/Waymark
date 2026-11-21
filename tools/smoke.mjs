@@ -2686,9 +2686,9 @@ function ablaufG8_FensterStand(env) {
   env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r._scripts.OnEnter(r)`);
   ok("G8: Tooltip der Karte erklärt das Ziel", env.ev("Mock.tipCalls()").some((c) => /^AddLine:Zeigt, wie nah/.test(c)), env.ev("Mock.tipCalls()"));
   env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r.show._scripts.OnEnter(r.show)`);
-  ok("G8: Schaltfläche 'nach oben' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /AddLine:Nach oben/.test(c)));
+  ok("G8: Schaltfläche 'nach oben' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /AddLine:(Nach oben|Schiebt dieses Ziel in der Liste einen Platz nach oben)/.test(c)));
   env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r.down._scripts.OnEnter(r.down)`);
-  ok("G8: Schaltfläche 'nach unten' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /AddLine:Nach unten/.test(c)));
+  ok("G8: Schaltfläche 'nach unten' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /AddLine:(Nach unten|Schiebt dieses Ziel in der Liste einen Platz nach unten)/.test(c)));
   env.exec(`Mock.clearTip() local r = ns.Hub.ui.rows[${card}] r.hide._scripts.OnEnter(r.hide)`);
   ok("G8: Schaltfläche 'entfernen' hat einen Tooltip", env.ev("Mock.tipCalls()").some((c) => /AddLine:Entfernt dieses Ziel/.test(c)));
   }
@@ -9258,7 +9258,7 @@ function ablaufD101_Design(env) {
     local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
     local T = ns.Theme local ground = { 0.722, 0.576, 0.353 } local out = {}
     for _, role in ipairs({ "text", "title", "valueText" }) do out["main " .. role] = ratio(T.c(role), ground) end
-    for _, role in ipairs({ "muted", "detail", "doneText", "hint", "error", "live", "farmRun", "farmPause", "farmEnd" }) do out["side " .. role] = ratio(T.c(role), ground) end
+    for _, role in ipairs({ "muted", "detail", "doneText", "hint", "error", "live", "farmRun", "farmPause", "farmEnd", "farmSrcVendor", "farmSrcAuction", "farmSrcOwn" }) do out["side " .. role] = ratio(T.c(role), ground) end
     out["btnText auf btnBottom"] = ratio(T.c("btnText"), T.c("btnBottom")) out["btnText auf btnTop"] = ratio(T.c("btnText"), T.c("btnTop"))
     out["primText auf primBottom"] = ratio(T.c("primText"), T.c("primBottom")) out["primText auf primTop"] = ratio(T.c("primText"), T.c("primTop"))
     out["btnOffText auf btnOffTop"] = ratio(T.c("btnOffText"), T.c("btnOffTop")) return out end)()`);
@@ -9288,6 +9288,217 @@ function ablaufD101_Design(env) {
     w.clean(`D101 ${look}`);
   }
   e.clean("D101 Design");
+}
+
+// ---------------------------------------------------------------------------
+// D102 (0.10.1 Feinschliff): Symbolknöpfe statt vieler roter Knöpfe, Farm-Fenster lesbar, Zierlinien, Balken als Rinne, Einblenden, Kopf-Knöpfe
+// ---------------------------------------------------------------------------
+
+function ablaufD102_Feinschliff(env) {
+  if (env.variant === "nothing") return;
+  const e = bookEnv(env.variant, "Mock.renderAids()");
+  e.exec("UIParent._w, UIParent._h = 1600, 900");
+  e.exec(D101_GEOM);
+  e.exec(`for i = 1, 4 do ns.Goals.create({ id = "counter", span = i % 2 == 0 and "today" or "long", text = "Ziel " .. i, target = 10 }) end ns.Goals.invalidate()`);
+  e.exec("ns.Hub.show() ns.Hub.setTab('stock')");
+  e.advance(1);
+  const BTN = '{ "star", "show", "down", "hide" }';
+  const goalInfo = () => e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then
+    local o = { index = r.entry.entry.index, kinds = {}, shown = {}, size = {}, alpha = {}, text = {} }
+    for _, name in ipairs(${BTN}) do local b = r[name] o.kinds[#o.kinds + 1] = b.waymarkSymbolKind or false o.shown[#o.shown + 1] = b:IsShown() o.size[#o.size + 1] = b._w == 22 and b._h == 22 o.alpha[#o.alpha + 1] = b._alpha or 1 o.text[#o.text + 1] = ns.Hub.buttonText(b) end
+    out[#out + 1] = o end end return out end)()`);
+
+  // 1. Symbolknöpfe im Reiter Stand: vier je Ziel (Stern, Pfeil hoch, Pfeil runter, Kreuz), 22 x 22, kein roter Text-Knopf mehr
+  let goals = goalInfo();
+  ok("D102 Stand: es gibt mindestens vier Ziele-Karten", goals.length >= 4, goals.length);
+  for (const g of goals) same(`D102 Ziel ${g.index}: Stern, Hoch, Runter, Kreuz als Symbolknöpfe, Knopftext bleibt (Favorit, Hoch, Runter, Entfernen)`, [g.kinds, g.text], [["star", "up", "down", "cross"], ["Favorit", "Hoch", "Runter", "Entfernen"]]);
+  const total = e.ev("#ns.Goals.list()");
+  same("D102 Ziele: erstes ohne 'Hoch', letztes ohne 'Runter', die mittleren mit allen vier Knöpfen", goals.map((g) => g.shown), goals.map((g) => [true, g.index > 1, g.index < total, true]));
+  ok("D102 mindestens zwei Karten zeigen alle vier Symbolknöpfe", goals.filter((g) => g.shown.every(Boolean)).length >= 2, goals.map((g) => g.shown));
+  ok("D102 alle gezeigten Symbolknöpfe sind quadratisch 22 x 22", goals.every((g) => g.size.every(Boolean)), goals.map((g) => g.size));
+  const geom = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.index == 2 then
+    local rr = Mock.rectOf(r) local list = {}
+    for _, name in ipairs({ "hide", "down", "show", "star" }) do local b = Mock.rectOf(r[name]) list[#list + 1] = { b.x + b.w - (rr.x + rr.w), b.y + b.h / 2 - (rr.y + rr.h / 2) } end
+    out = list end end return out end)()`);
+  same("D102 Symbolknöpfe stehen rechtsbündig in einer Reihe (Abstand 4, rechts bündig mit der Zeile, mittig auf einer Linie)", geom.map((g) => [Math.round(g[0]), Math.round(g[1])]), [[0, 0], [-26, 0], [-52, 0], [-78, 0]]);
+  const valueCol = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then local v = r.value local rv, rh = Mock.rectOf(v), Mock.rectOf(r.hide) out[#out + 1] = { v:GetText(), v._justifyH, math.floor(rv.x + rv.w), math.floor(rh.x) } end end return out end)()`);
+  ok("D102 der Fortschritt steht als Wert in der Werte-Spalte (\"63 %\" oder \"2 / 5\"), rechtsbündig, links neben den Symbolknöpfen", valueCol.length >= 4 && valueCol.every((v) => /^\d+ %$|^\d+ \/ \d+$/.test(v[0]) && v[1] === "RIGHT" && v[2] < v[3]), valueCol);
+  same("D102 die Werte-Spalte hat in allen Ziel-Karten dieselbe rechte Kante", new Set(valueCol.map((v) => v[2])).size, 1);
+  const bars = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then local b, t = Mock.rectOf(r.barObj), Mock.rectOf(r.title) out[#out + 1] = { math.floor(b.x), math.floor(b.w), math.floor(t.x), math.floor(t.w) } end end return out end)()`);
+  ok("D102 der Balken unter dem Titel geht über die volle Textbreite (gleiche linke Kante und Breite wie der Text)", bars.every((b) => b[0] === b[2] && b[1] === b[3]), bars);
+
+  // 2. Hover: in Ruhe zurückhaltend (0,55), voll sichtbar mit der Maus über der Zeile; ein gesetzter Favoriten-Stern ist immer voll sichtbar
+  const rest = goalInfo()[1];
+  ok("D102 in Ruhe: alle gezeigten Symbolknöpfe zurückhaltend (Deckkraft 0,55)", rest.alpha.every((a, i) => !rest.shown[i] || Math.abs(a - 0.55) < 0.001), rest.alpha);
+  e.exec(`for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.index == 2 then Mock.hoverRow = r r._scripts.OnEnter(r) end end`);
+  const hot = e.ev(`(function() local r = Mock.hoverRow local out = {} for _, name in ipairs(${BTN}) do out[#out + 1] = r[name]._alpha end return out end)()`);
+  ok("D102 Maus über der Zeile: die Symbolknöpfe sind voll sichtbar", hot.every((a) => a === 1), hot);
+  const other = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.index == 3 then return r.star._alpha end end end)()`);
+  same("D102 die Zeile darunter bleibt zurückhaltend", other, 0.55);
+  e.exec(`local r = Mock.hoverRow r._scripts.OnLeave(r)`);
+  same("D102 Maus weg: wieder zurückhaltend", e.ev(`Mock.hoverRow.star._alpha`), 0.55);
+  // Favorit setzen
+  const favUid = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.index == 3 then return r.entry.entry.uid end end end)()`);
+  e.exec(`for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.uid == ${JSON.stringify(favUid)} then r.star._scripts.OnClick(r.star) end end`);
+  const fav = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then out[#out + 1] = { r.entry.entry.uid == ${JSON.stringify(favUid)}, r.star._alpha, r.star.waymarkShownShape, r.star.waymarkSelected == true } end end return out end)()`);
+  const favRow = fav.find((f) => f[0]);
+  same("D102 ein gesetzter Favoriten-Stern ist immer voll sichtbar und gefüllt (die anderen: Umriss, zurückhaltend)", [favRow.slice(1), fav.filter((f) => !f[0]).map((f) => f.slice(1))], [[1, "star", true], fav.filter((f) => !f[0]).map(() => [0.55, "starLine", false])]);
+
+  // 3. Tooltips: Knopftext und ein Satz, wofür (de/en)
+  const tips = (lang) => e.ev(`(function() ${lang === "en" ? "ns.setLanguage('en') ns.Hub.refresh()" : ""} local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.index == 2 then
+    for _, name in ipairs(${BTN}) do GameTooltip._added = nil Mock.clearTip() r[name]._scripts.OnEnter(r[name]) out[#out + 1] = { table.concat(GameTooltip._added or {}, "|"), #(GameTooltip._added or {}) } end end end return out end)()`);
+  const de = tips("de");
+  same("D102 Tooltips (de): zuerst der Knopftext, darunter ein Satz zum Wofür", de.map((t) => [t[0].split("|")[0], t[1] >= 2 && t[0].split("|")[1].length > 8]), [["Favorit", true], ["Hoch", true], ["Runter", true], ["Entfernen", true]]);
+  const en = tips("en");
+  same("D102 Tooltips (en): Knopftext und Satz auf Englisch", en.map((t) => [t[0].split("|")[0], t[1] >= 2 && t[0].split("|")[1].length > 8]), [["Favorite", true], ["Up", true], ["Down", true], ["Remove", true]]);
+  e.exec("ns.setLanguage('de') ns.Hub.refresh()");
+  // Entfernen fragt weiter nach
+  const before = e.ev("#ns.Goals.list()");
+  e.exec(`for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.index == 2 then r.hide._scripts.OnClick(r.hide) end end`);
+  same("D102 Entfernen (Kreuz) fragt weiter nach: die Rückfrage steht da, das Ziel ist noch da", [e.ev("ns.Hub.ui.confirm:IsShown()"), e.ev("#ns.Goals.list()")], [true, before]);
+  e.exec("ns.Hub.ui.confirm:Hide()");
+
+  // 4. Gestern offen, Heute, frühere Sitzungen, Rolle: höchstens ein Text-Knopf je Zeile, alles Weitere ein Symbolknopf
+  e.exec(`ns.Goals.carryEntries = function() return { { uid = "carry1", title = "Kräuter sammeln", summary = "4 von 10", goal = { id = "counter" } } } end
+    ns.Farm.start() ns.Farm.stop() ns.Hub.setTab('stock') ns.Hub.refresh()`);
+  const rowsOf = (tab) => {
+    e.exec(`ns.Hub.setTab(${JSON.stringify(tab)}) ns.Hub.scrollTo(0)`);
+    e.advance(1);
+    return e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry then
+      local text, sym, kinds = 0, 0, {}
+      for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b:IsShown() then if b.waymarkSymbolKind then sym = sym + 1 kinds[#kinds + 1] = b.waymarkSymbolKind elseif (ns.Hub.buttonText(b) or "") ~= "" then text = text + 1 end end end
+      out[#out + 1] = { r.entry.kind, text, sym, kinds } end end return out end)()`);
+  };
+  const seen = {};
+  const tooMany = [];
+  for (const tab of ["today", "stock", "treasures", "farm", "gold"]) {
+    for (const r of rowsOf(tab)) {
+      if (r[0] === "budget") continue; // die drei Zeitknöpfe sind eine Auswahl (30 Minuten, 60 Minuten, 2 Stunden), keine Aktionen
+      seen[r[0]] = (seen[r[0]] || 0) + 1;
+      if (r[1] > 1) tooMany.push([tab, r[0], r[1]]);
+      for (const k of r[3]) seen["sym:" + k] = (seen["sym:" + k] || 0) + 1;
+    }
+  }
+  same("D102 alle Listen des Buchs (Heute, Stand, Schätze, Farmen, Gold): höchstens ein Text-Knopf je Zeile", tooMany, []);
+  ok("D102 die Prüfung hat Ziele, Gestern offen und frühere Sitzungen gesehen", seen.goal > 0 && seen.carry > 0 && seen.fsession > 0, seen);
+  ok("D102 gesehene Symbole: Stern, Pfeile, Kreuz (Ziele, Gestern offen) und Stift (Sitzung umbenennen)", seen["sym:star"] > 0 && seen["sym:up"] > 0 && seen["sym:down"] > 0 && seen["sym:cross"] > 0 && seen["sym:edit"] > 0, seen);
+  e.exec("ns.Hub.setTab('stock') ns.Hub.scrollTo(0)");
+  e.advance(1);
+  const carry = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "carry" then return { ns.Hub.buttonText(r.show), r.show.waymarkSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.waymarkSymbolKind or false, r.show._w > 60 } end end end)()`);
+  same("D102 Gestern offen: 'Wieder aufnehmen' bleibt der Text-Knopf, 'Weg damit' ist ein Kreuz-Symbolknopf", carry, ["Wieder aufnehmen", false, "Weg damit", "cross", true]);
+  const farmRow = e.ev(`(function() ns.Hub.setTab('farm') ns.Hub.scrollTo(0) for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "fsession" then return { ns.Hub.buttonText(r.show), r.show.waymarkSymbolKind or false, r.down.waymarkSymbolKind, r.hide.waymarkSymbolKind } end end end)()`);
+  same("D102 frühere Sitzung: 'Fortsetzen' bleibt der Text-Knopf, Umbenennen (Stift) und Löschen (Kreuz) sind Symbolknöpfe", farmRow, ["Fortsetzen", false, "edit", "cross"]);
+  // Heute: 'Los' Text-Knopf, 'Heute nicht' Symbolknopf (sofern der Abendplaner Vorschläge hat); die Prüfung oben deckt es ab
+  e.exec(`ns.Hub.setTab('today') ns.Hub.scrollTo(0)`);
+  e.advance(1);
+  const plan = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "plan" then return { ns.Hub.buttonText(r.show), r.show.waymarkSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.waymarkSymbolKind or false } end end return false end)()`);
+  if (plan) same("D102 Heute: 'Los' bleibt der Text-Knopf, 'Heute nicht' ist ein Symbolknopf mit Tooltip", plan, ["Los", false, "Heute nicht", "cross"]);
+  // Zeilen werden wiederverwendet: nach einem Reiterwechsel ist aus einem Symbolknopf wieder ein Textknopf geworden (kein Symbol in Zeilen mit Text)
+  const reused = e.ev(`(function() ns.Hub.setTab('treasures') ns.Hub.scrollTo(0) local bad = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind ~= "goal" and r.entry.kind ~= "carry" then for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b:IsShown() and b.waymarkSymbolKind and not (ns.Hub.BOOK_SYMBOLS[r.entry.kind] and ns.Hub.BOOK_SYMBOLS[r.entry.kind][name]) then bad[#bad + 1] = r.entry.kind .. ":" .. name end end end end return bad end)()`);
+  same("D102 wiederverwendete Zeilen: kein Symbol bleibt an einer Zeile hängen, die keines vorsieht", reused, []);
+
+  // 5. Farm-Sitzung auf Pergament: dunkle Zustandsfarben, dunkle Quellen-Zeichen, die Uhr ist die größte Zahl, feine Trennlinie
+  e.exec("ns.db.settings.farm = ns.db.settings.farm or {} ns.Farm.start() ns.FarmTiny.refreshNow()");
+  e.advance(2);
+  const tiny = e.ev(`(function() local U = ns.FarmTiny.ui local T = ns.Theme
+    local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+    local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+    local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
+    local ground = { 0.722, 0.576, 0.353 }
+    local out = { state = U.state._textColor and ratio(U.state._textColor, ground), run = ratio(T.c("farmRun"), ground), pause = ratio(T.c("farmPause"), ground), done = ratio(T.c("farmEnd"), ground),
+      v = ratio(T.c("farmSrcVendor"), ground), a = ratio(T.c("farmSrcAuction"), ground), o = ratio(T.c("farmSrcOwn"), ground) }
+    local maxOther, clockSize = 0, 0
+    local function inside(o) local guard = 0 while o and guard < 40 do if o == U.frame then return true end o = o._parent guard = guard + 1 end return false end
+    for _, f in ipairs(Mock.frames) do if inside(f) then for _, region in ipairs(f._regions or {}) do
+      if region._type == "FontString" and (region._text or "") ~= "" and region._inherits and _G[region._inherits] then local size = _G[region._inherits].size if region == U.clock then clockSize = size elseif size > maxOther then maxOther = size end end end end end
+    out.clock, out.maxOther, out.heading = clockSize, maxOther, _G[T.font("heading")].size
+    return out end)()`);
+  ok("D102 Farm-Fenster: Zustand 'Läuft' (dunkelgrün) hat mindestens 4,5 : 1 gegen #b8935a", tiny.state >= 4.5 && tiny.run >= 4.5, tiny);
+  ok("D102 Farm-Fenster: Pause (dunkles Ocker) und Beendet (dunkelgrau) mindestens 4,5 : 1", tiny.pause >= 4.5 && tiny.done >= 4.5, tiny);
+  ok("D102 Farm-Fenster: die Quellen-Zeichen H, A und E haben mindestens 4,5 : 1", tiny.v >= 4.5 && tiny.a >= 4.5 && tiny.o >= 4.5, tiny);
+  const run = e.ev("{ ns.Theme.c('farmRun'), ns.Theme.c('farmPause'), ns.Theme.c('farmEnd') }");
+  ok("D102 Farm-Fenster: die drei Zustandsfarben sind dunkel (grün: Grün-Anteil vorn, Pause: Rot vor Grün, beendet: grau) und verschieden", run[0][1] > run[0][0] * 3 && run[1][0] > run[1][1] * 1.8 && Math.abs(run[2][0] - run[2][2]) < 0.06 && JSON.stringify(run[0]) !== JSON.stringify(run[2]), run);
+  ok("D102 Farm-Fenster: die Uhr ist die größte Zahl im Fenster (mindestens Kennzahlen + 2)", tiny.clock >= tiny.heading + 2 && tiny.clock > tiny.maxOther, tiny);
+  const tinyDiv = e.ev(`(function() local U = ns.FarmTiny.ui local d = U.divider if not d then return false end local rd, rl = Mock.rectOf(d), Mock.rectOf(U.list)
+    local last = U.vendor:IsShown() and Mock.rectOf(U.vendor) or Mock.rectOf(U.coins) return { d:IsShown(), rd.y >= last.y + last.h, rd.y + rd.h <= rl.y, rd.w } end)()`);
+  same("D102 Farm-Fenster: eine feine Trennlinie zwischen dem Zahlenblock und der Liste", tinyDiv, [true, true, true, 280]);
+
+  // 6. Zierlinien: zwischen Modell-Block und Daten-Block (links), zwischen Kopf und Liste (Farmen, Gold)
+  const left = e.ev(`(function() local P = ns.CharacterPage.ui local d, n, s = Mock.rectOf(P.blockDivider), Mock.rectOf(P.name), Mock.rectOf(P.slots[17] or P.slots[18]) return { P.blockDivider:IsShown(), d.y >= s.y + s.h - 1, d.y + d.h <= n.y + 1, d.w, P.blockDivider._atlas } end)()`);
+  same("D102 linke Seite: Zierlinie zwischen Modell-Block und Daten-Block über die volle Breite (Atlas spellbook-divider)", left, [true, true, true, e.ev("ns.Skin.INNER.left.x2 - ns.Skin.INNER.left.x1"), "spellbook-divider"]);
+  const listLine = (tab) => e.ev(`(function() ns.Hub.setTab(${JSON.stringify(tab)}) ns.Hub.scrollTo(0) local d = ns.Hub.ui.listDivider local first for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() then first = Mock.rectOf(r) break end end
+    if not d:IsShown() or not first then return { d:IsShown() } end local rd = Mock.rectOf(d) return { true, rd.y + rd.h <= first.y + 0.5, first.y - (rd.y + rd.h) <= 14, d._atlas, rd.w } end)()`);
+  e.advance(1);
+  same("D102 Farmen: Zierlinie zwischen Kopf und Liste", listLine("farm").slice(0, 4), [true, true, true, "spellbook-divider"]);
+  same("D102 Gold: Zierlinie zwischen Kopf und Liste", listLine("gold").slice(0, 4), [true, true, true, "spellbook-divider"]);
+  same("D102 Stand und Heute: keine Zierlinie dort (nur Farmen und Gold)", [listLine("stock")[0], listLine("today")[0]], [false, false]);
+
+  // 7. Balken: dunkle Rinne mit feinem Goldrand, Füllung mit Verlauf und heller Oberkante (Erfahrung, Ziele)
+  e.exec("ns.Hub.setTab('stock') ns.Hub.scrollTo(0)");
+  e.advance(1);
+  const barParts = e.ev(`(function() local function parts(b) local edge, track = b.edge._color, b.track._color local T = ns.Theme
+      return { b.hi ~= nil and b.hi:IsShown(), b.hi and b.hi._h, b.shade ~= nil, edge and math.abs(edge[1] - T.c("barEdge")[1]) < 0.01, track and math.abs(track[1] - T.c("barBg")[1]) < 0.01, true } end
+    local out = { xp = parts(ns.CharacterPage.ui.xp) } for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then out.goal = parts(r.barObj) break end end return out end)()`);
+  same("D102 Erfahrungsbalken: Rinne mit Goldrand, Füllung mit heller Oberkante (1 hoch)", barParts.xp, [true, 1, true, true, true, true]);
+  same("D102 Zielbalken: Rinne mit Goldrand, Füllung mit heller Oberkante (1 hoch)", barParts.goal, [true, 1, true, true, true, true]);
+  e.exec("ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh()");
+  const barBar = e.ev(`(function() for _, r in ipairs(ns.GoalBar.ui.rows or {}) do if r:IsShown() and r.barObj then return { r.barObj.hi ~= nil, r.barObj.shade ~= nil } end end return false end)()`);
+  if (barBar) same("D102 Balken der Leiste: ebenfalls mit Rinne und heller Oberkante", barBar, [true, true]);
+
+  // 8. Weiches Einblenden (0,15 s) für alle Fenster des Buchs, über "Effekte" abschaltbar
+  e.exec(`ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalWizard.open() ns.Hub.ui.menu:Show() ns.Hub.ui.confirm:Show() ns.FarmTiny.refreshNow()`);
+  const fades = e.ev(`(function() local out = { total = 0, missing = {} } for _, f in ipairs(Mock.frames) do if f.waymarkWin and f.waymarkWin.paper then out.total = out.total + 1 if not f.waymarkFadeIn then out.missing[#out.missing + 1] = f._name or "?" end end end
+    out.hub = ns.Hub.ui.frame.waymarkFadeIn ~= nil return out end)()`);
+  ok("D102 alle Fenster des Buchs (Hauptfenster, Leiste, Farm-Sitzung, Assistent, Menüs, Rückfrage ...) blenden weich ein", fades.total >= 6 && fades.hub && fades.missing.length === 0, fades);
+  e.exec("ns.Hub.ui.confirm:Hide()");
+  const plays0 = e.ev("ns.Hub.ui.confirm._groups[1]._plays");
+  e.exec("ns.Hub.ui.confirm:Show()");
+  same("D102 Einblenden: eine Alpha-Animation von 0 auf 1 in 0,15 s, beim Öffnen einmal gespielt", [e.ev(`(function() local g = ns.Hub.ui.confirm._groups[1] local a = g._animations and g._animations[1] return { a._fromAlpha, a._toAlpha, a._duration } end)()`), e.ev("ns.Hub.ui.confirm._groups[1]._plays") - plays0], [[0, 1, 0.15], 1]);
+  e.exec("ns.db.settings.effects = false ns.Hub.ui.confirm:Hide() ns.Hub.ui.confirm:Show()");
+  same("D102 ohne 'Effekte': das Fenster erscheint sofort (die Animation spielt nicht noch einmal)", e.ev("ns.Hub.ui.confirm._groups[1]._plays") - plays0, 1);
+  e.exec("ns.db.settings.effects = true ns.Hub.ui.confirm:Hide()");
+
+  // 9. Kopf-Knöpfe: Zahnrad und Schließen gleich groß, auf einer Linie, gleicher Abstand zur Ecke; Titel der kleinen Fenster mittig in der Kopfleiste
+  const head = e.ev(`(function() local out = {} local function c(o) local r = Mock.rectOf(o) return r.y + r.h / 2 end
+    local U = ns.FarmTiny.ui local B = ns.GoalBar.ui
+    local frame = Mock.rectOf(ns.Hub.ui.frame)
+    local gear, close = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close)
+    out.book = { gear.w == close.w, gear.h == close.h, gear.y == close.y, gear.y - frame.y == 12, frame.x + frame.w - (close.x + close.w) == 12 }
+    out.tiny = { c(U.parts.title) == c(U.parts.close), c(U.fold) == c(U.parts.close), c(U.bagButton) == c(U.parts.close), c(U.line) == c(U.parts.close), U.fold._w == 22 and U.parts.close._w == 22, Mock.rectOf(U.fold).h == Mock.rectOf(U.parts.close).h }
+    out.bar = { c(B.title) == c(B.close), c(B.gear) == c(B.close), c(B.add) == c(B.close), c(B.collapse) == c(B.close), B.gear._w == 22 and B.close._w == 22 and B.add._w == 22 and B.collapse._w == 22 }
+    local centers = {}
+    for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w and w.paper and w.title and w.close and f._shown ~= false then centers[#centers + 1] = { c(w.title) == c(w.close), w.close._w } end end
+    out.windows = centers
+    out.headCenter = U.parts.headCenter
+    return out end)()`);
+  same("D102 Hauptfenster: Zahnrad und Schließen gleich groß, auf einer Linie, beide 12 von der Oberkante, Schließen 12 vom rechten Rand", head.book, [true, true, true, true, true]);
+  same("D102 Farm-Sitzung: Titel, Einklappen, Symbol und Schließen auf einer Linie (Mitte der Kopfleiste), Knöpfe gleich groß", head.tiny, [true, true, true, true, true, true]);
+  same("D102 Leiste: Titel, Zahnrad, Plus, Einklappen und Schließen auf einer Linie, alle 22 groß", head.bar, [true, true, true, true, true]);
+  ok("D102 alle kleinen Fenster mit Titel und Schließen-Knopf: auf einer Linie, Knopf 22", head.windows.length > 0 && head.windows.every((w) => w[0] && w[1] === 22), head.windows);
+  same("D102 die Mitte der Kopfleiste liegt zwischen Innenkante des Rahmens und Goldlinie (-10 bei Rahmen 8 und Kopf 26)", head.headCenter, -10);
+
+  // 10. Ausweichen: ohne Zierlinien-Atlas eine feine Linie
+  const f = bookEnv(env.variant, "Mock.atlasMissing['spellbook-divider'] = true");
+  f.exec("ns.Hub.show() ns.Hub.setTab('farm') ns.Farm.start() ns.FarmTiny.refreshNow()");
+  f.advance(1);
+  same("D102 ohne Atlas 'spellbook-divider': feine Linien (1 hoch) statt der Zierlinie, überall", f.ev("{ ns.CharacterPage.ui.blockDivider._h, ns.Hub.ui.listDivider._h, ns.FarmTiny.ui.divider._h, ns.CharacterPage.ui.blockDivider._atlas == nil and ns.Hub.ui.listDivider._atlas == nil }"), [1, 1, 1, true]);
+  f.clean("D102 ohne Zierlinie");
+
+  // 11. Modern warm und Klassisch bleiben, wie sie sind: Text-Knöpfe, keine Zierlinien, keine Rinne
+  for (const look of ["warm", "classic"]) {
+    const w = bookEnv(env.variant, null);
+    w.exec(`ns.db.settings.look = ${JSON.stringify(look)} ns.Theme.forget()`);
+    w.exec(`for i = 1, 3 do ns.Goals.create({ id = "counter", span = "today", text = "Ziel " .. i, target = 10 }) end ns.Goals.invalidate() ns.Hub.show() ns.Hub.setTab('stock') ns.Farm.start() ns.FarmTiny.refreshNow()`);
+    w.advance(1);
+    const info = w.ev(`(function() local out = { sym = 0, text = {}, bars = {} } for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then
+      for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b.waymarkSymbolKind then out.sym = out.sym + 1 end if b:IsShown() then out.text[#out.text + 1] = ns.Hub.buttonText(b) end end out.bars[#out.bars + 1] = r.barObj.hi == nil and r.barObj.shade == nil end end
+      out.divider = ns.Hub.ui.listDivider == nil out.tinyDivider = ns.FarmTiny.ui.divider == nil out.clock = _G[ns.Theme.font("clock")] and _G[ns.Theme.font("clock")].size or 17 out.fade = ns.Hub.ui.frame.waymarkFadeIn == nil
+      return out end)()`);
+    same(`D102 ${look}: keine Symbolknöpfe, die Text-Knöpfe bleiben (Favorit, Hoch, Runter, Entfernen)`, [info.sym, info.text.includes("Favorit"), info.text.includes("Entfernen")], [0, true, true]);
+    ok(`D102 ${look}: keine Rinne und keine helle Oberkante an den Balken, keine Zierlinien, kein Einblenden, Uhr wie vorher (17)`, info.bars.every(Boolean) && info.divider && info.tinyDivider && info.fade && info.clock === 17, info);
+    w.clean(`D102 ${look}`);
+  }
+  e.clean("D102 Feinschliff");
 }
 
 function ablaufB1_Zauberbuch(env) {
@@ -11845,6 +12056,7 @@ const PLAN = [
   [ablaufB4_LeisteBuch, BOTH],
   [ablaufB5_Charakterseite, [...BOTH, "nothing"]],
   [ablaufD101_Design, BOTH],
+  [ablaufD102_Feinschliff, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
   [ablaufK5_LogUnvollstaendig, BOTH],

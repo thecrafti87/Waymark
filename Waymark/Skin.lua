@@ -122,7 +122,7 @@ Skin.INNER = {
 
 -- Gleiche Maße in allen Fenstern (0.10.1): Außenabstand, Abstand zwischen Elementen, Höhe einer Karte und einer kompakten Zeile,
 -- Symbolgrößen. Schriftgrößen stehen in Theme.lua (drei Stufen: Überschrift 22 bis 24, Text 12 bis 13, Zweittext 11).
-Skin.METRIC = { pad = 12, gap = 8, card = 44, compact = 22, iconCard = 36, iconCompact = 18, head = 28, scrollbar = 10 }
+Skin.METRIC = { pad = 12, gap = 8, card = 44, compact = 22, iconCard = 36, iconCompact = 18, head = 28, scrollbar = 10, symbol = 22 }
 
 -- Annahme, im Spiel prüfen: Textur der runden Maske für das Porträt (Datei aus dem Spiel; fehlt sie, bleibt das Porträt eckig)
 local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -292,17 +292,55 @@ end
 -- Zierlinie
 ---------------------------------------------------------------------------
 
--- Zierlinie unter einer Überschrift: Atlas "spellbook-divider", sonst eine feine Linie. Liefert die Textur; der Aufrufer verankert sie.
-function Skin.divider(parent, width)
+-- Zierlinie unter einer Überschrift und zwischen großen Blöcken: Atlas "spellbook-divider", sonst eine feine Linie (Kür mit Rückfall).
+-- Liefert die Textur; der Aufrufer verankert sie. maxHeight (Standard 16) begrenzt die Höhe, wo wenig Platz zwischen zwei Blöcken ist.
+function Skin.divider(parent, width, maxHeight)
   local tex, set = atlasTex(parent, A.divider, "ARTWORK", 1, false)
   if set then
     local _, h = Compat.atlasSize(A.divider)
-    tex:SetSize(width, math.min(math.max(h or 8, 4), 16))
+    tex:SetSize(width, math.min(math.max(h or 8, 4), maxHeight or 16))
   else
     Theme.fill(tex, "border", 0.55)
     tex:SetSize(width, 1)
   end
+  tex.waymarkAtlas = set
   return tex
+end
+
+-- Weiches Einblenden beim Öffnen (0,15 s) für ein ganzes Fenster; mit der Einstellung "Effekte" aus erscheint es sofort. Einmal je Fenster.
+function Skin.fadeIn(frame, duration)
+  if frame.waymarkFadeIn then
+    return
+  end
+  local group
+  frame.waymarkFadeIn = function()
+    return group and true or false
+  end
+  frame:HookScript("OnShow", function(self)
+    if not Skin.effectsOn() then
+      if group then
+        pcall(group.Stop, group)
+      end
+      return
+    end
+    if group == nil then
+      group = false
+      local made = newGroup(frame)
+      local anim = made and newAnim(made, "Alpha")
+      if made and anim then
+        pcall(anim.SetFromAlpha, anim, 0)
+        pcall(anim.SetToAlpha, anim, 1)
+        pcall(anim.SetDuration, anim, duration or 0.15)
+        pcall(anim.SetOrder, anim, 1)
+        pcall(made.SetToFinalAlpha, made, true)
+        group = made
+      end
+    end
+    if group then
+      pcall(group.Stop, group)
+      pcall(group.Play, group)
+    end
+  end)
 end
 
 ---------------------------------------------------------------------------
@@ -565,6 +603,192 @@ function Skin.glyph(button, kind)
   return button
 end
 
+---------------------------------------------------------------------------
+-- Symbolknöpfe (0.10.1 Feinschliff)
+---------------------------------------------------------------------------
+
+-- Höchstens ein roter Text-Knopf je Zeile (die Hauptaktion); alles Weitere ist ein kleiner quadratischer Symbolknopf (22), im Stil der Kopf-Knöpfe:
+-- dezenter dunkelbrauner Grund mit Goldrand, Symbol in Gold. Die Symbole sind selbst gezeichnete Formen aus 1-Punkt-Streifen (keine Schriftzeichen
+-- und keine Dateien des Spiels, also ohne Rückfall nötig): Stern (Favorit; gefüllt, wenn gesetzt), Pfeil hoch, Pfeil runter, Kreuz (entfernen,
+-- wegwerfen, ausblenden), Stift (umbenennen) und drei Punkte (mehr/ändern). Der Knopf bleibt derselbe Knopf mit demselben Text (der steht im
+-- Tooltip); Skin.symbolize(button, kind) schaltet ihn um, Skin.symbolize(button, nil) zurück auf einen Textknopf.
+Skin.SYMBOL_REST = 0.55 -- Deckkraft in Ruhe; voll sichtbar mit der Maus über der Zeile oder dem Knopf
+
+local SHAPES = {
+  star = {
+    ".....X.....",
+    ".....X.....",
+    "....XXX....",
+    "XXXXXXXXXXX",
+    ".XXXXXXXXX.",
+    "..XXXXXXX..",
+    "..XXXXXXX..",
+    ".XXXX.XXXX.",
+    ".XXX...XXX.",
+    ".XX.....XX.",
+  },
+  up = {
+    ".....X.....",
+    "....XXX....",
+    "...XXXXX...",
+    "..XXXXXXX..",
+    ".XXXXXXXXX.",
+    "....XXX....",
+    "....XXX....",
+    "....XXX....",
+  },
+  cross = {
+    "XX......XX",
+    "XXX....XXX",
+    ".XXX..XXX.",
+    "..XXXXXX..",
+    "...XXXX...",
+    "...XXXX...",
+    "..XXXXXX..",
+    ".XXX..XXX.",
+    "XXX....XXX",
+    "XX......XX",
+  },
+  edit = {
+    ".......XX.",
+    "......XXXX",
+    ".....XXXX.",
+    "....XXXX..",
+    "...XXXX...",
+    "..XXXX....",
+    ".XXXX.....",
+    "XXXX......",
+    "XXX.......",
+    "XX........",
+  },
+  more = {
+    "XXX.XXX.XXX",
+    "XXX.XXX.XXX",
+    "XXX.XXX.XXX",
+  },
+}
+do
+  local down = {}
+  for index = #SHAPES.up, 1, -1 do
+    down[#down + 1] = SHAPES.up[index]
+  end
+  SHAPES.down = down
+end
+Skin.SHAPES = SHAPES
+
+-- Nur der Rand eines Bildes: ein Punkt, der an einen leeren (oder an den Rand) grenzt
+local function outlineOf(rows)
+  local out = {}
+  for r, line in ipairs(rows) do
+    local chars = {}
+    for c = 1, #line do
+      local on = string.sub(line, c, c) == "X"
+      if on then
+        local function filled(rr, cc)
+          local l = rows[rr]
+          return l ~= nil and cc >= 1 and cc <= #l and string.sub(l, cc, cc) == "X"
+        end
+        on = not (filled(r - 1, c) and filled(r + 1, c) and filled(r, c - 1) and filled(r, c + 1))
+      end
+      chars[c] = on and "X" or "."
+    end
+    out[r] = table.concat(chars)
+  end
+  return out
+end
+
+-- Baut ein Bild aus waagerechten Streifen (je zusammenhängende Reihe von "X" eine Fläche), mittig im Knopf. Liefert die Flächen.
+local function buildShape(button, rows)
+  local list = {}
+  local height, width = #rows, #rows[1]
+  local x0, y0 = -math.floor(width / 2), math.floor(height / 2)
+  for r, line in ipairs(rows) do
+    local c = 1
+    while c <= #line do
+      if string.sub(line, c, c) == "X" then
+        local from = c
+        while c < #line and string.sub(line, c + 1, c + 1) == "X" do
+          c = c + 1
+        end
+        local tex = newTex(button, "OVERLAY", 3)
+        tex:SetSize(c - from + 1, 1)
+        tex:SetPoint("TOPLEFT", button, "CENTER", x0 + from - 1, y0 - (r - 1))
+        Theme.fill(tex, "symGlyph")
+        tex:Hide()
+        list[#list + 1] = tex
+      end
+      c = c + 1
+    end
+  end
+  return list
+end
+
+-- Zeichnet das Symbol nach dem Zustand (Theme.paintSymbolButton ruft es): nur die Flächen der gewählten Art sind zu sehen
+function Skin.paintSymbol(button, enabled, selected)
+  local kind = button.waymarkSymbolKind
+  local sym = button.waymarkSym
+  if not (kind and sym) then
+    return
+  end
+  local shown = kind
+  if kind == "star" and not selected then
+    shown = "starLine"
+  end
+  local role = enabled and "symGlyph" or "symOffGlyph"
+  for key, list in pairs(sym.shapes) do
+    local visible = key == shown
+    for _, tex in ipairs(list) do
+      tex:SetShown(visible)
+      if visible and sym.role ~= role then
+        Theme.fill(tex, role)
+      end
+    end
+  end
+  sym.role = role
+  button.waymarkShownShape = shown
+end
+
+-- Macht aus einem Knopf (Theme.button der Art "small") einen Symbolknopf der Art kind ("star", "up", "down", "cross", "edit", "more") oder, mit
+-- kind nil, wieder einen Textknopf. Liefert den Knopf.
+function Skin.symbolize(button, kind)
+  if not kind then
+    if button.waymarkSymbolKind then
+      button.waymarkSymbolKind = nil
+      button.waymarkHot = nil
+      button.waymarkShownShape = nil
+      if button.waymarkSym then
+        for _, list in pairs(button.waymarkSym.shapes) do
+          for _, tex in ipairs(list) do
+            tex:Hide()
+          end
+        end
+      end
+      if button.waymarkRepaint then
+        button:waymarkRepaint()
+      end
+    end
+    return button
+  end
+  if not SHAPES[kind] then
+    return button
+  end
+  local sym = button.waymarkSym
+  if not sym then
+    sym = { shapes = {} }
+    button.waymarkSym = sym
+  end
+  if kind == "star" then
+    sym.shapes.starLine = sym.shapes.starLine or buildShape(button, outlineOf(SHAPES.star))
+  end
+  sym.shapes[kind] = sym.shapes[kind] or buildShape(button, SHAPES[kind])
+  button.waymarkSymbolKind = kind
+  button:SetSize(Skin.METRIC.symbol, Skin.METRIC.symbol)
+  if button.waymarkRepaint then
+    button:waymarkRepaint()
+  end
+  return button
+end
+
 -- Das Buch: zwei Seiten und Kopf aus den Atlanten, Falz, Lesezeichen-Band, Metallrahmen, Porträt, Titel und Schließen-Knopf.
 -- Liefert { title, close, portrait, metal, head, left, right, ribbon }. Die Maße stehen in Skin.GEO.
 function Skin.book(frame, geo, onClose)
@@ -620,6 +844,7 @@ function Skin.book(frame, geo, onClose)
   end, 26)
   parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -12)
   Skin.raise(parts.close, frame)
+  Skin.fadeIn(frame)
   return parts
 end
 

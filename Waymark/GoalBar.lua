@@ -1123,14 +1123,19 @@ local function build()
   ui.header:SetScript("OnDragStart", startMoving)
   ui.header:SetScript("OnDragStop", savePosition)
   ui.title = book and Theme.text(ui.header, "window", true) or makeText(ui.header, "window")
-  ui.title:SetPoint("LEFT", ui.header, "LEFT", warm and 10 or 8, 0)
+  local center = book and ui.win.headCenter or nil -- 0.10.1 Feinschliff: Mitte der Kopfleiste (Titel und Knöpfe auf einer Linie)
+  if center then
+    ui.title:SetPoint("LEFT", frame, "TOPLEFT", warm and 10 or 8, center)
+  else
+    ui.title:SetPoint("LEFT", ui.header, "LEFT", warm and 10 or 8, 0)
+  end
   ui.title:SetWidth(100)
   ui.close = newButton(frame, buttonW, buttonH, function()
     settings().bar = false
     Bar.applySettings()
     Hub.refreshGoalMenu()
   end, buttonKind)
-  ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", book and -3 or -4, book and -2 or (warm and -4 or -5))
+  ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", book and -3 or -4, book and (center + 11) or (warm and -4 or -5))
   setButtonText(ui.close, warm and Theme.CLOSE or "X")
   if book then
     Skin.skinClose(ui.close)

@@ -119,6 +119,9 @@ local BOOK = {
   btnTop = c(0.620, 0.190, 0.125), btnBottom = c(0.345, 0.072, 0.052), btnText = c(1.000, 0.880, 0.530),
   btnOffTop = c(0.470, 0.405, 0.335), btnOffBottom = c(0.345, 0.290, 0.235), btnOffText = c(0.940, 0.895, 0.800),
   rowLine = c(0.290, 0.188, 0.075, 0.40),
+  -- 0.10.1 Feinschliff: kleine quadratische Symbolknöpfe (dezenter dunkelbrauner Grund, Goldrand, Symbol in Gold) und die Rinne der Balken
+  symTop = c(0.235, 0.140, 0.085), symBottom = c(0.125, 0.072, 0.042), symGlyph = c(1.000, 0.880, 0.530), symOffGlyph = c(0.780, 0.700, 0.560),
+  barHi = c(1, 0.96, 0.82), barShade = c(0, 0, 0),
   primTop = c(0.980, 0.820, 0.400), primBottom = c(0.820, 0.620, 0.200), primText = c(0.110, 0.063, 0.016),
   card = c(0.200, 0.120, 0.030, 0.12), cardBorder = c(0.290, 0.188, 0.075, 0.70), hover = c(0.949, 0.780, 0.300, 0.26),
   error = c(0.360, 0.040, 0.030), hint = c(0.340, 0.045, 0.025), live = c(0.050, 0.150, 0.380),
@@ -150,14 +153,22 @@ Theme.DARK_ROLE = DARK_ROLE
 
 -- Farm-Fenster (0.9.2): Zustände, Liste und Bildlaufleiste. Das Fenster steht in allen Aussehen auf dunklem Grund; darum gelten diese Rollen
 -- überall als helle Farben (kein Eintrag in DARK_ROLE nötig).
-local function farmRoles(run, pause, done, track, thumb, alt, line)
-  return { farmRun = run, farmPause = pause, farmEnd = done, listTrack = track, listThumb = thumb, listAlt = alt, listLine = line }
+local function farmRoles(run, pause, done, track, thumb, alt, line, srcVendor, srcAuction, srcOwn)
+  return {
+    farmRun = run, farmPause = pause, farmEnd = done, listTrack = track, listThumb = thumb, listAlt = alt, listLine = line,
+    -- Quellen-Zeichen in der Beuteliste (H = Händler, A = Auktionshaus, E = eigener Preis)
+    farmSrcVendor = srcVendor, farmSrcAuction = srcAuction, farmSrcOwn = srcOwn,
+  }
 end
 for name, roles in pairs({
-  [WARM] = farmRoles(c(0.549, 0.757, 0.322), c(1, 0.82, 0.30), c(0.639, 0.580, 0.471), c(0, 0, 0, 0.35), c(0.851, 0.663, 0.247), c(0.941, 0.812, 0.478, 0.05), c(0.431, 0.353, 0.212, 0.6)),
-  -- Zauberbuch (0.10.1): das Farm-Fenster steht wie alle Fenster auf Pergament, also dunkle, satte Töne
-  [BOOK] = farmRoles(c(0.078, 0.220, 0.050), c(0.340, 0.045, 0.025), c(0.190, 0.115, 0.050), c(0.200, 0.140, 0.075, 0.22), c(0.470, 0.300, 0.050), c(0.200, 0.120, 0.030, 0.07), c(0.290, 0.188, 0.075, 0.45)),
-  [CLASSIC] = farmRoles(c(0.55, 0.9, 0.6), c(1, 0.82, 0), c(0.7, 0.7, 0.7), c(0, 0, 0, 0.5), c(0.6, 0.6, 0.7, 0.9), c(1, 1, 1, 0.05), c(0.5, 0.5, 0.5, 0.6)),
+  [WARM] = farmRoles(c(0.549, 0.757, 0.322), c(1, 0.82, 0.30), c(0.639, 0.580, 0.471), c(0, 0, 0, 0.35), c(0.851, 0.663, 0.247), c(0.941, 0.812, 0.478, 0.05), c(0.431, 0.353, 0.212, 0.6),
+    c(0.639, 0.580, 0.471), c(0.937, 0.902, 0.831), c(0.851, 0.663, 0.247)),
+  -- Zauberbuch (0.10.1): das Farm-Fenster steht wie alle Fenster auf Pergament, also dunkle, satte Töne (Feinschliff: dunkelgrün läuft,
+  -- dunkles Ocker pausiert, dunkelgrau beendet; alle mindestens 4,5 : 1 gegen #b8935a, die Quellen-Zeichen ebenso)
+  [BOOK] = farmRoles(c(0.020, 0.200, 0.030), c(0.270, 0.120, 0.000), c(0.170, 0.150, 0.130), c(0.200, 0.140, 0.075, 0.22), c(0.470, 0.300, 0.050), c(0.200, 0.120, 0.030, 0.07), c(0.290, 0.188, 0.075, 0.45),
+    c(0.150, 0.105, 0.060), c(0.040, 0.110, 0.300), c(0.270, 0.120, 0.000)),
+  [CLASSIC] = farmRoles(c(0.55, 0.9, 0.6), c(1, 0.82, 0), c(0.7, 0.7, 0.7), c(0, 0, 0, 0.5), c(0.6, 0.6, 0.7, 0.9), c(1, 1, 1, 0.05), c(0.5, 0.5, 0.5, 0.6),
+    c(0.7, 0.7, 0.7), c(0.5, 0.8, 1), c(1, 0.82, 0)),
 }) do
   for role, value in pairs(roles) do
     name[role] = value
@@ -454,6 +465,7 @@ local KINDS = {
   heading = { ARIAL, 14, "text", "GameFontNormal" }, -- Frage eines Schrittes
   big = { ARIAL, 15, "text", "GameFontNormal" }, -- Name im Toast
   hero = { ARIAL, 17, "text", "GameFontNormalLarge" }, -- die wichtigste Zahl einer Seite (Zusammenfassung im Reiter Farmen)
+  clock = { ARIAL, 17, "text", "GameFontNormalLarge" }, -- 0.10.1: die Uhr der Farm-Sitzung (im Zauberbuch die größte Zahl des Fensters)
   btn = { ARIAL, 12, "btnText", "GameFontNormal", nil, "dark" },
   btnSmall = { ARIAL, 11, "btnText", "GameFontNormal", nil, "dark" },
   input = { ARIAL, 12, "text", "ChatFontNormal" },
@@ -488,6 +500,7 @@ local BOOK_KINDS = {
   heading = { ARIAL, 15, "text" },
   big = { ARIAL, 16, "text" },
   hero = { ARIAL, 18, "text" },
+  clock = { ARIAL, 20, "text" }, -- 0.10.1 Feinschliff: größer als die Kennzahlen (heading 15), damit die Uhr die größte Zahl im Fenster ist
   input = { ARIAL, 13, "text" },
   status = { ARIAL, 12, "error" },
   display = { MORPHEUS, 24, "title", nil, FRIZ },
@@ -703,7 +716,7 @@ end
 
 -- Gibt einem Frame das Aussehen eines Fensters. opts: alpha, popup (Menü, Rückfrage), head (Kopfzeile mit Glanz), title (Titeltext),
 -- close (Schließen-Knopf), onClose, template (das Fenster bringt sein Aussehen schon mit: nichts zeichnen), titleX, titleY,
--- noOrnament (Zauberbuch: ohne die feine Zierlinie innen).
+-- noOrnament (Zauberbuch: ohne die feine Zierlinie innen), noFade (Zauberbuch: kein weiches Einblenden, weil das Fenster ein eigenes hat).
 -- Liefert parts: frame, bg, head, title, close, setAlpha.
 function Theme.window(frame, opts)
   opts = opts or {}
@@ -732,6 +745,10 @@ function Theme.window(frame, opts)
       parts.art:SetPoint("TOPLEFT", frame, "TOPLEFT", -out, out)
       parts.art:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", out, -out)
       parts.fringe = out
+      -- Mitte der sichtbaren Kopfleiste (0.10.1 Feinschliff): sie reicht von der Innenkante des oberen Rahmens (pad über dem Fenster; ohne
+      -- Rahmen 4 darunter) bis zur Goldlinie (HEAD + 1 darunter). Titel und Kopf-Knöpfe sitzen auf dieser Mitte, auf einer Linie.
+      local top = parts.metal and parts.metal.pad or -4
+      parts.headCenter = -math.floor((HEAD + 1 - top) / 2 + 0.5)
     end
     Theme.setWindowAlpha(parts, parts.alpha)
     if warm then
@@ -770,7 +787,7 @@ function Theme.window(frame, opts)
   if opts.title then
     parts.title = Theme.text(frame, "window", paper) -- Zauberbuch: auf der dunklen Kopfleiste goldene Schrift
     if paper then
-      parts.title:SetPoint("LEFT", frame, "TOPLEFT", opts.titleX or 11, -(HEAD / 2))
+      parts.title:SetPoint("LEFT", frame, "TOPLEFT", opts.titleX or 11, opts.head and parts.headCenter or -(HEAD / 2))
     elseif warm then
       parts.title:SetPoint("LEFT", frame, "TOPLEFT", opts.titleX or 11, -HEAD / 2)
     else
@@ -780,7 +797,7 @@ function Theme.window(frame, opts)
   if opts.close and not opts.template then
     if paper then
       parts.close = ns.Skin.close(frame, close, 22)
-      parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -2)
+      parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, (opts.head and parts.headCenter or -13) + 11)
       ns.Skin.raise(parts.close, frame)
     elseif warm then
       parts.close = Theme.button(frame, 18, 18, close, "icon")
@@ -794,6 +811,9 @@ function Theme.window(frame, opts)
   end
   parts.setAlpha = function(alpha)
     Theme.setWindowAlpha(parts, alpha)
+  end
+  if paper and ns.Skin and ns.Skin.fadeIn and not opts.noFade then
+    ns.Skin.fadeIn(frame) -- 0.10.1 Feinschliff: weiches Einblenden (0,15 s) beim Öffnen, über die Einstellung "Effekte" abschaltbar
   end
   frame.waymarkWin = parts -- der Probelauf prüft damit Rahmen und Grund aller Fenster
   return parts
@@ -833,7 +853,31 @@ end
 -- Zauberbuch (0.10.1): ein Knopf mit Tiefe wie im Vorbild: rot-braune Fläche mit Verlauf, heller Oberkante, dunkler Unterkante und
 -- Goldrand, Schrift in Gold. Gewählt: goldene Fläche, dunkle Schrift und ein Leuchten außen herum. Ausgeschaltet: graubraunes Feld
 -- mit blasser Schrift (kein Fleck). Hover heller, gedrückt dunkler.
+-- Symbolknopf (0.10.1 Feinschliff, Skin.symbolize): quadratisch, dezenter dunkelbrauner Grund mit Goldrand, Symbol in Gold. In Ruhe zurückhaltend
+-- (Deckkraft Skin.SYMBOL_REST), voll sichtbar, wenn die Maus über der Zeile oder dem Knopf ist (button.waymarkHot); ein gesetzter Favoriten-Stern
+-- ist immer voll sichtbar. Hover heller, gedrückt dunkler, ausgeschaltet blass.
+local function paintSymbolButton(button, enabled, hover, down, selected)
+  local factor = down and 0.8 or ((hover and enabled) and 1.25 or 1)
+  fill(button.waymarkEdge, "outline")
+  edgeColor(button.waymarkRim, "goldEdge", (hover and enabled) and 1 or 0.75)
+  gradient(button.waymarkFace, "VERTICAL", "symBottom", "symTop", factor)
+  fill(button.waymarkHi, "mist", enabled and 0.16 or 0.06)
+  fill(button.waymarkLo, "outline", 0.35)
+  edgeShown(button.waymarkGlow, false)
+  button.waymarkLabel:SetAlpha(0) -- der Knopftext steht im Tooltip; das Symbol zeichnet Skin.symbolize
+  if ns.Skin and ns.Skin.paintSymbol then
+    ns.Skin.paintSymbol(button, enabled, selected)
+  end
+  local rest = ns.Skin and ns.Skin.SYMBOL_REST or 0.55
+  local full = button.waymarkHot or hover or down or (button.waymarkSymbolKind == "star" and selected)
+  button:SetAlpha((full or not enabled) and (enabled and 1 or 0.45) or rest)
+end
+
 local function paintBookButton(button, kind, enabled, hover, down, selected)
+  if button.waymarkSymbolKind then
+    paintSymbolButton(button, enabled, hover, down, selected)
+    return
+  end
   local topRole, bottomRole, textRole = "btnTop", "btnBottom", "btnText"
   local rimRole, rimAlpha = "goldEdge", 0.75
   local factor = 1
@@ -861,6 +905,9 @@ local function paintBookButton(button, kind, enabled, hover, down, selected)
   label:ClearAllPoints()
   label:SetPoint("LEFT", button, "LEFT", 4, down and -1 or 0)
   label:SetPoint("RIGHT", button, "RIGHT", -4, down and -1 or 0)
+  if not button.waymarkSkinned then
+    label:SetAlpha(1) -- (der rote Schließen-Knopf zeigt sein Kreuz in der Grafik, sein Text bleibt unsichtbar)
+  end
   button:SetAlpha(1)
 end
 
@@ -935,6 +982,9 @@ end
 
 local function buildWarmButton(button, width, height, kind)
   button.waymarkKind = kind
+  button.waymarkRepaint = function(self)
+    paintButton(self or button)
+  end
   button.waymarkEnabled = true
   if kind == "booktab" then
     -- keine Fläche: Symbol, Rahmen und Leuchten kommen aus Skin.tab
@@ -1280,6 +1330,20 @@ function Theme.bar(parent, width, height, opts)
   bar.fill:SetPoint("TOPLEFT", bar, "TOPLEFT", inset, -inset)
   bar.fill:SetHeight(height - 2 * inset)
   bar.fill:SetWidth(1)
+  if Theme.book() then
+    -- Zauberbuch (0.10.1 Feinschliff): eine dunkle Rinne mit feinem Goldrand (der Rand ist bar.edge), die Füllung mit Verlauf und heller
+    -- Oberkante; die Rinne wirft einen schmalen Schatten an ihre Oberkante, sichtbar im noch leeren Teil
+    bar.shade = newTex(bar, "BACKGROUND", -2)
+    bar.shade:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
+    bar.shade:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -1, -1)
+    bar.shade:SetHeight(math.min(2, math.max(1, math.floor(height / 4))))
+    fill(bar.shade, "barShade", 0.5)
+    bar.hi = newTex(bar, "ARTWORK", 2)
+    bar.hi:SetPoint("TOPLEFT", bar.fill, "TOPLEFT", 0, 0)
+    bar.hi:SetPoint("TOPRIGHT", bar.fill, "TOPRIGHT", 0, 0)
+    bar.hi:SetHeight(1)
+    fill(bar.hi, "barHi", 0.5)
+  end
   bar.SetProgress = function(self, progress, done)
     if type(progress) ~= "number" or progress ~= progress then
       progress = 0
