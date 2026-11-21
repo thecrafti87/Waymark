@@ -98,7 +98,7 @@ local CLASSIC = {
 -- "Dunkel" (Standard, 0.11.1): eine einfarbige dunkelbraune Fläche (Rolle "surface" #1b120b, unten höchstens 6 % dunkler), die Kopfleiste etwas
 -- dunkler ("headBg" #130d07), Karten und Zeilen etwas heller ("card" #261a10), Goldlinien. Schrift ist hell: Fließtext #e8dcc4, Zweitzeilen #b3a58a,
 -- Überschriften Gold #f2c75a. Alle Schriftrollen halten zur Fläche mindestens 4,5 : 1 (der Probelauf rechnet es nach). Ein dunkler Schatten
--- (1 Punkt, schwarz) liegt unter jeder Schrift. Die Knöpfe bleiben rot-braun mit Goldrand.
+-- (1 Punkt, schwarz) liegt unter jeder Schrift. Knöpfe sind ruhig (dunkle Fläche, Goldrand); kräftig (Gold) ist nur die Hauptaktion einer Seite.
 local BOOK = {
   bgTop = c(0.106, 0.071, 0.043), bgBottom = c(0.0997, 0.0668, 0.0405), popupBg = c(0.106, 0.071, 0.043),
   surface = c(0.106, 0.071, 0.043), surfaceBottom = c(0.0997, 0.0668, 0.0405), headBg = c(0.075, 0.051, 0.027),
@@ -114,7 +114,11 @@ local BOOK = {
   doneFrom = c(0.250, 0.450, 0.140), doneTo = c(0.480, 0.720, 0.260), doneText = c(0.600, 0.850, 0.420),
   -- 0.10.1: Knöpfe wie im Aussehen Dunkel des Spiels: rot-braun mit goldener Schrift und Goldrand; ausgeschaltet ein graubraunes Feld
   btnTop = c(0.620, 0.190, 0.125), btnBottom = c(0.345, 0.072, 0.052), btnText = c(1.000, 0.880, 0.530),
-  btnOffTop = c(0.470, 0.405, 0.335), btnOffBottom = c(0.345, 0.290, 0.235), btnOffText = c(0.940, 0.895, 0.800),
+  btnOffTop = c(0.470, 0.405, 0.335), btnOffBottom = c(0.345, 0.290, 0.235), btnOffText = c(0.980, 0.940, 0.860), -- 0.11.1: 4,8 : 1 auf der hellsten Stelle (vorher 4,3)
+  -- 0.11.1: ruhige Knöpfe (Listenzeilen, Nebenaktionen): dunkle Fläche, Goldrand, helle Schrift; ausgeschaltet noch dunkler mit gedämpfter Schrift
+  quietTop = c(0.208, 0.145, 0.092), quietBottom = c(0.157, 0.106, 0.063), quietText = c(0.910, 0.863, 0.769),
+  quietOffTop = c(0.165, 0.114, 0.071), quietOffBottom = c(0.133, 0.090, 0.055), quietOffText = c(0.702, 0.647, 0.541),
+  bandBg = c(0.180, 0.125, 0.078), -- Abschnittsbänder: ein einheitlicher gedämpfter Dunkelton (#2e2014), etwas heller als die Karte
   rowLine = c(0.949, 0.780, 0.300, 0.22),
   -- kleine quadratische Symbolknöpfe (dezenter dunkelbrauner Grund, Goldrand, Symbol in Gold) und die Rinne der Balken
   symTop = c(0.235, 0.140, 0.085), symBottom = c(0.125, 0.072, 0.042), symGlyph = c(1.000, 0.880, 0.530), symOffGlyph = c(0.780, 0.700, 0.560),
@@ -257,6 +261,27 @@ local function newTex(frame, layer, sub)
   return frame:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
 end
 
+-- 0.11.1: n Bildschirmpunkte (Pixel) in Einheiten des Fensters, damit eine 1-Punkt-Linie genau einen Bildschirmpunkt breit ist und nicht verwaschen
+-- aussieht. Gerechnet aus der echten Bildschirmhöhe (GetPhysicalScreenSize) und dem Maßstab des Fensters (GetEffectiveScale): ein Bildschirmpunkt ist
+-- 768 / Bildschirmhöhe / Maßstab Einheiten groß. Fehlt eine der beiden Angaben, gilt n unverändert. frame: Teil, dessen Maßstab gilt (Vorgabe UIParent).
+-- Annahme, im Spiel prüfen: GetPhysicalScreenSize liefert Breite und Höhe in Bildschirmpunkten, GetEffectiveScale des Fensters ist der Maßstab zu 768.
+function Theme.pixel(n, frame)
+  n = tonumber(n) or 1
+  local okSize, _, height = Compat.try("GetPhysicalScreenSize")
+  if not okSize or type(height) ~= "number" or height ~= height or height <= 0 then
+    return n
+  end
+  local okScale, scale = Compat.callMethod(frame or UIParent, "GetEffectiveScale")
+  if not okScale or type(scale) ~= "number" or scale ~= scale or scale <= 0 then
+    return n
+  end
+  local value = n * 768 / height / scale
+  if value ~= value or value <= 0 or value > n * 4 then
+    return n -- unplausibel: lieber die Vorgabe als eine unsichtbare oder riesige Linie
+  end
+  return value
+end
+
 -- Vier Linien um ein Fenster: offset 0 = innen am Rand, -1 = außen um den Rand herum
 local EDGE_NAMES = { "top", "bottom", "left", "right" }
 
@@ -298,7 +323,7 @@ end
 
 -- Vier Linien um eine beliebige Region (zum Beispiel ein Symbol), thickness Punkte dick, außen um die Region herum. Liefert die vier Texturen.
 function Theme.ring(parent, around, layer, sub, role, thickness, alpha)
-  thickness = thickness or 1
+  thickness = Theme.pixel(thickness or 1, parent) -- 0.11.1: auf das Pixelraster gerechnet
   local e = {}
   e.top = newTex(parent, layer, sub)
   e.top:SetPoint("BOTTOMLEFT", around, "TOPLEFT", -thickness, 0)
@@ -406,15 +431,6 @@ function Theme.setIconHover(icon, on)
     icon.goalhubHover = on and true or false
     paintIconRim(icon)
   end
-end
-
--- Farbe der Qualität für Text (r, g, b); ohne Qualität die Farbe "text"
-function Theme.qualityRGB(quality)
-  local v = (lookName() == "book" and QUALITY_BOOK or QUALITY)[quality or -1]
-  if v then
-    return v[1], v[2], v[3]
-  end
-  return Theme.rgba("text")
 end
 
 -- Farbe der Qualität für Text auf dunklem Grund (r, g, b): die Farben der Gegenstandsnamen im Spiel, das Blau etwas heller, damit es lesbar bleibt.
@@ -744,7 +760,7 @@ function Theme.window(frame, opts)
         parts.sep = newTex(frame, "BORDER", 2)
         parts.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -HEAD - (paper and 1 or 0))
         parts.sep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -HEAD - (paper and 1 or 0))
-        parts.sep:SetHeight(1)
+        parts.sep:SetHeight(Theme.pixel(1, frame)) -- 0.11.1: genau ein Bildschirmpunkt
         fill(parts.sep, paper and "goldEdge" or "border", paper and 0.5 or nil)
       end
     end
@@ -874,18 +890,25 @@ local function paintBookButton(button, kind, enabled, hover, down, selected)
     paintSymbolButton(button, enabled, hover, down, selected)
     return
   end
-  local topRole, bottomRole, textRole = "btnTop", "btnBottom", "btnText"
-  local rimRole, rimAlpha = "goldEdge", 0.75
+  -- 0.11.1: kräftig (Gold) ist nur die Hauptaktion ("primary"); alle anderen Knöpfe (Listenzeilen, Nebenaktionen, "normal", "small", "quiet")
+  -- sind ruhig: dunkle Fläche, 1-Punkt-Goldrand, helle Schrift, unter der Maus etwas heller
+  local primary = kind == "primary"
+  local topRole, bottomRole, textRole = "quietTop", "quietBottom", "quietText"
+  local rimRole, rimAlpha = "goldEdge", 0.5
   local factor = 1
-  if kind == "primary" then
-    topRole, bottomRole, textRole = "primTop", "primBottom", "primText"
+  if primary then
+    topRole, bottomRole, textRole, rimAlpha = "primTop", "primBottom", "primText", 0.75
   end
-  if selected and kind ~= "primary" then
+  if selected and not primary then
     topRole, bottomRole, textRole, rimAlpha = "goldTop", "goldBottom", "primText", 1
   elseif not enabled then
-    topRole, bottomRole, textRole, rimRole, rimAlpha = "btnOffTop", "btnOffBottom", "btnOffText", "border", 0.6
+    if primary then
+      topRole, bottomRole, textRole, rimRole, rimAlpha = "btnOffTop", "btnOffBottom", "btnOffText", "border", 0.6
+    else
+      topRole, bottomRole, textRole, rimRole, rimAlpha = "quietOffTop", "quietOffBottom", "quietOffText", "border", 0.45
+    end
   elseif hover then
-    factor, rimAlpha = 1.18, 1
+    factor, rimAlpha = (primary and 1.18 or 1.25), 1
   end
   if down then
     factor = 0.8
@@ -893,7 +916,7 @@ local function paintBookButton(button, kind, enabled, hover, down, selected)
   fill(button.goalhubEdge, "outline")
   edgeColor(button.goalhubRim, rimRole, rimAlpha)
   gradient(button.goalhubFace, "VERTICAL", bottomRole, topRole, factor)
-  fill(button.goalhubHi, "mist", enabled and 0.30 or 0.12)
+  fill(button.goalhubHi, "mist", (enabled and (primary or selected)) and 0.30 or (enabled and 0.10 or 0.06))
   fill(button.goalhubLo, "outline", 0.35)
   edgeShown(button.goalhubGlow, selected and enabled)
   local label = button.goalhubLabel
@@ -993,7 +1016,7 @@ local function buildWarmButton(button, width, height, kind)
   elseif kind == "card" then
     button.goalhubFace = newTex(button, "BACKGROUND", -4)
     button.goalhubFace:SetAllPoints(button)
-    button.goalhubEdges = newEdges(button, "BORDER", 0, 0, 1, "cardBorder")
+    button.goalhubEdges = newEdges(button, "BORDER", 0, 0, Theme.pixel(1, button), "cardBorder")
   else
     button.goalhubEdge = newTex(button, "BACKGROUND", -4)
     button.goalhubEdge:SetAllPoints(button)
@@ -1036,7 +1059,7 @@ local function buildWarmButton(button, width, height, kind)
       label:SetPoint("TOPLEFT", button, "TOPLEFT", 10, -8)
       label:SetPoint("TOPRIGHT", button, "TOPRIGHT", -10, -8)
     else
-      label = Theme.text(button, (kind == "small" or kind == "icon" or kind == "tab") and "btnSmall" or "btn")
+      label = Theme.text(button, (kind == "small" or kind == "quiet" or kind == "icon" or kind == "tab") and "btnSmall" or "btn")
       label:SetJustifyH("CENTER")
       label:SetPoint("LEFT", button, "LEFT", 4, 0)
       label:SetPoint("RIGHT", button, "RIGHT", -4, 0)
@@ -1118,11 +1141,15 @@ local function buildClassicButton(parent, width, height)
   return button
 end
 
--- Ein Knopf. kind: "normal" | "primary" | "small" | "icon" | "tab" | "card". Kann wie ein Knopf des Spiels:
+-- Ein Knopf. kind: "normal" | "primary" | "small" | "quiet" | "icon" | "tab" | "card". "quiet" (0.11.1) ist die ruhige Ausführung für Listenzeilen und
+-- Nebenaktionen; im Aussehen "Dunkel" sind auch "normal" und "small" ruhig, nur "primary" (die Hauptaktion einer Seite) ist kräftig. Kann wie ein Knopf des Spiels:
 -- SetText, GetText, Enable, Disable, IsEnabled, SetEnabled, GetFontString, SetScript OnClick, SetWidth ...
 function Theme.button(parent, width, height, onClick, kind)
   local button
   kind = kind or "normal"
+  if kind == "quiet" and not Theme.book() then
+    kind = "small" -- die ruhige Variante gibt es nur im Aussehen "Dunkel"; sonst ist es der kleine Knopf
+  end
   if isWarm() then
     button = CreateFrame("Button", nil, parent)
     button:SetSize(width, height)
@@ -1472,7 +1499,7 @@ function Theme.card(frame)
     parts.fill = newTex(frame, "BACKGROUND", -5)
     parts.fill:SetAllPoints(frame)
     fill(parts.fill, "card")
-    parts.edges = newEdges(frame, "BORDER", 0, 0, 1, "cardBorder")
+    parts.edges = newEdges(frame, "BORDER", 0, 0, Theme.pixel(1, frame), "cardBorder")
   end
   parts.setShown = function(on)
     if parts.fill then
@@ -1549,7 +1576,7 @@ function Theme.icon(parent, size, texture)
   icon:SetSize(size, size)
   if isWarm() then
     local book = Theme.book()
-    local thickness = (book and size >= 36) and 2 or 1
+    local thickness = Theme.pixel((book and size >= 36) and 2 or 1, parent) -- 0.11.1: auf das Pixelraster gerechnet
     local border = newTex(parent, "BACKGROUND", 3)
     border:SetPoint("TOPLEFT", icon, "TOPLEFT", -thickness, thickness)
     border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", thickness, -thickness)
@@ -1734,32 +1761,13 @@ function Theme.moneyText(copper, short, size)
   if copper < 0 then
     return "-" .. Theme.moneyText(-copper, short, size)
   end
-  if short then
-    if copper >= 1000000 then
-      copper = math.floor(copper / 10000) * 10000
-    elseif copper >= 10000 then
-      copper = math.floor(copper / 100) * 100
-    end
-  end
-  local gold, silver, rest = math.floor(copper / 10000), math.floor((copper % 10000) / 100), copper % 100
-  local show = {}
-  if gold > 0 then
-    show[#show + 1] = { "gold", gold }
-  end
-  if silver > 0 then -- 0.11.1: Stellen mit null fehlen auch zwischen Gold und Kupfer ("12 G 5 K", nicht "12 G 0 S 5 K")
-    show[#show + 1] = { "silver", silver }
-  end
-  if rest > 0 or #show == 0 then
-    show[#show + 1] = { "copper", rest }
-  end
-  local L = ns.L
   local out = {}
-  for _, part in ipairs(show) do
+  for _, part in ipairs(ns.moneyParts(copper, short)) do -- gemeinsame Teile mit ns.formatMoney (Nullteile fehlen, Tausendertrennung)
     if moneyIcons then
       size = size or 12
       out[#out + 1] = string.format("%s|T%s:%d:%d:2:0|t", ns.formatNumber(part[2]), Theme.MONEY_ICONS[part[1]], size, size)
     else
-      out[#out + 1] = string.format(L[({ gold = "moneyGold", silver = "moneySilver", copper = "moneyCopper" })[part[1]]], part[2])
+      out[#out + 1] = ns.moneyPartText(part)
     end
   end
   return table.concat(out, " ")

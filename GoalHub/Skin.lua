@@ -268,13 +268,14 @@ end
 
 -- Zierlinie unter einer Überschrift und zwischen großen Blöcken (0.11.1): eine schlichte Goldlinie, 1 hoch, die zu den Enden ausläuft
 -- (zwei Verläufe: von der Mitte nach links und nach rechts durchsichtig). Liefert ein Feld (Breite width, Höhe 1); der Aufrufer verankert es.
--- Der Parameter maxHeight bleibt aus Gründen der Aufrufer; die Linie ist immer 1 Punkt hoch.
+-- Der Parameter maxHeight bleibt aus Gründen der Aufrufer; die Linie ist immer genau ein Bildschirmpunkt hoch (Theme.pixel, 0.11.1).
+-- alpha (0.11.1, wahlweise): Deckkraft in der Mitte, Vorgabe Skin.DIVIDER_ALPHA.
 Skin.DIVIDER_ALPHA = 0.6
-function Skin.divider(parent, width, maxHeight)
+function Skin.divider(parent, width, maxHeight, alpha)
   local holder = CreateFrame("Frame", nil, parent)
-  holder:SetSize(width, 1)
+  holder:SetSize(width, Theme.pixel(1, parent))
   local r, g, b = Theme.rgba("goldEdge")
-  local alpha = Skin.DIVIDER_ALPHA
+  alpha = alpha or Skin.DIVIDER_ALPHA
   holder.left = unsnap(newTex(holder, "ARTWORK", 1))
   holder.left:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
   holder.left:SetPoint("BOTTOMRIGHT", holder, "BOTTOM", 0, 0)
@@ -504,16 +505,16 @@ function Skin.smallMetal(frame)
     end
     l.top:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
     l.top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", offset, offset)
-    l.top:SetHeight(1)
+    l.top:SetHeight(Theme.pixel(1, frame))
     l.bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -offset, -offset)
     l.bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
-    l.bottom:SetHeight(1)
+    l.bottom:SetHeight(Theme.pixel(1, frame))
     l.left:SetPoint("TOPLEFT", frame, "TOPLEFT", -offset, offset)
     l.left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", -offset, -offset)
-    l.left:SetWidth(1)
+    l.left:SetWidth(Theme.pixel(1, frame))
     l.right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", offset, offset)
     l.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", offset, -offset)
-    l.right:SetWidth(1)
+    l.right:SetWidth(Theme.pixel(1, frame))
   end
   -- Maße nach der Größe des Fensters setzen (beim Bauen, bei OnSizeChanged, beim Zeigen)
   function parts.fit()
@@ -989,13 +990,13 @@ function Skin.book(frame, geo, onClose)
   parts.headLine = unsnap(newTex(frame, "BACKGROUND", -6))
   parts.headLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -geo.HEAD)
   parts.headLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -geo.HEAD)
-  parts.headLine:SetHeight(1)
+  parts.headLine:SetHeight(Theme.pixel(1, frame)) -- 0.11.1: genau ein Bildschirmpunkt
   Theme.fill(parts.headLine, "goldEdge", Skin.HEAD_LINE_ALPHA)
   -- senkrechte Trennlinie zwischen den Spalten (1 Punkt breit)
   parts.fold = unsnap(newTex(frame, "BACKGROUND", -6))
   parts.fold:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.FOLD, -(geo.HEAD + Skin.PAD))
   parts.fold:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", geo.FOLD, Skin.PAD + 8)
-  parts.fold:SetWidth(1)
+  parts.fold:SetWidth(Theme.pixel(1, frame))
   Theme.fill(parts.fold, "goldEdge", Skin.FOLD_ALPHA)
   parts.metal = Skin.metal(frame)
   if not parts.metal.plain then
@@ -1261,7 +1262,7 @@ function Skin.section(parent, text, count, tone)
   holder.caret = {}
   for index = 1, 4 do
     local tex = newTex(holder, "OVERLAY", 2)
-    Theme.fill(tex, "bandText", 0.95)
+    Theme.fill(tex, Theme.book() and "title" or "bandText", 0.95)
     tex:Hide()
     holder.caret[index] = tex
   end
@@ -1303,7 +1304,17 @@ function Skin.section(parent, text, count, tone)
   end
   holder.Set = function(self, newText, newCount, newTone)
     local role = TONES[newTone or "green"] or TONES.green
-    Theme.gradient(self.body, "HORIZONTAL", role, role, 1, 0.95)
+    if Theme.book() then
+      -- 0.11.1 "Dunkel": ein einheitlicher gedämpfter Dunkelton (etwas heller als die Karte) mit Goldschrift; die Farbe des Tons bleibt nur als
+      -- 3 Punkt breiter Streifen am linken Rand (er ersetzt die frühere dunkle Kerbe)
+      Theme.fill(self.body, "bandBg")
+      self.shade:Hide()
+      Theme.fill(self.notch, role, 1)
+      Theme.textColor(self.label, "title")
+      Theme.textColor(self.countText, "title")
+    else
+      Theme.gradient(self.body, "HORIZONTAL", role, role, 1, 0.95)
+    end
     self.label:SetText(newText or "")
     self.countText:SetText(newCount or "")
   end

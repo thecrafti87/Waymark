@@ -348,7 +348,7 @@ function Page.build(parent)
   -- 0.11.1: etwas engere Abstände, damit am Seitenende mit drei Buff-Zeilen noch 12 Punkt Luft bleiben (die Seite ist 410 hoch)
   local y = COL_H + 8 + SLOT + 6
   -- Zierlinie zwischen dem Modell-Block (Plätze, Modell) und dem Daten-Block (Name, Balken, Buffs), 0.10.1 Feinschliff
-  ui.blockDivider = Skin.divider(parent, W, 6)
+  ui.blockDivider = Skin.divider(parent, W, 6, 0.25) -- 0.11.1: 1 Bildschirmpunkt, Gold mit Deckkraft 0,25
   ui.blockDivider:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -(y - 6))
   ui.name = Theme.text(parent, "displaySmall")
   Theme.textColor(ui.name, "title")

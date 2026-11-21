@@ -833,7 +833,7 @@ function renderStage(dump, opts = {}) {
       }
       if (n.kind === "PlayerModel") {
         // Das 3D-Modell: im Spiegel eine Kulisse mit Umriss (Spielgrafik angenähert)
-        parts.push("background:radial-gradient(ellipse at 50% 30%,rgba(255,244,214,.55),rgba(120,92,50,.35) 70%),linear-gradient(#cdb888,#a58a58);box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)");
+        parts.push("background:radial-gradient(ellipse at 50% 30%,rgba(70,50,30,.55),rgba(27,18,11,.9) 70%),linear-gradient(#261a10,#1b120b);box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)");
         inner += '<i style="position:absolute;left:50%;top:14%;width:15%;height:11%;margin-left:-7.5%;border-radius:50%;background:#5b6f8a"></i><i style="position:absolute;left:50%;top:27%;width:34%;height:46%;margin-left:-17%;border-radius:40% 40% 8% 8%;background:linear-gradient(#6d83a3,#3d5272)"></i><i class="lbl" style="left:4px;bottom:2px">3D-Modell</i>';
       }
       if (n.kind === "StatusBar") {
