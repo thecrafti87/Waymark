@@ -699,9 +699,18 @@ function Skin.help(parent, tipFn, size)
   local function paintFace()
     Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop", (b.goalhubHover or b.goalhubPinned) and 1.25 or 1)
   end
+  -- 0.11.1: GLOBAL_MOUSE_DOWN hört nur zu, solange der Tooltip angeheftet ist (vorher lauschte jedes "?" dauerhaft auf jeden Mausklick)
+  local function listen(on)
+    if on then
+      pcall(b.RegisterEvent, b, "GLOBAL_MOUSE_DOWN")
+    else
+      pcall(b.UnregisterEvent, b, "GLOBAL_MOUSE_DOWN")
+    end
+  end
   local function unpin()
     if b.goalhubPinned then
       b.goalhubPinned = false
+      listen(false)
       paintFace()
       if not b.goalhubHover then
         hideTip()
@@ -722,6 +731,7 @@ function Skin.help(parent, tipFn, size)
   end)
   b:SetScript("OnClick", function()
     b.goalhubPinned = not b.goalhubPinned
+    listen(b.goalhubPinned)
     paintFace()
     if b.goalhubPinned then
       showTip()
@@ -730,16 +740,14 @@ function Skin.help(parent, tipFn, size)
     end
   end)
   b:SetScript("OnHide", unpin)
-  if pcall(b.RegisterEvent, b, "GLOBAL_MOUSE_DOWN") then
-    b:SetScript("OnEvent", function()
-      if b.goalhubPinned then
-        local okOver, over = pcall(b.IsMouseOver, b)
-        if not (okOver and over) then
-          unpin() -- ein Klick woanders löst den Tooltip
-        end
+  b:SetScript("OnEvent", function()
+    if b.goalhubPinned then
+      local okOver, over = pcall(b.IsMouseOver, b)
+      if not (okOver and over) then
+        unpin() -- ein Klick woanders löst den Tooltip
       end
-    end)
-  end
+    end
+  end)
   b.goalhubUnpin = unpin
   b.goalhubTipFn = tipFn
   return b
@@ -858,6 +866,19 @@ local SHAPES = {
     "XXX.......",
     "XX........",
   },
+  -- Mond (0.11.1): "Heute nicht" (Vorschlag nur für heute ausblenden)
+  moon = {
+    "....XXXX..",
+    "..XXXX....",
+    ".XXXX.....",
+    ".XXX......",
+    "XXXX......",
+    "XXXX......",
+    ".XXX......",
+    ".XXXX...XX",
+    "..XXXX.XXX",
+    "....XXXXX.",
+  },
   more = {
     "XXX.XXX.XXX",
     "XXX.XXX.XXX",
@@ -953,7 +974,7 @@ function Skin.paintSymbol(button, enabled, selected)
   button.goalhubShownShape = shown
 end
 
--- Macht aus einem Knopf (Theme.button der Art "small") einen Symbolknopf der Art kind ("star", "up", "down", "cross", "edit", "more") oder, mit
+-- Macht aus einem Knopf (Theme.button der Art "small") einen Symbolknopf der Art kind ("star", "up", "down", "cross", "edit", "moon", "more") oder, mit
 -- kind nil, wieder einen Textknopf. Liefert den Knopf.
 function Skin.symbolize(button, kind)
   if not kind then
@@ -1342,12 +1363,14 @@ function Skin.section(parent, text, count, tone)
   Theme.fill(holder.notch, "outline", 0.35)
   holder.label = Theme.text(holder, "band")
   holder.label:SetPoint("LEFT", holder, "LEFT", 10, 0)
-  holder.label:SetPoint("RIGHT", holder, "RIGHT", -60, 0)
   pcall(holder.label.SetWordWrap, holder.label, false)
   pcall(holder.label.SetMaxLines, holder.label, 1)
   holder.countText = Theme.text(holder, "bandCount")
   holder.countText:SetJustifyH("RIGHT")
   holder.countText:SetPoint("RIGHT", holder, "RIGHT", -8, 0)
+  -- 0.11.1: die Beschriftung endet am Zähler (bzw. am "?"), nicht an einem festen Wert: ihr rechter Rand hängt am linken Rand des Zählers,
+  -- der seinerseits links vom "?" steht
+  holder.label:SetPoint("RIGHT", holder.countText, "LEFT", -6, 0)
   -- Zeichen für einklappbare Abschnitte (0.8.2): ein kleines Dreieck links (zu: nach rechts, offen: nach unten), aus vier Flächen selbst
   -- gezeichnet (keine Schriftzeichen, die in FRIZQT fehlen könnten, und kein Atlas). holder:SetFold(nil | "open" | "closed")
   holder.caret = {}
@@ -1376,7 +1399,7 @@ function Skin.section(parent, text, count, tone)
     end
     self.label:ClearAllPoints()
     self.label:SetPoint("LEFT", self, "LEFT", shown and 22 or 10, 0)
-    self.label:SetPoint("RIGHT", self, "RIGHT", -60, 0)
+    self.label:SetPoint("RIGHT", self.countText, "LEFT", -6, 0)
   end
   -- 0.10.1: Erklärung auf Wunsch statt als Dauertext: ein kleines "?" rechts im Balken, der Text steht im Tooltip. tipFn nil: kein "?"
   holder.SetHelp = function(self, tipFn)

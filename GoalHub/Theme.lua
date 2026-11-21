@@ -725,6 +725,7 @@ end
 function Theme.window(frame, opts)
   opts = opts or {}
   local parts = { frame = frame, alpha = opts.alpha or 0.95, popup = opts.popup, bgRole = opts.bgRole, bare = (opts.bare and Theme.book()) or nil }
+  pcall(frame.SetClampedToScreen, frame, true) -- 0.11.1: kein Fenster des Baukastens lässt sich aus dem Bildschirm schieben
   local book = Theme.book() and ns.Skin ~= nil
   if opts.popup and book then
     parts.alpha = 1 -- Zauberbuch: Menüs und Rückfragen sind ganz deckend, sonst schimmert die Seite dahinter durch
@@ -1191,7 +1192,78 @@ function Theme.button(parent, width, height, onClick, kind)
   if onClick then
     button:SetScript("OnClick", onClick)
   end
+  -- 0.11.1: passt die Beschriftung nicht in den Knopf, steht der volle Text im Tooltip (hat der Knopf einen eigenen Tooltip, hängt
+  -- Hub.attachTip ihn dort an; goalhubTipOwned verhindert dann den zweiten)
+  button:HookScript("OnEnter", function(self)
+    if self.goalhubTipOwned or not GameTooltip then
+      return
+    end
+    local full = Theme.truncatedText(self)
+    if full then
+      self.goalhubTruncShown = true
+      Compat.callMethod(GameTooltip, "SetOwner", self, "ANCHOR_RIGHT")
+      Compat.callMethod(GameTooltip, "ClearLines")
+      local r, g, b = Theme.rgba("tipText")
+      Compat.callMethod(GameTooltip, "AddLine", full, r, g, b, true)
+      Compat.callMethod(GameTooltip, "Show")
+    end
+  end)
+  button:HookScript("OnLeave", function(self)
+    if self.goalhubTruncShown then
+      self.goalhubTruncShown = nil
+      if GameTooltip then
+        pcall(GameTooltip.Hide, GameTooltip)
+      end
+    end
+  end)
   return button
+end
+
+-- Der volle Text eines Knopfes, wenn die Beschriftung nicht in den Knopf passt (sonst nil). Symbolknöpfe haben keine Beschriftung.
+function Theme.truncatedText(button)
+  if not button or button.goalhubSymbolKind then
+    return nil
+  end
+  local label = button.goalhubLabel
+  if not label and type(button.GetObjectType) == "function" and button:GetObjectType() == "Button" and type(button.GetFontString) == "function" then
+    local okFs, fs = pcall(button.GetFontString, button)
+    label = okFs and fs or nil
+  end
+  if not (label and label.GetText and label.GetStringWidth) then
+    return nil
+  end
+  local text = label:GetText()
+  local width, room = label:GetStringWidth(), button:GetWidth()
+  if type(text) ~= "string" or text == "" or type(width) ~= "number" or type(room) ~= "number" or width ~= width or room ~= room then
+    return nil
+  end
+  if width > room - 8 + 0.5 then
+    return text
+  end
+  return nil
+end
+
+-- Stellt die Breiten einer Reihe von Knöpfen nach der Beschriftung ein (Breite des Textes + 20, mindestens minWidth, höchstens so viel,
+-- dass die Reihe in total passt) und setzt sie mit 4 Abstand von links nach rechts hintereinander. Der erste Knopf behält seinen Platz.
+function Theme.fitRow(buttons, minWidth, total)
+  local count = #buttons
+  if count == 0 then
+    return
+  end
+  local cap = math.floor((total - 4 * (count - 1)) / count)
+  for index, button in ipairs(buttons) do
+    local label = button.goalhubLabel
+    local text = label and label:GetStringWidth()
+    local width = minWidth
+    if type(text) == "number" and text == text then
+      width = math.max(minWidth, math.ceil(text) + 20)
+    end
+    button:SetWidth(math.min(width, cap))
+    if index > 1 then
+      button:ClearAllPoints()
+      button:SetPoint("LEFT", buttons[index - 1], "RIGHT", 4, 0)
+    end
+  end
 end
 
 -- Eine Auswahl-Schaltfläche (Sprache, Mindestwert, Zeitraum): die gewählte ist deutlich hervorgehoben. Kein Zeichen im Text.
@@ -1705,7 +1777,7 @@ function Theme.moneyText(copper, short, size)
   if gold > 0 then
     show[#show + 1] = { "gold", gold }
   end
-  if silver > 0 or (gold > 0 and rest > 0) then
+  if silver > 0 then -- 0.11.1: Stellen mit null fehlen auch zwischen Gold und Kupfer ("12 G 5 K", nicht "12 G 0 S 5 K")
     show[#show + 1] = { "silver", silver }
   end
   if rest > 0 or #show == 0 then
