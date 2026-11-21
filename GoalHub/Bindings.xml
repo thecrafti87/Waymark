@@ -1,0 +1,12 @@
+<Bindings>
+  <!-- Tastenbelegung von GoalHub. Die Texte stehen in Locale.lua (BINDING_HEADER_GOALHUB, BINDING_NAME_GOALHUB_HUB, BINDING_NAME_GOALHUB_BAR, BINDING_NAME_GOALHUB_FARM) und werden in Core.lua gesetzt. -->
+  <Binding name="GOALHUB_HUB" header="GOALHUB">
+    GoalHub.runBinding("hub")
+  </Binding>
+  <Binding name="GOALHUB_BAR">
+    GoalHub.runBinding("bar")
+  </Binding>
+  <Binding name="GOALHUB_FARM">
+    GoalHub.runBinding("farm")
+  </Binding>
+</Bindings>

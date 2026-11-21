@@ -1,0 +1,68 @@
+## Interface: 16001
+## Title: GoalHub
+## Notes: Your goals for today and the long run, gold per hour while farming, and what in your bags can go.
+## Notes-deDE: Deine Ziele für heute und für länger, Gold pro Stunde beim Farmen und was aus den Taschen weg kann.
+## Version: 0.11.0
+## Author: BeZi-Film
+## X-License: All Rights Reserved
+## SavedVariables: GoalHubDB
+## OptionalDeps: RXPGuides, Questie, Auctionator, Pawn
+
+Locale.lua
+Compat.lua
+Theme.lua
+Skin.lua
+Core.lua
+Diagnose.lua
+Snapshot.lua
+Auction\Prices.lua
+Auction\Materials.lua
+Treasures\Engine.lua
+Treasures\Weights.lua
+Treasures\GearUpgrade.lua
+Treasures\QuestStarter.lua
+Treasures\Recipes.lua
+Treasures\Materials.lua
+Treasures\Valuables.lua
+Treasures\Obsolete.lua
+Goals\Engine.lua
+Goals\RaidReady.lua
+Goals\Profession.lua
+Goals\Gold.lua
+Goals\Reputation.lua
+Goals\AltLevel.lua
+Goals\GoldFarm.lua
+Goals\Level.lua
+Goals\Items.lua
+Goals\QuestChain.lua
+Goals\Quest.lua
+Goals\Spell.lua
+Goals\Honor.lua
+Goals\Raid.lua
+Goals\Free.lua
+Farm\Session.lua
+Bridges.lua
+Actions\Dock.lua
+Auction\Scan.lua
+Actions\Shopping.lua
+Actions\Merchant.lua
+Actions\Mail.lua
+Actions\Bank.lua
+Actions\Tooltip.lua
+Actions\Toast.lua
+Reminders\Engine.lua
+Reminders\Mail.lua
+Reminders\Cooldowns.lua
+Reminders\Lockouts.lua
+Reminders\Upkeep.lua
+Reminders\XpBuffs.lua
+Timing.lua
+Planner.lua
+Tracker.lua
+Farm\Tiny.lua
+Hub.lua
+Character.lua
+GoalBar.lua
+GoalWizard.lua
+Farm\Page.lua
+Auction\Page.lua

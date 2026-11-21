@@ -1,14 +1,14 @@
-# Kopiert das Addon "Waymark" am Windows-PC ins Spiel.
+# Kopiert das Addon "GoalHub" am Windows-PC ins Spiel.
 # Aufruf:  powershell -File tools\install.ps1
-# Anderer Zielordner:  powershell -File tools\install.ps1 -Target "D:\Spiel\Interface\AddOns\Waymark"
+# Anderer Zielordner:  powershell -File tools\install.ps1 -Target "D:\Spiel\Interface\AddOns\GoalHub"
 param(
-    [string]$Target = "S:\BlizzardGames\World of Warcraft\_forever_\Interface\AddOns\Waymark"
+    [string]$Target = "S:\BlizzardGames\World of Warcraft\_forever_\Interface\AddOns\GoalHub"
 )
 
 $ErrorActionPreference = "Stop"
 
-$source = Join-Path (Split-Path -Parent $PSScriptRoot) "Waymark"
-if (-not (Test-Path -LiteralPath (Join-Path $source "Waymark.toc"))) {
+$source = Join-Path (Split-Path -Parent $PSScriptRoot) "GoalHub"
+if (-not (Test-Path -LiteralPath (Join-Path $source "GoalHub.toc"))) {
     Write-Host "Der Quellordner wurde nicht gefunden: $source" -ForegroundColor Red
     Write-Host "Bitte das Skript aus dem Projektordner heraus starten (tools\install.ps1)."
     exit 1
@@ -26,5 +26,5 @@ if (Test-Path -LiteralPath $Target) {
 }
 Copy-Item -LiteralPath $source -Destination $Target -Recurse -Force
 
-Write-Host "Waymark wurde nach $Target kopiert." -ForegroundColor Green
+Write-Host "GoalHub wurde nach $Target kopiert." -ForegroundColor Green
 Write-Host "Im Spiel genuegt /reload, damit die neue Fassung geladen wird."

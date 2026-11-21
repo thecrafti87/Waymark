@@ -3,9 +3,9 @@
 --
 -- Ablauf (aus smoke.mjs):
 --   Mock.setup("modern" | "alt" | "nothing", { secrets = false, itemsLoaded = true, profApi = ..., locale = "deDE" })
---   Mock.loadAddonFile(name, quelltext)   -- jede Addon-Datei bekommt ("Waymark", Mock.ns)
+--   Mock.loadAddonFile(name, quelltext)   -- jede Addon-Datei bekommt ("GoalHub", Mock.ns)
 --   Mock.login()                          -- ADDON_LOADED, PLAYER_LOGIN, PLAYER_ENTERING_WORLD
---   Mock.fire(...), Mock.advance(s), Mock.slash("/waymark ..."), Mock.status(), Mock.json(wert)
+--   Mock.fire(...), Mock.advance(s), Mock.slash("/goalhub ..."), Mock.status(), Mock.json(wert)
 --
 -- Varianten:
 --   modern  = nur die neue Schnittstelle (C_Container, C_Item, C_AddOns, ...), neue Bank mit Reitern
@@ -230,7 +230,7 @@ function M.fire(event, ...)
   end
 end
 
--- Führt einen Slash-Befehl aus, z. B. Mock.slash("/waymark diagnose"). Liefert true, wenn er bekannt war.
+-- Führt einen Slash-Befehl aus, z. B. Mock.slash("/goalhub diagnose"). Liefert true, wenn er bekannt war.
 function M.slash(line)
   local command, rest = string.match(line, "^(/%S+)%s*(.-)$")
   if not command then
@@ -262,7 +262,7 @@ function M.clearChat()
 end
 
 function M.login()
-  M.fire("ADDON_LOADED", "Waymark")
+  M.fire("ADDON_LOADED", "GoalHub")
   M.fire("PLAYER_LOGIN")
   M.fire("PLAYER_ENTERING_WORLD", true, false)
   M.advance(1)
@@ -317,7 +317,7 @@ function M.status()
     safeErrors = safeErrors + 1
     messages[#messages + 1] = "ns.safe[" .. label .. "]: " .. tostring(type(info) == "table" and info.message or info)
   end
-  -- Kein GetTime()-Wert darf in WaymarkDB landen (GetTime liegt bewusst weit von time() entfernt)
+  -- Kein GetTime()-Wert darf in GoalHubDB landen (GetTime liegt bewusst weit von time() entfernt)
   local leaks = {}
   local seen = {}
   local function walk(t, path)
@@ -328,7 +328,7 @@ function M.status()
       if type(v) == "table" then walk(v, path .. "." .. tostring(k)) end
     end
   end
-  if type(WaymarkDB) == "table" then walk(WaymarkDB, "db") end
+  if type(GoalHubDB) == "table" then walk(GoalHubDB, "db") end
   for _, text in ipairs(leaks) do messages[#messages + 1] = "GetTime-Wert gespeichert: " .. text end
   return {
     timeLeaks = #leaks,
@@ -345,7 +345,7 @@ function M.loadAddonFile(name, source)
   if not fn then
     error(err, 0)
   end
-  fn("Waymark", M.ns)
+  fn("GoalHub", M.ns)
 end
 
 ---------------------------------------------------------------------------
@@ -515,7 +515,7 @@ end
 function frameMethods:UnregisterEvent(event) self._events[event] = nil end
 function frameMethods:UnregisterAllEvents() self._events = {} end
 function frameMethods:IsEventRegistered(event) return self._events[event] == true end
--- OnClick-Behandler laufen mit gesetztem Klick-Merker. Das ist unabhängig von Waymarks eigener Klick-Hülle:
+-- OnClick-Behandler laufen mit gesetztem Klick-Merker. Das ist unabhängig von der eigenen Klick-Hülle von GoalHub:
 -- so erkennt der Probelauf verändernde Aufrufe, die nicht aus einem Klick stammen.
 local function clickWrap(fn)
   return function(...)
@@ -861,7 +861,7 @@ function M.origin()
   for level = 3, 12 do
     local info = dbg.getinfo(level, "Sl")
     if not info then break end
-    if info.source and string.find(info.source, "^@Waymark/") then
+    if info.source and string.find(info.source, "^@GoalHub/") then
       local where = string.sub(info.source, 2) .. ":" .. tostring(info.currentline)
       if not string.find(info.source, "Compat.lua", 1, true) then return where end -- Compat.callMethod ist nur der Mittler
       fallback = fallback or where
@@ -1029,7 +1029,7 @@ function M.dumpUI()
       gradient = o._gradient, desat = o._desat, blend = o._blend,
       bd = o._bd or nil, bdColor = o._bdColor, bdBorder = o._bdBorder,
       checked = o._checked, enabled = o._enabled, mouse = o._mouse or nil, locked = o._locked or nil,
-      selected = o.waymarkSelected or nil,
+      selected = o.goalhubSelected or nil,
       min = o._min, max = o._max, value = o._value, barTexture = o._barTexture, barColor = o._barColor,
       orientation = o._orientation, thumb = reg(o._thumb),
       allPoints = (o._allPoints == true) and 0 or reg(o._allPoints),
@@ -1187,7 +1187,7 @@ function M.closeMerchant()
   M.fire("MERCHANT_CLOSED")
 end
 
--- Handelsfenster und Auktionshaus: nur die Ereignisse (Waymark merkt sich damit, dass keine Beute gezählt wird)
+-- Handelsfenster und Auktionshaus: nur die Ereignisse (GoalHub merkt sich damit, dass keine Beute gezählt wird)
 function M.openTrade() M.fire("TRADE_SHOW") end
 function M.closeTrade() M.fire("TRADE_CLOSED") end
 function M.openAuction()
@@ -1474,7 +1474,7 @@ end
 
 
 ---------------------------------------------------------------------------
--- Verändernde Spiel-Funktionen: jede wird gezählt und unabhängig von Waymark geprüft (Klick, kein Kampf)
+-- Verändernde Spiel-Funktionen: jede wird gezählt und unabhängig von GoalHub geprüft (Klick, kein Kampf)
 ---------------------------------------------------------------------------
 
 local function change(name)
@@ -1634,7 +1634,7 @@ function M.installMerchantAndMail(opts)
     M.bought[#M.bought + 1] = { id = e.id, count = quantity }
     moneyChanged()
   end
-  -- Rückkauf beim offenen Händler (nur für den Spieler; Waymark ruft das nie auf, es hängt sich per hooksecurefunc daran).
+  -- Rückkauf beim offenen Händler (nur für den Spieler; GoalHub ruft das nie auf, es hängt sich per hooksecurefunc daran).
   -- Mock.world.buyback = { { id, count, price } }: der Gegenstand kommt in die erste freie Tasche, der Preis geht vom Geld ab.
   function BuybackItem(index)
     local e = W.merchantOpen and W.buyback and W.buyback[index]
@@ -1650,7 +1650,7 @@ function M.installMerchantAndMail(opts)
     M.timerSeq = M.timerSeq + 1
     M.timers[#M.timers + 1] = { due = M.clockMs + 200, fn = function() M.fire("PLAYER_MONEY") M.fire("BAG_UPDATE_DELAYED") end, seq = M.timerSeq }
   end
-  -- Rückkauf-Plätze lesen (Annahme wie in Waymark: GetNumBuybackItems, GetBuybackItemInfo(platz) = Name, Symbol, Preis, Anzahl)
+  -- Rückkauf-Plätze lesen (Annahme wie in GoalHub: GetNumBuybackItems, GetBuybackItemInfo(platz) = Name, Symbol, Preis, Anzahl)
   function GetNumBuybackItems() read() return W.merchantOpen and W.buyback and #W.buyback or 0 end
   function GetBuybackItemInfo(index)
     read()
@@ -1703,13 +1703,13 @@ function M.installMerchantAndMail(opts)
   end
 end
 
--- Aufrufe, die Waymark NIE machen darf: jeder Aufruf ist ein Verstoß
+-- Aufrufe, die GoalHub NIE machen darf: jeder Aufruf ist ein Verstoß
 function M.installForbidden()
   for _, name in ipairs({ "SendMail", "DeleteCursorItem", "DeleteInboxItem", "TakeInboxItem", "TakeInboxMoney",
     "AutoLootMailItem", "PickupPlayerMoney", "SetSendMailMoney", "SetSendMailCOD", "AcceptTrade", "InitiateTrade" }) do
     _G[name] = function(...)
       if M.playerAction and M["real" .. name] then
-        return M["real" .. name](...) -- der Spieler selbst klickt (Probelauf), nicht Waymark
+        return M["real" .. name](...) -- der Spieler selbst klickt (Probelauf), nicht GoalHub
       end
       M.forbidden[#M.forbidden + 1] = name
       M.forbiddenCount[name] = (M.forbiddenCount[name] or 0) + 1
@@ -1790,7 +1790,7 @@ local function installGoalsCommon()
     M.timerSeq = M.timerSeq + 1
     M.timers[#M.timers + 1] = { due = M.clockMs + 200, fn = function() M.fire("PLAYER_MONEY") if W.mailOpen then M.fire("MAIL_INBOX_UPDATE") end end, seq = M.timerSeq }
   end
-  -- Waymark darf TakeInboxMoney und AutoLootMailItem nie aufrufen (installForbidden zählt jeden Aufruf als Verstoß). Nur die Eingaben
+  -- GoalHub darf TakeInboxMoney und AutoLootMailItem nie aufrufen (installForbidden zählt jeden Aufruf als Verstoß). Nur die Eingaben
   -- des Spielers dürfen sie auslösen: Mock.playerTake(index) und Mock.playerLoot(index) setzen dafür M.playerAction.
   M.realTakeInboxMoney = function(index)
     local mail = W.mail[index]
@@ -2098,7 +2098,7 @@ local function installCommon()
   function PlaySound(id) M.sounds[#M.sounds + 1] = id end
   function IsShiftKeyDown() return M.shift end
   function ChatEdit_InsertLink(link) M.insertedLinks[#M.insertedLinks + 1] = link return false end
-  -- Annahme für Forever: neuere Fassungen haben ChatFrameUtil.InsertLink (Waymark hakt beide, nur wenn sie da sind)
+  -- Annahme für Forever: neuere Fassungen haben ChatFrameUtil.InsertLink (GoalHub hakt beide, nur wenn sie da sind)
   if not M.opts.noChatFrameUtil then
     ChatFrameUtil = { InsertLink = function(link) M.insertedLinks[#M.insertedLinks + 1] = link return false end }
   end
@@ -2313,7 +2313,7 @@ local function installModern(opts)
         slots[#slots + 1] = { reagentType = 1, quantityRequired = reagent.count,
           reagents = { reagent.noLink and {} or { itemID = reagent.id } } }
       end
-      -- ein Zusatzplatz, den Waymark ignorieren muss
+      -- ein Zusatzplatz, den GoalHub ignorieren muss
       slots[#slots + 1] = { reagentType = 0, quantityRequired = 1, reagents = { { itemID = 6002 } } }
       return { reagentSlotSchematics = slots }
     end,
@@ -2388,7 +2388,7 @@ local function installAlt(opts)
       false, false, f.factionID
   end
 
-  -- Berufsfenster (alte Fassung); Eintrag 1 ist eine Kopfzeile, die Waymark überspringen muss
+  -- Berufsfenster (alte Fassung); Eintrag 1 ist eine Kopfzeile, die GoalHub überspringen muss
   local names = { orange = "optimal", yellow = "medium", green = "easy", gray = "trivial" }
   function IsTradeSkillLinked() return W.tradeskill ~= nil and W.tradeskill.linked == true end
   function IsTradeSkillGuild() return W.tradeskill ~= nil and W.tradeskill.guild == true end

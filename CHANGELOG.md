@@ -2,6 +2,16 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+Bis 0.10.1 hieß das Addon Waymark.
+
+## 0.11.0 – 21.11.2026 – Das Addon heißt jetzt GoalHub
+
+- Neuer Name: Aus Waymark wird GoalHub, denn der Name Waymark war bei CurseForge schon vergeben. Am Aufbau und an den Funktionen ändert sich nichts.
+- Das Fenster öffnest du jetzt mit /goalhub, kurz mit /gh. /wm geht weiter, solange kein anderes Addon es schon benutzt. /waymark gibt es nicht mehr.
+- Die Tastenbelegung musst du einmal neu setzen (Optionen, Tastaturbelegung, Eintrag GoalHub).
+- Der Addon-Ordner heißt jetzt GoalHub. Ein alter Ordner Waymark im Spiel kann gelöscht werden. Gespeicherte Ziele und Sitzungen aus Waymark werden nicht übernommen, weil das Addon noch nie veröffentlicht war.
+- Nur außerhalb des Spiels geprüft (Probelauf), nicht im Spiel selbst.
+
 ## 0.10.1 – 21.11.2026 – Design: einheitlich, ruhiger, edler
 
 - Alle Fenster im Aussehen „Zauberbuch“ sehen jetzt aus wie das Buch: derselbe Metallrahmen, dieselbe dunkle Kopfleiste, Pergament als Fläche, dieselben Abschnittsbalken und Knöpfe. Das gilt für „Farm-Sitzung“, „Meine Ziele“, „Jetzt dran“, „Neues Ziel“, Menüs, Rückfragen und die Felder am Händler, Briefkasten, an der Bank und am Auktionshaus.

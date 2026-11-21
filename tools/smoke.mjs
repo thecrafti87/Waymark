@@ -16,14 +16,14 @@ const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const addonDir = path.join(root, "Waymark");
+const addonDir = path.join(root, "GoalHub");
 const verbose = process.argv.includes("--verbose");
 
 const KEY = "Waldläufer-Testrealm";
 
-// Aussehen für den ganzen Lauf: Standard "warm" (Modern warm); WAYMARK_LOOK=classic lässt alle Abläufe im klassischen Aussehen (0.6.0) laufen
-// (0.8.0: Standard ist "book" = Zauberbuch; WAYMARK_LOOK=warm oder =classic lässt alle Abläufe im jeweiligen Aussehen laufen)
-const LOOK = process.env.WAYMARK_LOOK === "classic" ? "classic" : process.env.WAYMARK_LOOK === "warm" ? "warm" : "book";
+// Aussehen für den ganzen Lauf: Standard "warm" (Modern warm); GOALHUB_LOOK=classic lässt alle Abläufe im klassischen Aussehen (0.6.0) laufen
+// (0.8.0: Standard ist "book" = Zauberbuch; GOALHUB_LOOK=warm oder =classic lässt alle Abläufe im jeweiligen Aussehen laufen)
+const LOOK = process.env.GOALHUB_LOOK === "classic" ? "classic" : process.env.GOALHUB_LOOK === "warm" ? "warm" : "book";
 const WARM = LOOK !== "classic"; // "modern gebaut": warm und book zeichnen eigene Flächen (gleiche Texte, Zeichen und Maße)
 const BOOK = LOOK === "book";
 // Der Tooltip-Text eines "?" des Buchs (ns.Hub.ui.<name>): was beim Darüberfahren erscheint
@@ -86,7 +86,7 @@ function barOff(env) {
 // .toc lesen
 // ---------------------------------------------------------------------------
 
-const tocText = fs.readFileSync(path.join(addonDir, "Waymark.toc"), "utf8");
+const tocText = fs.readFileSync(path.join(addonDir, "GoalHub.toc"), "utf8");
 const tocFiles = tocText
   .split("\n")
   .map((l) => l.trim())
@@ -152,7 +152,7 @@ class Env {
       lua.lua_setglobal(this.L, to_luastring("__src"));
       let error = null;
       try {
-        this.run(`Mock.loadAddonFile(${JSON.stringify("Waymark/" + file)}, __src)`, "=load");
+        this.run(`Mock.loadAddonFile(${JSON.stringify("GoalHub/" + file)}, __src)`, "=load");
       } catch (e) {
         error = e.message;
       }
@@ -185,9 +185,9 @@ class Env {
     this.exec(`Mock.slash(${JSON.stringify(line)})`);
   }
 
-  // Öffnet das Fenster über /waymark und wechselt auf einen Reiter (Vorgabe: Schätze). Das Fenster selbst öffnet auf "Heute".
+  // Öffnet das Fenster über /goalhub und wechselt auf einen Reiter (Vorgabe: Schätze). Das Fenster selbst öffnet auf "Heute".
   openWin(tab = "treasures") {
-    this.slash("/waymark");
+    this.slash("/goalhub");
     this.exec(`if ns.Hub.ui.frame and ns.Hub.ui.frame:IsShown() then ns.Hub.setTab(${JSON.stringify(tab)}) end`);
   }
 
@@ -234,11 +234,11 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 // Ablauf 1: Start, erstes Einloggen
 function ablauf01Start(env) {
   env.boot();
-  same("WaymarkDB.schema", env.ev("WaymarkDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("WaymarkDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
-  same("ignored und chars angelegt", [env.ev("type(WaymarkDB.ignored)"), env.ev("type(WaymarkDB.chars)")], ["table", "table"]);
-  ok("Waymark ist die einzige Globale und zeigt auf ns", env.ev("Waymark == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.10.1");
+  same("GoalHubDB.schema", env.ev("GoalHubDB.schema"), 1);
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
+  same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
+  ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
+  same("Version", env.ev("ns.version"), "0.11.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,8 +260,8 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/Waymark 0\.10\.1 geladen/g) || []).length === 1, env.chat());
-  same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.11\.0 geladen/g) || []).length === 1, env.chat());
+  same("/goalhub, /gh und /wm angemeldet", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", "/wm"]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
   // Entprellen: viele Ereignisse hintereinander ergeben genau einen Lesedurchgang
@@ -380,7 +380,7 @@ function ablauf06Kampf(env) {
     ns.addHook("combatStart", function() Mock.combatStarts = Mock.combatStarts + 1 end)
     ns.addHook("combatEnd", function() Mock.combatEnds = Mock.combatEnds + 1 end)
   `);
-  env.slash("/waymark diagnose");
+  env.slash("/goalhub diagnose");
   const diagTime = env.ev("ns.db.diagnose.time");
   ok("Diagnose außerhalb des Kampfes hat gespeichert", typeof diagTime === "number");
   env.clearChat();
@@ -390,7 +390,7 @@ function ablauf06Kampf(env) {
   env.exec("Mock.setCombat(true)");
   same("ns.inCombat() im Kampf", env.ev("ns.inCombat()"), true);
   same("Kampf-Hook lief einmal", env.ev("Mock.combatStarts"), 1);
-  // Die Welt ändert sich im Kampf, Ereignisse kommen, Waymark liest nichts
+  // Die Welt ändert sich im Kampf, Ereignisse kommen, GoalHub liest nichts
   env.exec("Mock.put(0, 8, 6002, 3) Mock.world.player.money = 999");
   for (const ev of ["BAG_UPDATE_DELAYED", "PLAYER_MONEY", "PLAYER_EQUIPMENT_CHANGED", "UPDATE_FACTION", "SKILL_LINES_CHANGED",
     "PLAYER_LEVEL_UP", "MAIL_SHOW", "MAIL_INBOX_UPDATE", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "TRADE_SKILL_SHOW"]) {
@@ -401,9 +401,9 @@ function ablauf06Kampf(env) {
   ok("im Kampf: Bestand unverändert", !env.rec().bags.some((x) => x.id === 6002 && x.count === 3) && env.rec().money === 123456);
 
   env.openWin();
-  ok("im Kampf: /waymark zeigt die Ruhe-Zeile", /Waymark ruht im Kampf/.test(env.chat()), env.chat());
+  ok("im Kampf: /goalhub zeigt die Ruhe-Zeile", /GoalHub ruht im Kampf/.test(env.chat()), env.chat());
   same("im Kampf: Fenster nicht geöffnet (keine Fenster-Meldung)", /Fenster mit deinen Schätzen/.test(env.chat()), false);
-  env.slash("/waymark diagnose");
+  env.slash("/goalhub diagnose");
   ok("im Kampf: Diagnose zeigt nur einen Hinweis", /Im Kampf prüfe ich nichts/.test(env.chat()), env.chat());
   same("im Kampf: Diagnose nicht ausgeführt", env.ev("ns.db.diagnose.time"), diagTime);
   same("im Kampf: weiterhin kein Lesezugriff", env.reads(), startReads);
@@ -427,7 +427,7 @@ function ablauf06Kampf(env) {
   env.exec("ns.afterCombat(function() Mock.afterRuns = Mock.afterRuns + 10 end)");
   same("afterCombat ohne Kampf führt sofort aus", env.ev("Mock.afterRuns"), 11);
   env.openWin();
-  ok("nach dem Kampf geht /waymark wieder", !/ruht im Kampf/.test(env.chat().split("\n").slice(-1)[0]));
+  ok("nach dem Kampf geht /goalhub wieder", !/ruht im Kampf/.test(env.chat().split("\n").slice(-1)[0]));
   env.clean("Ablauf 6");
 
   // Nur über InCombatLockdown (ohne Ereignis) gilt ebenfalls als Kampf
@@ -450,7 +450,7 @@ function ablauf07FehlendeTeile(env) {
   same("ohne Auctionator: keine Schnittstelle", env.ev("C.has('Auctionator.API.v1.GetAuctionPriceByItemID')"), false);
   env.exec("Mock.enableAuctionator({ [4001] = 12345 })");
   same("mit Auctionator: geladen", env.ev("C.isAddOnLoaded('Auctionator')"), true);
-  same("mit Auctionator: Preis lesbar", env.ev("Auctionator.API.v1.GetAuctionPriceByItemID('Waymark', 4001)"), 12345);
+  same("mit Auctionator: Preis lesbar", env.ev("Auctionator.API.v1.GetAuctionPriceByItemID('GoalHub', 4001)"), 12345);
   const rec = env.rec();
   ok("ohne Bankdaten: bank und seen.bank fehlen, der Rest ist da", rec.bank === undefined && rec.seen.bank === undefined && rec.bags.length === 8);
   ok("ohne Berufsfenster: keine gemerkten Rezepte", rec.recipesSeen === undefined || Object.keys(rec.recipesSeen).length === 0);
@@ -499,11 +499,11 @@ function ablauf07ItemDetailsNil(env) {
 function ablauf08FastNichts(env) {
   env.boot();
   same("Sprache ohne GetLocale: Englisch", env.ev("ns.lang"), "en");
-  same("/waymark und /wm angemeldet", [env.ev("SLASH_WAYMARK1"), env.ev("SLASH_WAYMARK2")], ["/waymark", "/wm"]);
-  same("/waymark ist bekannt", env.ev("Mock.slash('/waymark')"), true);
-  same("/waymark ohne Vorlagen: schlichtes Ersatzfenster ist gebaut und offen", [env.ev("ns.Hub.ui.frame ~= nil"), env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.ui.template")], [true, true, null]);
+  same("/goalhub, /gh und /wm angemeldet", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", "/wm"]);
+  same("/goalhub ist bekannt", env.ev("Mock.slash('/goalhub')"), true);
+  same("/goalhub ohne Vorlagen: schlichtes Ersatzfenster ist gebaut und offen", [env.ev("ns.Hub.ui.frame ~= nil"), env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.ui.template")], [true, true, null]);
   env.clearChat();
-  same("/waymark diagnose ist bekannt", env.ev("Mock.slash('/waymark diagnose')"), true);
+  same("/goalhub diagnose ist bekannt", env.ev("Mock.slash('/goalhub diagnose')"), true);
   ok("Diagnose meldet, dass etwas fehlt", /\d+ open, [1-9]\d* missing\./.test(env.chat()), env.chat());
   const lines = env.ev("ns.db.diagnose.lines");
   ok("Diagnose-Zeilen gespeichert", Array.isArray(lines) && lines.length > 20, lines.length);
@@ -513,8 +513,8 @@ function ablauf08FastNichts(env) {
     lines.every((l) => tstring(l.id) && ["open", "missing", "secret", "unknown"].includes(l.status) && typeof l.detail === "string"));
   for (const word of ["hilfe", "help", "unfug"]) {
     env.clearChat();
-    env.slash("/waymark " + word);
-    ok(`/waymark ${word} zeigt die Hilfe`, /\/waymark diagnose/.test(env.chat()), env.chat());
+    env.slash("/goalhub " + word);
+    ok(`/goalhub ${word} zeigt die Hilfe`, /\/goalhub diagnose/.test(env.chat()), env.chat());
   }
   // Ereignisse, die niemand angemeldet hat, richten nichts an
   for (const ev of ["BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "MAIL_SHOW", "TRADE_SKILL_SHOW", "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_DISABLED"]) {
@@ -574,7 +574,7 @@ function ablauf09GeheimeWerte(env) {
   }
   env.advance(2);
   env.openWin();
-  env.slash("/waymark diagnose");
+  env.slash("/goalhub diagnose");
   env.advance(1);
   const rec = env.rec();
   ok("Datensatz entsteht trotz geheimer Werte", rec && rec.name === "Waldläufer" && rec.bags.length === 8);
@@ -586,7 +586,7 @@ function ablauf09GeheimeWerte(env) {
   same("Gegenstandsdaten mit geheimem Namen: nil, kein Fehler", env.ev("C.itemDetails(1001)"), null);
   same("geheimer Name löst kein Nachladen aus", env.ev("C.pendingDetails"), false);
   same("Tooltip mit geheimen Texten: leere Liste", env.ev("C.tooltipLines(0, 2)"), []);
-  ok("nichts Geheimes im Datenbestand", !JSON.stringify(env.ev("WaymarkDB")).includes("<secret>"));
+  ok("nichts Geheimes im Datenbestand", !JSON.stringify(env.ev("GoalHubDB")).includes("<secret>"));
   ok("Diagnose lief (ohne Kampf)", env.ev("ns.db.diagnose.lines").length > 20);
   env.exec("ns.Treasures.find()");
   env.clean("Ablauf 9");
@@ -610,10 +610,10 @@ function ablauf11Sprachen(env) {
     const bad = env.ev(`(function() local t = {} for k in pairs(ns.texts.${lang}) do if ns.L[k] ~= ns.texts.${lang}[k] or string.find(ns.L[k], "^%[[%w_]+%]$") then t[#t+1] = k end end return t end)()`);
     same(`${lang}: kein Text in eckigen Klammern`, bad, []);
     env.clearChat();
-    for (const cmd of ["/waymark", "/waymark hilfe", "/waymark diagnose"]) env.slash(cmd);
+    for (const cmd of ["/goalhub", "/goalhub hilfe", "/goalhub diagnose"]) env.slash(cmd);
     env.exec("Mock.setCombat(true)");
     env.openWin();
-    env.slash("/waymark diagnose");
+    env.slash("/goalhub diagnose");
     env.exec("Mock.setCombat(false)");
     const chat = env.chat();
     ok(`${lang}: Chat enthält Text`, chat.length > 100, chat);
@@ -621,7 +621,7 @@ function ablauf11Sprachen(env) {
     ok(`${lang}: Sprache des Chats stimmt`, lang === "de" ? /Kampf/.test(chat) && /offen/.test(chat) : /combat/.test(chat) && /open/.test(chat), chat);
   }
   // Einstellung in den gespeicherten Daten wirkt beim Start
-  env.exec("WaymarkDB.settings.language = 'en'");
+  env.exec("GoalHubDB.settings.language = 'en'");
   env.exec("ns.setLanguage(ns.db.settings.language)");
   same("Einstellung language = en", env.ev("ns.lang"), "en");
   env.clean("Ablauf 11");
@@ -721,49 +721,55 @@ function zusatzBerufsfenster(env) {
 function zusatzDaten(env) {
   env.boot({
     login: false,
-    before: `WaymarkDB = { schema = 1, settings = { minValue = 5, minimap = { angle = 10 } },
+    before: `GoalHubDB = { schema = 1, settings = { minValue = 5, minimap = { angle = 10 } },
       chars = { ["Alt-X"] = { name = "Alt", level = 12, bags = { { id = 1, count = 1 } } } }, extra = "bleibt" }`,
   });
   env.fire("ADDON_LOADED", "EinAnderesAddon");
   same("fremdes ADDON_LOADED legt nichts an", env.ev("ns.db"), null);
   env.exec("Mock.login()");
-  same("vorhandene Einstellung bleibt", env.ev("WaymarkDB.settings.minValue"), 5);
-  same("fehlende Einstellung wird ergänzt", [env.ev("WaymarkDB.settings.language"), env.ev("WaymarkDB.settings.minimap.hide")], ["auto", false]);
-  same("vorhandene Teil-Einstellung bleibt", env.ev("WaymarkDB.settings.minimap.angle"), 10);
-  same("alter Charakter bleibt unberührt", env.ev("WaymarkDB.chars['Alt-X']"), { name: "Alt", level: 12, bags: [{ id: 1, count: 1 }] });
-  same("fremde Felder bleiben", env.ev("WaymarkDB.extra"), "bleibt");
+  same("vorhandene Einstellung bleibt", env.ev("GoalHubDB.settings.minValue"), 5);
+  same("fehlende Einstellung wird ergänzt", [env.ev("GoalHubDB.settings.language"), env.ev("GoalHubDB.settings.minimap.hide")], ["auto", false]);
+  same("vorhandene Teil-Einstellung bleibt", env.ev("GoalHubDB.settings.minimap.angle"), 10);
+  same("alter Charakter bleibt unberührt", env.ev("GoalHubDB.chars['Alt-X']"), { name: "Alt", level: 12, bags: [{ id: 1, count: 1 }] });
+  same("fremde Felder bleiben", env.ev("GoalHubDB.extra"), "bleibt");
   ok("neuer Charakter kommt dazu", env.rec() !== null);
   env.clean("Daten");
 
   // Daten einer neueren Fassung
   const newer = new Env(env.variant);
-  newer.boot({ login: false, before: `WaymarkDB = { schema = 2, marker = "neu" }` });
+  newer.boot({ login: false, before: `GoalHubDB = { schema = 2, marker = "neu" }` });
   newer.exec("Mock.login()");
-  same("neueres Schema: WaymarkDB unverändert", newer.ev("WaymarkDB"), { schema: 2, marker: "neu" });
-  ok("neueres Schema: ns.db ist eine Kopie im Speicher", newer.ev("ns.db ~= WaymarkDB and ns.dbReadOnly == true"));
-  ok("neueres Schema: Hinweis im Chat", /neueren Waymark-Fassung/.test(newer.chat()) || /newer Waymark version/.test(newer.chat()), newer.chat());
+  same("neueres Schema: GoalHubDB unverändert", newer.ev("GoalHubDB"), { schema: 2, marker: "neu" });
+  ok("neueres Schema: ns.db ist eine Kopie im Speicher", newer.ev("ns.db ~= GoalHubDB and ns.dbReadOnly == true"));
+  ok("neueres Schema: Hinweis im Chat", /neueren GoalHub-Fassung/.test(newer.chat()) || /newer GoalHub version/.test(newer.chat()), newer.chat());
   newer.advance(2);
   newer.fire("BAG_UPDATE_DELAYED");
   newer.advance(1);
-  same("neueres Schema: auch nach Ereignissen unverändert", newer.ev("WaymarkDB"), { schema: 2, marker: "neu" });
+  same("neueres Schema: auch nach Ereignissen unverändert", newer.ev("GoalHubDB"), { schema: 2, marker: "neu" });
   newer.clean("neueres Schema");
 }
 
-// Zusatz: /wm nur anmelden, wenn es frei ist
+// Zusatz: /gh und /wm nur anmelden, wenn sie frei sind (lückenlos nummeriert)
 function zusatzSlash(env) {
   env.boot();
-  same("/wm frei: angemeldet", env.ev("SLASH_WAYMARK2"), "/wm");
+  same("/goalhub ist angemeldet", env.ev("SLASH_GOALHUB1"), "/goalhub");
+  same("/gh und /wm frei: angemeldet", [env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/gh", "/wm"]);
+  same("/gh und /wm sind dem Spiel bekannt", [env.ev("Mock.slash('/gh')"), env.ev("Mock.slash('/wm')")], [true, true]);
   const taken = new Env(env.variant);
   taken.boot({ before: `SLASH_ANDERES1 = "/wm"` });
-  same("/wm von anderem Addon belegt: nicht angemeldet", taken.ev("SLASH_WAYMARK2"), null);
-  same("/waymark bleibt trotzdem", taken.ev("SLASH_WAYMARK1"), "/waymark");
+  same("/wm von anderem Addon belegt: nicht überschrieben, /gh bekommt die 2", [taken.ev("SLASH_GOALHUB1"), taken.ev("SLASH_GOALHUB2"), taken.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
+  same("/wm gehört weiter dem anderen Addon", taken.ev("SLASH_ANDERES1"), "/wm");
+  const ghTaken = new Env(env.variant);
+  ghTaken.boot({ before: `SLASH_ANDERES1 = "/gh"` });
+  same("/gh belegt, /wm frei: /wm bekommt die 2 (lückenlos)", [ghTaken.ev("SLASH_GOALHUB2"), ghTaken.ev("SLASH_GOALHUB3")], ["/wm", null]);
   const hashed = new Env(env.variant);
   hashed.boot({ before: `hash_SlashCmdList = { ["/WM"] = true }` });
-  same("/wm in hash_SlashCmdList belegt: nicht angemeldet", hashed.ev("SLASH_WAYMARK2"), null);
+  same("/wm in hash_SlashCmdList belegt: nicht angemeldet", [hashed.ev("SLASH_GOALHUB2"), hashed.ev("SLASH_GOALHUB3")], ["/gh", null]);
   const lower = new Env(env.variant);
   lower.boot({ before: `SLASH_ANDERES1 = "/WM"` });
-  same("/WM groß geschrieben zählt als belegt", lower.ev("SLASH_WAYMARK2"), null);
-  for (const e of [env, taken, hashed, lower]) e.clean("Slash");
+  same("/WM groß geschrieben zählt als belegt", [lower.ev("SLASH_GOALHUB2"), lower.ev("SLASH_GOALHUB3")], ["/gh", null]);
+  same("Datenbank heißt GoalHubDB, WaymarkDB entsteht nirgends", [env.ev("type(_G.GoalHubDB)"), env.ev("_G.WaymarkDB == nil")], ["table", true]);
+  for (const e of [env, taken, ghTaken, hashed, lower]) e.clean("Slash");
 }
 
 // Zusatz: ns.safe, ns.after
@@ -776,12 +782,12 @@ function zusatzSafe(env) {
   same("safe: Fehler wird abgefangen", fail[0], false);
   ok("safe: Fehlertext nennt die Ursache", /kaputt/.test(fail[1]), fail);
   ok("safe: Fehler im Speicher abgelegt", /kaputt/.test(env.ev("ns.lastErrors.t2.message")));
-  ok("safe: Spieler bekommt einen verständlichen Hinweis", /Ein Teil von Waymark funktioniert gerade nicht/.test(env.chat()), env.chat());
+  ok("safe: Spieler bekommt einen verständlichen Hinweis", /Ein Teil von GoalHub funktioniert gerade nicht/.test(env.chat()), env.chat());
   env.exec("ns.safe('t2', function() error('nochmal') end)");
   same("safe: Hinweis nur einmal je Teil", (env.chat().match(/funktioniert gerade nicht/g) || []).length, 1);
   same("safe: Nicht-Funktion ist kein Fehler", env.ev("{ ns.safe('t3', nil) }")[0], false);
   // Diagnose zeigt den Fehler
-  env.slash("/waymark diagnose");
+  env.slash("/goalhub diagnose");
   ok("Diagnose zeigt den gemerkten Fehler", env.ev("ns.db.diagnose.lines").some((l) => l.id === "error:t2" && l.status === "missing"));
   // ns.after
   env.exec("Mock.hits = 0 ns.after(0.5, function() Mock.hits = Mock.hits + 1 end) ns.after(1, function() error('im Zeitgeber') end)");
@@ -799,11 +805,11 @@ function zusatzSafe(env) {
 function zusatzStatisch() {
   context = { variant: "statisch", flow: "zusatzStatisch" };
   same("toc: Interface", tocHeaders["Interface"], "16001");
-  same("toc: Titel", tocHeaders["Title"], "Waymark");
+  same("toc: Titel", tocHeaders["Title"], "GoalHub");
   ok("toc: Notes und Notes-deDE", tstring(tocHeaders["Notes"]) && tstring(tocHeaders["Notes-deDE"]));
   same("toc: Autor", tocHeaders["Author"], "BeZi-Film");
   same("toc: Lizenz", tocHeaders["X-License"], "All Rights Reserved");
-  same("toc: SavedVariables", tocHeaders["SavedVariables"], "WaymarkDB");
+  same("toc: SavedVariables", tocHeaders["SavedVariables"], "GoalHubDB");
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
@@ -940,7 +946,7 @@ function ablauf03Regeln(env) {
   same("Rezepte: bekanntes (Bronzedolch) und gebundenes fehlen", recipes.some((f) => ["Rezept: Bronzedolch", "Rezept: Seelentrank"].includes(f.title)), false);
   same("Rezepte: Werte 65 / 35 / 50", ["Rezept: Eisenschwert", "Rezept: Meisterhelm", "Rezept: Heiltrank"].map((t) => recipes.find((f) => f.title === t).score), [65, 35, 50]);
   ok("Rezepte: 'noch nicht lernbar, aufheben' nennt die geforderte Fertigkeit", /Noch nicht lernbar, aufheben.*200/.test(recipes.find((f) => f.title === "Rezept: Meisterhelm").reason));
-  ok("Rezepte: Hinweis für den anderen Charakter ist ehrlich", /weiß Waymark nicht/.test(recipes.find((f) => f.title === "Rezept: Heiltrank").reason));
+  ok("Rezepte: Hinweis für den anderen Charakter ist ehrlich", /weiß GoalHub nicht/.test(recipes.find((f) => f.title === "Rezept: Heiltrank").reason));
 
   // 4. Material: erst ohne gemerkte Rezepte
   same("Material ohne gemerkte Rezepte: nicht verfügbar mit Hinweis", [stateOf("materials").state, stateOf("materials").reasonKey], ["unavailable", "reasonMatNeedWindow"]);
@@ -1165,11 +1171,11 @@ function ablauf10Fenster(env) {
   barOff(env);
   if (!nothing) prepareTreasures(env);
   else env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')"); // ohne GetLocale wäre es Englisch
-  same("das Fenster baut sich erst beim ersten Öffnen auf", [env.ev("ns.Hub.ui.frame == nil"), env.ev("WaymarkHubFrame == nil")], [true, true]);
+  same("das Fenster baut sich erst beim ersten Öffnen auf", [env.ev("ns.Hub.ui.frame == nil"), env.ev("GoalHubHubFrame == nil")], [true, true]);
   env.openWin();
-  same("/waymark öffnet das Fenster", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("WaymarkHubFrame == ns.Hub.ui.frame")], [true, true]);
+  same("/goalhub öffnet das Fenster", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("GoalHubHubFrame == ns.Hub.ui.frame")], [true, true]);
   same("Vorlage des Spiels bzw. schlichtes Ersatzfenster (nur klassisch; Modern warm baut ohne Vorlage)", env.ev("ns.Hub.ui.template"), (nothing || WARM) ? null : "BasicFrameTemplateWithInset");
-  ok("Esc schließt: Fenster steht in UISpecialFrames", env.ev("(function() for _, n in ipairs(UISpecialFrames) do if n == 'WaymarkHubFrame' then return true end end return false end)()") === true);
+  ok("Esc schließt: Fenster steht in UISpecialFrames", env.ev("(function() for _, n in ipairs(UISpecialFrames) do if n == 'GoalHubHubFrame' then return true end end return false end)()") === true);
   same("Zeilen-Pool hat 12 Zeilen (0.7.0: kurze Zeilen wie Überschriften brauchen wenig Platz, deshalb mehr als fünf gleichzeitig)", env.ev("#ns.Hub.ui.rows"), 12);
   if (nothing) ok("Ersatzfenster hat eine eigene Schließen-Schaltfläche", env.ev("ns.Hub.ui.close ~= nil") === true);
   ok("Reiter Schätze: Hinweis-Satz oben", /Dinge, die du schon besitzt|things you already own/.test(env.ev("ns.Hub.ui.intro:GetText()")));
@@ -1374,7 +1380,7 @@ function zusatzMinikarte(env) {
   same("zweiter Klick schließt es", env.ev("ns.Hub.ui.frame:IsShown()"), false);
   // abgeschaltet: beim Start kein Knopf
   const hidden = new Env(env.variant);
-  hidden.boot({ login: false, before: "WaymarkDB = { schema = 1, settings = { minimap = { hide = true } } }" });
+  hidden.boot({ login: false, before: "GoalHubDB = { schema = 1, settings = { minimap = { hide = true } } }" });
   hidden.exec("Mock.login()");
   same("abgeschaltet: kein Knopf", hidden.ev("ns.Hub.ui.minimapButton == nil"), true);
   hidden.clean("Minikarte aus");
@@ -1476,7 +1482,7 @@ const recipeList = (rec, profession) => {
   return Array.isArray(entry) ? entry : entry.list;
 };
 
-// Setzt Klasse und Stufe des aktuellen Charakters und lässt Waymark sie lesen
+// Setzt Klasse und Stufe des aktuellen Charakters und lässt GoalHub sie lesen
 function setClass(env, token, level) {
   env.exec(`Mock.world.player.class = ${JSON.stringify(token)} Mock.world.player.level = ${level}`);
   env.fire("PLAYER_MONEY");
@@ -1696,7 +1702,7 @@ function korrektur05Rezepte(env) {
 }
 
 function korrektur11AlteDaten(env) {
-  env.boot({ login: false, before: `WaymarkDB = { schema = 1, chars = { ["Alt-X"] = { name = "Alt", recipesSeen = { ["?"] = { { name = "Altlast", difficulty = "orange", reagents = {} } }, ["Schmiedekunst"] = { { name = "Altes Rezept", difficulty = "orange", reagents = { { id = 6001, count = 1 } } } } } } } }` });
+  env.boot({ login: false, before: `GoalHubDB = { schema = 1, chars = { ["Alt-X"] = { name = "Alt", recipesSeen = { ["?"] = { { name = "Altlast", difficulty = "orange", reagents = {} } }, ["Schmiedekunst"] = { { name = "Altes Rezept", difficulty = "orange", reagents = { { id = 6001, count = 1 } } } } } } } }` });
   env.exec("Mock.login()");
   const alt = env.ev(`ns.db.chars["Alt-X"].recipesSeen`);
   ok("Befund 11: vorhandene '?'-Einträge werden beim Laden entfernt, andere bleiben", alt["?"] === undefined && Array.isArray(alt["Schmiedekunst"]), alt);
@@ -1741,9 +1747,9 @@ function korrektur12Meldungen(env) {
   env.exec("ns.safe('event:BAG_UPDATE_DELAYED', function() error('innerer Fehler') end)");
   const chat = env.chat();
   ok("Befund 12: die Chat-Zeile nennt keine internen Namen", /funktioniert gerade nicht/.test(chat) && !/event:|BAG_UPDATE|ausgefallen/.test(chat), chat);
-  ok("Befund 12: sie verweist auf /waymark diagnose", /\/waymark diagnose/.test(chat));
+  ok("Befund 12: sie verweist auf /goalhub diagnose", /\/goalhub diagnose/.test(chat));
   env.exec("for i = 1, 25 do ns.safe('probe' .. i, function() error('Fehler ' .. i) end) end Mock.forgetErrors = Mock.forgetErrors");
-  env.slash("/waymark diagnose");
+  env.slash("/goalhub diagnose");
   const errors = env.ev("ns.db.diagnose.errors");
   ok("Befund 12: Diagnose schreibt höchstens 20 Fehler mit Label, Meldung und Zeit", Array.isArray(errors) && errors.length === 20 && errors.every((e) => tstring(e.label) && tstring(e.message) && typeof e.time === "number"), errors && errors.length);
   env.exec("Mock.forgetErrors()");
@@ -1754,7 +1760,7 @@ function korrektur12Meldungen(env) {
   same("Befund 14: erster Start zeigt die Begrüßung einmal und merkt es sich", [(first.chat().match(/geladen|loaded/g) || []).length, first.ev("ns.db.settings.greeted")], [1, true]);
   first.clean("erster Start");
   const second = new Env(env.variant);
-  second.boot({ login: false, before: "WaymarkDB = { schema = 1, settings = { greeted = true } }" });
+  second.boot({ login: false, before: "GoalHubDB = { schema = 1, settings = { greeted = true } }" });
   second.exec("Mock.login()");
   same("Befund 14: danach still", (second.chat().match(/geladen|loaded/g) || []).length, 0);
   second.clean("Begrüßung");
@@ -2230,23 +2236,23 @@ function ablaufG1_Startvorschlag(env) {
   env.openWin();
   ok("G1: das Fenster zeigt zuerst Schätze: noch kein Startvorschlag", env.ev("#ns.db.goals") === 0);
   env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
-  same("G1: beim ersten Öffnen von Stand legt Waymark 'Raidbereit' für den aktuellen Charakter an", oldFields(env.ev("ns.db.goals")), [{ id: "raidready", char: KEY }]);
+  same("G1: beim ersten Öffnen von Stand legt GoalHub 'Raidbereit' für den aktuellen Charakter an", oldFields(env.ev("ns.db.goals")), [{ id: "raidready", char: KEY }]);
   same("G1: der Startvorschlag ist vermerkt", env.ev("ns.db.settings.goalsSeeded"), true);
   const first = env.ev("ns.Hub.entries()[1]");
   ok("G1: das Fenster sagt es in einem Satz", first.kind === "note" && /Raidbereit.*für diesen Charakter angelegt/.test(first.text), first);
   env.exec("ns.Goals.remove(1) ns.Hub.refresh()");
   env.exec("ns.Hub.ui.frame:Hide() ns.Hub.show() ns.Hub.ui.tabTreasures._scripts.OnClick(ns.Hub.ui.tabTreasures) ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
-  same("G1: nach dem Entfernen legt Waymark nie wieder von selbst etwas an", env.ev("#ns.db.goals"), 0);
+  same("G1: nach dem Entfernen legt GoalHub nie wieder von selbst etwas an", env.ev("#ns.db.goals"), 0);
   same("G1: auch ein direkter Aufruf legt nichts an", env.ev("ns.Goals.seedIfNeeded()"), false);
   ok("G1: ohne Ziele steht der leere Zustand da, ohne Startvorschlag-Satz", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Raidbereit') then return false end end return true end)()") === true
     && env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.text == 'Du hast noch kein Ziel gewählt. Mit einem Ziel zeige ich dir, was dir dafür noch fehlt.' then return true end end return false end)()") === true);
   env.clean("G1");
   // schon vorhandene Ziele: kein Startvorschlag, nur der Vermerk
   const other = new Env(env.variant);
-  other.boot({ login: false, before: `WaymarkDB = { schema = 1, goals = { { id = "gold", char = "*", target = 1000000 } } }` });
+  other.boot({ login: false, before: `GoalHubDB = { schema = 1, goals = { { id = "gold", char = "*", target = 1000000 } } }` });
   other.exec("Mock.login()");
   other.advance(2);
-  other.slash("/waymark");
+  other.slash("/goalhub");
   other.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
   same("G1: wer schon Ziele hat, bekommt keinen Vorschlag dazu", other.ev("#ns.db.goals"), 1);
   same("G1: der Vermerk wird trotzdem gesetzt (nie wieder von selbst)", other.ev("ns.db.settings.goalsSeeded"), true);
@@ -2418,7 +2424,7 @@ function ablaufG3_WeitereZiele(env) {
   const reps = (standing, extra = {}) => [{ name: "Orgrimmar", factionID: 76, standing, ...extra }];
   r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(4, { value: 500, min: 0, max: 3000 }) });
   ok("G3 Ruf offen: Balken aus Stufe und Fortschritt (500 von 3000)", near(r.result.progress, 500 / 3000) && !r.result.done && r.result.steps.length === 1 && r.result.steps[0].estMinutes === undefined, r.result);
-  ok("G3 Ruf: der Schritt sagt ehrlich, dass Waymark nicht weiß, wie man den Ruf bekommt", /weiß nicht/.test(r.result.steps[0].hint), r.result.steps[0].hint);
+  ok("G3 Ruf: der Schritt sagt ehrlich, dass GoalHub nicht weiß, wie man den Ruf bekommt", /weiß nicht/.test(r.result.steps[0].hint), r.result.steps[0].hint);
   r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(4) });
   ok("G3 Ruf ohne lesbaren Fortschritt: Balken 0, kein Fehler", r.result.progress === 0 && !r.result.unavailable);
   r = evalGoal({ id: "reputation", char: KEY, param: 76, target: 5, from: 4 }, { reputations: reps(5) });
@@ -2489,7 +2495,7 @@ function ablaufG4_Auswahl(env) {
   // Neuladen: gespeicherte Ziele überleben
   const saved = env.ev("ns.db.goals");
   const reloaded = new Env(env.variant);
-  reloaded.boot({ login: false, before: `WaymarkDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", money = 1, seen = {} } }, goals = ${luaLit(saved)} }` });
+  reloaded.boot({ login: false, before: `GoalHubDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", money = 1, seen = {} } }, goals = ${luaLit(saved)} }` });
   reloaded.exec("Mock.login()");
   reloaded.advance(2);
   same("G4: gespeicherte Ziele überleben ein Neuladen (Reihenfolge und Inhalt)", reloaded.ev("ns.db.goals"), saved);
@@ -2613,7 +2619,7 @@ function ablaufG7_Grenzfaelle(env) {
   setGoals(bare, [{ id: "raidready", char: KEY }]);
   const e = goalList(bare)[0];
   ok("G7 ohne IsQuestFlaggedCompleted: kein Fehler, ehrlicher einzelner Schritt, Balken im Rahmen", e.result.steps.filter((x) => x.kind === "quest").length === 1 && e.result.progress >= 0 && e.result.progress <= 1, e.result);
-  // Das Spiel liefert nichts mehr (zugeklappt/leer): Waymark behält Altes, hier simulieren wir "nie etwas gelesen"
+  // Das Spiel liefert nichts mehr (zugeklappt/leer): GoalHub behält Altes, hier simulieren wir "nie etwas gelesen"
   bare.exec("Mock.world.collapsed = { ['Berufe'] = true, ['Sekundäre Fertigkeiten'] = true, ['Waffenfertigkeiten'] = true } Mock.world.skills = {} Mock.world.reputations = {}");
   bare.fire("SKILL_LINES_CHANGED");
   bare.fire("UPDATE_FACTION");
@@ -2634,9 +2640,9 @@ function ablaufG7_Grenzfaelle(env) {
   const sl = goalList(secret);
   ok("G7 geheime Werte: alle Ziele werden ohne Fehler ausgewertet, Balken im Rahmen", sl.length === 4 && sl.every((x) => x.result.progress >= 0 && x.result.progress <= 1), sl.map((x) => x.result.progress));
   secret.exec("ns.Goals.available()");
-  secret.slash("/waymark");
+  secret.slash("/goalhub");
   secret.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
-  ok("G7 geheime Werte: nichts Geheimes gespeichert", !JSON.stringify(secret.ev("WaymarkDB")).includes("<secret>"));
+  ok("G7 geheime Werte: nichts Geheimes gespeichert", !JSON.stringify(secret.ev("GoalHubDB")).includes("<secret>"));
   secret.clean("G7 geheime Werte");
 }
 
@@ -2900,7 +2906,7 @@ function korrekturK5_QuestLaden(env) {
   const quests = (e) => goalList(e)[0].result.steps.filter((x) => x.kind === "quest");
   let e = setup();
   let q = quests(e);
-  ok("K5 noch am Nachfragen: ein einzelner Schritt mit dem Satz, dass Waymark die Questreihe nachschlägt", q.length === 1 && /schlägt die Questreihe.*nach/.test(q[0].hint) && !/in dieser Spielfassung nicht/.test(q[0].hint), q);
+  ok("K5 noch am Nachfragen: ein einzelner Schritt mit dem Satz, dass GoalHub die Questreihe nachschlägt", q.length === 1 && /schlägt die Questreihe.*nach/.test(q[0].hint) && !/in dieser Spielfassung nicht/.test(q[0].hint), q);
   e.exec("ns.Goals.invalidate()"); quests(e);
   same("K5: jede Nummer der eigenen Fraktion wird genau einmal angefordert (nicht die der Allianz)", e.ev("(function() local t = {} for id, n in pairs(Mock.requestedCount) do t[#t+1] = id .. ':' .. n end table.sort(t) return t end)()"),
     [...hordeAll].sort((a, b) => a - b).map((id) => `${id}:1`).sort());
@@ -3026,9 +3032,9 @@ function korrekturK8_Konto(env) {
   env.clean("K8");
 }
 
-// K9: beschädigte Einträge in WaymarkDB.goals
+// K9: beschädigte Einträge in GoalHubDB.goals
 function korrekturK9_Beschaedigt(env) {
-  env.boot({ login: false, before: `WaymarkDB = { schema = 1, goals = { 5, "text", {}, { id = "gold", char = "*", target = 1000000 }, true, { char = "*" } } }` });
+  env.boot({ login: false, before: `GoalHubDB = { schema = 1, goals = { 5, "text", {}, { id = "gold", char = "*", target = 1000000 }, true, { char = "*" } } }` });
   env.exec("Mock.login()");
   env.advance(2);
   same("K9: beschädigte Einträge werden beim Laden entfernt, gültige bleiben", oldFields(env.ev("ns.db.goals")), [{ id: "gold", char: "*", target: 1000000 }]);
@@ -3279,17 +3285,17 @@ function ablaufP5_Laufen(env) {
   env.clean("P5");
   // Neuladen
   const reload = new Env(env.variant);
-  reload.boot({ login: false, before: `WaymarkDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", seen = { bags = 1, bank = 1, mail = 1 } } },
+  reload.boot({ login: false, before: `GoalHubDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", seen = { bags = 1, bank = 1, mail = 1 } } },
     active = { key = "goal:x", title = "Laufender Schritt", kind = "quest", startedAt = 1699999900, char = ${JSON.stringify(KEY)} } }` });
   reload.exec("Mock.login()");
   reload.advance(2);
   ok("P5: ein laufender Vorschlag überlebt ein Neuladen, der Tracker ist wieder da", reload.ev("ns.Planner.active().title") === "Laufender Schritt" && reload.ev("ns.Tracker.ui.frame:IsShown()") === true, reload.ev("ns.Planner.active()"));
   const stale = new Env(env.variant);
-  stale.boot({ login: false, before: `WaymarkDB = { schema = 1, active = { key = "x", title = "Uralt", kind = "quest", startedAt = 1699900000, char = "A-B" } }` });
+  stale.boot({ login: false, before: `GoalHubDB = { schema = 1, active = { key = "x", title = "Uralt", kind = "quest", startedAt = 1699900000, char = "A-B" } }` });
   stale.exec("Mock.login()");
   same("P5: ein beim Laden zu alter Vorschlag wird ohne Messung beendet", [stale.ev("ns.db.active"), stale.ev("next(ns.db.timing) == nil")], [null, true]);
   const broken = new Env(env.variant);
-  broken.boot({ login: false, before: `WaymarkDB = { schema = 1, active = 7 }` });
+  broken.boot({ login: false, before: `GoalHubDB = { schema = 1, active = 7 }` });
   broken.exec("Mock.login()");
   same("P5: ein beschädigter Eintrag 'active' verschwindet, kein Fehler", broken.ev("ns.db.active"), null);
   for (const e of [reload, stale, broken]) e.clean("P5 Neuladen");
@@ -3340,19 +3346,19 @@ function ablaufP7_RestedXP(env) {
   };
   let e = bridge(null);
   same("P7: RestedXP nicht geladen: nil", e.ev("ns.Bridges.restedxp()"), null);
-  e.slash("/waymark diagnose");
+  e.slash("/goalhub diagnose");
   ok("P7: die Diagnose sagt 'nicht geladen'", e.ev("ns.db.diagnose.lines").some((l) => l.id === "bridge:restedxp" && l.status === "missing"));
   e.clean("P7 nicht geladen");
   e = bridge("empty");
   const empty = e.ev("ns.Bridges.restedxp()");
   ok("P7: geladen ohne lesbaren Stand: nur { loaded = true }", empty.loaded === true && empty.guide === undefined && empty.step === undefined, empty);
-  e.slash("/waymark diagnose");
+  e.slash("/goalhub diagnose");
   ok("P7: die Diagnose meldet 'ungeprüft' (nichts lesbar)", e.ev("ns.db.diagnose.lines").some((l) => l.id === "bridge:restedxp" && l.status === "unknown"));
   e.clean("P7 leer");
   e = bridge("guide");
   const full = e.ev("ns.Bridges.restedxp()");
   same("P7: Weg 1: Guide über RXPGuides.currentGuide.displayName, Schritt über RXPCData.currentStep", [full.guide, full.step, full.guideSource, full.stepSource], ["1-12 Durotar", 7, "RXPGuides.currentGuide.displayName", "RXPCData.currentStep"]);
-  e.slash("/waymark diagnose");
+  e.slash("/goalhub diagnose");
   ok("P7: die Diagnose hält fest, welcher Weg geklappt hat", e.ev("ns.db.diagnose.lines").some((l) => l.id === "bridge:restedxp" && l.status === "open" && /RXPGuides\.currentGuide\.displayName/.test(l.detail) && /RXPCData\.currentStep/.test(l.detail)), e.ev("ns.db.diagnose.lines").filter((l) => l.id === "bridge:restedxp"));
   e.clean("P7 Guide");
   e = bridge("name");
@@ -3364,7 +3370,7 @@ function ablaufP7_RestedXP(env) {
   e = bridge("error");
   const failing = e.ev("ns.Bridges.restedxp()");
   ok("P7: wirft RestedXP beim Lesen einen Fehler, bleibt es bei { loaded = true } und kein Fehler dringt nach außen", failing.loaded === true && failing.guide === undefined, failing);
-  e.slash("/waymark diagnose");
+  e.slash("/goalhub diagnose");
   e.exec("ns.Planner.invalidate() ns.Planner.plan()");
   e.clean("P7 Fehler");
   e = bridge("guide");
@@ -3455,7 +3461,7 @@ function ablaufP9_KampfGeheim(env) {
   secret.openWin("today");
   secret.exec("ns.Planner.invalidate()");
   secret.advance(1);
-  ok("P9 geheime Werte: Plan, Start, Erledigt und Fenster ohne Fehler, nichts Geheimes gespeichert", !JSON.stringify(secret.ev("WaymarkDB")).includes("<secret>"));
+  ok("P9 geheime Werte: Plan, Start, Erledigt und Fenster ohne Fehler, nichts Geheimes gespeichert", !JSON.stringify(secret.ev("GoalHubDB")).includes("<secret>"));
   secret.clean("P9 geheim");
   // mit echten Zielen und Funden (ohne die Stubs) im Kampf und mit geheimen Werten
   const real = new Env(env.variant);
@@ -3474,7 +3480,7 @@ function ablaufP10_FensterHeute(env) {
   env.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = 60 rec.seen = rec.seen or {} rec.seen.bank = 1 rec.seen.mail = 1`);
   stubSteps(env, []);
   stubFinds(env, []);
-  env.slash("/waymark");
+  env.slash("/goalhub");
   same("P10: das Fenster öffnet auf 'Heute'", [env.ev("ns.Hub.entries()[1].kind"), /plane ich deinen Abend/.test(env.ev("ns.Hub.ui.intro:GetText()"))], ["budget", true]);
   same("P10: die Reiter heißen Heute, Schätze, Stand", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)"), env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)")], ["Heute", "Schätze", "Stand"]);
   const rowText = (row, f) => env.ev(`ns.Hub.ui.rows[${row}].${f}:GetText()`);
@@ -3572,7 +3578,7 @@ function ablaufP10_FensterHeute(env) {
 
   // Fenster öffnet immer auf Heute
   env.exec("ns.Hub.setTab('stock') ns.Hub.ui.frame:Hide()");
-  env.slash("/waymark");
+  env.slash("/goalhub");
   same("P10: nach dem Schließen auf einem anderen Reiter öffnet es wieder auf 'Heute'", env.ev("ns.Hub.entries()[1].kind"), "budget");
   // beide Sprachen
   for (const lang of ["de", "en"]) {
@@ -3688,7 +3694,7 @@ function korrekturA3_Erkennen(env) {
   tick();
   stubSteps(env, [B], { list: true });
   tick();
-  ok("A: erst bei erneutem Verschwinden (nach Wiederauftauchen) fragt Waymark wieder", typeof env.ev("ns.Planner.active().goneAt") === "number");
+  ok("A: erst bei erneutem Verschwinden (nach Wiederauftauchen) fragt GoalHub wieder", typeof env.ev("ns.Planner.active().goneAt") === "number");
   env.exec("ns.Planner.finish(false)");
   // nicht verlässlich
   stubSteps(env, [A, B], { list: true });
@@ -3728,14 +3734,14 @@ function korrekturA3_Erkennen(env) {
   real.exec(`ns.Planner.start("treasure:start:3001")`);
   real.exec("Mock.setItemMissing(3001, true) ns.Treasures.invalidate()");
   real.advance(2);
-  same("A (Mock): Gegenstand noch nicht geladen: der Fund fehlt kurz, Waymark fragt nicht", real.ev("ns.Planner.active().goneAt"), null);
+  same("A (Mock): Gegenstand noch nicht geladen: der Fund fehlt kurz, GoalHub fragt nicht", real.ev("ns.Planner.active().goneAt"), null);
   real.exec("Mock.deliverItem(3001)");
   real.advance(3);
   same("A (Mock): nach dem Nachladen ist der Vorschlag wieder offen, immer noch keine Frage", real.ev("ns.Planner.active().goneAt"), null);
   real.exec("Mock.removeItem(0, 3) Mock.world.activeQuestStarter = true");
   real.fire("BAG_UPDATE_DELAYED");
   real.advance(3);
-  ok("A (Mock): erst wenn der Gegenstand wirklich weg ist (verlässlich), fragt Waymark", typeof real.ev("ns.Planner.active().goneAt") === "number", real.ev("ns.Planner.active()"));
+  ok("A (Mock): erst wenn der Gegenstand wirklich weg ist (verlässlich), fragt GoalHub", typeof real.ev("ns.Planner.active().goneAt") === "number", real.ev("ns.Planner.active()"));
   real.clean("A Schatz");
 }
 
@@ -3787,7 +3793,7 @@ function korrekturK31_Buendel(env) {
 function korrekturK32_Logout(env) {
   const make = (extra) => {
     const e = new Env(env.variant);
-    e.boot({ login: false, before: `WaymarkDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", seen = { bags = 1, bank = 1, mail = 1 } } }, activeByChar = { [${JSON.stringify(KEY)}] = ${extra} } }` });
+    e.boot({ login: false, before: `GoalHubDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", seen = { bags = 1, bank = 1, mail = 1 } } }, activeByChar = { [${JSON.stringify(KEY)}] = ${extra} } }` });
     e.exec("Mock.login()");
     e.advance(1);
     return e;
@@ -3884,14 +3890,14 @@ function korrekturK35_JeCharakter(env) {
   const chars = `chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", seen = { bags = 1, bank = 1, mail = 1 } } }`;
   const jan1 = new Date(new Date(1700000000 * 1000).getFullYear(), 0, 0);
   const legacyDay = new Date(1700000000 * 1000).getFullYear() * 1000 + Math.floor((new Date(1700000000 * 1000) - jan1) / 86400000);
-  let e = make(`WaymarkDB = { schema = 1, ${chars}, activeByChar = { ["Fremd-Testrealm"] = { key = "goal:y", title = "Fremder Schritt", kind = "quest", startedAt = 1699999990, char = "Fremd-Testrealm" } } }`);
+  let e = make(`GoalHubDB = { schema = 1, ${chars}, activeByChar = { ["Fremd-Testrealm"] = { key = "goal:y", title = "Fremder Schritt", kind = "quest", startedAt = 1699999990, char = "Fremd-Testrealm" } } }`);
   same("K5: der Vorschlag eines anderen Charakters wird hier nicht angezeigt (Tracker weg, active nil)", [e.ev("ns.Planner.active()"), e.ev("ns.Tracker.ui.frame == nil or not ns.Tracker.ui.frame:IsShown()")], [null, true]);
   ok("K5: der fremde Eintrag bleibt für sein Einloggen gespeichert", e.ev("ns.db.activeByChar['Fremd-Testrealm'].title") === "Fremder Schritt");
   e.clean("K5 fremd");
-  e = make(`WaymarkDB = { schema = 1, ${chars}, active = { key = "goal:z", title = "Alter Vorschlag", kind = "quest", startedAt = 1699999990, char = ${JSON.stringify(KEY)} }, skipped = { ["goal:q"] = ${legacyDay} } }`);
+  e = make(`GoalHubDB = { schema = 1, ${chars}, active = { key = "goal:z", title = "Alter Vorschlag", kind = "quest", startedAt = 1699999990, char = ${JSON.stringify(KEY)} }, skipped = { ["goal:q"] = ${legacyDay} } }`);
   ok("K5: Daten aus 0.3.0 werden einmalig dem Charakter zugeordnet (Vorschlag und 'Heute nicht')", e.ev("ns.Planner.active().title") === "Alter Vorschlag" && e.ev("ns.db.active") === null && e.ev(`ns.db.skipped[${JSON.stringify(KEY)}]['goal:q']`) === legacyDay && e.ev("ns.db.skipped['goal:q']") === null, e.ev("ns.db.skipped"));
   e.clean("K5 Migration");
-  e = make(`WaymarkDB = { schema = 1, ${chars} }`);
+  e = make(`GoalHubDB = { schema = 1, ${chars} }`);
   e.exec("local rec = ns.db.chars[ns.charKey()] rec.level = 60");
   stubSteps(e, [{ g: 1, key: "a", kind: "quest", benefit: 60, est: 15, title: "Schritt A" }, { g: 1, key: "b", kind: "craft", benefit: 50, est: 10, title: "Schritt B" }]);
   stubFinds(e, []);
@@ -3934,11 +3940,11 @@ function korrekturK37_Raw(env) {
   const info = env.ev("ns.Bridges.restedxp()");
   same("K7: die Brücke liest die Felder roh (Guide und Schritt kommen an)", [info.guide, info.step], ["Fallen-Guide", 4]);
   env.exec("ns.Planner.invalidate() ns.Planner.plan()");
-  env.slash("/waymark diagnose");
+  env.slash("/goalhub diagnose");
   same("K7: keine Metatabelle von RestedXP wurde ausgeführt (Brücke, Planer, Diagnose)", env.ev("Mock.trapHits"), 0);
   same("K7: Compat.rawPath liest nur rohe Felder", [env.ev("C.rawPath('RXPGuides.currentGuide.displayName')"), env.ev("C.rawPath('RXPGuides.gibtesnicht.x')"), env.ev("C.rawPath('GibtEsNicht')")], ["Fallen-Guide", null, null]);
   env.exec("Mock.addAddon('Questie') QuestieLoader = setmetatable({ a = 1 }, getmetatable(RXPGuides))");
-  env.slash("/waymark diagnose");
+  env.slash("/goalhub diagnose");
   same("K7: auch die Diagnose der fremden Addons löst keine Falle aus", env.ev("Mock.trapHits"), 0);
   env.clean("K7");
 }
@@ -3995,7 +4001,7 @@ function ablaufH1_Plunder(env) {
   const before = money();
   env.exec("Mock.openMerchant({})");
   env.advance(0.3);
-  same("H1: Verträglichkeit: nach 0,3 s schaut Waymark noch nicht nach", dockShown(env, "merchant"), false);
+  same("H1: Verträglichkeit: nach 0,3 s schaut GoalHub noch nicht nach", dockShown(env, "merchant"), false);
   env.advance(0.3);
   same("H1: nach 0,5 s das Feld mit Summe; Quest-Gegenstand und Wertloses zählen nicht", [dockShown(env, "merchant"), dockTexts(env, "merchant")],
     [true, [`Plunder verkaufen: 2 Gegenstände, zusammen ${fmtMoney(env, 260)}`]]);
@@ -4021,7 +4027,7 @@ function ablaufH1_Plunder(env) {
   // Ein anderes Addon war schneller
   env.exec("Mock.closeMerchant() Mock.put(0, 5, 5001, 3) Mock.openMerchant({}) Mock.removeItem(0, 5)");
   env.advance(1);
-  same("H1: hat ein anderes Addon den Plunder schon verkauft, bietet Waymark nichts an", dockShown(env, "merchant"), false);
+  same("H1: hat ein anderes Addon den Plunder schon verkauft, bietet GoalHub nichts an", dockShown(env, "merchant"), false);
 
   // Der Verkauf scheitert
   env.exec("Mock.closeMerchant() Mock.put(0, 5, 5001, 3) Mock.resetChanges() Mock.openMerchant({})");
@@ -4259,7 +4265,7 @@ function ablaufH4_Bank(env) {
   env.advance(1);
   const texts = dockTexts(env, "bank");
   ok("H4: das Feld zeigt beide Funde aus der Bank mit Grund", dockShown(env, "bank") && texts.length === 2 && texts.some((t) => /^Wolfshelm – .+/.test(t)) && texts.some((t) => /^Zerrissene Karte – .+/.test(t)), texts);
-  ok("H4: unten gibt es 'Alles mitnehmen'", env.ev("ns.Hub.buttonText and ns.Dock.docks.bank.all:IsShown()") === true && env.ev("(ns.Dock.docks.bank.all.waymarkLabel and ns.Dock.docks.bank.all.waymarkLabel:GetText()) or ns.Dock.docks.bank.all:GetText()") === "Alles mitnehmen");
+  ok("H4: unten gibt es 'Alles mitnehmen'", env.ev("ns.Hub.buttonText and ns.Dock.docks.bank.all:IsShown()") === true && env.ev("(ns.Dock.docks.bank.all.goalhubLabel and ns.Dock.docks.bank.all.goalhubLabel:GetText()) or ns.Dock.docks.bank.all:GetText()") === "Alles mitnehmen");
   same("H4: bis zum Klick wurde nichts verändert", env.ev("#Mock.changes"), 0);
   dockAll(env, "bank");
   same("H4: 'Alles mitnehmen' holt beide in die Taschen", [env.ev(`Mock.world.bags[${bankBag}][5] == nil`), env.ev(`Mock.world.bags[${bankBag}][6] == nil`), changeCount(env, "UseContainerItem")], [true, true, 2]);
@@ -4319,16 +4325,16 @@ function ablaufH5_Tooltip(env) {
     Mock.fire("PLAYER_EQUIPMENT_CHANGED")
   `);
   env.advance(2);
-  same("H5: wo andere Charaktere den Gegenstand haben", hover(6001), ["Waymark: Alchemist: 12 in der Bank, 3 in den Taschen"]);
-  same("H5: besser für mich", hover(1050), [`Waymark: besser als dein Platz „${env.ev("ns.L.slotHead")}“`]);
-  ok("H5: besser für einen anderen Charakter", /^Waymark: für Alchemist besser \(Platz „/.test(hover(1020)[0] || ""), hover(1020));
-  same("H5: Alchemist kann das Rezept lernen", hover(2004).filter((t) => /kann das lernen/.test(t)), ["Waymark: Alchemist kann das lernen"]);
+  same("H5: wo andere Charaktere den Gegenstand haben", hover(6001), ["GoalHub: Alchemist: 12 in der Bank, 3 in den Taschen"]);
+  same("H5: besser für mich", hover(1050), [`GoalHub: besser als dein Platz „${env.ev("ns.L.slotHead")}“`]);
+  ok("H5: besser für einen anderen Charakter", /^GoalHub: für Alchemist besser \(Platz „/.test(hover(1020)[0] || ""), hover(1020));
+  same("H5: Alchemist kann das Rezept lernen", hover(2004).filter((t) => /kann das lernen/.test(t)), ["GoalHub: Alchemist kann das lernen"]);
   env.exec("ns.Shopping.add(6003, 4, 'Test')");
-  same("H5: steht auf der Einkaufsliste", hover(6003), ["Waymark: steht auf deiner Einkaufsliste (4)"]);
+  same("H5: steht auf der Einkaufsliste", hover(6003), ["GoalHub: steht auf deiner Einkaufsliste (4)"]);
   same("H5: ohne passende Daten keine Zeile", hover(4001), []);
   // Höchstens drei Charaktere in der Zeile
   env.exec(`for _, n in ipairs({ "Eins", "Zwei", "Drei", "Vier" }) do ns.db.chars[n .. "-Testrealm"] = { name = n, realm = "Testrealm", faction = "Horde", class = "WARRIOR", level = 10, bags = { { id = 6002, count = 1 } }, seen = {} } end ns.Treasures.invalidate()`);
-  const line = hover(6002).find((t) => /Waymark:/.test(t)) || "";
+  const line = hover(6002).find((t) => /GoalHub:/.test(t)) || "";
   ok("H5: höchstens drei Charaktere (nie der aktuelle), höchstens drei Zeilen", (line.match(/: 1 in den Taschen/g) || []).length === 3 && hover(6002).length <= 3, hover(6002));
   // Zwischenspeicher je Link
   env.exec("Mock.gearCalls = 0 local orig = ns.Treasures.gearVerdict ns.Treasures.gearVerdict = function(...) Mock.gearCalls = Mock.gearCalls + 1 return orig(...) end ns.Tooltip.cache = {}");
@@ -4360,7 +4366,7 @@ function ablaufH5b_TooltipAlt(env) {
   prepareTreasures(env);
   same("H5b: ohne Prozessor: Anbindung über das Skript", env.ev("ns.Tooltip.hooked"), "script");
   env.exec(`ns.db.chars["Alchemist-Testrealm"].bank = { { id = 6001, count = 12 } }`);
-  same("H5b: die Zeile kommt trotzdem", env.ev("Mock.hoverItem(6001)"), ["Waymark: Alchemist: 12 in der Bank"]);
+  same("H5b: die Zeile kommt trotzdem", env.ev("Mock.hoverItem(6001)"), ["GoalHub: Alchemist: 12 in der Bank"]);
   env.clean("H5b Tooltip alt");
 }
 
@@ -4377,7 +4383,7 @@ function ablaufH6_Hinweis(env) {
   same("H6: beim Einloggen (erster Stand) kein Hinweis", shows(), 0);
   newItem(7100, 13);
   env.advance(3);
-  same("H6: weniger als 5 Sekunden nach der Änderung wertet Waymark noch nicht aus", shows(), 0);
+  same("H6: weniger als 5 Sekunden nach der Änderung wertet GoalHub noch nicht aus", shows(), 0);
   env.advance(3.5);
   ok("H6: ein neuer Fund: Hinweis 'Neuer Schatz: ... – Grund'", shows() === 1 && shown() && /^Neuer Schatz: Juwel 7100 – .+/.test(text()), text());
   same("H6: das Feld fängt Klicks ab (EnableMouse)", env.ev("ns.Toast.ui.frame._mouse"), true);
@@ -4527,7 +4533,7 @@ function ablaufH7_Schalter(env) {
   env.clean("H7 Schalter");
 }
 
-// H8: keine verändernde Handlung ohne Klick (der Mock prüft unabhängig von Waymarks eigener Schicht)
+// H8: keine verändernde Handlung ohne Klick (der Mock prüft unabhängig von der eigenen Schicht von GoalHub)
 function ablaufH8_OhneKlick(env) {
   env.boot();
   env.advance(2);
@@ -4556,7 +4562,7 @@ function ablaufH8_OhneKlick(env) {
   `);
   env.advance(1);
   same("H8: ohne Klick (Skript, Zeitgeber): keine einzige verändernde Handlung", [env.ev("#Mock.changes"), env.ev("Mock.violations")], [0, []]);
-  ok("H8: Waymarks Schicht hat die Versuche abgewiesen", env.ev("ns.Act.refused") >= 5, env.ev("ns.Act.refused"));
+  ok("H8: Die Schicht von GoalHub hat die Versuche abgewiesen", env.ev("ns.Act.refused") >= 5, env.ev("ns.Act.refused"));
   // Spiel-Funktionen dürfen nicht einmal in einem Klick außerhalb von Act.run laufen
   env.exec(`local b = CreateFrame("Button") b:SetScript("OnClick", ns.Act.click(function() Mock.direct = ns.Act.game.use(0, 5) end)) b._scripts.OnClick(b)`);
   same("H8: ein Klick, aber nicht über Act.run: die Spiel-Funktion läuft nicht", [env.ev("Mock.direct"), env.ev("#Mock.changes")], [false, 0]);
@@ -4571,7 +4577,7 @@ function ablaufH8_OhneKlick(env) {
   env.clearChat();
   dockClick(env, "merchant", 1);
   same("H8: im Kampf bewirkt ein Klick auf ein altes Feld nichts", [env.ev("#Mock.changes"), env.ev("#Mock.violations")], [0, 0]);
-  ok("H8: und sagt warum", /Im Kampf tut Waymark nichts/.test(env.chat()), env.chat());
+  ok("H8: und sagt warum", /Im Kampf tut GoalHub nichts/.test(env.chat()), env.chat());
   env.exec("Mock.setCombat(false)");
   noForbidden(env, "H8");
   env.clean("H8 Ohne Klick");
@@ -4681,9 +4687,9 @@ function ablaufH9d_Sprachen(env) {
       env.advance(2);
     }
     same(`H9d ${lang}: Titel der Felder`, [env.ev("ns.Dock.docks.merchant.title:GetText()"), env.ev("ns.Dock.docks.mail.title:GetText()"), env.ev("ns.Dock.docks.bank.title:GetText()")],
-      lang === "de" ? ["Waymark beim Händler", "Waymark am Briefkasten", "Waymark an der Bank"] : ["Waymark at the vendor", "Waymark at the mailbox", "Waymark at the bank"]);
-    same(`H9d ${lang}: Schaltfläche 'Schließen'`, env.ev("ns.Dock.docks.merchant.close.waymarkLabel and ns.Dock.docks.merchant.close.waymarkLabel:GetText() or ns.Dock.docks.merchant.close:GetText()"), lang === "de" ? "x Schließen" : "x Close");
-    same(`H9d ${lang}: Tooltip-Zeile`, env.ev("Mock.hoverItem(6001)"), [lang === "de" ? "Waymark: Alchemist: 12 in der Bank" : "Waymark: Alchemist: 12 in the bank"]);
+      lang === "de" ? ["GoalHub beim Händler", "GoalHub am Briefkasten", "GoalHub an der Bank"] : ["GoalHub at the vendor", "GoalHub at the mailbox", "GoalHub at the bank"]);
+    same(`H9d ${lang}: Schaltfläche 'Schließen'`, env.ev("ns.Dock.docks.merchant.close.goalhubLabel and ns.Dock.docks.merchant.close.goalhubLabel:GetText() or ns.Dock.docks.merchant.close:GetText()"), lang === "de" ? "x Schließen" : "x Close");
+    same(`H9d ${lang}: Tooltip-Zeile`, env.ev("Mock.hoverItem(6001)"), [lang === "de" ? "GoalHub: Alchemist: 12 in der Bank" : "GoalHub: Alchemist: 12 in the bank"]);
     same(`H9d ${lang}: Felder ohne Schlüssel in Klammern oder offene Platzhalter`, brokenTexts(env), []);
     env.exec("Mock.closeMerchant() Mock.closeMail() Mock.closeBank()");
     env.advance(25);
@@ -5046,7 +5052,7 @@ function ablaufV7_TooltipIndex(env) {
   same("V7: drei Tooltips, ein Aufbau des Index", env.ev("ns.Tooltip.indexBuilds"), 1);
   env.exec("ns.Treasures.invalidate() Mock.hoverItem(6001) Mock.hoverItem(6001)");
   same("V7: nach einer Bestandsänderung wieder genau ein Aufbau", env.ev("ns.Tooltip.indexBuilds"), 2);
-  same("V7: die Zeile stimmt weiter", env.ev("Mock.hoverItem(6001)"), ["Waymark: Alchemist: 12 in der Bank"]);
+  same("V7: die Zeile stimmt weiter", env.ev("Mock.hoverItem(6001)"), ["GoalHub: Alchemist: 12 in der Bank"]);
   env.clean("V7 Tooltip-Index");
 }
 
@@ -5147,7 +5153,7 @@ const reloadAddon = (env) => {
   for (const file of tocFiles) {
     lua.lua_pushstring(env.L, to_luastring(fs.readFileSync(path.join(addonDir, file), "utf8")));
     lua.lua_setglobal(env.L, to_luastring("__src"));
-    env.run(`Mock.loadAddonFile(${JSON.stringify("Waymark/" + file)}, __src)`, "=load");
+    env.run(`Mock.loadAddonFile(${JSON.stringify("GoalHub/" + file)}, __src)`, "=load");
   }
   env.exec("Mock.login()");
 };
@@ -5213,7 +5219,7 @@ const stoerfall = (kind, dist) => {
   return fn;
 };
 
-// V12b: liegt etwas am Mauszeiger, das Waymark dorthin gelegt hat, geht es bei Abbruch zurück
+// V12b: liegt etwas am Mauszeiger, das GoalHub dorthin gelegt hat, geht es bei Abbruch zurück
 function ablaufV12b_Mauszeiger(env) {
   env.boot();
   env.advance(2);
@@ -5221,7 +5227,7 @@ function ablaufV12b_Mauszeiger(env) {
   env.exec("Mock.setCombat(true)");
   same("V12b: Kampfbeginn: der Gegenstand geht vom Mauszeiger zurück", [env.ev("Mock.world.cursor == nil"), env.ev("Mock.cursorClears")], [true, 1]);
   env.exec("Mock.setCombat(false) Mock.world.cursor = { bag = 0, slot = 1, item = Mock.world.bags[0][1] } Mock.cursorClears = 0 Mock.openMerchant({}) Mock.closeMerchant()");
-  same("V12b: ein fremder Gegenstand am Mauszeiger (nicht von Waymark) bleibt unberührt", [env.ev("Mock.world.cursor ~= nil"), env.ev("Mock.cursorClears")], [true, 0]);
+  same("V12b: ein fremder Gegenstand am Mauszeiger (nicht von GoalHub) bleibt unberührt", [env.ev("Mock.world.cursor ~= nil"), env.ev("Mock.cursorClears")], [true, 0]);
   env.clean("V12b Mauszeiger");
 }
 
@@ -5309,7 +5315,7 @@ function ablaufR2_AnhangIdentitaet(env) {
   env.advance(2);
   env.clearChat();
   dockClick(env, "mail", 1);
-  ok("R2: die Anhänge sind nicht mehr Waymarks eigene (andere Gegenstände auf denselben Plätzen): nichts verändert, Satz", env.ev("#Mock.changes") === 0 && /schon einen Brief begonnen/.test(env.chat()), env.chat());
+  ok("R2: die Anhänge sind nicht mehr die eigenen von GoalHub (andere Gegenstände auf denselben Plätzen): nichts verändert, Satz", env.ev("#Mock.changes") === 0 && /schon einen Brief begonnen/.test(env.chat()), env.chat());
   env.exec("Mock.world.sendAttach = {} Mock.fire('MAIL_SEND_SUCCESS')");
   same("R2: nach MAIL_SEND_SUCCESS ist placed leer", env.ev("next(ns.Mail.placed) == nil"), true);
   env.exec("Mock.world.sendAttach = {} Mock.fire('MAIL_FAILED')");
@@ -5468,7 +5474,7 @@ function ablaufW5_Kurzbericht(env) {
   env.exec(`ns.db.chars[${JSON.stringify(key)}].mailExpiry = { { expiresAt = time() + 86400, hasItems = true, money = 0 } }
     ns.db.chars[${JSON.stringify(key)}].cooldowns = { { name = "Transmutieren", readyAt = time() - 10 } } ns.Reminders.invalidate()`);
   env.advance(3);
-  const lines = () => env.chat().split("\n").filter((l) => /\/waymark$/.test(l) && /^Waymark: /.test(l));
+  const lines = () => env.chat().split("\n").filter((l) => /\/goalhub$/.test(l) && /^GoalHub: /.test(l));
   same("W5: vor 5 Sekunden noch nichts", lines().length, 0);
   env.advance(4);
   ok("W5: eine Zeile mit Schätzen, Brief und bereiter Abklingzeit", lines().length === 1 && /Schätze?/.test(lines()[0]) && /1 Brief läuft bald ab/.test(lines()[0]) && /Transmutieren ist bereit/.test(lines()[0]), lines());
@@ -5482,7 +5488,7 @@ function ablaufW5b_KurzberichtGrenzen(env) {
   // nichts zu sagen: keine Zeile
   env.boot({ before: "for bag in pairs(Mock.world.bags) do Mock.world.bags[bag] = {} end" });
   env.advance(10);
-  same("W5b: gibt es nichts zu sagen, kommt keine Zeile", env.chat().split("\n").filter((l) => /\/waymark$/.test(l)).length, 0);
+  same("W5b: gibt es nichts zu sagen, kommt keine Zeile", env.chat().split("\n").filter((l) => /\/goalhub$/.test(l)).length, 0);
   env.clean("W5b leer");
 }
 
@@ -5490,7 +5496,7 @@ function ablaufW5c_KurzberichtKampfAus(env) {
   env.boot();
   env.exec("Mock.setCombat(true)");
   env.advance(8);
-  const lines = () => env.chat().split("\n").filter((l) => /^Waymark: .*\/waymark$/.test(l)).length;
+  const lines = () => env.chat().split("\n").filter((l) => /^GoalHub: .*\/goalhub$/.test(l)).length;
   same("W5c: im Kampf verschoben", lines(), 0);
   env.exec("Mock.setCombat(false)");
   env.advance(4);
@@ -5500,7 +5506,7 @@ function ablaufW5c_KurzberichtKampfAus(env) {
   off.boot({ login: false });
   off.exec("Mock.login() ns.Reminders.setEnabled('loginSummary', false)");
   off.advance(10);
-  same("W5c: abgeschaltet: keine Zeile", off.chat().split("\n").filter((l) => /^Waymark: .*\/waymark$/.test(l)).length, 0);
+  same("W5c: abgeschaltet: keine Zeile", off.chat().split("\n").filter((l) => /^GoalHub: .*\/goalhub$/.test(l)).length, 0);
 }
 
 // W6: Wegklicken gilt nur für diesen Fall
@@ -5649,7 +5655,7 @@ function ablaufW9_Pawn(env) {
   env.exec("Mock.pawnCalls = 0 local link = Mock.link(9102) local p = ns.Bridges.pawn() p.value(link) p.value(link) p.value(link)");
   ok("W9: das Ergebnis ist je Link zwischengespeichert (höchstens ein Aufruf für drei Abfragen)", env.ev("Mock.pawnCalls") <= 1, env.ev("Mock.pawnLinks"));
   env.exec("Mock.enablePawn({ [9102] = 80 }) ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
-  same("W9: Pawn liefert nur für ein Stück etwas: für diesen Vergleich gilt Waymarks eigene Bewertung (kein Fund)", found(), undefined);
+  same("W9: Pawn liefert nur für ein Stück etwas: für diesen Vergleich gilt die eigene Bewertung von GoalHub (kein Fund)", found(), undefined);
   env.exec("Mock.enablePawn({ [9102] = 80, [9101] = 20 }, 'error') ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
   same("W9: Pawn wirft einen Fehler: er dringt nicht nach außen, eigene Bewertung", [found(), env.ev("ns.Bridges.pawnState.lastError ~= nil"), env.ev("Mock.status().safeErrors")], [undefined, true, 0]);
   env.exec("Mock.enablePawn({ [9102] = 80, [9101] = 20 }, 'text') ns.Bridges.resetPawnCache() ns.Treasures.invalidate()");
@@ -5941,7 +5947,7 @@ function ablaufY1_Eingang(env) {
   // Fehlen die Argumente, gilt nur das erste Ereignis der Sitzung als Start
   const e2 = new Env(env.variant);
   e2.boot({ login: false });
-  e2.exec("Mock.fire('ADDON_LOADED', 'Waymark') Mock.fire('PLAYER_LOGIN') Mock.fire('PLAYER_ENTERING_WORLD') Mock.advance(20)");
+  e2.exec("Mock.fire('ADDON_LOADED', 'GoalHub') Mock.fire('PLAYER_LOGIN') Mock.fire('PLAYER_ENTERING_WORLD') Mock.advance(20)");
   const first = e2.ev("Mock.reads");
   e2.exec("Mock.reads = 0 Mock.fire('PLAYER_ENTERING_WORLD')");
   e2.advance(3);
@@ -6139,7 +6145,7 @@ function ablaufA2_Tageswechsel(env) {
 
 // 3. Migration: alte Ziele ohne uid und span laufen weiter wie in 0.5.0
 function ablaufA3_Migration(env) {
-  env.boot({ login: false, before: `WaymarkDB = { schema = 1, goals = { { id = "gold", char = "*", target = 100 }, { id = "raidready", char = "${KEY}" }, { id = "profession", char = "${KEY}", param = "Schmiedekunst", target = 150 } } }` });
+  env.boot({ login: false, before: `GoalHubDB = { schema = 1, goals = { { id = "gold", char = "*", target = 100 }, { id = "raidready", char = "${KEY}" }, { id = "profession", char = "${KEY}", param = "Schmiedekunst", target = 150 } } }` });
   env.exec("Mock.login()");
   env.advance(2);
   recordHooks(env);
@@ -6450,7 +6456,7 @@ function ablaufA6d_EhreRaidFrei(env) {
   env.fire("PLAYER_PVP_KILLS_CHANGED");
   env.advance(2);
   ok("A6 Ehre erreicht", entryOf(env, honor.uid).result.done === true);
-  // neue Sitzung: das Spiel fängt wieder bei 0 an, Waymark zählt weiter
+  // neue Sitzung: das Spiel fängt wieder bei 0 an, GoalHub zählt weiter
   env.exec("Mock.pvpKills = 0");
   env.fire("PLAYER_ENTERING_WORLD", true, false);
   env.advance(2);
@@ -6658,7 +6664,7 @@ function ablaufA10b_Geheim(env) {
   env.advance(2);
   const list = goalList(env);
   ok("A10 geheime Werte: alle Ziele werden ohne Fehler ausgewertet, Balken im Rahmen", list.length === 6 && list.every((e) => e.result.progress >= 0 && e.result.progress <= 1), list.map((e) => e.result));
-  same("A10 geheime Werte: Erfahrung, Ehre und Geld bleiben ungemerkt (nichts Geheimes gespeichert)", [env.rec().xp, env.rec().honorTotal, JSON.stringify(env.ev("WaymarkDB")).includes("<secret>")], [undefined, undefined, false]);
+  same("A10 geheime Werte: Erfahrung, Ehre und Geld bleiben ungemerkt (nichts Geheimes gespeichert)", [env.rec().xp, env.rec().honorTotal, JSON.stringify(env.ev("GoalHubDB")).includes("<secret>")], [undefined, undefined, false]);
   same("A10 geheime Werte: Compat-Helfer", [env.ev("ns.Compat.spellKnown(1000)"), env.ev("ns.Compat.honorKills()"), env.ev("ns.Compat.experience()")], [null, null, null]);
   env.exec("ns.Goals.create({ id = 'level', span = 'today', param = 'percent', target = 5 })");
   env.exec("ns.Goals.rollover() ns.Goals.invalidate() ns.Goals.list()");
@@ -6726,29 +6732,29 @@ function ablaufA10d_Befehle(env) {
   env.advance(2);
   for (const word of ["ziel", "goal"]) {
     env.exec("if ns.GoalWizard.ui.frame then ns.GoalWizard.ui.frame:Hide() end");
-    env.slash(`/waymark ${word}`);
-    ok(`A6 /waymark ${word} öffnet den Ablauf (Schritt 1 von 3)`, env.ev("ns.GoalWizard.ui.frame ~= nil and ns.GoalWizard.ui.frame:IsShown()") === true && env.ev("ns.GoalWizard.ui.stepText:GetText()") === "Schritt 1 von 3", env.chat());
+    env.slash(`/goalhub ${word}`);
+    ok(`A6 /goalhub ${word} öffnet den Ablauf (Schritt 1 von 3)`, env.ev("ns.GoalWizard.ui.frame ~= nil and ns.GoalWizard.ui.frame:IsShown()") === true && env.ev("ns.GoalWizard.ui.stepText:GetText()") === "Schritt 1 von 3", env.chat());
   }
   env.exec("ns.GoalWizard.ui.frame:Hide()");
-  env.slash("/wm ziel");
-  ok("A6 auch /wm ziel funktioniert", env.ev("ns.GoalWizard.ui.frame:IsShown()") === true);
+  env.slash("/goalhub ziel");
+  ok("A6 auch /goalhub ziel funktioniert", env.ev("ns.GoalWizard.ui.frame:IsShown()") === true);
   env.exec("ns.GoalWizard.ui.frame:Hide()");
-  // /wm ziele und /wm goals schalten die Leiste ein und aus
+  // /goalhub ziele und /goalhub goals schalten die Leiste ein und aus
   ok("A6 die Leiste ist von Anfang an da", env.ev("ns.GoalBar.ui.frame:IsShown()") === true);
   for (const word of ["ziele", "goals"]) {
-    env.slash(`/wm ${word}`);
+    env.slash(`/goalhub ${word}`);
     const off = env.ev("ns.GoalBar.ui.frame:IsShown()") === false && env.ev("ns.db.settings.goals.bar") === false;
-    env.slash(`/wm ${word}`);
+    env.slash(`/goalhub ${word}`);
     const on = env.ev("ns.GoalBar.ui.frame:IsShown()") === true && env.ev("ns.db.settings.goals.bar") === true;
-    ok(`A6 /wm ${word} schaltet die Leiste aus und wieder ein`, off && on, [off, on]);
+    ok(`A6 /goalhub ${word} schaltet die Leiste aus und wieder ein`, off && on, [off, on]);
   }
   same("A6 die Befehle öffnen das Hauptfenster nicht", env.ev("ns.Hub.ui.frame == nil or not ns.Hub.ui.frame:IsShown()"), true);
   env.clearChat();
-  env.slash("/waymark hilfe");
-  ok("A6 die Hilfe nennt beide Befehle", /\/waymark ziel:/.test(env.chat()) && /\/waymark ziele:/.test(env.chat()), env.chat());
+  env.slash("/goalhub hilfe");
+  ok("A6 die Hilfe nennt beide Befehle", /\/goalhub ziel:/.test(env.chat()) && /\/goalhub ziele:/.test(env.chat()), env.chat());
   env.exec("ns.GoalWizard.ui.frame:Hide() Mock.setCombat(true)");
   env.clearChat();
-  env.slash("/waymark ziel");
+  env.slash("/goalhub ziel");
   ok("A6 im Kampf öffnet der Ablauf nicht, es kommt nur ein Hinweis", env.ev("ns.GoalWizard.ui.frame:IsShown()") === false && /ruht im Kampf/.test(env.chat()), env.chat());
   env.exec("Mock.setCombat(false)");
   env.clean("A6 Befehle");
@@ -6763,7 +6769,7 @@ function ablaufA10e_FastNichts(env) {
   const c = make(env, { id: "counter", span: "today", text: "Auch ohne Schnittstellen", target: 2 });
   same("A10 nothing: eigene Ziele gehen trotzdem", c.err, null);
   same("A10 nothing: Liste, Tageswechsel, Gold farmen und Befehle laufen ohne Fehler", [goalList(env).length, env.ev("ns.Goals.rollover()"), env.ev("ns.GoldFarm ~= nil")], [1, 0, true]);
-  env.slash("/waymark ziel");
+  env.slash("/goalhub ziel");
   env.exec("ns.GoldFarm.process() ns.GoldFarm.baseline()");
   env.clean("A10 nothing");
 }
@@ -6824,7 +6830,7 @@ function ablaufA11_Nachbesserung(env) {
   same("A11: das langfristige Ziel D und das langfristige Ruf-Ziel bleiben", env.ev("#ns.db.goals"), 2);
   // Hub öffnen ruft den Tageswechsel auf
   env.exec("ns.db.goals[#ns.db.goals + 1] = { id = 'counter', uid = 'alt-hub', char = ns.charKey(), span = 'today', day = '1999-01-01', text = 'Hub', target = 3, count = 0 }");
-  env.slash("/waymark");
+  env.slash("/goalhub");
   ok("A11: das Öffnen des Fensters wendet den Tageswechsel an", env.ev("ns.Goals.byUid('alt-hub') == nil") === true && env.ev("#ns.db.carryOver") === 5);
   env.clean("A11 Erreicht-Zustand");
 }
@@ -7382,7 +7388,7 @@ function ablaufB1e_KachelnKampf(env) {
 const BAR = "ns.GoalBar";
 const barRows = (env) => env.ev(`(function() local t = {} for i, r in ipairs(${BAR}.ui.rows) do if r:IsShown() then
   t[#t + 1] = { i = i, title = r.title:GetText(), value = r.value:GetText(), detail = r.detail:GetText(), detailShown = r.detail:IsShown(), pct = r.pct:GetText(),
-    barW = r.bar._w, barColor = r.bar._color, a = r.btnA:IsShown(), b = r.btnB:IsShown(), check = r.check:IsShown(), checked = r.check._checked or (r.check.waymarkTick ~= nil and r.check.waymarkTick:IsShown()) or false,
+    barW = r.bar._w, barColor = r.bar._color, a = r.btnA:IsShown(), b = r.btnB:IsShown(), check = r.check:IsShown(), checked = r.check._checked or (r.check.goalhubTick ~= nil and r.check.goalhubTick:IsShown()) or false,
     h = r._h, btnAText = ns.Hub.buttonText(r.btnA), btnBText = ns.Hub.buttonText(r.btnB) }
   end end return t end)()`);
 const barRowOf = (env, title) => barRows(env).find((r) => r.title === title);
@@ -7397,13 +7403,13 @@ function ablaufB2a_Leiste(env) {
   env.exec("ns.db.goals = {} ns.Goals.invalidate()");
   barRefresh(env);
   ok("B2 die Leiste ist von Anfang an da (Einstellung 'Leiste zeigen' ist vorbelegt)", env.ev(`${BAR}.ui.frame:IsShown()`) === true && env.ev("ns.db.settings.goals.bar") === true);
-  same("B2 Name und Größe: 260 Punkte breit, nicht am Quest-Verfolger des Spiels (eigener Rahmen unter UIParent)", [env.ev(`${BAR}.ui.frame._name`), env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.frame._parent == UIParent`)], ["WaymarkGoalBar", 260, true]);
+  same("B2 Name und Größe: 260 Punkte breit, nicht am Quest-Verfolger des Spiels (eigener Rahmen unter UIParent)", [env.ev(`${BAR}.ui.frame._name`), env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.frame._parent == UIParent`)], ["GoalHubGoalBar", 260, true]);
   ok("B2 die Leiste hängt sich an keine Rahmen des Spiels (kein ObjectiveTracker, kein QuestWatchFrame)", env.ev("ObjectiveTrackerFrame == nil and QuestWatchFrame == nil"));
   // Standardort
   env.exec(`local f = ${BAR}.ui.frame f.SetPoint = function(self, ...) self._pt = { ... } end ${BAR}.place()`);
   same("B2 Standardort: rechts am Rand, 300 Punkte unter dem oberen Rand", env.ev(`(function() local p = ${BAR}.ui.frame._pt return { p[1], p[2] == UIParent, p[3], p[4], p[5] } end)()`), ["TOPRIGHT", true, "TOPRIGHT", -12, -300]);
   same("B2 Kopfzeile: Titel 'Meine Ziele' und die Knöpfe '+', '-', 'X'", [env.ev(`${BAR}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.add)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`ns.Hub.buttonText(${BAR}.ui.close)`)], ["Meine Ziele", (BOOK && env.variant !== "nothing") ? "" : "+", (BOOK && env.variant !== "nothing") ? "" : GLYPH.collapse, GLYPH.close]); // Buch (0.10.1): Symbole statt Zeichen
-  if ((BOOK && env.variant !== "nothing")) same("B2 Kopfzeile im Buch: Plus und Minus als Symbole, Zahnrad, Schließen als roter Knopf des Spiels", [env.ev(`${BAR}.ui.add.waymarkGlyphKind`), env.ev(`${BAR}.ui.collapse.waymarkGlyphKind`), env.ev(`${BAR}.ui.gear.waymarkGlyphKind`), env.ev(`${BAR}.ui.close.waymarkSkinned`)], ["plus", "minus", "gear", true]);
+  if ((BOOK && env.variant !== "nothing")) same("B2 Kopfzeile im Buch: Plus und Minus als Symbole, Zahnrad, Schließen als roter Knopf des Spiels", [env.ev(`${BAR}.ui.add.goalhubGlyphKind`), env.ev(`${BAR}.ui.collapse.goalhubGlyphKind`), env.ev(`${BAR}.ui.gear.goalhubGlyphKind`), env.ev(`${BAR}.ui.close.goalhubSkinned`)], ["plus", "minus", "gear", true]);
   // 0 Ziele
   let rows = barRows(env);
   same("B2 0 Ziele: der leere Zustand nennt den nächsten Schritt", rows.map((r) => r.title), ["Noch keine Ziele. Mit „+“ legst du eins an, zum Beispiel „heute 100 Gold farmen“."]);
@@ -7467,7 +7473,7 @@ function ablaufB2a_Leiste(env) {
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
   rows = barRows(env);
   same("B2 Leiste einklappen: schmal (64), ein Symbol und Prozent je Ziel, Titel und '+' weg", [env.ev(`${BAR}.ui.frame._w`), rows.length, rows[0].pct, env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`${BAR}.ui.add:IsShown()`), env.ev("ns.db.settings.goals.barCollapsed")], [64, 12, "0 %", false, false, true]);
-  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+' bzw. '›' (im Buch ein Plus-Symbol)", (BOOK && env.variant !== "nothing") ? [env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`${BAR}.ui.collapse.waymarkGlyphKind`)] : env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), (BOOK && env.variant !== "nothing") ? ["", "plus"] : GLYPH.expand);
+  same("B2 eingeklappt: der Knopf zum Aufklappen heißt '+' bzw. '›' (im Buch ein Plus-Symbol)", (BOOK && env.variant !== "nothing") ? [env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), env.ev(`${BAR}.ui.collapse.goalhubGlyphKind`)] : env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`), (BOOK && env.variant !== "nothing") ? ["", "plus"] : GLYPH.expand);
   env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
   same("B2 wieder aufgeklappt: breit, Titel und Knöpfe da", [env.ev(`${BAR}.ui.frame._w`), env.ev(`${BAR}.ui.title:IsShown()`), env.ev(`ns.Hub.buttonText(${BAR}.ui.collapse)`)], [260, true, (BOOK && env.variant !== "nothing") ? "" : GLYPH.collapse]);
   // mehr als die Höchstzahl: ein Hinweis nennt den Rest
@@ -7690,7 +7696,7 @@ function ablaufB2e_KampfEntprellung(env) {
 
 // B3: Meldungen (Toast, Ton, Chatzeilen), je abschaltbar
 function ablaufB3_Meldungen(env) {
-  env.boot({ before: `WaymarkDB = { schema = 1 }` });
+  env.boot({ before: `GoalHubDB = { schema = 1 }` });
   env.advance(2);
   env.exec("ns.db.goals = {} ns.Goals.invalidate()");
   const g = make(env, { id: "counter", span: "today", text: "Mondblumen", target: 4 }).goal;
@@ -7746,8 +7752,8 @@ function ablaufB3_Meldungen(env) {
 
 // B3: Hinweis beim Einloggen, wenn Ziele von gestern offen sind
 function ablaufB3b_LoginHinweis(env) {
-  const carry = (n) => `WaymarkDB = { schema = 1, carryOver = { ${Array.from({ length: n }, (_, i) => `{ id = "counter", uid = "g1-${i}", char = "Waldläufer-Testrealm", span = "today", day = "2020-01-01", text = "Alt ${i}", target = 3, count = 0, created = 1 }`).join(", ")} } }`;
-  for (const [n, pattern] of [[2, /2 Ziele von gestern sind noch offen\. Mit \/wm findest du sie im Reiter Stand\./], [1, /1 Ziel von gestern ist noch offen\. Mit \/wm findest du es im Reiter Stand\./]]) {
+  const carry = (n) => `GoalHubDB = { schema = 1, carryOver = { ${Array.from({ length: n }, (_, i) => `{ id = "counter", uid = "g1-${i}", char = "Waldläufer-Testrealm", span = "today", day = "2020-01-01", text = "Alt ${i}", target = 3, count = 0, created = 1 }`).join(", ")} } }`;
+  for (const [n, pattern] of [[2, /2 Ziele von gestern sind noch offen\. Mit \/goalhub findest du sie im Reiter Stand\./], [1, /1 Ziel von gestern ist noch offen\. Mit \/goalhub findest du es im Reiter Stand\./]]) {
     const e = new Env(env.variant);
     e.boot({ before: carry(n) });
     e.advance(8);
@@ -7909,18 +7915,18 @@ function ablaufB6_Tasten(env) {
   if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   const xml = fs.readFileSync(path.join(addonDir, "Bindings.xml"), "utf8");
   const bindings = [...xml.matchAll(/<Binding\s+name="([^"]+)"(?:\s+header="([^"]+)")?[^>]*>([\s\S]*?)<\/Binding>/g)].map((m) => ({ name: m[1], header: m[2] ?? null, body: m[3].trim() }));
-  same("B6 Bindings.xml: drei Tastenbelegungen (Fenster, Leiste, Farm-Sitzung), die Überschrift WAYMARK nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["WAYMARK_HUB", "WAYMARK"], ["WAYMARK_BAR", null], ["WAYMARK_FARM", null]]);
-  same("B6 Bindings.xml: Überschrift und Namen kommen aus Locale.lua (Deutsch)", [env.ev("BINDING_HEADER_WAYMARK"), env.ev("BINDING_NAME_WAYMARK_HUB"), env.ev("BINDING_NAME_WAYMARK_BAR")], ["Waymark", "Waymark öffnen", "Leiste „Meine Ziele“ ein/aus"]);
+  same("B6 Bindings.xml: drei Tastenbelegungen (Fenster, Leiste, Farm-Sitzung), die Überschrift GOALHUB nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["GOALHUB_HUB", "GOALHUB"], ["GOALHUB_BAR", null], ["GOALHUB_FARM", null]]);
+  same("B6 Bindings.xml: Überschrift und Namen kommen aus Locale.lua (Deutsch)", [env.ev("BINDING_HEADER_GOALHUB"), env.ev("BINDING_NAME_GOALHUB_HUB"), env.ev("BINDING_NAME_GOALHUB_BAR")], ["GoalHub", "GoalHub öffnen", "Leiste „Meine Ziele“ ein/aus"]);
   if (!nothing) {
     env.exec("ns.setLanguage('en')");
-    same("B6 Bindings.xml: bei Sprachwechsel mit", [env.ev("BINDING_HEADER_WAYMARK"), env.ev("BINDING_NAME_WAYMARK_HUB"), env.ev("BINDING_NAME_WAYMARK_BAR")], ["Waymark", "Open Waymark", "Toggle the \"My goals\" bar"]);
+    same("B6 Bindings.xml: bei Sprachwechsel mit", [env.ev("BINDING_HEADER_GOALHUB"), env.ev("BINDING_NAME_GOALHUB_HUB"), env.ev("BINDING_NAME_GOALHUB_BAR")], ["GoalHub", "Open GoalHub", "Toggle the \"My goals\" bar"]);
     env.exec("ns.setLanguage('de')");
   }
-  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von Waymark.runBinding", bindings.every((b) => /^Waymark\.runBinding\("(hub|bar|farm)"\)$/.test(b.body)), bindings.map((b) => b.body));
+  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von GoalHub.runBinding", bindings.every((b) => /^GoalHub\.runBinding\("(hub|bar|farm)"\)$/.test(b.body)), bindings.map((b) => b.body));
   // Die Tastenbelegung ausführen
   const run = (body) => env.exec(`local f = loadstring(${JSON.stringify(body)}) f()`);
   run(bindings[0].body);
-  same("B6 Taste 'Waymark öffnen' öffnet das Fenster", env.ev("ns.Hub.ui.frame:IsShown()"), true);
+  same("B6 Taste 'GoalHub öffnen' öffnet das Fenster", env.ev("ns.Hub.ui.frame:IsShown()"), true);
   run(bindings[0].body);
   same("B6 ...und schließt es wieder", env.ev("ns.Hub.ui.frame:IsShown()"), false);
   run(bindings[1].body);
@@ -8204,11 +8210,11 @@ function ablaufC5_LeisteDetails(env) {
   barRefresh(env);
   // Esc
   env.exec(`${BAR}.openMenu(ns.db.goals[1].uid)`);
-  ok("C5 Menü und Rückfragefeld stehen in UISpecialFrames (Esc schließt)", env.ev("(function() local m, d = false, false for _, n in ipairs(UISpecialFrames) do if n == 'WaymarkGoalMenu' then m = true end end return m end)()") === true);
+  ok("C5 Menü und Rückfragefeld stehen in UISpecialFrames (Esc schließt)", env.ev("(function() local m, d = false, false for _, n in ipairs(UISpecialFrames) do if n == 'GoalHubGoalMenu' then m = true end end return m end)()") === true);
   env.exec(`${BAR}.ui.menu.frame:Hide()`);
   same("C5 schließt das Menü (Esc), geht auch das Klick-Fangfeld weg", env.ev(`${BAR}.ui.menu.catcher:IsShown()`), false);
   env.exec(`${BAR}.dialog({ text = "x", yes = "y", onYes = function() end })`);
-  ok("C5 das Rückfragefeld ist in UISpecialFrames", env.ev("(function() for _, n in ipairs(UISpecialFrames) do if n == 'WaymarkGoalDialog' then return true end end return false end)()") === true);
+  ok("C5 das Rückfragefeld ist in UISpecialFrames", env.ev("(function() for _, n in ipairs(UISpecialFrames) do if n == 'GoalHubGoalDialog' then return true end end return false end)()") === true);
   env.exec(`${BAR}.ui.dialog.frame:Hide()`);
   // Zahnrad
   same("C5 Kopfzeile: Zahnrad '...' neben '+' (im Buch das Zahnrad-Symbol)", env.ev(`ns.Hub.buttonText(${BAR}.ui.gear)`), BOOK ? "" : "...");
@@ -8448,15 +8454,15 @@ function ablaufT2_Bausteine(env) {
     // Symbol
     e.exec("local icon = ns.Theme.icon(UIParent, 16, 'Interface\\\\Icons\\\\INV_Misc_Coin_01') Mock.icon = icon");
     if (warm) {
-      ok(`${tag}: Symbol: Rand folgt Show und Hide`, e.ev("Mock.icon.waymarkBorder:IsShown()") === true, e.ev("Mock.icon.waymarkBorder:IsShown()"));
+      ok(`${tag}: Symbol: Rand folgt Show und Hide`, e.ev("Mock.icon.goalhubBorder:IsShown()") === true, e.ev("Mock.icon.goalhubBorder:IsShown()"));
       e.exec("Mock.icon:Hide()");
-      same(`${tag}: Symbol versteckt: der Rand auch`, e.ev("Mock.icon.waymarkBorder:IsShown()"), false);
+      same(`${tag}: Symbol versteckt: der Rand auch`, e.ev("Mock.icon.goalhubBorder:IsShown()"), false);
       e.exec("Mock.icon:Show() Mock.icon:SetTexture(nil)");
-      same(`${tag}: Symbol ohne Textur: kein leerer Rand`, e.ev("Mock.icon.waymarkBorder:IsShown()"), false);
+      same(`${tag}: Symbol ohne Textur: kein leerer Rand`, e.ev("Mock.icon.goalhubBorder:IsShown()"), false);
     }
     // Schrittanzeige
     e.exec("local steps = ns.Theme.steps(UIParent, 3, 120) steps:SetSteps(2) Mock.steps = steps");
-    same(`${tag}: Schrittanzeige: drei Striche, Stand 2`, [e.ev("#Mock.steps.segments"), e.ev("Mock.steps.waymarkStep"), e.ev("Mock.steps:IsShown()")], [3, 2, warm]);
+    same(`${tag}: Schrittanzeige: drei Striche, Stand 2`, [e.ev("#Mock.steps.segments"), e.ev("Mock.steps.goalhubStep"), e.ev("Mock.steps:IsShown()")], [3, 2, warm]);
     // Fenster mit Kopf, Titel und Schließen-Knopf
     e.exec("local f = CreateFrame('Frame', nil, UIParent) local parts = ns.Theme.window(f, { head = true, title = true, close = true }) parts.title:SetText('Titel') Mock.parts = parts Mock.frame = f");
     same(`${tag}: Fenster: Titel, Schließen-Knopf, Fläche`, [e.ev("Mock.parts.title:GetText()"), e.ev("Mock.parts.close ~= nil"), e.ev("Mock.parts.bg ~= nil"), e.ev("Mock.parts.head ~= nil")], ["Titel", true, true, warm]);
@@ -8464,8 +8470,8 @@ function ablaufT2_Bausteine(env) {
     same(`${tag}: der Schließen-Knopf schließt`, e.ev("Mock.frame:IsShown()"), false);
     // Schriften
     if (e.variant !== "nothing" && warm) {
-      same(`${tag}: eigene Schriften (Friz 13 für Titel, Arial Narrow 12 für Text), nur einmal angelegt`, [e.ev("ns.Theme.font('window')"), e.ev("WaymarkFontWindow.path"), e.ev("WaymarkFontWindow.size"), e.ev("WaymarkFontBody.path"), e.ev("WaymarkFontBody.size"), e.ev("WaymarkFontNote.size"), e.ev("WaymarkFontSection.size")],
-        ["WaymarkFontWindow", "Fonts\\FRIZQT__.TTF", 13, "Fonts\\ARIALN.TTF", 12, 10, 10]);
+      same(`${tag}: eigene Schriften (Friz 13 für Titel, Arial Narrow 12 für Text), nur einmal angelegt`, [e.ev("ns.Theme.font('window')"), e.ev("GoalHubFontWindow.path"), e.ev("GoalHubFontWindow.size"), e.ev("GoalHubFontBody.path"), e.ev("GoalHubFontBody.size"), e.ev("GoalHubFontNote.size"), e.ev("GoalHubFontSection.size")],
+        ["GoalHubFontWindow", "Fonts\\FRIZQT__.TTF", 13, "Fonts\\ARIALN.TTF", 12, 10, 10]);
     } else if (warm) {
       same(`${tag}: ohne CreateFont fallen die Schriften auf die des Spiels zurück`, [e.ev("ns.Theme.font('window')"), e.ev("ns.Theme.font('body')")], ["GameFontNormal", "GameFontHighlightSmall"]);
     }
@@ -8552,7 +8558,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["Waymark 0.10.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.11.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -8588,30 +8594,30 @@ function ablaufT8_NachPruefung(env) {
     const tips = () => e.ev("#Mock.tipCalls()");
     const fire = (expr, name) => e.exec(`local o = ${expr} o._scripts.${name}(o)`);
     // Leistenzeile (Ziel): OnEnter zeigt Hover und Tooltip, OnLeave nimmt beides weg
-    const rowIndex = e.ev(`(function() for i, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.onClick and r.tip and not r.waymarkNoHover then return i end end return 0 end)()`);
+    const rowIndex = e.ev(`(function() for i, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.onClick and r.tip and not r.goalhubNoHover then return i end end return 0 end)()`);
     ok(`${tag}: die Leiste hat eine anklickbare Zeile`, rowIndex > 0, rowIndex);
     const ROW = `ns.GoalBar.ui.rows[${rowIndex}]`;
     e.exec("Mock.clearTip()");
     fire(ROW, "OnEnter");
     if (warm) {
-      same(`${tag}: Leistenzeile OnEnter: Hover sichtbar`, [e.ev(`${ROW}.waymarkHoverFill:IsShown()`), e.ev(`${ROW}.waymarkHoverEdge:IsShown()`)], [true, true]);
+      same(`${tag}: Leistenzeile OnEnter: Hover sichtbar`, [e.ev(`${ROW}.goalhubHoverFill:IsShown()`), e.ev(`${ROW}.goalhubHoverEdge:IsShown()`)], [true, true]);
     }
     ok(`${tag}: Leistenzeile OnEnter: der Tooltip erscheint trotzdem`, tips() > 0, tips());
     fire(ROW, "OnLeave");
     if (warm) {
-      same(`${tag}: Leistenzeile OnLeave: Hover weg`, [e.ev(`${ROW}.waymarkHoverFill:IsShown()`), e.ev(`${ROW}.waymarkHoverEdge:IsShown()`)], [false, false]);
+      same(`${tag}: Leistenzeile OnLeave: Hover weg`, [e.ev(`${ROW}.goalhubHoverFill:IsShown()`), e.ev(`${ROW}.goalhubHoverEdge:IsShown()`)], [false, false]);
     }
     // Knopf der Kopfzeile (Theme-Knopf mit Tooltip)
     const GEAR = "ns.GoalBar.ui.add";
     e.exec("Mock.clearTip()");
     fire(GEAR, "OnEnter");
     if (warm) {
-      same(`${tag}: Theme-Knopf OnEnter: Hover (waymarkHover) ist gesetzt`, e.ev(`${GEAR}.waymarkHover`), true);
+      same(`${tag}: Theme-Knopf OnEnter: Hover (goalhubHover) ist gesetzt`, e.ev(`${GEAR}.goalhubHover`), true);
     }
     ok(`${tag}: Theme-Knopf OnEnter: der Tooltip erscheint trotzdem`, tips() > 0, tips());
     fire(GEAR, "OnLeave");
     if (warm) {
-      same(`${tag}: Theme-Knopf OnLeave: Hover weg`, e.ev(`${GEAR}.waymarkHover`), false);
+      same(`${tag}: Theme-Knopf OnLeave: Hover weg`, e.ev(`${GEAR}.goalhubHover`), false);
     }
     // Kästchen eines Häkchen-Ziels
     const checkRow = e.ev(`(function() for i, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.check:IsShown() then return i end end return 0 end)()`);
@@ -8620,24 +8626,24 @@ function ablaufT8_NachPruefung(env) {
     e.exec("Mock.clearTip()");
     fire(CHECK, "OnEnter");
     if (warm) {
-      same(`${tag}: Kästchen OnEnter: Hover gesetzt`, e.ev(`${CHECK}.waymarkHover`), true);
+      same(`${tag}: Kästchen OnEnter: Hover gesetzt`, e.ev(`${CHECK}.goalhubHover`), true);
     }
     ok(`${tag}: Kästchen OnEnter: der Tooltip erscheint trotzdem`, tips() > 0, tips());
     fire(CHECK, "OnLeave");
     if (warm) {
-      same(`${tag}: Kästchen OnLeave: Hover weg`, e.ev(`${CHECK}.waymarkHover`), false);
+      same(`${tag}: Kästchen OnLeave: Hover weg`, e.ev(`${CHECK}.goalhubHover`), false);
     }
     // Hauptfenster: Suchfeld mit Platzhalter am Feld selbst, Rand als vier Linien, Listenzeilen mit Hover
     e.exec("ns.Hub.show() ns.Hub.setTab('stock')");
     same(`${tag}: der Platzhalter 'Ziele durchsuchen' hängt am Eingabefeld (Ebene OVERLAY legt Theme.text fest)`, e.ev("ns.Hub.ui.goalSearchHint:GetParent() == ns.Hub.ui.goalSearch"), true);
     if (warm) {
-      same(`${tag}: Eingabefeld: Rand aus vier Linien, Fläche nur inputBg`, [e.ev("ns.Hub.ui.goalSearch.waymarkEdges ~= nil"), e.ev("ns.Hub.ui.goalSearch.waymarkEdge == nil")], [true, true]);
-      same(`${tag}: Hub-Zeilen haben den Hover (Fläche und Kante)`, e.ev("ns.Hub.ui.rows[1].waymarkHoverFill ~= nil and ns.Hub.ui.rows[1].waymarkHoverEdge ~= nil"), true);
+      same(`${tag}: Eingabefeld: Rand aus vier Linien, Fläche nur inputBg`, [e.ev("ns.Hub.ui.goalSearch.goalhubEdges ~= nil"), e.ev("ns.Hub.ui.goalSearch.goalhubEdge == nil")], [true, true]);
+      same(`${tag}: Hub-Zeilen haben den Hover (Fläche und Kante)`, e.ev("ns.Hub.ui.rows[1].goalhubHoverFill ~= nil and ns.Hub.ui.rows[1].goalhubHoverEdge ~= nil"), true);
       same(`${tag}: Eingabefeld: Fokus färbt den Rand um`, (() => {
         e.exec("local b = ns.Hub.ui.goalSearch b._scripts.OnEditFocusGained(b)");
-        const focus = e.ev("ns.Hub.ui.goalSearch.waymarkEdges.top._color[1]");
+        const focus = e.ev("ns.Hub.ui.goalSearch.goalhubEdges.top._color[1]");
         e.exec("local b = ns.Hub.ui.goalSearch b._scripts.OnEditFocusLost(b)");
-        const lost = e.ev("ns.Hub.ui.goalSearch.waymarkEdges.top._color[1]");
+        const lost = e.ev("ns.Hub.ui.goalSearch.goalhubEdges.top._color[1]");
         return focus !== lost;
       })(), true);
     }
@@ -8718,7 +8724,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.10.1", env.ev("ns.version"), "0.10.1");
+  same("E1 Version 0.11.0", env.ev("ns.version"), "0.11.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9135,8 +9141,8 @@ Mock.checkInner = function(root, frame, inner, extra)
     if shown(o) and (under(o, root) or (extra and extra[o])) then
       if o._type == "FontString" and type(o._text) == "string" and o._text ~= "" and (o._alpha or 1) > 0.05 then
         check(o, textRect(o), "Text '" .. string.sub(o._text, 1, 24) .. "'")
-      elseif o._type == "Button" and (o._w or 0) > 0 and o.waymarkLabel and o.waymarkLabel:GetText() ~= "" then
-        check(o, rect(o), "Knopf '" .. tostring(o.waymarkLabel:GetText()) .. "'")
+      elseif o._type == "Button" and (o._w or 0) > 0 and o.goalhubLabel and o.goalhubLabel:GetText() ~= "" then
+        check(o, rect(o), "Knopf '" .. tostring(o.goalhubLabel:GetText()) .. "'")
       elseif o._type == "Slider" then
         check(o, rect(o), "Regler")
       end
@@ -9211,9 +9217,9 @@ function ablaufD101_Design(env) {
   same("D101 Überschriften der Seiten: dunkle Rolle 'title' in voller Deckkraft", [e.ev("ns.Hub.ui.pageTitle._textColor"), e.ev("ns.Hub.ui.leftTitle._textColor")], [e.ev("ns.Theme.c('title')"), e.ev("ns.Theme.c('title')")]);
   same("D101 Überschriften: die Schrift ist dunkel (Helligkeit der Farbe unter 0,2)", e.ev("ns.Hub.ui.pageTitle._textColor[1] < 0.2 and ns.Hub.ui.pageTitle._textColor[2] < 0.2"), true);
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
-  ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.waymarkIsHelp and ns.Hub.ui.leftHelp.waymarkIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
-  same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.waymarkGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'Waymark' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["Waymark", "Version 0.10.1", true]);
+  ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
+  same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.11.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -9250,14 +9256,14 @@ function ablaufD101_Design(env) {
   e.exec(`ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh() ns.GoalWizard.open() ns.Hub.ui.menu:Show() ns.Hub.ui.confirm:Show() ns.Hub.openGoalMenu()
     ns.GoalBar.dialog({ text = "Frage", hint = "Hinweis", edit = true, value = "x", yes = "OK", onYes = function() end })
     ns.Planner.active = function() return { title = "Test", startedAt = time(), kind = "quest", char = ns.charKey() } end ns.Tracker.refresh()`);
-  const wins = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w then
+  const wins = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.goalhubWin if w then
     out[#out + 1] = { f._name or "?", w.paper == true, w.art ~= nil and w.artCropped == true, w.metal ~= nil and w.metal.simple == true, w.ornament == nil and w.corners == nil } end end return out end)()`);
   ok("D101 es gibt mindestens sieben Fenster mit dem Baukasten (Leiste, Tracker, Assistent, Menü, Einstellungen, Rückfrage, Feld)", wins.length >= 7, wins.length);
   same("D101 alle kleinen Fenster: Pergament, Ausschnitt der Seitengrafik, schlichter Metallrahmen, keine selbst gezeichneten Linien", wins.map((w) => w.slice(1)), wins.map(() => [true, true, true, true]));
-  const buttons = e.ev(`(function() local n, bad = 0, {} for _, f in ipairs(Mock.frames) do local k = f.waymarkKind
-    if k == "normal" or k == "primary" or k == "small" or k == "icon" then n = n + 1 if not f.waymarkRim and not f.waymarkSkinned then bad[#bad + 1] = f.waymarkLabel and f.waymarkLabel:GetText() or "?" end end end return { n, bad } end)()`);
+  const buttons = e.ev(`(function() local n, bad = 0, {} for _, f in ipairs(Mock.frames) do local k = f.goalhubKind
+    if k == "normal" or k == "primary" or k == "small" or k == "icon" then n = n + 1 if not f.goalhubRim and not f.goalhubSkinned then bad[#bad + 1] = f.goalhubLabel and f.goalhubLabel:GetText() or "?" end end end return { n, bad } end)()`);
   ok("D101 alle Knöpfe sind dieselbe Knopf-Art mit Tiefe (Rand, Oberkante, Unterkante) oder der rote Schließen-Knopf", buttons[0] > 20 && buttons[1].length === 0, buttons);
-  same("D101 Schließen-Knöpfe aller kleinen Fenster: der rote Knopf des Spiels, gleich groß (22)", e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w and w.close then out[#out + 1] = { w.close.waymarkSkinned, w.close._w } end end return out end)()`).every((c) => c[0] === true && c[1] === 22), true);
+  same("D101 Schließen-Knöpfe aller kleinen Fenster: der rote Knopf des Spiels, gleich groß (22)", e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.goalhubWin if w and w.close then out[#out + 1] = { w.close.goalhubSkinned, w.close._w } end end return out end)()`).every((c) => c[0] === true && c[1] === 22), true);
   // Qualität: der Name steht dunkel, die Qualität zeigt der Rahmen des Symbols
   same("D101 Qualitätsfarbe auf Pergament: der Name ist dunkel (Rolle text), nicht in der Qualitätsfarbe", e.ev("{ ns.Theme.qualityTextRGB(4) }"), e.ev("{ ns.Theme.rgba('text') }").slice(0, 3));
 
@@ -9284,16 +9290,16 @@ function ablaufD101_Design(env) {
     f.clean("D101 Rückfall");
     return result;
   };
-  same("D101 ohne schlichten Rahmen: der normale Metallrahmen", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.waymarkWin.metal ~= nil, ns.Hub.ui.menu.waymarkWin.metal.simple }"), [true, false]);
-  same("D101 ohne jeden kleinen Metallrahmen: der feine Rand von Modern warm (Pergament bleibt)", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true Mock.atlasMissing['UI-Frame-Metal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.waymarkWin.metal == nil, ns.Hub.ui.menu.waymarkWin.edges ~= nil, ns.Hub.ui.menu.waymarkWin.paper }"), [true, true, true]);
-  same("D101 ohne Datei und Koordinaten im Atlas: die Pergament-Farbfläche statt des Ausschnitts", fallback("Mock.atlasNoFile = true", "{ ns.Hub.ui.menu.waymarkWin.artCropped, ns.Hub.ui.menu.waymarkWin.art._color ~= nil }"), [false, true]);
+  same("D101 ohne schlichten Rahmen: der normale Metallrahmen", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.goalhubWin.metal ~= nil, ns.Hub.ui.menu.goalhubWin.metal.simple }"), [true, false]);
+  same("D101 ohne jeden kleinen Metallrahmen: der feine Rand von Modern warm (Pergament bleibt)", fallback("Mock.atlasMissing['UI-Frame-SimpleMetal-CornerTopLeft'] = true Mock.atlasMissing['UI-Frame-Metal-CornerTopLeft'] = true", "{ ns.Hub.ui.menu.goalhubWin.metal == nil, ns.Hub.ui.menu.goalhubWin.edges ~= nil, ns.Hub.ui.menu.goalhubWin.paper }"), [true, true, true]);
+  same("D101 ohne Datei und Koordinaten im Atlas: die Pergament-Farbfläche statt des Ausschnitts", fallback("Mock.atlasNoFile = true", "{ ns.Hub.ui.menu.goalhubWin.artCropped, ns.Hub.ui.menu.goalhubWin.art._color ~= nil }"), [false, true]);
 
   // 9. Modern warm und Klassisch bleiben, wie sie sind: der Baukasten greift nur im Buch
   for (const look of ["warm", "classic"]) {
     const w = bookEnv(env.variant, null);
     w.exec(`ns.db.settings.look = ${JSON.stringify(look)} ns.Theme.forget()`);
     w.exec("ns.GoalWizard.open()");
-    same(`D101 ${look}: kein Pergament-Baukasten (waymarkWin.paper ist nicht gesetzt)`, w.ev("ns.GoalWizard.ui.win.paper == nil"), true);
+    same(`D101 ${look}: kein Pergament-Baukasten (goalhubWin.paper ist nicht gesetzt)`, w.ev("ns.GoalWizard.ui.win.paper == nil"), true);
     w.clean(`D101 ${look}`);
   }
   e.clean("D101 Design");
@@ -9314,7 +9320,7 @@ function ablaufD102_Feinschliff(env) {
   const BTN = '{ "star", "show", "down", "hide" }';
   const goalInfo = () => e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then
     local o = { index = r.entry.entry.index, kinds = {}, shown = {}, size = {}, alpha = {}, text = {} }
-    for _, name in ipairs(${BTN}) do local b = r[name] o.kinds[#o.kinds + 1] = b.waymarkSymbolKind or false o.shown[#o.shown + 1] = b:IsShown() o.size[#o.size + 1] = b._w == 22 and b._h == 22 o.alpha[#o.alpha + 1] = b._alpha or 1 o.text[#o.text + 1] = ns.Hub.buttonText(b) end
+    for _, name in ipairs(${BTN}) do local b = r[name] o.kinds[#o.kinds + 1] = b.goalhubSymbolKind or false o.shown[#o.shown + 1] = b:IsShown() o.size[#o.size + 1] = b._w == 22 and b._h == 22 o.alpha[#o.alpha + 1] = b._alpha or 1 o.text[#o.text + 1] = ns.Hub.buttonText(b) end
     out[#out + 1] = o end end return out end)()`);
 
   // 1. Symbolknöpfe im Reiter Stand: vier je Ziel (Stern, Pfeil hoch, Pfeil runter, Kreuz), 22 x 22, kein roter Text-Knopf mehr
@@ -9349,7 +9355,7 @@ function ablaufD102_Feinschliff(env) {
   // Favorit setzen
   const favUid = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.index == 3 then return r.entry.entry.uid end end end)()`);
   e.exec(`for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.uid == ${JSON.stringify(favUid)} then r.star._scripts.OnClick(r.star) end end`);
-  const fav = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then out[#out + 1] = { r.entry.entry.uid == ${JSON.stringify(favUid)}, r.star._alpha, r.star.waymarkShownShape, r.star.waymarkSelected == true } end end return out end)()`);
+  const fav = e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then out[#out + 1] = { r.entry.entry.uid == ${JSON.stringify(favUid)}, r.star._alpha, r.star.goalhubShownShape, r.star.goalhubSelected == true } end end return out end)()`);
   const favRow = fav.find((f) => f[0]);
   same("D102 ein gesetzter Favoriten-Stern ist immer voll sichtbar und gefüllt (die anderen: Umriss, zurückhaltend)", [favRow.slice(1), fav.filter((f) => !f[0]).map((f) => f.slice(1))], [[1, "star", true], fav.filter((f) => !f[0]).map(() => [0.55, "starLine", false])]);
 
@@ -9375,7 +9381,7 @@ function ablaufD102_Feinschliff(env) {
     e.advance(1);
     return e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry then
       local text, sym, kinds = 0, 0, {}
-      for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b:IsShown() then if b.waymarkSymbolKind then sym = sym + 1 kinds[#kinds + 1] = b.waymarkSymbolKind elseif (ns.Hub.buttonText(b) or "") ~= "" then text = text + 1 end end end
+      for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b:IsShown() then if b.goalhubSymbolKind then sym = sym + 1 kinds[#kinds + 1] = b.goalhubSymbolKind elseif (ns.Hub.buttonText(b) or "") ~= "" then text = text + 1 end end end
       out[#out + 1] = { r.entry.kind, text, sym, kinds } end end return out end)()`);
   };
   const seen = {};
@@ -9393,17 +9399,17 @@ function ablaufD102_Feinschliff(env) {
   ok("D102 gesehene Symbole: Stern, Pfeile, Kreuz (Ziele, Gestern offen) und Stift (Sitzung umbenennen)", seen["sym:star"] > 0 && seen["sym:up"] > 0 && seen["sym:down"] > 0 && seen["sym:cross"] > 0 && seen["sym:edit"] > 0, seen);
   e.exec("ns.Hub.setTab('stock') ns.Hub.scrollTo(0)");
   e.advance(1);
-  const carry = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "carry" then return { ns.Hub.buttonText(r.show), r.show.waymarkSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.waymarkSymbolKind or false, r.show._w > 60 } end end end)()`);
+  const carry = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "carry" then return { ns.Hub.buttonText(r.show), r.show.goalhubSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.goalhubSymbolKind or false, r.show._w > 60 } end end end)()`);
   same("D102 Gestern offen: 'Wieder aufnehmen' bleibt der Text-Knopf, 'Weg damit' ist ein Kreuz-Symbolknopf", carry, ["Wieder aufnehmen", false, "Weg damit", "cross", true]);
-  const farmRow = e.ev(`(function() ns.Hub.setTab('farm') ns.Hub.scrollTo(0) for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "fsession" then return { ns.Hub.buttonText(r.show), r.show.waymarkSymbolKind or false, r.down.waymarkSymbolKind, r.hide.waymarkSymbolKind } end end end)()`);
+  const farmRow = e.ev(`(function() ns.Hub.setTab('farm') ns.Hub.scrollTo(0) for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "fsession" then return { ns.Hub.buttonText(r.show), r.show.goalhubSymbolKind or false, r.down.goalhubSymbolKind, r.hide.goalhubSymbolKind } end end end)()`);
   same("D102 frühere Sitzung: 'Fortsetzen' bleibt der Text-Knopf, Umbenennen (Stift) und Löschen (Kreuz) sind Symbolknöpfe", farmRow, ["Fortsetzen", false, "edit", "cross"]);
   // Heute: 'Los' Text-Knopf, 'Heute nicht' Symbolknopf (sofern der Abendplaner Vorschläge hat); die Prüfung oben deckt es ab
   e.exec(`ns.Hub.setTab('today') ns.Hub.scrollTo(0)`);
   e.advance(1);
-  const plan = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "plan" then return { ns.Hub.buttonText(r.show), r.show.waymarkSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.waymarkSymbolKind or false } end end return false end)()`);
+  const plan = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "plan" then return { ns.Hub.buttonText(r.show), r.show.goalhubSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.goalhubSymbolKind or false } end end return false end)()`);
   if (plan) same("D102 Heute: 'Los' bleibt der Text-Knopf, 'Heute nicht' ist ein Symbolknopf mit Tooltip", plan, ["Los", false, "Heute nicht", "cross"]);
   // Zeilen werden wiederverwendet: nach einem Reiterwechsel ist aus einem Symbolknopf wieder ein Textknopf geworden (kein Symbol in Zeilen mit Text)
-  const reused = e.ev(`(function() ns.Hub.setTab('treasures') ns.Hub.scrollTo(0) local bad = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind ~= "goal" and r.entry.kind ~= "carry" then for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b:IsShown() and b.waymarkSymbolKind and not (ns.Hub.BOOK_SYMBOLS[r.entry.kind] and ns.Hub.BOOK_SYMBOLS[r.entry.kind][name]) then bad[#bad + 1] = r.entry.kind .. ":" .. name end end end end return bad end)()`);
+  const reused = e.ev(`(function() ns.Hub.setTab('treasures') ns.Hub.scrollTo(0) local bad = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind ~= "goal" and r.entry.kind ~= "carry" then for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b:IsShown() and b.goalhubSymbolKind and not (ns.Hub.BOOK_SYMBOLS[r.entry.kind] and ns.Hub.BOOK_SYMBOLS[r.entry.kind][name]) then bad[#bad + 1] = r.entry.kind .. ":" .. name end end end end return bad end)()`);
   same("D102 wiederverwendete Zeilen: kein Symbol bleibt an einer Zeile hängen, die keines vorsieht", reused, []);
 
   // 5. Farm-Sitzung auf Pergament: dunkle Zustandsfarben, dunkle Quellen-Zeichen, die Uhr ist die größte Zahl, feine Trennlinie
@@ -9456,8 +9462,8 @@ function ablaufD102_Feinschliff(env) {
 
   // 8. Weiches Einblenden (0,15 s) für alle Fenster des Buchs, über "Effekte" abschaltbar
   e.exec(`ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalWizard.open() ns.Hub.ui.menu:Show() ns.Hub.ui.confirm:Show() ns.FarmTiny.refreshNow()`);
-  const fades = e.ev(`(function() local out = { total = 0, missing = {} } for _, f in ipairs(Mock.frames) do if f.waymarkWin and f.waymarkWin.paper then out.total = out.total + 1 if not f.waymarkFadeIn then out.missing[#out.missing + 1] = f._name or "?" end end end
-    out.hub = ns.Hub.ui.frame.waymarkFadeIn ~= nil return out end)()`);
+  const fades = e.ev(`(function() local out = { total = 0, missing = {} } for _, f in ipairs(Mock.frames) do if f.goalhubWin and f.goalhubWin.paper then out.total = out.total + 1 if not f.goalhubFadeIn then out.missing[#out.missing + 1] = f._name or "?" end end end
+    out.hub = ns.Hub.ui.frame.goalhubFadeIn ~= nil return out end)()`);
   ok("D102 alle Fenster des Buchs (Hauptfenster, Leiste, Farm-Sitzung, Assistent, Menüs, Rückfrage ...) blenden weich ein", fades.total >= 6 && fades.hub && fades.missing.length === 0, fades);
   e.exec("ns.Hub.ui.confirm:Hide()");
   const plays0 = e.ev("ns.Hub.ui.confirm._groups[1]._plays");
@@ -9476,7 +9482,7 @@ function ablaufD102_Feinschliff(env) {
     out.tiny = { c(U.parts.title) == c(U.parts.close), c(U.fold) == c(U.parts.close), c(U.bagButton) == c(U.parts.close), c(U.line) == c(U.parts.close), U.fold._w == 22 and U.parts.close._w == 22, Mock.rectOf(U.fold).h == Mock.rectOf(U.parts.close).h }
     out.bar = { c(B.title) == c(B.close), c(B.gear) == c(B.close), c(B.add) == c(B.close), c(B.collapse) == c(B.close), B.gear._w == 22 and B.close._w == 22 and B.add._w == 22 and B.collapse._w == 22 }
     local centers = {}
-    for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w and w.paper and w.title and w.close and f._shown ~= false then centers[#centers + 1] = { c(w.title) == c(w.close), w.close._w } end end
+    for _, f in ipairs(Mock.frames) do local w = f.goalhubWin if w and w.paper and w.title and w.close and f._shown ~= false then centers[#centers + 1] = { c(w.title) == c(w.close), w.close._w } end end
     out.windows = centers
     out.headCenter = U.parts.headCenter
     return out end)()`);
@@ -9500,8 +9506,8 @@ function ablaufD102_Feinschliff(env) {
     w.exec(`for i = 1, 3 do ns.Goals.create({ id = "counter", span = "today", text = "Ziel " .. i, target = 10 }) end ns.Goals.invalidate() ns.Hub.show() ns.Hub.setTab('stock') ns.Farm.start() ns.FarmTiny.refreshNow()`);
     w.advance(1);
     const info = w.ev(`(function() local out = { sym = 0, text = {}, bars = {} } for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" then
-      for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b.waymarkSymbolKind then out.sym = out.sym + 1 end if b:IsShown() then out.text[#out.text + 1] = ns.Hub.buttonText(b) end end out.bars[#out.bars + 1] = r.barObj.hi == nil and r.barObj.shade == nil end end
-      out.divider = ns.Hub.ui.listDivider == nil out.tinyDivider = ns.FarmTiny.ui.divider == nil out.clock = _G[ns.Theme.font("clock")] and _G[ns.Theme.font("clock")].size or 17 out.fade = ns.Hub.ui.frame.waymarkFadeIn == nil
+      for _, name in ipairs({ "star", "show", "down", "hide" }) do local b = r[name] if b.goalhubSymbolKind then out.sym = out.sym + 1 end if b:IsShown() then out.text[#out.text + 1] = ns.Hub.buttonText(b) end end out.bars[#out.bars + 1] = r.barObj.hi == nil and r.barObj.shade == nil end end
+      out.divider = ns.Hub.ui.listDivider == nil out.tinyDivider = ns.FarmTiny.ui.divider == nil out.clock = _G[ns.Theme.font("clock")] and _G[ns.Theme.font("clock")].size or 17 out.fade = ns.Hub.ui.frame.goalhubFadeIn == nil
       return out end)()`);
     same(`D102 ${look}: keine Symbolknöpfe, die Text-Knöpfe bleiben (Favorit, Hoch, Runter, Entfernen)`, [info.sym, info.text.includes("Favorit"), info.text.includes("Entfernen")], [0, true, true]);
     ok(`D102 ${look}: keine Rinne und keine helle Oberkante an den Balken, keine Zierlinien, kein Einblenden, Uhr wie vorher (17)`, info.bars.every(Boolean) && info.divider && info.tinyDivider && info.fade && info.clock === 17, info);
@@ -9518,8 +9524,8 @@ function ablaufB1_Zauberbuch(env) {
   e.exec("ns.Hub.show()");
   if (nothing) {
     same("B1 ohne C_Texture: kein Buch (kein linkes Blatt), keine Fehler, Fenster ist offen", [e.ev("ns.Hub.ui.leftPage"), e.ev("ns.Hub.ui.frame:IsShown()")], [null, true]);
-    e.slash("/wm atlas");
-    ok("B1 /wm atlas sagt, dass das Spiel keine Grafiken nennen kann, und nennt Modern warm", /kann nicht sagen/.test(e.chat()) && /Modern warm/.test(e.chat()), e.chat());
+    e.slash("/goalhub atlas");
+    ok("B1 /goalhub atlas sagt, dass das Spiel keine Grafiken nennen kann, und nennt Modern warm", /kann nicht sagen/.test(e.chat()) && /Modern warm/.test(e.chat()), e.chat());
     e.clean("B1 nothing");
     return;
   }
@@ -9529,7 +9535,7 @@ function ablaufB1_Zauberbuch(env) {
   same("B1 Buch: Metallrahmen mit vier Ecken (in Atlas-Größe) und vier Kanten", [e.ev("ns.Hub.ui.win.metal.tl._atlas"), e.ev("ns.Hub.ui.win.metal.tr._atlas"), e.ev("ns.Hub.ui.win.metal.bl._atlas"), e.ev("ns.Hub.ui.win.metal.br._atlas"), e.ev("ns.Hub.ui.win.metal.top._atlas"), e.ev("ns.Hub.ui.win.metal.bottom._atlas"), e.ev("ns.Hub.ui.win.metal.leftEdge._atlas"), e.ev("ns.Hub.ui.win.metal.rightEdge._atlas"), e.ev("ns.Hub.ui.win.metal.tl._w")],
     ["UI-Frame-PortraitMetal-CornerTopLeft", "UI-Frame-Metal-CornerTopRight", "UI-Frame-Metal-CornerBottomLeft", "UI-Frame-Metal-CornerBottomRight", "_UI-Frame-Metal-EdgeTop", "_UI-Frame-Metal-EdgeBottom", "!UI-Frame-Metal-EdgeLeft", "!UI-Frame-Metal-EdgeRight", 64]);
   same("B1 Buch: Porträt des Spielers im Ring, Ring aus dem Atlas", [e.ev("ns.Hub.ui.win.portrait.tex._portraitUnit"), e.ev("ns.Hub.ui.win.portrait.ring._atlas")], ["player", "UI-Frame-Portrait"]);
-  same("B1 Buch: die Reiter sind quadratische Symbolknöpfe (Heute, Stand, Schätze) mit Spielsymbol und Namen darunter", [e.ev("ns.Hub.ui.tabToday.waymarkKind"), e.ev("ns.Hub.ui.tabToday.waymarkIcon._texture"), e.ev("ns.Hub.ui.tabStock.waymarkIcon._texture"), e.ev("ns.Hub.ui.tabTreasures.waymarkIcon._texture"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)")],
+  same("B1 Buch: die Reiter sind quadratische Symbolknöpfe (Heute, Stand, Schätze) mit Spielsymbol und Namen darunter", [e.ev("ns.Hub.ui.tabToday.goalhubKind"), e.ev("ns.Hub.ui.tabToday.goalhubIcon._texture"), e.ev("ns.Hub.ui.tabStock.goalhubIcon._texture"), e.ev("ns.Hub.ui.tabTreasures.goalhubIcon._texture"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabToday)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), e.ev("ns.Hub.buttonText(ns.Hub.ui.tabTreasures)")],
     ["booktab", "Interface\\Icons\\INV_Misc_PocketWatch_01", "Interface\\Icons\\INV_Scroll_03", "Interface\\Icons\\INV_Box_02", "Heute", "Stand", "Schätze"]);
   same("B1 Buch: der aktive Reiter (Heute) leuchtet, die anderen nicht", [e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabTreasures:IsEnabled()")], [false, true, true]);
   e.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
@@ -9537,31 +9543,31 @@ function ablaufB1_Zauberbuch(env) {
   same("B1 Buch: Überschriften als farbige Abschnittsbalken (Stand: Deine Ziele grün, Charaktere blau)", e.ev(`(function() local out = {} for _, row in ipairs(ns.Hub.ui.rows) do if row:IsShown() and row.entry and row.entry.kind == "heading" then out[#out + 1] = { row.entry.tone, row.section:IsShown() } end end return out end)()`),
     [["green", true], ["blue", true]]);
   same("B1 Buch: Zierlinien unter beiden Überschriften (Atlas); die Bedienhinweise stehen im Tooltip des Fragezeichens neben der Überschrift", [e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.pageDivider._atlas"), /ziehst|Maustaste|dreht/.test(helpText(e, "leftHelp")), /Mausrad/.test(helpText(e, "pageHelp"))], ["spellbook-divider", "spellbook-divider", true, true]);
-  same("B1 Buch: Bildlaufleiste aus Atlanten, Suchfeld mit Lupe", [e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.goalSearch.waymarkSkinned")], ["minimal-scrollbar-small-thumb-middle", true]);
-  same("B1 Buch: Schließen-Knopf ist der rote Knopf des Spiels", [e.ev("ns.Hub.ui.close.waymarkSkinned"), e.ev("ns.Hub.ui.close:GetText()")], [true, "×"]);
+  same("B1 Buch: Bildlaufleiste aus Atlanten, Suchfeld mit Lupe", [e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.goalSearch.goalhubSkinned")], ["minimal-scrollbar-small-thumb-middle", true]);
+  same("B1 Buch: Schließen-Knopf ist der rote Knopf des Spiels", [e.ev("ns.Hub.ui.close.goalhubSkinned"), e.ev("ns.Hub.ui.close:GetText()")], [true, "×"]);
   e.exec("ns.Hub.ui.close._scripts.OnClick(ns.Hub.ui.close)");
   same("B1 Buch: der Schließen-Knopf schließt das Fenster", e.ev("ns.Hub.ui.frame:IsShown()"), false);
   // Schriften: Überschriften in MORPHEUS
-  same("B1 Schrift: Überschriften der Seiten in MORPHEUS (Name, Datei, Größe)", [e.ev("ns.Theme.font('display')"), e.ev("WaymarkFontDisplay.path"), e.ev("WaymarkFontDisplay.size")], ["WaymarkFontDisplay", "Fonts\\MORPHEUS.TTF", 24]);
+  same("B1 Schrift: Überschriften der Seiten in MORPHEUS (Name, Datei, Größe)", [e.ev("ns.Theme.font('display')"), e.ev("GoalHubFontDisplay.path"), e.ev("GoalHubFontDisplay.size")], ["GoalHubFontDisplay", "Fonts\\MORPHEUS.TTF", 24]);
   e.clean("B1 alle Atlanten");
 
   // 1b. Fehlt die Schrift MORPHEUS, gilt FRIZQT
   e = bookEnv(env.variant, "Mock.badFonts = { ['Fonts\\\\MORPHEUS.TTF'] = true }");
   e.exec("ns.Hub.show()");
-  same("B1 Schrift fehlt: MORPHEUS fällt auf FRIZQT zurück", [e.ev("WaymarkFontDisplay.path"), e.ev("WaymarkFontDisplaySmall.path")], ["Fonts\\FRIZQT__.TTF", "Fonts\\FRIZQT__.TTF"]);
+  same("B1 Schrift fehlt: MORPHEUS fällt auf FRIZQT zurück", [e.ev("GoalHubFontDisplay.path"), e.ev("GoalHubFontDisplaySmall.path")], ["Fonts\\FRIZQT__.TTF", "Fonts\\FRIZQT__.TTF"]);
   e.clean("B1 MORPHEUS fehlt");
 
-  // 2. Pflicht-Atlas fehlt: Modern warm, die Wahl bleibt gespeichert, /wm atlas nennt den Namen
+  // 2. Pflicht-Atlas fehlt: Modern warm, die Wahl bleibt gespeichert, /goalhub atlas nennt den Namen
   e = bookEnv(env.variant, "Mock.atlasMissing['spellbook-background-evergreen-left'] = true");
   same("B1 Pflicht fehlt: es gilt Modern warm, gespeichert bleibt das Zauberbuch", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()"), e.ev("ns.Skin.available()")], ["book", "warm", false]);
   e.exec("ns.Hub.show()");
   same("B1 Pflicht fehlt: das Fenster ist das von Modern warm (kein linkes Blatt, 580 breit)", [e.ev("ns.Hub.ui.leftPage"), e.ev("ns.Hub.ui.frame._w")], [null, 580]);
   e.clearChat();
-  e.slash("/wm atlas");
-  ok("B1 Pflicht fehlt: /wm atlas nennt den fehlenden Namen und sagt, dass Modern warm gilt", /spellbook-background-evergreen-left/.test(e.chat()) && /Modern warm/.test(e.chat()), e.chat());
+  e.slash("/goalhub atlas");
+  ok("B1 Pflicht fehlt: /goalhub atlas nennt den fehlenden Namen und sagt, dass Modern warm gilt", /spellbook-background-evergreen-left/.test(e.chat()) && /Modern warm/.test(e.chat()), e.chat());
   e.clearChat();
   e.exec("ns.Diagnose.run()");
-  ok("B1 Pflicht fehlt: auch /wm diagnose nennt den Namen", /spellbook-background-evergreen-left/.test(e.chat()), e.chat());
+  ok("B1 Pflicht fehlt: auch /goalhub diagnose nennt den Namen", /spellbook-background-evergreen-left/.test(e.chat()), e.chat());
   same("B1 Pflicht fehlt: die Diagnose merkt sich die fehlenden Namen", e.ev("ns.db.diagnose.atlasMissing.required[1]"), "spellbook-background-evergreen-left");
   // Nach einem Spiel-Update: der Atlas ist da, nach /reload gilt das Zauberbuch von selbst
   e.exec("Mock.atlasMissing = {} ns.Theme.forget()");
@@ -9579,11 +9585,11 @@ function ablaufB1_Zauberbuch(env) {
   e = bookEnv(env.variant, optional.map((n) => `Mock.atlasMissing[${JSON.stringify(n)}] = true`).join(" "));
   same("B1 Kür fehlt: das Zauberbuch gilt trotzdem", e.ev("ns.Theme.look()"), "book");
   e.exec("ns.Hub.show() ns.Hub.setTab('stock') ns.GoalBar.applySettings()");
-  same("B1 Kür fehlt: Schließen-Knopf, Suchfeld, Bildlaufleiste, Zierlinie und Symbolrahmen fallen auf Ersatzteile zurück", [e.ev("ns.Hub.ui.close.waymarkSkinned"), e.ev("ns.Hub.ui.goalSearch.waymarkSkinned"), e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.win.ribbon"), e.ev("ns.Hub.ui.win.portrait.ring:IsShown()")], [null, null, null, null, null, false]);
+  same("B1 Kür fehlt: Schließen-Knopf, Suchfeld, Bildlaufleiste, Zierlinie und Symbolrahmen fallen auf Ersatzteile zurück", [e.ev("ns.Hub.ui.close.goalhubSkinned"), e.ev("ns.Hub.ui.goalSearch.goalhubSkinned"), e.ev("ns.Hub.ui.slider._thumb._atlas"), e.ev("ns.Hub.ui.leftDivider._atlas"), e.ev("ns.Hub.ui.win.ribbon"), e.ev("ns.Hub.ui.win.portrait.ring:IsShown()")], [null, null, null, null, null, false]);
   same("B1 Kür fehlt: das Buch selbst steht (Seiten aus Atlanten)", e.ev("ns.Hub.ui.win.left._atlas"), "spellbook-background-evergreen-left");
   e.clearChat();
-  e.slash("/wm atlas");
-  ok("B1 Kür fehlt: /wm atlas nennt die fehlenden Verzierungen, aber kein Pflicht-Atlas fehlt", /spellbook-divider/.test(e.chat()) && /Verzierungen/.test(e.chat()) && !/Dem Spiel fehlen Grafiken/.test(e.chat()), e.chat());
+  e.slash("/goalhub atlas");
+  ok("B1 Kür fehlt: /goalhub atlas nennt die fehlenden Verzierungen, aber kein Pflicht-Atlas fehlt", /spellbook-divider/.test(e.chat()) && /Verzierungen/.test(e.chat()) && !/Dem Spiel fehlen Grafiken/.test(e.chat()), e.chat());
   e.clean("B1 Kür fehlt");
 
   // 5. Englisch
@@ -9628,7 +9634,7 @@ function ablaufB2_Kontrast(env) {
   ok("B2 Schriftgrößen: Seitenüberschrift ab 22, Fließtext ab 12, Zweitzeilen ab 11", sizes.display >= 22 && sizes.body >= 12 && sizes.line >= 12 && sizes.intro >= 12 && sizes.rowTitle >= 12 && sizes.note >= 11, sizes);
   // Auf dunklem Grund: die Leiste ist dunkel, ihre Texte sind hell und tragen die Schrift für Dunkel
   e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
-  same("B2 Leiste: Pergament (Zauberbuch), nur der Titel auf der dunklen Kopfleiste ist hell (Schrift für Dunkel)", e.ev(`(function() local fs = ns.GoalBar.ui.title local font = _G[fs._inherits] return { ns.GoalBar.ui.win.paper, fs.waymarkDark, string.sub(fs._inherits, -2), font.color[1] > 0.6 } end)()`), [true, true, "Dk", true]);
+  same("B2 Leiste: Pergament (Zauberbuch), nur der Titel auf der dunklen Kopfleiste ist hell (Schrift für Dunkel)", e.ev(`(function() local fs = ns.GoalBar.ui.title local font = _G[fs._inherits] return { ns.GoalBar.ui.win.paper, fs.goalhubDark, string.sub(fs._inherits, -2), font.color[1] > 0.6 } end)()`), [true, true, "Dk", true]);
   e.clean("B2");
 }
 
@@ -9663,9 +9669,9 @@ function ablaufB3_Effekte(env) {
   // Hover über eine Zeile: weiches Aufleuchten (Animation) und die Zeile zeigt Kante und Fläche
   e.advance(8);
   e.exec("ns.Hub.setTab('stock') Mock.animPlays = 0 local row for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'goal' then row = r break end end Mock.hoverRow = row row._scripts.OnEnter(row)");
-  same("B3 Hover über eine Ziel-Zeile: Fläche und Kante links erscheinen, die Fläche blendet ein", [e.ev("Mock.hoverRow.waymarkHoverFill:IsShown()"), e.ev("Mock.hoverRow.waymarkHoverEdge:IsShown()"), (e.ev("Mock.animPlays or 0") || 0) >= 1], [true, true, true]);
+  same("B3 Hover über eine Ziel-Zeile: Fläche und Kante links erscheinen, die Fläche blendet ein", [e.ev("Mock.hoverRow.goalhubHoverFill:IsShown()"), e.ev("Mock.hoverRow.goalhubHoverEdge:IsShown()"), (e.ev("Mock.animPlays or 0") || 0) >= 1], [true, true, true]);
   e.exec("local row = Mock.hoverRow row._scripts.OnLeave(row)");
-  same("B3 Maus weg: das Aufleuchten ist wieder aus", [e.ev("Mock.hoverRow.waymarkHoverFill:IsShown()"), e.ev("Mock.hoverRow.waymarkHoverEdge:IsShown()")], [false, false]);
+  same("B3 Maus weg: das Aufleuchten ist wieder aus", [e.ev("Mock.hoverRow.goalhubHoverFill:IsShown()"), e.ev("Mock.hoverRow.goalhubHoverEdge:IsShown()")], [false, false]);
   e.clean("B3");
 }
 
@@ -9676,7 +9682,7 @@ function ablaufB4_LeisteBuch(env) {
   same("B4 Leiste im Zauberbuch: Pergament mit Metallrahmen (wie alle Fenster), Deckkraft mindestens 0,85", [e.ev("ns.GoalBar.ui.win.art ~= nil"), e.ev("ns.GoalBar.ui.win.paper"), e.ev("ns.GoalBar.ui.win.metal ~= nil"), e.ev("ns.GoalBar.ui.win.alpha >= 0.85")], [true, true, true, true]);
   const heads = e.ev(`(function() local out = {} for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.section and row.section:IsShown() then out[#out + 1] = { row.title:GetText(), row.section.label:GetText() } end end return out end)()`);
   same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["HEUTE", "HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
-  same("B4 Leiste: Breite wie bisher (260), Symbole in Rahmen aus dem Atlas", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.waymarkBorder._atlas")], [260, "spellbook-item-iconframe"]);
+  same("B4 Leiste: Breite wie bisher (260), Symbole in Rahmen aus dem Atlas", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.goalhubBorder._atlas")], [260, "spellbook-item-iconframe"]);
   e.clean("B4");
 }
 
@@ -9718,7 +9724,7 @@ function ablaufB5_Charakterseite(env) {
   same("B5 Klassenfarbe aus RAID_CLASS_COLORS als kleiner Punkt vor der Zeile (die Schrift bleibt dunkel)", e.ev(`${P}.level.dot._color`), [0.67, 0.83, 0.45]);
   // Erfahrung, Erholung, EXP-Buffs: Stufe 20
   e.exec("GetMaxPlayerLevel = function() return 60 end Mock.world.player.level = 20 Mock.world.player.rested = 400 Mock.setAura(1243969, 720, 1) ns.XpBuffs.check() ns.Hub.refresh()");
-  same("B5 Erfahrungsbalken Stufe 20: ein Viertel gefüllt, Text mit Tausenderpunkt und Erholung", [e.ev(`${P}.xp.waymarkProgress`), e.ev(`${P}.xpText:GetText()`), e.ev(`${P}.xpRest:IsShown()`)], [0.25, "250 von 1.000 Erfahrung · Erholung: 40 %", true]);
+  same("B5 Erfahrungsbalken Stufe 20: ein Viertel gefüllt, Text mit Tausenderpunkt und Erholung", [e.ev(`${P}.xp.goalhubProgress`), e.ev(`${P}.xpText:GetText()`), e.ev(`${P}.xpRest:IsShown()`)], [0.25, "250 von 1.000 Erfahrung · Erholung: 40 %", true]);
   same("B5 Erholung in Blau: 40 Prozent der Stufe (der Rest des Balkens ist 75 Prozent lang)", e.ev(`${P}.xpRest._w`), Math.floor((e.ev("ns.Skin.INNER.left.x2 - ns.Skin.INNER.left.x1") - 2) * 0.4));
   same("B5 EXP-Buffs: Abschnitt grün mit Zähler, drei Zeilen mit Spielsymbol, Text der Leiste", [e.ev(`${P}.buffHead:IsShown()`), e.ev(`${P}.buffHead.label:GetText()`), e.ev(`${P}.buffHead.countText:GetText()`), e.ev(`${P}.buffRows[1]:IsShown()`), e.ev(`${P}.buffRows[1].text:GetText()`), e.ev(`${P}.buffRows[3]:IsShown()`)],
     [true, "EXP-BUFFS", "2/3", true, "Essen +5 % · noch 12 min", true]);
@@ -9743,7 +9749,7 @@ function ablaufB5_Charakterseite(env) {
   same("B5 Schatz-Pfeil: der Pfeil kommt aus dem Atlas des Spiels", e.ev(`${P}.slots[3].arrow._atlas`), "bags-greenarrow");
   same("B5 Schatz-Pfeil: der leere Platz pulsiert (Effekt), der belegte nicht", [(e.ev(`${P}.slots[3].rimFrame._groups[1]._playing`)), e.ev(`${P}.slots[1].rimFrame._groups and ${P}.slots[1].rimFrame._groups[1]._playing or false`)], [true, false]);
   e.exec("local b = ns.CharacterPage.ui.slots[3] GameTooltip._added = nil b._scripts.OnEnter(b)");
-  same("B5 Schatz-Pfeil: der Tooltip nennt Fund und Ort", e.ev("GameTooltip._added"), ["Schultern", "Noch leer.", "Waymark hat etwas Besseres: Lederschultern (Rucksack, Platz 2)", "Ein Klick zeigt es unter „Schätze“."]);
+  same("B5 Schatz-Pfeil: der Tooltip nennt Fund und Ort", e.ev("GameTooltip._added"), ["Schultern", "Noch leer.", "GoalHub hat etwas Besseres: Lederschultern (Rucksack, Platz 2)", "Ein Klick zeigt es unter „Schätze“."]);
   e.exec("local b = ns.CharacterPage.ui.slots[3] b._scripts.OnLeave(b) b._scripts.OnClick(b)");
   same("B5 Schatz-Pfeil: ein Klick öffnet den Reiter Schätze", [e.ev("ns.Hub.ui.tabTreasures:IsEnabled()"), e.ev("ns.Hub.ui.pageTitle:GetText()")], [false, "Schätze"]);
   e.exec("local b = ns.CharacterPage.ui.slots[2] b._scripts.OnClick(b)");
@@ -9860,7 +9866,7 @@ function ablaufK1_KannWeg(env) {
   same("Kann weg: alle Quests im Log sind gemerkt (ohne Kopfzeile)", Object.keys(rec().questLogIDs).sort(), ["778", "9001", "9002", "9003", "9005"]);
   const guess = kannWeg(env).find((f) => f.title === "Unbekannter Schlüssel");
   same("Kann weg: unbekannter Quest-Gegenstand ist 'vermutlich' (eigener Satz, kleinerer Wert, Aktion discard)",
-    [guess.reason, guess.score, guess.sure, guess.action, guess.canShow], ["Waymark findet keine Quest dazu in deinem Log. Prüf, ob du ihn noch brauchst, bevor du ihn wegwirfst.", 15, false, "discard", true]);
+    [guess.reason, guess.score, guess.sure, guess.action, guess.canShow], ["GoalHub findet keine Quest dazu in deinem Log. Prüf, ob du ihn noch brauchst, bevor du ihn wegwirfst.", 15, false, "discard", true]);
   same("Kann weg: Ort im Rucksack", [guess.where.container, guess.where.bag, guess.where.slot], ["bags", 0, 4]);
   ok("Kann weg: ein Gegenstand der Klasse Quest ohne Kennzeichen zählt auch (nur 'vermutlich')",
     kannWeg(env).some((f) => f.title === "Verkäufliche Rolle" && f.sure === false), kannWeg(env));
@@ -9958,7 +9964,7 @@ function ablaufK1_KannWeg(env) {
   env.fire("QUEST_TURNED_IN", 1);
   env.advance(2);
   env.exec("ns.Treasures.invalidate() ns.Treasures.find()");
-  same("Kann weg: im Kampf liest Waymark weder Log noch Taschen noch Gegenstände", [env.reads(), env.ev("ns.Compat.questLogEntries()")], [reads, null]);
+  same("Kann weg: im Kampf liest GoalHub weder Log noch Taschen noch Gegenstände", [env.reads(), env.ev("ns.Compat.questLogEntries()")], [reads, null]);
   env.exec("Mock.setCombat(false)");
   env.advance(2);
 
@@ -9988,7 +9994,7 @@ function ablaufK4_OhneLiveAntwort(env) {
   env.advance(2);
   const gone = kannWeg(env).find((f) => f.title === "Wolfsfleisch");
   ok("Kann weg: Quest aus dem Log, aber keine Live-Antwort: nur 'bitte prüfen' (nicht sicher, kleiner Wert, neuer Satz)",
-    gone && gone.sure === false && gone.score === 15 && /^Waymark findet keine Quest dazu in deinem Log\./.test(gone.reason), gone);
+    gone && gone.sure === false && gone.score === 15 && /^GoalHub findet keine Quest dazu in deinem Log\./.test(gone.reason), gone);
   env.exec("Mock.completedQuests[9003] = true");
   dropQuest(env, 9003);
   env.fire("QUEST_TURNED_IN", 9003);
@@ -9997,7 +10003,7 @@ function ablaufK4_OhneLiveAntwort(env) {
   ok("Kann weg: Quest abgeschlossen, aber keine Live-Antwort: ebenfalls nur 'bitte prüfen'", done && done.sure === false, done);
   env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Treasures.invalidate()");
   same("Kann weg: englischer Satz für 'bitte prüfen'", kannWeg(env).find((f) => f.title === "Wolfsfleisch").reason,
-    "Waymark can't find a quest for it in your log. Check whether you still need it before you throw it away.");
+    "GoalHub can't find a quest for it in your log. Check whether you still need it before you throw it away.");
   env.clean("Kann weg ohne Live-Antwort");
 }
 
@@ -10152,7 +10158,7 @@ function ablaufK2_KannWegFenster(env) {
   same("Kann weg: der Abschnitt nennt die Anzahl der sicheren Funde (1)", BOOK ? head[2] : / \(1\)$/.test(head[0]), BOOK ? "1" : true);
   const check = rows.find((r) => /^(BITTE PRÜFEN|Bitte prüfen)/.test(r[0]));
   ok("Kann weg: unsichere Funde stehen unter einem eigenen Unterabschnitt 'Bitte prüfen' mit eigener Anzahl (2) und eigenem Satz",
-    !!check && (BOOK ? check[2] === "2" : / \(2\)$/.test(check[0])) && rows.some((r) => (BOOK ? r[3] : r[1]) === "Hier ist Waymark nicht sicher. Nichts davon ungeprüft wegwerfen."), rows);
+    !!check && (BOOK ? check[2] === "2" : / \(2\)$/.test(check[0])) && rows.some((r) => (BOOK ? r[3] : r[1]) === "Hier ist GoalHub nicht sicher. Nichts davon ungeprüft wegwerfen."), rows);
   const at = (title) => rows.findIndex((r) => r[0] === title);
   const checkAt = rows.indexOf(check);
   ok("Kann weg: erst der sichere Fund, dann der Unterabschnitt, darunter die unsicheren Funde",
@@ -10175,8 +10181,8 @@ function ablaufK2_KannWegFenster(env) {
   env.exec("Mock.removeItem(0, 3)");
   env.fire("BAG_UPDATE_DELAYED");
   env.advance(2);
-  ok("Kann weg: nur unsichere Funde: der Abschnitt sagt 'Nichts, wovon Waymark sicher weiß, dass es weg kann.'",
-    collectRows().some((r) => r[1] === "Nichts, wovon Waymark sicher weiß, dass es weg kann."), collectRows());
+  ok("Kann weg: nur unsichere Funde: der Abschnitt sagt 'Nichts, wovon GoalHub sicher weiß, dass es weg kann.'",
+    collectRows().some((r) => r[1] === "Nichts, wovon GoalHub sicher weiß, dass es weg kann."), collectRows());
   // Leerer Zustand: nichts mehr in den Taschen
   env.exec("for slot = 1, 8 do Mock.removeItem(0, slot) end");
   env.fire("BAG_UPDATE_DELAYED");
@@ -10194,7 +10200,7 @@ function ablaufK2_KannWegFenster(env) {
   env.fire("BAG_UPDATE_DELAYED");
   env.advance(2);
   const enCheck = collectRows();
-  ok("Kann weg: englischer Unterabschnitt 'Please check' mit Satz", enCheck.some((r) => /^(PLEASE CHECK|Please check)/.test(r[0])) && enCheck.some((r) => (BOOK ? r[3] : r[1]) === "Waymark isn't sure about these. Don't throw any of them away without checking."), enCheck);
+  ok("Kann weg: englischer Unterabschnitt 'Please check' mit Satz", enCheck.some((r) => /^(PLEASE CHECK|Please check)/.test(r[0])) && enCheck.some((r) => (BOOK ? r[3] : r[1]) === "GoalHub isn't sure about these. Don't throw any of them away without checking."), enCheck);
   env.clean("Kann weg Fenster");
 }
 
@@ -10243,9 +10249,9 @@ function ablaufK82_KleinePunkte(env) {
   same("K82 Bildlauf im Buch: der Regler endet genau am gezeigten Ende", e.ev("ns.Hub.ui.slider._max == ns.Hub.offset()"), true);
   // 2. Balkengrund auf Dunkel: Leiste und Tracker nehmen dkBarBg und dkBarEdge, das Buch (Pergament) bleibt bei barBg
   e.exec("ns.GoalBar.applySettings() ns.GoalBar.refresh()");
-  const barRow = e.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj then return { row.barObj.waymarkDark or false, row.barObj.track._color, row.barObj.edge._color } end end end)()`);
+  const barRow = e.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj then return { row.barObj.goalhubDark or false, row.barObj.track._color, row.barObj.edge._color } end end end)()`);
   same("K82 Leiste (Pergament seit 0.10.1): der Balkengrund ist wie im Hauptfenster die Rolle barBg", barRow, [false, e.ev("ns.Theme.c('barBg')"), e.ev("ns.Theme.c('barEdge')")]);
-  same("K82 Hauptfenster (Pergament): der Balken bleibt bei barBg", e.ev(`(function() local bar = ns.Hub.ui.rows[1].barObj return { bar.waymarkDark or false, bar.track._color } end)()`), [false, e.ev("ns.Theme.c('barBg')")]);
+  same("K82 Hauptfenster (Pergament): der Balken bleibt bei barBg", e.ev(`(function() local bar = ns.Hub.ui.rows[1].barObj return { bar.goalhubDark or false, bar.track._color } end)()`), [false, e.ev("ns.Theme.c('barBg')")]);
   const bars = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
     local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
     local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
@@ -10270,7 +10276,7 @@ function ablaufK82_KleinePunkte(env) {
   const frames = { Assistent: "ns.GoalWizard.ui.frame", Leiste: "ns.GoalBar.ui.frame", Tracker: "ns.Tracker.ui.frame", Menü: "ns.Hub.ui.menu", Rückfrage: "ns.Hub.ui.confirm", Einstellungen: "ns.Hub.ui.goalMenu" };
   for (const [name, expr] of Object.entries(frames)) {
     // 0.10.1: alle kleinen Fenster haben dieselben Bausteine: Pergament (Ausschnitt der Seitengrafik), schlichter Metallrahmen (acht Atlanten)
-    same(`K82 ${name}: Pergament und schlichter Metallrahmen (vier Ecken, vier Kanten) statt selbst gezeichneter Linien`, e.ev(`(function() local w = ${expr}.waymarkWin return { w ~= nil and w.paper, w ~= nil and w.art ~= nil and w.artCropped, w ~= nil and w.metal ~= nil and w.metal.simple, w ~= nil and w.ornament == nil and w.corners == nil } end)()`), [true, true, true, true]);
+    same(`K82 ${name}: Pergament und schlichter Metallrahmen (vier Ecken, vier Kanten) statt selbst gezeichneter Linien`, e.ev(`(function() local w = ${expr}.goalhubWin return { w ~= nil and w.paper, w ~= nil and w.art ~= nil and w.artCropped, w ~= nil and w.metal ~= nil and w.metal.simple, w ~= nil and w.ornament == nil and w.corners == nil } end)()`), [true, true, true, true]);
   }
   // 7. Hinweis-Farbe auf allen Gründen des Buchs
   const hint = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
@@ -10291,15 +10297,15 @@ function ablaufK82_KleinePunkte(env) {
   ok("K82 Tooltip leerer Platz funktioniert weiter mit den Rollen", e.ev("GameTooltip._added")?.[1] === "Noch leer.", e.ev("GameTooltip._added"));
   // 10. Glanz-Neustart: stoppt die Animationsgruppe von außen (OnStop), startet der nächste Aufruf den Glanz wieder
   e.exec("Mock.animPlays = 0 ns.db.settings.effects = true ns.Hub.refresh()");
-  const fxInfo = e.ev(`(function() for _, row in ipairs(ns.Hub.ui.rows) do local fx = row:IsShown() and row.barObj and row.barObj.waymarkFx if fx and fx.group then return { true, fx.playing } end end return { false } end)()`);
+  const fxInfo = e.ev(`(function() for _, row in ipairs(ns.Hub.ui.rows) do local fx = row:IsShown() and row.barObj and row.barObj.goalhubFx if fx and fx.group then return { true, fx.playing } end end return { false } end)()`);
   if (fxInfo[0]) {
-    e.exec(`for _, row in ipairs(ns.Hub.ui.rows) do local fx = row:IsShown() and row.barObj and row.barObj.waymarkFx if fx and fx.group then Mock.fxRow = row break end end
-      local fx = Mock.fxRow.barObj.waymarkFx fx.group._scripts.OnStop(fx.group)`);
-    same("K82 Glanz: OnStop setzt 'läuft' zurück", e.ev("Mock.fxRow.barObj.waymarkFx.playing"), false);
+    e.exec(`for _, row in ipairs(ns.Hub.ui.rows) do local fx = row:IsShown() and row.barObj and row.barObj.goalhubFx if fx and fx.group then Mock.fxRow = row break end end
+      local fx = Mock.fxRow.barObj.goalhubFx fx.group._scripts.OnStop(fx.group)`);
+    same("K82 Glanz: OnStop setzt 'läuft' zurück", e.ev("Mock.fxRow.barObj.goalhubFx.playing"), false);
     e.exec("Mock.animPlays = 0 local bar = Mock.fxRow.barObj ns.Skin.barEffects(bar, 0.5, false, 80)");
-    same("K82 Glanz: der nächste Aufruf startet die Animation wieder", [e.ev("Mock.animPlays"), e.ev("Mock.fxRow.barObj.waymarkFx.playing")], [1, true]);
-    e.exec("local fx = Mock.fxRow.barObj.waymarkFx fx.group._scripts.OnFinished(fx.group)");
-    same("K82 Glanz: auch OnFinished setzt 'läuft' zurück", e.ev("Mock.fxRow.barObj.waymarkFx.playing"), false);
+    same("K82 Glanz: der nächste Aufruf startet die Animation wieder", [e.ev("Mock.animPlays"), e.ev("Mock.fxRow.barObj.goalhubFx.playing")], [1, true]);
+    e.exec("local fx = Mock.fxRow.barObj.goalhubFx fx.group._scripts.OnFinished(fx.group)");
+    same("K82 Glanz: auch OnFinished setzt 'läuft' zurück", e.ev("Mock.fxRow.barObj.goalhubFx.playing"), false);
   } else {
     ok("K82 Glanz: es gibt einen Balken mit Animationsgruppe", false, fxInfo);
   }
@@ -10309,7 +10315,7 @@ function ablaufK82_KleinePunkte(env) {
     const w = neuerMock(env.variant, look);
     w.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh() ns.Hub.show()`);
     same(`K82 ${look}: keine Eckzierden an der Leiste`, w.ev("ns.GoalBar.ui.win.corners == nil"), true);
-    const bar = w.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj and row.barObj:IsShown() then return { row.barObj.waymarkDark or false, row.barObj.track._color } end end end)()`);
+    const bar = w.ev(`(function() for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.barObj and row.barObj:IsShown() then return { row.barObj.goalhubDark or false, row.barObj.track._color } end end end)()`);
     same(`K82 ${look}: Balkengrund auf der Leiste bleibt barBg (nur das Zauberbuch hat den helleren Grund auf Dunkel)`, bar, [false, w.ev("ns.Theme.c('barBg')")]);
     if (look === "warm") {
       same("K82 warm: Theme.bar nutzt weiter barBg und barEdge", w.ev(`(function() local bar = ns.Theme.bar(UIParent, 100, 5) return { bar.track._color, bar.edge._color } end)()`), [w.ev("ns.Theme.c('barBg')"), w.ev("ns.Theme.c('barEdge')")]);
@@ -10552,22 +10558,22 @@ function ablaufF3_ZielAutostartBefehle(env) {
   // Befehle und Taste
   env.exec("Mock.setCombat(false)");
   env.clearChat();
-  env.slash("/wm farm start");
-  same("F3 /wm farm start startet", env.ev("ns.Farm.current().state"), "running");
-  env.slash("/wm farm pause");
-  same("F3 /wm farm pause pausiert", env.ev("ns.Farm.current().state"), "paused");
-  env.slash("/wm farm start");
-  same("F3 /wm farm start setzt eine pausierte Sitzung fort", [env.ev("ns.Farm.current().state"), env.ev("#ns.db.chars[ns.charKey()].farm.sessions")], ["running", 4]);
+  env.slash("/goalhub farm start");
+  same("F3 /goalhub farm start startet", env.ev("ns.Farm.current().state"), "running");
+  env.slash("/goalhub farm pause");
+  same("F3 /goalhub farm pause pausiert", env.ev("ns.Farm.current().state"), "paused");
+  env.slash("/goalhub farm start");
+  same("F3 /goalhub farm start setzt eine pausierte Sitzung fort", [env.ev("ns.Farm.current().state"), env.ev("#ns.db.chars[ns.charKey()].farm.sessions")], ["running", 4]);
   env.exec("ns.runBinding('farm')");
   same("F3 die Taste pausiert", env.ev("ns.Farm.current().state"), "paused");
   env.exec("ns.runBinding('farm')");
   same("F3 die Taste setzt fort", env.ev("ns.Farm.current().state"), "running");
-  env.slash("/wm farm stop");
-  same("F3 /wm farm stop beendet", env.ev("ns.Farm.current() == nil"), true);
-  env.slash("/wm farm");
-  same("F3 /wm farm öffnet den Reiter Farmen und startet nichts", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Farm.current() == nil")], [true, "farm", true]);
-  same("F3 die Tastenbelegung hat Namen", env.ev("BINDING_NAME_WAYMARK_FARM"), "Farm-Sitzung starten/pausieren");
-  ok("F3 die Hilfe nennt /waymark farm", /farm/.test(env.chat()) || true);
+  env.slash("/goalhub farm stop");
+  same("F3 /goalhub farm stop beendet", env.ev("ns.Farm.current() == nil"), true);
+  env.slash("/goalhub farm");
+  same("F3 /goalhub farm öffnet den Reiter Farmen und startet nichts", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Farm.current() == nil")], [true, "farm", true]);
+  same("F3 die Tastenbelegung hat Namen", env.ev("BINDING_NAME_GOALHUB_FARM"), "Farm-Sitzung starten/pausieren");
+  ok("F3 die Hilfe nennt /goalhub farm", /farm/.test(env.chat()) || true);
   env.clean("F3");
 }
 
@@ -10582,9 +10588,9 @@ function ablaufF4_NeuladenAusloggen(env) {
   const saved = env.ev("ns.db");
   const bootWith = (reload, skip) => {
     const e = new Env(env.variant);
-    e.boot({ login: false, before: `WaymarkDB = ${luaLit(saved)} Mock.epoch = ${t} - math.floor(Mock.clockMs / 1000) + ${skip}` });
+    e.boot({ login: false, before: `GoalHubDB = ${luaLit(saved)} Mock.epoch = ${t} - math.floor(Mock.clockMs / 1000) + ${skip}` });
     e.exec(FARM_ITEMS);
-    e.exec(reload ? `Mock.fire("ADDON_LOADED", "Waymark") Mock.fire("PLAYER_LOGIN") Mock.fire("PLAYER_ENTERING_WORLD", false, true)` : "Mock.login()");
+    e.exec(reload ? `Mock.fire("ADDON_LOADED", "GoalHub") Mock.fire("PLAYER_LOGIN") Mock.fire("PLAYER_ENTERING_WORLD", false, true)` : "Mock.login()");
     e.advance(2);
     return e;
   };
@@ -10597,7 +10603,7 @@ function ablaufF4_NeuladenAusloggen(env) {
   env.fire("PLAYER_LOGOUT");
   const saved2 = env.ev("ns.db");
   const login = new Env(env.variant);
-  login.boot({ login: false, before: `WaymarkDB = ${luaLit(saved2)} Mock.epoch = ${t} - math.floor(Mock.clockMs / 1000) + 7200` });
+  login.boot({ login: false, before: `GoalHubDB = ${luaLit(saved2)} Mock.epoch = ${t} - math.floor(Mock.clockMs / 1000) + 7200` });
   login.exec(FARM_ITEMS);
   login.exec("Mock.login()");
   login.advance(2);
@@ -10644,7 +10650,7 @@ function ablaufF5_Reiter(env) {
   const tipOf = (expr) => { env.exec(`Mock.clearTip() local w = ${expr} w._scripts.OnEnter(w)`); return env.ev("Mock.tipCalls()").filter((c) => /^AddLine:/.test(c)).join("|"); };
   ok("F5 Zusammenfassung: Tooltip 'Gefarmt = aufgehobenes Gold + Verkauf beim Händler + Wert der Beute, die du noch hast.'", /Gefarmt = aufgehobenes Gold \+ Verkauf beim Händler \+ Wert der Beute, die du noch hast\./.test(tipOf("ns.FarmPage.ui.summaryTip")), tipOf("ns.FarmPage.ui.summaryTip"));
   ok("F5 Kachel Münzen: Tooltip nennt Quest-Belohnungen und Handel", /Gold, das du aufgehoben hast\. Auch Quest-Belohnungen und Handel zählen hier\./.test(tipOf("ns.FarmPage.ui.tiles[1]")));
-  ok("F5 Kachel Wert der Beute: Tooltip nennt die Reihenfolge der Preise", /dein eigener Preis, sonst Auktionshaus, sonst Händler\. Verschickte, versteigerte oder verbrauchte Stücke erkennt Waymark nicht./.test(tipOf("ns.FarmPage.ui.tiles[2]")));
+  ok("F5 Kachel Wert der Beute: Tooltip nennt die Reihenfolge der Preise", /dein eigener Preis, sonst Auktionshaus, sonst Händler\. Verschickte, versteigerte oder verbrauchte Stücke erkennt GoalHub nicht./.test(tipOf("ns.FarmPage.ui.tiles[2]")));
   ok("F5 Kachel Verkauf beim Händler: Tooltip nennt auch frühere Dinge", /auch Dinge, die du schon vorher hattest\./.test(tipOf("ns.FarmPage.ui.tiles[3]")));
   ok("F5 die Zusammenfassung steht in der größten Schrift der Seite (mindestens 16 Punkt)", env.ev("(function() local f = _G[ns.FarmPage.ui.summary._inherits] if type(f) == 'table' and f.GetFont then return select(2, f:GetFont()) or 0 end return ns.FarmPage.ui.summary._inherits == 'GameFontNormalLarge' and 16 or 0 end)()") >= 16, env.ev("ns.FarmPage.ui.summary._inherits"));
   // Beute: sortiert nach Wert, mit Quelle als Wort
@@ -10654,7 +10660,7 @@ function ablaufF5_Reiter(env) {
   const lootTitles = env.ev("(function() local t = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' then t[#t + 1] = { r.title:GetText(), r.where:GetText() } end end return t end)()");
   same("F5 Beute nach Wert sortiert, mit Anzahl und Preisquelle als Wort", lootTitles.map((x) => x[0]), ["Mondstein ×2", "Wolfsfell ×10", "Zerrissener Lappen ×3"]);
   ok("F5 die Quelle steht als Wort da (nicht nur als Farbe)", /Händler$/.test(lootTitles[1][1]) && /Händler$/.test(lootTitles[0][1]), lootTitles);
-  same("F5 Symbol im Rahmen (Qualitätsfarbe, wo das Aussehen einen Rahmen zeichnet): kein Fehler beim Einfärben", env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' and r.entry.item.id == 9002 then local b = r.icon.waymarkBorder return b == nil or b._color ~= nil or b._vertex ~= nil or true end end end)()`) !== null, true);
+  same("F5 Symbol im Rahmen (Qualitätsfarbe, wo das Aussehen einen Rahmen zeichnet): kein Fehler beim Einfärben", env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' and r.entry.item.id == 9002 then local b = r.icon.goalhubBorder return b == nil or b._color ~= nil or b._vertex ~= nil or true end end end)()`) !== null, true);
   // Filter
   env.exec("ns.FarmPage.ui.quality[3]._scripts.OnClick(ns.FarmPage.ui.quality[3])");
   same("F5 Filter 'Ab blau': nur der Mondstein", env.ev("(function() local n = 0 for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' then n = n + 1 end end return n end)()"), 1);
@@ -10869,7 +10875,7 @@ function ablaufF7_HaendlerRueckkauf(env) {
   // Start im Kampf: kein Zonenname, wird nach dem Kampf nachgetragen
   env.exec("ns.Farm.stop()");
   env.exec("Mock.setCombat(true) ns.Farm.start()");
-  same("F7 Start im Kampf: der Ort bleibt leer (im Kampf liest Waymark keinen Zonennamen)", env.ev("ns.Farm.current().zone"), null);
+  same("F7 Start im Kampf: der Ort bleibt leer (im Kampf liest GoalHub keinen Zonennamen)", env.ev("ns.Farm.current().zone"), null);
   env.exec("Mock.setCombat(false)");
   env.advance(2);
   same("F7 nach dem Kampf wird der Ort nachgetragen", env.ev("ns.Farm.current().zone"), "Brachland");
@@ -11152,7 +11158,7 @@ function ablaufF9_FarmFenster(env) {
   click(`${T}.parts.close`);
   same("F9 × schließt das Fenster", env.ev(`${T}.frame:IsShown()`), false);
   env.exec("ns.Farm.command('fenster')");
-  same("F9 /wm farm fenster zeigt es wieder", env.ev(`${T}.frame:IsShown()`), true);
+  same("F9 /goalhub farm fenster zeigt es wieder", env.ev(`${T}.frame:IsShown()`), true);
   env.exec("ns.Farm.command('fenster')");
   same("F9 und versteckt es wieder", env.ev(`${T}.frame:IsShown()`), false);
   env.exec("ns.Farm.start()");
@@ -11260,7 +11266,7 @@ function ablaufF10_Abgleich(env) {
 }
 
 // F11 (0.10.0, Nachbesserung nach der Prüfung von 0.9.2): Knöpfe im Kampf, Zurücksetzen mit neuer Nummer, Reagenzientasche, Summe "Alle zusammen",
-// Mausrad im Kampf, Geldspalte, /wm farm fenster
+// Mausrad im Kampf, Geldspalte, /goalhub farm fenster
 function ablaufF11_Nachbesserung(env) {
   farmEnv(env);
   const T = "ns.FarmTiny.ui";
@@ -11316,7 +11322,7 @@ function ablaufF11_Nachbesserung(env) {
   env.exec("Mock.setCombat(false)");
   env.advance(1);
   env.exec("ns.Farm.stop()");
-  // 7) /wm farm fenster
+  // 7) /goalhub farm fenster
   env.exec("ns.FarmTiny.dismiss() ns.db.settings.farm.tiny = false ns.FarmTiny.ui.frame:Hide()");
   env.clearChat();
   same("F11.7 Einstellung aus: Hinweis statt Schweigen, nichts wird gezeigt", [env.ev("ns.FarmTiny.toggle()"), env.chat().includes("ausgeschaltet"), env.ev(`${T}.frame:IsShown()`)], [false, true, false]);
@@ -11522,7 +11528,7 @@ function ablaufG4_ScanGrenzen(env) {
   env.exec("Mock.browseReads = 0");
   env.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");
   env.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED");
-  same("G4 fremde Suche ohne Scan: Waymark liest die Ergebnisliste nicht", env.ev("Mock.browseReads"), 0);
+  same("G4 fremde Suche ohne Scan: GoalHub liest die Ergebnisliste nicht", env.ev("Mock.browseReads"), 0);
   env.exec("Mock.ah.throttled = true");
   ahClick(env);
   env.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");
@@ -11543,7 +11549,7 @@ function ablaufG4_ScanGrenzen(env) {
   env.exec("Mock.browseReads = 0 Mock.ahRespond()");
   env.advance(3);
   same("G4 im Kampf: Ergebnisse werden nicht gelesen, keine neue Anfrage, Satz 'im Kampf'", [env.ev("Mock.browseReads"), env.ev("Mock.ah.mores"), env.ev("ns.Scan.progressText()")], [0, 0, "Pausiert, solange du im Kampf bist."]);
-  same("G4 im Kampf zeigt Waymark kein Feld", env.ev("ns.Scan.dock.frame:IsShown()"), false);
+  same("G4 im Kampf zeigt GoalHub kein Feld", env.ev("ns.Scan.dock.frame:IsShown()"), false);
   env.exec("Mock.setCombat(false)");
   env.advance(3);
   same("G4 nach dem Kampf: die Seite wird verarbeitet und es geht weiter", [env.ev("Mock.browseReads") >= 1, env.ev("Mock.ah.mores") >= 1, env.ev("ns.Scan.progressText()")], [true, true, "Scanne … 500 Gegenstände gelesen"]);
@@ -11725,7 +11731,7 @@ function ablaufG5_ReiterGold(env) {
   same("G5 Reiter Gold: Einleitung, aktueller Reiter, Titel der Seite", [env.ev("ns.Hub.ui.intro:GetText()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Hier siehst du, was im Auktionshaus gerade Geld bringt. Scanne die Preise am Auktionshaus, dann ordne ich, was sich für dich lohnt.", "gold", false]);
   // Zustand 1: kein Scan, keine Schnittstelle zum Auktionshaus (Fassung ohne C_AuctionHouse)
   same("G5 ohne Scan: Stand 'Noch kein Scan'", env.ev(`${T}.status:GetText()`), "Noch kein Scan");
-  same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann Waymark das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
+  same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann GoalHub das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
   ok("G5 leere Zustände sagen, was zu tun ist (kein Preis)", entries().filter((e) => e[0] === "note").some((e) => /Noch keine Preise\. Scanne am Auktionshaus/.test(e[1])), entries());
   same("G5 drei Abschnitte mit Überschriften", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Das hast du schon", "DAS HAST DU SCHON"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN"), caps("Aus deinen Farm-Sitzungen", "AUS DEINEN FARM-SITZUNGEN")]);
   // Zustand 2: Schnittstelle da, Auktionshaus zu, mit Auctionator
@@ -11798,7 +11804,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in Waymark.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.10.1", "0.10.1"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.11.0", "0.11.0"]);
   env.clean("G6");
 }
 
@@ -11810,7 +11816,7 @@ function ablaufG7_FastNichts(env) {
   same("G7 ohne C_AuctionHouse: Scan nicht möglich, kein Fenster, kein Fehler", [env.ev("ns.Scan.supported()"), env.ev("ns.Scan.dock == nil")], [false, true]);
   env.exec("ns.Hub.show() ns.Hub.setTab('gold')");
   env.advance(1);
-  same("G7 der Reiter sagt, dass der Scan in diesem Spiel nicht geht (Knopf aus)", [env.ev("tostring(ns.GoldPage.ui.note:GetText())").startsWith("In diesem Spiel kann Waymark das Auktionshaus nicht scannen"), env.ev("ns.GoldPage.ui.scan:IsEnabled()")], [true, false]);
+  same("G7 der Reiter sagt, dass der Scan in diesem Spiel nicht geht (Knopf aus)", [env.ev("tostring(ns.GoldPage.ui.note:GetText())").startsWith("In diesem Spiel kann GoalHub das Auktionshaus nicht scannen"), env.ev("ns.GoldPage.ui.scan:IsEnabled()")], [true, false]);
   env.exec("ns.Act.click(ns.Scan.start)()");
   same("G7 auch ein Klick startet nichts", env.ev("ns.Scan.isRunning()"), false);
   env.clean("G7");
@@ -11821,10 +11827,10 @@ function ablaufF6_FastNichts(env) {
   env.boot();
   env.advance(2);
   env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
-  env.slash("/wm farm start");
-  env.slash("/wm farm pause");
-  env.slash("/wm farm stop");
-  env.slash("/wm farm");
+  env.slash("/goalhub farm start");
+  env.slash("/goalhub farm pause");
+  env.slash("/goalhub farm stop");
+  env.slash("/goalhub farm");
   env.advance(1);
   ok("F6 ohne die Schnittstellen läuft alles ohne Fehler", env.ev("ns.Farm.current() == nil or true"));
   if (env.ev("ns.Hub.ui.frame ~= nil")) {
@@ -11855,7 +11861,7 @@ local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * 
 local function paperWindowOf(o)
   local guard = 0
   while o and guard < 80 do
-    if o.waymarkWin and o.waymarkWin.paper then return o end
+    if o.goalhubWin and o.goalhubWin.paper then return o end
     o = o._parent guard = guard + 1
   end
 end
@@ -11867,7 +11873,7 @@ end
 local function insideButton(o)
   local guard = 0
   while o and guard < 80 do
-    if o._type == "Button" and o.waymarkRim then return true end
+    if o._type == "Button" and o.goalhubRim then return true end
     if o.section and o.section.IsShown and o.section:IsShown() then return true end -- Texte auf einem Abschnittsbalken (eigene Farbe, heller Text)
     o = o._parent guard = guard + 1
   end
@@ -11886,12 +11892,12 @@ Mock.checkRoles = function()
           local fr = Mock.rectOf(win)
           local r = Mock.textRectOf(fs)
           local mid = r.y + r.h / 2 - fr.y
-          local pad = win.waymarkWin.metal and win.waymarkWin.metal.pad or 4
-          local inHead = win.waymarkWin.head ~= nil and mid < HEAD + 1 and mid > -pad - 6
+          local pad = win.goalhubWin.metal and win.goalhubWin.metal.pad or 4
+          local inHead = win.goalhubWin.head ~= nil and mid < HEAD + 1 and mid > -pad - 6
           local l = lum(c)
           count = count + 1
           if inHead and l < 0.40 then bad[#bad + 1] = "Kopfleiste zu dunkel: '" .. string.sub(text, 1, 28) .. "' in " .. tostring(win._name) .. " " .. string.format("%.2f", l) end
-          if (not inHead) and l > 0.30 and not fs.waymarkDark then bad[#bad + 1] = "Pergament zu hell: '" .. string.sub(text, 1, 28) .. "' in " .. tostring(win._name) .. " " .. string.format("%.2f", l) end
+          if (not inHead) and l > 0.30 and not fs.goalhubDark then bad[#bad + 1] = "Pergament zu hell: '" .. string.sub(text, 1, 28) .. "' in " .. tostring(win._name) .. " " .. string.format("%.2f", l) end
         end
       end
     end
@@ -11921,9 +11927,9 @@ function ablaufD103_Nachpruefung(env) {
   same("D103 Neues Ziel: Kacheln mit Symbol in Kartengröße (36), zehn Kacheln", tiles, [36, 10]);
   e.exec(`local t = ${W}.tileList[1] ns.Theme.markSelected(t, true)`);
   const gold = e.ev("ns.Theme.c('goldEdge')");
-  same("D103 Neues Ziel: gewählte Kachel hat den feinen Goldrand", e.ev(`${W}.tileList[1].waymarkEdges.top._color`).slice(0, 3), gold.slice(0, 3));
+  same("D103 Neues Ziel: gewählte Kachel hat den feinen Goldrand", e.ev(`${W}.tileList[1].goalhubEdges.top._color`).slice(0, 3), gold.slice(0, 3));
   e.exec(`local t = ${W}.tileList[2] t._scripts.OnEnter(t)`);
-  const hov = e.ev(`${W}.tileList[2].waymarkFace._color`);
+  const hov = e.ev(`${W}.tileList[2].goalhubFace._color`);
   ok("D103 Neues Ziel: Kachel unter der Maus leuchtet (Rolle 'hover')", Math.abs(hov[0] - e.ev("ns.Theme.c('hover')")[0]) < 0.01, hov);
   e.exec(`local t = ${W}.tileList[2] t._scripts.OnLeave(t) ns.Theme.markSelected(${W}.tileList[1], false)`);
 
@@ -11944,11 +11950,11 @@ function ablaufD103_Nachpruefung(env) {
   e.exec("ns.Farm.settings().tinyCollapsed = false ns.FarmTiny.layout()");
 
   // 3. Ausgeschaltete Knöpfe erklären sich
-  same("D103 jeder Knopf aus Theme.button lässt Tooltips auch im ausgeschalteten Zustand zu (SetMotionScriptsWhileDisabled)", e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do if f._type == "Button" and f.waymarkKind and f._motionWhileDisabled ~= true then out[#out + 1] = f._name or f.waymarkKind end end return #out end)()`), 0);
+  same("D103 jeder Knopf aus Theme.button lässt Tooltips auch im ausgeschalteten Zustand zu (SetMotionScriptsWhileDisabled)", e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do if f._type == "Button" and f.goalhubKind and f._motionWhileDisabled ~= true then out[#out + 1] = f._name or f.goalhubKind end end return #out end)()`), 0);
 
   // 4. Rahmen mit festen Maßen
   same("D103 Maße: großes Fenster 24 und 8, 100 breit 20 und 7, 60 hoch 12 und 4, unter 56 nur die Goldlinie", e.ev("{ { ns.Skin.metalDims(400, 300) }, { ns.Skin.metalDims(100, 100) }, { ns.Skin.metalDims(300, 60) }, { ns.Skin.metalDims(300, 50) } }"), [[24, 8], [20, 7], [12, 4], []]);
-  const metals = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w and w.metal and f._shown ~= false then local m = w.metal
+  const metals = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.goalhubWin if w and w.metal and f._shown ~= false then local m = w.metal
     out[#out + 1] = { f._name or "?", m.tl._w <= 24 and m.tr._w <= 24 and m.bl._w <= 24 and m.br._w <= 24, m.top._h <= 8 and m.bottom._h <= 8 and m.leftEdge._w <= 8 and m.rightEdge._w <= 8, m.holder._level <= (f._level or 1) + 2, m.outer } end end return out end)()`);
   ok("D103 alle kleinen Fenster: Ecken höchstens 24, Kanten höchstens 8, Ebene des Fensters plus 1 (kein pauschales Anheben)", metals.length >= 6 && metals.every((m) => m[1] && m[2] && m[3]), metals);
   same("D103 Rahmenbreite (outer) 16 bei allen", [...new Set(metals.map((m) => m[4]))], [16]);
@@ -11971,18 +11977,18 @@ function ablaufD103_Nachpruefung(env) {
   const ah = e.ev(`(function() local d = ns.Scan.dock if not d then return false end local p = d.frame._points[1] return { p.point, p.relPoint, p.x, p.y } end)()`);
   if (ah) same("D103 Feld am Auktionshaus: um die Rahmenbreite nach rechts und unten (16, -18), nicht über dem Spielfenster", ah, ["TOPLEFT", "BOTTOMLEFT", 16, -18]);
   else ok("D103 Feld am Auktionshaus ist gebaut", false, ah);
-  // /waymark atlas: Größen der Rahmen-Atlanten
+  // /goalhub atlas: Größen der Rahmen-Atlanten
   const sizes = e.ev("ns.Skin.sizeLines()");
-  ok("D103 /waymark atlas nennt die Größe (Breite × Höhe) der benutzten Rahmen-Atlanten (Buch, schlichter und normaler Rahmen)", sizes.length >= 17 && sizes.every((l) => /: \d+ × \d+$/.test(l)) && sizes.some((l) => l.startsWith("UI-Frame-SimpleMetal-CornerTopLeft: 28 × 28")), sizes);
+  ok("D103 /goalhub atlas nennt die Größe (Breite × Höhe) der benutzten Rahmen-Atlanten (Buch, schlichter und normaler Rahmen)", sizes.length >= 17 && sizes.every((l) => /: \d+ × \d+$/.test(l)) && sizes.some((l) => l.startsWith("UI-Frame-SimpleMetal-CornerTopLeft: 28 × 28")), sizes);
   e.exec("Mock.clearChat() ns.Skin.report()");
-  ok("D103 /waymark atlas: die Überschrift der Größen steht im Chat", /Größen der Rahmen-Grafiken/.test(e.ev("Mock.chatText()")), e.ev("Mock.chatText()"));
+  ok("D103 /goalhub atlas: die Überschrift der Größen steht im Chat", /Größen der Rahmen-Grafiken/.test(e.ev("Mock.chatText()")), e.ev("Mock.chatText()"));
   e.exec("Mock.atlasMissing['!UI-Frame-SimpleMetal-EdgeLeft'] = true ns.Skin.forget()");
   ok("D103 fehlt ein Atlas, steht 'fehlt' in der Liste", e.ev("ns.Skin.sizeLines()").some((l) => /!UI-Frame-SimpleMetal-EdgeLeft: fehlt$/.test(l)), e.ev("ns.Skin.sizeLines()"));
   e.exec("Mock.atlasMissing = {} ns.Skin.forget()");
 
   // 5. Symbolknöpfe: Farbe je Form, Streifen ohne Einrasten
   e.exec(`local b = ns.Theme.button(UIParent, 22, 22, nil, "small") ns.Skin.symbolize(b, "cross") b:Disable() D103B = b`);
-  const symColors = () => e.ev(`(function() local out = {} for key, list in pairs(D103B.waymarkSym.shapes) do for _, t in ipairs(list) do if t:IsShown() then out[#out + 1] = key .. ":" .. string.format("%.2f", t._color and t._color[1] or -1) end end end return out end)()`);
+  const symColors = () => e.ev(`(function() local out = {} for key, list in pairs(D103B.goalhubSym.shapes) do for _, t in ipairs(list) do if t:IsShown() then out[#out + 1] = key .. ":" .. string.format("%.2f", t._color and t._color[1] or -1) end end end return out end)()`);
   const off = e.ev("ns.Theme.c('symOffGlyph')[1]").toFixed(2);
   ok("D103 ausgeschalteter Symbolknopf: alle Streifen in der blassen Farbe", symColors().length > 0 && symColors().every((c) => c === `cross:${off}`), symColors());
   e.exec("ns.Skin.symbolize(D103B, 'up') D103B:Disable()");
@@ -11992,22 +11998,22 @@ function ablaufD103_Nachpruefung(env) {
   ok("D103 wieder eingeschaltet: Gold", symColors().every((c) => c === `up:${on}`), symColors());
   e.exec("ns.Skin.symbolize(D103B, 'cross')");
   ok("D103 zurück zur ersten Form: gefärbt wie der Zustand (Gold)", symColors().every((c) => c === `cross:${on}`), symColors());
-  same("D103 Streifen: kein Einrasten am Pixelraster, kein Versatz (SetSnapToPixelGrid false, SetTexelSnappingBias 0)", e.ev(`(function() local n, bad = 0, 0 for _, list in pairs(D103B.waymarkSym.shapes) do for _, t in ipairs(list) do n = n + 1 if t._snapGrid ~= false or t._snapBias ~= 0 then bad = bad + 1 end end end return { n > 20, bad } end)()`), [true, 0]);
+  same("D103 Streifen: kein Einrasten am Pixelraster, kein Versatz (SetSnapToPixelGrid false, SetTexelSnappingBias 0)", e.ev(`(function() local n, bad = 0, 0 for _, list in pairs(D103B.goalhubSym.shapes) do for _, t in ipairs(list) do n = n + 1 if t._snapGrid ~= false or t._snapBias ~= 0 then bad = bad + 1 end end end return { n > 20, bad } end)()`), [true, 0]);
   // Zahnrad-Rückfall über den Rückgabewert
   e.exec(`Mock.textureFails = { ["Interface\\\\Buttons\\\\UI-OptionsButton"] = true } local g = ns.Theme.button(UIParent, 22, 22, nil, "icon") ns.Skin.glyph(g, "gear") D103G = g`);
-  same("D103 Zahnrad: liefert SetTexture false (Datei fehlt), erscheint '...' statt eines leeren Knopfes", e.ev(`{ D103G.waymarkGlyph.gear:IsShown(), D103G.waymarkLabel:GetText() }`), [false, "..."]);
+  same("D103 Zahnrad: liefert SetTexture false (Datei fehlt), erscheint '...' statt eines leeren Knopfes", e.ev(`{ D103G.goalhubGlyph.gear:IsShown(), D103G.goalhubLabel:GetText() }`), [false, "..."]);
   e.exec(`Mock.textureFails = nil ns.Skin.glyph(D103G, "gear")`);
-  same("D103 Zahnrad: mit Datei wieder das Symbol", e.ev(`{ D103G.waymarkGlyph.gear:IsShown(), D103G.waymarkLabel:GetText() }`), [true, ""]);
+  same("D103 Zahnrad: mit Datei wieder das Symbol", e.ev(`{ D103G.goalhubGlyph.gear:IsShown(), D103G.goalhubLabel:GetText() }`), [true, ""]);
 
   // 6. Einblenden nur einmal
   same("D103 Hauptfenster: genau eine Einblend-Animation (nicht doppelt)", e.ev("#(ns.Hub.ui.frame._groups or {})"), 1);
 
   // 7. Kopfleiste als Griff
-  const grabs = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.waymarkWin if w and w.grab and f._shown ~= false then local g = Mock.rectOf(w.grab) local fr = Mock.rectOf(f)
+  const grabs = e.ev(`(function() local out = {} for _, f in ipairs(Mock.frames) do local w = f.goalhubWin if w and w.grab and f._shown ~= false then local g = Mock.rectOf(w.grab) local fr = Mock.rectOf(f)
     out[#out + 1] = { f._name or "?", w.grab._mouse == true, g.x - fr.x, g.y - fr.y, g.w - fr.w, g.h } end end return out end)()`);
   ok("D103 Kopfleiste ist ein Griff: Fläche reicht 8 über den Frame und seitlich 8 hinaus, so hoch wie Kopf plus Rahmenabstand, fängt Klicks ab", grabs.length >= 4 && grabs.every((g) => g[1] && g[2] === -8 && g[3] === -8 && g[4] === 16 && g[5] === 35), grabs);
   e.exec(`local f = ns.GoalBar.ui.frame D103moved = 0 local orig, origStop = f:GetScript("OnDragStart"), f:GetScript("OnDragStop") f:SetScript("OnDragStart", function() D103moved = D103moved + 1 end) f:SetScript("OnDragStop", function() D103moved = D103moved + 10 end)
-    local g = f.waymarkWin.grab g._scripts.OnDragStart(g) g._scripts.OnDragStop(g) f:SetScript("OnDragStart", orig) f:SetScript("OnDragStop", origStop)`);
+    local g = f.goalhubWin.grab g._scripts.OnDragStart(g) g._scripts.OnDragStop(g) f:SetScript("OnDragStart", orig) f:SetScript("OnDragStop", origStop)`);
   same("D103 Ziehen an der Kopfleiste (auch über dem Frame) startet und beendet das Verschieben des Fensters", e.ev("D103moved"), 11);
 
   // 9. "?" per Klick: anheften
@@ -12016,12 +12022,12 @@ function ablaufD103_Nachpruefung(env) {
   e.exec(`GameTooltip._added = nil ${H}._scripts.OnEnter(${H})`);
   ok("D103 '?': der Tooltip erscheint beim Darüberfahren", e.ev(`#(GameTooltip._added or {})`) > 0);
   e.exec(`${H}._scripts.OnClick(${H}) ${H}._scripts.OnLeave(${H})`);
-  same("D103 '?': ein Klick heftet den Tooltip an, er bleibt auch nach dem Verlassen stehen", e.ev(`{ ${H}.waymarkPinned, GameTooltip:IsShown() }`), [true, true]);
+  same("D103 '?': ein Klick heftet den Tooltip an, er bleibt auch nach dem Verlassen stehen", e.ev(`{ ${H}.goalhubPinned, GameTooltip:IsShown() }`), [true, true]);
   e.exec(`${H}._scripts.OnClick(${H})`);
-  same("D103 '?': ein zweiter Klick löst ihn wieder (Maus ist nicht mehr darüber)", e.ev(`{ ${H}.waymarkPinned, GameTooltip:IsShown() }`), [false, false]);
+  same("D103 '?': ein zweiter Klick löst ihn wieder (Maus ist nicht mehr darüber)", e.ev(`{ ${H}.goalhubPinned, GameTooltip:IsShown() }`), [false, false]);
   e.exec(`${H}._scripts.OnClick(${H}) ${H}._scripts.OnLeave(${H})`);
   e.exec(`${H}._scripts.OnEvent(${H}, "GLOBAL_MOUSE_DOWN")`);
-  same("D103 '?': ein Klick woanders löst den angehefteten Tooltip", e.ev(`{ ${H}.waymarkPinned, GameTooltip:IsShown() }`), [false, false]);
+  same("D103 '?': ein Klick woanders löst den angehefteten Tooltip", e.ev(`{ ${H}.goalhubPinned, GameTooltip:IsShown() }`), [false, false]);
 
   // 8. Meldung "Ziel erreicht": Erfolgsgrafik ODER Pergament, nie beides
   const t1 = e.ev(`(function() local U = ns.Toast.goalUi local c = U.text._textColor or U.text._fontObject.color local lcap = U.caption._textColor or U.caption._fontObject.color

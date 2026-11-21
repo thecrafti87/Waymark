@@ -12,12 +12,12 @@ const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
 function loadTexts() {
   const L = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(L);
-  const file = path.join(root, "Waymark", "Locale.lua");
+  const file = path.join(root, "GoalHub", "Locale.lua");
   const src = fs.readFileSync(file, "utf8");
   const dump = `
     local ns = {}
-    local chunk = assert(load(__src, "@Waymark/Locale.lua"))
-    chunk("Waymark", ns)
+    local chunk = assert(load(__src, "@GoalHub/Locale.lua"))
+    chunk("GoalHub", ns)
     local out = {}
     for _, lang in ipairs({ "de", "en" }) do
       for key, value in pairs(ns.texts[lang]) do

@@ -1,0 +1,1774 @@
+local ADDON, ns = ...
+
+-- GoalWizard (0.6.0 Teil B): der Ablauf "Ziel hinzufügen" in drei Schritten in einem eigenen Fenster.
+--   Schritt 1  Was willst du erreichen?  Kacheln je Kategorie (ausgegraut mit Grund, wenn gerade nicht möglich), dazu zwei Vorlagen.
+--   Schritt 2  Wie viel?                 Die Felder der Art (Goals.fields), vorbelegt, mit Auswahllisten, Vorschlägen und Live-Stand.
+--   Schritt 3  Für wann?                 Heute oder Langfristig, das Ziel als Satz zur Kontrolle, eine Notiz.
+-- Alle Prüfungen macht Goals.create; Fehler stehen rot unter dem Feld. Das Fenster liest nichts im Kampf: dort bleiben die Knöpfe aus.
+-- Auswahllisten sind eigene Felder (kein UIDropDownMenu). Namen aus dem Spiel (Fraktionen, Berufe, Quests, Gegenstände) und Texte des
+-- Spielers sind Nutzerinhalt und gehen nie durch L.
+
+local Compat = ns.Compat
+local L = ns.L
+local Goals = ns.Goals
+local Hub = ns.Hub
+local Theme = ns.Theme
+local kit = Hub.kit
+
+local makeText = kit.makeText
+local newButton, newEdit, setButtonText, attachTip = kit.newButton, kit.newEdit, kit.setButtonText, kit.attachTip
+local markSelected = kit.markSelected
+
+local Wizard = {}
+ns.GoalWizard = Wizard
+
+local ui = {}
+Wizard.ui = ui
+
+local WIN_W, WIN_H = 500, 560
+local CONTENT_W = 462
+local TILE_W, TILE_H = 226, 50
+local PAD = 16 -- Innenabstand; im Zauberbuch 12 wie in allen Fenstern des Baukastens (Skin.METRIC.pad), Breiten folgen daraus (build)
+local PICK_ROWS = 8
+local MAX_SLOTS = 3
+local MAX_ITEMS = 300
+local MAX_POINTS_TOTAL = 43000 -- Annahme, im Spiel prüfen: wie in Goals/Reputation.lua
+
+-- Die Kacheln in Schritt 1: Kategorie, Name, Satz "wofür", Ersatz-Symbol (Annahme, im Spiel prüfen: die Symbole gibt es)
+local CATEGORIES = {
+  { "gold", "catGold", "catGoldWhy", "Interface\\Icons\\INV_Misc_Coin_01" },
+  { "reputation", "catRep", "catRepWhy", "Interface\\Icons\\INV_Misc_Note_01" },
+  { "profession", "catProf", "catProfWhy", "Interface\\Icons\\Trade_BlackSmithing" },
+  { "level", "catLevel", "catLevelWhy", "Interface\\Icons\\INV_Misc_Book_11" },
+  { "items", "catItems", "catItemsWhy", "Interface\\Icons\\INV_Misc_Bag_07" },
+  { "quests", "catQuests", "catQuestsWhy", "Interface\\Icons\\INV_Misc_Note_02" },
+  { "spell", "catSpell", "catSpellWhy", "Interface\\Icons\\INV_Misc_Book_07" },
+  { "honor", "catHonor", "catHonorWhy", "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" },
+  { "raid", "catRaid", "catRaidWhy", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
+  { "free", "catFree", "catFreeWhy", "Interface\\Icons\\INV_Misc_Note_03" },
+}
+
+-- Arten, bei denen "Heute" vorbelegt ist (es geht um einen Zuwachs); sonst "Langfristig"
+local PREFER_TODAY = { goldfarm = true, honor = true, reputation = true, profession = true, level = true }
+
+-- Beschriftungen der Felder: Art + Zeitraum + Feld -> Schlüssel in Locale.lua. Reihenfolge der Suche: genau, ohne Zeitraum, nur Feld.
+local LABELS = {
+  ["gold.target"] = "wizLblGold", ["goldfarm.target"] = "wizLblFarm", ["reputation.today.target"] = "wizLblRepToday",
+  ["reputation.long.target"] = "wizLblRepStanding", ["reputation.points.target"] = "wizLblRepPoints",
+  ["profession.long.target"] = "wizLblProfRank", ["profession.today.target"] = "wizLblProfToday",
+  ["level.long.target"] = "wizLblLevelLong", ["level.today.target"] = "wizLblLevelToday", ["level.percent.target"] = "wizLblLevelPercent",
+  ["altlevel.target"] = "wizLblAltLevel", ["items.target"] = "wizLblItemsCount", ["honor.target"] = "wizLblHonor",
+  ["counter.target"] = "wizLblCounter", ["counter.text"] = "wizLblText", ["check.text"] = "wizLblText",
+  ["faction"] = "wizLblFaction", ["profession"] = "wizLblProfession", ["item"] = "wizLblItem", ["quest"] = "wizLblQuest",
+  ["chain"] = "wizLblChain", ["spell"] = "wizLblSpell", ["raid"] = "wizLblRaid", ["character"] = "wizLblChar",
+  ["unit"] = "wizLblUnit", ["mode"] = "wizLblMode", ["text"] = "wizLblText", ["goldfarm.mode"] = "wizLblFarmMode",
+}
+
+local state = {
+  step = 1, cat = nil, id = nil, span = nil, fields = {}, vals = {}, names = {}, sig = {}, errors = {}, general = nil,
+  note = "", noteError = nil, avail = {}, offered = {}, live = nil, liveInfo = nil, status = nil, picker = nil,
+}
+Wizard.state = state
+
+---------------------------------------------------------------------------
+-- Hilfen
+---------------------------------------------------------------------------
+
+local function defsOf(cat)
+  local out = {}
+  for _, id in ipairs(Goals.order) do
+    local def = Goals.defs[id]
+    if def and def.category == cat then
+      out[#out + 1] = id
+    end
+  end
+  return out
+end
+
+local function iconOf(cat, fallback)
+  for _, id in ipairs(defsOf(cat)) do
+    if Goals.defs[id].icon then
+      return Goals.defs[id].icon
+    end
+  end
+  return fallback
+end
+
+local function myRec()
+  local key = ns.charKey()
+  return key and ns.db and ns.db.chars[key] or nil, key
+end
+
+-- Anzeigename eines Gegenstands: aus dem Spiel gelesen (nie übersetzt), sonst ein neutraler Ersatz
+local function itemName(id)
+  local details = Compat.itemDetails(id)
+  if details and details.name then
+    return details.name
+  end
+  return string.format(L.itemN, tostring(id))
+end
+
+local function parseItem(text)
+  local id = tonumber(string.match(text or "", "|Hitem:(%d+)") or "")
+  if not id then
+    return nil
+  end
+  return id, string.match(text, "|h%[(.-)%]|h")
+end
+
+-- Nummer eines Zaubers aus einem Link ("|Hspell:1234|h...") oder einer reinen Zahl
+local function parseSpell(text)
+  text = text or ""
+  local id = string.match(text, "|Hspell:(%d+)") or string.match(text, "^%s*(%d+)%s*$")
+  return id and tonumber(id) or nil
+end
+
+local function specOf(field)
+  return table.concat({ tostring(field.kind), tostring(field.min), tostring(field.max) }, ":")
+end
+
+-- Die Felder der Art im Zeitraum, dazu ein "Modus"-Feld beim langfristigen Ruf (Stufe oder Punkte)
+local function loadFields()
+  local fields = Goals.fields(state.id, state.span)
+  local out = {}
+  for _, field in ipairs(fields) do
+    local copy = {}
+    for key, value in pairs(field) do
+      copy[key] = value
+    end
+    out[#out + 1] = copy
+    if state.id == "reputation" and state.span == "long" and field.key == "param" then
+      out[#out + 1] = { key = "mode", kind = "mode", default = "standing" }
+    end
+  end
+  -- Zielwert: je nach Auswahl andere Grenzen (Rufpunkte insgesamt, Prozent Erfahrung)
+  for _, field in ipairs(out) do
+    if field.key == "target" then
+      if state.id == "reputation" and state.span == "long" and state.vals.mode == "points" then
+        field.kind, field.min, field.max, field.default, field.suggestions = "number", 1, MAX_POINTS_TOTAL, 3000, {}
+        field.pointsMode = true
+      elseif state.id == "level" and state.span == "today" and state.vals.param == "percent" then
+        field.kind, field.min, field.max, field.default, field.suggestions = "number", 1, 1000, 50, { 25, 50, 100 }
+        field.percentMode = true
+      end
+    end
+  end
+  state.fields = out
+  return out
+end
+
+local function defaultFor(field)
+  local kind = field.kind
+  if kind == "number" or kind == "level" then
+    return field.default ~= nil and tostring(field.default) or ""
+  elseif kind == "money" then
+    return field.default ~= nil and tostring(math.floor(field.default / 10000)) or ""
+  elseif kind == "text" or kind == "spell" then
+    return ""
+  elseif kind == "item" then
+    return nil
+  end
+  return field.default
+end
+
+local function valueEntry(field, key)
+  for _, value in ipairs(field.values or {}) do
+    if type(value) == "table" then
+      if (value.key or value.questID) == key then
+        return value
+      end
+    elseif value == key then
+      return { key = value }
+    end
+  end
+  return nil
+end
+
+local function nameOfEntry(field, entry)
+  if field.kind == "unit" then
+    return entry.key == "percent" and L.wizUnitPercent or L.wizUnitLevels
+  end
+  return entry.name or entry.title or tostring(entry.key or entry.questID)
+end
+
+-- Füllt die Werte nach: wer sich in Art oder Grenzen geändert hat, bekommt die Vorgabe zurück; der Rest bleibt
+local function syncValues()
+  for _, field in ipairs(state.fields) do
+    local signature = specOf(field)
+    if state.sig[field.key] ~= signature or (state.vals[field.key] == nil and defaultFor(field) ~= nil) then
+      state.vals[field.key] = defaultFor(field)
+      state.sig[field.key] = signature
+      state.errors[field.key] = nil
+      if field.values and state.vals[field.key] ~= nil then
+        local entry = valueEntry(field, state.vals[field.key])
+        state.names[field.key] = entry and nameOfEntry(field, entry) or nil
+      end
+    end
+  end
+end
+
+---------------------------------------------------------------------------
+-- Was gerade angeboten wird
+---------------------------------------------------------------------------
+
+-- Je Art und Zeitraum: kann sie angeboten werden? Je Kategorie: ok oder der Grund
+function Wizard.refreshAvail()
+  state.avail, state.offered = {}, {}
+  local ctx = Goals.buildContext()
+  for _, entry in ipairs(CATEGORIES) do
+    local cat = entry[1]
+    local info = { ok = false, reason = nil, ids = {} }
+    for _, id in ipairs(defsOf(cat)) do
+      local def = Goals.defs[id]
+      local offer = {}
+      for _, span in ipairs({ "long", "today" }) do
+        if def.spans and def.spans[span] then
+          local ok, reason = Goals.offer(id, span, ctx)
+          offer[span] = ok
+          if ok then
+            info.ok = true
+          elseif not info.reason then
+            info.reason = reason
+          end
+        end
+      end
+      state.offered[id] = offer
+      if offer.long or offer.today then
+        info.ids[#info.ids + 1] = id
+      end
+    end
+    state.avail[cat] = info
+  end
+end
+
+local function offeredSpans(id)
+  local offer = state.offered[id] or {}
+  local out = {}
+  for _, span in ipairs({ "today", "long" }) do
+    if offer[span] then
+      out[#out + 1] = span
+    end
+  end
+  return out
+end
+
+local function preferredSpan(id)
+  local spans = offeredSpans(id)
+  if #spans == 0 then
+    return nil
+  end
+  local offer = state.offered[id]
+  if offer.today and (PREFER_TODAY[id] or not offer.long) then
+    return "today"
+  end
+  return offer.long and "long" or "today"
+end
+
+---------------------------------------------------------------------------
+-- Der Live-Stand ("Du hast gerade ...")
+---------------------------------------------------------------------------
+
+local function charValue()
+  for _, field in ipairs(state.fields) do
+    if field.key == "char" then
+      if field.values then
+        return state.vals.char
+      elseif field.allowAccount then
+        return state.vals.char or field.default
+      end
+      return field.default
+    end
+  end
+  return nil
+end
+
+local function paramValue()
+  for _, field in ipairs(state.fields) do
+    if field.key == "param" then
+      local value = state.vals.param
+      if field.kind == "spell" then
+        return parseSpell(value)
+      end
+      return value
+    end
+  end
+  return nil
+end
+
+-- Zielwert als Zahl (Gold in Kupfer), oder nil, wenn das Feld leer ist
+local function targetValue()
+  for _, field in ipairs(state.fields) do
+    if field.key == "target" then
+      local value = state.vals.target
+      if field.kind == "standing" then
+        return tonumber(value)
+      end
+      local digits = string.gsub(tostring(value or ""), "[^%d]", "")
+      if digits == "" then
+        return nil
+      end
+      return tonumber(digits) * (field.kind == "money" and 10000 or 1), field
+    end
+  end
+  return nil
+end
+
+local function liveText(value, info)
+  local id = state.id
+  if value == nil then
+    return nil
+  end
+  if id == "reputation" then
+    return string.format(L.wizLiveRep, info and info.text or ns.formatNumber(value))
+  elseif id == "items" then
+    local text = string.format(L.wizLiveItems, ns.formatNumber(value), ns.formatNumber(info and info.bags or 0),
+      ns.formatNumber(info and info.bank or 0), ns.formatNumber(info and info.mail or 0))
+    if info and info.bankKnown == false then
+      text = text .. " " .. L.itemsBankUnknown
+    end
+    return text
+  elseif id == "gold" or id == "goldfarm" then
+    return string.format(L.wizLiveGold, ns.formatMoney(value))
+  elseif id == "profession" then
+    return string.format(L.wizLiveProf, ns.formatNumber(value))
+  elseif id == "level" then
+    return string.format(L.wizLiveLevel, info and info.level or 0, info and info.percent or 0)
+  elseif id == "altlevel" then
+    return string.format(L.wizLiveAlt, ns.formatNumber(value))
+  elseif id == "questchain" then
+    return string.format(L.wizLiveChain, value, info and info.total or 0)
+  elseif id == "quest" then
+    return value == 1 and L.questDoneSummary or L.questOpenSummary
+  elseif id == "spell" then
+    return value == 1 and L.spellKnownSummary or L.spellUnknownSummary
+  elseif id == "raid" then
+    return value == 1 and L.raidDoneNoDay or L.raidOpenSummary
+  end
+  return nil
+end
+
+-- Liest den Stand neu (nie im Kampf: Goals.current liefert dort nichts)
+function Wizard.updateLive()
+  state.live, state.liveInfo = nil, nil
+  if ns.inCombat() or not state.id then
+    return
+  end
+  local draft = { id = state.id, span = state.span, char = charValue() or ns.charKey(), param = paramValue(), mode = state.vals.mode }
+  -- Ohne Auswahl gibt es noch nichts zu lesen
+  for _, field in ipairs(state.fields) do
+    if field.key == "param" and draft.param == nil then
+      return
+    end
+  end
+  local value, info = Goals.current(draft)
+  state.live = liveText(value, info)
+  state.liveInfo = info
+end
+
+---------------------------------------------------------------------------
+-- Prüfen und Anlegen
+---------------------------------------------------------------------------
+
+-- Prüft die Eingaben von Schritt 2. Liefert nil oder Feld-Schlüssel und Fehler-Schlüssel (Texte in Locale.lua).
+local function checkFields()
+  for _, field in ipairs(state.fields) do
+    local key, kind, value = field.key, field.kind, state.vals[field.key]
+    if kind == "number" or kind == "level" or kind == "money" then
+      local digits = string.gsub(tostring(value or ""), "[^%d]", "")
+      if digits == "" then
+        return key, "goalErrNumber"
+      end
+      local number = tonumber(digits) * (kind == "money" and 10000 or 1)
+      if field.min and number < field.min then
+        return key, "goalErrMin"
+      elseif field.max and number > field.max then
+        return key, "goalErrMax"
+      end
+    elseif kind == "text" then
+      if value == nil or string.gsub(value, "%s", "") == "" then
+        return key, "goalErrTextEmpty"
+      end
+    elseif kind == "item" then
+      if value == nil then
+        return key, "wizErrItem"
+      end
+    elseif kind == "spell" then
+      if not parseSpell(value) then
+        return key, "wizErrSpell"
+      end
+    elseif kind == "faction" or kind == "profession" or kind == "quest" or kind == "chain" or kind == "raid" or kind == "unit" then
+      if value == nil then
+        return key, "wizErrChoose"
+      end
+    elseif kind == "character" and field.values and value == nil then
+      return key, "wizErrChoose"
+    end
+  end
+  return nil
+end
+
+-- Das Ziel für Goals.create aus den Eingaben
+local function buildGoal()
+  local goal = { id = state.id, span = state.span, note = (state.note ~= "") and state.note or nil }
+  for _, field in ipairs(state.fields) do
+    local key, kind, value = field.key, field.kind, state.vals[field.key]
+    if key == "param" then
+      if kind == "spell" then
+        goal.param = parseSpell(value)
+        goal.title = Compat.spellName(goal.param) or string.format(L.spellN, tostring(goal.param))
+      else
+        goal.param = value
+        if kind == "item" or kind == "quest" then
+          goal.title = state.names.param -- der Anzeigename aus dem Spiel, damit die Karte lesbar bleibt
+        end
+      end
+    elseif key == "target" then
+      goal.target = targetValue()
+    elseif key == "char" then
+      goal.char = charValue()
+    elseif key == "text" then
+      goal.text = value
+    elseif key == "mode" then
+      goal.mode = (value == "points") and "points" or ((value == "loot") and "loot" or nil)
+    end
+  end
+  return goal
+end
+
+-- Das Ziel als Satz zur Kontrolle ("Heute: 3.000 Ruf bei Donnerfels sammeln")
+function Wizard.sentence()
+  local id, span = state.id, state.span
+  if not id then
+    return ""
+  end
+  local g = buildGoal()
+  local name = state.names.param or ""
+  local target = g.target or 0
+  local text
+  if id == "gold" then
+    text = string.format(g.char == "*" and L.goalGoldCardAccount or L.goalGoldCard, ns.formatMoney(target))
+  elseif id == "goldfarm" then
+    text = string.format(g.mode == "loot" and L.goalFarmLootCard or L.goalFarmCard, ns.formatMoney(target))
+  elseif id == "reputation" then
+    if span == "today" then
+      text = string.format(L.goalRepToday, ns.formatNumber(target), name)
+    elseif g.mode == "points" then
+      text = string.format(L.goalRepPoints, name, ns.formatNumber(target))
+    else
+      text = string.format(L.goalRepCard, name, Goals.standingName(target))
+    end
+  elseif id == "profession" then
+    text = string.format(span == "today" and L.goalProfToday or L.goalProfCard, name, target)
+  elseif id == "level" then
+    if span == "long" then
+      text = string.format(L.goalLevelCard, target)
+    elseif g.param == "percent" then
+      text = string.format(L.goalLevelPercent, target)
+    else
+      text = string.format(L.goalLevelLevels, target)
+    end
+  elseif id == "altlevel" then
+    text = string.format(L.goalAltCard, target)
+  elseif id == "items" then
+    text = string.format(span == "today" and L.goalItemsToday or L.goalItemsLong, target, name)
+  elseif id == "questchain" then
+    text = name
+  elseif id == "quest" then
+    text = string.format(span == "today" and L.goalQuestToday or L.goalQuestCard, name)
+  elseif id == "spell" then
+    text = string.format(L.goalSpellCard, g.title or "")
+  elseif id == "honor" then
+    text = string.format(L.goalHonorCard, target)
+  elseif id == "raid" then
+    text = string.format(L.goalRaidCard, name)
+  elseif id == "counter" then
+    text = string.format(L.wizCounterSentence, g.text or "", ns.formatNumber(target))
+  elseif id == "check" then
+    text = g.text or ""
+  else
+    local def = Goals.defs[id]
+    text = def and L[def.titleKey] or ""
+  end
+  return string.format(L.wizSentence, span == "today" and L.spanToday or L.spanLong, text)
+end
+
+---------------------------------------------------------------------------
+-- Fenster: Rahmen, Kopf, Fuß
+---------------------------------------------------------------------------
+
+local slots = {}
+local tiles = {}
+local render
+
+local function inCombat()
+  return ns.inCombat()
+end
+
+local function setEnabled(button, enabled)
+  Compat.callMethod(button, "SetEnabled", enabled)
+end
+
+local function goStep(step, notice)
+  state.step = step
+  state.general = nil
+  state.notice = notice
+  render()
+end
+
+local function closeWindow()
+  if ui.frame then
+    ui.frame:Hide()
+  end
+end
+
+local function pickerClose()
+  if ui.picker then
+    Compat.callMethod(ui.picker.search, "ClearFocus")
+    ui.picker.frame:Hide()
+  end
+  state.picker = nil
+end
+
+---------------------------------------------------------------------------
+-- Auswahlliste mit Suche (eigenes Feld)
+---------------------------------------------------------------------------
+
+local function pickerItems(field)
+  local items = {}
+  local kind = field.kind
+  if kind == "item" then
+    local rec = myRec()
+    local seen = {}
+    for _, container in ipairs({ "bags", "bank", "mail" }) do
+      for _, item in ipairs(rec and type(rec[container]) == "table" and rec[container] or {}) do
+        if type(item) == "table" and type(item.id) == "number" and not seen[item.id] and #items < MAX_ITEMS then
+          seen[item.id] = true
+          items[#items + 1] = { key = item.id, label = itemName(item.id) }
+        end
+      end
+    end
+    table.sort(items, function(a, b)
+      return a.label < b.label
+    end)
+    return items
+  end
+  local watched
+  if kind == "faction" then
+    -- Die beobachtete Fraktion steht oben. Annahme, im Spiel prüfen: GetWatchedFactionInfo liefert zuerst den Namen.
+    if Compat.has("GetWatchedFactionInfo") then
+      local ok, name = pcall(GetWatchedFactionInfo)
+      if ok and type(name) == "string" then
+        watched = name
+      end
+    end
+  end
+  for _, value in ipairs(field.values or {}) do
+    local entry = { key = value.key or value.questID, label = nameOfEntry(field, value) }
+    if kind == "profession" and value.rank then
+      entry.label = string.format(L.wizPickProfession, value.name, value.rank)
+    elseif kind == "character" and value.level then
+      entry.label = string.format(L.wizPickChar, value.name, value.level)
+    elseif kind == "quest" and value.isComplete then
+      entry.label = string.format(L.wizPickQuestReady, value.title)
+    end
+    entry.value = value
+    if watched and value.name == watched then
+      table.insert(items, 1, entry)
+    elseif field.default ~= nil and entry.key == field.default and kind ~= "faction" then
+      table.insert(items, 1, entry) -- der höchste Beruf bzw. der Vorschlag steht oben
+    else
+      items[#items + 1] = entry
+    end
+  end
+  return items
+end
+
+local function pickerFiltered()
+  local picker = state.picker
+  local needle = string.lower(picker.search or "")
+  local out = {}
+  for _, entry in ipairs(picker.items) do
+    if needle == "" or string.find(string.lower(entry.label), needle, 1, true) then
+      out[#out + 1] = entry
+    end
+  end
+  return out
+end
+
+local function applyChoice(field, entry)
+  local key = field.key
+  state.vals[key] = entry.key
+  state.names[key] = entry.value and nameOfEntry(field, entry.value) or entry.label
+  if field.kind == "item" then
+    state.names[key] = entry.label
+  end
+  state.errors[key] = nil
+  Wizard.updateLive()
+  render()
+end
+
+local function pickerRender()
+  local picker, p = state.picker, ui.picker
+  if not picker or not p then
+    return
+  end
+  local list = pickerFiltered()
+  local pages = math.max(1, math.ceil(#list / PICK_ROWS))
+  picker.page = math.max(1, math.min(picker.page, pages))
+  p.title:SetText(L.wizPickTitle)
+  for index = 1, PICK_ROWS do
+    local row = p.rows[index]
+    local entry = list[(picker.page - 1) * PICK_ROWS + index]
+    row.entry = entry
+    if entry then
+      setButtonText(row, entry.label) -- Name aus dem Spiel: Nutzerinhalt
+      row:Show()
+    else
+      row:Hide()
+    end
+  end
+  p.empty:SetText(#list == 0 and (picker.field.kind == "item" and L.wizPickNoItems or L.wizPickNone) or "")
+  p.page:SetText(pages > 1 and string.format(L.wizPickPage, picker.page, pages) or "")
+  p.prev:SetShown(picker.page > 1)
+  p.next:SetShown(picker.page < pages)
+  setButtonText(p.cancel, L.btnCancel)
+  setButtonText(p.prev, L.glyphPrev)
+  setButtonText(p.next, L.glyphNext)
+  p.hint:SetText(picker.field.kind == "item" and L.wizTipItem or L.wizPickSearchHint)
+end
+
+local function openPicker(field)
+  if inCombat() or not ui.picker then
+    return
+  end
+  state.picker = { field = field, items = pickerItems(field), search = "", page = 1 }
+  ui.picker.search:SetText("")
+  ui.picker.frame:Show()
+  Compat.callMethod(ui.picker.search, "SetFocus")
+  pickerRender()
+end
+
+local function buildPicker(parent)
+  local frame = CreateFrame("Frame", nil, parent)
+  frame:SetSize(WIN_W - 40, 420)
+  frame:SetPoint("CENTER", parent, "CENTER", 0, -10)
+  pcall(frame.SetFrameStrata, frame, "FULLSCREEN_DIALOG")
+  frame:EnableMouse(true)
+  Theme.window(frame, { popup = true, alpha = 0.99 })
+  local p = { frame = frame, rows = {} }
+  p.title = makeText(frame, "rowTitle")
+  p.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
+  p.search = newEdit(frame, 300, 200, function(text)
+    if not state.picker then
+      return
+    end
+    -- Ein eingefügter Link (Umschalt-Klick) gilt sofort als Wahl; das Suchfeld bleibt sonst eine Namenssuche
+    local field = state.picker.field
+    if field.kind == "item" then
+      local id, name = parseItem(text)
+      if id then
+        pickerClose()
+        applyChoice(field, { key = id, label = name or itemName(id) })
+        return
+      end
+    end
+    state.picker.search = text
+    state.picker.page = 1
+    pickerRender()
+  end)
+  p.search:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -36)
+  ui.editBoxes[#ui.editBoxes + 1] = p.search
+  p.hint = makeText(frame, "line")
+  p.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -62)
+  p.hint:SetWidth(WIN_W - 70)
+  for index = 1, PICK_ROWS do
+    local row = newButton(frame, WIN_W - 70, 24, function()
+      local entry = ui.picker.rows[index].entry
+      local picker = state.picker
+      if entry and picker then
+        pickerClose()
+        applyChoice(picker.field, entry)
+      end
+    end)
+    row:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -92 - (index - 1) * 28)
+    p.rows[index] = row
+  end
+  p.empty = makeText(frame, "rowTitle")
+  p.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -100)
+  p.empty:SetWidth(WIN_W - 70)
+  p.page = makeText(frame, "line")
+  p.page:SetPoint("BOTTOM", frame, "BOTTOM", 0, 44)
+  p.prev = newButton(frame, 120, 22, function()
+    state.picker.page = state.picker.page - 1
+    pickerRender()
+  end)
+  p.prev:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 14)
+  p.next = newButton(frame, 120, 22, function()
+    state.picker.page = state.picker.page + 1
+    pickerRender()
+  end)
+  p.next:SetPoint("LEFT", p.prev, "RIGHT", 6, 0)
+  p.cancel = newButton(frame, 120, 22, pickerClose)
+  p.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -14, 14)
+  frame:SetScript("OnHide", function()
+    state.picker = nil
+  end)
+  frame:Hide()
+  ui.picker = p
+end
+
+---------------------------------------------------------------------------
+-- Gegenstand ziehen oder per Link einfügen
+---------------------------------------------------------------------------
+
+-- Ein Gegenstand (oder Zauber) wird auf ein Feld gezogen. Annahme, im Spiel prüfen: GetCursorInfo liefert "item", Nummer, Link
+-- bzw. "spell", Platz, Zauberbuch, Zaubernummer; ClearCursor räumt den Zeiger danach auf.
+local function handleDrop(field)
+  if inCombat() or not Compat.has("GetCursorInfo") then
+    return
+  end
+  local ok, kind, first, second, third = pcall(GetCursorInfo)
+  if not ok then
+    return
+  end
+  if field.kind == "item" and kind == "item" and type(first) == "number" then
+    applyChoice(field, { key = first, label = itemName(first) })
+  elseif field.kind == "spell" and kind == "spell" then
+    local id = (type(third) == "number" and third) or tonumber(string.match(tostring(second or ""), "|Hspell:(%d+)") or "")
+    if id then
+      state.vals.param = tostring(id)
+      state.errors[field.key] = nil
+      Wizard.updateLive()
+      render()
+    end
+  else
+    return
+  end
+  if Compat.has("ClearCursor") then
+    pcall(ClearCursor)
+  end
+end
+
+-- Umschalt-Klick auf einen Gegenstand oder Zauber im Spiel setzt einen Link ein. Annahme, im Spiel prüfen:
+-- ChatEdit_InsertLink gibt es und wird bei Umschalt-Klick auf Gegenstände und Zauberbuch-Einträge aufgerufen
+-- (HandleModifiedItemClick ruft es auf). Wir hängen uns nur mit hooksecurefunc dran und tun nichts, wenn keines unserer Felder den Fokus hat.
+local lastInserted, lastInsertedAt = nil, 0
+
+local function onInsertLink(link)
+  if type(link) ~= "string" then
+    return
+  end
+  -- Beide Haken (ChatEdit_InsertLink und ChatFrameUtil.InsertLink) können für denselben Klick laufen: nur einmal einfügen
+  local now = (type(GetTime) == "function") and GetTime() or 0
+  if link == lastInserted and now - lastInsertedAt < 0.2 then
+    return
+  end
+  for _, box in ipairs(ui.editBoxes or {}) do
+    local ok, focused = Compat.callMethod(box, "HasFocus")
+    local okShown, visible = Compat.callMethod(box, "IsVisible")
+    if ok and focused == true and okShown and visible == true then
+      lastInserted, lastInsertedAt = link, now
+      Compat.callMethod(box, "Insert", link)
+      return
+    end
+  end
+end
+
+local function hookLinks()
+  if not Compat.has("hooksecurefunc") then
+    return
+  end
+  local function handler(link)
+    ns.safe("wizard:link", onInsertLink, link)
+  end
+  if Compat.has("ChatEdit_InsertLink") then
+    pcall(hooksecurefunc, "ChatEdit_InsertLink", handler)
+  end
+  -- Annahme, im Spiel prüfen: neuere Fassungen haben ChatFrameUtil.InsertLink (ChatEdit_InsertLink ruft es oder wird dadurch ersetzt)
+  if Compat.has("ChatFrameUtil.InsertLink") then
+    pcall(hooksecurefunc, _G.ChatFrameUtil, "InsertLink", handler)
+  end
+end
+
+---------------------------------------------------------------------------
+-- Felder (Schritt 2)
+---------------------------------------------------------------------------
+
+local function labelKey(field)
+  local def = state.id
+  local span = state.span
+  if field.key == "target" then
+    local special = field.pointsMode and "points" or (field.percentMode and "percent" or span)
+    return LABELS[def .. "." .. special .. ".target"] or LABELS[def .. "." .. span .. ".target"] or LABELS[def .. ".target"] or "wizLblTarget"
+  end
+  local byDef = LABELS[def .. "." .. field.key]
+  return byDef or LABELS[field.kind] or "wizLblTarget"
+end
+
+local function clearError(key)
+  if state.errors[key] then
+    state.errors[key] = nil
+  end
+end
+
+-- Eine Wahl aus Knöpfen (Stufe, Einheit, Modus, Charakter oder Konto)
+local function choicesFor(field)
+  local list = {}
+  if field.kind == "standing" then
+    for number = field.min or 5, field.max or 8 do
+      list[#list + 1] = { value = number, label = Goals.standingName(number) }
+    end
+  elseif field.kind == "unit" then
+    list = { { value = "levels", label = L.wizUnitLevels }, { value = "percent", label = L.wizUnitPercent } }
+  elseif field.kind == "mode" and state.id == "goldfarm" then
+    list = { { value = "coins", label = L.wizModeCoins }, { value = "loot", label = L.wizModeLoot } }
+  elseif field.kind == "mode" then
+    list = { { value = "standing", label = L.wizModeStanding }, { value = "points", label = L.wizModePoints } }
+  elseif field.kind == "character" and field.allowAccount then
+    list = { { value = ns.charKey(), label = L.wizCharMe }, { value = "*", label = L.wizCharAccount } }
+  end
+  return list
+end
+
+local function suggestionsFor(field)
+  local list = {}
+  local suggestions = field.suggestions
+  if field.pointsMode and state.liveInfo and type(state.liveInfo.stageEnd) == "number" then
+    list[#list + 1] = { value = state.liveInfo.stageEnd, label = string.format(L.wizRepStageEnd, ns.formatNumber(state.liveInfo.stageEnd)) }
+  end
+  for _, value in ipairs(type(suggestions) == "table" and suggestions or {}) do
+    if field.kind == "money" then
+      list[#list + 1] = { value = math.floor(value / 10000), label = ns.formatMoney(value) }
+    else
+      list[#list + 1] = { value = value, label = ns.formatNumber(value) }
+    end
+  end
+  return list
+end
+
+local function newSlot(index)
+  local slot = { index = index }
+  slot.frame = CreateFrame("Frame", nil, ui.content)
+  slot.frame:SetSize(CONTENT_W, 80)
+  slot.label = makeText(slot.frame, "label")
+  slot.label:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 0, 0)
+  slot.label:SetWidth(CONTENT_W)
+  slot.select = newButton(slot.frame, 320, 22, function()
+    if slot.field then
+      openPicker(slot.field)
+    end
+  end)
+  slot.select:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 0, -18)
+  slot.select:RegisterForDrag("LeftButton")
+  pcall(slot.select.RegisterForClicks, slot.select, "LeftButtonUp")
+  slot.select:SetScript("OnReceiveDrag", function()
+    ns.safe("wizard:drop", function()
+      if slot.field then
+        handleDrop(slot.field)
+      end
+    end)
+  end)
+  slot.edit = newEdit(slot.frame, 200, 9, function(text, byUser)
+    local field = slot.field
+    if not field or slot.syncing then
+      return
+    end
+    local key = field.key
+    if field.kind == "number" or field.kind == "level" or field.kind == "money" then
+      local clean = string.gsub(text, "[^%d]", "")
+      if clean ~= text then
+        slot.syncing = true
+        slot.edit:SetText(clean)
+        slot.syncing = false
+      end
+      state.vals[key] = clean
+    else
+      state.vals[key] = text
+    end
+    if byUser then
+      clearError(key)
+      slot.error:SetText("")
+      if field.kind == "spell" then
+        Wizard.updateLive()
+        ui.live:SetText(state.live or "")
+        Wizard.syncLive()
+      end
+    end
+  end)
+  slot.edit:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 4, -18)
+  ui.editBoxes[#ui.editBoxes + 1] = slot.edit
+  slot.choices = {}
+  for number = 1, 5 do
+    local button
+    button = newButton(slot.frame, 104, 22, function()
+      local choice = button.choice
+      if not choice or not slot.field or inCombat() then
+        return
+      end
+      local field = slot.field
+      state.vals[field.key] = choice.value
+      state.names[field.key] = choice.label
+      clearError(field.key)
+      -- Eine neue Einheit, ein neuer Modus: andere Grenzen, andere Vorschläge
+      loadFields()
+      syncValues()
+      Wizard.updateLive()
+      render()
+    end)
+    button:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", (number - 1) * 108, -18)
+    slot.choices[number] = button
+  end
+  slot.sugg = {}
+  for number = 1, 4 do
+    local button
+    button = newButton(slot.frame, 150, 20, function()
+      local suggestion = button.suggestion
+      if suggestion and slot.field and not inCombat() then
+        state.vals[slot.field.key] = tostring(suggestion.value)
+        clearError(slot.field.key)
+        render()
+      end
+    end, "small")
+    button:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", (number - 1) * 154, -44)
+    attachTip(button, function()
+      return L.wizTipSuggestion
+    end)
+    slot.sugg[number] = button
+  end
+  slot.hint = makeText(slot.frame, "note")
+  slot.hint:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 0, -44)
+  slot.hint:SetWidth(CONTENT_W)
+  Theme.textColor(slot.hint, "muted")
+  slot.error = makeText(slot.frame, "line")
+  slot.error:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 0, -66)
+  slot.error:SetWidth(CONTENT_W)
+  Theme.textColor(slot.error, "error")
+  pcall(slot.error.SetWordWrap, slot.error, true)
+  slot.frame:Hide()
+  return slot
+end
+
+-- Richtet einen Platz für ein Feld ein. Liefert seine Höhe.
+local function configureSlot(slot, field)
+  slot.field = field
+  local kind, key = field.kind, field.key
+  slot.label:SetText(L[labelKey(field)])
+  slot.select:Hide()
+  slot.edit:Hide()
+  slot.hint:SetText("")
+  slot.error:SetText(state.errors[key] and (L[state.errors[key]] or L.goalErrParam) or "")
+  for _, button in ipairs(slot.choices) do
+    button:Hide()
+  end
+  for _, button in ipairs(slot.sugg) do
+    button:Hide()
+  end
+  local height = 18 + 24 -- Beschriftung und Feld
+  local choices = choicesFor(field)
+  if kind == "standing" or kind == "unit" or kind == "mode" or (kind == "character" and field.allowAccount) then
+    for number, choice in ipairs(choices) do
+      local button = slot.choices[number]
+      if button then
+        button.choice = choice
+        setButtonText(button, choice.label)
+        markSelected(button, state.vals[key] == choice.value)
+        setEnabled(button, not inCombat())
+        local wide = (kind == "character") and 220 or ((kind == "mode" and state.id == "goldfarm") and 228 or 104)
+        button:SetWidth(wide)
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", (number - 1) * (wide + 4), -18)
+        button:Show()
+      end
+    end
+    if kind == "mode" then
+      if state.id == "goldfarm" then
+        slot.hint:SetText(state.vals[key] == "loot" and L.wizModeLootWhy or L.wizModeCoinsWhy)
+      else
+        slot.hint:SetText(state.vals[key] == "points" and L.wizModePointsWhy or L.wizModeStandingWhy)
+      end
+      height = height + 18
+    end
+  elseif kind == "faction" or kind == "profession" or kind == "quest" or kind == "chain" or kind == "raid" or kind == "character" or kind == "item" then
+    if kind == "character" and not field.values then
+      slot.field = nil -- eine feste Wahl (nur dieser Charakter): nichts anzuzeigen
+      return 0
+    end
+    slot.select:Show()
+    local name = state.names[key]
+    setButtonText(slot.select, name or L.wizChoose) -- gewählter Name aus dem Spiel: Nutzerinhalt
+    if kind == "item" then
+      slot.hint:SetText(L.wizTipItem)
+      height = height + 18
+    elseif (field.values == nil or #field.values == 0) and kind ~= "item" then
+      slot.hint:SetText(kind == "quest" and L.wizNoQuests or L.wizPickNone)
+      height = height + 18
+    end
+  elseif kind == "spell" then
+    Compat.callMethod(slot.edit, "SetMaxLetters", 255) -- ein Zauberbuch-Link ist länger als eine Zahl
+    slot.edit:SetWidth(CONTENT_W - 8)
+    slot.edit:Show()
+    slot.syncing = true
+    slot.edit:SetText(state.vals[key] or "")
+    slot.syncing = false
+    slot.hint:SetText(L.wizTipSpell)
+    height = height + 18
+  elseif kind == "text" then
+    Compat.callMethod(slot.edit, "SetMaxLetters", 400) -- 120 sichtbare Zeichen, Links brauchen mehr
+    slot.edit:SetWidth(CONTENT_W - 8)
+    slot.edit:Show()
+    slot.syncing = true
+    slot.edit:SetText(state.vals[key] or "")
+    slot.syncing = false
+    slot.hint:SetText(L.wizTipText)
+    height = height + 18
+  else
+    -- Zahl: Eingabefeld und Vorschläge
+    Compat.callMethod(slot.edit, "SetMaxLetters", 9)
+    slot.edit:SetWidth(160)
+    slot.edit:Show()
+    slot.syncing = true
+    slot.edit:SetText(state.vals[key] or "")
+    slot.syncing = false
+    local list = suggestionsFor(field)
+    for number, suggestion in ipairs(list) do
+      local button = slot.sugg[number]
+      if button then
+        button.suggestion = suggestion
+        setButtonText(button, suggestion.label)
+        setEnabled(button, not inCombat())
+        button:Show()
+      end
+    end
+    if #list > 0 then
+      height = height + 26
+    end
+  end
+  -- Der Fehlersatz steht gleich unter dem Feld (nicht an einer festen Stelle)
+  slot.error:ClearAllPoints()
+  slot.error:SetPoint("TOPLEFT", slot.frame, "TOPLEFT", 0, -height)
+  return height + 22
+end
+
+---------------------------------------------------------------------------
+-- Zeichnen
+---------------------------------------------------------------------------
+
+-- Der Live-Stand sitzt in einem Kasten (nur "warm"); er folgt dem Text
+function Wizard.syncLive()
+  if not ui.liveBox then
+    return
+  end
+  local text = ui.live:GetText() or ""
+  if text == "" or not Theme.warm() then
+    ui.liveBox:Hide()
+    return
+  end
+  local height = ui.live:GetStringHeight()
+  if type(height) ~= "number" or height ~= height or height <= 0 then
+    height = 14
+  end
+  ui.liveBox:ClearAllPoints()
+  ui.liveBox:SetPoint("TOPLEFT", ui.slotsHolder, "TOPLEFT", 0, -(ui.liveY or 4))
+  ui.liveBox:SetHeight(math.ceil(height) + 12)
+  ui.liveBox:Show()
+end
+
+local function renderStep1()
+  ui.heading:SetText(L.wizStep1)
+  ui.explain:SetText(L.wizStep1Why)
+  ui.templates:Show()
+  ui.tiles:Show()
+  for index, entry in ipairs(CATEGORIES) do
+    local tile = tiles[index]
+    local info = state.avail[entry[1]]
+    local ok = info and info.ok == true
+    tile.cat = entry[1]
+    tile.name:SetText(L[entry[2]])
+    local reason = (not ok) and (info and info.reason and L[info.reason] or L.goalErrCombat) or nil
+    tile.why:SetText(reason or L[entry[3]])
+    Theme.textColor(tile.name, ok and "tileName" or "tileNameOff")
+    Theme.textColor(tile.why, ok and "tileWhy" or "tileWhyOff")
+    tile.icon:SetTexture(iconOf(entry[1], entry[4]))
+    tile.icon:SetDesaturated(not ok)
+    tile.reason = reason
+    setEnabled(tile, ok and not inCombat())
+  end
+end
+
+local function renderStep2()
+  local def = Goals.defs[state.id]
+  ui.heading:SetText(L.wizStep2)
+  ui.explain:SetText(def and L[def.explainKey] or "")
+  ui.slotsHolder:Show()
+  local y = 0
+  -- Art wählen, wenn die Kategorie mehrere kann
+  local ids = state.avail[state.cat] and state.avail[state.cat].ids or {}
+  for index, button in ipairs(ui.kinds) do
+    local id = ids[index]
+    if #ids > 1 and id then
+      button.id = id
+      setButtonText(button, L[Goals.defs[id].titleKey])
+      markSelected(button, id == state.id)
+      setEnabled(button, not inCombat())
+      button:Show()
+    else
+      button:Hide()
+    end
+  end
+  ui.kindsLabel:SetText(#ids > 1 and L.wizKindLabel or "")
+  if #ids > 1 then
+    y = y + 44
+  end
+  ui.slotsHolder:ClearAllPoints()
+  ui.slotsHolder:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -y)
+  local used = 0
+  local offset = 0
+  for _, field in ipairs(state.fields) do
+    if used < MAX_SLOTS then
+      local slot = slots[used + 1]
+      local height = configureSlot(slot, field)
+      if height > 0 then
+        used = used + 1
+        slot.frame:ClearAllPoints()
+        slot.frame:SetPoint("TOPLEFT", ui.slotsHolder, "TOPLEFT", 0, -offset)
+        slot.frame:Show()
+        offset = offset + height
+      end
+    end
+  end
+  for index = used + 1, MAX_SLOTS do
+    slots[index].frame:Hide()
+    slots[index].field = nil
+  end
+  if used == 0 then
+    ui.noFields:SetText(L.wizNoFields)
+    ui.noFields:Show()
+  else
+    ui.noFields:Hide()
+  end
+  ui.liveY = offset + 4
+  ui.live:ClearAllPoints()
+  if Theme.warm() then
+    ui.live:SetPoint("TOPLEFT", ui.liveBox, "TOPLEFT", 8, -6)
+  else
+    ui.live:SetPoint("TOPLEFT", ui.slotsHolder, "TOPLEFT", 0, -ui.liveY)
+  end
+  ui.live:SetText(state.live or "")
+  Wizard.syncLive()
+end
+
+local function renderStep3()
+  ui.heading:SetText(L.wizStep3)
+  ui.explain:SetText(L.wizStep3Why)
+  ui.step3:Show()
+  local spans = offeredSpans(state.id)
+  local allowed = {}
+  for _, span in ipairs(spans) do
+    allowed[span] = true
+  end
+  for _, entry in ipairs({ { "today", ui.spanToday }, { "long", ui.spanLong } }) do
+    local span, parts = entry[1], entry[2]
+    setButtonText(parts.button, span == "today" and L.spanToday or L.spanLong)
+    parts.desc:SetText(span == "today" and L.wizSpanTodayWhy or L.wizSpanLongWhy)
+    parts.button:SetShown(allowed[span] == true)
+    parts.desc:SetShown(allowed[span] == true)
+    markSelected(parts.button, state.span == span)
+    setEnabled(parts.button, allowed[span] == true and not inCombat())
+  end
+  ui.sentenceLabel:SetText(L.wizSentenceLabel)
+  ui.sentence:SetText(Wizard.sentence())
+  ui.noteLabel:SetText(L.wizNoteLabel)
+  ui.noteWhy:SetText(L.wizNoteWhy)
+  ui.noteError:SetText(state.noteError and (L[state.noteError] or L.goalErrNote) or "")
+  ui.general:SetText(state.general and (L[state.general] or L.goalErrParam) or "")
+end
+
+render = function()
+  if not ui.frame then
+    return
+  end
+  local combat = inCombat()
+  ui.title:SetText(L.wizTitle)
+  ui.stepText:SetText(string.format(L.wizStepOf, state.step))
+  ui.steps:SetSteps(state.step)
+  ui.templates:Hide()
+  ui.tiles:Hide()
+  ui.slotsHolder:Hide()
+  ui.step3:Hide()
+  ui.noFields:Hide()
+  for _, button in ipairs(ui.kinds) do
+    button:Hide()
+  end
+  ui.kindsLabel:SetText("")
+  ui.live:SetText("")
+  Wizard.syncLive()
+  for _, slot in ipairs(slots) do
+    slot.frame:Hide()
+  end
+  if state.step == 1 then
+    renderStep1()
+  elseif state.step == 2 then
+    renderStep2()
+  else
+    renderStep3()
+  end
+  -- Fuß: Zurück, Weiter bzw. Ziel anlegen, Abbrechen; im Kampf bleiben die Knöpfe aus
+  setButtonText(ui.back, L.btnWizBack)
+  setButtonText(ui.next, state.step == 3 and L.btnWizCreate or L.btnWizNext)
+  setButtonText(ui.cancel, L.btnCancel)
+  ui.back:SetShown(state.step > 1)
+  ui.next:SetShown(state.step > 1)
+  setEnabled(ui.back, not combat)
+  setEnabled(ui.next, not combat)
+  ui.status:SetText(combat and L.goalErrCombat or (state.status and L[state.status]) or "")
+  ui.notice:SetText((state.step == 2 and state.notice) or "")
+end
+Wizard.render = render
+
+---------------------------------------------------------------------------
+-- Bedienung
+---------------------------------------------------------------------------
+
+local function chooseDef(id)
+  state.id = id
+  state.vals, state.names, state.sig, state.errors = {}, {}, {}, {}
+  state.span = preferredSpan(id) or "long"
+  state.live, state.liveInfo = nil, nil
+  loadFields()
+  syncValues()
+  Wizard.updateLive()
+end
+
+local function chooseCategory(cat)
+  local info = state.avail[cat]
+  if inCombat() then
+    state.status = "goalErrCombat"
+    render()
+    return
+  end
+  if not info or not info.ok then
+    state.status = info and info.reason or "goalErrKind"
+    render()
+    return
+  end
+  state.cat = cat
+  state.status = nil
+  chooseDef(info.ids[1])
+  goStep(2)
+end
+
+local function setSpan(span)
+  if state.span == span or not (state.offered[state.id] or {})[span] then
+    return
+  end
+  local before = {}
+  for _, field in ipairs(state.fields) do
+    before[field.key] = specOf(field)
+  end
+  state.span = span
+  state.noteError, state.general = nil, nil
+  loadFields()
+  -- Ändern sich dadurch die Felder (zum Beispiel Stufe statt Punkte), geht es mit einem Hinweis zurück zu Schritt 2
+  local changed = false
+  local count = 0
+  for _, field in ipairs(state.fields) do
+    count = count + 1
+    if before[field.key] ~= specOf(field) then
+      changed = true
+    end
+  end
+  for _ in pairs(before) do
+    count = count - 1
+  end
+  if count ~= 0 then
+    changed = true
+  end
+  syncValues() -- was gleich bleibt (Fraktion, Beruf), behält seinen Wert
+  Wizard.updateLive()
+  if changed then
+    goStep(2, string.format(L.wizSpanChanged, span == "today" and L.spanToday or L.spanLong))
+  else
+    render()
+  end
+end
+
+-- Von Schritt 2 nach 3: die Eingaben prüfen (derselbe Wortlaut wie bei Goals.create), erst dann weiter
+local function next2()
+  local key, err = checkFields()
+  state.errors = {}
+  if key then
+    state.errors[key] = err
+    render()
+    return
+  end
+  Wizard.updateLive()
+  goStep(3)
+end
+
+-- Fehler von Goals.create dem Feld zuordnen, zu dem sie gehören
+local function showCreateError(err)
+  state.errors, state.noteError, state.general = {}, nil, nil
+  local numberKeys = { goalErrNumber = true, goalErrWhole = true, goalErrMin = true, goalErrMax = true }
+  local textKeys = { goalErrText = true, goalErrTextLong = true, goalErrTextEmpty = true }
+  local fieldKey
+  if numberKeys[err] then
+    fieldKey = "target"
+  elseif textKeys[err] then
+    fieldKey = "text"
+  elseif err == "goalErrParam" or err == "goalErrNoValue" then
+    fieldKey = "param"
+  elseif err == "goalErrNote" or err == "goalErrNoteLong" then
+    state.noteError = err
+    render()
+    return
+  end
+  local present = false
+  for _, field in ipairs(state.fields) do
+    if field.key == fieldKey then
+      present = true
+    end
+  end
+  if present then
+    state.errors[fieldKey] = err
+    goStep(2)
+  else
+    state.general = err
+    render()
+  end
+end
+
+local function create()
+  if inCombat() then
+    state.status = "goalErrCombat"
+    render()
+    return
+  end
+  local goal, err = Goals.create(buildGoal())
+  if not goal then
+    showCreateError(err or "goalErrKind")
+    return
+  end
+  local bar = ns.db and ns.db.settings and ns.db.settings.goals and ns.db.settings.goals.bar ~= false
+  ns.print(string.format(bar and L.wizCreated or L.wizCreatedBarOff, Wizard.sentence()))
+  closeWindow()
+  Hub.refreshGoals()
+end
+
+local function goBack()
+  if inCombat() then
+    return
+  end
+  if state.step == 3 then
+    goStep(2)
+  elseif state.step == 2 then
+    state.status = nil
+    Wizard.refreshAvail()
+    goStep(1)
+  end
+end
+
+local function onNext()
+  if inCombat() then
+    return
+  end
+  if state.step == 2 then
+    next2()
+  elseif state.step == 3 then
+    create()
+  end
+end
+
+-- Vorlage "Farmabend": Gold farmen, 100 g heute
+local function templateFarm()
+  Wizard.refreshAvail()
+  local ok, reason = Goals.offer("goldfarm", "today")
+  if not ok then
+    state.status = reason or "goalErrKind"
+    render()
+    return
+  end
+  state.cat = "gold"
+  state.status = nil
+  chooseDef("goldfarm")
+  state.span = "today"
+  loadFields()
+  syncValues()
+  state.vals.target = "100"
+  Wizard.updateLive()
+  goStep(2)
+end
+
+-- Vorlage "Raidvorbereitung": "Raidbereit" und die Onyxia-Kette der eigenen Fraktion, nach Rückfrage
+local function doRaidTemplate()
+  if inCombat() then
+    ns.print(L.goalErrCombat)
+    return
+  end
+  local rec, key = myRec()
+  if not rec or not key then
+    ns.print(L.reasonGoalNoData)
+    return
+  end
+  local chain = (rec.faction == "Alliance") and "onyxia_alliance" or ((rec.faction == "Horde") and "onyxia_horde" or nil)
+  if Goals.defs.raidready then
+    Goals.add({ id = "raidready", char = key }) -- gibt es das Ziel schon, bleibt es, wie es ist
+  end
+  if chain then
+    local goal, err = Goals.create({ id = "questchain", span = "long", char = key, param = chain })
+    if not goal and err ~= "goalErrDuplicate" then
+      ns.print(L[err] or L.goalErrParam)
+      return
+    end
+  end
+  ns.print(L.wizRaidDone)
+  closeWindow()
+  Hub.refreshGoals()
+end
+
+local function templateRaid()
+  if inCombat() then
+    state.status = "goalErrCombat"
+    render()
+    return
+  end
+  ns.GoalBar.dialog({ text = L.wizRaidConfirm, hint = L.wizRaidConfirmHint, yes = L.btnWizYes, onYes = doRaidTemplate })
+end
+
+---------------------------------------------------------------------------
+-- Fenster bauen
+---------------------------------------------------------------------------
+
+local function build()
+  ui.editBoxes = {}
+  local frame, _, win = Theme.newWindow("GoalHubGoalWizard", UIParent, { head = true, title = true, close = true, alpha = 0.97, titleY = -12,
+    onClose = function()
+      closeWindow()
+    end })
+  local warm = Theme.warm()
+  local book = Theme.book()
+  if book then
+    -- 0.10.1 nach Prüfung: derselbe Innenabstand (12) wie in allen Fenstern des Baukastens; Inhalt und Kacheln wachsen mit
+    PAD = ns.Skin.METRIC.pad
+    CONTENT_W = WIN_W - 2 * PAD
+    TILE_W = math.floor((CONTENT_W - 10) / 2)
+  end
+  ui.frame = frame
+  ui.win = win
+  frame:SetSize(WIN_W, WIN_H)
+  frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+  pcall(frame.SetFrameStrata, frame, "DIALOG")
+  frame:SetMovable(true)
+  frame:EnableMouse(true)
+  frame:RegisterForDrag("LeftButton")
+  frame:SetClampedToScreen(true)
+  frame:SetScript("OnDragStart", function(self)
+    self:StartMoving()
+  end)
+  frame:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+  end)
+  ui.title = win.title
+  ui.stepText = makeText(frame, "note")
+  if book then
+    Theme.darkText(ui.stepText, "note") -- 0.10.1 nach Prüfung: "Schritt 1 von 3" steht auf der dunklen Kopfleiste, also in heller Schrift
+  end
+  if warm then
+    ui.stepText:SetPoint("RIGHT", frame, "TOPRIGHT", -30, -13)
+  else
+    ui.stepText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -14)
+  end
+  ui.close = win.close
+  if not warm and ui.close then
+    -- klassisch wie 0.6.0: der Schliessen-Knopf sitzt bei -8/-8
+    ui.close:ClearAllPoints()
+    ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
+  end
+  ui.steps = Theme.steps(frame, 3, CONTENT_W) -- Schrittanzeige (klassisch unsichtbar: dort steht "Schritt 1 von 3")
+  ui.steps:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -31)
+  ui.heading = makeText(frame, "heading")
+  ui.heading:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -40)
+  ui.heading:SetWidth(CONTENT_W)
+  ui.explain = makeText(frame, "intro")
+  ui.explain:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -58)
+  ui.explain:SetWidth(CONTENT_W)
+  ui.explain:SetHeight(34)
+  pcall(ui.explain.SetWordWrap, ui.explain, true)
+  pcall(ui.explain.SetMaxLines, ui.explain, 3)
+  ui.content = CreateFrame("Frame", nil, frame)
+  ui.content:SetSize(CONTENT_W, WIN_H - 190)
+  ui.content:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -100)
+  if book then
+    -- Zierlinie unter Frage und Erklärung, wie unter den Überschriften der Buchseiten (Skin.divider, mit Rückfall auf eine feine Linie)
+    ui.divider = ns.Skin.divider(frame, CONTENT_W, 8)
+    ui.divider:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -92)
+  end
+
+  -- Schritt 1: Vorlagen und Kacheln
+  ui.templates = CreateFrame("Frame", nil, ui.content)
+  ui.templates:SetSize(CONTENT_W, 26)
+  ui.templates:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
+  ui.templatesLabel = makeText(ui.templates, "line")
+  ui.templatesLabel:SetPoint("LEFT", ui.templates, "LEFT", 0, 0)
+  ui.templatesLabel:SetText("")
+  ui.farm = newButton(ui.templates, 150, 22, templateFarm, "small")
+  ui.farm:SetPoint("LEFT", ui.templates, "LEFT", 90, 0)
+  ui.raid = newButton(ui.templates, 170, 22, templateRaid, "small")
+  ui.raid:SetPoint("LEFT", ui.farm, "RIGHT", 6, 0)
+  attachTip(ui.farm, function()
+    return L.wizTplFarmWhy
+  end)
+  attachTip(ui.raid, function()
+    return L.wizTplRaidWhy
+  end)
+  ui.tiles = CreateFrame("Frame", nil, ui.content)
+  ui.tiles:SetSize(CONTENT_W, 5 * (TILE_H + 6))
+  ui.tiles:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -34)
+  for index, entry in ipairs(CATEGORIES) do
+    local tile = newButton(ui.tiles, TILE_W, TILE_H, function()
+      chooseCategory(entry[1])
+    end, warm and "card" or "normal")
+    local column, row = (index - 1) % 2, math.floor((index - 1) / 2)
+    tile:SetPoint("TOPLEFT", ui.tiles, "TOPLEFT", column * (TILE_W + 10), -row * (TILE_H + 6))
+    local iconSize = book and ns.Skin.METRIC.iconCard or (warm and 26 or 32) -- Zauberbuch: Symbolgröße der Karten (36) wie im Buch
+    tile.icon = Theme.icon(tile, iconSize)
+    tile.icon:SetPoint("LEFT", tile, "LEFT", book and 8 or (warm and 10 or 8), 0)
+    local textX = book and 52 or 48
+    tile.name = makeText(tile, "rowTitle")
+    tile.name:SetPoint("TOPLEFT", tile, "TOPLEFT", textX, -6)
+    tile.name:SetWidth(TILE_W - textX - 8)
+    tile.why = makeText(tile, "note")
+    tile.why:SetPoint("TOPLEFT", tile, "TOPLEFT", textX, -20)
+    tile.why:SetWidth(TILE_W - textX - 8)
+    tile.why:SetHeight(26)
+    pcall(tile.why.SetWordWrap, tile.why, true)
+    pcall(tile.why.SetMaxLines, tile.why, 2)
+    attachTip(tile, function()
+      if tile.reason then
+        return { L[entry[2]], tile.reason }
+      end
+      return { L[entry[2]], L[entry[3]] }
+    end)
+    tiles[index] = tile
+  end
+  ui.tileList = tiles
+
+  -- Schritt 2: Art, Felder, Live-Stand
+  ui.kindsLabel = makeText(ui.content, "label")
+  ui.kindsLabel:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
+  ui.kindsLabel:SetWidth(CONTENT_W)
+  ui.kinds = {}
+  for index = 1, 3 do
+    local button = newButton(ui.content, 150, 22, function()
+      local id = ui.kinds[index].id
+      if id and id ~= state.id and not inCombat() then
+        chooseDef(id)
+        render()
+      end
+    end)
+    button:SetPoint("TOPLEFT", ui.content, "TOPLEFT", (index - 1) * 154, -16)
+    attachTip(button, function()
+      local id = ui.kinds[index].id
+      return id and L[Goals.defs[id].explainKey] or nil
+    end)
+    button:Hide()
+    ui.kinds[index] = button
+  end
+  ui.slotsHolder = CreateFrame("Frame", nil, ui.content)
+  ui.slotsHolder:SetSize(CONTENT_W, 10)
+  ui.slotsHolder:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
+  for index = 1, MAX_SLOTS do
+    slots[index] = newSlot(index)
+    slots[index].frame:SetParent(ui.slotsHolder)
+  end
+  ui.slots = slots
+  ui.noFields = makeText(ui.content, "rowTitle")
+  ui.noFields:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -60)
+  ui.noFields:SetWidth(CONTENT_W)
+  -- Live-Stand: in "warm" ein Kasten (Karte) mit dem Text darin, klassisch ein blauer Satz wie in 0.6.0
+  ui.liveBox = CreateFrame("Frame", nil, ui.content)
+  ui.liveBox:SetSize(CONTENT_W, 30)
+  ui.liveBox:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -240)
+  Theme.card(ui.liveBox)
+  ui.liveBox:Hide()
+  ui.live = makeText(ui.content, "rowTitle")
+  if warm then
+    ui.live:SetPoint("TOPLEFT", ui.liveBox, "TOPLEFT", 8, -6)
+    ui.live:SetWidth(CONTENT_W - 16)
+  else
+    ui.live:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -240)
+    ui.live:SetWidth(CONTENT_W)
+  end
+  Compat.callMethod(ui.live, "SetFontObject", Theme.font(warm and "bodyStrong" or "rowTitle"))
+  Theme.textColor(ui.live, "live")
+  pcall(ui.live.SetWordWrap, ui.live, true)
+
+  -- Schritt 3: Zeitraum, Satz, Notiz
+  ui.step3 = CreateFrame("Frame", nil, ui.content)
+  ui.step3:SetSize(CONTENT_W, 330)
+  ui.step3:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, 0)
+  local spanW = book and math.floor((CONTENT_W - 14) / 2) or 222 -- Zauberbuch: die beiden Karten füllen die Breite bündig
+  local function spanButton(span, x)
+    local parts = {}
+    parts.button = newButton(ui.step3, spanW, warm and 76 or 34, function()
+      setSpan(span)
+    end, warm and "card" or "normal")
+    parts.button:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", x, 0)
+    parts.desc = makeText(ui.step3, "note")
+    parts.desc:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", x + (warm and 10 or 2), warm and -28 or -40)
+    parts.desc:SetWidth(warm and (spanW - 20) or 218)
+    parts.desc:SetHeight(48)
+    pcall(parts.desc.SetWordWrap, parts.desc, true)
+    pcall(parts.desc.SetMaxLines, parts.desc, 3)
+    return parts
+  end
+  ui.spanToday = spanButton("today", 0)
+  ui.spanLong = spanButton("long", book and (spanW + 14) or 236)
+  ui.sentenceLabel = makeText(ui.step3, "label")
+  ui.sentenceLabel:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -104)
+  -- Kontrollsatz: in "warm" auf einer Karte mit 3 Punkt breiter Kante links in accent
+  if warm then
+    ui.sentenceBox = CreateFrame("Frame", nil, ui.step3)
+    ui.sentenceBox:SetSize(CONTENT_W, 50)
+    ui.sentenceBox:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -120)
+    Theme.card(ui.sentenceBox)
+    local bar = ui.sentenceBox:CreateTexture(nil, "ARTWORK")
+    bar:SetPoint("TOPLEFT", ui.sentenceBox, "TOPLEFT", 0, 0)
+    bar:SetPoint("BOTTOMLEFT", ui.sentenceBox, "BOTTOMLEFT", 0, 0)
+    bar:SetWidth(3)
+    Theme.fill(bar, "accent")
+  end
+  ui.sentence = makeText(ui.step3, "bodyStrong") -- enthält Namen aus dem Spiel und Text des Spielers
+  ui.sentence:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", warm and 12 or 0, -122)
+  ui.sentence:SetWidth(warm and CONTENT_W - 20 or CONTENT_W)
+  ui.sentence:SetHeight(40)
+  pcall(ui.sentence.SetWordWrap, ui.sentence, true)
+  pcall(ui.sentence.SetMaxLines, ui.sentence, 3)
+  ui.noteLabel = makeText(ui.step3, "label")
+  ui.noteLabel:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -172)
+  ui.noteEdit = newEdit(ui.step3, CONTENT_W - 8, 400, function(text, byUser)
+    state.note = text
+    if byUser then
+      state.noteError = nil
+      ui.noteError:SetText("")
+    end
+  end)
+  ui.noteEdit:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 4, -190)
+  ui.editBoxes[#ui.editBoxes + 1] = ui.noteEdit
+  ui.noteWhy = makeText(ui.step3, "note")
+  ui.noteWhy:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -216)
+  ui.noteWhy:SetWidth(CONTENT_W)
+  Theme.textColor(ui.noteWhy, "muted")
+  ui.noteError = makeText(ui.step3, "line")
+  ui.noteError:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -234)
+  ui.noteError:SetWidth(CONTENT_W)
+  Theme.textColor(ui.noteError, "error")
+  ui.general = makeText(ui.step3, "status")
+  ui.general:SetPoint("TOPLEFT", ui.step3, "TOPLEFT", 0, -256)
+  ui.general:SetWidth(CONTENT_W)
+  Theme.textColor(ui.general, "error")
+  pcall(ui.general.SetWordWrap, ui.general, true)
+  ui.step3:Hide()
+
+  -- Fuß
+  ui.status = makeText(frame, "status")
+  ui.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 46)
+  ui.status:SetWidth(CONTENT_W)
+  Theme.textColor(ui.status, "error")
+  ui.notice = makeText(frame, "line")
+  ui.notice:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 74)
+  ui.notice:SetWidth(CONTENT_W)
+  Theme.textColor(ui.notice, "hint")
+  pcall(ui.notice.SetWordWrap, ui.notice, true)
+  -- Fuß: "warm" Abbrechen links, Zurück und der Hauptknopf rechts; klassisch wie in 0.6.0
+  ui.back = newButton(frame, 110, 24, goBack)
+  ui.next = newButton(frame, 150, 24, onNext, "primary")
+  ui.cancel = newButton(frame, 110, 24, closeWindow)
+  if warm then
+    ui.cancel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 14)
+    ui.next:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 14)
+    ui.back:SetPoint("RIGHT", ui.next, "LEFT", -6, 0)
+  else
+    ui.back:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 14)
+    ui.next:SetPoint("BOTTOM", frame, "BOTTOM", 20, 14)
+    ui.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 14)
+  end
+  attachTip(ui.back, function()
+    return L.wizTipBack
+  end)
+  attachTip(ui.next, function()
+    return state.step == 3 and L.wizTipCreate or L.wizTipNext
+  end)
+  attachTip(ui.cancel, function()
+    return L.wizTipCancel
+  end)
+  buildPicker(frame)
+  frame:SetScript("OnHide", function()
+    pickerClose()
+    if ns.GoalBar and ns.GoalBar.ui.dialog then
+      ns.GoalBar.ui.dialog.frame:Hide()
+    end
+    Hub.kit.hideTip()
+  end)
+  -- Esc schließt das Fenster
+  if type(UISpecialFrames) == "table" then
+    table.insert(UISpecialFrames, "GoalHubGoalWizard")
+  end
+  hookLinks()
+  frame:Hide()
+end
+
+-- Setzt die festen Texte (auch nach einem Sprachwechsel)
+local function applyTexts()
+  if not ui.frame then
+    return
+  end
+  setButtonText(ui.farm, L.wizTplFarm)
+  setButtonText(ui.raid, L.wizTplRaid)
+  ui.templatesLabel:SetText(L.wizTemplates)
+  ui.templatesLabel:SetWidth(86)
+  ui.picker.title:SetText(L.wizPickTitle)
+  render()
+end
+
+-- Öffnet den Ablauf (Knopf "Ziel hinzufügen", "+" in der Leiste, /goalhub ziel). Im Kampf öffnet er nicht.
+function Wizard.open()
+  if inCombat() then
+    ns.print(L.restsInCombat)
+    return
+  end
+  if not ui.frame then
+    build()
+  end
+  state.step, state.cat, state.id, state.span = 1, nil, nil, nil
+  state.fields, state.vals, state.names, state.sig, state.errors = {}, {}, {}, {}, {}
+  state.general, state.noteError, state.status, state.note = nil, nil, nil, ""
+  state.notice = nil
+  state.live, state.liveInfo, state.picker = nil, nil, nil
+  ui.noteEdit:SetText("")
+  Wizard.refreshAvail()
+  ui.frame:Show()
+  applyTexts()
+end
+
+ns.addHook("language", applyTexts)
+
+-- Im Kampf bleibt das Fenster offen, die Knöpfe sind aus ("Im Kampf geht das nicht, gleich wieder")
+ns.addHook("combatStart", function()
+  if ui.frame and ui.frame:IsShown() then
+    render()
+  end
+end)
+
+-- Nach dem Kampf: Schritt 1 neu prüfen (im Kampf war nichts lesbar), dann die Knöpfe wieder an
+ns.addHook("combatEnd", function()
+  if ui.frame and ui.frame:IsShown() then
+    if state.step == 1 then
+      Wizard.refreshAvail()
+    elseif state.step == 2 then
+      loadFields()
+      syncValues()
+      Wizard.updateLive()
+    end
+    render()
+  end
+end)

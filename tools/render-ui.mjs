@@ -25,7 +25,7 @@ const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-const addonDir = path.join(root, "Waymark");
+const addonDir = path.join(root, "GoalHub");
 
 const args = process.argv.slice(2);
 const argValue = (name, fallback) => {
@@ -43,7 +43,7 @@ const SCREEN = { w: 1600, h: 900 };
 // Lua-Umgebung (kleine Fassung der Hilfen aus tools/smoke.mjs)
 // ---------------------------------------------------------------------------
 
-const tocText = fs.readFileSync(path.join(addonDir, "Waymark.toc"), "utf8");
+const tocText = fs.readFileSync(path.join(addonDir, "GoalHub.toc"), "utf8");
 const tocFiles = tocText.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => l.replace(/\\/g, "/"));
 const VERSION = (/^##\s*Version:\s*(.*)$/m.exec(tocText) || [])[1]?.trim() || "?";
 
@@ -101,7 +101,7 @@ class Env {
       const src = fs.readFileSync(path.join(addonDir, file), "utf8");
       lua.lua_pushstring(this.L, to_luastring(src));
       lua.lua_setglobal(this.L, to_luastring("__src"));
-      this.run(`Mock.loadAddonFile(${JSON.stringify("Waymark/" + file)}, __src)`, "=load");
+      this.run(`Mock.loadAddonFile(${JSON.stringify("GoalHub/" + file)}, __src)`, "=load");
     }
     this.exec(`local original = Mock.ns.initDB Mock.ns.initDB = function(...) original(...) if Mock.ns.db and Mock.ns.db.settings then Mock.ns.db.settings.look = ${JSON.stringify(LOOK)} end end`);
     this.exec("Mock.login()");
@@ -680,7 +680,7 @@ function renderStage(dump, opts = {}) {
 
   // Sperrflächen des Buchs: einzeichnen und Überlappungen melden (nur Zauberbuch, nur wenn das Hauptfenster gezeigt wird)
   const keepZones = [];
-  const hubNode = LOOK === "book" ? nodes.find((n) => n.name === "WaymarkHubFrame" && n.visible) : null;
+  const hubNode = LOOK === "book" ? nodes.find((n) => n.name === "GoalHubHubFrame" && n.visible) : null;
   if (hubNode && roots.includes(hubNode) && opts.keepCheck !== false) {
     const fr = lay.rect(hubNode);
     for (const z of KEEP_OUT) keepZones.push({ ...z, r: { x: fr.x + z.x, y: fr.y + fr.h - (z.y + z.h), w: z.w, h: z.h } });
@@ -905,7 +905,7 @@ const SCENES = [
       sampleWorld(env);
       sampleGoals(env);
       const stages = [];
-      const only = ["WaymarkGoalBar"];
+      const only = ["GoalHubGoalBar"];
       stages.push({ title: "Mit Zielen (Beispieldaten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Leiste" }) });
       // schmal: eingeklappt
       env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
@@ -927,7 +927,7 @@ const SCENES = [
       env.boot();
       sampleWorld(env);
       sampleGoals(env);
-      const only = ["WaymarkGoalBar"];
+      const only = ["GoalHubGoalBar"];
       const stages = [];
       const refresh = () => {
         env.exec("ns.XpBuffs.check()");
@@ -960,7 +960,7 @@ const SCENES = [
       env.exec(`${BAR}.ui.collapse._scripts.OnClick(${BAR}.ui.collapse)`);
       // 6. kleine Meldung
       env.exec(`ns.Toast.note(${JSON.stringify(LANG === "en" ? "XP buff food has run out." : "EXP-Buff Essen ist abgelaufen.")})`);
-      stages.push({ title: "Kleine Meldung beim Ablaufen (4 Sekunden)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkNote"], title: "Meldung", padding: 30 }) });
+      stages.push({ title: "Kleine Meldung beim Ablaufen (4 Sekunden)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubNote"], title: "Meldung", padding: 30 }) });
       return stages;
     },
   },
@@ -972,7 +972,7 @@ const SCENES = [
       env.boot();
       sampleWorld(env);
       env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
-      const only = ["WaymarkGoalWizard"];
+      const only = ["GoalHubGoalWizard"];
       const click = (expr) => env.exec(`local b = ${WZ}.ui.${expr} b._scripts.OnClick(b)`);
       const stages = [];
       env.exec(`${WZ}.open()`);
@@ -995,7 +995,7 @@ const SCENES = [
       env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
       if (LOOK === "book") sampleCharacter(env);
       sampleObsolete(env);
-      const only = ["WaymarkHubFrame"];
+      const only = ["GoalHubHubFrame"];
       const stages = [];
       env.exec("ns.Hub.show()");
       for (const [tab, label] of [["stock", "Reiter Stand"], ["today", "Reiter Heute (Abendplaner)"], ["treasures", "Reiter Schätze"]]) {
@@ -1033,10 +1033,10 @@ const SCENES = [
       env.exec(`for offset = 0, 40 do ns.Hub.scrollTo(offset) local row = ns.Hub.ui.rows[1] local text = row and row:IsShown() and row.title:GetText() or ""
         if string.find(text, "KANN WEG", 1, true) or string.find(text, "Kann weg", 1, true) then break end end`);
       env.advance(1);
-      const stages = [{ title: "Reiter Schätze, Abschnitt „Kann weg“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Kann weg" }) }];
+      const stages = [{ title: "Reiter Schätze, Abschnitt „Kann weg“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame"], title: "Kann weg" }) }];
       // Das Menü „…“ mit dem neuen Schalter
       env.exec("ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
-      stages.push({ title: "Menü „…“: Schalter „Kann weg“ unter den Hilfen", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Menü Kann weg", keepCheck: false }) });
+      stages.push({ title: "Menü „…“: Schalter „Kann weg“ unter den Hilfen", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame"], title: "Menü Kann weg", keepCheck: false }) });
       return stages;
     },
   },
@@ -1057,7 +1057,7 @@ const SCENES = [
         Mock.defineItem(9006, { name = "Runenverziertes Amulett der Ahnen", quality = 4, sellPrice = 12000 })
         Mock.defineItem(9007, { name = "Leinenstoff", quality = 1, sellPrice = 55 })
         Mock.enableAuctionator({ [9002] = 18000, [9006] = 450000 })`);
-      const only = ["WaymarkHubFrame"];
+      const only = ["GoalHubHubFrame"];
       const stages = [];
       env.exec("ns.Hub.show() ns.Hub.setTab('farm')");
       env.advance(1);
@@ -1085,12 +1085,12 @@ const SCENES = [
       env.advance(1);
       stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (Frühere Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen früher" }) });
       env.exec("ns.Hub.scrollTo(0)");
-      stages.push({ title: "Fenster „Farm-Sitzung“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkFarmFrame"], title: "Farm klein", padding: 30 }) });
+      stages.push({ title: "Fenster „Farm-Sitzung“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubFarmFrame"], title: "Farm klein", padding: 30 }) });
       // Rechtsklick-Menü der Beute und Einstellungen
       env.exec("Mock.cursor = { 800, 450 } ns.FarmPage.openMenu(ns.Farm.stats(ns.Farm.current()).items[1])");
-      stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame", "WaymarkFarmMenu"], title: "Farm Menü" }) });
+      stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame", "GoalHubFarmMenu"], title: "Farm Menü" }) });
       env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide() ns.Farm.ignore(9004) ns.Farm.ignore(9005) ns.Farm.setOwnPrice(9007, 120) ns.Farm.setOwnPrice(9001, 310) ns.FarmPage.openSettings()");
-      stages.push({ title: "Einstellungen des Reiters (Ignorierliste und eigene Preise einsehbar)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkHubFrame"], title: "Farm Einstellungen" }) });
+      stages.push({ title: "Einstellungen des Reiters (Ignorierliste und eigene Preise einsehbar)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame"], title: "Farm Einstellungen" }) });
       // "Alle zusammen" ohne laufende Sitzung: Summe und Startknopf
       env.exec("ns.FarmPage.ui.settings.frame:Hide() ns.Farm.clearIgnored() ns.Farm.clearOwnPrices() ns.Farm.stop() ns.db.settings.farm.scope = 'all' ns.Hub.setTab('farm') ns.Hub.refresh() ns.Hub.scrollTo(0)");
       env.advance(1);
@@ -1134,7 +1134,7 @@ const SCENES = [
       env.exec("Mock.skipTime(19)");
       env.exec("ns.Farm.current().vendor = 25000 ns.Farm.setOwnPrice(9300, 700000) ns.Farm.changed()");
       env.advance(1);
-      const only = ["WaymarkFarmFrame"];
+      const only = ["GoalHubFarmFrame"];
       const stages = [{ title: "Laufend, 45 Beutestücke (Liste nach Wert, Mausrad blättert)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmfenster", padding: 30 }) }];
       env.exec("local b = ns.FarmTiny.ui.areasButton b._scripts.OnClick(b)");
       env.advance(1);
@@ -1169,7 +1169,7 @@ const SCENES = [
       env.exec(items.map(([id, , , , count], i) => `Mock.put(0, ${10 + i}, ${id}, ${count})`).join(" ") + " Mock.fire('BAG_UPDATE_DELAYED')");
       env.exec(`for _, d in ipairs({ { 2447, 'Friedensblume' }, { 2449, 'Erdwurzel' }, { 785, 'Maguskönigskraut' }, { 2450, 'Wilddorn' }, { 3356, 'Königsblut' }, { 3818, 'Blassblatt' },
         { 3821, 'Golddorn' }, { 8838, 'Sonnengras' }, { 13463, 'Traumblatt' }, { 13467, 'Eiskappe' } }) do Mock.defineItem(d[1], { name = d[2], quality = 1, sellPrice = 10, classID = 7 }) end`);
-      const only = ["WaymarkHubFrame"];
+      const only = ["GoalHubHubFrame"];
       const stages = [];
       env.exec("AuctionHouseFrame:SetSize(800, 520) AuctionHouseFrame:SetPoint('CENTER', UIParent, 'CENTER', 0, 60)");
       const rows = 3400;
@@ -1212,10 +1212,10 @@ const SCENES = [
       env.exec("Mock.openAuction() ns.Hub.scrollTo(0) ns.Act.click(ns.Scan.start)() Mock.ahRespond() Mock.ahRespond()");
       env.advance(1);
       stages.push({ title: "Reiter Gold: der Scan läuft (Fortschritt, Knopf „Abbrechen“)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold scannt" }) });
-      stages.push({ title: "Feld am Auktionshaus während des Scans", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkAuctionDock"], title: "Feld scannt", padding: 30 }) });
+      stages.push({ title: "Feld am Auktionshaus während des Scans", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubAuctionDock"], title: "Feld scannt", padding: 30 }) });
       env.exec("ns.Scan.cancel() ns.Hub.ui.frame:Hide()");
       env.advance(1);
-      stages.push({ title: "Feld am Auktionshaus, bereit zum Scannen", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkAuctionDock"], title: "Feld bereit", padding: 30 }) });
+      stages.push({ title: "Feld am Auktionshaus, bereit zum Scannen", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubAuctionDock"], title: "Feld bereit", padding: 30 }) });
       return stages;
     },
   },
@@ -1229,25 +1229,25 @@ const SCENES = [
       sampleGoals(env);
       const stages = [];
       env.exec(`ns.Toast.goal(${JSON.stringify(LANG === "en" ? "Goal reached: Gather moonflowers" : "Ziel erreicht: Mondblumen sammeln")})`);
-      stages.push({ title: "Toast „Ziel erreicht“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkGoalToast"], title: "Toast", padding: 30 }) });
+      stages.push({ title: "Toast „Ziel erreicht“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubGoalToast"], title: "Toast", padding: 30 }) });
       env.advance(8);
       // Rechtsklick-Menü an einem Heute-Ziel
       const uid = env.ev(`(function() for _, g in ipairs(ns.db.goals) do if g.text == "Mondblumen sammeln" then return g.uid end end end)()`);
       env.exec("Mock.cursor = { 1380, 500 }");
       env.exec(`${BAR}.openMenu(${JSON.stringify(uid)})`);
-      stages.push({ title: "Rechtsklick-Menü an der Leiste", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkGoalBar", "WaymarkGoalMenu"], title: "Menü" }) });
+      stages.push({ title: "Rechtsklick-Menü an der Leiste", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubGoalBar", "GoalHubGoalMenu"], title: "Menü" }) });
       env.exec(`${BAR}.ui.menu.frame:Hide() if ${BAR}.ui.menu.catcher then ${BAR}.ui.menu.catcher:Hide() end`);
       // Rückfragefeld (Ziel entfernen)
       env.exec(`${BAR}.dialog({ text = ns.L.menuRemove and "Ziel „Mondblumen sammeln“ wirklich entfernen?" or "?", hint = "Das lässt sich nicht rückgängig machen.", edit = false, yes = ns.L.btnOk, onYes = function() end })`);
-      stages.push({ title: "Rückfragefeld", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkGoalDialog"], title: "Rückfrage" }) });
+      stages.push({ title: "Rückfragefeld", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubGoalDialog"], title: "Rückfrage" }) });
       env.exec(`${BAR}.ui.dialog.frame:Hide()`);
       // Rückfragefeld mit Eingabe
       env.exec(`${BAR}.dialog({ text = "Notiz zum Ziel", hint = "Zum Beispiel: nur in den Pestländern.", edit = true, value = "Vor dem Raid", yes = ns.L.btnOk, onYes = function() end })`);
-      stages.push({ title: "Rückfragefeld mit Eingabe", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkGoalDialog"], title: "Rückfrage mit Eingabe" }) });
+      stages.push({ title: "Rückfragefeld mit Eingabe", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubGoalDialog"], title: "Rückfrage mit Eingabe" }) });
       env.exec(`${BAR}.ui.dialog.frame:Hide()`);
       // Tracker "Jetzt dran"
       env.exec("local item = ns.Planner.plan().items[1] if item then ns.Planner.start(item.key) end Mock.skipTime(7 * 60) ns.Tracker.update()");
-      stages.push({ title: "Tracker „Jetzt dran“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["WaymarkTrackerFrame"], title: "Tracker", padding: 30 }) });
+      stages.push({ title: "Tracker „Jetzt dran“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubTrackerFrame"], title: "Tracker", padding: 30 }) });
       // Minikarten-Knopf mit Tooltip
       const mini = env.ev(`(function() for i, f in ipairs(Mock.frames) do if f._parent == Minimap and f._type == "Button" then return i end end end)()`);
       if (mini) {
@@ -1332,11 +1332,11 @@ ${s.html}
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Waymark Spiegel – ${esc(title)}</title>
+<title>GoalHub Spiegel – ${esc(title)}</title>
 <style>${CSS}</style>
 </head>
 <body>
-<div class="ctl"><b>Waymark Spiegel</b>${back ? '<a href="index.html">Übersicht</a>' : ""}
+<div class="ctl"><b>GoalHub Spiegel</b>${back ? '<a href="index.html">Übersicht</a>' : ""}
 <label><input type="checkbox" id="frames"> Rahmen der Frames zeigen</label>
 <label>Zoom <select id="zoom"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
 <span id="hover">Mit der Maus über ein Teil fahren: Name, Art, Datei:Zeile, Maße</span></div>
@@ -1353,9 +1353,9 @@ function indexHtml(done) {
   const cards = done.map((s) => `<a href="${s.id}.html"><b>${esc(s.title)}</b><small>${esc(s.intro)}</small></a>`).join("\n");
   return `<!doctype html>
 <html lang="${LANG}">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Waymark Spiegel</title><style>${CSS}</style></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GoalHub Spiegel</title><style>${CSS}</style></head>
 <body>
-<div class="ctl"><b>Waymark Spiegel</b><span>Version ${esc(VERSION)} · Stand ${date} · Sprache ${LANG}</span></div>
+<div class="ctl"><b>GoalHub Spiegel</b><span>Version ${esc(VERSION)} · Stand ${date} · Sprache ${LANG}</span></div>
 <div class="intro">Die echten Fenster des Addons, im Probelauf mit Beispieldaten geöffnet und als HTML gezeichnet. Neu bauen mit <code>npm run spiegel</code>.</div>
 <div class="cards">
 ${cards}

@@ -1,4 +1,4 @@
-Waymark
+GoalHub
 Copyright (c) 2026 BeZi-Film. Alle Rechte vorbehalten. All rights reserved.
 
 Dieses Addon darf für den eigenen Gebrauch heruntergeladen, installiert und
