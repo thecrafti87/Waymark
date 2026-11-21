@@ -674,6 +674,15 @@ function zusatzCompat(env) {
   const byIdList = env.ev("C.reputations()");
   same("reputations: eine Katalog-Fraktion, die nur per Nummer lesbar ist, wird aufgenommen (Kopfzeile, doppelte und Nicht-Katalog-Nummern nicht)", byIdList.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4], ["Beutebucht", 21, 5]]);
   same("reputations: die Werte der nachgefragten Fraktion (Gesamtwert, Anfang und Ende der Stufe) stimmen", byIdList.filter((r) => r.factionID === 21).map((r) => [r.value, r.min, r.max]), [[100, 0, 6000]]);
+  // Seitenfilter der Abfrage per Nummer: ein Horde-Charakter fragt keine Allianz-Fraktion ab (und umgekehrt); unbekannte Seite: alle
+  env.exec("Mock.world.reputationsById = { [72] = { name = 'Sturmwind', standing = 5 }, [81] = { name = 'Donnerfels', standing = 5 }, [21] = { name = 'Beutebucht', standing = 5 } }");
+  const byIdIds = () => env.ev("C.reputations()").map((r) => r.factionID).filter((id) => [72, 81, 21].includes(id)).sort((a, b) => a - b);
+  same("reputations (Horde): per Nummer nur Horde und neutrale Fraktionen", byIdIds(), [21, 81]);
+  env.exec("Mock.world.player.faction = 'Alliance'");
+  same("reputations (Allianz): per Nummer nur Allianz und neutrale Fraktionen", byIdIds(), [21, 72]);
+  env.exec("Mock.world.player.faction = nil");
+  same("reputations (Seite unbekannt): alle", byIdIds(), [21, 72, 81]);
+  env.exec("Mock.world.player.faction = 'Horde'");
   env.exec("Mock.world.reputationsById = {}");
   const tip = env.ev("(C.tooltipLines(0, 2))");
   ok("tooltipLines: Rezept-Text", tip.includes("Rezept: Eisenschwert") && tip.includes("Erfordert Schmiedekunst (50)"), tip);
@@ -2475,8 +2484,9 @@ function ablaufG3_WeitereZiele(env) {
   end return out end)()`);
   ok("G3 Katalog: jede Fraktion hat Nummer, Namen und mindestens einen Weg in Deutsch und Englisch", facCatalog.length >= 30 && facCatalog.every(([, good]) => good), facCatalog.filter(([, good]) => !good));
   ok("G3 Katalog: die Nummern sind eindeutig", new Set(facCatalog.map(([id]) => id)).size === facCatalog.length);
-  const unmetIds = (side, span = "long") => {
-    putChar(env, KEY, { ...base, faction: side, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5 }] });
+  const baseRead = { ...base, seen: { bags: 1700000000, reputations: 1700000000 } }; // der Ruf wurde gelesen
+  const unmetIds = (side, span = "long", fields = baseRead) => {
+    putChar(env, KEY, { ...fields, faction: side, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5 }] });
     return env.ev(`(function() local t = {} for _, f in ipairs(ns.Goals.fields("reputation", ${JSON.stringify(span)})[1].values) do t[#t + 1] = { f.key, f.unmet == true, f.name } end return t end)()`);
   };
   const hordeValues = unmetIds("Horde");
@@ -2489,8 +2499,24 @@ function ablaufG3_WeitereZiele(env) {
   const unmetNames = hordeValues.filter(([, unmet]) => unmet).map(([, , name]) => name.toLowerCase());
   same("G3 Auswahl: die noch nicht getroffenen stehen alphabetisch", unmetNames, [...unmetNames].sort());
   ok("G3 Auswahl 'heute': keine noch nicht getroffene Fraktion", unmetIds("Horde", "today").every(([, unmet]) => !unmet), unmetIds("Horde", "today"));
+  // Nur wenn der Ruf wirklich gelesen wurde, gibt es "noch nicht getroffen"
+  ok("G3 Auswahl: ist der Ruf nie gelesen worden (kein seen.reputations), gibt es keine noch nicht getroffene Fraktion", unmetIds("Horde", "long", base).every(([, unmet]) => !unmet), unmetIds("Horde", "long", base));
+  const offerOf = (fields, span = "long") => {
+    putChar(env, KEY, { ...fields });
+    return env.ev(`(function() local ok, reason = ns.Goals.offer("reputation", ${JSON.stringify(span)}) return { ok == true, reason } end)()`);
+  };
+  same("G3 Angebot: leerer Bestand: die Ruf-Kachel ist aus, Grund reasonGoalNoRep", offerOf({ ...baseRead, reputations: [] }), [false, "reasonGoalNoRep"]);
+  same("G3 Angebot: ungelesener Bestand ohne lesbare Stufe: aus, Grund reasonGoalNoRep", offerOf({ ...base, reputations: [{ name: "Beutebucht", factionID: 21 }] }), [false, "reasonGoalNoRep"]);
+  same("G3 Angebot: gelesener Bestand mit einer Fraktion: an", offerOf({ ...baseRead, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5 }] }), [true]);
+  // Eine Fraktion im Bestand ohne lesbare Stufe ist nicht "noch nicht getroffen"
+  r = evalGoal({ id: "reputation", char: KEY, param: 21, target: 6 }, { ...baseRead, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5 }, { name: "Beutebucht", factionID: 21 }] });
+  same("G3 Ruf: Fraktion im Bestand ohne lesbare Stufe: reasonGoalNoRep, nicht 'noch nicht getroffen'", r.result.unavailable, "reasonGoalNoRep");
+  r = evalGoal({ id: "reputation", char: KEY, param: 21, target: 6 }, { ...base, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5 }] });
+  same("G3 Ruf: Ruf nie gelesen und Fraktion fehlt: reasonGoalNoRep, nicht 'noch nicht getroffen'", r.result.unavailable, "reasonGoalNoRep");
+  r = evalGoal({ id: "reputation", char: KEY, param: 21, target: 6 }, { ...baseRead, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5 }] });
+  ok("G3 Ruf: gelesen und Fraktion fehlt: 'noch nicht getroffen'", !r.result.unavailable && r.result.progress === 0 && r.result.summary.startsWith("Noch nicht getroffen"), r.result);
   // Ziel auf eine noch nicht getroffene Fraktion
-  putChar(env, KEY, { ...base, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5, value: 100, min: 0, max: 3000 }] });
+  putChar(env, KEY, { ...baseRead, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5, value: 100, min: 0, max: 3000 }] });
   setGoals(env, []);
   const unmetGoal = make(env, { id: "reputation", span: "long", param: 21, target: 6 });
   same("G3 Ziel auf eine noch nicht getroffene Fraktion lässt sich anlegen", unmetGoal.err, null);
@@ -2498,12 +2524,46 @@ function ablaufG3_WeitereZiele(env) {
   ok("G3 noch nicht getroffen: Fortschritt 0, nicht erledigt, kein 'unavailable', Name aus dem Katalog im Titel", r.result.progress === 0 && !r.result.done && !r.result.unavailable && /Beutebucht/.test(r.result.title), r.result);
   same("G3 noch nicht getroffen: die Zusammenfassung sagt es", r.result.summary, "Noch nicht getroffen. Der Balken zählt, sobald die Fraktion in deinem Ruffenster steht.");
   ok("G3 noch nicht getroffen: die Wege des Dampfdruckkartells stehen als Schritte da", r.result.steps.length === 3 && /So bekommst du den Ruf/.test(r.result.steps[0].hint) && /Piraten/.test(r.result.steps[2].title), r.result.steps);
-  same("G3 noch nicht getroffen: 'heute' und Punkte lassen sich nicht anlegen", [make(env, { id: "reputation", span: "today", param: 369, target: 100 }).err, make(env, { id: "reputation", span: "long", mode: "points", param: 369, target: 3000 }).err], ["goalErrNoValue", "goalErrNoValue"]);
+  same("G3 noch nicht getroffen: 'heute' und Punkte lassen sich nicht anlegen, mit eigenem Satz", [make(env, { id: "reputation", span: "today", param: 369, target: 100 }).err, make(env, { id: "reputation", span: "long", mode: "points", param: 369, target: 3000 }).err], ["goalErrRepUnmet", "goalErrRepUnmet"]);
+  same("G3 noch nicht getroffen: ist der Ruf nie gelesen worden, lässt sich keine anlegen", (() => { putChar(env, KEY, { ...base, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5 }] }); const e = make(env, { id: "reputation", span: "long", param: 369, target: 6 }).err; putChar(env, KEY, { ...baseRead, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5, value: 100, min: 0, max: 3000 }] }); return e; })(), "goalErrParam");
   same("G3 unbekannte Fraktion (nicht im Katalog, nicht im Bestand) wird weiter abgelehnt", make(env, { id: "reputation", span: "long", param: 424242, target: 6 }).err, "goalErrParam");
   // Sobald die Fraktion im Bestand steht, rechnet dasselbe Ziel normal
-  putChar(env, KEY, { ...base, reputations: [{ name: "Beutebucht", factionID: 21, standing: 5, value: 100, min: 0, max: 6000 }] });
+  putChar(env, KEY, { ...baseRead, reputations: [{ name: "Beutebucht", factionID: 21, standing: 5, value: 100, min: 0, max: 6000 }] });
   r = goalList(env)[0];
   ok("G3 jetzt im Bestand: dasselbe Ziel rechnet normal (Stufe 5, Ziel 6, 100 von 6000)", near(r.result.progress, 100 / 6000) && r.result.summary !== "Noch nicht getroffen. Der Balken zählt, sobald die Fraktion in deinem Ruffenster steht." && /Beutebucht/.test(r.result.title) && r.result.steps.length === 3, r.result);
+  // Balken nach dem ersten Treffen: Ziel Stufe 6 ohne Start, die Fraktion taucht mit Stufe 4 und halber Stufe auf: Fortschritt etwa 0,25
+  putChar(env, KEY, { ...baseRead, reputations: [{ name: "Orgrimmar", factionID: 76, standing: 5, value: 100, min: 0, max: 3000 }] });
+  setGoals(env, []);
+  same("G3 Ziel Stufe 6 auf noch nicht getroffene Fraktion angelegt", make(env, { id: "reputation", span: "long", param: 21, target: 6 }).err, null);
+  ok("G3 noch nicht getroffen: das Ziel hat noch keinen Start (from)", env.ev("ns.db.goals[1].from") == null, env.ev("ns.db.goals[1].from"));
+  putChar(env, KEY, { ...baseRead, reputations: [{ name: "Beutebucht", factionID: 21, standing: 4, value: 1500, min: 0, max: 3000 }] });
+  r = goalList(env)[0];
+  ok("G3 erstes Treffen (Stufe 4, halbe Stufe, Ziel 6): Fortschritt etwa 0,25, nicht 0", near(r.result.progress, 0.25), r.result.progress);
+  same("G3 erstes Treffen: der Start wurde einmal nachgetragen (Stufe 4)", env.ev("ns.db.goals[1].from"), 4);
+  putChar(env, KEY, { ...baseRead, reputations: [{ name: "Beutebucht", factionID: 21, standing: 5, value: 0, min: 0, max: 6000 }] });
+  r = goalList(env)[0];
+  ok("G3 danach wandert der Start nicht mit: Stufe 5 ist Fortschritt 0,5", near(r.result.progress, 0.5) && env.ev("ns.db.goals[1].from") === 4, r.result.progress);
+  // Seitenfilter: nie eine Fraktion der Gegenseite, auch wenn sie im Bestand steht (die Abfrage per Nummer kann sie liefern)
+  const sideRep = (side, ids) => {
+    putChar(env, KEY, { ...baseRead, faction: side, reputations: ids.map((id) => ({ name: "F" + id, factionID: id, standing: 5, value: 10, min: 0, max: 6000 })) });
+    setGoals(env, []);
+    return {
+      fields: env.ev(`(function() local t = {} for _, f in ipairs(ns.Goals.fields("reputation", "long")[1].values) do t[#t + 1] = f.key end return t end)()`),
+      options: optionsOf("reputation").map((o) => o.goal.param),
+      today: env.ev(`(function() local t = {} for _, f in ipairs(ns.Goals.fields("reputation", "today")[1].values) do t[#t + 1] = f.key end return t end)()`),
+    };
+  };
+  let sr = sideRep("Horde", [76, 72, 21]);
+  ok("G3 Seitenfilter (Horde): die Allianz-Fraktion 72 im Bestand wird nirgends angeboten, 76 und 21 schon", [sr.fields, sr.options, sr.today].every((l) => !l.includes(72) && l.includes(76) && l.includes(21)), sr);
+  same("G3 Seitenfilter (Horde): ein Ziel auf die Allianz-Fraktion 72 wird abgelehnt", make(env, { id: "reputation", span: "long", param: 72, target: 6 }).err, "goalErrParam");
+  sr = sideRep("Alliance", [76, 72, 21]);
+  ok("G3 Seitenfilter (Allianz): die Horde-Fraktion 76 im Bestand wird nirgends angeboten, 72 und 21 schon", [sr.fields, sr.options, sr.today].every((l) => !l.includes(76) && l.includes(72) && l.includes(21)), sr);
+  same("G3 Seitenfilter (Allianz): ein Ziel auf die Horde-Fraktion 76 wird abgelehnt", make(env, { id: "reputation", span: "long", param: 76, target: 6 }).err, "goalErrParam");
+  sr = sideRep(undefined, [76, 72]);
+  ok("G3 Seitenfilter: bei unbekannter Seite wird nichts gefiltert", [sr.fields, sr.options, sr.today].every((l) => l.includes(76) && l.includes(72)), sr);
+  same("G3 Seitenfilter: bei unbekannter Seite wird ein Ziel auf 72 angenommen", make(env, { id: "reputation", span: "long", param: 72, target: 6 }).err, null);
+  r = evalGoal({ id: "reputation", char: KEY, param: 72, target: 6, from: 5 }, { ...baseRead, faction: "Horde", reputations: [{ name: "Stormwind", factionID: 72, standing: 5, value: 10, min: 0, max: 6000 }] });
+  ok("G3 Seitenfilter: ein schon gespeichertes Ziel auf die Gegenseite wird weiter ausgewertet", !r.result.unavailable && r.result.progress > 0, r.result);
   // schlechter Start: der Hinweis steht als erster Weg
   putChar(env, KEY, { ...base, reputations: [{ name: "Holzschlundfeste", factionID: 576, standing: 4 }] });
   r = evalGoal({ id: "reputation", char: KEY, param: 576, target: 5, from: 4 }, { reputations: [{ name: "Holzschlundfeste", factionID: 576, standing: 4 }] });
@@ -2703,9 +2763,11 @@ function ablaufG7_Grenzfaelle(env) {
   bare.exec("ns.db.chars[ns.charKey()].professions = {} ns.db.chars[ns.charKey()].reputations = {} ns.Goals.invalidate()");
   const optionKinds = bare.ev("(function() local t = {} for _, a in ipairs(ns.Goals.available()) do t[#t+1] = a.id end return t end)()");
   ok("G7 keine Berufe und kein Ruf lesbar: keine Beruf- und Ruf-Ziele angeboten, kein Fehler", !optionKinds.includes("profession") && !optionKinds.includes("reputation"), optionKinds);
-  bare.exec(`ns.db.goals = { { id = "profession", char = ns.charKey(), param = "Schmiedekunst", target = 150 }, { id = "reputation", char = ns.charKey(), param = 424242, target = 5 } } ns.Goals.invalidate()`);
+  bare.exec(`ns.db.goals = { { id = "profession", char = ns.charKey(), param = "Schmiedekunst", target = 150 }, { id = "reputation", char = ns.charKey(), param = 76, target = 5 } } ns.Goals.invalidate()`);
   const missing = goalList(bare);
   same("G7 gespeicherte Ziele ohne lesbare Daten: verständliche Hinweise", missing.map((x) => x.result.unavailable), ["reasonGoalNoProfession", "reasonGoalNoRep"]);
+  bare.exec(`ns.db.goals = { { id = "reputation", char = ns.charKey(), param = 424242, target = 5 } } ns.Goals.invalidate()`);
+  same("G7 Ruf-Ziel auf eine Fraktion, die es nirgends gibt: ebenfalls der Hinweis", goalList(bare).map((x) => x.result.unavailable), ["reasonGoalNoRep"]);
   bare.clean("G7 fehlende Schnittstellen");
 
   // geheime Werte
@@ -3934,6 +3996,14 @@ function korrekturK34_Minuten(env) {
   same("K4: 1 Minute (Einzahl) in der Schritt-Zeile", env.ev(`ns.Hub.ui.rows[${stepRow2}].where:GetText()`), "etwa 1 Minute");
   env.exec("ns.Goals.defs.altlevel.evaluate = function() return { progress = 0.5, steps = { { key = 'k', title = 'Winziger Schritt', kind = 'level', benefit = 10, estMinutes = 0.2 } } } end ns.Goals.invalidate() ns.Hub.refresh()");
   same("K4: unter einer Minute in der Schritt-Zeile", env.ev(`ns.Hub.ui.rows[${focus(env, "e.kind == 'step'")}].where:GetText()`), "unter einer Minute");
+  // 0.11.3: ein Hinweisschritt (info, z. B. ein Weg zum Ruf) sieht nicht wie eine Aufgabe aus: kein Haken-Symbol, ein Punkt, blasse Schrift
+  env.exec("ns.Goals.defs.altlevel.evaluate = function() return { progress = 0.5, steps = { { key = 'k', title = 'Echte Aufgabe', kind = 'level', benefit = 10, estMinutes = 5 }, { key = 'w1', title = 'Nur ein Weg', kind = 'other', benefit = 1, info = true, done = false } } } end ns.Goals.invalidate() ns.Hub.refresh()");
+  const rowInfo = (i) => env.ev(`(function() local r = ns.Hub.ui.rows[${i}] return { r.icon:IsShown(), r.title:GetText(), r.where:GetText() } end)()`);
+  const taskInfo = rowInfo(focus(env, "e.kind == 'step' and not e.step.info"));
+  const wayInfo = rowInfo(focus(env, "e.kind == 'step' and e.step.info == true"));
+  same("K4: eine echte Aufgabe zeigt das Symbol, der Hinweisschritt keins", [taskInfo[0], wayInfo[0]], [true, false]);
+  same("K4: der Hinweisschritt beginnt mit einem schlichten Punkt, ohne Zeitangabe", [wayInfo[1], wayInfo[2]], ["• Nur ein Weg", ""]);
+  ok("K4: der Hinweisschritt ist nie 'dran' (keine Hervorhebung als nächster Schritt)", env.ev(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.step.info then return e.isNext == true end end return true end)()`) === false);
   env.exec("ns.setLanguage('en')");
   same("K4: englisch", [env.ev("ns.Planner.minutesText(0.2)"), env.ev("ns.Planner.minutesText(1)")], ["under a minute", "about 1 minute"]);
   env.exec("ns.setLanguage('de')");
@@ -7775,7 +7845,7 @@ function ablaufB1e_KachelnKampf(env) {
   same("B1 ein Klick auf eine ausgegraute Kachel bringt nicht weiter", w.step(), 1);
   env.exec("ns.db.chars[ns.charKey()].reputations = {}");
   w.open();
-  ok("B1 Ruf ohne lesbare Fraktion: die Kachel bleibt wählbar (seit 0.11.3 bietet der Katalog Fraktionen an, die noch nicht getroffen sind)", w.tileEnabled("reputation") === true, w.tileWhy("reputation"));
+  ok("B1 Ruf ohne lesbare Fraktion: ausgegraut mit Grund 'Öffne einmal das Rufänderungsfenster'", w.tileEnabled("reputation") === false && /Rufänderungsfenster/.test(w.tileWhy("reputation")), w.tileWhy("reputation"));
   env.exec("ns.db.chars = { [ns.charKey()] = { name = 'Waldläufer', realm = 'Testrealm', seen = {} } }");
   if (nothing) return env.clean("B1 Kacheln");
   // Kampf: das Fenster bleibt offen, die Knöpfe sind aus, es wird nichts gelesen

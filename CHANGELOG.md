@@ -4,6 +4,17 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.11.3 – 21.11.2026 – Ruf-Ziele: alle Fraktionen wählbar, mit Wegen zum Ruf
+
+- Beim Ziel „Ruf verbessern“ fehlten Fraktionen in der Auswahl. Ursache: GoalHub kannte nur, was das Ruffenster des Spiels gerade zeigte. Jetzt bringt GoalHub eine eigene Liste mit 32 Fraktionen mit (Städte, Dampfdruckkartell, Argentumdämmerung, Holzschlundfeste, Raid- und PvP-Fraktionen und weitere), passend zu deiner Seite.
+- Auch Fraktionen, die du noch nicht getroffen hast, lassen sich als Ziel wählen, sofern GoalHub deinen Ruf schon einmal lesen konnte. Der Balken zählt, sobald die Fraktion in deinem Ruffenster steht, und läuft dann von deiner Stufe an.
+- Fraktionen der Gegenseite (Allianz oder Horde) werden nie angeboten.
+- Die Wege zum Ruf stehen als schlichte Hinweise mit Punkt unter dem Ziel, nicht als abzuhakende Aufgaben.
+- In der Auswahl steht hinter jeder Fraktion deine aktuelle Stufe.
+- Jedes Ruf-Ziel zeigt jetzt, wodurch du den Ruf bekommst (zum Beispiel Quests, Abgaben oder bestimmte Gegner).
+- Die Fraktionsliste und die Wege stammen aus Classic-Wissen und sind für Forever noch nicht im Spiel geprüft. So steht es auch beim Ziel.
+- Nur außerhalb des Spiels geprüft (56.828 Prüfpunkte, 0 Fehler).
+
 ## 0.11.2 – 21.11.2026 – Preise-Kasten am Auktionshaus verschiebbar
 
 - Der Kasten „GoalHub: Preise“ am Auktionshaus lässt sich mit der Maus an einen anderen Platz ziehen. GoalHub merkt sich den Platz. Ein Rechtsklick auf den Kasten setzt ihn zurück an den Standardplatz.

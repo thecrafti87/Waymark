@@ -632,7 +632,7 @@ local function collect()
             else
               -- "dran" ist der erste offene Schritt und alle offenen seiner Gruppe
               local isNext = false
-              if not step.done then
+              if not step.done and not step.info then
                 if not nextSeen then
                   isNext, nextSeen, nextGroup = true, true, step.group
                 elseif step.group and step.group == nextGroup then
@@ -1079,6 +1079,15 @@ local STEP_OPEN_ICON = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
 
 local function fillStepRow(row, entry)
   local step = entry.step
+  if step.info then
+    -- 0.11.3: ein reiner Hinweis (z. B. ein Weg zum Ruf) ist keine Aufgabe: kein Haken-Symbol, ein schlichter Punkt, blass, eingerückt
+    row.icon:Hide()
+    row.title:SetText("• " .. (step.title or ""))
+    Theme.textColor(row.title, "dim")
+    row.where:SetText("")
+    row.reason:SetText("")
+    return
+  end
   row.icon:Show()
   row.icon:SetTexture(step.done and STEP_DONE_ICON or STEP_OPEN_ICON)
   row.title:SetText(step.title or "")
@@ -1423,7 +1432,7 @@ end
 local function bookCompact(row, entry)
   local hint = entry.isNext and entry.step and type(entry.step.hint) == "string" and entry.step.hint ~= ""
   local right = 6
-  local x = 28
+  local x = (entry.step and entry.step.info) and 34 or 28 -- Hinweisschritte sind eingerückt
   local valueText = row.where:GetText()
   local valueW = (type(valueText) == "string" and valueText ~= "") and 90 or 0
   local free = ROW_W - x - right - (valueW > 0 and (valueW + 8) or 0)

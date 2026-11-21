@@ -47,6 +47,28 @@ local function catalogEntry(id)
   return catalog and type(id) == "number" and catalog.byId[id] or nil
 end
 
+-- Seite des Charakters ("Alliance" oder "Horde"), sonst nil (unbekannt: dann wird nichts nach Seite gefiltert)
+local function sideOf(rec)
+  local side = type(rec) == "table" and rec.faction or nil
+  if side == "Alliance" or side == "Horde" then
+    return side
+  end
+  return nil
+end
+
+-- Eine Katalog-Fraktion der Gegenseite (Seite gesetzt und anders als die des Charakters)? Ohne Katalogeintrag oder Seite: nein.
+local function wrongSide(id, side)
+  local entry = catalogEntry(id)
+  return entry ~= nil and entry.side ~= nil and side ~= nil and entry.side ~= side
+end
+
+-- Hat das Lesen des Rufs für diesen Charakter wirklich geklappt (gelesen und mindestens eine Fraktion)? Nur dann heißt "fehlt im Bestand"
+-- auch "noch nicht getroffen". Sonst ist unbekannt, ob die Fraktion fehlt, und es gilt der Hinweis "Ruf nicht lesbar".
+local function repWasRead(rec)
+  return type(rec) == "table" and type(rec.seen) == "table" and rec.seen.reputations ~= nil
+    and type(rec.reputations) == "table" and #rec.reputations > 0
+end
+
 -- Der Schritt zum Ruf, dazu die Wege des Katalogs (0.11.3). Der erste Schritt behält seinen Titel; sein Hinweis nennt, dass darunter die
 -- Wege stehen. Jeder Weg ist ein eigener reiner Hinweisschritt (info = true): er zählt nicht als offener Schritt der Leiste und des Plans.
 -- Ohne Wege im Katalog bleibt der alte Hinweis.
@@ -87,9 +109,10 @@ local function evaluate(goal, ctx)
   end
   local faction = findFaction(rec, goal)
   if not faction or type(faction.standing) ~= "number" then
-    -- Noch nicht getroffen: bei einem Ziel nach Stufe zählt der Balken erst, wenn die Fraktion im Ruffenster steht
+    -- Noch nicht getroffen: nur wenn der Ruf gelesen wurde und die Fraktion im Bestand ganz fehlt (steht sie dort ohne lesbare
+    -- Stufe, ist es "Ruf nicht lesbar"). Bei einem Ziel nach Stufe zählt der Balken erst, wenn die Fraktion im Ruffenster steht.
     local entry = catalogEntry(goal.param)
-    if entry and goal.span ~= "today" and goal.mode ~= "points" then
+    if not faction and entry and repWasRead(rec) and goal.span ~= "today" and goal.mode ~= "points" then
       local want = goal.target or MAX_STANDING
       local name = ns.Factions.name(entry)
       return {
@@ -102,6 +125,13 @@ local function evaluate(goal, ctx)
   end
   local target = goal.target or MAX_STANDING
   local standing = faction.standing
+
+  -- Ein Ziel nach Stufe, das auf "noch nicht getroffen" angelegt wurde, hat keinen Start. Beim ersten Treffen wird er einmal
+  -- nachgetragen (die Stufe jetzt, höchstens eine unter dem Ziel), damit der Balken von dort läuft und nicht bei 0 hängt.
+  -- Das Ziel ist der gespeicherte Eintrag; wie bei den anderen Zielen schreibt die Auswertung hier ein Merkfeld hinein.
+  if goal.span ~= "today" and goal.mode ~= "points" and goal.from == nil then
+    goal.from = math.min(standing, target - 1)
+  end
 
   if goal.span == "today" then
     -- Zuwachs seit dem Anlegen; ohne lesbaren Gesamtwert lässt sich nichts messen
@@ -196,9 +226,11 @@ local function options(ctx)
   end)
   for _, key in ipairs(keys) do
     local rec = ctx.chars[key]
+    local side = sideOf(rec)
     for _, faction in ipairs(rec.reputations or {}) do
-      -- Nur die nächsthöhere Stufe, nie über "Ehrfürchtig" hinaus
-      if type(faction.standing) == "number" and faction.factionID and faction.standing < MAX_STANDING then
+      -- Nur die nächsthöhere Stufe, nie über "Ehrfürchtig" hinaus; Fraktionen der Gegenseite nie
+      if type(faction.standing) == "number" and faction.factionID and faction.standing < MAX_STANDING
+        and not wrongSide(faction.factionID, side) then
         local target = faction.standing + 1
         local label = string.format(L.optRep, faction.name, standingName(target))
         if key ~= ctx.myKey then
@@ -214,29 +246,30 @@ end
 -- Fraktionen des aktuellen Charakters; für "heute" nur die mit lesbarem Gesamtwert
 local function factionsOf(ctx, span)
   local out = {}
+  local side = sideOf(ctx.me)
   for _, faction in ipairs(ctx.me and ctx.me.reputations or {}) do
-    if faction.factionID and type(faction.standing) == "number" and (span ~= "today" or type(faction.value) == "number") then
+    if faction.factionID and type(faction.standing) == "number" and (span ~= "today" or type(faction.value) == "number")
+      and not wrongSide(faction.factionID, side) then
       out[#out + 1] = faction
     end
   end
   return out
 end
 
--- Fraktionen des Katalogs für die Seite des Charakters, die in seinem Bestand fehlen oder dort ohne lesbare Stufe stehen (0.11.3).
--- Ist die Seite unbekannt, kommen alle. Alphabetisch nach Name.
+-- Fraktionen des Katalogs für die Seite des Charakters, die in seinem Bestand fehlen (0.11.3). Nur wenn der Ruf gelesen wurde;
+-- sonst weiß GoalHub nicht, ob sie fehlen. Ist die Seite unbekannt, kommen alle. Alphabetisch nach Name.
 local function unmetFactions(ctx)
   local catalog = ns.Factions
-  if not catalog then
+  if not catalog or not repWasRead(ctx.me) then
     return {}
   end
   local have = {}
-  for _, faction in ipairs(factionsOf(ctx, "long")) do
-    have[faction.factionID] = true
+  for _, faction in ipairs(ctx.me.reputations) do
+    if faction.factionID then
+      have[faction.factionID] = true -- auch eine Fraktion im Bestand ohne lesbare Stufe ist nicht "noch nicht getroffen"
+    end
   end
-  local side = ctx.me and ctx.me.faction
-  if side ~= "Alliance" and side ~= "Horde" then
-    side = nil
-  end
+  local side = sideOf(ctx.me)
   local out = {}
   for _, entry in ipairs(catalog.list) do
     if not have[entry.id] and (entry.side == nil or side == nil or entry.side == side) then
@@ -281,8 +314,13 @@ Goals.register({
     return true
   end,
   validate = function(draft, ctx, span)
-    local faction = findFaction(ctx.me or {}, draft)
-    if not faction and not catalogEntry(draft.param) then
+    local me = ctx.me or {}
+    local faction = findFaction(me, draft)
+    -- Eine Fraktion der Gegenseite wird nie angelegt, auch wenn sie im Bestand steht
+    if wrongSide(draft.param, sideOf(me)) then
+      return "goalErrParam"
+    end
+    if not faction and not (catalogEntry(draft.param) and repWasRead(me)) then
       return "goalErrParam"
     end
     if draft.mode ~= nil and draft.mode ~= "points" and draft.mode ~= "standing" then
@@ -291,7 +329,7 @@ Goals.register({
     if not faction then
       -- Noch nicht getroffen (nur im Katalog): ohne lesbaren Wert geht nur ein langfristiges Ziel nach Stufe
       if span == "today" or draft.mode == "points" then
-        return "goalErrNoValue"
+        return "goalErrRepUnmet"
       end
       return nil
     end

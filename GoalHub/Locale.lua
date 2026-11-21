@@ -527,6 +527,7 @@ local de = {
   goalErrMinAt = "Die Zahl ist zu klein. Der kleinste erlaubte Wert ist %s.",
   goalErrGoldWhole = "Nur ganze Goldbeträge, zum Beispiel 25. Ohne Komma und Punkt.",
   goalErrRepStage = "Wähle eine Stufe, die über deiner aktuellen liegt.",
+  goalErrRepUnmet = "Bei einer Fraktion, die du noch nicht getroffen hast, geht nur ein Ziel nach Stufe.",
 
   -- Meine Ziele: unbekannte Art, Hinweise
   goalUnknownTitle = "Ziel unbekannter Art",
@@ -1303,7 +1304,7 @@ local de = {
   facWayCenarionQuests = "Quests in Silithus erledigen.",
   facWayCenarionScrolls = "Verschlüsselte Schattenhammertexte in der Burg Cenarius abgeben.",
   facWayCenarionAq = "In den Ruinen und im Tempel von Ahn'Qiraj kämpfen.",
-  facWayThoriumStart = "Abgaben in der Sengenden Schlucht machen (zählt bis Wohlwollend).",
+  facWayThoriumStart = "Abgaben in der Sengenden Schlucht machen (zählt bis Freundlich).",
   facWayThoriumBlackrock = "Danach Dunkeleisen, Kernleder, Feuerkerne und Lavakerne beim Vertreter der Bruderschaft in den Schwarzfelstiefen abgeben.",
   facWayHydraxQuests = "Quests von Fürst Hydraxis in Azshara erledigen.",
   facWayHydraxCore = "Im Geschmolzenen Kern kämpfen.",
@@ -1847,6 +1848,7 @@ local en = {
   goalErrMinAt = "The number is too small. The smallest allowed value is %s.",
   goalErrGoldWhole = "Whole gold amounts only, for example 25. No comma or decimal point.",
   goalErrRepStage = "Choose a standing above your current one.",
+  goalErrRepUnmet = "For a faction you haven't met yet, only a goal by standing works.",
 
   -- Meine Ziele: unbekannte Art, Hinweise
   goalUnknownTitle = "Goal of an unknown kind",
@@ -2578,7 +2580,7 @@ local en = {
   tipPriceAuctionator = "Auction house: %s each (Auctionator)",
   valReasonOwn = "Worth about %s together (your price, %d pieces).",
   -- 0.11.3: Fraktionen und Wege zum Ruf
-  facStartsLow = "You start here with bad reputation.",
+  facStartsLow = "Your reputation here starts out low.",
   facName72 = "Stormwind",
   facName47 = "Ironforge",
   facName69 = "Darnassus",
@@ -2618,7 +2620,7 @@ local en = {
   facWayDawnKill = "Wear an Argent Dawn commission, kill undead in the Plaguelands and hand in the Scourgestones.",
   facWayDawnDungeons = "Run Stratholme and Scholomance.",
   facWayDawnQuests = "Complete the cauldron quests in the Western Plaguelands.",
-  facWayTimbermawKill = "Kill Deadwood furbolgs in Felwood and Winterfall furbolgs in Winterspring (counts up to Honored).",
+  facWayTimbermawKill = "Kill Deadwood furbolgs in Felwood and Winterfall furbolgs in Winterspring (counts up to Revered).",
   facWayTimbermawTurnIn = "Hand in Deadwood feathers and Winterfall beads at Timbermaw Hold.",
   facWayCenarionQuests = "Complete quests in Silithus.",
   facWayCenarionScrolls = "Hand in encrypted Twilight texts at Cenarion Hold.",

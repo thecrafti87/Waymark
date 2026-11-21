@@ -883,7 +883,8 @@ local function readFactionByID(id)
     return entry
   end
   local ok, data = try("C_Reputation.GetFactionDataByID", id)
-  if ok and type(data) == "table" and not isSecret(data) and flag(data.isHeader) ~= true then
+  -- Kopfzeile: nur aufnehmen, wenn das Feld lesbar ist und "keine Kopfzeile" sagt (flag liefert nil nur für geheime Werte)
+  if ok and type(data) == "table" and not isSecret(data) and flag(data.isHeader) == false then
     local entry = entryOf(str(data.name), num(data.reaction or data.standingID), num(data.currentStanding),
       num(data.currentReactionThreshold), num(data.nextReactionThreshold))
     if entry then
@@ -891,7 +892,7 @@ local function readFactionByID(id)
     end
   end
   local r = pack(try("GetFactionInfoByID", id))
-  if r[1] and flag(r[10]) ~= true then
+  if r[1] and flag(r[10]) == false then
     -- Reihenfolge: Name, Beschreibung, Stand, min, max, Wert, ...
     return entryOf(str(r[2]), num(r[4]), num(r[7]), num(r[5]), num(r[6]))
   end
@@ -947,8 +948,14 @@ function Compat.reputations()
         have[entry.factionID] = true
       end
     end
+    -- Nur Fraktionen der eigenen Seite (oder beider Seiten) fragen; ist die Seite unbekannt, kommen alle
+    local okSide, side = try("UnitFactionGroup", "player")
+    side = okSide and str(side) or nil
+    if side ~= "Alliance" and side ~= "Horde" then
+      side = nil
+    end
     for _, faction in ipairs(catalog.list) do
-      if not have[faction.id] then
+      if not have[faction.id] and (faction.side == nil or side == nil or faction.side == side) then
         local entry = readFactionByID(faction.id)
         if entry then
           out[#out + 1] = entry
