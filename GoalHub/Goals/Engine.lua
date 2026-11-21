@@ -9,7 +9,9 @@ local ADDON, ns = ...
 --   wantedQuests = optionale Liste von Quest-Nummern (oder Funktion, die sie liefert) }
 -- Ergebnis: { title, progress = 0..1, done, summary, steps = { Schritt }, note = Schlüssel, unavailable = Schlüssel }
 -- Schritt: { key, title, done, detail, hint, kind = "quest"|"dungeon"|"craft"|"gather"|"travel"|"buy"|"sell"|"level"|"other",
---   estMinutes = Zahl oder nil, benefit = 0..100, later = true bei Folgeschritten einer Kette }
+--   estMinutes = Zahl oder nil, benefit = 0..100, later = true bei Folgeschritten einer Kette,
+--   info = true bei reinen Hinweisen, blocked = Text bei gesperrten Schritten (eine Voraussetzung fehlt: nie "dran", nie im Plan),
+--   manual = true bei Schritten, die der Spieler von Hand abhakt (Goals.tickStep) }
 -- Ausgewertet wird im Kern aus gespeicherten Daten. Ausnahmen, immer nur außerhalb des Kampfes: Titel und Gegenstandsdetails
 -- (Compat.questTitle, Compat.itemDetails), Zauber (Compat.spellKnown) und die Startwerte beim Anlegen werden live gelesen.
 -- Im Kampf wird nichts neu berechnet.
@@ -274,6 +276,10 @@ local function normalizeStep(step, index)
     out.kind = "other"
   end
   out.benefit = math.floor(clamp01((tonumber(out.benefit) or 0) / 100) * 100 + 0.5)
+  if type(out.blocked) ~= "string" or out.blocked == "" then
+    out.blocked = nil -- 0.12.0: gesperrt ist ein Schritt nur mit einem Text, der sagt, was fehlt
+  end
+  out.manual = (out.manual == true) or nil
   if type(out.estMinutes) ~= "number" or out.estMinutes ~= out.estMinutes or out.estMinutes < 0 then
     out.estMinutes = nil
   end
@@ -450,12 +456,12 @@ end
 
 -- Alle offenen Schritte aller Ziele als flache Liste (für den Abendplaner in 0.3.0):
 -- { goal = Eintrag aus list(), step = Schritt, kind, benefit, estMinutes, title, hint }
--- Folgeschritte einer Kette (later) sind nicht dabei: nur der nächste Schritt ist dran.
+-- Folgeschritte einer Kette (later) und gesperrte Schritte (blocked) sind nicht dabei: nur der nächste Schritt ist dran.
 function Goals.openSteps()
   local out = {}
   for _, entry in ipairs(Goals.list()) do
     for _, step in ipairs(entry.result.steps) do
-      if not step.done and not step.later and not step.info then
+      if not step.done and not step.later and not step.blocked and not step.info then
         out[#out + 1] = {
           goal = entry, step = step, kind = step.kind, benefit = step.benefit,
           estMinutes = step.estMinutes, title = step.title, hint = step.hint,

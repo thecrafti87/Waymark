@@ -840,7 +840,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Farm/Session.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua", "Auction/Page.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/Guide.lua", "Farm/Session.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua", "Auction/Page.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -6701,7 +6701,7 @@ function ablaufA7_Eingaben(env) {
   // Eingabefelder und Angebot aller Arten
   const kinds = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do local def = ns.Goals.defs[id] out[#out + 1] = { id, def.category, def.icon ~= nil, def.spans ~= nil } end return out end)()`);
   ok("A7 jede Art hat Kategorie, Symbol und Zeiträume", kinds.every((k) => tstring(k[1]) && k[2] === true && k[3] === true), kinds);
-  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free" });
+  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free", guide: "library" });
   const fieldsOk = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do for _, span in ipairs({ "long", "today" }) do local f = ns.Goals.fields(id, span) out[#out + 1] = type(f) == "table" end end return out end)()`);
   ok("A7 fields liefert für jede Art und jeden Zeitraum eine Liste", fieldsOk.every((x) => x === true));
   env.clean("A7");
@@ -13980,6 +13980,313 @@ function ablaufPF12_WertvollesBewertung(env) {
   env.clean("PF12");
 }
 
+// ---------------------------------------------------------------------------
+// 0.12.0 Teil 1: Zielbibliothek (Katalog in Data/Library.lua und die Ziel-Art "Anleitung" in Goals/Guide.lua)
+// ---------------------------------------------------------------------------
+
+// Ein Horde-Jäger auf Stufe 30 mit etwas Ruf, zwei Berufen und leeren Taschen; Sprache Deutsch
+function libWorld(env) {
+  env.exec(`
+    Mock.defineItem(6001, { name = "Mondblume", quality = 1 })
+    local rec = ns.db.chars[ns.charKey()]
+    rec.level = 30 rec.faction = "Horde" rec.class = "HUNTER" rec.money = 5000000
+    rec.reputations = { { name = "Orgrimmar", factionID = 76, standing = 8 }, { name = "Donnerfels", factionID = 81, standing = 5, value = 1200, min = 0, max = 6000 },
+      { name = "Argentumdämmerung", factionID = 529, standing = 4, value = 100, min = 0, max = 3000 } }
+    rec.professions = { { name = "Schmiedekunst", id = 164, rank = 150, max = 225 }, { name = "Kochen", id = 185, rank = 300, max = 300, secondary = true } }
+    rec.bags = {} rec.bank = {} rec.mail = {} rec.equipped = {} rec.questsDone = {} rec.honorTotal = 0
+    rec.seen = rec.seen or {}
+    rec.seen.reputations = time()
+    ns.db.goals = {}
+    ns.setLanguage('de')
+    ns.Goals.invalidate()`);
+}
+
+// Ändert den Bestand des aktuellen Charakters (Lua-Anweisungen mit rec) und wertet neu aus
+const libRec = (env, lua) => env.exec(`local rec = ns.db.chars[ns.charKey()] ${lua} ns.Goals.invalidate()`);
+
+// Offene Schritte (Schlüssel) eines Ziels
+const libOpen = (env, uid) => env.ev(`(function() local o = {} for _, s in ipairs(ns.Goals.openSteps()) do if s.goal.uid == ${JSON.stringify(uid)} then o[#o + 1] = s.step.key end end return o end)()`);
+
+// Die Einträge für den aktuellen Charakter: Schlüssel, Kategorie, Titel, tooEarly
+const libEntries = (env) => env.ev(`(function() local out = {} for _, e in ipairs(ns.Library.entriesFor()) do out[#out + 1] = { key = e.key, cat = e.cat, title = ns.Library.titleOf(e), tooEarly = e.tooEarly } end return out end)()`);
+
+// Prüfeinträge für die Prüfarten (nur im Probelauf, nicht in Library.list)
+const LIB_TEST_ENTRIES = `
+  local function t(key, steps, ordered) ns.Library.byKey[key] = { key = key, cat = "basics", title = "libMount40", why = "libMount40Why", ordered = ordered, steps = steps } end
+  t("t_level", { { key = "s", check = { "level", 40 } } })
+  t("t_item", { { key = "s", check = { "item", 6001, 3 }, name = "libKeyBrd" } })
+  t("t_item1", { { key = "s", check = { "item", 6001 }, name = "libKeyBrd" } })
+  t("t_unknown", { { key = "s", check = { "item", 9999 }, name = "libKeyBrd" } })
+  t("t_quest", { { key = "s", check = { "quest", 555 }, text = "libMount40Learn" } })
+  t("t_rep", { { key = "s", check = { "rep", 81, 6 } } })
+  t("t_gold", { { key = "s", check = { "gold", 20000000 } } })
+  t("t_manual", { { key = "s", check = { "manual" }, text = "libMount40Buy" } })
+  t("t_ord", { { key = "a", check = { "manual" }, text = "libMount40Learn" }, { key = "b", check = { "manual" }, text = "libMount40Buy" } }, true)
+  t("t_free", { { key = "a", check = { "manual" }, text = "libMount40Learn" }, { key = "b", check = { "manual" }, text = "libMount40Buy" } })
+`;
+
+// (a) Der Katalog ist vollständig und stimmig
+function ablaufL1a_Katalog(env) {
+  env.boot();
+  env.advance(2);
+  libWorld(env);
+  const report = env.ev(`(function()
+    local problems, seen = {}, {}
+    local function need(key, where)
+      for _, lang in ipairs({ "de", "en" }) do
+        if type(ns.texts[lang][key]) ~= "string" then problems[#problems + 1] = where .. ": " .. lang .. " fehlt " .. tostring(key) end
+      end
+    end
+    local validCat = {}
+    for _, c in ipairs(ns.Library.categories) do validCat[c.key] = true need(c.title, "Kategorie") need(c.why, "Kategorie") end
+    local width = { level = 2, item = 2, quest = 2, rep = 3, gold = 2, manual = 1 }
+    local needKinds = { level = true, rep = true, item = true }
+    for _, e in ipairs(ns.Library.list) do
+      if seen[e.key] then problems[#problems + 1] = e.key .. ": Schlüssel doppelt" end
+      seen[e.key] = true
+      if ns.Library.byKey[e.key] ~= e then problems[#problems + 1] = e.key .. ": nicht in byKey" end
+      need(e.title, e.key) need(e.why, e.key)
+      if not validCat[e.cat] then problems[#problems + 1] = e.key .. ": Kategorie " .. tostring(e.cat) end
+      if (e.steps == nil) == (e.goal == nil) then problems[#problems + 1] = e.key .. ": entweder steps oder goal" end
+      if e.verified ~= false then problems[#problems + 1] = e.key .. ": verified muss false sein" end
+      if e.goal and not ns.Goals.defs[e.goal.id] then problems[#problems + 1] = e.key .. ": Ziel-Art " .. tostring(e.goal.id) .. " ist nicht registriert" end
+      local stepKeys = {}
+      for _, s in ipairs(e.steps or {}) do
+        local n = width[s.check and s.check[1] or "?"]
+        if not n or #s.check < n then problems[#problems + 1] = e.key .. "/" .. tostring(s.key) .. ": ungültige Prüfung" end
+        if stepKeys[s.key] then problems[#problems + 1] = e.key .. ": Schrittschlüssel doppelt " .. tostring(s.key) end
+        stepKeys[s.key] = true
+        for _, field in ipairs({ "text", "hint", "name" }) do if s[field] then need(s[field], e.key .. "/" .. s.key) end end
+        if (s.check[1] == "manual" or s.check[1] == "quest") and not s.text then problems[#problems + 1] = e.key .. "/" .. s.key .. ": text fehlt" end
+        if s.needs and not needKinds[s.needs[1]] then problems[#problems + 1] = e.key .. "/" .. s.key .. ": needs-Art" end
+      end
+    end
+    return { count = #ns.Library.list, problems = problems, cats = #ns.Library.categories }
+  end)()`);
+  same("L1 Katalog: keine Mängel in Texten, Schlüsseln, Kategorien, Prüfungen und Ziel-Arten", report.problems, []);
+  same("L1 Katalog: 25 feste Einträge in neun Kategorien", [report.count, report.cats], [25, 9]);
+  same("L1 Katalog: Kategorien in der Reihenfolge des Ablaufs", env.ev("(function() local t = {} for i, c in ipairs(ns.Library.categories) do t[i] = c.key end return t end)()"),
+    ["basics", "mounts", "professions", "keys", "access", "reputation", "pvp", "weapons", "raid"]);
+  same("L1 Katalog: die Nummern der Schlüssel und Waffen aus dem Auftrag", env.ev(`(function() local t = {} for _, k in ipairs({ "key_brd", "key_scholo", "key_strat", "key_dm", "key_ubrs", "key_zf", "key_mara", "key_gnomer", "key_sm", "wpn_thunderfury", "wpn_sulfuras", "wpn_benediction", "wpn_rhokdelar", "wpn_quelserrar" }) do t[#t + 1] = ns.Library.byKey[k].steps[1].check[2] end return t end)()`),
+    [11000, 13704, 12382, 18249, 12344, 9240, 17191, 6893, 7146, 19019, 17182, 18608, 18713, 18348]);
+  same("L1 Katalog: Gold in Kupfer (100 und 1.000 Gold), Onyxia nach Seite, Ehre heute", env.ev(`{ ns.Library.byKey.gold100.goal.target, ns.Library.byKey.gold1000.goal.target, ns.Library.byKey.acc_onyxia_horde.goal.param, ns.Library.byKey.acc_onyxia_alliance.goal.param, ns.Library.byKey.pvp_wins3.goal.span, ns.Library.byKey.pvp_wins3.goal.target }`),
+    [1000000, 10000000, "onyxia_horde", "onyxia_alliance", "today", 3]);
+  // Die Texte gibt es in beiden Sprachen, auch die der erzeugten Einträge
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.setLanguage('${lang}')`);
+    const titles = env.ev(`(function() local t = {} for _, e in ipairs(ns.Library.entriesFor()) do t[#t + 1] = ns.Library.titleOf(e) end return t end)()`);
+    ok(`L1 Titel (${lang}): keiner fehlt oder steht in Klammern`, titles.length > 20 && titles.every((x) => tstring(x) && !/^\[/.test(x)), titles);
+  }
+  env.exec("ns.setLanguage('de')");
+  same("L1 Titel: 'Ehrfürchtig bei Donnerfels' und 'Schmiedekunst auf 300 bringen' (de)", env.ev(`(function() local t = {} for _, e in ipairs(ns.Library.entriesFor()) do if e.key == "rep_81" or e.key == "prof_164" then t[e.key] = ns.Library.titleOf(e) end end return t end)()`),
+    { rep_81: "Ehrfürchtig bei Donnerfels", prof_164: "Schmiedekunst auf 300 bringen" });
+  env.clean("L1a");
+}
+
+// (b) bis (e) Prüfarten, Sperre, Reihenfolge, Abhaken
+function ablaufL1b_Pruefarten(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  env.exec(LIB_TEST_ENTRIES);
+  const done = (uid) => entryOf(env, uid).result.done;
+  const step = (uid, i = 0) => entryOf(env, uid).result.steps[i];
+  const guide = (key) => make(env, { id: "guide", param: key }).goal;
+
+  // Stufe
+  const lv = guide("t_level");
+  ok("L1 Prüfung level: Stufe 30 offen, Titel 'Stufe 40 erreichen'", done(lv.uid) === false && step(lv.uid).title === "Stufe 40 erreichen");
+  libRec(env, "rec.level = 40");
+  ok("L1 Prüfung level: Stufe 40 erfüllt", done(lv.uid) === true && step(lv.uid).done === true);
+  // Gegenstand mit Menge: Taschen + Bank + angelegt
+  const it = guide("t_item");
+  ok("L1 Prüfung item (3 Stück): leere Taschen offen, Titel mit Menge und Spielname", done(it.uid) === false && step(it.uid).title === "3 × Mondblume besitzen" && step(it.uid).detail === undefined, step(it.uid));
+  libRec(env, "rec.bags = { { id = 6001, count = 1 } } rec.bank = { { id = 6001, count = 1 } }");
+  ok("L1 Prüfung item: Taschen 1 + Bank 1 = 2 von 3 noch offen", done(it.uid) === false);
+  libRec(env, "rec.equipped = { [16] = { id = 6001, link = 'x' } }");
+  ok("L1 Prüfung item: ein angelegtes Stück zählt 1 mit (3 von 3)", done(it.uid) === true);
+  const it1 = guide("t_item1");
+  libRec(env, "rec.bags = {} rec.bank = {} rec.equipped = {}");
+  ok("L1 Prüfung item (1 Stück): offen, Titel ohne Menge", done(it1.uid) === false && step(it1.uid).title === "Mondblume besitzen");
+  libRec(env, "rec.equipped = { [1] = { id = 6001 } }");
+  ok("L1 Prüfung item: nur angelegt reicht für ein Stück", done(it1.uid) === true);
+  libRec(env, "rec.equipped = {} rec.mail = { { id = 6001, count = 1 } }");
+  ok("L1 Prüfung item: Post zählt (Goals.countItem)", done(it1.uid) === true);
+  // Unbekannter Gegenstand: Katalogname und Hinweis, die Prüfung läuft trotzdem über den Bestand
+  libRec(env, "rec.mail = {}");
+  const unk = guide("t_unknown");
+  same("L1 Prüfung item: das Spiel kennt die Nummer nicht: Katalogname und Hinweis", [step(unk.uid).title, step(unk.uid).detail, done(unk.uid)],
+    ["Schlüssel zur Schattenschmiede besitzen", "GoalHub konnte diesen Gegenstand im Spiel noch nicht nachschlagen.", false]);
+  libRec(env, "rec.bags = { { id = 9999, count = 1 } }");
+  ok("L1 Prüfung item: unbekannter Gegenstand, aber im Bestand: erfüllt", done(unk.uid) === true);
+  // Quest
+  const qu = guide("t_quest");
+  ok("L1 Prüfung quest: offen, Titel aus dem Katalog-Schritt, Quest-Nummer am Schritt", done(qu.uid) === false && step(qu.uid).title === "Quest erledigen: Reiten beim Reitlehrer deines Volkes lernen" && step(qu.uid).questID === 555, step(qu.uid));
+  ok("L1 wantedQuests nennt die Quest-Nummer, solange es ein Ziel dazu gibt", env.ev("(function() for _, q in ipairs(ns.Goals.wantedQuests()) do if q == 555 then return true end end return false end)()") === true);
+  libRec(env, "rec.questsDone = { [555] = true }");
+  ok("L1 Prüfung quest: erledigt", done(qu.uid) === true);
+  // Ruf
+  const rp = guide("t_rep");
+  ok("L1 Prüfung rep: Stufe 5 von 6 offen, Titel nennt Fraktion", done(rp.uid) === false && /^Ruf bei Donnerfels: /.test(step(rp.uid).title), step(rp.uid));
+  libRec(env, "rec.reputations[2].standing = 6");
+  ok("L1 Prüfung rep: Stufe 6 erfüllt", done(rp.uid) === true);
+  // Gold
+  const gd = guide("t_gold");
+  ok("L1 Prüfung gold: 500 Gold von 2.000 offen, Titel mit Geld", done(gd.uid) === false && / besitzen$/.test(step(gd.uid).title), step(gd.uid));
+  libRec(env, "rec.money = 20000000");
+  ok("L1 Prüfung gold: 2.000 Gold erfüllt", done(gd.uid) === true);
+  // Von Hand
+  const mn = guide("t_manual");
+  ok("L1 Prüfung manual: offen, Schritt ist anklickbar (manual), Titel ist der Katalogtext", done(mn.uid) === false && step(mn.uid).manual === true && step(mn.uid).title === "Reittier beim Händler neben dem Reitlehrer kaufen");
+  ok("L1 Fortschritt: 0 von 1 Schritten, Hinweis 'noch nicht geprüft', Titel des Eintrags",
+    entryOf(env, mn.uid).result.summary === "0 von 1 Schritten erledigt" && entryOf(env, mn.uid).result.note === "guideUnverified" && entryOf(env, mn.uid).result.title === "Erstes Reittier", entryOf(env, mn.uid).result);
+  // Ohne gelesene Abschnitte: offen, kein Fehler
+  libRec(env, "rec.bags = nil rec.bank = nil rec.mail = nil rec.equipped = nil rec.reputations = nil rec.questsDone = nil rec.money = nil rec.level = nil");
+  const bare = [it, qu, rp, gd, lv].map((g) => { const r = entryOf(env, g.uid).result; return [r.done, r.unavailable ?? null]; });
+  same("L1 Prüfarten ohne gelesenen Bestand: offen, nicht 'gerade nicht möglich'", bare, [[false, null], [false, null], [false, null], [false, null], [false, null]]);
+
+  // (c) Schrittsperre und (d) Reihenfolge: das erste Reittier
+  libWorld(env);
+  const m40 = env.ev(`(function() local g, e = ns.Library.add("mount40") return { goal = g, err = e } end)()`);
+  ok("L1 Library.add: das Ziel 'Anleitung' wird für den aktuellen Charakter angelegt", m40.goal && m40.goal.id === "guide" && m40.goal.param === "mount40" && m40.err === undefined, m40);
+  let steps = entryOf(env, m40.goal.uid).result.steps;
+  same("L1 Sperre: Stufe 30: Schritt 2 und 3 gesperrt mit Text, Schritt 1 nicht", steps.map((s) => s.blocked ?? null), [null, "Braucht noch Stufe 40", "Braucht noch Stufe 40"]);
+  same("L1 Sperre: gesperrte Schritte sind nicht in openSteps", libOpen(env, m40.goal.uid), ["level"]);
+  same("L1 Reihenfolge: nur der erste offene Schritt ist dran, die anderen später", steps.map((s) => s.later ?? false), [false, true, true]);
+  libRec(env, "rec.level = 40");
+  steps = entryOf(env, m40.goal.uid).result.steps;
+  same("L1 Sperre: Stufe 40: nichts mehr gesperrt", steps.map((s) => s.blocked ?? null), [null, null, null]);
+  same("L1 Reihenfolge: Stufe 40: der zweite Schritt ist dran, der dritte wartet", [libOpen(env, m40.goal.uid), steps.map((s) => s.later ?? false)], [["learn"], [false, false, true]]);
+  same("L1 Schritte tragen kind, manual und Titel aus dem Katalog", steps.map((s) => [s.kind, s.manual ?? false, s.title]),
+    [["level", false, "Stufe 40 erreichen"], ["buy", true, "Reiten beim Reitlehrer deines Volkes lernen"], ["buy", true, "Reittier beim Händler neben dem Reitlehrer kaufen"]]);
+  const free = guide("t_free");
+  const ord = guide("t_ord");
+  same("L1 ohne ordered sind alle offenen Schritte dran, mit ordered nur der erste", [libOpen(env, free.uid), libOpen(env, ord.uid)], [["a", "b"], ["a"]]);
+
+  // (e) Abhaken
+  const tick = (key, value) => env.ev(`(function() local ok, err = ns.Goals.tickStep(${JSON.stringify(m40.goal.uid)}, ${JSON.stringify(key)}, ${value}) return { ok = ok, err = err } end)()`);
+  same("L1 tickStep: ein Schritt ohne Handarbeit (Stufe) lässt sich nicht abhaken", tick("level", true), { err: "goalErrKind" });
+  same("L1 tickStep: ein unbekannter Schritt wird abgelehnt", tick("gibtsnicht", true), { err: "goalErrKind" });
+  same("L1 tickStep: ein fremdes Ziel (kein 'Anleitung') wird abgelehnt", env.ev(`(function() local g = ns.Goals.create({ id = "check", span = "long", text = "x" }) local ok, err = ns.Goals.tickStep(g.uid, "learn", true) return { ok = ok, err = err } end)()`), { err: "goalErrKind" });
+  same("L1 tickStep: eine unbekannte uid wird abgelehnt", env.ev(`(function() local ok, err = ns.Goals.tickStep("gibtsnicht", "learn", true) return { ok = ok, err = err } end)()`), { err: "goalErrKind" });
+  env.exec("Mock.setCombat(true)");
+  same("L1 tickStep: im Kampf nicht, das Häkchen bleibt aus", [tick("learn", true), env.ev(`ns.Goals.byUid(${JSON.stringify(m40.goal.uid)}).ticks.learn`)], [{ err: "goalErrCombat" }, null]);
+  env.exec("Mock.setCombat(false)");
+  same("L1 tickStep: abhaken geht", tick("learn", true), { ok: true });
+  steps = entryOf(env, m40.goal.uid).result.steps;
+  ok("L1 tickStep: Schritt erledigt, Fortschritt 2 von 3, der dritte ist jetzt dran", steps[1].done === true && entryOf(env, m40.goal.uid).result.summary === "2 von 3 Schritten erledigt" && libOpen(env, m40.goal.uid).join() === "buy", [steps, libOpen(env, m40.goal.uid)]);
+  tick("buy", true);
+  ok("L1 tickStep: alle Schritte erledigt: das Ziel ist erreicht", entryOf(env, m40.goal.uid).result.done === true && entryOf(env, m40.goal.uid).result.progress === 1);
+  tick("buy", false);
+  ok("L1 tickStep: das Häkchen lässt sich zurücknehmen, das Ziel ist wieder offen", entryOf(env, m40.goal.uid).result.done === false && entryOf(env, m40.goal.uid).result.steps[2].done === false);
+  env.clean("L1b");
+}
+
+// (f) bis (k) Seite und Klasse, erzeugte Einträge, Anlegen und Stand, unbekannter Eintrag, Kacheln, alte Ziele
+function ablaufL1c_Auswahl(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  const keysOf = () => libEntries(env).map((e) => e.key);
+  const addErr = (key) => env.ev(`(function() local g, e = ns.Library.add(${JSON.stringify(key)}) return { id = g and g.id or false, err = e } end)()`);
+
+  // (f) Seite und Klasse
+  libRec(env, `rec.class = "WARRIOR"`);
+  ok("L1 Klasse: Segnung (Priester) für einen Krieger nicht im Angebot, Quel'Serrar schon", !keysOf().includes("wpn_benediction") && keysOf().includes("wpn_quelserrar") && !keysOf().includes("wpn_rhokdelar"));
+  same("L1 Klasse: Library.add lehnt Segnung für einen Krieger ab", addErr("wpn_benediction"), { id: false, err: "goalErrParam" });
+  same("L1 Klasse: ein Ziel 'Anleitung' für eine fremde Klasse wird abgelehnt", make(env, { id: "guide", param: "wpn_benediction" }).err, "goalErrParam");
+  libRec(env, `rec.class = "PRIEST"`);
+  ok("L1 Klasse: für einen Priester ist die Segnung da", keysOf().includes("wpn_benediction"));
+  ok("L1 Seite: Horde sieht nur den Onyxia-Zugang der Horde", keysOf().includes("acc_onyxia_horde") && !keysOf().includes("acc_onyxia_alliance"));
+  same("L1 Seite: Library.add lehnt den Allianz-Zugang für die Horde ab", addErr("acc_onyxia_alliance"), { id: false, err: "goalErrParam" });
+  libRec(env, `rec.faction = "Alliance"`);
+  ok("L1 Seite: Allianz sieht nur den eigenen Zugang", keysOf().includes("acc_onyxia_alliance") && !keysOf().includes("acc_onyxia_horde"));
+  libRec(env, `rec.faction = "Horde" rec.class = "HUNTER"`);
+  // minLevel filtert nicht, sondern markiert
+  const list = libEntries(env);
+  const flag = (key) => list.find((e) => e.key === key);
+  ok("L1 minLevel: zu früh ist nur markiert (Stufe 30: Zul'Farrak ab 42, Waffen ab 60; Gnomeregan ab 28 nicht)", flag("key_zf") && flag("key_zf").tooEarly === true && flag("key_gnomer") && flag("key_gnomer").tooEarly === undefined && flag("wpn_rhokdelar").tooEarly === true, list.map((e) => [e.key, e.tooEarly]));
+  const catOrder = env.ev(`(function() local rank, last = ns.Library.catIndex, 0 for _, e in ipairs(ns.Library.entriesFor()) do if rank[e.cat] < last then return false end last = rank[e.cat] end return true end)()`);
+  ok("L1 entriesFor: die Kategorien stehen in der Reihenfolge des Ablaufs", catOrder === true);
+
+  // (g) erzeugte Einträge
+  const keys = keysOf();
+  const catOf = (key) => flag(key)?.cat;
+  ok("L1 erzeugt: Ruf nur der eigenen Seite, ohne Stufe 8",
+    keys.includes("rep_81") && keys.includes("rep_529") && keys.includes("rep_21") && !keys.includes("rep_76") && !keys.includes("rep_72") && !keys.includes("rep_47") && catOf("rep_81") === "reputation" && catOf("rep_529") === "reputation", keys.filter((k) => k.startsWith("rep_")));
+  ok("L1 erzeugt: Schlachtfeld-Ruf unter 'PvP', nur die eigene Seite", catOf("rep_729") === "pvp" && catOf("rep_889") === "pvp" && catOf("rep_510") === "pvp" && !keys.includes("rep_730") && !keys.includes("rep_890"));
+  ok("L1 erzeugt: Berufe unter 300 (Schmiedekunst ja, Kochen auf 300 nein)", keys.includes("prof_164") && !keys.includes("prof_185") && catOf("prof_164") === "professions");
+  ok("L1 erzeugt: Stufe 60 nur unter Stufe 60", keys.includes("level60") && catOf("level60") === "basics");
+  libRec(env, "rec.level = 60");
+  ok("L1 erzeugt: auf Stufe 60 gibt es 'Stufe 60 erreichen' nicht mehr", !keysOf().includes("level60"));
+  libRec(env, "rec.level = 30");
+
+  // (h) Anlegen und Stand
+  const st = (key) => env.ev(`ns.Library.state(${JSON.stringify(key)})`);
+  same("L1 state: unbekannter Eintrag liefert nichts", st("gibtsnicht"), null);
+  same("L1 state: Anleitung zuerst offen", st("mount40"), "open");
+  const guideGoal = env.ev(`(function() return ns.Library.add("mount40") end)()`);
+  ok("L1 Library.add (Anleitung): Ziel 'guide' mit param", guideGoal && guideGoal.id === "guide" && guideGoal.param === "mount40" && guideGoal.char === env.ev("ns.charKey()"), guideGoal);
+  same("L1 state: nach dem Anlegen 'added'", st("mount40"), "added");
+  same("L1 Library.add: doppelt anlegen gibt goalErrDuplicate", addErr("mount40"), { id: false, err: "goalErrDuplicate" });
+  libRec(env, "rec.level = 40");
+  env.exec(`ns.Goals.tickStep(${JSON.stringify(guideGoal.uid)}, "learn", true) ns.Goals.tickStep(${JSON.stringify(guideGoal.uid)}, "buy", true)`);
+  same("L1 state: alle Schritte erledigt: 'done'", st("mount40"), "done");
+  // Eintrag mit Ziel: Gold
+  same("L1 state: gold1000 offen, gold100 ebenfalls (anderer Zielwert)", [st("gold1000"), st("gold100")], ["open", "open"]);
+  const goldGoal = env.ev(`(function() return ns.Library.add("gold1000") end)()`);
+  ok("L1 Library.add (Ziel): ein normales Ziel 'gold' mit dem Zielwert in Kupfer", goldGoal && goldGoal.id === "gold" && goldGoal.target === 10000000 && goldGoal.span === "long", goldGoal);
+  same("L1 state: gold1000 'added', gold100 bleibt 'open'", [st("gold1000"), st("gold100")], ["added", "open"]);
+  same("L1 Library.add: das Gold-Ziel doppelt gibt goalErrDuplicate", addErr("gold1000"), { id: false, err: "goalErrDuplicate" });
+  libRec(env, "rec.money = 20000000");
+  same("L1 state: Gold erreicht: 'done'", st("gold1000"), "done");
+  // Erzeugte Einträge und die übrigen Ziel-Arten legen sich an
+  const ids = Object.fromEntries(["level60", "prof_164", "rep_81", "acc_mc", "acc_onyxia_horde", "acc_bwl"].map((k) => [k, addErr(k)]));
+  same("L1 Library.add: Stufe, Beruf, Ruf und Zugänge legen ihr normales Ziel an", ids, { level60: { id: "level" }, prof_164: { id: "profession" }, rep_81: { id: "reputation" }, acc_mc: { id: "questchain" }, acc_onyxia_horde: { id: "questchain" }, acc_bwl: { id: "questchain" } });
+  ok("L1 Library.add: das Ruf-Ziel hat Fraktion, Stufe 8 und Modus Stufe", env.ev(`(function() for _, g in ipairs(ns.db.goals) do if g.id == "reputation" then return g.param == 81 and g.target == 8 and g.mode == "standing" end end return false end)()`) === true);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  same("L1 Library.add: 'Raidbereit' legt sein Ziel an", addErr("raid_ready"), { id: "raidready" });
+  const honorWorks = env.ev("ns.Compat.has('GetPVPSessionStats')");
+  same("L1 Library.add: Ehre heute (nur wenn das Spiel die Zahl liefert)", addErr("pvp_wins3"), honorWorks ? { id: "honor" } : { id: false, err: "reasonOfferNoHonor" });
+
+  // Vorschau
+  libRec(env, "rec.level = 40");
+  const pv = env.ev(`(function() local p = ns.Library.preview("mount40") return { p.kind, p.title, #p.steps, p.done, p.total, p.verified, p.ordered } end)()`);
+  same("L1 preview (Anleitung): Titel, Schritte, erledigt/alle", pv, ["steps", "Erstes Reittier", 3, 1, 3, false, true]);
+  libRec(env, "rec.level = 30");
+  ok("L1 preview: Stufe 30: Schritt 2 gesperrt, ohne ein Ziel anzulegen", env.ev(`(function() local n = #ns.db.goals local p = ns.Library.preview("mount40") return p.steps[2].blocked == "Braucht noch Stufe 40" and n == #ns.db.goals end)()`) === true);
+  const pg = env.ev(`(function() local p = ns.Library.preview("gold100") return { p.kind, #p.explain > 10, #p.measure > 3, p.steps == nil } end)()`);
+  same("L1 preview (Ziel): sagt, was gemessen wird", pg, ["goal", true, true, true]);
+  env.exec("Mock.setCombat(true)");
+  same("L1 preview: im Kampf nichts", env.ev(`(function() local p, e = ns.Library.preview("mount40") return { p = p or false, err = e } end)()`), { p: false, err: "goalErrCombat" });
+  env.exec("Mock.setCombat(false)");
+
+  // (i) Unbekannter Eintrag in einem gespeicherten Ziel
+  env.exec(`ns.db.goals = { { id = "guide", char = ns.charKey(), param = "gibtsnicht", span = "long" } } ns.Goals.invalidate()`);
+  same("L1 unbekannter Schlüssel: 'Diese Anleitung gibt es nicht mehr'", goalList(env)[0].result.unavailable, "reasonGuideGone");
+  same("L1 unbekannter Schlüssel: der Text dazu", env.ev("ns.L.reasonGuideGone"), "Diese Anleitung gibt es in dieser Fassung nicht mehr.");
+
+  // (j) Der Assistent hat weiterhin zehn Kacheln, keine für die Bibliothek
+  wizardWorld(env);
+  const w = wiz(env);
+  w.open();
+  same("L1 Assistent: weiterhin zehn Kacheln wie vorher", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = tile.name:GetText() end return t end)()`),
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel"]);
+  same("L1 Assistent: keine Kategorie 'library' im Angebot, die Art ist aber registriert", env.ev(`{ ${WZ}.state.avail.library == nil, ns.Goals.defs.guide.category }`), [true, "library"]);
+  w.cancel();
+
+  // (k) Alte gespeicherte Ziele laufen unverändert
+  setGoals(env, [{ id: "gold", char: KEY, target: 1000000 }, { id: "counter", char: KEY, text: "Alt", target: 3, count: 1 }, { id: "questchain", char: KEY, param: "moltencore" }]);
+  const before = goalList(env).map((e) => [e.result.title, e.result.done, e.result.unavailable ?? null, e.result.summary]);
+  make(env, { id: "guide", param: "mount60" });
+  const after = goalList(env).filter((e) => e.goal.id !== "guide").map((e) => [e.result.title, e.result.done, e.result.unavailable ?? null, e.result.summary]);
+  same("L1 alte Ziele: Ergebnis vor und nach dem Anlegen einer Anleitung unverändert", after, before);
+  ok("L1 alte Ziele: erreicht/offen wie erwartet (Gold ja, Zähler nein, Questreihe nein)", before[0][1] === true && before[1][1] === false && before[2][1] === false && before.every((b) => b[2] === null), before);
+  env.clean("L1c");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -14287,6 +14594,10 @@ const PLAN = [
   [ablaufPF8_ZweihandNebenhand, BOTH],
   [ablaufPF9_EigenerAbsender, BOTH],
   [ablaufPF12_WertvollesBewertung, BOTH],
+  // 0.12.0 Teil 1: Zielbibliothek
+  [ablaufL1a_Katalog, BOTH],
+  [ablaufL1b_Pruefarten, BOTH],
+  [ablaufL1c_Auswahl, BOTH],
 ];
 
 zusatzStatisch();

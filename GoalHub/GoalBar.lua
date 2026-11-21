@@ -573,7 +573,7 @@ local function detailLine(result)
     end
   end
   for index, step in ipairs(steps) do
-    if not step.done and not step.later then
+    if not step.done and not step.later and not step.blocked then
       if #steps > 1 then
         return string.format(L.barStepOf, index, #steps, step.title or "")
       end

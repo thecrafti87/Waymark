@@ -627,7 +627,7 @@ local function collect()
         if state.expanded[Hub.goalKey(e)] then
           local nextSeen, nextGroup, later = false, nil, 0
           for _, step in ipairs(e.result.steps) do
-            if step.later then
+            if step.later or step.blocked then
               later = later + 1
             else
               -- "dran" ist der erste offene Schritt und alle offenen seiner Gruppe

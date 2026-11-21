@@ -30,6 +30,7 @@ Goals\RaidReady.lua
 Goals\Profession.lua
 Goals\Gold.lua
 Data\Factions.lua
+Data\Library.lua
 Goals\Reputation.lua
 Goals\AltLevel.lua
 Goals\GoldFarm.lua
@@ -41,6 +42,7 @@ Goals\Spell.lua
 Goals\Honor.lua
 Goals\Raid.lua
 Goals\Free.lua
+Goals\Guide.lua
 Farm\Session.lua
 Bridges.lua
 Actions\Dock.lua
