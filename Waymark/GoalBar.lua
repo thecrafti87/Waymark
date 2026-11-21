@@ -256,8 +256,8 @@ local function buildMenu()
     table.insert(UISpecialFrames, "WaymarkGoalMenu")
   end
   m.title = makeText(m.frame, "rowTitle")
-  m.title:SetPoint("TOPLEFT", m.frame, "TOPLEFT", 8, -8)
-  m.title:SetWidth(194)
+  m.title:SetPoint("TOPLEFT", m.frame, "TOPLEFT", Theme.book() and 14 or 8, Theme.book() and -10 or -8)
+  m.title:SetWidth(Theme.book() and 182 or 194)
   pcall(m.title.SetMaxLines, m.title, 1)
   m.items = {}
   local actions = {
@@ -284,14 +284,14 @@ local function buildMenu()
   local entries = { { "favorite", "menuTipFavorite" }, { "note", "menuTipNote" }, { "target", "menuTipTarget" }, { "loot", "menuTipLoot" }, { "remove", "menuTipRemove" } }
   for index, entry in ipairs(entries) do
     local name, tipKey = entry[1], entry[2]
-    local button = newButton(m.frame, 194, 22, function()
+    local button = newButton(m.frame, Theme.book() and 182 or 194, 22, function()
       local uid = menu.uid
       closeMenu()
       if uid then
         actions[name](uid)
       end
     end)
-    button:SetPoint("TOPLEFT", m.frame, "TOPLEFT", 8, -26 - (index - 1) * 24)
+    button:SetPoint("TOPLEFT", m.frame, "TOPLEFT", Theme.book() and 14 or 8, (Theme.book() and -32 or -26) - (index - 1) * 24)
     m.order = m.order or {}
     m.order[index] = name
     attachTip(button, function()
@@ -330,11 +330,11 @@ function Bar.openMenu(uid)
     button:SetShown(visible)
     if visible then
       button:ClearAllPoints()
-      button:SetPoint("TOPLEFT", menu.frame, "TOPLEFT", 8, -26 - shown * 24)
+      button:SetPoint("TOPLEFT", menu.frame, "TOPLEFT", Theme.book() and 14 or 8, (Theme.book() and -32 or -26) - shown * 24)
       shown = shown + 1
     end
   end
-  menu.frame:SetHeight(26 + shown * 24 + 8)
+  menu.frame:SetHeight((Theme.book() and 32 or 26) + shown * 24 + (Theme.book() and 14 or 8))
   menu.frame:ClearAllPoints()
   local x, y, scale = 500, 500, 1
   if Compat.has("GetCursorPosition") then
@@ -1069,7 +1069,7 @@ function Bar.render()
   for index = used + 1, #pool do
     pool[index]:Hide()
   end
-  frame:SetHeight(y + 6)
+  frame:SetHeight(y + (Theme.book() and 8 or 6)) -- Zauberbuch: etwas Luft über dem unteren Rahmen
   Bar.lines = lines
 end
 
@@ -1080,7 +1080,9 @@ function Bar.applyTexts()
   end
   ui.title:SetText(L.barTitle)
   local narrow = flag("barCollapsed", false)
-  if Theme.warm() then
+  if Theme.book() then
+    Skin.glyph(ui.collapse, narrow and "plus" or "minus") -- 0.10.1: Symbole statt Zeichen
+  elseif Theme.warm() then
     setButtonText(ui.collapse, narrow and Theme.NEXT or Theme.PREV)
   else
     setButtonText(ui.collapse, narrow and "+" or "-")
@@ -1108,7 +1110,11 @@ local function build()
   ui.win = Theme.window(frame, { head = true, alpha = DEFAULT_ALPHA, dark = true })
   ui.bg = ui.win.bg
   local warm = Theme.warm()
+  local book = Theme.book()
   local buttonW, buttonH, buttonKind = warm and 18 or 22, 18, warm and "icon" or "normal"
+  if book then
+    buttonW, buttonH = 22, 22 -- 0.10.1: alle Kopf-Knöpfe gleich groß, wie der Schließen-Knopf der anderen Fenster
+  end
   -- Kopfzeile: Titel zum Anfassen, Knöpfe "+" (Ziel hinzufügen), Einklappen, Schließen
   ui.header = CreateFrame("Button", nil, frame)
   ui.header:SetSize(WIDTH, HEAD)
@@ -1116,7 +1122,7 @@ local function build()
   ui.header:RegisterForDrag("LeftButton")
   ui.header:SetScript("OnDragStart", startMoving)
   ui.header:SetScript("OnDragStop", savePosition)
-  ui.title = makeText(ui.header, "window")
+  ui.title = book and Theme.text(ui.header, "window", true) or makeText(ui.header, "window")
   ui.title:SetPoint("LEFT", ui.header, "LEFT", warm and 10 or 8, 0)
   ui.title:SetWidth(100)
   ui.close = newButton(frame, buttonW, buttonH, function()
@@ -1124,26 +1130,39 @@ local function build()
     Bar.applySettings()
     Hub.refreshGoalMenu()
   end, buttonKind)
-  ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, warm and -4 or -5)
+  ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", book and -3 or -4, book and -2 or (warm and -4 or -5))
   setButtonText(ui.close, warm and Theme.CLOSE or "X")
+  if book then
+    Skin.skinClose(ui.close)
+    Skin.raise(ui.close, frame)
+  end
   ui.collapse = newButton(frame, buttonW, buttonH, function()
     settings().barCollapsed = not flag("barCollapsed", false)
     Bar.applyTexts()
     Bar.refresh()
   end, buttonKind)
-  ui.collapse:SetPoint("RIGHT", ui.close, "LEFT", -2, 0)
+  ui.collapse:SetPoint("RIGHT", ui.close, "LEFT", book and -4 or -2, 0)
   ui.add = newButton(frame, buttonW, buttonH, function()
     if ns.GoalWizard then
       ns.GoalWizard.open()
     end
   end, buttonKind)
-  ui.add:SetPoint("RIGHT", ui.collapse, "LEFT", -2, 0)
+  ui.add:SetPoint("RIGHT", ui.collapse, "LEFT", book and -4 or -2, 0)
   setButtonText(ui.add, "+")
+  if book then
+    Skin.glyph(ui.add, "plus")
+    Skin.raise(ui.add, frame)
+    Skin.raise(ui.collapse, frame)
+  end
   ui.gear = newButton(frame, buttonW, buttonH, function()
     Hub.openGoalMenu()
   end, buttonKind)
-  ui.gear:SetPoint("RIGHT", ui.add, "LEFT", -2, 0)
+  ui.gear:SetPoint("RIGHT", ui.add, "LEFT", book and -4 or -2, 0)
   setButtonText(ui.gear, "...")
+  if book then
+    Skin.glyph(ui.gear, "gear")
+    Skin.raise(ui.gear, frame)
+  end
   ui.footer = makeText(frame, "note")
   ui.footer:SetWidth(WIDTH - 20)
   attachTip(ui.gear, function()

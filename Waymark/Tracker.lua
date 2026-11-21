@@ -67,8 +67,14 @@ function Tracker.update()
   height = math.max(14, math.ceil(height))
   ui.titleButton:SetHeight(height)
   ui.time:ClearAllPoints()
-  ui.time:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 8, -(22 + height + 3))
-  ui.frame:SetHeight(22 + height + 3 + 14 + 6 + 20 + 8)
+  if ns.Theme.book() then
+    -- Zauberbuch (0.10.1): Kopfleiste mit dem Titel (26), darunter der Schritt, die Zeit und die Knöpfe mit etwas Luft zum Rahmen
+    ui.time:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 14, -(36 + height + 4))
+    ui.frame:SetHeight(36 + height + 4 + 14 + 8 + 22 + 12)
+  else
+    ui.time:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", 8, -(22 + height + 3))
+    ui.frame:SetHeight(22 + height + 3 + 14 + 6 + 20 + 8)
+  end
 end
 
 local function savePosition()
@@ -81,7 +87,8 @@ end
 local function build()
   local frame = CreateFrame("Frame", "WaymarkTrackerFrame", UIParent)
   ui.frame = frame
-  frame:SetSize(260, 70)
+  local book = ns.Theme.book()
+  frame:SetSize(260, book and 128 or 70) -- Zauberbuch: Kopfleiste mit dem Titel, Platz für den Rahmen
   pcall(frame.SetFrameStrata, frame, "MEDIUM")
   frame:SetMovable(true)
   frame:EnableMouse(true)
@@ -94,17 +101,25 @@ local function build()
   else
     frame:SetPoint("TOP", UIParent, "TOP", 0, -140)
   end
-  Theme.window(frame, { alpha = 0.9, dark = true }) -- Zauberbuch: dunkler Grund, helle Schrift
-  ui.caption = makeText(frame, "section")
-  ui.caption:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -7)
-  ui.caption:SetWidth(244)
+  local win = Theme.window(frame, { alpha = 0.9, dark = true, head = book, title = book }) -- Zauberbuch: Pergament mit Kopfleiste und Rahmen wie alle Fenster
+  if book then
+    ui.caption = win.title
+  else
+    ui.caption = makeText(frame, "section")
+    ui.caption:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -7)
+    ui.caption:SetWidth(244)
+  end
+  local x0, yTitle, yTime = 8, -22, -40
+  if book then
+    x0, yTitle, yTime = 14, -36, -80
+  end
   -- Klick auf den Titel öffnet das Hauptfenster
   ui.titleButton = CreateFrame("Button", nil, frame)
-  ui.titleButton:SetSize(244, 16)
-  ui.titleButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -22)
+  ui.titleButton:SetSize(book and 228 or 244, book and 34 or 16)
+  ui.titleButton:SetPoint("TOPLEFT", frame, "TOPLEFT", x0, yTitle)
   ui.title = makeText(ui.titleButton, "rowTitle")
   ui.title:SetPoint("TOPLEFT", ui.titleButton, "TOPLEFT", 0, 0)
-  ui.title:SetWidth(244)
+  ui.title:SetWidth(book and 228 or 244)
   pcall(ui.title.SetWordWrap, ui.title, true)
   pcall(ui.title.SetMaxLines, ui.title, 2)
   ui.titleButton:SetScript("OnClick", function()
@@ -113,7 +128,7 @@ local function build()
     end)
   end)
   ui.time = makeText(frame, "line")
-  ui.time:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -40)
+  ui.time:SetPoint("TOPLEFT", frame, "TOPLEFT", x0, yTime)
   ui.done = newButton(frame, 96, "", function()
     local active = ns.Planner.active()
     if active and active.goneAt then
@@ -122,7 +137,7 @@ local function build()
       ns.Planner.finish(true)
     end
   end, "primary")
-  ui.done:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -108, 6)
+  ui.done:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", book and -112 or -108, book and 12 or 6)
   ui.cancel = newButton(frame, 96, "", function()
     local active = ns.Planner.active()
     if active and active.goneAt then
@@ -131,7 +146,7 @@ local function build()
       ns.Planner.finish(false)
     end
   end)
-  ui.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -8, 6)
+  ui.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", book and -12 or -8, book and 12 or 6)
   frame:SetScript("OnDragStart", function(self)
     self:StartMoving()
   end)

@@ -13,6 +13,7 @@ local ADDON, ns = ...
 local Compat = ns.Compat
 local L = ns.L
 local Theme = ns.Theme
+local Skin = ns.Skin
 
 local Tiny = {}
 ns.FarmTiny = Tiny
@@ -282,10 +283,11 @@ local function build()
   end)
   -- Kopf: Symbol (Klick öffnet den Reiter Farmen), Titel, Einklappen
   ui.bag = Theme.icon(frame, 20, BAG_ICON)
-  ui.bag:SetPoint("TOPLEFT", frame, "TOPLEFT", 9, -3)
+  local bagX = 9
+  ui.bag:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX, -3)
   ui.bagButton = CreateFrame("Button", nil, frame)
   ui.bagButton:SetSize(22, 22)
-  ui.bagButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -2)
+  ui.bagButton:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX - 1, -2)
   ui.bagButton:SetScript("OnClick", function()
     ns.safe("farmwin:open", function()
       ns.Hub.openTab("farm")
@@ -307,7 +309,17 @@ local function build()
   ui.fold.setText = function(text)
     setLabel(ui.fold, text)
   end
-  ui.fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", Theme.warm() and -26 or -30, -4)
+  if Theme.book() then
+    -- 0.10.1: im Buch ein Symbol statt eines Zeichens (Plus = ausklappen, Minus = einklappen), gleich groß wie der Schließen-Knopf
+    ui.fold:SetSize(22, 22)
+    ui.fold.setText = function(text)
+      Skin.glyph(ui.fold, (text == Theme.NEXT or text == "+") and "plus" or "minus")
+    end
+    ui.fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -29, -2)
+    Skin.raise(ui.fold, frame)
+  else
+    ui.fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", Theme.warm() and -26 or -30, -4)
+  end
   ns.Hub.kit.attachTip(ui.fold, function()
     return settings().tinyCollapsed == true and L.farmTipWinUnfold or L.farmTipWinFold
   end)
@@ -509,7 +521,7 @@ function Tiny.layout()
     button:ClearAllPoints()
     button:SetPoint("TOPLEFT", ui.body, "TOPLEFT", button.waymarkX, -buttonY)
   end
-  ui.frame:SetHeight(buttonY + 22 + 10)
+  ui.frame:SetHeight(buttonY + 22 + (Theme.book() and 16 or 10)) -- Zauberbuch: etwas mehr Luft über dem unteren Rahmen
 end
 
 local function setMoney(block, copper, short)
