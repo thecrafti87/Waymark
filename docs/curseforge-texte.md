@@ -28,7 +28,7 @@ You log in with an hour to play. GoalHub looks at your character and tells you w
 ### Good to know
 
 - **Explains itself.** Every page has a short introduction, and a "?" with the longer explanation.
-- **Three looks.** "Spellbook" (default), "Modern warm" and "Classic".
+- **Three looks.** "Dark" (default, calm and dark with fine gold lines), "Modern warm" and "Classic".
 - **German and English.**
 - **Reads nothing in combat.** The window stays closed while you fight.
 - **Works on its own.** If RestedXP, Questie or Auctionator are installed, GoalHub reads from them while the game runs and finds more. It contains none of their code or data.
