@@ -11,7 +11,9 @@ local ADDON, ns = ...
 -- Schritt: { key, title, done, detail, hint, kind = "quest"|"dungeon"|"craft"|"gather"|"travel"|"buy"|"sell"|"level"|"other",
 --   estMinutes = Zahl oder nil, benefit = 0..100, later = true bei Folgeschritten einer Kette,
 --   info = true bei reinen Hinweisen, blocked = Text bei gesperrten Schritten (eine Voraussetzung fehlt: nie "dran", nie im Plan),
---   manual = true bei Schritten, die der Spieler von Hand abhakt (Goals.tickStep) }
+--   manual = true bei Schritten, die der Spieler von Hand abhakt (Goals.tickStep),
+--   auto = true bei Schritten, die GoalHub selbst prüft und die sich trotzdem von Hand abhaken lassen (Anleitung), ticked = Haken von Hand,
+--   autoDone = die Prüfung ist erfüllt (dann lässt sich der Schritt nicht öffnen), group = alle offenen Schritte einer Gruppe sind "dran" }
 -- Ausgewertet wird im Kern aus gespeicherten Daten. Ausnahmen, immer nur außerhalb des Kampfes: Titel und Gegenstandsdetails
 -- (Compat.questTitle, Compat.itemDetails), Zauber (Compat.spellKnown) und die Startwerte beim Anlegen werden live gelesen.
 -- Im Kampf wird nichts neu berechnet.
@@ -1283,6 +1285,12 @@ function Goals.countItem(rec, itemID)
       if type(item) == "table" and item.id == itemID then
         info[container] = info[container] + (tonumber(item.count) or 1)
       end
+    end
+  end
+  -- 0.12.0 (Fassung 2): der Schlüsselbund (rec.keyring) zählt als Tasche
+  for _, item in ipairs(type(rec.keyring) == "table" and rec.keyring or {}) do
+    if type(item) == "table" and item.id == itemID then
+      info.bags = info.bags + (tonumber(item.count) or 1)
     end
   end
   return info.bags + info.bank + info.mail, info

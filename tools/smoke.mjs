@@ -14166,7 +14166,9 @@ function ablaufL1b_Pruefarten(env) {
 
   // (e) Abhaken
   const tick = (key, value) => env.ev(`(function() local ok, err = ns.Goals.tickStep(${JSON.stringify(m40.goal.uid)}, ${JSON.stringify(key)}, ${value}) return { ok = ok, err = err } end)()`);
-  same("L1 tickStep: ein Schritt ohne Handarbeit (Stufe) lässt sich nicht abhaken", tick("level", true), { err: "goalErrKind" });
+  libRec(env, "rec.level = 30");
+  same("L1 tickStep (Fassung 2): auch ein automatisch geprüfter Schritt (Stufe) lässt sich von Hand abhaken und wieder öffnen", [tick("level", true), entryOf(env, m40.goal.uid).result.steps[0].done, tick("level", false), entryOf(env, m40.goal.uid).result.steps[0].done], [{ ok: true }, true, { ok: true }, false]);
+  libRec(env, "rec.level = 40");
   same("L1 tickStep: ein unbekannter Schritt wird abgelehnt", tick("gibtsnicht", true), { err: "goalErrKind" });
   same("L1 tickStep: ein fremdes Ziel (kein 'Anleitung') wird abgelehnt", env.ev(`(function() local g = ns.Goals.create({ id = "check", span = "long", text = "x" }) local ok, err = ns.Goals.tickStep(g.uid, "learn", true) return { ok = ok, err = err } end)()`), { err: "goalErrKind" });
   same("L1 tickStep: eine unbekannte uid wird abgelehnt", env.ev(`(function() local ok, err = ns.Goals.tickStep("gibtsnicht", "learn", true) return { ok = ok, err = err } end)()`), { err: "goalErrKind" });
@@ -14351,7 +14353,7 @@ function ablaufL2a_Seite(env) {
   const catKeys = env.ev(`(function() local t = {} for _, c in ipairs(ns.Library.categories) do t[#t + 1] = c.key end return t end)()`);
   const expectCats = ["Alle", ...cats].map((name, i) => `${name} (${i === 0 ? entries.length : entries.filter((e) => e.cat === catKeys[i - 1]).length})`);
   same("L2 Gruppen: 'Alle' und jede Kategorie des Katalogs mit der Anzahl in Klammern", lwCats(env), expectCats);
-  ok("L2 Gruppen: 'Alle' ist gewählt (markiert), die Erklärung der Gruppe steht darunter", env.ev(`(function() local c = ${LW}.ui.lib.cats return ns.Hub.isSelected(c[1]) and not ns.Hub.isSelected(c[2]) and ${LW}.ui.lib.catWhy:GetText() end)()`) === "Alle fertigen Ziele für diesen Charakter, nach Gruppen geordnet.");
+  ok("L2 Gruppen: 'Alle' ist gewählt (markiert), die Erklärung der Gruppe steht darunter", env.ev(`(function() local c = ${LW}.ui.lib.cats return ns.Hub.isSelected(c[1]) and not ns.Hub.isSelected(c[2]) and ${LW}.ui.lib.catWhy:GetText() end)()`) === "Alle fertigen Ziele für diesen Charakter, nach Kategorien geordnet.");
   same("L2 Katalogtext: das PvP-Tagesziel heißt ehrlich 'Heute 3 ehrenhafte Siege' (gezählt werden ehrenhafte Siege, keine Schlachtfelder)", entries.find((e) => e.key === "pvp_wins3")?.title, "Heute 3 ehrenhafte Siege");
   same("L2 Alle: Seite 1 zeigt acht Zeilen (mehr als acht Einträge)", [lwRows(env).length, entries.length > 8], [8, true]);
   lwClick(env, "cats[2]"); // Stufe und Gold
@@ -14380,7 +14382,7 @@ function ablaufL2a_Seite(env) {
   same("L2 Suche 'schlüssel': findet Titel und Satz über alle Gruppen (Groß/Klein egal)", lwRows(env).map((r) => r[0]), de.slice(0, 8).map((e) => e.title));
   ok("L2 Suche: mehrere Schlüssel-Einträge werden gefunden", de.length >= 5 && de.filter((e) => e.cat === "keys").length >= 5, de.map((e) => e.key));
   same("L2 Suche: keine Gruppe ist markiert, der Satz sagt, dass die Suche über alle geht", env.ev(`(function() local c = ${LW}.ui.lib.cats local any = false for _, b in ipairs(c) do any = any or ns.Hub.isSelected(b) end return { any, ${LW}.ui.lib.catWhy:GetText(), ${LW}.ui.lib.searchHint:IsShown() } end)()`),
-    [false, "Die Suche geht über alle Gruppen. Lösche das Suchwort, um wieder eine Gruppe zu wählen.", false]);
+    [false, "Die Suche geht über alle Kategorien. Lösche das Suchwort, um wieder eine Kategorie zu wählen.", false]);
   lwSearch(env, "xyzzy");
   same("L2 Suche ohne Treffer: keine Zeilen, der Text sagt, was zu tun ist", [lwRows(env).length, lwEv(env, "empty:GetText()")], [0, "Nichts gefunden. Versuch ein anderes Wort oder wähl links eine Kategorie."]);
   lwSearch(env, "");
@@ -14388,7 +14390,7 @@ function ablaufL2a_Seite(env) {
   // Gruppe ohne Eintrag: eigener Satz
   env.exec(`local rec = ns.db.chars[ns.charKey()] rec.professions = {} ns.Goals.invalidate()`);
   lwClick(env, "cats[4]");
-  same("L2 leere Gruppe (Berufe ohne Beruf unter 300): 'nichts Offenes'", [lwRows(env).length, lwEv(env, "empty:GetText()")], [0, "Hier gibt es für diesen Charakter gerade nichts Offenes."]);
+  same("L2 leere Gruppe (Berufe ohne Beruf unter 300): 'nichts Offenes'", [lwRows(env).length, lwEv(env, "empty:GetText()")], [0, "Du hast noch keinen Beruf. Lerne einen beim Berufslehrer, dann erscheint er hier."]);
   libWorld(env);
   libRec(env, "rec.money = 5000");
   // Suche (Englisch)
@@ -14409,11 +14411,11 @@ function ablaufL2a_Seite(env) {
   lwPick(env, "mount40");
   const enAll = env.ev(`(function() local u = ${LW}.ui local t = { u.heading:GetText(), u.explain:GetText(), u.stepText:GetText(), ns.Hub.buttonText(u.back), ns.Hub.buttonText(u.cancel), u.lib.searchHint:GetText(), u.lib.catWhy:GetText() }
     for _, b in ipairs(u.lib.cats) do t[#t + 1] = ns.Hub.buttonText(b) end return t end)()`);
-  same("L2 Sprache: Überschrift, Satz, Knöpfe und Gruppen auf Englisch", enAll.slice(0, 5), ["Ready-made goals", "Pick a group on the left, then a goal in the middle. On the right you see the steps before you add it.", "", "Back", "Cancel"]);
+  same("L2 Sprache: Überschrift, Satz, Knöpfe und Gruppen auf Englisch", enAll.slice(0, 5), ["Ready-made goals", "Pick a category on the left, then a goal in the middle. On the right you see the steps before you add it.", "", "Back", "Cancel"]);
   same("L2 Sprache: Suchfeld und Gruppen auf Englisch", [enAll[5], enAll[7], enAll[8]], ["Search, for example key", `All (${en.length})`, `Level and gold (${en.filter((e) => e.cat === "basics").length})`]);
   const pvEn = lwPreview(env);
   same("L2 Sprache: Vorschau auf Englisch", [pvEn.title, pvEn.head, pvEn.add, pvEn.unverified, pvEn.steps.length], ["First mount", "0 of 3 steps done", "Add to my goals", "Guide not yet checked in the game.", 3]);
-  ok("L2 Sprache: gesperrte Schritte nennen den Grund auf Englisch, von Hand abzuhakende den Zusatz", pvEn.steps[1][1].startsWith("Needs level 40 first") && pvEn.steps[1][1].includes("you tick this off yourself"), pvEn.steps);
+  ok("L2 Sprache: gesperrte Schritte nennen den Grund auf Englisch, von Hand abzuhakende den Zusatz", pvEn.steps[1][1].startsWith("Needs level 40 first") && pvEn.steps[1][1].includes("You tick this step off later under \"Your goals\" with a click."), pvEn.steps);
   env.exec("ns.setLanguage('de')");
   w.back();
   same("L2 Sprachwechsel zurück: Schritt 1 englisch erst nach Wechsel, hier wieder deutsch", ns_btn(env, "libOpen"), "Fertige Ziele ansehen");
@@ -14427,8 +14429,8 @@ function ablaufL2a_Seite(env) {
   const pv = lwPreview(env);
   same("L2 Vorschau Anleitung: Titel, Satz, Fortschritt, nichts zu früh, ungeprüft-Zeile, Knopf an", [pv.title, pv.why.length > 20, pv.head, pv.note, pv.unverified, pv.add, pv.addOn, pv.reason, pv.pick],
     ["Erstes Reittier", true, "0 von 3 Schritten erledigt", false, "Anleitung noch nicht im Spiel geprüft.", "Zu meinen Zielen hinzufügen", true, "", ""]);
-  same("L2 Vorschau Anleitung: drei Schritte; der gesperrte nennt 'Braucht noch Stufe 40' und 'hakst du selbst ab'", pv.steps.map((s) => [s[0].replace(/^\|T[^|]*\|t /, ""), s[1], s[2]]),
-    [["Stufe 40 erreichen", "", true], ["Reiten beim Reitlehrer deines Volkes lernen", "Braucht noch Stufe 40 · hakst du selbst ab", true], ["Reittier beim Händler neben dem Reitlehrer kaufen", "Braucht noch Stufe 40 · hakst du selbst ab", true]]);
+  same("L2 Vorschau Anleitung: drei Schritte; der gesperrte nennt 'Braucht noch Stufe 40' und 'Diesen Schritt hakst du später ...'", pv.steps.map((s) => [s[0].replace(/^\|T[^|]*\|t /, ""), s[1], s[2]]),
+    [["Stufe 40 erreichen", "", true], ["Reiten beim Reitlehrer deines Volkes lernen", "Braucht noch Stufe 40 · Diesen Schritt hakst du später unter „Deine Ziele“ per Klick ab.", true], ["Reittier beim Händler neben dem Reitlehrer kaufen", "Braucht noch Stufe 40 · Diesen Schritt hakst du später unter „Deine Ziele“ per Klick ab. · Paladine und Hexenmeister bekommen ihr Reittier über eine Klassenquest.", true]]);
   ok("L2 Vorschau: ein offener Schritt trägt das offene Symbol", pv.steps[0][0].includes("ReadyCheck-NotReady"), pv.steps[0][0]);
   lwClick(env, "cats[5]");
   lwPick(env, "key_brd");
@@ -14446,7 +14448,7 @@ function ablaufL2a_Seite(env) {
   lwClick(env, "preview.add");
   same("L2 Hinzufügen (Ziel): das Ziel gibt es, die Zeile sagt 'Schon bei deinen Zielen', der Knopf ist aus, die Meldung steht da, die Seite bleibt",
     [env.ev("#ns.db.goals") - goalsBefore, env.ev(`ns.db.goals[#ns.db.goals].id`), lwRows(env).find((r) => /100 Gold/.test(r[0]))?.[1], lwPreview(env).addOn, lwPreview(env).reason, env.ev(`${LW}.state.step`)],
-    [1, "gold", "Schon bei deinen Zielen", false, "Hinzugefügt. Du findest es unter „Meine Ziele“.", "library"]);
+    [1, "gold", "Schon bei deinen Zielen", false, "Hinzugefügt. Du findest es unter „Deine Ziele“.", "library"]);
   lwClick(env, "preview.add");
   same("L2 zweiter Versuch legt nichts doppelt an", env.ev("#ns.db.goals") - goalsBefore, 1);
   lwClick(env, "cats[1]");
@@ -14491,7 +14493,7 @@ function ablaufL2a_Seite(env) {
   env.exec("Mock.setCombat(true) ns.runHooks('combatStart')");
   const inFight = lwPreview(env);
   same("L2 Kampf auf der Seite: Gruppen, Zeilen und 'Hinzufügen' sind aus, die Vorschau sagt es", [env.ev(`${LW}.ui.lib.cats[1]:IsEnabled()`), env.ev(`${LW}.ui.lib.rows[1]:IsEnabled()`), inFight.addOn, inFight.pick, inFight.title],
-    [false, false, false, "Im Kampf geht das nicht, gleich wieder.", false]);
+    [false, false, false, "", false]); // nur EINE Meldung: unten im Fenster (ui.status), nicht auch in der Vorschau
   const goalsC = env.ev("#ns.db.goals");
   const catBefore = env.ev(`${LW}.state.lib.cat`);
   lwClick(env, "preview.add");
@@ -14572,8 +14574,9 @@ function ablaufL2b_Hub(env) {
   same("L2 Hub: ein zweiter Klick öffnet den Schritt wieder", [progress().summary, env.ev(`ns.Goals.byUid(${JSON.stringify(uid)}).ticks.learn`)], ["1 von 3 Schritten erledigt", null]);
   tick("learn"); tick("buy");
   same("L2 Hub: alle Schritte abgehakt: das Ziel ist erreicht", [progress().done, progress().progress], [true, 1]);
-  // Kampf: nichts passiert
+  // Das Ziel ist erreicht: der Klick auf den Haken fragt erst (Fassung 2), "Ja" nimmt ihn zurück
   tick("buy");
+  env.exec("local y = ns.GoalBar.ui.dialog.yes y._scripts.OnClick(y)");
   env.exec("ns.Hub.refresh()");
   same("L2 Hub: nach dem Zurücknehmen ist 'kaufen' wieder offen", progress().steps[2].done, false);
   // Fehlerweg: tickStep liefert einen Fehler, er steht im Chat
@@ -14649,6 +14652,318 @@ function ablaufL2d_Tooltip(env) {
   same("L2 Tooltip: im Kampf nichts", hover(6893), []);
   env.exec("Mock.setCombat(false)");
   env.clean("L2d");
+}
+
+// ---------------------------------------------------------------------------
+// 0.12.0 nach Gutachten (Fassung 2): Schlüsselbund, Schritte von Hand, Planer, Angebot vorab, Texte
+// ---------------------------------------------------------------------------
+
+// (a) Schlüsselbund: Schlüssel zählen, ohne die Konstante kein Fehler, nie "Kann weg"
+function ablaufL3a_Schluesselbund(env) {
+  kannWegBoot(env);
+  env.exec(`Mock.defineItem(11000, { name = "Blackrock-Schlüssel", quality = 1 })`);
+  const readBags = () => { env.exec("ns.Snapshot.request('bags') ns.Snapshot.flush()"); env.advance(1); };
+  // Ohne Konstante: ein Schlüssel im Behälter -2 wird nicht gelesen, kein Fehler
+  const keyConst = (v) => env.exec(`if Enum and Enum.BagIndex then Enum.BagIndex.Keyring = ${v} end KEYRING_CONTAINER = ${v}`);
+  keyConst("nil");
+  env.exec(`Mock.put(-2, 1, 11000, 1)`);
+  readBags();
+  same("L3 Schlüsselbund ohne Konstante: nichts gelesen, kein Schlüsselbund im Bestand", [env.ev("ns.db.chars[ns.charKey()].keyring == nil"), env.ev("ns.Compat.keyringBag() == nil")], [true, true]);
+  env.exec(`ns.Goals.invalidate()`);
+  const baseline = kannWeg(env).map((f) => f.title);
+  same("L3 vor dem Schlüsselbund: 'Kann weg' kennt die beiden Funde aus den Taschen", baseline, ["Unbekannter Schlüssel", "Verkäufliche Rolle"]);
+  // Mit Konstante, aber ohne Plätze: nichts
+  keyConst("-2");
+  env.exec(`Mock.world.bagSize[-2] = 0`);
+  readBags();
+  same("L3 Schlüsselbund mit Konstante, aber 0 Plätzen: nicht aufgenommen", env.ev("ns.Compat.keyringBag() == nil"), true);
+  // Mit Konstante und Plätzen: Schlüssel zählt
+  env.exec(`Mock.world.bagSize[-2] = 4`);
+  readBags();
+  same("L3 Schlüsselbund gelesen: Behälter -2, ein Eintrag, in rec.keyring (nicht in rec.bags)",
+    env.ev(`(function() local rec = ns.db.chars[ns.charKey()] local n = 0 for _, it in ipairs(rec.bags) do if it.bag == -2 then n = n + 1 end end return { ns.Compat.keyringBag(), rec.keyring and #rec.keyring, rec.keyring and rec.keyring[1].id, n } end)()`), [-2, 1, 11000, 0]);
+  same("L3 Schlüsselbund: Goals.countItem zählt den Schlüssel mit (als Tasche)", env.ev(`(function() local c, info = ns.Goals.countItem(ns.db.chars[ns.charKey()], 11000) return { c, info.bags } end)()`), [1, 1]);
+  const g = env.ev(`(function() ns.db.goals = {} local g = ns.Library.add("key_brd") return g end)()`);
+  ok("L3 Schlüsselbund: 'Schlüssel zu den Schwarzfelstiefen' ist erledigt, das Ziel erreicht", g && entryOf(env, g.uid).result.done === true, g && entryOf(env, g.uid).result);
+  // Nie "Kann weg": verschiebe alle Taschenfunde in den Schlüsselbund
+  env.exec(`ns.db.goals = {} for slot = 1, 8 do local it = Mock.world.bags[0][slot] if it then Mock.put(-2, slot + 1, it.id, it.count) Mock.removeItem(0, slot) end end Mock.world.bagSize[-2] = 12`);
+  readBags();
+  env.fire("QUEST_LOG_UPDATE");
+  env.advance(2);
+  same("L3 Schlüsselbund: Gegenstände dort tauchen nie in 'Kann weg' auf (die Fundstücke aus den Taschen liegen jetzt dort)", kannWeg(env).map((f) => f.title), []);
+  ok("L3 Schlüsselbund: Eintrag in keinem Behälter der Taschenliste (nichts mit bag = -2 in rec.bags)", env.ev(`(function() for _, it in ipairs(ns.db.chars[ns.charKey()].bags) do if it.bag == -2 then return false end end return true end)()`) === true);
+  // Tooltip-Index: ein anderer Charakter mit dem Schlüssel im Schlüsselbund wird als Tasche genannt
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "MAGE", level = 30, money = 1, seen = { bags = time() }, keyring = { { id = 11000, count = 1 } } } ns.Tooltip.index = nil`);
+  ok("L3 Tooltip: der Schlüssel im Schlüsselbund eines anderen Charakters steht als 'in den Taschen'", env.ev("(function() local t = ns.Tooltip.linesFor(11000, nil) for _, l in ipairs(t) do if string.find(l, 'Zweit', 1, true) then return true end end return false end)()") === true, env.ev("ns.Tooltip.linesFor(11000, nil)"));
+  env.clean("L3a");
+}
+
+// (b) Von Hand: jeder Schritt lässt sich abhaken; automatisch erkannte nicht zurücknehmen
+function ablaufL3b_VonHand(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  env.exec(LIB_TEST_ENTRIES);
+  const lv = make(env, { id: "guide", param: "t_level" }).goal;
+  const step = () => entryOf(env, lv.uid).result.steps[0];
+  const tick = (value) => env.ev(`(function() local ok, err = ns.Goals.tickStep(${JSON.stringify(lv.uid)}, "s", ${value}) return { ok = ok, err = err } end)()`);
+  ok("L3 von Hand: ein automatisch geprüfter Schritt (Stufe 40 bei Stufe 30) ist offen und trägt auto", step().done === false && step().auto === true && !step().manual && step().autoDone === undefined, step());
+  same("L3 von Hand: tickStep hakt auch einen automatischen Schritt ab", tick(true), { ok: true });
+  ok("L3 von Hand: der Schritt ist erledigt (von Hand), nicht autoDone, mit Haken", step().done === true && step().ticked === true && step().autoDone === undefined, step());
+  same("L3 von Hand: der Haken lässt sich zurücknehmen", [tick(false), step().done], [{ ok: true }, false]);
+  libRec(env, "rec.level = 40");
+  ok("L3 von Hand: automatisch erfüllt: erledigt und autoDone", step().done === true && step().autoDone === true && step().ticked === undefined, step());
+  same("L3 von Hand: ein automatisch erfüllter Schritt bleibt erledigt, auch nach 'zurücknehmen'", [tick(true), tick(false), step().done, step().autoDone], [{ ok: true }, { ok: true }, true, true]);
+  // Hub: Klick und Tooltips
+  libRec(env, "rec.level = 30");
+  env.exec("ns.setLanguage('de') ns.Hub.refresh()");
+  env.openWin("stock");
+  env.exec("ns.Hub.ui.frame:Show() ns.Goals.invalidate() ns.Hub.refresh()");
+  const card = focus(env, `e.kind == 'goal' and e.entry.uid == ${JSON.stringify(lv.uid)}`);
+  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  const hint = env.ev(`(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == "note" and e.text == ns.L.guideClickHint then n = n + 1 end end return n end)()`);
+  same("L3 Hub: über den Schritten steht einmal 'Klick auf einen Schritt, um ihn von Hand abzuhaken.'", [hint, env.ev("ns.L.guideClickHint")], [1, "Klick auf einen Schritt, um ihn von Hand abzuhaken."]);
+  const row = () => focus(env, "e.kind == 'step' and e.step.key == 's'");
+  const tipOf = () => { env.exec(`local r = ns.Hub.ui.rows[${row()}] Mock.clearTip() GameTooltip._added = nil r._scripts.OnEnter(r)`); return env.ev("table.concat(GameTooltip._added or {}, '|')"); };
+  if (env.variant !== "nothing") ok("L3 Hub: Tooltip eines automatischen offenen Schritts: 'GoalHub hakt diesen Schritt selbst ab ...'", tipOf().includes("GoalHub hakt diesen Schritt selbst ab. Erkennt es ihn nicht, klick hier, um ihn von Hand abzuhaken."), tipOf());
+  env.exec(`local r = ns.Hub.ui.rows[${row()}] r._scripts.OnClick(r)`);
+  same("L3 Hub: ein Klick auf einen automatischen Schritt hakt ihn von Hand ab", env.ev(`ns.Goals.byUid(${JSON.stringify(lv.uid)}).ticks.s`), true);
+  // Ziel ist jetzt erreicht (ein Schritt): Zurücknehmen fragt
+  env.exec(`local r = ns.Hub.ui.rows[${row()}] r._scripts.OnClick(r)`);
+  same("L3 Hub: ein erreichtes Ziel: der Klick auf den Haken fragt erst, der Haken bleibt", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("ns.GoalBar.ui.dialog.text:GetText()"), env.ev(`ns.Goals.byUid(${JSON.stringify(lv.uid)}).ticks.s`)],
+    [true, "Schritt wieder öffnen? Das Ziel gilt dann nicht mehr als erreicht.", true]);
+  env.exec(`local n = ns.GoalBar.ui.dialog.no n._scripts.OnClick(n)`);
+  same("L3 Hub: 'Abbrechen' lässt den Haken stehen", env.ev(`ns.Goals.byUid(${JSON.stringify(lv.uid)}).ticks.s`), true);
+  env.exec(`local r = ns.Hub.ui.rows[${row()}] r._scripts.OnClick(r) local y = ns.GoalBar.ui.dialog.yes y._scripts.OnClick(y)`);
+  same("L3 Hub: 'Ja' nimmt den Haken zurück, das Ziel ist wieder offen", [env.ev(`ns.Goals.byUid(${JSON.stringify(lv.uid)}).ticks.s`), entryOf(env, lv.uid).result.done], [null, false]);
+  // automatisch erkannt: Klick tut nichts, Tooltip sagt es
+  libRec(env, "rec.level = 40");
+  env.exec("ns.Hub.refresh()");
+  env.exec(`local r = ns.Hub.ui.rows[${row()}] r._scripts.OnClick(r)`);
+  same("L3 Hub: ein von GoalHub erkannter Schritt: der Klick ändert nichts", [env.ev(`ns.Goals.byUid(${JSON.stringify(lv.uid)}).ticks.s`), env.ev("ns.GoalBar.ui.dialog.frame:IsShown()")], [null, false]);
+  if (env.variant !== "nothing") ok("L3 Hub: Tooltip eines erkannten Schritts: 'Von GoalHub erkannt.'", tipOf().includes("Von GoalHub erkannt."), tipOf());
+  // Englisch
+  env.exec("ns.setLanguage('en')");
+  same("L3 Englisch: die neuen Sätze", env.ev(`{ ns.L.stepAutoTip, ns.L.stepAutoDoneTip, ns.L.guideClickHint, ns.L.guideUntickAsk, ns.L.barManualHint }`),
+    ["GoalHub ticks this step off by itself. If it does not recognise it, click here to tick it off by hand.", "Recognised by GoalHub.", "Click a step to tick it off by hand.", "Open the step again? The goal then no longer counts as reached.", "To tick off: click the step in the GoalHub window under \"Your goals\"."]);
+  env.clean("L3b");
+}
+
+// (h) Hub: ohne ordered sind alle offenen, nicht gesperrten Schritte hervorgehoben
+function ablaufL3c_HubUngeordnet(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  env.exec(LIB_TEST_ENTRIES);
+  const free = make(env, { id: "guide", param: "t_free" }).goal;
+  const ord = make(env, { id: "guide", param: "t_ord" }).goal;
+  env.openWin("stock");
+  env.exec("ns.Hub.ui.frame:Show() ns.Goals.invalidate() ns.Hub.refresh()");
+  for (const uid of [free.uid, ord.uid]) {
+    const card = focus(env, `e.kind == 'goal' and e.entry.uid == ${JSON.stringify(uid)}`);
+    env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  }
+  const nextOf = (uid) => env.ev(`(function() local out = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.uid == ${JSON.stringify(uid)} then out[#out + 1] = e.isNext end end return out end)()`);
+  same("L3 Hub ohne ordered: beide offenen Schritte sind hervorgehoben", nextOf(free.uid), [true, true]);
+  same("L3 Hub mit ordered: nur der erste Schritt steht da und ist hervorgehoben (der zweite wartet unter 'danach noch ...')", nextOf(ord.uid), [true]);
+  env.exec(`ns.Goals.tickStep(${JSON.stringify(free.uid)}, "a", true) ns.Hub.refresh()`);
+  same("L3 Hub ohne ordered: ein erledigter Schritt ist nicht hervorgehoben, der offene schon", nextOf(free.uid), [false, true]);
+  env.clean("L3c");
+}
+
+// (c) Planer: "Erledigt" hakt einen Schritt der Anleitung ab; Schlüssel- und Waffen-Schritte stehen nicht im Plan
+function ablaufL3d_Planer(env) {
+  env.boot({ before: "Mock.world.player.level = 40" });
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  libRec(env, "rec.level = 40");
+  const g = env.ev(`(function() local g = ns.Library.add("mount40") return g end)()`);
+  env.exec(`ns.Library.add("key_brd") ns.Library.add("wpn_thunderfury") ns.Library.add("key_gnomer") ns.Planner.setBudget(120) ns.Planner.invalidate()`);
+  const plan = () => env.ev(`(function() local p = ns.Planner.plan() local out = {} for _, name in ipairs({ "quick", "items", "rest" }) do for _, c in ipairs(p[name]) do out[#out + 1] = { c.key, c.stepKey or false, c.title } end end return out end)()`);
+  const cands = plan();
+  ok("L3 Planer: der Schritt 'lernen' des Reittiers steht im Plan", cands.some((c) => c[1] === "learn"), cands);
+  ok("L3 Planer: Schritte der Schlüssel und Waffen (Art 'other', keine Zeit) stehen nicht im Plan", !cands.some((c) => c[1] === "have"), cands);
+  same("L3 Planer: alle Schlüssel- und Waffen-Schritte tragen die Art 'other' und keine Minuten", env.ev(`(function() local out = {} for _, key in ipairs({ "key_brd", "key_scholo", "key_strat", "key_dm", "key_ubrs", "key_zf", "key_mara", "key_gnomer", "key_sm", "wpn_thunderfury", "wpn_sulfuras", "wpn_benediction", "wpn_rhokdelar", "wpn_quelserrar" }) do local s = ns.Library.byKey[key].steps[1] if s.kind ~= "other" or s.estMinutes ~= nil then out[#out + 1] = key end end return out end)()`), []);
+  const learn = cands.find((c) => c[1] === "learn");
+  ok("L3 Planer: der Schritt lässt sich starten", env.ev(`ns.Planner.start(${JSON.stringify(learn[0])}, true)`) === true);
+  env.exec("ns.Planner.finish(false)");
+  same("L3 Planer: nur beenden (ohne 'Erledigt') lässt den Schritt offen", env.ev(`ns.Goals.byUid(${JSON.stringify(g.uid)}).ticks.learn`), null);
+  env.exec(`ns.Planner.start(${JSON.stringify(learn[0])}, true) ns.Planner.finish(true)`);
+  same("L3 Planer: 'Erledigt' hakt den Schritt in der Anleitung ab", env.ev(`ns.Goals.byUid(${JSON.stringify(g.uid)}).ticks.learn`), true);
+  ok("L3 Planer: danach ist 'kaufen' dran, 'lernen' nicht mehr im Plan", (() => { const c = plan(); return c.some((x) => x[1] === "buy") && !c.some((x) => x[1] === "learn"); })(), plan());
+  env.clean("L3d");
+}
+
+// (d) Jeder feste und erzeugte Eintrag: unavailable oder Library.add klappt (Duplikate ausgenommen)
+function ablaufL3e_AngebotVorab(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const variants = [];
+  for (const level of [60, 30]) for (const side of ["Horde", "Alliance"]) for (const read of [true, false]) variants.push({ level, side, read });
+  const problems = [];
+  let total = 0;
+  for (const v of variants) {
+    libWorld(env);
+    env.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = ${v.level} rec.faction = "${v.side}" ${v.read ? "" : "rec.reputations = nil rec.seen.reputations = nil"} ns.Goals.invalidate()`);
+    const out = env.ev(`(function()
+      local out = {}
+      for _, e in ipairs(ns.Library.entriesFor()) do
+        ns.db.goals = {} ns.Goals.invalidate()
+        local g, err = ns.Library.add(e.key)
+        out[#out + 1] = { key = e.key, unavailable = e.unavailable or false, ok = g ~= nil, err = err or false }
+      end
+      return out
+    end)()`);
+    for (const r of out) {
+      total++;
+      if (!r.unavailable && !r.ok && r.err !== "goalErrDuplicate") problems.push([JSON.stringify(v), r.key, "Angebot ohne unavailable, add: " + r.err]);
+      if (r.unavailable && r.ok) problems.push([JSON.stringify(v), r.key, "unavailable " + r.unavailable + ", aber add klappt"]);
+    }
+  }
+  same("L3 Angebot vorab: nie ein Angebot ohne 'unavailable', das beim Hinzufügen scheitert (und umgekehrt), alle Varianten", problems, []);
+  ok("L3 Angebot vorab: es wurden viele Einträge geprüft", total > 150, total);
+  // Ruf ungelesen: Ruf-Einträge nennen den Grund
+  libWorld(env);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.reputations = nil rec.seen.reputations = nil ns.Goals.invalidate()`);
+  same("L3 Angebot vorab: Ruf ungelesen: das Ruf-Ziel trägt 'reasonGoalNoRep'", env.ev(`(function() for _, e in ipairs(ns.Library.entriesFor()) do if e.key == "rep_81" then return e.unavailable end end return false end)()`), "reasonGoalNoRep");
+  env.clean("L3e");
+}
+
+// (e) Fraktionen 87, 92, 93 fehlen in der Bibliothek, sind im Assistenten wählbar
+function ablaufL3f_RufAusnahmen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  const keys = env.ev(`(function() local t = {} for _, e in ipairs(ns.Library.entriesFor()) do t[e.key] = true end return t end)()`);
+  same("L3 Ruf: 87, 92 und 93 fehlen in der Bibliothek, andere Fraktionen nicht", [keys.rep_87 ?? false, keys.rep_92 ?? false, keys.rep_93 ?? false, keys.rep_21 ?? false, keys.rep_576 ?? false], [false, false, false, true, true]);
+  same("L3 Ruf: Library.add lehnt sie ab", env.ev(`(function() local a = select(2, ns.Library.add("rep_87")) local b = select(2, ns.Library.add("rep_92")) return { a, b } end)()`), ["goalErrParam", "goalErrParam"]);
+  const fields = env.ev(`(function() local out = {} for _, f in ipairs(ns.Goals.fields("reputation", "long")) do for _, v in ipairs(f.values or {}) do out[#out + 1] = v.key end end return out end)()`);
+  ok("L3 Ruf: im Assistenten (Fraktionsauswahl des Ziels) sind 87, 92 und 93 wählbar", [87, 92, 93].every((id) => fields.includes(id)), fields);
+  same("L3 Ruf: der Satz der Ruf-Einträge ist neutral", env.ev(`ns.Library.whyOf({ why = "libRepWhy" })`), "Ehrfürchtig ist die höchste Rufstufe. Viele Fraktionen geben dafür Rezepte, Ausrüstung oder ein Reittier.");
+  env.clean("L3f");
+}
+
+// (f) Tooltip: bis zu vier Zeilen, die Ziel-Zeile verdrängt keine andere
+function ablaufL3g_Tooltip4(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  env.exec(`Mock.defineItem(11000, { name = "Blackrock-Schlüssel", quality = 1 })
+    ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "MAGE", level = 30, money = 1, seen = { bags = time() }, bags = { { id = 11000, count = 1 } } }
+    ns.Library.add("key_brd") ns.Tooltip.index = nil ns.Tooltip.goalIndex = nil
+    ns.Tooltip.cache["|cff-test|h"] = { mine = "Kopf" } ns.Tooltip.recipeWho = { [11000] = "Zweit" }`);
+  const lines = env.ev(`ns.Tooltip.linesFor(11000, "|cff-test|h")`);
+  same("L3 Tooltip: vier Zeilen (Ziel, andere Charaktere, besser für, Rezept) stehen alle da, die Ziel-Zeile zuerst", [lines.length, /gebraucht für dein Ziel/.test(lines[0])], [4, true]);
+  env.clean("L3g");
+}
+
+// (i) Weitere Texte, Katalog-Korrekturen und Seite (Kategorie, leere Berufe, Kampf, Fenster)
+function ablaufL3h_TexteUndSeite(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  const t = (key) => env.ev(`ns.L.${key}`);
+  same("L3 Katalog: Hinweis Schlüssel zu den Schwarzfelstiefen", t("libKeyBrdHint"), "Stirb im Schwarzfels vor dem Eingang der Schwarzfelstiefen und sprich als Geist mit Franclorn Schmiedevater. Er gibt dir die Questreihe.");
+  same("L3 Katalog: Kategorie Schlüssel und der Satz zum Geschmolzenen Kern", [t("libCatKeysWhy"), t("libAccMcWhy")], ["Schlüssel und Werkzeuge, die in Dungeons Türen, Abkürzungen oder Bosse freischalten.", "Mit dem Zugang kommst du direkt in den Geschmolzenen Kern, ohne jedes Mal durch die Schwarzfelstiefen zu laufen."]);
+  same("L3 Katalog: schnelles Reittier: Stufe, Reiten lernen, Kaufen; geordnet", env.ev(`(function() local e = ns.Library.byKey.mount60 local t = { e.ordered } for _, s in ipairs(e.steps) do t[#t + 1] = s.key .. ":" .. s.check[1] .. ":" .. (s.kind or "") end return t end)()`),
+    [true, "level:level:level", "learn:manual:buy", "buy:manual:buy"]);
+  same("L3 Katalog: Reiten lernen braucht Stufe 60; der Kauf-Schritt beider Reittiere trägt den Hinweis zur Klassenquest", env.ev(`{ ns.Library.byKey.mount60.steps[2].needs[2], ns.L[ns.Library.byKey.mount60.steps[2].text], ns.Library.byKey.mount40.steps[3].hint, ns.Library.byKey.mount60.steps[3].hint, ns.L.libMountClassHint }`),
+    [60, "Schnelles Reiten beim Reitlehrer lernen", "libMountClassHint", "libMountClassHint", "Paladine und Hexenmeister bekommen ihr Reittier über eine Klassenquest."]);
+  same("L3 Texte: überall 'Kategorie' (nicht 'Gruppe') und der Name 'Deine Ziele'", env.ev(`{ ns.L.wizLibWhy, ns.L.wizLibEmptyCat, ns.L.wizLibEmptyProf, ns.L.wizLibAddedMsg, ns.L.wizLibManual, ns.L.wizLibNotNow, ns.L.wizLibMoreSteps }`),
+    ["Wähle links eine Kategorie, dann in der Mitte ein Ziel. Rechts siehst du die Schritte, bevor du es hinzufügst.", "In dieser Kategorie gibt es für diesen Charakter nichts.", "Du hast noch keinen Beruf. Lerne einen beim Berufslehrer, dann erscheint er hier.", "Hinzugefügt. Du findest es unter „Deine Ziele“.", "Diesen Schritt hakst du später unter „Deine Ziele“ per Klick ab.", "geht gerade nicht", "… und %d weitere Schritte"]);
+  ok("L3 Texte: die Einleitung des Hub-Reiters nennt 'Fertige Ziele'", /oder such dir unter „Fertige Ziele“ eins aus/.test(t("stockIntro")), t("stockIntro"));
+  // Seite
+  wizardWorld(env);
+  libWorld(env);
+  const w = wiz(env);
+  env.exec(`${LW}.openLibrary()`);
+  // (4) Berufe ohne Beruf
+  libRec(env, "rec.professions = {}");
+  env.exec(`${LW}.render()`);
+  lwClick(env, "cats[4]");
+  same("L3 Seite: Kategorie Berufe ohne Beruf: der Satz sagt, was zu tun ist", lwEv(env, "empty:GetText()"), "Du hast noch keinen Beruf. Lerne einen beim Berufslehrer, dann erscheint er hier.");
+  libRec(env, "rec.professions = { { name = 'Kochen', id = 185, rank = 300, max = 300, secondary = true } }");
+  env.exec(`${LW}.render()`);
+  same("L3 Seite: Berufe nur auf 300: der allgemeine Satz", lwEv(env, "empty:GetText()"), "In dieser Kategorie gibt es für diesen Charakter nichts.");
+  libRec(env, "rec.professions = { { name = 'Schmiedekunst', id = 164, rank = 150, max = 225 } }");
+  // (9) ab Stufe N: Titel normal, Zustand rechts
+  lwClick(env, "cats[5]");
+  const keyRow = env.ev(`(function() for i, r in ipairs(${LW}.ui.lib.rows) do if r:IsShown() and r.entry and r.entry.key == "key_brd" then return { r.state:GetText(), r.title._color or "" } end end return false end)()`);
+  ok("L3 Seite: 'ab Stufe 48' steht rechts in der Zeile", keyRow && keyRow[0] === "ab Stufe 48", keyRow);
+  // (7) nicht möglich: ein Ruf ohne gelesenen Ruf
+  libRec(env, "rec.reputations = nil rec.seen.reputations = nil");
+  env.exec(`${LW}.render()`);
+  lwClick(env, "cats[7]");
+  const repRows = lwRows(env);
+  ok("L3 Seite: Ruf ungelesen: die Zeilen sagen 'geht gerade nicht'", repRows.length > 0 && repRows.every((r) => r[1] === "geht gerade nicht"), repRows);
+  lwClick(env, "rows[1]");
+  const pvNow = lwPreview(env);
+  same("L3 Seite: die Vorschau nennt den Grund als Satz, der Knopf ist aus", [pvNow.reason, pvNow.addOn], [env.ev("ns.L.reasonGoalNoRep"), false]);
+  libRec(env, "rec.reputations = { { name = 'Donnerfels', factionID = 81, standing = 5, value = 1200, min = 0, max = 6000 } } rec.seen.reputations = time()");
+  env.exec(`${LW}.render()`);
+  ok("L3 Seite: Ruf wieder gelesen: die Zeile ist wieder frei, der Knopf an", lwRows(env).every((r) => r[1] !== "geht gerade nicht") && lwPreview(env).addOn === true, lwRows(env));
+  // (11) Kampf: nur eine Meldung
+  env.exec("Mock.setCombat(true)");
+  env.exec(`${LW}.render()`);
+  same("L3 Seite: im Kampf steht die Meldung nur einmal (unten im Fenster), die Vorschau schweigt", [env.ev(`${LW}.ui.status:GetText()`), lwPreview(env).pick], ["Im Kampf geht das nicht, gleich wieder.", ""]);
+  env.exec("Mock.setCombat(false)");
+  env.exec(`${LW}.render()`);
+  // (4) Viele Schritte mit langen Hinweisen: was nicht mehr passt, wird zu "… und N weitere Schritte", der Tooltip nennt sie
+  env.exec(`local e = { key = "t_many", cat = "basics", title = "libMount40", why = "libMount40Why", verified = false, steps = {} }
+    for i = 1, 6 do e.steps[i] = { key = "s" .. i, check = { "manual" }, text = "libMount40Buy", hint = "libKeyBrdHint" } end
+    ns.Library.byKey.t_many = e ns.Library.list[#ns.Library.list + 1] = e`);
+  env.exec(`${LW}.render()`);
+  lwClick(env, "cats[2]");
+  lwPick(env, "t_many");
+  const many = env.ev(`(function() local pv = ${LW}.ui.lib.preview local n = 0 for _, r in ipairs(pv.steps) do if r.title:IsShown() then n = n + 1 end end
+    return { n, pv.more:IsShown() and pv.more:GetText() or false, pv.moreSteps and #pv.moreSteps or 0 } end)()`);
+  ok("L3 Vorschau: bei zu wenig Platz werden die letzten Schritte zu '… und N weitere Schritte' (gezeigt + N = 6)", many[0] >= 1 && many[0] < 6 && many[1] === `… und ${6 - many[0]} weitere Schritte` && many[2] === 6 - many[0], many);
+  if (env.variant !== "nothing") {
+    env.exec(`Mock.clearTip() GameTooltip._added = nil local h = ${LW}.ui.lib.preview.moreHit h._scripts.OnEnter(h)`);
+    same("L3 Vorschau: der Tooltip der Zeile nennt die ausgeblendeten Schritte", env.ev("#(GameTooltip._added or {})"), 6 - many[0]);
+  }
+  env.exec(`ns.Library.list[#ns.Library.list] = nil ns.Library.byKey.t_many = nil`);
+  env.exec(`${LW}.render()`);
+  // (12) Fenster: wächst um die Mitte und kommt zurück. Der Mock merkt Anker nur im Probelauf: ein Mitschnitt am Fenster ersetzt das.
+  env.exec(`${LW}.ui.frame:Hide()`);
+  env.exec(`${LW}.open()
+    local f = ${LW}.ui.frame
+    Mock.anchor = { "CENTER", UIParent, "CENTER", 120, 40 }
+    f.SetPoint = function(self, ...) Mock.anchor = { ... } end
+    f.ClearAllPoints = function() end
+    f.GetPoint = function() return unpack(Mock.anchor) end`);
+  const before = env.ev(`{ ${LW}.ui.frame:GetWidth(), Mock.anchor[1], Mock.anchor[4], Mock.anchor[5] }`);
+  env.exec(`${LW}.openLibrary()`);
+  const during = env.ev(`(function() local f = ${LW}.ui.frame local a = Mock.anchor return { f:GetWidth(), a[1], a[3], a[4] * f:GetScale(), a[5] * f:GetScale() } end)()`);
+  same("L3 Fenster: auf der Seite 820 breit, an seiner Mitte verankert, die Mitte bleibt (Mock: 500, 500)", during, [820, "CENTER", "BOTTOMLEFT", 500, 500]);
+  env.exec(`${LW}.ui.back._scripts.OnClick(${LW}.ui.back)`);
+  const after = env.ev(`{ ${LW}.ui.frame:GetWidth(), Mock.anchor[1], Mock.anchor[4], Mock.anchor[5], ${LW}.ui.frame:GetScale() }`);
+  same("L3 Fenster: nach dem Verlassen der Seite wieder 500 breit, alte Position, Maßstab 1", after, [before[0], before[1], before[2], before[3], 1]);
+  ok("L3 Fenster: ist am Bildschirm festgehalten (SetClampedToScreen im Quelltext des Fensters; der Mock kennt die Auskunft nicht)", /frame:SetClampedToScreen\(true\)/.test(fs.readFileSync(path.join(addonDir, "GoalWizard.lua"), "utf8")));
+  env.clean("L3h");
+}
+
+// (8c) Leiste: ein Schritt von Hand nennt, wo man ihn abhakt
+function ablaufL3i_LeisteHinweis(env) {
+  env.boot();
+  env.advance(2);
+  libWorld(env);
+  env.exec("ns.setLanguage('de') ns.db.settings.goals.bar = true ns.GoalBar.applySettings()");
+  libRec(env, "rec.level = 40");
+  env.exec(`ns.Library.add("mount40") ns.GoalBar.refresh()`);
+  const tip = () => env.ev(`(function() for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.title:GetText() == "Erstes Reittier" then Mock.clearTip() GameTooltip._added = nil if r._scripts.OnEnter then r._scripts.OnEnter(r) end return table.concat(GameTooltip._added or {}, "|") end end return false end)()`);
+  if (env.variant !== "nothing") {
+    ok("L3 Leiste: der nächste Schritt ist von Hand ('lernen'): der Tooltip sagt, wo man abhakt", String(tip()).includes("Abhaken: im GoalHub-Fenster unter „Deine Ziele“ auf den Schritt klicken."), tip());
+    env.exec(`ns.Goals.tickStep(ns.Goals.list()[1].uid, "learn", true) ns.Goals.tickStep(ns.Goals.list()[1].uid, "buy", true) ns.GoalBar.refresh()`);
+  }
+  env.clean("L3i");
 }
 
 const PLAN = [
@@ -14967,6 +15282,16 @@ const PLAN = [
   [ablaufL2b_Hub, BOTH],
   [ablaufL2c_Leiste, BOTH],
   [ablaufL2d_Tooltip, BOTH],
+  // 0.12.0 nach Gutachten (Fassung 2)
+  [ablaufL3a_Schluesselbund, BOTH],
+  [ablaufL3b_VonHand, BOTH],
+  [ablaufL3c_HubUngeordnet, BOTH],
+  [ablaufL3d_Planer, BOTH],
+  [ablaufL3e_AngebotVorab, BOTH],
+  [ablaufL3f_RufAusnahmen, BOTH],
+  [ablaufL3g_Tooltip4, BOTH],
+  [ablaufL3h_TexteUndSeite, BOTH],
+  [ablaufL3i_LeisteHinweis, BOTH],
 ];
 
 zusatzStatisch();

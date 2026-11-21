@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 
--- Tooltip-Zusatz (0.4.0): bis zu drei kurze Zeilen mit dem Wort "GoalHub" davor an Gegenstands-Tooltips. Dazu (0.10.0) eine Preiszeile, wenn
+-- Tooltip-Zusatz (0.4.0): bis zu vier kurze Zeilen (seit 0.12.0 mit der Ziel-Zeile) mit dem Wort "GoalHub" davor an Gegenstands-Tooltips. Dazu (0.10.0) eine Preiszeile, wenn
 -- GoalHub einen Marktpreis kennt (eigener Scan oder Auctionator, Compat.auctionPrice) mit der Quelle.
 -- Der ganze Rückruf läuft geschützt: ein Fehler darf den Tooltip nie zerstören. Im Kampf wird nichts angehängt.
 -- Das Tooltip ändert nichts im Spiel (nur die eigene Anzeige), darum läuft es nicht über ns.Act.run.
@@ -15,7 +15,7 @@ local Tooltip = { cache = {}, hooked = false }
 ns.Tooltip = Tooltip
 
 local MAX_CHARS = 3
-local MAX_LINES = 3
+local MAX_LINES = 4
 local RECIPE_INDEX_DELAY = 0.5 -- Sekunden nach einer Bestandsänderung
 
 -- Index: itemID -> { [Charakter] = { bags, bank, mail } }. Wird erst bei einer Bestandsänderung (Treasures.invalidate)
@@ -27,9 +27,10 @@ local function buildIndex()
   local index = {}
   for key, rec in pairs(ns.db and ns.db.chars or {}) do
     if type(rec) == "table" then
-      for _, container in ipairs({ "bags", "bank", "mail" }) do
+      for _, container in ipairs({ "bags", "bank", "mail", "keyring" }) do
         for _, item in ipairs(rec[container] or {}) do
           if item.id then
+            local slotName = container == "keyring" and "bags" or container -- der Schlüsselbund zählt als Tasche
             local perItem = index[item.id]
             if not perItem then
               perItem = {}
@@ -40,7 +41,7 @@ local function buildIndex()
               counts = { bags = 0, bank = 0, mail = 0 }
               perItem[key] = counts
             end
-            counts[container] = counts[container] + (item.count or 1)
+            counts[slotName] = counts[slotName] + (item.count or 1)
           end
         end
       end

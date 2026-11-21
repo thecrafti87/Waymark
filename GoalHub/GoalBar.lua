@@ -583,11 +583,25 @@ local function detailLine(result)
   return nil
 end
 
+-- Der nächste offene Schritt (derselbe wie in detailLine), oder nil
+local function nextStepOf(result)
+  for _, step in ipairs(result.steps or {}) do
+    if not step.info and not step.done and not step.later and not step.blocked then
+      return step
+    end
+  end
+  return nil
+end
+
 local function goalTip(e)
   return function()
     local lines = { e.result.title or "", e.def and L[e.def.explainKey] or "" }
     if e.result.summary then
       lines[#lines + 1] = e.result.summary
+    end
+    local nextStep = (not e.result.unavailable and not e.result.detail) and nextStepOf(e.result) or nil
+    if nextStep and nextStep.manual then
+      lines[#lines + 1] = L.barManualHint -- 0.12.0 (Fassung 2): ein Schritt von Hand wird im Fenster abgehakt, nicht in der Leiste
     end
     if e.note and e.note ~= "" then
       lines[#lines + 1] = string.format(L.goalNoteLine, e.note) -- die Notiz gehört dem Spieler

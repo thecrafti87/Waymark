@@ -348,6 +348,10 @@ function Planner.finish(done)
   local minutes = Planner.elapsedSeconds(active, active.goneAt) / 60
   if done then
     Timing.record(active.kind, minutes)
+    -- 0.12.0 (Fassung 2): war der Vorschlag ein Schritt einer Anleitung, ist er mit "Erledigt" auch dort abgehakt (andere Ziele lehnen das ab)
+    if active.goalId and active.stepKey then
+      ns.safe("planner:tickStep", Goals.tickStep, active.goalId, active.stepKey, true)
+    end
   end
   ns.db.activeByChar[ns.charKey()] = nil
   if ns.Tracker then

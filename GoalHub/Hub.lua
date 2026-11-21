@@ -626,6 +626,9 @@ local function collect()
           entries[#entries + 1] = { kind = "note", text = L[e.result.note] }
         end
         if state.expanded[Hub.goalKey(e)] then
+          if e.goal.id == "guide" then
+            entries[#entries + 1] = { kind = "note", text = L.guideClickHint } -- 0.12.0 (Fassung 2): wo man einen Schritt abhakt
+          end
           local nextSeen, nextGroup, later = false, nil, 0
           for _, step in ipairs(e.result.steps) do
             if step.later and not step.blocked then
@@ -640,7 +643,7 @@ local function collect()
                   isNext = true
                 end
               end
-              entries[#entries + 1] = { kind = "step", step = step, isNext = isNext, uid = e.uid }
+              entries[#entries + 1] = { kind = "step", step = step, isNext = isNext, uid = e.uid, goalDone = e.result.done == true }
             end
           end
           if later > 0 then
@@ -1114,11 +1117,13 @@ local function fillStepRow(row, entry)
   else
     Theme.textColor(row.title, "body2")
   end
-  local clickable = step.manual and not step.blocked
+  -- 0.12.0 (Fassung 2): jeder Schritt einer Anleitung (manual oder auto) lässt sich anklicken, solange er nicht gesperrt ist und GoalHub
+  -- ihn nicht schon selbst erkannt hat
+  local clickable = (step.manual or step.auto) and not step.blocked and not step.autoDone
   if step.estMinutes then
     row.where:SetText(Planner.minutesText(step.estMinutes))
   else
-    row.where:SetText((clickable and not step.done) and L.stepManualShort or "") -- 0.12.0: ein Schritt von Hand: der Klick hakt ihn ab
+    row.where:SetText((clickable and step.manual and not step.done) and L.stepManualShort or "") -- 0.12.0: ein Schritt von Hand: der Klick hakt ihn ab
   end
   row.reason:SetText(stepSubText(entry) or "")
 end
@@ -1636,8 +1641,15 @@ local function rowTooltip(row)
     if entry.step.hint then
       lines[#lines + 1] = entry.step.hint
     end
-    if entry.step.manual and not entry.step.blocked then
-      lines[#lines + 1] = L.stepManualTip -- 0.12.0: ein Klick hakt den Schritt ab oder öffnet ihn wieder
+    local step = entry.step
+    if (step.manual or step.auto) and not step.blocked then
+      if step.autoDone then
+        lines[#lines + 1] = L.stepAutoDoneTip -- erkannt: der Klick tut nichts
+      elseif step.auto and not step.ticked then
+        lines[#lines + 1] = L.stepAutoTip -- GoalHub hakt selbst ab; erkennt es den Schritt nicht, hilft der Klick
+      else
+        lines[#lines + 1] = L.stepManualTip -- 0.12.0: ein Klick hakt den Schritt ab oder öffnet ihn wieder
+      end
     end
     return lines
   elseif entry.kind == "char" then
@@ -1975,12 +1987,22 @@ local function buildRow(index)
       elseif entry and entry.kind == "step" then
         -- 0.12.0: ein Schritt "von Hand" (Anleitung): der Klick hakt ihn ab oder öffnet ihn wieder; gesperrte Schritte reagieren nicht
         local step = entry.step
-        if step and step.manual and not step.blocked and entry.uid and button ~= "RightButton" then
-          local done, err = Goals.tickStep(entry.uid, step.key, not step.done)
-          if not done then
-            ns.print(Goals.errorText(err or "goalErrKind"))
+        if step and (step.manual or step.auto) and not step.blocked and not step.autoDone and entry.uid and button ~= "RightButton" then
+          local function tick()
+            local done, err = Goals.tickStep(entry.uid, step.key, not step.done)
+            if not done then
+              ns.print(Goals.errorText(err or "goalErrKind"))
+            end
+            Hub.refreshGoals()
           end
-          Hub.refreshGoals()
+          if step.done and entry.goalDone and ns.GoalBar then
+            -- Das Ziel ist erreicht: ein Haken zurück öffnet es wieder, darum erst fragen
+            ns.GoalBar.dialog({ text = L.guideUntickAsk, yes = L.btnOk, onYes = function()
+              tick()
+            end })
+          else
+            tick()
+          end
         end
       elseif entry and entry.kind == "restheading" then
         state.restOpen = not state.restOpen

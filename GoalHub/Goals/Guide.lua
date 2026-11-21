@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Ziel "Anleitung" (0.12.0, nur langfristig): Schritt für Schritt zu einem Ziel aus der Zielbibliothek (Data/Library.lua).
 -- param ist der Schlüssel des Eintrags; die Schritte kommen aus dem Katalog und werden aus dem gespeicherten Bestand geprüft:
 --   level (Stufe), item (Besitz in Taschen, Bank, Post und angelegt), quest (erledigt), rep (Rufstufe), gold (Kontostand)
---   und manual (von Hand abgehakt: goal.ticks[Schrittschlüssel], siehe Goals.tickStep).
+--   und manual (von Hand abgehakt: goal.ticks[Schrittschlüssel], siehe Goals.tickStep). Von Hand abhaken geht bei JEDEM Schritt.
 -- Ein Schritt mit needs bleibt gesperrt (blocked = Text), bis die weitere Voraussetzung erfüllt ist. Gesperrte Schritte sind nie "dran".
 -- Alle Daten sind Classic-Wissen und im Spiel nicht geprüft; das Ergebnis trägt deshalb den Hinweis "noch nicht geprüft".
 -- Diese Art erscheint nicht als Kachel im Assistenten (Kategorie "library"): die Oberfläche legt sie über Library.add an.
@@ -107,9 +107,15 @@ function Goals.guideSteps(entry, rec, ticks)
   for _, def in ipairs(entry.steps or {}) do
     local check = def.check
     local kind = check[1]
+    -- 0.12.0 (Fassung 2): jeder Schritt lässt sich von Hand abhaken (ticks), auch ein automatisch geprüfter: die Katalogdaten sind für
+    -- Forever ungeprüft. Erledigt ist er, wenn die Prüfung erfüllt ist ODER ein Haken von Hand steht.
+    local ticked = ticks[def.key] == true
+    local autoDone = kind ~= "manual" and checkDone(check, rec, {}, def.key) or false
     local step = {
       key = def.key, kind = def.kind or "other", benefit = 40, estMinutes = def.estMinutes, hint = def.hint and L[def.hint] or nil,
-      done = checkDone(check, rec, ticks, def.key),
+      done = autoDone or ticked, ticked = ticked or nil, auto = (kind ~= "manual") or nil, autoDone = autoDone or nil,
+      -- ohne "ordered" sind alle offenen Schritte gleich dran (die Oberfläche hebt alle einer Gruppe hervor)
+      group = (not entry.ordered) and "guide" or nil,
     }
     if kind == "manual" then
       step.manual = true
@@ -195,8 +201,9 @@ local function wantedQuests()
   return out
 end
 
--- Hakt einen von Hand zu erledigenden Schritt eines Ziels "Anleitung" ab (value wahr) oder nimmt das Häkchen zurück (sonst).
--- Nur Schritte mit Prüfung "manual" gehen, nie im Kampf. Liefert true oder nil und einen Fehler-Schlüssel.
+-- Hakt einen Schritt eines Ziels "Anleitung" von Hand ab (value wahr) oder nimmt das Häkchen zurück (sonst).
+-- Geht bei jedem Schritt der Anleitung (0.12.0, Fassung 2), nie im Kampf. Ein automatisch erfüllter Schritt bleibt erledigt, auch
+-- wenn der Haken fehlt. Liefert true oder nil und einen Fehler-Schlüssel.
 function Goals.tickStep(uid, stepKey, value)
   if ns.inCombat() then
     return nil, "goalErrCombat"
@@ -211,7 +218,7 @@ function Goals.tickStep(uid, stepKey, value)
   end
   local found = false
   for _, def in ipairs(entry.steps) do
-    if def.key == stepKey and def.check[1] == "manual" then
+    if def.key == stepKey then
       found = true
     end
   end

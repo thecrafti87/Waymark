@@ -1174,13 +1174,25 @@ local function stackBelow(fs, prev, gap)
   fs:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -gap)
 end
 
--- Fensterbreite: auf dieser Seite breiter, sonst wie vorher; bleibt der Bildschirm zu klein, wird das Fenster verkleinert
+-- Fensterbreite: auf dieser Seite breiter, sonst wie vorher. Das Fenster wächst um seine Mitte (gleich viel nach links und rechts) und
+-- bleibt im Bild (SetClampedToScreen ist beim Bau gesetzt); beim Verlassen der Seite kommen alte Breite und Position zurück.
+-- Bleibt der Bildschirm zu klein, wird das Fenster verkleinert (eigene Rechnung: Hub.fitToScreen misst am Hauptfenster, nicht an diesem).
 local function applyLayout(isLib)
   if not ui.frame or ui.layoutLib == isLib then
     return
   end
   ui.layoutLib = isLib
   local contentW = isLib and (LIB_W - (WIN_W - CONTENT_W)) or CONTENT_W
+  local centerX, centerY
+  if isLib then
+    -- Position merken (zum Zurückstellen) und die Mitte lesen (das Fenster steht jetzt noch in Maßstab 1)
+    local okPoint, point, rel, relPoint, x, y = pcall(ui.frame.GetPoint, ui.frame, 1)
+    ui.savedAnchor = (okPoint and point) and { point, rel, relPoint, x, y } or nil
+    local okCenter, cx, cy = pcall(ui.frame.GetCenter, ui.frame)
+    if okCenter and type(cx) == "number" and type(cy) == "number" and cx == cx and cy == cy then
+      centerX, centerY = cx, cy
+    end
+  end
   ui.frame:SetWidth(isLib and LIB_W or WIN_W)
   ui.heading:SetWidth(contentW)
   ui.explain:SetWidth(contentW)
@@ -1200,11 +1212,29 @@ local function applyLayout(isLib)
         end
       end
     end)
-    Compat.callMethod(ui.frame, "SetScale", (type(scale) == "number" and scale > 0.3) and scale or 1)
+    scale = (type(scale) == "number" and scale > 0.3) and scale or 1
+    Compat.callMethod(ui.frame, "SetScale", scale)
     ui.scaled = true
-  elseif ui.scaled then
-    Compat.callMethod(ui.frame, "SetScale", 1)
-    ui.scaled = false
+    if centerX then
+      -- Die Mitte bleibt, wo sie war: die Verschiebung in Einheiten des neuen Maßstabs
+      pcall(function()
+        ui.frame:ClearAllPoints()
+        ui.frame:SetPoint("CENTER", UIParent, "BOTTOMLEFT", centerX / scale, centerY / scale)
+      end)
+    end
+  else
+    if ui.scaled then
+      Compat.callMethod(ui.frame, "SetScale", 1)
+      ui.scaled = false
+    end
+    local saved = ui.savedAnchor
+    ui.savedAnchor = nil
+    if saved then
+      pcall(function()
+        ui.frame:ClearAllPoints()
+        ui.frame:SetPoint(saved[1], saved[2] or UIParent, saved[3] or saved[1], saved[4] or 0, saved[5] or 0)
+      end)
+    end
   end
 end
 
@@ -1229,6 +1259,30 @@ local function libAdd()
   render()
 end
 
+-- Höhe eines Textes in der Vorschau (die Texte brechen um): gelesen, sonst eine Zeile
+local function previewHeight(fs)
+  local okH, height = pcall(fs.GetStringHeight, fs)
+  if okH and type(height) == "number" and height == height and height > 0 then
+    return math.ceil(height)
+  end
+  return 14
+end
+
+-- Der Eintrag mit diesem Schlüssel aus der Liste für den Charakter (mit unavailable), oder nil
+local function libEntryOf(key)
+  for _, entry in ipairs(lib.all) do
+    if entry.key == key then
+      return entry
+    end
+  end
+  return nil
+end
+
+local PV_HEIGHT = WIN_H - 190
+local PV_AVAILABLE = PV_HEIGHT - 96 -- darunter stehen "noch nicht geprüft" (bis 2 Zeilen ab Unterkante 66), die Rückmeldung und der Knopf
+local PV_GAP = 4 -- Abstand zwischen zwei Schritten
+local PV_MORE_COST = 22 -- Platz der Zeile "… und N weitere Schritte"
+
 local function libRenderPreview(p, ctx, combat)
   local pv = p.preview
   local Library = ns.Library
@@ -1237,7 +1291,7 @@ local function libRenderPreview(p, ctx, combat)
     preview, errKey = Library.preview(lib.sel, ctx)
   end
   if combat then
-    pv.pick:SetText(L.goalErrCombat)
+    pv.pick:SetText("") -- im Kampf sagt es schon die Zeile unten im Fenster (nur eine Meldung)
   elseif not lib.sel then
     pv.pick:SetText(L.wizLibPickOne)
   elseif not preview then
@@ -1246,9 +1300,11 @@ local function libRenderPreview(p, ctx, combat)
     pv.pick:SetText("")
   end
   local showing = preview ~= nil
-  for _, part in ipairs({ pv.title, pv.why, pv.note, pv.head, pv.kind, pv.explain }) do
+  for _, part in ipairs({ pv.title, pv.why, pv.note, pv.head, pv.kind, pv.explain, pv.more }) do
     part:SetShown(false)
   end
+  pv.moreHit:Hide()
+  pv.moreSteps = nil
   for _, row in ipairs(pv.steps) do
     row.title:Hide()
     row.sub:Hide()
@@ -1256,58 +1312,96 @@ local function libRenderPreview(p, ctx, combat)
     row.step = nil
   end
   local state_ = showing and lib.states[lib.sel] or nil
+  local entryNow = showing and libEntryOf(lib.sel) or nil
+  local notNow = (state_ == "open" and entryNow and entryNow.unavailable) or nil -- Grund-Schlüssel, warum es gerade nicht geht
   local reason, role = "", "muted"
   if showing then
     pv.title:SetText(preview.title or "")
     pv.title:Show()
     pv.why:SetText(preview.why or "")
+    stackBelow(pv.why, pv.title, 4)
     pv.why:Show()
     local last = pv.why
+    -- Die Höhen laufen mit: nichts überlappt, und was nicht mehr passt, wird zu "… und N weitere Schritte"
+    local used = previewHeight(pv.title) + 4 + previewHeight(pv.why)
     if preview.tooEarly and preview.minLevel then
       pv.note:SetText(string.format(L.wizLibTooEarlyNote, preview.minLevel))
       stackBelow(pv.note, last, 4)
       pv.note:Show()
       last = pv.note
+      used = used + 4 + previewHeight(pv.note)
     end
     if preview.kind == "steps" then
       pv.head:SetText(string.format(L.guideSummary, preview.done or 0, preview.total or 0))
       stackBelow(pv.head, last, 8)
       pv.head:Show()
       last = pv.head
-      local crowded = #(preview.steps or {}) > 3 -- bei vielen Schritten bleibt für die Hinweise kein Platz: sie stehen im Tooltip
-      for index = 1, LIB_MAX_STEPS do
-        local step = preview.steps and preview.steps[index]
+      used = used + 8 + previewHeight(pv.head)
+      local all = preview.steps or {}
+      local total = #all
+      -- erst Texte setzen und messen, dann entscheiden, wie viele Schritte passen
+      local costs = {}
+      for index = 1, math.min(total, LIB_MAX_STEPS) do
+        local step = all[index]
         local row = pv.steps[index]
-        if step then
-          row.step = step
-          row.title:SetText(string.format("|T%s:14|t %s", step.done and STEP_DONE_ICON or STEP_OPEN_ICON, step.title or ""))
-          Theme.textColor(row.title, (step.done or step.blocked) and "dim" or "body2")
-          local parts = {}
-          if step.blocked then
-            parts[#parts + 1] = step.blocked
-          end
-          if step.manual then
-            parts[#parts + 1] = L.wizLibManual
-          end
-          if step.hint and not crowded then
-            parts[#parts + 1] = step.hint
-          end
-          stackBelow(row.title, last, 6)
-          row.title:Show()
-          last = row.title
-          if #parts > 0 then
-            row.sub:SetText(table.concat(parts, " · "))
-            stackBelow(row.sub, row.title, 1)
-            row.sub:Show()
-            last = row.sub
-          else
-            row.sub:SetText("")
-          end
-          row.hit:ClearAllPoints()
-          row.hit:SetPoint("TOPLEFT", row.title, "TOPLEFT", 0, 0)
-          row.hit:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", 0, 0)
-          row.hit:Show()
+        row.title:SetText(string.format("|T%s:14|t %s", step.done and STEP_DONE_ICON or STEP_OPEN_ICON, step.title or ""))
+        Theme.textColor(row.title, (step.done or step.blocked) and "dim" or "body2")
+        local parts = {}
+        if step.blocked then
+          parts[#parts + 1] = step.blocked
         end
+        if step.manual then
+          parts[#parts + 1] = L.wizLibManual
+        end
+        if step.hint then
+          parts[#parts + 1] = step.hint
+        end
+        row.sub:SetText(table.concat(parts, " · "))
+        row.hasSub = #parts > 0
+        costs[index] = PV_GAP + previewHeight(row.title) + (row.hasSub and (1 + previewHeight(row.sub)) or 0)
+      end
+      local shown, sum = 0, used
+      for index = 1, total do
+        local cost = costs[index]
+        if not cost then
+          break
+        end
+        local reserve = (index < total) and PV_MORE_COST or 0
+        if sum + cost + reserve > PV_AVAILABLE then
+          break
+        end
+        shown, sum = index, sum + cost
+      end
+      for index = 1, shown do
+        local step = all[index]
+        local row = pv.steps[index]
+        row.step = step
+        stackBelow(row.title, last, PV_GAP)
+        row.title:Show()
+        last = row.title
+        if row.hasSub then
+          stackBelow(row.sub, row.title, 1)
+          row.sub:Show()
+          last = row.sub
+        end
+        row.hit:ClearAllPoints()
+        row.hit:SetPoint("TOPLEFT", row.title, "TOPLEFT", 0, 0)
+        row.hit:SetPoint("BOTTOMRIGHT", last, "BOTTOMRIGHT", 0, 0)
+        row.hit:Show()
+      end
+      if shown < total then
+        -- Die letzten Schritte passen nicht mehr: eine Zeile nennt, wie viele, und der Tooltip zählt sie auf
+        pv.moreSteps = {}
+        for index = shown + 1, total do
+          pv.moreSteps[#pv.moreSteps + 1] = all[index]
+        end
+        pv.more:SetText(string.format(L.wizLibMoreSteps, total - shown))
+        stackBelow(pv.more, last, 6)
+        pv.more:Show()
+        pv.moreHit:ClearAllPoints()
+        pv.moreHit:SetPoint("TOPLEFT", pv.more, "TOPLEFT", 0, 0)
+        pv.moreHit:SetPoint("BOTTOMRIGHT", pv.more, "BOTTOMRIGHT", 0, 0)
+        pv.moreHit:Show()
       end
     else
       if preview.measure then
@@ -1332,13 +1426,15 @@ local function libRenderPreview(p, ctx, combat)
       end
     elseif state_ == "done" then
       reason = L.wizLibDoneWhy
+    elseif notNow then
+      reason, role = Goals.errorText(notNow), "hint" -- der Grund als Satz: warum das Ziel gerade nicht geht
     end
   end
   pv.unverified:SetText((showing and preview.verified == false) and L.guideUnverified or "")
   pv.reason:SetText(reason)
   Theme.textColor(pv.reason, role)
   setButtonText(pv.add, L.wizLibAdd)
-  setEnabled(pv.add, showing and not combat and state_ == "open")
+  setEnabled(pv.add, showing and not combat and state_ == "open" and not notNow)
 end
 
 libRender = function()
@@ -1398,11 +1494,15 @@ libRender = function()
         stateText = L.wizLibAdded
       elseif stateOf == "done" then
         stateText = L.wizLibDone
+      elseif entry.unavailable then
+        stateText = L.wizLibNotNow
       elseif entry.tooEarly and entry.minLevel then
         stateText = string.format(L.wizLibTooEarly, entry.minLevel)
       end
       row.title:SetText(Library.titleOf(entry))
-      Theme.textColor(row.title, (stateOf == "done" or entry.tooEarly) and "dim" or "body2")
+      -- Steht rechts nichts, nutzt der Titel die ganze Zeile; "ab Stufe N" ist nur ein Hinweis rechts (der Titel bleibt normal)
+      row.title:SetWidth(stateText == "" and (LIB_MID_W - 16) or (LIB_MID_W - 16 - 124))
+      Theme.textColor(row.title, (stateOf == "done" or (entry.unavailable and stateOf == "open")) and "dim" or "body2")
       row.state:SetText(stateText)
       markSelected(row, entry.key == lib.sel)
       setEnabled(row, not combat)
@@ -1414,7 +1514,14 @@ libRender = function()
   if lib.sel and not combat then
     lib.states[lib.sel] = Library.state(lib.sel, ctx)
   end
-  p.empty:SetText(#list == 0 and (searching and L.wizLibEmptySearch or L.wizLibEmptyCat) or "")
+  if ctx then
+    lib.noProfession = type(ctx.me) == "table" and type(ctx.me.professions) == "table" and #ctx.me.professions == 0
+  end
+  local emptyText = L.wizLibEmptyCat
+  if lib.cat == "professions" and lib.noProfession then
+    emptyText = L.wizLibEmptyProf -- ohne Beruf gibt es hier nichts: sag, was zu tun ist
+  end
+  p.empty:SetText(#list == 0 and (searching and L.wizLibEmptySearch or emptyText) or "")
   p.pageText:SetText(pages > 1 and string.format(L.wizPickPage, lib.page, pages) or "")
   p.prev:SetShown(lib.page > 1)
   p.next:SetShown(lib.page < pages)
@@ -1516,6 +1623,9 @@ local function buildLibrary(frame)
         lines[#lines + 1] = L.wizLibAdded
       elseif stateOf == "done" then
         lines[#lines + 1] = L.wizLibDone
+      elseif entry.unavailable then
+        lines[#lines + 1] = L.wizLibNotNow
+        lines[#lines + 1] = Goals.errorText(entry.unavailable)
       elseif entry.tooEarly and entry.minLevel then
         lines[#lines + 1] = string.format(L.wizLibTooEarly, entry.minLevel)
       end
@@ -1544,7 +1654,7 @@ local function buildLibrary(frame)
   p.pageText:SetPoint("TOP", holder, "TOPLEFT", LIB_MID_X + LIB_MID_W / 2, pagerY - 4)
   -- rechts: Vorschau
   local pv = CreateFrame("Frame", nil, holder)
-  pv:SetSize(rightW, WIN_H - 190)
+  pv:SetSize(rightW, PV_HEIGHT)
   pv:SetPoint("TOPLEFT", holder, "TOPLEFT", LIB_RIGHT_X, 0)
   p.preview = pv
   local function previewText(kind, role, lines)
@@ -1572,7 +1682,7 @@ local function buildLibrary(frame)
   for index = 1, LIB_MAX_STEPS do
     local row = {}
     row.title = previewText("rowTitle", "body2", 3)
-    row.sub = previewText("note", "muted", 2)
+    row.sub = previewText("note", "muted", 4)
     row.hit = CreateFrame("Frame", nil, pv)
     row.hit:EnableMouse(true)
     attachTip(row.hit, function()
@@ -1598,6 +1708,17 @@ local function buildLibrary(frame)
     row.hit:Hide()
     pv.steps[index] = row
   end
+  pv.more = previewText("note", "muted", 1) -- "… und N weitere Schritte" (der Tooltip nennt sie)
+  pv.moreHit = CreateFrame("Frame", nil, pv)
+  pv.moreHit:EnableMouse(true)
+  attachTip(pv.moreHit, function()
+    local lines = {}
+    for _, step in ipairs(pv.moreSteps or {}) do
+      lines[#lines + 1] = step.title or ""
+    end
+    return #lines > 0 and lines or nil
+  end)
+  pv.moreHit:Hide()
   pv.unverified = previewText("note", "muted", 2)
   pv.unverified:SetPoint("BOTTOMLEFT", pv, "BOTTOMLEFT", 0, 66)
   pv.reason = previewText("line", "muted", 2)
@@ -1611,6 +1732,10 @@ local function buildLibrary(frame)
       return L.wizLibAddedWhy
     elseif lib.states[lib.sel] == "done" then
       return L.wizLibDoneWhy
+    end
+    local entry = libEntryOf(lib.sel)
+    if entry and entry.unavailable then
+      return Goals.errorText(entry.unavailable)
     end
     return L.wizLibAddTip
   end)

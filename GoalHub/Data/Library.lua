@@ -7,6 +7,7 @@ local ADDON, ns = ...
 --   key        eindeutiger Schlüssel (Text), steht bei Anleitungen als param im gespeicherten Ziel
 --   cat        Kategorie (siehe Library.categories)
 --   title, why Schlüssel in Locale.lua (Name und ein Satz "wofür ist das"); Texte immer über Library.titleOf / Library.whyOf holen
+--   unavailable (nur Kopien aus entriesFor) Grund-Schlüssel, warum das Ziel gerade nicht geht
 --   side       "Alliance" oder "Horde": nur für diese Seite (ohne Angabe: beide)
 --   classes    Liste von Klassen ("WARRIOR" ...): nur für diese Klassen (ohne Angabe: alle)
 --   minLevel   ab dieser Stufe sinnvoll: filtert NICHT, die Oberfläche zeigt "ab Stufe N" (tooEarly)
@@ -67,33 +68,34 @@ add({ key = "gold1000", cat = "basics", title = "libGold1000", why = "libGold100
 add({ key = "mount40", cat = "mounts", title = "libMount40", why = "libMount40Why", ordered = true, steps = {
   { key = "level", check = { "level", 40 }, kind = "level" },
   { key = "learn", check = { "manual" }, text = "libMount40Learn", needs = { "level", 40 }, kind = "buy" },
-  { key = "buy", check = { "manual" }, text = "libMount40Buy", needs = { "level", 40 }, kind = "buy" },
+  { key = "buy", check = { "manual" }, text = "libMount40Buy", hint = "libMountClassHint", needs = { "level", 40 }, kind = "buy" },
 } })
-add({ key = "mount60", cat = "mounts", title = "libMount60", why = "libMount60Why", steps = {
+add({ key = "mount60", cat = "mounts", title = "libMount60", why = "libMount60Why", ordered = true, steps = {
   { key = "level", check = { "level", 60 }, kind = "level" },
-  { key = "buy", check = { "manual" }, text = "libMount60Buy", needs = { "level", 60 }, kind = "buy" },
+  { key = "learn", check = { "manual" }, text = "libMount60Learn", needs = { "level", 60 }, kind = "buy" },
+  { key = "buy", check = { "manual" }, text = "libMount60Buy", hint = "libMountClassHint", needs = { "level", 60 }, kind = "buy" },
 } })
 
 -- Dungeon-Schlüssel: ein Gegenstand je Eintrag, die Nummer ist Classic-Wissen. Die Locale-Schlüssel stehen ausgeschrieben da
 -- (nicht aus Bruchstücken gebaut), damit check-locale sie als benutzt erkennt.
 add({ key = "key_brd", cat = "keys", title = "libKeyBrd", why = "libKeyBrdWhy", minLevel = 48, steps = {
-  { key = "have", check = { "item", 11000 }, name = "libKeyBrd", hint = "libKeyBrdHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 11000 }, name = "libKeyBrd", hint = "libKeyBrdHint", kind = "other" } } })
 add({ key = "key_scholo", cat = "keys", title = "libKeyScholo", why = "libKeyScholoWhy", minLevel = 55, steps = {
-  { key = "have", check = { "item", 13704 }, name = "libKeyScholo", hint = "libKeyScholoHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 13704 }, name = "libKeyScholo", hint = "libKeyScholoHint", kind = "other" } } })
 add({ key = "key_strat", cat = "keys", title = "libKeyStrat", why = "libKeyStratWhy", minLevel = 55, steps = {
-  { key = "have", check = { "item", 12382 }, name = "libKeyStrat", hint = "libKeyStratHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 12382 }, name = "libKeyStrat", hint = "libKeyStratHint", kind = "other" } } })
 add({ key = "key_dm", cat = "keys", title = "libKeyDm", why = "libKeyDmWhy", minLevel = 55, steps = {
-  { key = "have", check = { "item", 18249 }, name = "libKeyDm", hint = "libKeyDmHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 18249 }, name = "libKeyDm", hint = "libKeyDmHint", kind = "other" } } })
 add({ key = "key_ubrs", cat = "keys", title = "libKeyUbrs", why = "libKeyUbrsWhy", minLevel = 55, steps = {
-  { key = "have", check = { "item", 12344 }, name = "libKeyUbrs", hint = "libKeyUbrsHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 12344 }, name = "libKeyUbrs", hint = "libKeyUbrsHint", kind = "other" } } })
 add({ key = "key_zf", cat = "keys", title = "libKeyZf", why = "libKeyZfWhy", minLevel = 42, steps = {
-  { key = "have", check = { "item", 9240 }, name = "libKeyZf", hint = "libKeyZfHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 9240 }, name = "libKeyZf", hint = "libKeyZfHint", kind = "other" } } })
 add({ key = "key_mara", cat = "keys", title = "libKeyMara", why = "libKeyMaraWhy", minLevel = 45, steps = {
-  { key = "have", check = { "item", 17191 }, name = "libKeyMara", hint = "libKeyMaraHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 17191 }, name = "libKeyMara", hint = "libKeyMaraHint", kind = "other" } } })
 add({ key = "key_gnomer", cat = "keys", title = "libKeyGnomer", why = "libKeyGnomerWhy", minLevel = 28, steps = {
-  { key = "have", check = { "item", 6893 }, name = "libKeyGnomer", hint = "libKeyGnomerHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 6893 }, name = "libKeyGnomer", hint = "libKeyGnomerHint", kind = "other" } } })
 add({ key = "key_sm", cat = "keys", title = "libKeySm", why = "libKeySmWhy", minLevel = 32, steps = {
-  { key = "have", check = { "item", 7146 }, name = "libKeySm", hint = "libKeySmHint", kind = "dungeon" } } })
+  { key = "have", check = { "item", 7146 }, name = "libKeySm", hint = "libKeySmHint", kind = "other" } } })
 
 -- Raid-Zugänge: die Questreihen liegen in Goals/QuestChain.lua, der Eintrag legt dafür ein normales Ziel an
 add({ key = "acc_onyxia_horde", cat = "access", title = "libAccOnyxia", why = "libAccOnyxiaWhy", side = "Horde",
@@ -113,15 +115,15 @@ add({ key = "acc_naxx", cat = "access", title = "libAccNaxx", why = "libAccNaxxW
 
 -- Besondere Waffen: ein Gegenstand je Eintrag
 add({ key = "wpn_thunderfury", cat = "weapons", title = "libWpnThunderfury", why = "libWpnThunderfuryWhy", minLevel = 60, steps = {
-  { key = "have", check = { "item", 19019 }, name = "libWpnThunderfury", hint = "libWpnThunderfuryHint" } } })
+  { key = "have", check = { "item", 19019 }, name = "libWpnThunderfury", hint = "libWpnThunderfuryHint", kind = "other" } } })
 add({ key = "wpn_sulfuras", cat = "weapons", title = "libWpnSulfuras", why = "libWpnSulfurasWhy", minLevel = 60, steps = {
-  { key = "have", check = { "item", 17182 }, name = "libWpnSulfuras", hint = "libWpnSulfurasHint" } } })
+  { key = "have", check = { "item", 17182 }, name = "libWpnSulfuras", hint = "libWpnSulfurasHint", kind = "other" } } })
 add({ key = "wpn_benediction", cat = "weapons", title = "libWpnBenediction", why = "libWpnBenedictionWhy", classes = { "PRIEST" }, minLevel = 60, steps = {
-  { key = "have", check = { "item", 18608 }, name = "libWpnBenediction", hint = "libWpnBenedictionHint" } } })
+  { key = "have", check = { "item", 18608 }, name = "libWpnBenediction", hint = "libWpnBenedictionHint", kind = "other" } } })
 add({ key = "wpn_rhokdelar", cat = "weapons", title = "libWpnRhokdelar", why = "libWpnRhokdelarWhy", classes = { "HUNTER" }, minLevel = 60, steps = {
-  { key = "have", check = { "item", 18713 }, name = "libWpnRhokdelar", hint = "libWpnRhokdelarHint" } } })
+  { key = "have", check = { "item", 18713 }, name = "libWpnRhokdelar", hint = "libWpnRhokdelarHint", kind = "other" } } })
 add({ key = "wpn_quelserrar", cat = "weapons", title = "libWpnQuelserrar", why = "libWpnQuelserrarWhy", classes = { "WARRIOR", "PALADIN" }, minLevel = 60, steps = {
-  { key = "have", check = { "item", 18348 }, name = "libWpnQuelserrar", hint = "libWpnQuelserrarHint" } } })
+  { key = "have", check = { "item", 18348 }, name = "libWpnQuelserrar", hint = "libWpnQuelserrarHint", kind = "other" } } })
 
 -- Raid
 add({ key = "raid_ready", cat = "raid", title = "libRaidReady", why = "libRaidReadyWhy",
@@ -213,7 +215,8 @@ local function generated(rec)
   end
   local side = sideOf(rec)
   for _, faction in ipairs(ns.Factions and ns.Factions.list or {}) do
-    if faction.side == nil or side == nil or faction.side == side then
+    -- noLibrary: bei dieser Fraktion ist "Ehrfürchtig" kein sinnvolles Ziel (der Weg ist im Assistenten von Hand wählbar)
+    if not faction.noLibrary and (faction.side == nil or side == nil or faction.side == side) then
       local standing = standingOf(rec, faction.id)
       if standing == nil or standing < MAX_STANDING then
         local isPvp = faction.group == "pvp"
@@ -229,8 +232,46 @@ local function generated(rec)
   return out
 end
 
+-- Geht das Ziel zu diesem Eintrag gerade nicht? Liefert den Grund-Schlüssel (Locale) oder nil. Prüft vorab, was Library.add später prüft
+-- (Goals.offer, bei Ruf auch ob der Ruf gelesen wurde), damit die Oberfläche nie etwas anbietet, das dann einen Fehler gibt.
+-- Ein Duplikat zählt hier nicht: das zeigt der Stand "added". Im Kampf wird nichts geprüft.
+local function unavailableReason(entry, ctx)
+  if ns.inCombat() then
+    return nil
+  end
+  local rec = ctx.me
+  if type(rec) ~= "table" or not ctx.myKey then
+    return "reasonGoalNoData"
+  end
+  local id, span = "guide", "long"
+  if entry.goal then
+    id, span = entry.goal.id, entry.goal.span or "long"
+  end
+  local ok, reason = Goals.offer(id, span, ctx)
+  if not ok then
+    return reason or "goalErrKind"
+  end
+  if id == "reputation" then
+    local present = false
+    for _, faction in ipairs(type(rec.reputations) == "table" and rec.reputations or {}) do
+      if type(faction) == "table" and faction.factionID == entry.goal.param then
+        present = true
+      end
+    end
+    if not present then
+      -- Eine noch nicht getroffene Fraktion geht nur, wenn das Lesen des Rufs für diesen Charakter geklappt hat (wie in Goals/Reputation.lua)
+      local read = type(rec.seen) == "table" and rec.seen.reputations ~= nil and type(rec.reputations) == "table" and #rec.reputations > 0
+      if not read then
+        return "reasonGoalNoRep"
+      end
+    end
+  end
+  return nil
+end
+
 -- Alle Einträge, die zum aktuellen Charakter passen: feste und erzeugte, nach Kategorie geordnet (erst die festen, dann die erzeugten).
 -- Seite und Klasse filtern; minLevel filtert nicht, sondern setzt tooEarly = true (der Charakter hat die Stufe noch nicht).
+-- Geht das Ziel gerade nicht, trägt der Eintrag unavailable = Grund-Schlüssel (Library.add würde es ablehnen).
 -- Die Einträge sind Kopien der festen Einträge, ihre Felder darf die Oberfläche lesen, nicht ändern.
 function Library.entriesFor(ctx)
   ctx = ctx or Goals.buildContext()
@@ -255,6 +296,7 @@ function Library.entriesFor(ctx)
       if entry.minLevel and type(rec) == "table" and type(rec.level) == "number" and rec.level < entry.minLevel then
         copy.tooEarly = true
       end
+      copy.unavailable = unavailableReason(entry, ctx)
       out[#out + 1] = copy
     end
   end

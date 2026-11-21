@@ -178,6 +178,11 @@ function readers.bags(rec)
     return false
   end
   rec.bags = items
+  -- 0.12.0 (Fassung 2): der Schlüsselbund liegt in rec.keyring, NICHT in rec.bags. So sehen Händlerhilfe, "Kann weg", Bank und
+  -- Verkaufslisten ihn nie; nur Goals.countItem und der Tooltip-Index zählen ihn mit.
+  local keyBag = Compat.keyringBag()
+  local keyItems = keyBag and scanBags({ keyBag }) or nil
+  rec.keyring = keyItems
   rec.seen.bags = now()
   return true
 end

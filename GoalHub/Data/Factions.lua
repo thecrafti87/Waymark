@@ -3,7 +3,8 @@ local ADDON, ns = ...
 -- Fraktionen mit Ruf und die Wege, den Ruf zu bekommen.
 -- Eigene Daten aus Classic-Wissen. Für Forever nicht im Spiel geprüft: Nummern und Wege können abweichen.
 -- Jeder Eintrag: id (Fraktionsnummer), side ("Alliance", "Horde" oder nil für beide), group (city, neutral, raid, pvp, other),
--- name (Schlüssel in Locale.lua), ways (Schlüssel der Wege in Locale.lua), startsLow (true: man beginnt mit schlechtem Ruf).
+-- name (Schlüssel in Locale.lua), ways (Schlüssel der Wege in Locale.lua), startsLow (true: man beginnt mit schlechtem Ruf),
+-- noLibrary (true: die Zielbibliothek erzeugt dafür kein "Ehrfürchtig bei ..."; im Assistenten von Hand bleibt die Fraktion wählbar).
 -- Namen und Wege stehen nur als Schlüssel hier, die Texte (Deutsch und Englisch) in Locale.lua.
 
 local L = ns.L
@@ -14,8 +15,8 @@ ns.Factions = Factions
 local CITY = { "facWayCityQuests", "facWayCityCloth" }
 local STEAM = { "facWaySteamQuests", "facWaySteamPirates" }
 
-local function add(id, side, group, name, ways, startsLow)
-  local entry = { id = id, side = side, group = group, name = name, ways = ways, startsLow = startsLow or nil }
+local function add(id, side, group, name, ways, startsLow, noLibrary)
+  local entry = { id = id, side = side, group = group, name = name, ways = ways, startsLow = startsLow or nil, noLibrary = noLibrary or nil }
   Factions.list[#Factions.list + 1] = entry
   Factions.byId[id] = entry
 end
@@ -48,10 +49,10 @@ add(910, nil, "raid", "facName910", { "facWayBroodAq", "facWayBroodInsignia" }, 
 add(589, "Alliance", "other", "facName589", { "facWayWintersaber" })
 add(909, nil, "other", "facName909", { "facWayDarkmoonGoods", "facWayDarkmoonCards" })
 add(349, nil, "other", "facName349", { "facWayRavenholdtKill", "facWayRavenholdtCrates" })
-add(87, nil, "other", "facName87", { "facWayBloodsail" }, true)
+add(87, nil, "other", "facName87", { "facWayBloodsail" }, true, true)
 add(809, nil, "other", "facName809", { "facWayShendralar" })
-add(92, nil, "other", "facName92", { "facWayGelkis" }, true)
-add(93, nil, "other", "facName93", { "facWayMagram" }, true)
+add(92, nil, "other", "facName92", { "facWayGelkis" }, true, true)
+add(93, nil, "other", "facName93", { "facWayMagram" }, true, true)
 -- Schlachtfelder
 add(730, "Alliance", "pvp", "facName730", { "facWayAlterac" })
 add(729, "Horde", "pvp", "facName729", { "facWayAlterac" })

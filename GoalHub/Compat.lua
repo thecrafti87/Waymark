@@ -387,6 +387,24 @@ function Compat.playerBags()
   return list
 end
 
+-- Der Schlüsselbund (0.12.0, Fassung 2): in Classic liegen Schlüssel in einem eigenen Behälter. Annahme, im Spiel prüfen:
+-- Enum.BagIndex.Keyring bzw. die Zahl KEYRING_CONTAINER (-2). Liefert die Behälter-Nummer nur, wenn die Konstante existiert
+-- UND das Spiel eine Platzzahl über 0 nennt, sonst nil (dann wird nichts gelesen, kein Fehler).
+function Compat.keyringBag()
+  local bag = resolve("Enum.BagIndex.Keyring")
+  if type(bag) ~= "number" then
+    bag = resolve("KEYRING_CONTAINER")
+  end
+  if type(bag) ~= "number" then
+    return nil
+  end
+  local slots = Compat.numSlots(bag)
+  if not slots or slots <= 0 then
+    return nil
+  end
+  return bag
+end
+
 -- Behälter der Bank (nur sinnvoll, solange die Bank offen ist)
 function Compat.bankBags()
   local list = {}

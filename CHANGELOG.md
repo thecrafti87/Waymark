@@ -4,6 +4,20 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.12.0 – 21.11.2026 – Zielbibliothek: fertige Ziele zum Auswählen
+
+- Neu: die Seite „Fertige Ziele“. Du erreichst sie über „Ziel hinzufügen“ → „Fertige Ziele ansehen“ oder über den Knopf „Fertige Ziele“ bei „Deine Ziele“. Links wählst du eine Kategorie, oben kannst du suchen, rechts siehst du vor dem Hinzufügen die Schritte.
+- Neun Kategorien: Stufe und Gold, Reittiere, Berufe, Dungeon-Schlüssel, Raid-Zugänge, Ruf, PvP, besondere Waffen, Raid.
+- Zum Start 25 feste Ziele, darunter neun Dungeon-Schlüssel, die Zugänge zu Onyxia, Geschmolzenem Kern, Pechschwingenhort und Naxxramas, erstes und schnelles Reittier und fünf besondere Waffen. Dazu kommen Ziele passend zu deinem Charakter: „Ehrfürchtig bei …“ für jede Fraktion deiner Seite und „… auf 300“ für jeden deiner Berufe.
+- Neue Ziel-Art „Anleitung“: ein Ziel mit Schritten. GoalHub hakt ab, was es lesen kann (Stufe, Gegenstand im Besitz, Quest, Ruf, Gold). Schritte, die GoalHub nicht lesen kann, hakst du in „Deine Ziele“ per Klick selbst ab.
+- Schritte, die noch nicht gehen, zeigen den Grund, zum Beispiel „Braucht noch Stufe 40“.
+- Im Tooltip eines Gegenstands steht, für welches deiner Ziele du ihn brauchst.
+- Die Angaben der Bibliothek stammen aus Classic-Wissen und sind für Forever noch nicht im Spiel geprüft. So steht es auch bei jedem dieser Ziele.
+- GoalHub liest jetzt auch den Schlüsselbund (falls Forever ihn hat).
+- Erkennt GoalHub einen Schritt nicht von selbst, kannst du ihn von Hand abhaken.
+- Rüstungssets sind noch nicht dabei; sie kommen mit dem Ausrüstungsplaner.
+- Nur außerhalb des Spiels geprüft (60.924 Prüfpunkte, 0 Fehler).
+
 ## 0.11.3 – 21.11.2026 – Ruf-Ziele: alle Fraktionen wählbar, mit Wegen zum Ruf
 
 - Beim Ziel „Ruf verbessern“ fehlten Fraktionen in der Auswahl. Ursache: GoalHub kannte nur, was das Ruffenster des Spiels gerade zeigte. Jetzt bringt GoalHub eine eigene Liste mit 32 Fraktionen mit (Städte, Dampfdruckkartell, Argentumdämmerung, Holzschlundfeste, Raid- und PvP-Fraktionen und weitere), passend zu deiner Seite.
