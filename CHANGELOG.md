@@ -2,6 +2,19 @@
 
 Versionen im Schema 0.M.P. Neueste oben.
 
+## 0.10.1 – 21.11.2026 – Design: einheitlich, ruhiger, edler
+
+- Alle Fenster im Aussehen „Zauberbuch“ sehen jetzt aus wie das Buch: derselbe Metallrahmen, dieselbe dunkle Kopfleiste, Pergament als Fläche, dieselben Abschnittsbalken und Knöpfe. Das gilt für „Farm-Sitzung“, „Meine Ziele“, „Jetzt dran“, „Neues Ziel“, Menüs, Rückfragen und die Felder am Händler, Briefkasten, an der Bank und am Auktionshaus.
+- Weniger Text auf einmal: Jede Seite hat nur noch eine kurze Einleitung. Die ausführliche Erklärung steht beim ersten Öffnen einmal da und danach hinter dem „?“ neben der Überschrift (Drüberfahren oder Klick). Erklärungen zu Abschnitten stehen hinter dem „?“ im Balken.
+- Listen sind ruhiger: je Zeile ein Symbol, ein Titel und eine Zweitzeile, die Werte stehen rechts in einer Spalte. Höchstens ein roter Knopf je Zeile, alles Weitere sind kleine Symbolknöpfe (Stern, Pfeile, Kreuz, Stift) mit Tooltip. Sie werden voll sichtbar, wenn die Maus über der Zeile ist.
+- Sauber ausgerichtet: Alles liegt in einer festen Innenfläche der Seite und läuft nicht mehr in Schnörkel, Ecken oder das Lesezeichen-Band. „Waymark“ steht klein oben im Rahmen, die Version rechts unten.
+- Edler: dunkle, satte Überschriften, Knöpfe mit Tiefe und Goldrand, Zierlinien zwischen den Blöcken, Balken als dunkle Rinne mit Goldrand, weiches Einblenden beim Öffnen.
+- Gegenstandsnamen stehen auf Pergament dunkel. Die Qualität zeigt der farbige Rahmen des Symbols.
+- „Gestern offen“ weglegen fragt jetzt nach. Ausgeschaltete Knöpfe sagen, warum sie aus sind („Am Auktionshaus möglich.“).
+- `/wm atlas` nennt zusätzlich die Größe der Rahmen-Grafiken.
+- „Modern warm“ und „Klassisch“ sind unverändert.
+- Nur außerhalb des Spiels geprüft (Probelauf, 48.494 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: die Maße der Innenflächen und Rahmen (aus einem Bild geschätzt), der Pergament-Ausschnitt der kleinen Fenster, die Symbolknöpfe bei deiner UI-Skalierung.
+
 ## 0.10.0 – 20.11.2026 – Auktionshaus-Scan und Reiter „Gold“
 
 - Neu am Auktionshaus: ein kleines Waymark-Feld mit dem Knopf „Preise scannen“. Der Scan läuft nur auf deinen Klick, zeigt den Fortschritt und lässt sich abbrechen. Er dauert je nach Auktionshaus eine halbe bis einige Minuten. Waymark kauft, bietet und verkauft nie.
