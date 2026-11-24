@@ -13504,6 +13504,158 @@ function ablaufP121_Aussehen(env) {
 }
 
 // ---------------------------------------------------------------------------
+// 0.12.1 Paket P2: Rückkauf nach Wert, zurückgekommene Auktionen, Hinweis bei "Kann weg"
+// ---------------------------------------------------------------------------
+
+function ablaufP121_Farm(env) {
+  farmEnv(env);
+  const sess = (n) => `ns.Farm.list()[${n}]`; // 1 = die neueste
+  const vendor = (n) => env.ev(`${sess(n)}.vendor`);
+  const sold = (n, id) => env.ev(`(function() local e = ${sess(n)}.loot[${id}] return e and e.sold or 0 end)()`);
+  const gone = (id = 9001) => env.ev(`(function() local e = ns.Farm.current().loot[${id}] return e and e.gone or 0 end)()`);
+  const wipe = (ids) => env.exec(`for _, bag in pairs(Mock.world.bags) do for slot, it in pairs(bag) do if ${ids.map((i) => `it.id == ${i}`).join(" or ")} then bag[slot] = nil end end end`);
+
+  // --- a) Rückkauf nach Wert ---
+  // 1. Beute (A) und ein Fremdstück (B, nie Beute) werden gleichzeitig zurückgekauft: A bekommt nur den Preis der Beute, B den Rest
+  env.exec("Spy = {} ns.GoldFarm.addListener(function(amount, kind, detail) if kind == 'buyback' then Spy[#Spy + 1] = { amount, detail } end end)");
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  env.exec("Mock.put(0, 11, 9005, 2) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 11)");
+  farmMoney(env, 300);
+  same("P2 Ausgangslage: A hat 1000 Verkauf, B (Fremdstück) 300", [vendor(2), vendor(1)], [1000, 300]);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 }, { id = 9005, count = 2, price = 300 } } ns.GoldFarm.readBuyback()");
+  same("P2 die Rückkauf-Plätze kennen Artikel-ID und Menge", env.ev("(function() local i = ns.GoldFarm.buybackItems return { i[1].id, i[1].count, i[2].id, i[2].count } end)()"), [9001, 5, 9005, 2]);
+  env.exec("BuybackItem(1) BuybackItem(1)");
+  env.advance(3);
+  same("P2 Beute plus Fremdstück gleichzeitig: A sinkt nur um den Preis der Beute (1000), B um den des Fremdstücks (300)", [vendor(2), vendor(1)], [0, 0]);
+  same("P2 die Beute zählt wieder, es gab keine Ausgabe", [sold(2, 9001), env.ev(`${sess(1)}.spent`)], [0, 0]);
+  same("P2 der Rückkauf meldet die Einträge mit ID und Menge an die Hörer", env.ev("(function() local d = Spy[1] and Spy[1][2] return { Spy[1] and Spy[1][1], d and #d, d and d[1].id, d and d[1].count, d and d[2].id } end)()"), [1300, 2, 9001, 5, 9005]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+
+  // 2. Zwei Beute-IDs mit unterschiedlichem Preis aus zwei Sitzungen: jede ID mindert nur ihre Sitzung um ihren Preis (nach Stückzahl wäre B zu kurz gekommen)
+  wipe([9001, 9005]);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  farmLoot(env, 9002, 1);
+  env.exec("Mock.put(0, 10, 9002, 1) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 10)");
+  farmMoney(env, 5000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  const base = env.ev("#ns.Farm.list()"); // C ist die neueste
+  same("P2 Ausgangslage mit drei Sitzungen: A 1000, B 5000, C 0", [vendor(3), vendor(2), vendor(1)], [1000, 5000, 0]);
+  env.exec("Mock.openMerchant({})");
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 }, { id = 9002, count = 1, price = 5000 } } ns.GoldFarm.readBuyback() BuybackItem(1) BuybackItem(1)");
+  env.advance(3);
+  same("P2 zwei Beute-IDs: A (Wolfsfell) sinkt um 1000, B (Mondstein) um 5000", [vendor(3), vendor(2), vendor(1)], [0, 0, 0]);
+  same("P2 beide Stücke zählen wieder als Beute", [sold(3, 9001), sold(2, 9002)], [0, 0]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+  ok("P2 es sind keine Sitzungen dazugekommen", base === env.ev("#ns.Farm.list()"));
+
+  // 3. Rückfall ohne ID (Lesefehler beim Link): das bisherige Verhalten
+  wipe([9001, 9002]);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  farmLoot(env, 9002, 1);
+  env.exec("Mock.put(0, 10, 9002, 1) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 10)");
+  farmMoney(env, 5000);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000, noLink = true } } ns.GoldFarm.readBuyback()");
+  same("P2 ohne lesbaren Link: der Platz hat keine ID", env.ev("ns.GoldFarm.buybackItems[1]"), null);
+  env.exec("BuybackItem(1)");
+  env.advance(3);
+  same("P2 Rückfall ohne ID: A sinkt um 1000, B behält 5000, keine Ausgabe", [vendor(2), vendor(1), env.ev(`${sess(1)}.spent`)], [0, 5000, 0]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+
+  // --- e) Zurückgekommene Auktionen ---
+  wipe([9001, 9002]);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 10);
+  env.exec("Mock.put(0, 30, 9001, 10)");
+  env.exec("Mock.openAuction()");
+  env.exec("Mock.removeItem(0, 30) Mock.put(0, 30, 9001, 4)");
+  env.exec("Mock.closeAuction()");
+  env.advance(2);
+  same("P2 6 ins Auktionshaus gestellt: gone 6", gone(), 6);
+  const mailCount = () => env.ev("#Mock.world.mail");
+  const upd = (n = 1) => { for (let i = 0; i < n; i++) { env.fire("MAIL_INBOX_UPDATE"); env.advance(1); } };
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  // Zwei Stücke kommen zurück (abgelaufen), eine Verkaufsmeldung mit Geld und eine fremde Post kommen dazu
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion abgelaufen: Wolfsfell', money = 0, items = { { id = 9001, count = 2 } } }");
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion erfolgreich: Wolfsfell', money = 900, items = {} }");
+  env.exec("Mock.addMail{ sender = 'Bruno', subject = 'Auktion abgelaufen: Wolfsfell', money = 0, items = { { id = 9001, count = 3 } } }");
+  upd(2);
+  same("P2 die Post liegt nur im Briefkasten: noch nichts zurückgenommen", gone(), 6);
+  env.exec("Mock.playerLoot(1) Mock.put(0, 31, 9001, 2)");
+  upd(1);
+  same("P2 den Anhang der abgelaufenen Auktion mitgenommen: gone sinkt um 2", gone(), 4);
+  upd(3);
+  same("P2 dieselbe Post mehrfach gelesen: keine Doppelzählung", gone(), 4);
+  env.exec("Mock.playerTake(2)");
+  upd(2);
+  same("P2 Post mit Geld (verkauft) zählt nicht", gone(), 4);
+  env.exec("Mock.playerLoot(3) Mock.put(0, 32, 9001, 3)");
+  upd(2);
+  same("P2 Post von einem Fremden zählt nicht, auch mit passendem Betreff", gone(), 4);
+  // Auktionshaus-Post mit Geld und Anhang zählt nicht
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion abgebrochen: Wolfsfell', money = 500, items = { { id = 9001, count = 1 } } }");
+  upd(1);
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 33, 9001, 1)`);
+  upd(2);
+  same("P2 Auktionshaus-Post mit Geld zählt nicht", gone(), 4);
+  // Im Kampf geschieht nichts; danach wird nachgeholt
+  env.exec("Mock.addMail{ sender = 'Auction House', subject = 'Auction cancelled: Wolfsfell', money = 0, items = { { id = 9001, count = 3 } } }");
+  upd(1);
+  env.exec("Mock.setCombat(true)");
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 34, 9001, 3)`);
+  upd(2);
+  same("P2 im Kampf wird nichts gerechnet", gone(), 4);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  upd(2);
+  same("P2 nach dem Kampf (englischer Absender, Betreff 'cancelled'): gone sinkt um 3, auf 1", gone(), 1);
+  // Mehr zurück als gone: nie unter 0
+  env.exec("Mock.addMail{ sender = 'Auction House', subject = 'Auction expired: Wolfsfell', money = 0, items = { { id = 9001, count = 5 } } }");
+  upd(1);
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 35, 9001, 5)`);
+  upd(2);
+  same("P2 mehr zurückgekommen als weggegeben: gone bleibt bei 0 (nie darunter)", gone(), 0);
+  env.exec("Mock.closeMail()");
+  env.advance(3);
+  same("P2 nach dem Schließen ist der Merker weg", env.ev("ns.Farm.mailSnap == nil"), true);
+  env.exec("ns.Farm.stop()");
+  env.clean("P2 Farm");
+}
+
+function ablaufP121_KannWegHinweis(env) {
+  kannWegBoot(env);
+  env.exec("Mock.completedQuests[9003] = true table.remove(Mock.questLogEntries, 4)");
+  env.fire("QUEST_TURNED_IN", 9003);
+  env.advance(2);
+  const sure = () => kannWeg(env).find((f) => f.title === "Verlorenes Amulett");
+  const guess = () => kannWeg(env).find((f) => f.title === "Unbekannter Schlüssel");
+  same("P2 Kann weg: bei einem sicheren Fund steht der Hinweis auf Folgequests (Deutsch)", [sure() && sure().sure, sure() && sure().hint], [true, "Selten braucht eine Folgequest den Gegenstand noch."]);
+  same("P2 Kann weg: der Satz der Einstufung bleibt unverändert", sure() && sure().reason, "Quest „Das Amulett“ ist abgeschlossen und lässt sich nicht wiederholen.");
+  same("P2 Kann weg: bei 'Bitte prüfen' gibt es den Hinweis nicht (dort steht der Vorbehalt schon im Erklärsatz)", [guess() && guess().sure, guess() && guess().hint], [false, undefined]);
+  env.exec("ns.setLanguage('en') ns.Treasures.invalidate()");
+  same("P2 Kann weg: Hinweis auf Englisch", sure() && sure().hint, "Rarely, a follow-up quest still needs this item.");
+  env.clean("P2 Kann weg");
+}
+
+// ---------------------------------------------------------------------------
 // 0.11.1-g: Oberflächen-Korrekturen der Nachprüfung (Geld, ruhige Knöpfe, Abschnittsbänder, Einstellungsfenster, Pixelraster)
 // ---------------------------------------------------------------------------
 
@@ -15283,6 +15435,8 @@ const PLAN = [
   [ablaufE111_DunkelFlaechen, BOTH],
   [ablaufUI111g_Oberflaeche, BOTH], // 0.11.1-g
   [ablaufP121_Aussehen, BOTH], // 0.12.1 Paket P1
+  [ablaufP121_Farm, BOTH], // 0.12.1 Paket P2
+  [ablaufP121_KannWegHinweis, BOTH], // 0.12.1 Paket P2
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

@@ -11,6 +11,8 @@ local ADDON, ns = ...
 --   sicher        Quest bekannt UND abgeschlossen UND nicht wiederholbar/täglich UND kein anderes Quest im Log führt den Gegenstand als Ziel
 --                 UND das Quest-Log ist glaubwürdig gelesen (nicht direkt nach dem Login) UND die Live-Frage "hat der Charakter die Quest?" sagt nein
 --                 -> "Quest „%s“ ist abgeschlossen und lässt sich nicht wiederholen." (0.11.1-f: der Vorbehalt zu Folgequests steht nur bei "Bitte prüfen")
+--                 0.12.1 (Entscheidung Benni, 24.11.2026): Bei "sicher" steht zusätzlich ein ruhiger Hinweis (find.hint, nur im Tooltip),
+--                 dass selten doch eine Folgequest den Gegenstand braucht. Die Einstufung selbst bleibt wie sie war.
 --   bitte prüfen  alles andere, mit eigenem Satz je Fall:
 --                 - Quest nicht mehr im Log und nicht abgeschlossen (abgebrochen, oder eine Tagesquest wurde zurückgesetzt)  -> obsoleteGone
 --                 - Quest abgeschlossen, aber wiederholbar/täglich oder Wiederholbarkeit unbekannt                            -> obsoleteRepeat
@@ -115,7 +117,7 @@ local function run(ctx)
               char = ctx.myKey, container = "bags", bag = item.bag, slot = item.slot,
             }, {
               title = details.name, reason = reason, score = sure and SCORE_SURE or SCORE_GUESS, tooltipLink = item.link,
-              action = "discard", sure = sure, questID = questID,
+              action = "discard", sure = sure, questID = questID, hint = sure and L.obsoleteSureHint or nil,
             })
           end
         end

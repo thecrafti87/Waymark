@@ -1603,6 +1603,9 @@ local function rowTooltip(row)
       lines[#lines + 1] = L[rule.titleKey] .. ": " .. L[rule.explainKey]
     end
     lines[#lines + 1] = find.reason or ""
+    if find.hint then
+      lines[#lines + 1] = find.hint -- 0.12.1: bei sicheren "Kann weg"-Funden der Hinweis auf mögliche Folgequests
+    end
     lines[#lines + 1] = Hub.whereText(find.where)
     return lines, find.tooltipLink
   elseif entry.kind == "goal" then
