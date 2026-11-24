@@ -1603,6 +1603,9 @@ local function rowTooltip(row)
       lines[#lines + 1] = L[rule.titleKey] .. ": " .. L[rule.explainKey]
     end
     lines[#lines + 1] = find.reason or ""
+    if find.hint then
+      lines[#lines + 1] = find.hint -- 0.12.1: bei sicheren "Kann weg"-Funden der Hinweis auf mögliche Folgequests
+    end
     lines[#lines + 1] = Hub.whereText(find.where)
     return lines, find.tooltipLink
   elseif entry.kind == "goal" then
@@ -2619,6 +2622,9 @@ function Hub.refreshMenu()
   if not ui.menu or not set then
     return
   end
+  if set.title then
+    set.title:SetText(L.menuTitle)
+  end
   set.generalHeading:SetText(headingText(L.setGeneral, L.setGeneralCaps))
   set.helpsHeading:SetText(headingText(L.setHelps, L.setHelpsCaps))
   set.remindersHeading:SetText(headingText(L.setReminders, L.setRemindersCaps))
@@ -2703,12 +2709,14 @@ local function buildMenu()
   panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
   panel:EnableMouse(true)
-  Theme.window(panel, { popup = true, alpha = 0.97 })
-  local set = { lang = {}, look = {}, minValue = {}, acts = {}, whys = {}, labels = {}, rem = {}, roles = {} }
+  -- 0.12.1: Kopfleiste mit Titel und Schließen-Knopf (wie bei den anderen Fenstern); der Inhalt beginnt darunter
+  local win = Theme.window(panel, { popup = true, alpha = 0.97, head = true, title = true, close = true })
+  local set = { lang = {}, look = {}, minValue = {}, acts = {}, whys = {}, labels = {}, rem = {}, roles = {}, title = win.title, close = win.close }
   ui.settings = set
-  local x, y = 12, -8
+  local top = -8 - 26 -- Kopfhöhe des Fensters (Theme HEAD = 26)
+  local x, y = 12, top
   local function column(n)
-    x, y = 12 + (n - 1) * (COLUMN_WIDTH + 8), -8
+    x, y = 12 + (n - 1) * (COLUMN_WIDTH + 8), top
   end
   local function heading()
     local text = makeText(panel, "section")

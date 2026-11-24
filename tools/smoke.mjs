@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.12.0");
+  same("Version", env.ev("ns.version"), "0.12.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.12\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.12\.1 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -9048,7 +9048,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.12.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.12.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9214,7 +9214,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.12.0", env.ev("ns.version"), "0.12.0");
+  same("E1 Version 0.12.1", env.ev("ns.version"), "0.12.1");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9709,7 +9709,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.12.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.12.1", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -10134,7 +10134,7 @@ function ablaufB2_Kontrast(env) {
   const werte = e.ev(`(function() local R, c = Mock.ratio, ns.Theme.c return { R(c("text"), c("surface")), R(c("muted"), c("surface")), R(c("title"), c("surface")), R(c("text"), c("card")), R(c("muted"), c("card")), R(c("title"), c("card")), R(c("hint"), c("card")), R(c("error"), c("card")), R(c("live"), c("card")), R(c("doneText"), c("card")) } end)()`);
   if (verbose) console.log("  Kontraste Dunkel (text/muted/title auf surface; text/muted/title/hint/error/live/doneText auf card):", werte.map((v) => v.toFixed(2)).join(" "));
   // Knöpfe und Balken: helle Schrift auf dunklem Grund, gewählter Knopf: dunkle Schrift auf goldener Fläche
-  const pairs = [["btnText", "btnTop"], ["btnText", "btnBottom"], ["selText", "btnTop"], ["primText", "primTop"], ["primText", "primBottom"], ["primText", "goldTop"], ["primText", "goldBottom"], ["bandText", "toneGreen"], ["bandText", "toneOchre"], ["bandText", "toneBlue"], ["bandText", "toneRed"], ["bandText", "toneDark"]];
+  const pairs = [["btnText", "btnTop"], ["btnText", "btnBottom"], ["selText", "btnTop"], ["selText", "selTop"], ["selText", "selBottom"], ["primText", "primTop"], ["primText", "primBottom"], ["primText", "goldTop"], ["primText", "goldBottom"], ["bandText", "toneGreen"], ["bandText", "toneOchre"], ["bandText", "toneBlue"], ["bandText", "toneRed"], ["bandText", "toneDark"]];
   const lowPairs = e.ev(`(function() local out = {} for _, p in ipairs(${JSON.stringify(pairs).replace(/\[/g, "{").replace(/\]/g, "}")}) do local r = Mock.ratio(ns.Theme.c(p[1]), ns.Theme.c(p[2])) if r < 4.5 then out[#out + 1] = p[1] .. "/" .. p[2] .. " " .. string.format("%.2f", r) end end return out end)()`);
   same("B2 Dunkel: Schrift auf Knöpfen und farbigen Abschnittsbalken hat mindestens 4,5 : 1 Kontrast", lowPairs, []);
   same("B2 Dunkel: es gibt keine Rollen mehr für Pergament oder 'auf Dunkel' (alles ist hell auf dunkel)", e.ev(`ns.Theme.DARK_ROLE == nil and ns.Theme.palettes.book.parchment == nil and ns.Theme.palettes.book.dkText == nil and ns.Theme.palettes.book.dkBgTop == nil`), true);
@@ -13153,7 +13153,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.12.0", "0.12.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.12.1", "0.12.1"]);
   env.clean("G6");
 }
 
@@ -13440,6 +13440,364 @@ function ablaufD103_Nachpruefung(env) {
 // ---------------------------------------------------------------------------
 // E111 (0.11.1 Paket E): Standard-Aussehen dunkel und ruhig (Flächen, Karten, Symbolränder in Qualitätsfarbe, Raid-Namen im Assistenten)
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// 0.12.1 Paket P1: gewählte Umschalter gedämpft, Einstellungsfenster mit Titel und Schließen, feine Linien pixelgenau
+// ---------------------------------------------------------------------------
+
+function ablaufP121_Aussehen(env) {
+  const px = 768 / 1440;
+  const near = (a, b) => Math.abs(a - b) < 0.002;
+  for (const look of ["book", "warm", "classic"]) {
+    const e = neuerMock(env.variant, look, { before: "Mock.renderAids()" });
+    const tag = `P1 ${look}`;
+    // c) gewählter Nicht-Primär-Knopf: nicht die Farben der Hauptaktion; die Hauptaktion bleibt Gold
+    // (die klassische Fassung nutzt die Knöpfe des Spiels ohne eigene Fläche; dort gilt nur die Auswahlfarbe der Schrift)
+    const sel = look === "classic" ? null : e.ev(`(function() local T = ns.Theme local f = CreateFrame("Frame", nil, UIParent)
+      local function face(b) local g = b.goalhubFace._gradient.to return { g[1], g[2], g[3] } end
+      local function text(b) local c = b.goalhubLabel._textColor or {} return { c[1], c[2], c[3] } end
+      local quiet, primary = T.button(f, 80, 22, nil, "quiet"), T.button(f, 80, 22, nil, "primary")
+      local primFace, primText = face(primary), text(primary)
+      local before = face(quiet)
+      T.markSelected(quiet, true) T.markSelected(primary, true)
+      local out = { face(quiet), text(quiet), face(primary), text(primary), primFace, primText, T.c("primTop"), T.c("primText"), T.c("selTop"), T.c("selText"), before }
+      out[12] = quiet.goalhubGlow and quiet.goalhubGlow.top:IsShown() or false
+      T.markSelected(primary, false)
+      out[13] = face(primary)
+      return out end)()`);
+    const eq = (a, b) => near(a[0], b[0]) && near(a[1], b[1]) && near(a[2], b[2]);
+    if (sel) ok(`${tag}: gewählter Umschalter hat nicht die Farben der Hauptaktion (Fläche und Schrift)`, !eq(sel[0], sel[6]) && !eq(sel[1], sel[7]), sel);
+    if (sel) ok(`${tag}: die Hauptaktion bleibt Gold (primTop, primText), auch gewählt`, eq(sel[12], sel[6]) && eq(sel[4], sel[6]) && eq(sel[3], sel[7]), sel);
+    if (look === "book") {
+      ok(`${tag}: gewählt = eigene Rolle selTop mit heller Schrift selText, dunkler als die Hauptaktion`, eq(sel[0], sel[8]) && eq(sel[1], sel[9]) && sel[8][0] < sel[6][0] * 0.5, sel);
+      ok(`${tag}: kein Leuchten um einen gewählten Nicht-Primär-Knopf`, sel[11] === false, sel[11]);
+      // Gutachten L6: "gewählt" ist klar erkennbar (Fläche deutlich heller als ungewählt, Kontrast mindestens 1,6 : 1), dazu eine schmale Goldlinie unten
+      const sc = e.ev(`(function() local function lin(v) if v <= 0.03928 then return v / 12.92 end return ((v + 0.055) / 1.055) ^ 2.4 end
+        local function lum(c) return 0.2126 * lin(c[1]) + 0.7152 * lin(c[2]) + 0.0722 * lin(c[3]) end
+        local function ratio(a, b) local la, lb = lum(a), lum(b) if la < lb then la, lb = lb, la end return (la + 0.05) / (lb + 0.05) end
+        local T = ns.Theme local f = CreateFrame("Frame", nil, UIParent) f:SetSize(200, 100)
+        local b = T.button(f, 80, 22, nil, "quiet") local line0 = b.goalhubSelLine:IsShown()
+        T.markSelected(b, true) local line1 = b.goalhubSelLine:IsShown() local h = b.goalhubSelLine._h
+        local p = T.button(f, 80, 22, nil, "primary") T.markSelected(p, true) local linePrim = p.goalhubSelLine:IsShown()
+        return { ratio(T.c("selTop"), T.c("quietTop")), ratio(T.c("selText"), T.c("selTop")), ratio(T.c("selText"), T.c("selBottom")), line0, line1, linePrim, h } end)()`);
+      ok(`${tag}: gewählt ist heller als ungewählt (selTop zu quietTop mindestens 1,6 : 1)`, sc[0] >= 1.6, sc[0]);
+      ok(`${tag}: die Schrift des gewählten Umschalters bleibt gut lesbar (mindestens 4,5 : 1)`, sc[1] >= 4.5 && sc[2] >= 4.5, sc);
+      same(`${tag}: Goldlinie unten nur am gewählten Nicht-Primär-Knopf (nicht gewählt: aus, gewählt: an, Hauptaktion: aus)`, [sc[3], sc[4], sc[5]], [false, true, false]);
+      ok(`${tag}: die Goldlinie ist zwei Bildschirmpunkte hoch (ohne Bildschirmgröße 2)`, sc[6] === 2, sc[6]);
+    }
+    // d) Einstellungsfenster: Titel in beiden Sprachen, Schließen-Knopf schließt
+    e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+    const set = "ns.Hub.ui.settings";
+    same(`${tag}: Einstellungsfenster zeigt den Titel (de)`, e.ev(`${set}.title:GetText()`), "Einstellungen");
+    e.exec("ns.setLanguage('en')");
+    same(`${tag}: Einstellungsfenster zeigt den Titel (en)`, e.ev(`${set}.title:GetText()`), "Settings");
+    e.exec("ns.setLanguage('de')");
+    ok(`${tag}: Einstellungsfenster hat einen Schließen-Knopf`, e.ev(`${set}.close ~= nil`) === true);
+    same(`${tag}: der Schließen-Knopf schließt das Fenster`, e.ev(`(function() ns.Hub.ui.menu:Show() local before = ns.Hub.ui.menu:IsShown() local c = ${set}.close local h = c._scripts.OnClick or c:GetScript("OnClick") h(c) return { before, ns.Hub.ui.menu:IsShown() } end)()`), [true, false]);
+    ok(`${tag}: der Inhalt beginnt unter der Kopfleiste (Überschrift tiefer als 26)`, e.ev(`(function() local p = ${set}.generalHeading local _, _, _, _, y = p:GetPoint() return y end)()`) <= -26, e.ev(`(function() local p = ${set}.generalHeading local _, _, _, _, y = p:GetPoint() return y end)()`));
+    // f) feine Linien: genau ein Bildschirmpunkt
+    if (look !== "classic") {
+      const lines = e.ev(`(function() GetPhysicalScreenSize = function() return 2560, 1440 end
+        local T = ns.Theme local f = CreateFrame("Frame", nil, UIParent) f:SetSize(100, 100)
+        local out = {}
+        out[1] = T.ornate(f).edges.top._h
+        local g = CreateFrame("Frame", nil, UIParent) g:SetSize(100, 100) T.select(g, true) out[2] = g.goalhubSel.outer.top._h out[3] = g.goalhubSel.inner.top._h
+        out[4] = T.edit(f, 100).goalhubEdges.top._h
+        out[5] = T.check(f).goalhubEdges.top._h
+        local b = T.button(f, 80, 22, nil, "quiet") out[6] = b.goalhubRim and b.goalhubRim.top._h or -1
+        local w = CreateFrame("Frame", nil, UIParent) w:SetSize(200, 200) local parts = T.window(w, { head = true })
+        out[7] = parts.edges and parts.edges.top._h or -1
+        out[8] = parts.outline and parts.outline.top._h or -1
+        GetPhysicalScreenSize = nil return out end)()`);
+      const expect = look === "book" ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 7, 8];
+      ok(`${tag}: Zierrahmen, Auswahl, Eingabefeld, Kästchen, ${look === "book" ? "Knopfrand" : "Fensterrand"} sind genau ein Bildschirmpunkt dick`, expect.every((n) => near(lines[n - 1], px)), lines);
+    }
+    e.clean(tag);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 0.12.1 Paket P2: Rückkauf nach Wert, zurückgekommene Auktionen, Hinweis bei "Kann weg"
+// ---------------------------------------------------------------------------
+
+function ablaufP121_Farm(env) {
+  farmEnv(env);
+  const sess = (n) => `ns.Farm.list()[${n}]`; // 1 = die neueste
+  const vendor = (n) => env.ev(`${sess(n)}.vendor`);
+  const sold = (n, id) => env.ev(`(function() local e = ${sess(n)}.loot[${id}] return e and e.sold or 0 end)()`);
+  const gone = (id = 9001) => env.ev(`(function() local e = ns.Farm.current().loot[${id}] return e and e.gone or 0 end)()`);
+  const wipe = (ids) => env.exec(`for _, bag in pairs(Mock.world.bags) do for slot, it in pairs(bag) do if ${ids.map((i) => `it.id == ${i}`).join(" or ")} then bag[slot] = nil end end end`);
+
+  // --- a) Rückkauf nach Wert ---
+  // 1. Beute (A) und ein Fremdstück (B, nie Beute) werden gleichzeitig zurückgekauft: A bekommt nur den Preis der Beute, B den Rest
+  env.exec("Spy = {} ns.GoldFarm.addListener(function(amount, kind, detail) if kind == 'buyback' then Spy[#Spy + 1] = { amount, detail } end end)");
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  env.exec("Mock.put(0, 11, 9005, 2) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 11)");
+  farmMoney(env, 300);
+  same("P2 Ausgangslage: A hat 1000 Verkauf, B (Fremdstück) 300", [vendor(2), vendor(1)], [1000, 300]);
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 }, { id = 9005, count = 2, price = 300 } } ns.GoldFarm.readBuyback()");
+  same("P2 die Rückkauf-Plätze kennen Artikel-ID und Menge", env.ev("(function() local i = ns.GoldFarm.buybackItems return { i[1].id, i[1].count, i[2].id, i[2].count } end)()"), [9001, 5, 9005, 2]);
+  env.exec("BuybackItem(1) BuybackItem(1)");
+  env.advance(3);
+  same("P2 Beute plus Fremdstück gleichzeitig: A sinkt nur um den Preis der Beute (1000), B um den des Fremdstücks (300)", [vendor(2), vendor(1)], [0, 0]);
+  same("P2 die Beute zählt wieder, es gab keine Ausgabe", [sold(2, 9001), env.ev(`${sess(1)}.spent`)], [0, 0]);
+  same("P2 der Rückkauf meldet die Einträge mit ID und Menge an die Hörer", env.ev("(function() local d = Spy[1] and Spy[1][2] return { Spy[1] and Spy[1][1], d and #d, d and d[1].id, d and d[1].count, d and d[2].id } end)()"), [1300, 2, 9001, 5, 9005]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+
+  // 2. Zwei Beute-IDs mit unterschiedlichem Preis aus zwei Sitzungen: jede ID mindert nur ihre Sitzung um ihren Preis (nach Stückzahl wäre B zu kurz gekommen)
+  wipe([9001, 9005]);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  farmLoot(env, 9002, 1);
+  env.exec("Mock.put(0, 10, 9002, 1) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 10)");
+  farmMoney(env, 5000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  const base = env.ev("#ns.Farm.list()"); // C ist die neueste
+  same("P2 Ausgangslage mit drei Sitzungen: A 1000, B 5000, C 0", [vendor(3), vendor(2), vendor(1)], [1000, 5000, 0]);
+  env.exec("Mock.openMerchant({})");
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 }, { id = 9002, count = 1, price = 5000 } } ns.GoldFarm.readBuyback() BuybackItem(1) BuybackItem(1)");
+  env.advance(3);
+  same("P2 zwei Beute-IDs: A (Wolfsfell) sinkt um 1000, B (Mondstein) um 5000", [vendor(3), vendor(2), vendor(1)], [0, 0, 0]);
+  same("P2 beide Stücke zählen wieder als Beute", [sold(3, 9001), sold(2, 9002)], [0, 0]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+  ok("P2 es sind keine Sitzungen dazugekommen", base === env.ev("#ns.Farm.list()"));
+
+  // 2b. Gutachten M1: Geld- und Taschen-Ereignis kommen versetzt, bei zwei Rückkäufen ist A schon in den Taschen, B noch nicht:
+  // A wird abgerechnet, B wartet auf seine Taschen (kein Rest an die laufende Sitzung, Sitzung B sinkt am Ende um ihren vollen Preis)
+  wipe([9001, 9002]);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  farmLoot(env, 9002, 1);
+  env.exec("Mock.put(0, 10, 9002, 1) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 10)");
+  farmMoney(env, 5000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  same("P2 M1 Ausgangslage: A 1000, B 5000, C 0", [vendor(3), vendor(2), vendor(1)], [1000, 5000, 0]);
+  env.exec("Mock.openMerchant({})");
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 }, { id = 9002, count = 1, price = 5000 } } ns.GoldFarm.readBuyback() BuybackItem(1) BuybackItem(1)");
+  wipe([9002]); // B's Stück ist (noch) nicht in den Taschen, als das Geldereignis kommt
+  env.advance(0.5);
+  same("P2 M1 nur A in den Taschen: A sinkt um 1000, B wartet (5000), C (die laufende Sitzung) bekommt keinen Rest", [vendor(3), vendor(2), vendor(1)], [0, 5000, 0]);
+  env.exec("Mock.put(0, 40, 9002, 1) Mock.fire('BAG_UPDATE_DELAYED')");
+  env.advance(3);
+  same("P2 M1 das Taschen-Update von B kommt nach: B sinkt um seinen vollen Preis, nichts bleibt an C hängen", [vendor(3), vendor(2), vendor(1)], [0, 0, 0]);
+  same("P2 M1 beide Stücke zählen wieder als Beute", [sold(3, 9001), sold(2, 9002)], [0, 0]);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+  // Kommt B's Stück nie in die Taschen (final), geht sein Rest an die laufende Sitzung (wie bisher)
+  wipe([9001, 9002]);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 9)");
+  farmMoney(env, 1000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  farmLoot(env, 9002, 1);
+  env.exec("Mock.put(0, 10, 9002, 1) Mock.openMerchant({})");
+  env.exec("Mock.removeItem(0, 10)");
+  farmMoney(env, 5000);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  env.exec("Mock.openMerchant({})");
+  env.exec("Mock.world.buyback = { { id = 9001, count = 5, price = 1000 }, { id = 9002, count = 1, price = 5000 } } ns.GoldFarm.readBuyback() BuybackItem(1) BuybackItem(1)");
+  wipe([9002]);
+  env.advance(0.5);
+  env.exec("Mock.closeMerchant()");
+  same("P2 M1 beim Schließen des Händlers (final) ist alles abgerechnet, nichts bleibt offen", env.ev("(function() local s = ns.Farm.snapshot return s == nil or (s.refund or 0) == 0 end)()"), true);
+  env.exec("ns.Farm.stop()");
+
+  // 2c. Gutachten L3: der Rundungsrest geht an eine Sitzung, die Summen gehen exakt auf (1000 auf drei Sitzungen mit je einem Stück)
+  wipe([9001, 9002]);
+  for (let k = 0; k < 3; k++) {
+    env.exec("ns.Farm.start()");
+    farmLoot(env, 9001, 1);
+    env.exec(`Mock.put(0, ${20 + k}, 9001, 1) Mock.openMerchant({})`);
+    env.exec(`Mock.removeItem(0, ${20 + k})`);
+    farmMoney(env, 400);
+    env.exec("Mock.closeMerchant() ns.Farm.stop()");
+  }
+  env.exec("ns.Farm.start()");
+  same("P2 L3 Ausgangslage: drei Sitzungen mit je 400", [vendor(4), vendor(3), vendor(2), vendor(1)], [400, 400, 400, 0]);
+  env.exec("Mock.openMerchant({})");
+  env.exec("Mock.world.buyback = { { id = 9001, count = 3, price = 1000 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  env.advance(3);
+  const parts = [vendor(4), vendor(3), vendor(2)];
+  same("P2 L3 die Summen gehen exakt auf: 1200 - 1000 = 200 (kein Rest bleibt hängen)", parts.reduce((a, b) => a + b, 0), 200);
+  ok("P2 L3 jede Sitzung gibt 333 oder 334 ab", parts.every((v) => v === 66 || v === 67), parts);
+  env.exec("Mock.closeMerchant() ns.Farm.stop()");
+
+  // 3. Rückfall ohne ID (Lesefehler beim Link): das bisherige Verhalten. Szenario: Beute (A, 1000) plus ein Fremdstück (B, 300), beide ohne ID zurückgekauft;
+  // gemischt: nur das Fremdstück ohne ID. Ist der Betrag nicht vollständig mit IDs belegt, gilt der bisherige Weg (Verteilung nach Stückzahl).
+  const fallback = (buyback) => {
+    wipe([9001, 9002, 9005]);
+    env.exec("ns.Farm.start()");
+    farmLoot(env, 9001, 5);
+    env.exec("Mock.put(0, 9, 9001, 5) Mock.openMerchant({})");
+    env.exec("Mock.removeItem(0, 9)");
+    farmMoney(env, 1000);
+    env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+    env.exec("Mock.put(0, 11, 9005, 2) Mock.openMerchant({})");
+    env.exec("Mock.removeItem(0, 11)");
+    farmMoney(env, 300);
+    env.exec(`Mock.world.buyback = ${buyback} ns.GoldFarm.readBuyback()`);
+    const noId = env.ev("(function() local n = 0 for i = 1, #Mock.world.buyback do if not ns.GoldFarm.buybackItems[i] then n = n + 1 end end return n end)()");
+    env.exec("BuybackItem(1) BuybackItem(1)");
+    env.advance(3);
+    const out = [vendor(2), vendor(1), env.ev(`${sess(1)}.spent`), noId];
+    env.exec("Mock.closeMerchant() ns.Farm.stop()");
+    return out;
+  };
+  const both = fallback("{ { id = 9001, count = 5, price = 1000, noLink = true }, { id = 9005, count = 2, price = 300, noLink = true } }");
+  same("P2 ohne lesbaren Link: beide Plätze haben keine ID", both[3], 2);
+  ok("P2 Rückfall ohne ID (Beute + Fremdstück): keine Ausgabe, A und B sinken nach dem bisherigen Weg (nie unter 0)", both[2] === 0 && both[0] >= 0 && both[1] >= 0, both);
+  const mixed = fallback("{ { id = 9001, count = 5, price = 1000 }, { id = 9005, count = 2, price = 300, noLink = true } }");
+  same("P2 gemischt (ein Platz mit ID, einer ohne): ein Platz ohne ID", mixed[3], 1);
+  same("P2 gemischt: der bisherige Weg, gleiches Ergebnis wie ganz ohne IDs", mixed.slice(0, 3), both.slice(0, 3));
+  same("P2 Rückfall: B (Fremdstück) behält nicht mehr als vorher (300), A nicht mehr als 1000", [both[0] <= 1000, both[1] <= 300], [true, true]);
+
+  // --- e) Zurückgekommene Auktionen ---
+  wipe([9001, 9002]);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 10);
+  env.exec("Mock.put(0, 30, 9001, 10)");
+  env.exec("Mock.openAuction()");
+  env.exec("Mock.removeItem(0, 30) Mock.put(0, 30, 9001, 4)");
+  env.exec("Mock.closeAuction()");
+  env.advance(2);
+  same("P2 6 ins Auktionshaus gestellt: gone 6", gone(), 6);
+  const mailCount = () => env.ev("#Mock.world.mail");
+  const upd = (n = 1) => { for (let i = 0; i < n; i++) { env.fire("MAIL_INBOX_UPDATE"); env.advance(1); } };
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  // Zwei Stücke kommen zurück (abgelaufen), eine Verkaufsmeldung mit Geld und eine fremde Post kommen dazu
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion abgelaufen: Wolfsfell', money = 0, items = { { id = 9001, count = 2 } } }");
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion erfolgreich: Wolfsfell', money = 900, items = {} }");
+  env.exec("Mock.addMail{ sender = 'Bruno', subject = 'Auktion abgelaufen: Wolfsfell', money = 0, items = { { id = 9001, count = 3 } } }");
+  upd(2);
+  same("P2 die Post liegt nur im Briefkasten: noch nichts zurückgenommen", gone(), 6);
+  env.exec("Mock.playerLoot(1) Mock.put(0, 31, 9001, 2)");
+  upd(1);
+  same("P2 den Anhang der abgelaufenen Auktion mitgenommen: gone sinkt um 2", gone(), 4);
+  upd(3);
+  same("P2 dieselbe Post mehrfach gelesen: keine Doppelzählung", gone(), 4);
+  env.exec("Mock.playerTake(2)");
+  upd(2);
+  same("P2 Post mit Geld (verkauft) zählt nicht", gone(), 4);
+  env.exec("Mock.playerLoot(3) Mock.put(0, 32, 9001, 3)");
+  upd(2);
+  same("P2 Post von einem Fremden zählt nicht, auch mit passendem Betreff", gone(), 4);
+  // Auktionshaus-Post mit Geld und Anhang zählt nicht
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion abgebrochen: Wolfsfell', money = 500, items = { { id = 9001, count = 1 } } }");
+  upd(1);
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 33, 9001, 1)`);
+  upd(2);
+  same("P2 Auktionshaus-Post mit Geld zählt nicht", gone(), 4);
+  // Im Kampf geschieht nichts; danach wird nachgeholt
+  env.exec("Mock.addMail{ sender = 'Auction House', subject = 'Auction cancelled: Wolfsfell', money = 0, items = { { id = 9001, count = 3 } } }");
+  upd(1);
+  env.exec("Mock.setCombat(true)");
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 34, 9001, 3)`);
+  upd(2);
+  same("P2 im Kampf wird nichts gerechnet", gone(), 4);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  upd(2);
+  same("P2 nach dem Kampf (englischer Absender, Betreff 'cancelled'): gone sinkt um 3, auf 1", gone(), 1);
+  // Gutachten M2: eine gewonnene Auktion, deren Gegenstandsname "Abgebrochen" enthält, ist keine zurückgekommene Auktion
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion gewonnen: Abgebrochenes Wolfsfell', money = 0, items = { { id = 9001, count = 1 } } }");
+  upd(1);
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 36, 9001, 1)`);
+  upd(2);
+  same("P2 M2 gewonnene Auktion mit 'Abgebrochen' im Gegenstandsnamen zählt nicht", gone(), 1);
+  // mit dem Spielmuster (AUCTION_EXPIRED_MAIL_SUBJECT, Form "…: %s") gilt der feste Text am Anfang des Betreffs
+  env.exec("AUCTION_EXPIRED_MAIL_SUBJECT = 'Heimgekehrt: %s'");
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Heimgekehrt: Wolfsfell', money = 0, items = { { id = 9001, count = 1 } } }");
+  upd(1);
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 37, 9001, 1)`);
+  upd(2);
+  same("P2 M2 Betreff nach dem Spielmuster erkannt: gone sinkt um 1, auf 0", gone(), 0);
+  env.exec("AUCTION_EXPIRED_MAIL_SUBJECT = nil ns.Farm.current().loot[9001].gone = 1");
+  // Mehr zurück als gone: nie unter 0
+  env.exec("Mock.addMail{ sender = 'Auction House', subject = 'Auction expired: Wolfsfell', money = 0, items = { { id = 9001, count = 5 } } }");
+  upd(1);
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 35, 9001, 5)`);
+  upd(2);
+  same("P2 mehr zurückgekommen als weggegeben: gone bleibt bei 0 (nie darunter)", gone(), 0);
+  env.exec("Mock.closeMail()");
+  env.advance(3);
+  same("P2 nach dem Schließen ist der Merker weg", env.ev("ns.Farm.mailSnap == nil"), true);
+  env.exec("ns.Farm.stop()");
+
+  // Gutachten M3: Vorrat 20 (schon vor der Sitzung in den Taschen) + Beute 5 gehen ins Auktionshaus. Kommen 20 zurück, geht das auf den Vorrat;
+  // die 5 Beute stehen weiter im Auktionshaus (gone bleibt 5), erst die nächsten 5 senken gone.
+  wipe([9001]);
+  env.exec("Mock.put(0, 30, 9001, 20) ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  env.exec("Mock.removeItem(0, 30) Mock.put(0, 30, 9001, 25)");
+  env.exec("Mock.openAuction()");
+  env.exec("Mock.removeItem(0, 30)");
+  env.exec("Mock.closeAuction()");
+  env.advance(2);
+  same("P2 M3 Vorrat 20 + Beute 5 im Auktionshaus: gone 5, stockGone 20", [gone(), env.ev("ns.Farm.current().loot[9001].stockGone")], [5, 20]);
+  env.exec("Mock.openMail()");
+  env.advance(1);
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion abgelaufen: Wolfsfell', money = 0, items = { { id = 9001, count = 20 } } }");
+  upd(2);
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 31, 9001, 20)`);
+  upd(2);
+  same("P2 M3 20 zurückgekommen: der Vorrat bekommt sie zurück, gone bleibt 5 (die Beute steht noch im Auktionshaus)", [gone(), env.ev("ns.Farm.current().loot[9001].stockGone"), env.ev("ns.Farm.current().loot[9001].stockSold")], [5, 0, 0]);
+  // Gutachten L1: die nächsten 5 werden mitgenommen und der Briefkasten sofort geschlossen (keine Lesung dazwischen)
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion abgelaufen: Wolfsfell', money = 0, items = { { id = 9001, count = 5 } } }");
+  upd(2);
+  env.exec(`Mock.playerLoot(${mailCount()}) Mock.put(0, 32, 9001, 5)`);
+  env.exec("Mock.closeMail()");
+  env.advance(3);
+  same("P2 L1 sofort nach dem Mitnehmen geschlossen: beim Schließen wird noch einmal gelesen, gone sinkt auf 0", gone(), 0);
+  same("P2 L1 danach ist der Merker weg", env.ev("ns.Farm.mailSnap == nil"), true);
+  // Gutachten L1: im Kampf geschlossen: der Merker bleibt und wird nach dem Kampf abgeschlossen
+  env.exec("ns.Farm.current().loot[9001].gone = 2 Mock.openMail()");
+  env.advance(1);
+  env.exec("Mock.addMail{ sender = 'Auktionshaus', subject = 'Auktion abgelaufen: Wolfsfell', money = 0, items = { { id = 9001, count = 2 } } }");
+  upd(2);
+  env.exec(`Mock.playerLoot(${mailCount()})`);
+  upd(1); // der Anhang ist weg (gelesen), die Taschen sind noch nicht aktuell
+  env.exec("Mock.setCombat(true) Mock.put(0, 33, 9001, 2) Mock.closeMail()");
+  env.advance(3);
+  same("P2 L1 im Kampf geschlossen: nichts gerechnet, der Merker bleibt", [gone(), env.ev("ns.Farm.mailSnap ~= nil")], [2, true]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(3);
+  same("P2 L1 nach dem Kampf nachgeholt (nur Taschen): gone sinkt auf 0, der Merker ist weg", [gone(), env.ev("ns.Farm.mailSnap == nil")], [0, true]);
+  env.exec("ns.Farm.stop()");
+  env.clean("P2 Farm");
+}
+
+function ablaufP121_KannWegHinweis(env) {
+  kannWegBoot(env);
+  env.exec("Mock.completedQuests[9003] = true table.remove(Mock.questLogEntries, 4)");
+  env.fire("QUEST_TURNED_IN", 9003);
+  env.advance(2);
+  const sure = () => kannWeg(env).find((f) => f.title === "Verlorenes Amulett");
+  const guess = () => kannWeg(env).find((f) => f.title === "Unbekannter Schlüssel");
+  same("P2 Kann weg: bei einem sicheren Fund steht der Hinweis auf Folgequests (Deutsch)", [sure() && sure().sure, sure() && sure().hint], [true, "Selten braucht eine Folgequest den Gegenstand noch. Im Zweifel erst nach der nächsten Quest wegwerfen."]);
+  same("P2 Kann weg: der Satz der Einstufung bleibt unverändert", sure() && sure().reason, "Quest „Das Amulett“ ist abgeschlossen und lässt sich nicht wiederholen.");
+  same("P2 Kann weg: bei 'Bitte prüfen' gibt es den Hinweis nicht (dort steht der Vorbehalt schon im Erklärsatz)", [guess() && guess().sure, guess() && guess().hint], [false, undefined]);
+  env.exec("ns.setLanguage('en') ns.Treasures.invalidate()");
+  same("P2 Kann weg: Hinweis auf Englisch", sure() && sure().hint, "Rarely, a follow-up quest still needs this item. If unsure, wait until after your next quest.");
+  env.clean("P2 Kann weg");
+}
 
 // ---------------------------------------------------------------------------
 // 0.11.1-g: Oberflächen-Korrekturen der Nachprüfung (Geld, ruhige Knöpfe, Abschnittsbänder, Einstellungsfenster, Pixelraster)
@@ -15220,6 +15578,9 @@ const PLAN = [
   [ablaufD111_PaketD, BOTH],
   [ablaufE111_DunkelFlaechen, BOTH],
   [ablaufUI111g_Oberflaeche, BOTH], // 0.11.1-g
+  [ablaufP121_Aussehen, BOTH], // 0.12.1 Paket P1
+  [ablaufP121_Farm, BOTH], // 0.12.1 Paket P2
+  [ablaufP121_KannWegHinweis, BOTH], // 0.12.1 Paket P2
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

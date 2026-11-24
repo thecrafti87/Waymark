@@ -646,6 +646,11 @@ function renderStage(dump, opts = {}) {
     const alpha = lay.alpha(n);
     const sortKey = [lay.strata(n.region ? parent : n), lay.level(n.region ? parent : n), (n.region ? parent : n).seq, n.region ? 1 + (LAYER[n.layer] ?? 2) : 0, n.region ? n.sub || 0 : 0, n.seq];
     items.push({ n, r, es, alpha, sortKey, parent });
+    if (n.kind === "EditBox" && n.text && !n.template) {
+      // Gutachten: Im Spiel liegt der Text eines Eingabefelds über dessen eigenen Texturen (Hintergrund, Rand). Als eigener Eintrag mit späterem
+      // Sortierschlüssel ausgeben, sonst deckt die Fläche (ein eigener Eintrag mit höherem z-index) den Text ab und er wirkt dunkel.
+      items.push({ n, r, es, alpha, sortKey: [sortKey[0], sortKey[1], sortKey[2], 1 + LAYER.OVERLAY, 1000, n.seq], parent, textOnly: true });
+    }
     extend(r);
     if (n.kind === "FontString" && n.text) {
       // Text ragt bei zu großer Schätzung über das Rechteck: für den Ausschnitt egal
@@ -736,7 +741,15 @@ function renderStage(dump, opts = {}) {
 
   const out = [];
   let z = 1;
-  for (const { n, r, es, alpha, parent } of items) {
+  for (const { n, r, es, alpha, parent, textOnly } of items) {
+    if (textOnly) {
+      const tc = n.textColor || n.font?.color;
+      const label = `<span class="lab" style="${tc ? `color:${rgba(tc)};` : ""}justify-content:flex-start;padding-left:6px;font:${px((n.font?.size || 12) * es)} ${fontFamily(n.font?.path || "ARIALN")};text-shadow:none;">${wowHtml(n.text)}</span>`;
+      let style = `${place(r)};z-index:${z++}`;
+      if (alpha < 0.999) style += `;opacity:${num(alpha)}`;
+      out.push(`<div class="n f k-EditBox" style="${style};pointer-events:none" data-a="${esc((n.name || "") + " | Text")}">${label}</div>`);
+      continue;
+    }
     const info = esc([n.name || "", n.kind + (n.template ? ":" + n.template : ""), n.origin || "", `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.w)}x${Math.round(r.h)}`, n.text ? n.text.slice(0, 60) : ""].join(" | "));
     let style = `${place(r)};z-index:${z++}`;
     if (alpha < 0.999) style += `;opacity:${num(alpha)}`;
@@ -841,10 +854,9 @@ function renderStage(dump, opts = {}) {
         parts.push("background:rgba(0,0,0,.5);border:1px solid #000;box-sizing:border-box");
         inner += `<i class="fill" style="width:${num(frac * 100)}%;background:${rgba(n.barColor || [0.1, 0.8, 0.2, 1])}"></i>`;
       }
-      if ((n.kind === "Button" || n.kind === "EditBox") && n.text && !tpl) {
+      if (n.kind === "Button" && n.text && !tpl) {
         const tc = n.textColor || n.font?.color;
-        const edit = n.kind === "EditBox";
-        inner += `<span class="lab" style="${tc ? `color:${rgba(tc)};` : ""}${edit ? `justify-content:flex-start;padding-left:6px;font:${px((n.font?.size || 12) * es)} ${fontFamily(n.font?.path || "ARIALN")};text-shadow:none;` : ""}">${wowHtml(n.text)}</span>`;
+        inner += `<span class="lab" style="${tc ? `color:${rgba(tc)};` : ""}">${wowHtml(n.text)}</span>`;
       }
       css = parts.join(";");
       cls += ` k-${n.kind}`;
@@ -959,6 +971,50 @@ const SCENES = [
       stages.push({ title: "Schritt 2 (Ruf, heute)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Ablauf 2" }) });
       click("next");
       stages.push({ title: "Schritt 3", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Ablauf 3" }) });
+      return stages;
+    },
+  },
+  {
+    id: "bibliothek",
+    title: "Seite „Fertige Ziele“",
+    intro: "Links die Gruppen, in der Mitte die Liste mit Suchfeld, rechts die Vorschau mit den Schritten und dem Knopf „Zu meinen Zielen hinzufügen“. Das Fenster ist hier 820 Pixel breit.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate()");
+      const only = ["GoalHubGoalWizard"];
+      const LIB = `${WZ}.ui.lib`;
+      const click = (expr) => env.exec(`local b = ${LIB}.${expr} b._scripts.OnClick(b)`);
+      const search = (text) => env.exec(`local e = ${LIB}.search e:SetText(${JSON.stringify(text)}) e._scripts.OnTextChanged(e, true)`);
+      // Wählt einen Eintrag: Gruppe "Alle", blättern bis die Zeile da ist, anklicken (wie lwPick im Probelauf)
+      const pick = (key) => {
+        click("cats[1]");
+        const rowOf = () => env.ev(`(function() for i, r in ipairs(${LIB}.rows) do if r:IsShown() and r.entry and r.entry.key == ${JSON.stringify(key)} then return i end end return 0 end)()`);
+        for (let guard = 0; guard < 20 && rowOf() === 0; guard++) click("next");
+        const row = rowOf();
+        if (row === 0) warn(`Szene bibliothek: Eintrag ${key} nicht in der Liste gefunden`);
+        else click(`rows[${row}]`);
+      };
+      const stages = [];
+      const stage = (title) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title: `Fertige Ziele ${stages.length + 1}` }) });
+      env.exec(`${WZ}.openLibrary()`);
+      stage("Gruppe „Alle“, nichts gewählt");
+      pick("key_strat");
+      stage("Anleitung gewählt: Vorschau der Schritte (Dungeon-Schlüssel)");
+      pick("mount60");
+      stage("Anleitung mit mehreren Schritten (Reittier, von Hand abzuhaken)");
+      search("schlüssel");
+      stage("Suche „schlüssel“ mit Treffern");
+      search("xyzzy");
+      stage("Suche ohne Treffer (leerer Zustand)");
+      search("");
+      env.exec("ns.db.chars[ns.charKey()].professions = {} ns.Goals.invalidate()");
+      click("cats[4]"); // Berufe
+      stage("Gruppe „Berufe“ ohne Beruf (leerer Zustand)");
+      env.exec("ns.db.chars[ns.charKey()].professions = { { name = \"Alchemie\", rank = 225, max = 300 } } ns.db.chars[ns.charKey()].money = 5000000 ns.Goals.invalidate()");
+      pick("gold1000");
+      click("preview.add");
+      stage("Ziel schon angelegt, vorher noch offen (Zeile „Schon bei deinen Zielen“, Knopf aus)");
       return stages;
     },
   },

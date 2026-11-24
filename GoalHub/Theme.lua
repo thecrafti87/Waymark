@@ -117,6 +117,8 @@ local BOOK = {
   btnOffTop = c(0.470, 0.405, 0.335), btnOffBottom = c(0.345, 0.290, 0.235), btnOffText = c(0.980, 0.940, 0.860), -- 0.11.1: 4,8 : 1 auf der hellsten Stelle (vorher 4,3)
   -- 0.11.1: ruhige Knöpfe (Listenzeilen, Nebenaktionen): dunkle Fläche, Goldrand, helle Schrift; ausgeschaltet noch dunkler mit gedämpfter Schrift
   quietTop = c(0.208, 0.145, 0.092), quietBottom = c(0.157, 0.106, 0.063), quietText = c(0.910, 0.863, 0.769),
+  -- 0.12.1: gewählter Umschalter (nicht die Hauptaktion): dunkle, etwas wärmere Fläche, voller Goldrand, helle Schrift (selText) - nicht Gold wie die Hauptaktion
+  selTop = c(0.440, 0.305, 0.125), selBottom = c(0.320, 0.210, 0.085), -- Gutachten L6: Fläche klar heller als quietTop (etwa 1,9 : 1), dazu die Goldlinie unten (goalhubSelLine)
   quietOffTop = c(0.165, 0.114, 0.071), quietOffBottom = c(0.133, 0.090, 0.055), quietOffText = c(0.702, 0.647, 0.541),
   bandBg = c(0.180, 0.125, 0.078), -- Abschnittsbänder: ein einheitlicher gedämpfter Dunkelton (#2e2014), etwas heller als die Karte
   rowLine = c(0.949, 0.780, 0.300, 0.22),
@@ -457,7 +459,7 @@ end
 
 -- Zierrahmen um eine Fläche (zum Beispiel das 3D-Modell): feine dunkle Linie und vier Zierecken in accent. Liefert die Texturen.
 function Theme.ornate(frame, layer, sub)
-  local parts = { edges = newEdges(frame, layer or "OVERLAY", sub or 1, 0, 1, "border") }
+  local parts = { edges = newEdges(frame, layer or "OVERLAY", sub or 1, 0, Theme.pixel(1, frame), "border") }
   parts.corners = {}
   local length, thick = 12, 2
   for _, spec in ipairs({ { "TOPLEFT", 1, -1 }, { "TOPRIGHT", -1, -1 }, { "BOTTOMLEFT", 1, 1 }, { "BOTTOMRIGHT", -1, 1 } }) do
@@ -742,8 +744,8 @@ function Theme.window(frame, opts)
     if warm then
       if not paper or not parts.metal then
         -- ohne Grafiken des Spiels: der feine Rand von "Modern warm"
-        parts.outline = newEdges(frame, "BORDER", 0, -1, 1, "outline")
-        parts.edges = newEdges(frame, "BORDER", 1, 0, 1, "border")
+        parts.outline = newEdges(frame, "BORDER", 0, -Theme.pixel(1, frame), Theme.pixel(1, frame), "outline")
+        parts.edges = newEdges(frame, "BORDER", 1, 0, Theme.pixel(1, frame), "border")
       end
       if opts.head then
         -- mit dem Rahmen außen reicht die dunkle Kopfleiste bis unter die Kanten des Rahmens (parts.layoutPaper verankert sie)
@@ -900,7 +902,8 @@ local function paintBookButton(button, kind, enabled, hover, down, selected)
     topRole, bottomRole, textRole, rimAlpha = "primTop", "primBottom", "primText", 0.75
   end
   if selected and not primary then
-    topRole, bottomRole, textRole, rimAlpha = "goldTop", "goldBottom", "primText", 1
+    -- 0.12.1: gewählt ist gedämpft (dunkle Fläche, voller Goldrand, helle Schrift), Gold bleibt der Hauptaktion vorbehalten
+    topRole, bottomRole, textRole, rimAlpha = "selTop", "selBottom", "selText", 1
   elseif not enabled then
     if primary then
       topRole, bottomRole, textRole, rimRole, rimAlpha = "btnOffTop", "btnOffBottom", "btnOffText", "border", 0.6
@@ -916,9 +919,12 @@ local function paintBookButton(button, kind, enabled, hover, down, selected)
   fill(button.goalhubEdge, "outline")
   edgeColor(button.goalhubRim, rimRole, rimAlpha)
   gradient(button.goalhubFace, "VERTICAL", bottomRole, topRole, factor)
-  fill(button.goalhubHi, "mist", (enabled and (primary or selected)) and 0.30 or (enabled and 0.10 or 0.06))
+  fill(button.goalhubHi, "mist", (enabled and primary) and 0.30 or (enabled and 0.10 or 0.06))
   fill(button.goalhubLo, "outline", 0.35)
-  edgeShown(button.goalhubGlow, selected and enabled)
+  edgeShown(button.goalhubGlow, primary and selected and enabled)
+  if button.goalhubSelLine then
+    button.goalhubSelLine:SetShown(selected and not primary)
+  end
   local label = button.goalhubLabel
   Theme.textColor(label, textRole)
   label:ClearAllPoints()
@@ -983,8 +989,8 @@ local function paintButton(button)
   end
   local bookSelected = selected and kind ~= "primary" and Theme.book()
   if bookSelected then
-    -- "Dunkel": die gewählte Schaltfläche ist deutlich gewählt (Goldrand, helle goldene Fläche, dunkle Schrift), nicht blass
-    topRole, bottomRole, edgeRole, textRole = "goldTop", "goldBottom", "goldEdge", "primText"
+    -- "Dunkel": die gewählte Schaltfläche ist deutlich gewählt (voller Goldrand, dunkle warme Fläche, helle Schrift), aber nicht Gold wie die Hauptaktion
+    topRole, bottomRole, edgeRole, textRole = "selTop", "selBottom", "goldEdge", "selText"
   end
   local factor = 1
   if hover then
@@ -1026,17 +1032,25 @@ local function buildWarmButton(button, width, height, kind)
   end
   if Theme.book() and kind ~= "booktab" and kind ~= "card" and kind ~= "tab" then
     -- Tiefe (0.10.1): Goldrand innen, helle Oberkante, dunkle Unterkante, Leuchten außen (nur gewählt)
-    button.goalhubRim = newEdges(button, "BACKGROUND", -2, 1, 1, "goldEdge", 0.75)
+    button.goalhubRim = newEdges(button, "BACKGROUND", -2, Theme.pixel(1, button), Theme.pixel(1, button), "goldEdge", 0.75)
     button.goalhubHi = newTex(button, "BACKGROUND", -1)
     button.goalhubHi:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
     button.goalhubHi:SetPoint("TOPRIGHT", button, "TOPRIGHT", -2, -2)
-    button.goalhubHi:SetHeight(1)
+    button.goalhubHi:SetHeight(Theme.pixel(1, button))
     button.goalhubLo = newTex(button, "BACKGROUND", -1)
     button.goalhubLo:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 2, 2)
     button.goalhubLo:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
-    button.goalhubLo:SetHeight(1)
+    button.goalhubLo:SetHeight(Theme.pixel(1, button))
     button.goalhubGlow = newEdges(button, "BACKGROUND", -5, -2, 2, "glow", 0.5)
     edgeShown(button.goalhubGlow, false)
+    -- Gutachten L6: ein gewählter Umschalter (nicht die Hauptaktion) trägt zusätzlich eine schmale Goldlinie unten; das macht "gewählt" klar erkennbar, ohne Gold
+    -- über die ganze Fläche zu legen
+    button.goalhubSelLine = newTex(button, "BACKGROUND", 1)
+    button.goalhubSelLine:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", Theme.pixel(1, button), Theme.pixel(1, button))
+    button.goalhubSelLine:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -Theme.pixel(1, button), Theme.pixel(1, button))
+    button.goalhubSelLine:SetHeight(Theme.pixel(2, button))
+    fill(button.goalhubSelLine, "goldEdge")
+    button.goalhubSelLine:Hide()
   end
   if kind == "tab" then
     button.goalhubLine = newTex(button, "ARTWORK", 1)
@@ -1290,8 +1304,8 @@ function Theme.select(frame, on)
   if not frame.goalhubSel then
     local role = Theme.book() and "goldEdge" or "accent" -- "Dunkel": feiner Goldrand bei Auswahl
     frame.goalhubSel = {
-      outer = newEdges(frame, "BORDER", 3, 0, 1, role),
-      inner = newEdges(frame, "BORDER", 3, 1, 1, role),
+      outer = newEdges(frame, "BORDER", 3, 0, Theme.pixel(1, frame), role),
+      inner = newEdges(frame, "BORDER", 3, Theme.pixel(1, frame), Theme.pixel(1, frame), role),
     }
     edgeShown(frame.goalhubSel.outer, false)
     edgeShown(frame.goalhubSel.inner, false)
@@ -1311,10 +1325,10 @@ function Theme.edit(parent, width)
     box = CreateFrame("EditBox", nil, parent)
     box:SetSize(width, 22)
     -- Rand als vier 1-px-Linien, Fläche nur inputBg (halb durchsichtig, bleibt dunkel; kein bronzefarbener Block)
-    box.goalhubEdges = newEdges(box, "BORDER", 0, 0, 1, "border")
+    box.goalhubEdges = newEdges(box, "BORDER", 0, 0, Theme.pixel(1, box), "border")
     box.goalhubBg = newTex(box, "BACKGROUND", -3)
-    box.goalhubBg:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1)
-    box.goalhubBg:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -1, 1)
+    box.goalhubBg:SetPoint("TOPLEFT", box, "TOPLEFT", Theme.pixel(1, box), -Theme.pixel(1, box))
+    box.goalhubBg:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -Theme.pixel(1, box), Theme.pixel(1, box))
     fill(box.goalhubBg, "inputBg")
     box:HookScript("OnEditFocusGained", function(self)
       edgeColor(self.goalhubEdges, "accent")
@@ -1360,10 +1374,10 @@ function Theme.check(parent)
   if isWarm() then
     button = CreateFrame("Button", nil, parent)
     button:SetSize(14, 14)
-    button.goalhubEdges = newEdges(button, "BORDER", 0, 0, 1, "muted")
+    button.goalhubEdges = newEdges(button, "BORDER", 0, 0, Theme.pixel(1, button), "muted")
     button.goalhubFace = newTex(button, "BACKGROUND", -3)
-    button.goalhubFace:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
-    button.goalhubFace:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+    button.goalhubFace:SetPoint("TOPLEFT", button, "TOPLEFT", Theme.pixel(1, button), -Theme.pixel(1, button))
+    button.goalhubFace:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -Theme.pixel(1, button), Theme.pixel(1, button))
     button.goalhubTick = newTex(button, "OVERLAY", 1)
     button.goalhubTick:SetAllPoints(button)
     if pcall(button.goalhubTick.SetTexture, button.goalhubTick, "Interface\\Buttons\\UI-CheckBox-Check") then

@@ -1155,7 +1155,7 @@ function M.removeItem(bag, slot)
 end
 
 function M.addMail(mail)
-  W.mail[#W.mail + 1] = { sender = mail.sender or "Kaufhaus", money = mail.money or 0, items = mail.items or {}, daysLeft = mail.daysLeft }
+  W.mail[#W.mail + 1] = { sender = mail.sender or "Kaufhaus", money = mail.money or 0, items = mail.items or {}, daysLeft = mail.daysLeft, subject = mail.subject }
 end
 
 -- Im Spiel ist immer nur ein Händler-, Bank- oder Briefkastenfenster offen; keepOthers = true erzwingt mehrere (für Prüfungen)
@@ -1194,7 +1194,10 @@ function M.closeMail()
   W.cursor = nil
   -- (SendMailFrame bleibt wie im Spiel "gezeigt": es ist nur das Unterfenster von MailFrame)
   if MailFrame then MailFrame:Hide() end
+  -- Annahme (im Spiel prüfen, 0.12.1): die Post-Abfragen antworten beim Schließen noch mit dem letzten Stand; nur in dieser Zeit sind sie erlaubt
+  W.mailClosing = true
   M.fire("MAIL_CLOSED")
+  W.mailClosing = false
 end
 
 -- Händler: items = { { id, price, quantity (je Kauf), available (-1 = unbegrenzt), extended (Sondertausch) } }
@@ -1684,6 +1687,13 @@ function M.installMerchantAndMail(opts)
     if not e then return nil end
     return "Rückkauf " .. tostring(e.id), 134400, e.price, e.count or 1, 1, true
   end
+  -- Link des Rückkauf-Platzes (Annahme wie in GoalHub: GetBuybackItemLink(platz)); Mock.world.buyback[i].noLink = true: Lesefehler
+  function GetBuybackItemLink(index)
+    read()
+    local e = W.merchantOpen and W.buyback and W.buyback[index]
+    if not e or e.noLink then return nil end
+    return M.link(e.id)
+  end
   function ClickSendMailItemButton(n)
     change("ClickSendMailItemButton")
     if not W.mailOpen or not W.sendTab then violation("Anhang ohne offenen Reiter Senden") return end
@@ -2104,14 +2114,14 @@ local function installCommon()
   ATTACHMENTS_MAX_RECEIVE = 16
   function GetInboxNumItems()
     read()
-    if not W.mailOpen then violation("Post gelesen, obwohl der Briefkasten zu ist") end
+    if not W.mailOpen and not W.mailClosing then violation("Post gelesen, obwohl der Briefkasten zu ist") end
     return #W.mail, #W.mail
   end
   function GetInboxHeaderInfo(i)
     read()
     local mail = W.mail[i]
     if not mail then return nil end
-    return "icon", "stationery", mail.sender, "Betreff", maybeSecret(mail.money), 0, maybeSecret(mail.daysLeft or 5), maybeSecret((#mail.items > 0) and #mail.items or nil), false
+    return "icon", "stationery", mail.sender, mail.subject or "Betreff", maybeSecret(mail.money), 0, maybeSecret(mail.daysLeft or 5), maybeSecret((#mail.items > 0) and #mail.items or nil), false
   end
   function GetInboxItem(i, j)
     read()
