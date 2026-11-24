@@ -1273,7 +1273,7 @@ end
 
 -- Dunkel: Arten von Zeilen mit Unterlage (eine Karte: etwas hellere Fläche mit feiner Goldlinie, row.card) und mit
 -- wachsender Höhe (bookLayout)
-local PLATE_KINDS = { loot = true, fsession = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
+local PLATE_KINDS = { loot = true, ctype = true, fsession = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
 
 -- Platz, den die sichtbaren Schaltflächen rechts in der Zeile brauchen (0 ohne Schaltflächen)
 local function buttonSpan(row)
@@ -1548,7 +1548,7 @@ local function fillRow(row, entry)
     fillRestHeading(row)
   elseif entry.kind == "gostand" then
     fillGoStandRow(row)
-  elseif entry.kind == "loot" or entry.kind == "fsession" then
+  elseif entry.kind == "loot" or entry.kind == "fsession" or entry.kind == "ctype" then
     ns.FarmPage.fill(row, entry)
   elseif entry.kind == "gold" then
     ns.GoldPage.fill(row, entry)
@@ -1620,7 +1620,7 @@ local function rowTooltip(row)
     lines[#lines + 1] = L.tipGoalCard
     lines[#lines + 1] = L.tipGoalRightClick
     return lines
-  elseif entry.kind == "loot" or entry.kind == "fsession" then
+  elseif entry.kind == "loot" or entry.kind == "fsession" or entry.kind == "ctype" then
     return ns.FarmPage.tooltip(entry)
   elseif entry.kind == "gold" then
     return ns.GoldPage.tooltip(entry)

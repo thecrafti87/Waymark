@@ -269,6 +269,10 @@ Compat.apiList = {
   { "tooltipPostCall", single = "TooltipDataProcessor.AddTooltipPostCall" },
   { "zoneName", single = "GetRealZoneText" },
   { "inInstance", single = "IsInInstance" },
+  { "unitGUID", single = "UnitGUID" }, -- 0.12.2 (Gegnertypen der Farm-Sitzung)
+  { "creatureType", single = "UnitCreatureType" },
+  { "lootCount", single = "GetNumLootItems" },
+  { "lootSource", single = "GetLootSourceInfo" },
 }
 
 ---------------------------------------------------------------------------
@@ -701,6 +705,57 @@ function Compat.zoneName()
     return nil
   end
   return name
+end
+
+-- Die Quellen des offenen Beutefensters (0.12.2, Gegnertypen): Liste von GUID-Texten ("Creature-...", "GameObject-...") ohne Doppelte, oder nil,
+-- wenn es keine gibt oder irgendein Wert geheim oder unlesbar ist (dann wird die ganze Probe verworfen, nie geraten).
+-- Annahme, im Spiel prüfen: GetLootSourceInfo(platz) liefert Paare (GUID, Menge, GUID, Menge ...) und GetNumLootItems() die Zahl der Plätze.
+function Compat.lootSources()
+  local okCount, count = try("GetNumLootItems")
+  if not okCount then
+    return nil
+  end
+  count = num(count)
+  if not count or count < 1 then
+    return nil
+  end
+  local out, seen = {}, {}
+  for slot = 1, math.min(count, 60) do
+    local r = pack(try("GetLootSourceInfo", slot))
+    if r[1] ~= true then
+      return nil
+    end
+    for i = 2, r.n, 2 do
+      local guid = str(r[i])
+      if not guid then
+        return nil -- geheim oder kein Text
+      end
+      if guid ~= "" and not seen[guid] then
+        seen[guid] = true
+        out[#out + 1] = guid
+      end
+    end
+  end
+  if #out == 0 then
+    return nil
+  end
+  return out
+end
+
+-- GUID, Gegnertyp und Name einer Einheit ("target", "mouseover"); jeder Teil nil, wenn er fehlt oder geheim ist.
+-- Annahme, im Spiel prüfen: UnitCreatureType(einheit) liefert den Typ in der Sprache des Spiels (z. B. "Humanoid") und kennt die Einheit
+-- auch dann noch, wenn sie eine Leiche ist, die man gerade plündert.
+function Compat.unitCreature(unit)
+  local okGuid, guid = try("UnitGUID", unit)
+  guid = okGuid and str(guid) or nil
+  if not guid or guid == "" then
+    return nil
+  end
+  local okType, ctype = try("UnitCreatureType", unit)
+  local okName, name = try("UnitName", unit)
+  ctype = okType and str(ctype) or nil
+  name = okName and str(name) or nil
+  return guid, (ctype ~= "" and ctype or nil), (name ~= "" and name or nil)
 end
 
 -- Ist der Spieler in einer Instanz? Liefert true/false und die Art ("party", "raid", "pvp", "arena", "scenario", "none") oder nil, wenn
