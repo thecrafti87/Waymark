@@ -570,7 +570,6 @@ local TYPE_UNKNOWN, TYPE_OBJECT = "~unknown", "~object"
 Farm.TYPE_UNKNOWN, Farm.TYPE_OBJECT = TYPE_UNKNOWN, TYPE_OBJECT
 Farm.TYPE_MIN = 10 -- ab so vielen Leichen zeigt die Rangliste eine Zahl, darunter "zu wenig Daten"
 local MAX_TYPE_ITEMS = 100 -- verschiedene Gegenstände je Typ; der Rest läuft als Kupferbetrag (rest)
-local MAX_TYPE_NAMES = 8
 local MAX_SEEN = 2000 -- gemerkte Leichen je Sitzung (nur im Speicher, nicht gespeichert)
 local MARKER_GRACE = 2 -- Sekunden nach LOOT_CLOSED, in denen Beute und Münzen noch zum Marker gehören
 
@@ -2093,7 +2092,7 @@ function Farm.creatureRanking()
       end
     end
   end
-  local pct = wholeSum > 0 and math.floor(assignedSum / wholeSum * 100 + 0.5) or 0
+  local pct = wholeSum > 0 and math.floor(assignedSum / wholeSum * 100 + 0.5) or nil -- ohne Wert keine Prozentangabe (Gutachten B2)
   local list = {}
   for _, row in pairs(byKey) do
     row.seconds = math.floor(row.seconds)

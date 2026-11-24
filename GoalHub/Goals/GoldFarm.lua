@@ -432,7 +432,7 @@ end
 -- Rechnet den Unterschied zum letzten Stand aus und verteilt Einnahmen auf Tagesbilanz und Ziele
 local processNow
 function GoldFarm.process()
-  processNow()
+  ns.safe("goldfarm:process", processNow) -- Gutachten B1: auch nach einem Fehler werden die Kampf-Merker unten verbraucht
   if not ns.inCombat() and ns.Farm and ns.Farm.endMoney then
     ns.Farm.endMoney() -- 0.12.2: die Merker aus dem Kampf sind verbraucht
   end
