@@ -2,7 +2,7 @@
 ## Title: GoalHub
 ## Notes: Your goals for today and the long run, gold per hour while farming, and what in your bags can go.
 ## Notes-deDE: Deine Ziele für heute und für länger, Gold pro Stunde beim Farmen und was aus den Taschen weg kann.
-## Version: 0.12.0
+## Version: 0.12.1
 ## Author: BeZi-Film
 ## X-License: All Rights Reserved
 ## SavedVariables: GoalHubDB

@@ -4,6 +4,17 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.12.1 – 24.11.2026 – Feinschliff: Rückkauf, Post, Aussehen
+
+- Rückkauf beim Händler: Kaufst du etwas zurück, zieht GoalHub den Betrag jetzt nach dem Wert des zurückgekauften Gegenstands von der richtigen Farm-Sitzung ab. Kaufst du etwas zurück, das gar keine Beute war, bleibt deine Beute unangetastet. Rundungsreste gehen nicht mehr verloren.
+- Zurückgekommene Auktionen: Kommt ein Gegenstand aus dem Auktionshaus per Post zurück (abgelaufen oder zurückgezogen), zählt GoalHub ihn wieder als Beute, sobald du ihn aus dem Briefkasten nimmst.
+- „Kann weg“: Bei sicheren Funden steht jetzt der Hinweis, vorher zu prüfen, ob eine Folgequest den Gegenstand noch braucht.
+- Gewählte Umschalter, zum Beispiel im Farm-Fenster, sind ruhiger und trotzdem klar erkennbar: dunkle Fläche, Goldrand. Im Aussehen „Dunkel“ steht zusätzlich eine Goldlinie unten.
+- Das Einstellungsfenster hat jetzt einen Titel und einen Knopf zum Schließen.
+- Feine Linien sowie Ränder von Eingabefeldern und Kästchen sind pixelgenau, ohne Lücken.
+- Noch nicht im Spiel geprüft: die Erkennung der Auktionshaus-Post und das Verhalten beim Schließen des Briefkastens. Was du im Kampf aus dem Briefkasten nimmst, erkennt GoalHub nicht.
+- Nur außerhalb des Spiels geprüft (61.688 Prüfpunkte, 0 Fehler).
+
 ## 0.12.0 – 21.11.2026 – Zielbibliothek: fertige Ziele zum Auswählen
 
 - Neu: die Seite „Fertige Ziele“. Du erreichst sie über „Ziel hinzufügen“ → „Fertige Ziele ansehen“ oder über den Knopf „Fertige Ziele“ bei „Deine Ziele“. Links wählst du eine Kategorie, oben kannst du suchen, rechts siehst du vor dem Hinzufügen die Schritte.
