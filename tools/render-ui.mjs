@@ -963,6 +963,50 @@ const SCENES = [
     },
   },
   {
+    id: "bibliothek",
+    title: "Seite „Fertige Ziele“",
+    intro: "Links die Gruppen, in der Mitte die Liste mit Suchfeld, rechts die Vorschau mit den Schritten und dem Knopf „Zu meinen Zielen hinzufügen“. Das Fenster ist hier 820 Pixel breit.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate()");
+      const only = ["GoalHubGoalWizard"];
+      const LIB = `${WZ}.ui.lib`;
+      const click = (expr) => env.exec(`local b = ${LIB}.${expr} b._scripts.OnClick(b)`);
+      const search = (text) => env.exec(`local e = ${LIB}.search e:SetText(${JSON.stringify(text)}) e._scripts.OnTextChanged(e, true)`);
+      // Wählt einen Eintrag: Gruppe "Alle", blättern bis die Zeile da ist, anklicken (wie lwPick im Probelauf)
+      const pick = (key) => {
+        click("cats[1]");
+        const rowOf = () => env.ev(`(function() for i, r in ipairs(${LIB}.rows) do if r:IsShown() and r.entry and r.entry.key == ${JSON.stringify(key)} then return i end end return 0 end)()`);
+        for (let guard = 0; guard < 20 && rowOf() === 0; guard++) click("next");
+        const row = rowOf();
+        if (row === 0) warn(`Szene bibliothek: Eintrag ${key} nicht in der Liste gefunden`);
+        else click(`rows[${row}]`);
+      };
+      const stages = [];
+      const stage = (title) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title: `Fertige Ziele ${stages.length + 1}` }) });
+      env.exec(`${WZ}.openLibrary()`);
+      stage("Gruppe „Alle“, nichts gewählt");
+      pick("key_strat");
+      stage("Anleitung gewählt: Vorschau der Schritte (Dungeon-Schlüssel)");
+      pick("mount60");
+      stage("Anleitung mit mehreren Schritten (Reittier, von Hand abzuhaken)");
+      search("schlüssel");
+      stage("Suche „schlüssel“ mit Treffern");
+      search("xyzzy");
+      stage("Suche ohne Treffer (leerer Zustand)");
+      search("");
+      env.exec("ns.db.chars[ns.charKey()].professions = {} ns.Goals.invalidate()");
+      click("cats[4]"); // Berufe
+      stage("Gruppe „Berufe“ ohne Beruf (leerer Zustand)");
+      env.exec("ns.db.chars[ns.charKey()].professions = { { name = \"Alchemie\", rank = 225, max = 300 } } ns.db.chars[ns.charKey()].money = 5000000 ns.Goals.invalidate()");
+      pick("gold1000");
+      click("preview.add");
+      stage("Ziel schon angelegt, vorher noch offen (Zeile „Schon bei deinen Zielen“, Knopf aus)");
+      return stages;
+    },
+  },
+  {
     id: "hub",
     title: "Hauptfenster",
     intro: "Das Hauptfenster in den Reitern Stand (mit den Beispielzielen), Heute (Abendplaner), Schätze und den Einstellungen „Meine Ziele“.",
