@@ -1313,7 +1313,7 @@ local function hasAny(text, words)
   return false
 end
 
--- Betreff eines Rückläufer-Briefs (Gutachten M2): Das Spiel schreibt "<Text>: <Gegenstand>" (AUCTION_EXPIRED_MAIL_SUBJECT / AUCTION_REMOVED_MAIL_SUBJECT,
+-- Betreff eines Rückläufer-Briefs (Gutachten M2). Annahme, im Spiel prüfen: das Spiel schreibt "<Text>: <Gegenstand>" (AUCTION_EXPIRED_MAIL_SUBJECT / AUCTION_REMOVED_MAIL_SUBJECT,
 -- Form "…: %s"). Geprüft wird der feste Text vor dem %s am Anfang des Betreffs; so trifft ein Gegenstandsname wie "Abgebrochener …" in einer
 -- gewonnenen Auktion nie. Rückfall (und Ergänzung für die andere Sprache): die Wortliste, aber nur im Teil vor dem ersten Doppelpunkt.
 local RETURN_SUBJECT_GLOBALS = { "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT" }
@@ -1446,7 +1446,7 @@ function Farm.reconcileMail(readInbox)
   for id, took in pairs(snap.took) do
     local match = math.min(took, snap.gained[id] or 0)
     if match > 0 then
-      snap.took[id] = took - match
+      snap.took[id] = took - match > 0 and took - match or nil -- leere Merker löschen, sonst greift der frühe Ausstieg (L2) nie wieder
       snap.gained[id] = snap.gained[id] - match
       if takeBackGone(id, match) then
         changed = true
