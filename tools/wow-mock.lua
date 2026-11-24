@@ -1194,7 +1194,10 @@ function M.closeMail()
   W.cursor = nil
   -- (SendMailFrame bleibt wie im Spiel "gezeigt": es ist nur das Unterfenster von MailFrame)
   if MailFrame then MailFrame:Hide() end
+  -- Annahme (im Spiel prüfen, 0.12.1): die Post-Abfragen antworten beim Schließen noch mit dem letzten Stand; nur in dieser Zeit sind sie erlaubt
+  W.mailClosing = true
   M.fire("MAIL_CLOSED")
+  W.mailClosing = false
 end
 
 -- Händler: items = { { id, price, quantity (je Kauf), available (-1 = unbegrenzt), extended (Sondertausch) } }
@@ -2111,7 +2114,7 @@ local function installCommon()
   ATTACHMENTS_MAX_RECEIVE = 16
   function GetInboxNumItems()
     read()
-    if not W.mailOpen then violation("Post gelesen, obwohl der Briefkasten zu ist") end
+    if not W.mailOpen and not W.mailClosing then violation("Post gelesen, obwohl der Briefkasten zu ist") end
     return #W.mail, #W.mail
   end
   function GetInboxHeaderInfo(i)

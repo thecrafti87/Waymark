@@ -118,7 +118,7 @@ local BOOK = {
   -- 0.11.1: ruhige Knöpfe (Listenzeilen, Nebenaktionen): dunkle Fläche, Goldrand, helle Schrift; ausgeschaltet noch dunkler mit gedämpfter Schrift
   quietTop = c(0.208, 0.145, 0.092), quietBottom = c(0.157, 0.106, 0.063), quietText = c(0.910, 0.863, 0.769),
   -- 0.12.1: gewählter Umschalter (nicht die Hauptaktion): dunkle, etwas wärmere Fläche, voller Goldrand, helle Schrift (selText) - nicht Gold wie die Hauptaktion
-  selTop = c(0.318, 0.220, 0.098), selBottom = c(0.231, 0.153, 0.065),
+  selTop = c(0.440, 0.305, 0.125), selBottom = c(0.320, 0.210, 0.085), -- Gutachten L6: Fläche klar heller als quietTop (etwa 1,9 : 1), dazu die Goldlinie unten (goalhubSelLine)
   quietOffTop = c(0.165, 0.114, 0.071), quietOffBottom = c(0.133, 0.090, 0.055), quietOffText = c(0.702, 0.647, 0.541),
   bandBg = c(0.180, 0.125, 0.078), -- Abschnittsbänder: ein einheitlicher gedämpfter Dunkelton (#2e2014), etwas heller als die Karte
   rowLine = c(0.949, 0.780, 0.300, 0.22),
@@ -922,6 +922,9 @@ local function paintBookButton(button, kind, enabled, hover, down, selected)
   fill(button.goalhubHi, "mist", (enabled and primary) and 0.30 or (enabled and 0.10 or 0.06))
   fill(button.goalhubLo, "outline", 0.35)
   edgeShown(button.goalhubGlow, primary and selected and enabled)
+  if button.goalhubSelLine then
+    button.goalhubSelLine:SetShown(selected and not primary)
+  end
   local label = button.goalhubLabel
   Theme.textColor(label, textRole)
   label:ClearAllPoints()
@@ -1040,6 +1043,14 @@ local function buildWarmButton(button, width, height, kind)
     button.goalhubLo:SetHeight(Theme.pixel(1, button))
     button.goalhubGlow = newEdges(button, "BACKGROUND", -5, -2, 2, "glow", 0.5)
     edgeShown(button.goalhubGlow, false)
+    -- Gutachten L6: ein gewählter Umschalter (nicht die Hauptaktion) trägt zusätzlich eine schmale Goldlinie unten; das macht "gewählt" klar erkennbar, ohne Gold
+    -- über die ganze Fläche zu legen
+    button.goalhubSelLine = newTex(button, "BACKGROUND", 1)
+    button.goalhubSelLine:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", Theme.pixel(1, button), Theme.pixel(1, button))
+    button.goalhubSelLine:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -Theme.pixel(1, button), Theme.pixel(1, button))
+    button.goalhubSelLine:SetHeight(Theme.pixel(2, button))
+    fill(button.goalhubSelLine, "goldEdge")
+    button.goalhubSelLine:Hide()
   end
   if kind == "tab" then
     button.goalhubLine = newTex(button, "ARTWORK", 1)
@@ -1316,8 +1327,8 @@ function Theme.edit(parent, width)
     -- Rand als vier 1-px-Linien, Fläche nur inputBg (halb durchsichtig, bleibt dunkel; kein bronzefarbener Block)
     box.goalhubEdges = newEdges(box, "BORDER", 0, 0, Theme.pixel(1, box), "border")
     box.goalhubBg = newTex(box, "BACKGROUND", -3)
-    box.goalhubBg:SetPoint("TOPLEFT", box, "TOPLEFT", 1, -1)
-    box.goalhubBg:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -1, 1)
+    box.goalhubBg:SetPoint("TOPLEFT", box, "TOPLEFT", Theme.pixel(1, box), -Theme.pixel(1, box))
+    box.goalhubBg:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -Theme.pixel(1, box), Theme.pixel(1, box))
     fill(box.goalhubBg, "inputBg")
     box:HookScript("OnEditFocusGained", function(self)
       edgeColor(self.goalhubEdges, "accent")
@@ -1365,8 +1376,8 @@ function Theme.check(parent)
     button:SetSize(14, 14)
     button.goalhubEdges = newEdges(button, "BORDER", 0, 0, Theme.pixel(1, button), "muted")
     button.goalhubFace = newTex(button, "BACKGROUND", -3)
-    button.goalhubFace:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
-    button.goalhubFace:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+    button.goalhubFace:SetPoint("TOPLEFT", button, "TOPLEFT", Theme.pixel(1, button), -Theme.pixel(1, button))
+    button.goalhubFace:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -Theme.pixel(1, button), Theme.pixel(1, button))
     button.goalhubTick = newTex(button, "OVERLAY", 1)
     button.goalhubTick:SetAllPoints(button)
     if pcall(button.goalhubTick.SetTexture, button.goalhubTick, "Interface\\Buttons\\UI-CheckBox-Check") then

@@ -127,6 +127,11 @@ function Compat.globalNumber(name, default)
   return num(resolve(name)) or default
 end
 
+-- Ein globaler Text (z. B. AUCTION_EXPIRED_MAIL_SUBJECT) oder nil
+function Compat.globalString(name)
+  return str(resolve(name))
+end
+
 -- Ruft die Funktion unter dem Pfad geschützt auf.
 -- Liefert nil, wenn es sie nicht gibt; sonst das Ergebnis von pcall (true + Werte oder false + Fehler).
 local function try(path, ...)

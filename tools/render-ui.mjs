@@ -646,6 +646,11 @@ function renderStage(dump, opts = {}) {
     const alpha = lay.alpha(n);
     const sortKey = [lay.strata(n.region ? parent : n), lay.level(n.region ? parent : n), (n.region ? parent : n).seq, n.region ? 1 + (LAYER[n.layer] ?? 2) : 0, n.region ? n.sub || 0 : 0, n.seq];
     items.push({ n, r, es, alpha, sortKey, parent });
+    if (n.kind === "EditBox" && n.text && !n.template) {
+      // Gutachten: Im Spiel liegt der Text eines Eingabefelds über dessen eigenen Texturen (Hintergrund, Rand). Als eigener Eintrag mit späterem
+      // Sortierschlüssel ausgeben, sonst deckt die Fläche (ein eigener Eintrag mit höherem z-index) den Text ab und er wirkt dunkel.
+      items.push({ n, r, es, alpha, sortKey: [sortKey[0], sortKey[1], sortKey[2], 1 + LAYER.OVERLAY, 1000, n.seq], parent, textOnly: true });
+    }
     extend(r);
     if (n.kind === "FontString" && n.text) {
       // Text ragt bei zu großer Schätzung über das Rechteck: für den Ausschnitt egal
@@ -736,7 +741,15 @@ function renderStage(dump, opts = {}) {
 
   const out = [];
   let z = 1;
-  for (const { n, r, es, alpha, parent } of items) {
+  for (const { n, r, es, alpha, parent, textOnly } of items) {
+    if (textOnly) {
+      const tc = n.textColor || n.font?.color;
+      const label = `<span class="lab" style="${tc ? `color:${rgba(tc)};` : ""}justify-content:flex-start;padding-left:6px;font:${px((n.font?.size || 12) * es)} ${fontFamily(n.font?.path || "ARIALN")};text-shadow:none;">${wowHtml(n.text)}</span>`;
+      let style = `${place(r)};z-index:${z++}`;
+      if (alpha < 0.999) style += `;opacity:${num(alpha)}`;
+      out.push(`<div class="n f k-EditBox" style="${style};pointer-events:none" data-a="${esc((n.name || "") + " | Text")}">${label}</div>`);
+      continue;
+    }
     const info = esc([n.name || "", n.kind + (n.template ? ":" + n.template : ""), n.origin || "", `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.w)}x${Math.round(r.h)}`, n.text ? n.text.slice(0, 60) : ""].join(" | "));
     let style = `${place(r)};z-index:${z++}`;
     if (alpha < 0.999) style += `;opacity:${num(alpha)}`;
@@ -841,10 +854,9 @@ function renderStage(dump, opts = {}) {
         parts.push("background:rgba(0,0,0,.5);border:1px solid #000;box-sizing:border-box");
         inner += `<i class="fill" style="width:${num(frac * 100)}%;background:${rgba(n.barColor || [0.1, 0.8, 0.2, 1])}"></i>`;
       }
-      if ((n.kind === "Button" || n.kind === "EditBox") && n.text && !tpl) {
+      if (n.kind === "Button" && n.text && !tpl) {
         const tc = n.textColor || n.font?.color;
-        const edit = n.kind === "EditBox";
-        inner += `<span class="lab" style="${tc ? `color:${rgba(tc)};` : ""}${edit ? `justify-content:flex-start;padding-left:6px;font:${px((n.font?.size || 12) * es)} ${fontFamily(n.font?.path || "ARIALN")};text-shadow:none;` : ""}">${wowHtml(n.text)}</span>`;
+        inner += `<span class="lab" style="${tc ? `color:${rgba(tc)};` : ""}">${wowHtml(n.text)}</span>`;
       }
       css = parts.join(";");
       cls += ` k-${n.kind}`;

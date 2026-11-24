@@ -989,16 +989,48 @@ end
 -- nicht mehr nach Stückzahl über alle Beute verteilt: Rückkäufe von Artikeln, die nicht zur Beute gehören (nicht in snap.counts), und
 -- Beute-Artikel, die nicht zurückkamen, gehen als Rest an die Sitzung, die beim Rückkauf lief (wie bisher). Jede Beute-ID bekommt genau ihren
 -- tatsächlichen Rückkaufpreis, und innerhalb einer ID teilen sich die Sitzungen nach Stücken (n / restored). byId[id] = { restored, increase, unknown }.
-local function settleByValue(snap, byId)
+-- Mindert den Verkauf der Sitzungen um "share", verteilt nach Stücken (restoredBy[session] = n, restored = Summe). Der Rundungsrest
+-- (share minus die abgerundeten Teile) geht an die Sitzung mit dem größten Anteil (bei Gleichstand die mit der kleineren Nummer), damit die Summen
+-- aufgehen. Eine Sitzung gibt nie mehr ab, als sie an Verkauf hat.
+local function distributeRefund(restoredBy, restored, share)
+  local parts, sum, best, bestN = {}, 0, nil, -1
+  for session, n in pairs(restoredBy) do
+    local part = math.floor(share * (n / restored))
+    parts[session] = part
+    sum = sum + part
+    if n > bestN or (n == bestN and best and tostring(session.id) < tostring(best.id)) then
+      best, bestN = session, n
+    end
+  end
+  if best then
+    parts[best] = parts[best] + (share - sum)
+  end
+  for session, part in pairs(parts) do
+    part = math.min(part, session.vendor or 0)
+    if part > 0 then
+      reduceVendor(session, part)
+    end
+  end
+end
+
+-- 0.12.1 (Gutachten): Kommen Geld- und Taschen-Ereignis versetzt (PLAYER_MONEY vor BAG_UPDATE), sind bei mehreren Rückkäufen nur einige Beute-IDs
+-- schon in den Taschen. Vor dem abschließenden Abgleich (final) werden nur diese abgerechnet; die übrigen Einträge bleiben in snap.refundItems
+-- stehen (refund und refundKnown sinken um das Abgerechnete) und warten auf ihr Taschen-Update oder auf final.
+local function settleByValue(snap, byId, final)
   local prices, order, foreign = {}, {}, 0
+  local kept, keptSum = {}, 0
   for _, item in ipairs(snap.refundItems) do
-    if snap.counts[item.id] ~= nil then
+    local info = byId[item.id]
+    if snap.counts[item.id] == nil then
+      foreign = foreign + item.price
+    elseif final or (info and info.increase > 0) then
       if prices[item.id] == nil then
         order[#order + 1] = item.id
       end
       prices[item.id] = (prices[item.id] or 0) + item.price
     else
-      foreign = foreign + item.price
+      kept[#kept + 1] = item
+      keptSum = keptSum + item.price
     end
   end
   local rest = foreign
@@ -1016,18 +1048,17 @@ local function settleByValue(snap, byId)
       end
       if restored > 0 then
         share = math.floor(price * math.min(1, restored / info.increase))
-        for session, n in pairs(info.restored) do
-          local part = math.min(math.floor(share * (n / restored)), session.vendor or 0)
-          if part > 0 then
-            reduceVendor(session, part)
-          end
-        end
+        distributeRefund(info.restored, restored, share)
       end
     end
     rest = rest + (price - share - dropped)
   end
   local target = snap.refundTo
-  snap.refund, snap.refundItems, snap.refundKnown = 0, nil, 0
+  if keptSum > 0 then
+    snap.refund, snap.refundItems, snap.refundKnown = keptSum, kept, keptSum
+  else
+    snap.refund, snap.refundItems, snap.refundKnown = 0, nil, 0
+  end
   if rest > 0 and target then
     reduceVendor(target, rest)
   end
@@ -1042,7 +1073,7 @@ local function settleRefund(snap, restoredBy, increase, final, unknown, byId)
     return
   end
   if snap.refundItems and (snap.refundKnown or 0) == refund then
-    settleByValue(snap, byId or {})
+    settleByValue(snap, byId or {}, final)
     return
   end
   local share = 0 -- der Anteil, der Sitzungen mit bekannter Herkunft zusteht (was sie nicht mehr abgeben können, verfällt: nie eine andere Sitzung)
@@ -1057,12 +1088,7 @@ local function settleRefund(snap, restoredBy, increase, final, unknown, byId)
     end
     if restored > 0 then
       share = math.floor(refund * math.min(1, restored / increase))
-      for session, n in pairs(restoredBy) do
-        local part = math.min(math.floor(share * (n / restored)), session.vendor or 0)
-        if part > 0 then
-          reduceVendor(session, part)
-        end
-      end
+      distributeRefund(restoredBy, restored, share)
     end
   end
   snap.refund, snap.refundItems, snap.refundKnown = 0, nil, 0
@@ -1185,8 +1211,11 @@ function Farm.reconcileSales(final)
   settleRefund(snap, restoredBy, increase, final, unknown, byId)
   if increase > 0 then
     -- Der Rückkauf ist verbucht: ein späterer normaler Kauf darf weder Verkauftes zurückholen noch einen Rest der Erstattung verbrauchen (0.9.2)
-    snap.rebought = false
-    snap.refund, snap.refundItems, snap.refundKnown = 0, nil, 0
+    -- Ausnahme (Gutachten M1): wartet noch ein Rest nach Wert auf das Taschen-Update einer anderen Beute-ID, bleiben Merker und Rest bis dahin stehen
+    if not (snap.refundItems and (snap.refund or 0) > 0) then
+      snap.rebought = false
+      snap.refund, snap.refundItems, snap.refundKnown = 0, nil, 0
+    end
   end
   if changed then
     Farm.changed()
@@ -1233,10 +1262,25 @@ function Farm.reconcileExits()
   for id, before in pairs(snap.counts) do
     local have = bags[id] or 0
     if have < before then
+      -- 0.12.1: den Vorrat-Anteil getrennt mitschreiben (entry.stockGone), damit zurückkommende Auktionen ihn zuerst zurückbuchen (takeBackGone)
+      local stockBefore = {}
+      for _, s in ipairs(sessions) do
+        local entry = s.loot and s.loot[id]
+        if entry then
+          stockBefore[entry] = entry.stockSold or 0
+        end
+      end
       allocate(sessions, id, before - have, function(_, entry, take)
         entry.gone = (entry.gone or 0) + take
         changed = true
       end)
+      for entry, was in pairs(stockBefore) do
+        local delta = (entry.stockSold or 0) - was
+        if delta > 0 then
+          entry.stockGone = (entry.stockGone or 0) + delta
+          changed = true
+        end
+      end
     end
     snap.counts[id] = have
   end
@@ -1269,6 +1313,27 @@ local function hasAny(text, words)
   return false
 end
 
+-- Betreff eines Rückläufer-Briefs (Gutachten M2): Das Spiel schreibt "<Text>: <Gegenstand>" (AUCTION_EXPIRED_MAIL_SUBJECT / AUCTION_REMOVED_MAIL_SUBJECT,
+-- Form "…: %s"). Geprüft wird der feste Text vor dem %s am Anfang des Betreffs; so trifft ein Gegenstandsname wie "Abgebrochener …" in einer
+-- gewonnenen Auktion nie. Rückfall (und Ergänzung für die andere Sprache): die Wortliste, aber nur im Teil vor dem ersten Doppelpunkt.
+local RETURN_SUBJECT_GLOBALS = { "AUCTION_EXPIRED_MAIL_SUBJECT", "AUCTION_REMOVED_MAIL_SUBJECT" }
+
+local function isReturnSubject(subject)
+  local lower = string.lower(subject)
+  for _, name in ipairs(RETURN_SUBJECT_GLOBALS) do
+    local pattern = Compat.globalString(name)
+    local cut = pattern and string.find(pattern, "%s", 1, true)
+    if cut and cut > 1 then
+      local prefix = string.lower(string.sub(pattern, 1, cut - 1))
+      if string.sub(lower, 1, #prefix) == prefix then
+        return true
+      end
+    end
+  end
+  local colon = string.find(subject, ":", 1, true)
+  return hasAny(colon and string.sub(subject, 1, colon - 1) or subject, AUCTION_RETURNS)
+end
+
 -- Liest den offenen Briefkasten: { [Artikel-ID] = Stücke } aller Rückläufer-Briefe vom Auktionshaus mit Anhang und ohne Geld, oder nil
 local function readAuctionReturns()
   local ok, count = Compat.try("GetInboxNumItems")
@@ -1281,7 +1346,7 @@ local function readAuctionReturns()
   for index = 1, math.min(count, MAX_RETURN_MAIL) do
     local header = Compat.pack(Compat.try("GetInboxHeaderInfo", index))
     local sender, subject, money = Compat.str(header[4]), Compat.str(header[5]), Compat.num(header[6])
-    if sender and subject and money == 0 and hasAny(sender, AUCTION_SENDERS) and hasAny(subject, AUCTION_RETURNS) then
+    if sender and subject and money == 0 and hasAny(sender, AUCTION_SENDERS) and isReturnSubject(subject) then
       for attachment = 1, maxAttachments do
         local okItem, _, itemID, _, itemCount = Compat.try("GetInboxItem", index, attachment)
         local id = okItem and Compat.num(itemID) or nil
@@ -1294,11 +1359,22 @@ local function readAuctionReturns()
   return found
 end
 
--- Nimmt n zurückgekommene Stücke der ID aus entry.gone (in der Reihenfolge der Sitzungsliste wie allocate, nie unter 0)
+-- Nimmt n zurückgekommene Stücke der ID zurück (in der Reihenfolge der Sitzungsliste wie allocate, nie unter 0). Gutachten M3: Zuerst wird gegen
+-- den Vorrat verrechnet, der ins Auktionshaus ging (entry.stockGone, von reconcileExits mitgeschrieben; höchstens so viel, wie noch in
+-- stockSold steht, falls ein Rückkauf den Vorrat schon zurückholte), erst der Rest senkt entry.gone. allocate zieht beim Weggeben ebenfalls
+-- zuerst den Vorrat ab, so kehrt die Reihenfolge sich genau um. Grenze: Was aus dem Vorrat beim Händler verkauft wurde, steht nicht in stockGone.
 local function takeBackGone(id, n)
   local changed = false
   for _, s in ipairs(Farm.list()) do
     local entry = s.loot and s.loot[id]
+    local fromStock = entry and math.min(entry.stockGone or 0, entry.stockSold or 0) or 0
+    if entry and n > 0 and fromStock > 0 then
+      local back = math.min(n, fromStock)
+      entry.stockGone = (entry.stockGone or 0) - back
+      entry.stockSold = (entry.stockSold or 0) - back
+      n = n - back
+      changed = true
+    end
     if entry and n > 0 and (entry.gone or 0) > 0 then
       local back = math.min(n, entry.gone)
       entry.gone = entry.gone - back
@@ -1316,36 +1392,47 @@ function Farm.reconcileMail(readInbox)
   if ns.inCombat() then
     return
   end
+  local returns = readInbox and readAuctionReturns() or nil
+  local snap = Farm.mailSnap
+  -- Früh aussteigen (Gutachten L2): nichts im Briefkasten, nichts vorgemerkt: dann ist der Taschenstand egal (kein Durchgang durch die Taschen)
+  local hasReturns = returns ~= nil and next(returns) ~= nil
+  if not snap and not hasReturns then
+    return
+  end
+  if snap and not hasReturns and next(snap.ah) == nil and next(snap.took) == nil then
+    return
+  end
   local bags = Compat.bagCounts()
   if not bags then
     return
   end
-  local returns = readInbox and readAuctionReturns() or nil
-  local snap = Farm.mailSnap
-  if not snap then
-    if returns then
-      Farm.mailSnap = { bags = bags, ah = returns, took = {}, gained = {} }
-    end
-    return
-  end
-  -- Taschen: bei IDs, die als Rückläufer im Briefkasten lagen oder schon vorgemerkt sind
+  -- Gemerkt werden nur die Taschenstände der beobachteten IDs (Rückläufer im Briefkasten oder schon vorgemerkt), nicht die ganzen Taschen
   local watch = {}
-  for id in pairs(snap.ah) do
+  for id in pairs(snap and snap.ah or {}) do
     watch[id] = true
   end
-  for id in pairs(snap.took) do
+  for id in pairs(snap and snap.took or {}) do
     watch[id] = true
   end
   for id in pairs(returns or {}) do
     watch[id] = true
   end
+  local newBags = {}
   for id in pairs(watch) do
-    local gain = (bags[id] or 0) - (snap.bags[id] or 0)
+    newBags[id] = bags[id] or 0
+  end
+  if not snap then
+    Farm.mailSnap = { bags = newBags, ah = returns, took = {}, gained = {} }
+    return
+  end
+  for id in pairs(watch) do
+    local was = snap.bags[id]
+    local gain = was and (newBags[id] - was) or 0 -- eine neu beobachtete ID hat noch keinen Vergleichsstand: nur merken, nichts zählen
     if gain > 0 then
       snap.gained[id] = (snap.gained[id] or 0) + gain
     end
   end
-  snap.bags = bags
+  snap.bags = newBags
   if returns then
     for id, before in pairs(snap.ah) do
       local lost = before - (returns[id] or 0)
@@ -2155,8 +2242,12 @@ end)
 ns.addHook("mailUpdated", Farm.refreshLock)
 ns.addHook("mailClosed", Farm.refreshLock)
 -- 0.12.1: zurückgekommene Auktionen. Gelesen wird kurz nach dem Ereignis (die Taschen und der Briefkasten sind dann aktuell) und nur, wenn der
--- Briefkasten dann noch offen ist. Beim Schließen wird nur noch nachgeholt, was noch aussteht (ein Anhang ist verschwunden, die Taschen sind
--- vielleicht noch nicht aktuell); sonst fällt der Merker gleich weg.
+-- Briefkasten dann noch offen ist. Beim Schließen (Gutachten L1) wird noch einmal gelesen, denn wer den Anhang innerhalb der 0,3 s vor dem
+-- Schließen mitnahm, wurde sonst nie gezählt. Annahme, im Spiel prüfen: die Briefkasten-Abfrage (GetInboxNumItems/-HeaderInfo/-Item) antwortet beim
+-- Schließen noch mit dem letzten Stand. Antwortet sie mit 0, gilt zwar alles als mitgenommen, gerechnet wird aber nur, wenn die Taschen
+-- wirklich gewachsen sind. Danach noch einmal nur die Taschen (sie sind vielleicht noch nicht aktuell), dann fällt der Merker weg. Im Kampf
+-- liest Waymark nichts: der Merker bleibt stehen und wird nach dem Kampf nur noch mit den Taschen abgeschlossen (ein Anhang, dessen Verschwinden
+-- vor dem Kampf gelesen wurde, wird so noch zugeordnet; was erst im Kampf mitgenommen wurde, bleibt unerkannt).
 ns.addHook("mailUpdated", function()
   ns.schedule("farmMail", 0.3, function()
     if ns.Snapshot and ns.Snapshot.state and ns.Snapshot.state.mailOpen then
@@ -2164,19 +2255,38 @@ ns.addHook("mailUpdated", function()
     end
   end)
 end)
-ns.addHook("mailClosed", function()
-  local snap = Farm.mailSnap
-  if not (snap and next(snap.took)) then
-    Farm.mailSnap = nil
+local function finishMail(readInbox)
+  if not Farm.mailSnap then
+    Farm.mailFinishPending = nil
     return
+  end
+  if ns.inCombat() then
+    Farm.mailFinishPending = true
+    return
+  end
+  Farm.mailFinishPending = nil
+  if readInbox then
+    Farm.reconcileMail(true) -- nur direkt beim Schließen: nach dem Kampf ist der Briefkasten längst zu, dort gelten nur noch die Taschen
   end
   Farm.reconcileMail(false)
   ns.schedule("farmMailEnd", 1, function()
+    if ns.inCombat() then
+      Farm.mailFinishPending = true
+      return
+    end
     Farm.reconcileMail(false)
     if not (ns.Snapshot and ns.Snapshot.state and ns.Snapshot.state.mailOpen) then
       Farm.mailSnap = nil
     end
   end)
+end
+ns.addHook("mailClosed", function()
+  finishMail(true)
+end)
+ns.addHook("combatEnd", function()
+  if Farm.mailFinishPending then
+    finishMail(false)
+  end
 end)
 ns.addHook("combatEnd", Farm.drain)
 ns.addHook("combatEnd", Farm.zoneNow)
