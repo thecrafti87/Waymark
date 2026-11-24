@@ -10134,7 +10134,7 @@ function ablaufB2_Kontrast(env) {
   const werte = e.ev(`(function() local R, c = Mock.ratio, ns.Theme.c return { R(c("text"), c("surface")), R(c("muted"), c("surface")), R(c("title"), c("surface")), R(c("text"), c("card")), R(c("muted"), c("card")), R(c("title"), c("card")), R(c("hint"), c("card")), R(c("error"), c("card")), R(c("live"), c("card")), R(c("doneText"), c("card")) } end)()`);
   if (verbose) console.log("  Kontraste Dunkel (text/muted/title auf surface; text/muted/title/hint/error/live/doneText auf card):", werte.map((v) => v.toFixed(2)).join(" "));
   // Knöpfe und Balken: helle Schrift auf dunklem Grund, gewählter Knopf: dunkle Schrift auf goldener Fläche
-  const pairs = [["btnText", "btnTop"], ["btnText", "btnBottom"], ["selText", "btnTop"], ["primText", "primTop"], ["primText", "primBottom"], ["primText", "goldTop"], ["primText", "goldBottom"], ["bandText", "toneGreen"], ["bandText", "toneOchre"], ["bandText", "toneBlue"], ["bandText", "toneRed"], ["bandText", "toneDark"]];
+  const pairs = [["btnText", "btnTop"], ["btnText", "btnBottom"], ["selText", "btnTop"], ["selText", "selTop"], ["selText", "selBottom"], ["primText", "primTop"], ["primText", "primBottom"], ["primText", "goldTop"], ["primText", "goldBottom"], ["bandText", "toneGreen"], ["bandText", "toneOchre"], ["bandText", "toneBlue"], ["bandText", "toneRed"], ["bandText", "toneDark"]];
   const lowPairs = e.ev(`(function() local out = {} for _, p in ipairs(${JSON.stringify(pairs).replace(/\[/g, "{").replace(/\]/g, "}")}) do local r = Mock.ratio(ns.Theme.c(p[1]), ns.Theme.c(p[2])) if r < 4.5 then out[#out + 1] = p[1] .. "/" .. p[2] .. " " .. string.format("%.2f", r) end end return out end)()`);
   same("B2 Dunkel: Schrift auf Knöpfen und farbigen Abschnittsbalken hat mindestens 4,5 : 1 Kontrast", lowPairs, []);
   same("B2 Dunkel: es gibt keine Rollen mehr für Pergament oder 'auf Dunkel' (alles ist hell auf dunkel)", e.ev(`ns.Theme.DARK_ROLE == nil and ns.Theme.palettes.book.parchment == nil and ns.Theme.palettes.book.dkText == nil and ns.Theme.palettes.book.dkBgTop == nil`), true);
@@ -13442,6 +13442,68 @@ function ablaufD103_Nachpruefung(env) {
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
+// 0.12.1 Paket P1: gewählte Umschalter gedämpft, Einstellungsfenster mit Titel und Schließen, feine Linien pixelgenau
+// ---------------------------------------------------------------------------
+
+function ablaufP121_Aussehen(env) {
+  const px = 768 / 1440;
+  const near = (a, b) => Math.abs(a - b) < 0.002;
+  for (const look of ["book", "warm", "classic"]) {
+    const e = neuerMock(env.variant, look, { before: "Mock.renderAids()" });
+    const tag = `P1 ${look}`;
+    // c) gewählter Nicht-Primär-Knopf: nicht die Farben der Hauptaktion; die Hauptaktion bleibt Gold
+    // (die klassische Fassung nutzt die Knöpfe des Spiels ohne eigene Fläche; dort gilt nur die Auswahlfarbe der Schrift)
+    const sel = look === "classic" ? null : e.ev(`(function() local T = ns.Theme local f = CreateFrame("Frame", nil, UIParent)
+      local function face(b) local g = b.goalhubFace._gradient.to return { g[1], g[2], g[3] } end
+      local function text(b) local c = b.goalhubLabel._textColor or {} return { c[1], c[2], c[3] } end
+      local quiet, primary = T.button(f, 80, 22, nil, "quiet"), T.button(f, 80, 22, nil, "primary")
+      local primFace, primText = face(primary), text(primary)
+      local before = face(quiet)
+      T.markSelected(quiet, true) T.markSelected(primary, true)
+      local out = { face(quiet), text(quiet), face(primary), text(primary), primFace, primText, T.c("primTop"), T.c("primText"), T.c("selTop"), T.c("selText"), before }
+      out[12] = quiet.goalhubGlow and quiet.goalhubGlow.top:IsShown() or false
+      T.markSelected(primary, false)
+      out[13] = face(primary)
+      return out end)()`);
+    const eq = (a, b) => near(a[0], b[0]) && near(a[1], b[1]) && near(a[2], b[2]);
+    if (sel) ok(`${tag}: gewählter Umschalter hat nicht die Farben der Hauptaktion (Fläche und Schrift)`, !eq(sel[0], sel[6]) && !eq(sel[1], sel[7]), sel);
+    if (sel) ok(`${tag}: die Hauptaktion bleibt Gold (primTop, primText), auch gewählt`, eq(sel[12], sel[6]) && eq(sel[4], sel[6]) && eq(sel[3], sel[7]), sel);
+    if (look === "book") {
+      ok(`${tag}: gewählt = eigene Rolle selTop mit heller Schrift selText, dunkler als die Hauptaktion`, eq(sel[0], sel[8]) && eq(sel[1], sel[9]) && sel[8][0] < sel[6][0] * 0.5, sel);
+      ok(`${tag}: kein Leuchten um einen gewählten Nicht-Primär-Knopf`, sel[11] === false, sel[11]);
+    }
+    // d) Einstellungsfenster: Titel in beiden Sprachen, Schließen-Knopf schließt
+    e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+    const set = "ns.Hub.ui.settings";
+    same(`${tag}: Einstellungsfenster zeigt den Titel (de)`, e.ev(`${set}.title:GetText()`), "Einstellungen");
+    e.exec("ns.setLanguage('en')");
+    same(`${tag}: Einstellungsfenster zeigt den Titel (en)`, e.ev(`${set}.title:GetText()`), "Settings");
+    e.exec("ns.setLanguage('de')");
+    ok(`${tag}: Einstellungsfenster hat einen Schließen-Knopf`, e.ev(`${set}.close ~= nil`) === true);
+    same(`${tag}: der Schließen-Knopf schließt das Fenster`, e.ev(`(function() ns.Hub.ui.menu:Show() local before = ns.Hub.ui.menu:IsShown() local c = ${set}.close local h = c._scripts.OnClick or c:GetScript("OnClick") h(c) return { before, ns.Hub.ui.menu:IsShown() } end)()`), [true, false]);
+    ok(`${tag}: der Inhalt beginnt unter der Kopfleiste (Überschrift tiefer als 26)`, e.ev(`(function() local p = ${set}.generalHeading local _, _, _, _, y = p:GetPoint() return y end)()`) <= -26, e.ev(`(function() local p = ${set}.generalHeading local _, _, _, _, y = p:GetPoint() return y end)()`));
+    // f) feine Linien: genau ein Bildschirmpunkt
+    if (look !== "classic") {
+      const lines = e.ev(`(function() GetPhysicalScreenSize = function() return 2560, 1440 end
+        local T = ns.Theme local f = CreateFrame("Frame", nil, UIParent) f:SetSize(100, 100)
+        local out = {}
+        out[1] = T.ornate(f).edges.top._h
+        local g = CreateFrame("Frame", nil, UIParent) g:SetSize(100, 100) T.select(g, true) out[2] = g.goalhubSel.outer.top._h out[3] = g.goalhubSel.inner.top._h
+        out[4] = T.edit(f, 100).goalhubEdges.top._h
+        out[5] = T.check(f).goalhubEdges.top._h
+        local b = T.button(f, 80, 22, nil, "quiet") out[6] = b.goalhubRim and b.goalhubRim.top._h or -1
+        local w = CreateFrame("Frame", nil, UIParent) w:SetSize(200, 200) local parts = T.window(w, { head = true })
+        out[7] = parts.edges and parts.edges.top._h or -1
+        out[8] = parts.outline and parts.outline.top._h or -1
+        GetPhysicalScreenSize = nil return out end)()`);
+      const expect = look === "book" ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 7, 8];
+      ok(`${tag}: Zierrahmen, Auswahl, Eingabefeld, Kästchen, ${look === "book" ? "Knopfrand" : "Fensterrand"} sind genau ein Bildschirmpunkt dick`, expect.every((n) => near(lines[n - 1], px)), lines);
+    }
+    e.clean(tag);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 0.11.1-g: Oberflächen-Korrekturen der Nachprüfung (Geld, ruhige Knöpfe, Abschnittsbänder, Einstellungsfenster, Pixelraster)
 // ---------------------------------------------------------------------------
 
@@ -15220,6 +15282,7 @@ const PLAN = [
   [ablaufD111_PaketD, BOTH],
   [ablaufE111_DunkelFlaechen, BOTH],
   [ablaufUI111g_Oberflaeche, BOTH], // 0.11.1-g
+  [ablaufP121_Aussehen, BOTH], // 0.12.1 Paket P1
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
