@@ -707,6 +707,13 @@ function Compat.zoneName()
   return name
 end
 
+-- Die Sprache des Spiels ("deDE", "enUS" ...) oder nil
+function Compat.locale()
+  local ok, value = try("GetLocale")
+  value = ok and str(value) or nil
+  return (value ~= "" and value) or nil
+end
+
 -- Die Quellen des offenen Beutefensters (0.12.2, Gegnertypen): Liste von GUID-Texten ("Creature-...", "GameObject-...") ohne Doppelte, oder nil,
 -- wenn es keine gibt oder irgendein Wert geheim oder unlesbar ist (dann wird die ganze Probe verworfen, nie geraten).
 -- Annahme, im Spiel prüfen: GetLootSourceInfo(platz) liefert Paare (GUID, Menge, GUID, Menge ...) und GetNumLootItems() die Zahl der Plätze.

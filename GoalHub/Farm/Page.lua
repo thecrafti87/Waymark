@@ -133,7 +133,7 @@ function Page.collect(entries)
     end
     local rank = 0
     for _, row in ipairs(ranking) do
-      local counted = row.enough and row.perHour ~= nil
+      local counted = row.enough and row.perHour ~= nil and not row.special -- die Sondergruppen haben keine Rangnummer
       if counted then
         rank = rank + 1
       end
@@ -332,6 +332,9 @@ function Page.tooltip(entry)
       lines[#lines + 1] = L.farmTipTypeObject
     end
     lines[#lines + 1] = string.format(L.farmTipTypeBasis, t.n, Farm.durationText(t.seconds))
+    if t.pct then
+      lines[#lines + 1] = string.format(L.farmTipTypeShare, t.pct)
+    end
     if #t.names > 0 then
       local parts = {}
       for i = 1, math.min(3, #t.names) do
