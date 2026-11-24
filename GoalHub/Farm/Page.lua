@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 
 -- Reiter "Farmen" im Hauptfenster (0.9.0). Oben ein fester Kopf (Zusammenfassung, drei Kacheln, Knöpfe, Filter), darunter die gewohnte Liste
--- des Hauptfensters mit den Abschnitten "Beute" und "Frühere Sitzungen" (Zeilenarten "loot" und "fsession", gezeichnet von Hub.lua mit Hilfe
+-- des Hauptfensters mit den Abschnitten "Beute", "Gegnertypen" (0.12.2) und "Frühere Sitzungen" (Zeilenarten "loot", "ctype" und "fsession", gezeichnet von Hub.lua mit Hilfe
 -- dieser Datei). Dazu: das Rechtsklick-Menü der Beute (nicht mitzählen, eigener Preis), die Einstellungen des Reiters und die Rückfragen
 -- (umbenennen, löschen), die das Eingabefeld der Leiste "Meine Ziele" nutzen (GoalBar.dialog).
 -- Im Kampf öffnet das Hauptfenster nicht; die Zahlen kommen aus der Sitzung (Farm.stats), nichts wird aus dem Spiel gelesen.
@@ -122,6 +122,24 @@ function Page.collect(entries)
       entries[#entries + 1] = { kind = "loot", other = stats.other }
     end
   end
+  -- Gegnertypen (0.12.2): welcher Typ aus deinen Sitzungen am meisten Gold pro Stunde gebracht hat (über alle gespeicherten Sitzungen)
+  -- Ganz ohne Sitzung und ohne Daten fehlt der Abschnitt (der leere Zustand der Seite bleibt kurz); sobald eine Sitzung gezeigt wird, steht er da
+  local ranking = Farm.creatureRanking()
+  if viewing or #ranking > 0 then
+    entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.farmTypeHeading, L.farmTypeHeadingCaps), count = #ranking }
+    entries[#entries + 1] = { kind = "note", text = L.farmTypeExplain }
+    if #ranking == 0 then
+      entries[#entries + 1] = { kind = "note", text = L.farmTypeEmpty }
+    end
+    local rank = 0
+    for _, row in ipairs(ranking) do
+      local counted = row.enough and row.perHour ~= nil and not row.special -- die Sondergruppen haben keine Rangnummer
+      if counted then
+        rank = rank + 1
+      end
+      entries[#entries + 1] = { kind = "ctype", ctype = row, rank = counted and rank or nil }
+    end
+  end
   -- Frühere Sitzungen
   local past = {}
   for _, s in ipairs(Farm.list()) do
@@ -200,6 +218,46 @@ local function fillLoot(row, entry)
   row.hideMode = "loot"
 end
 
+-- Name eines Gegnertyps zum Anzeigen: die beiden besonderen Gruppen in unserer Sprache, sonst der Typ des Spiels (steht schon in Spielsprache)
+local function typeLabel(row)
+  if row.key == Farm.TYPE_UNKNOWN then
+    return L.farmTypeUnknown
+  elseif row.key == Farm.TYPE_OBJECT then
+    return L.farmTypeObject
+  end
+  return row.key
+end
+
+local function fillCreatureType(row, entry)
+  local t = entry.ctype
+  local isObject = t.key == Farm.TYPE_OBJECT
+  row.icon:Show()
+  Hub.placeButtons(row, "default")
+  row.icon:SetTexture(GENERIC_ICON)
+  Theme.tintIcon(row.icon, nil)
+  local label = typeLabel(t)
+  row.title:SetText(entry.rank and string.format(L.farmTypeTitle, entry.rank, label) or label)
+  local line, value, sub
+  if t.enough and t.perHour ~= nil then
+    value = Theme.moneyText(t.perHour, false, 11)
+    sub = string.format(isObject and L.farmTypeSubObject or L.farmTypeSub, moneyOrDash(t.perKill), t.n)
+    line = string.format(L.farmTypeLine, value, sub)
+  else
+    sub = string.format(isObject and L.farmTypeFewObject or L.farmTypeFew, t.n, Farm.TYPE_MIN)
+    line = sub
+    value = ""
+  end
+  row.where:SetText(line)
+  if Theme.book() then
+    row.cardValue = value
+    row.cardSub = sub
+  end
+  row.reason:SetText("")
+  row.title:SetWidth(300)
+  row.where:SetWidth(300)
+  row.hideMode = "ctype"
+end
+
 local function fillSession(row, entry)
   local s = entry.session
   local stats = Farm.stats(s)
@@ -234,6 +292,9 @@ function Page.fill(row, entry)
   elseif entry.kind == "fsession" then
     fillSession(row, entry)
     return true
+  elseif entry.kind == "ctype" then
+    fillCreatureType(row, entry)
+    return true
   end
   return false
 end
@@ -262,6 +323,31 @@ function Page.tooltip(entry)
   elseif entry.kind == "fsession" then
     local s = entry.session
     return { Farm.displayName(s), L.farmTipSession }
+  elseif entry.kind == "ctype" then
+    local t = entry.ctype
+    local lines = { typeLabel(t) }
+    if t.key == Farm.TYPE_UNKNOWN then
+      lines[#lines + 1] = L.farmTipTypeUnknown
+    elseif t.key == Farm.TYPE_OBJECT then
+      lines[#lines + 1] = L.farmTipTypeObject
+    end
+    lines[#lines + 1] = string.format(L.farmTipTypeBasis, t.n, Farm.durationText(t.seconds))
+    if t.pct then
+      lines[#lines + 1] = string.format(L.farmTipTypeShare, t.pct)
+    end
+    if #t.names > 0 then
+      local parts = {}
+      for i = 1, math.min(3, #t.names) do
+        parts[#parts + 1] = string.format(L.farmTypeNameCount, t.names[i].name, t.names[i].n) -- Namen der Gegner stammen aus dem Spiel
+      end
+      lines[#lines + 1] = string.format(L.farmTipTypeNames, table.concat(parts, ", "))
+    end
+    if t.enough and t.perHour ~= nil then
+      lines[#lines + 1] = L.farmTipTypeEstimate
+    else
+      lines[#lines + 1] = string.format(L.farmTipTypeFew, Farm.TYPE_MIN)
+    end
+    return lines
   end
   return nil
 end

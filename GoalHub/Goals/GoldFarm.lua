@@ -430,7 +430,15 @@ local function takeOwnSent(spend)
 end
 
 -- Rechnet den Unterschied zum letzten Stand aus und verteilt Einnahmen auf Tagesbilanz und Ziele
+local processNow
 function GoldFarm.process()
+  ns.safe("goldfarm:process", processNow) -- Gutachten B1: auch nach einem Fehler werden die Kampf-Merker unten verbraucht
+  if not ns.inCombat() and ns.Farm and ns.Farm.endMoney then
+    ns.Farm.endMoney() -- 0.12.2: die Merker aus dem Kampf sind verbraucht
+  end
+end
+
+function processNow()
   if ns.inCombat() then
     ns.afterCombat(GoldFarm.process)
     return
@@ -602,6 +610,10 @@ Goals.register({
 local handlers = {}
 
 function handlers.PLAYER_MONEY()
+  -- 0.12.2: Im Kampf merkt sich die Farm-Sitzung den Gegnertyp des Markers (nur ein Merker, nichts wird gelesen); GoldFarm.process wertet nach dem Kampf aus
+  if ns.Farm and ns.Farm.noteMoney and ns.inCombat() then
+    ns.Farm.noteMoney()
+  end
   GoldFarm.process()
 end
 

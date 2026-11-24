@@ -20,7 +20,7 @@ local ADDON, ns = ...
 local Compat = ns.Compat
 local L = ns.L
 
-local Farm = { listeners = {}, queue = {}, patterns = nil, snapshot = nil, rev = 0 }
+local Farm = { listeners = {}, queue = {}, patterns = nil, snapshot = nil, rev = 0, seen = {} }
 ns.Farm = Farm
 
 local MAX_SESSIONS = 50
@@ -159,6 +159,14 @@ function Farm.seconds(s, at)
     sec = sec + math.max(0, (at or now()) - s.seg)
   end
   return sec
+end
+
+-- Die Sprache des Spiels, einmal gelesen (nie im Kampf); nil, wenn sie sich nicht sagen lässt
+function Farm.localeNow()
+  if not Farm.localeCache and not ns.inCombat() then
+    Farm.localeCache = Compat.locale()
+  end
+  return Farm.localeCache
 end
 
 function Farm.zoneName()
@@ -321,6 +329,7 @@ function Farm.start(opts)
   end
   local inFight = ns.inCombat()
   local s = {
+    locale = (not inFight) and Compat.locale() or nil, -- 0.12.2: Sprache des Spiels (der Typname der Gegner steht in Spielsprache)
     id = newId(), zone = (not inFight) and Farm.zoneName() or nil, started = at, day = ns.dayKey(at), state = "running", seg = at, acc = 0,
     coins = 0, vendor = 0, spent = 0, loot = {}, unread = 0, auto = (opts and opts.auto) and true or nil,
     zcur = (not inFight) and Farm.zoneName() or Farm.lastZone, zmark = at, zsecs = {}, stock = captureStock(),
@@ -461,7 +470,8 @@ function Farm.reset(id)
   s.zmark = (s.state == "running") and at or nil
   s.zsecs, s.coinsZ, s.vendorZ, s.spentZ = {}, nil, nil, nil
   s.coins, s.vendor, s.spent, s.unread = 0, 0, 0, 0
-  s.loot, s.other = {}, nil
+  s.loot, s.other, s.types = {}, nil, nil
+  Farm.seen[oldId] = nil -- 0.12.2
   s.stock = captureStock() -- ab jetzt zählt, was darüber hinaus verkauft wird
   Farm.changed()
   return true
@@ -474,6 +484,7 @@ function Farm.delete(id)
     return false
   end
   table.remove(f.sessions, index)
+  Farm.seen[id] = nil -- 0.12.2: die gemerkten Leichen der Sitzung fallen weg
   Farm.changed()
   return true
 end
@@ -549,6 +560,90 @@ Farm.unitOf = unitOf
 -- Farm.recalc pflegt ihn)
 Farm.sessionUnit = unitOf
 
+-- Gegnertypen (0.12.2): Wer hat die Beute gebracht? Beim Öffnen des Beutefensters (LOOT_OPENED) liest GoalHub einmal, welche Leichen oder Objekte
+-- geplündert werden (GetLootSourceInfo) und welchen Typ sie haben (UnitCreatureType von "target" oder "mouseover"). Das merkt sich der Marker
+-- Farm.lootCtx; solange er gilt (offen, danach noch 2 Sekunden: Münzen kommen etwas später), bucht jede Beute und jede Münze zusätzlich auf den
+-- Typ der Sitzung: s.types[typ] = { n = Leichen, coins = Kupfer, rest = Kupfer, items = { [id] = Menge }, names = { [name] = Anzahl } }.
+-- Ohne gültigen Marker (Kampf, Händler offen, geheimer Wert, kein Beutefenster) wird nichts zugeordnet; GoalHub rät nie.
+-- Schlüssel mit "~" sind keine Typen des Spiels: "~unknown" (Typ nicht erkennbar) und "~object" (Truhe, Erz, Kräuter: kein Gegner).
+local TYPE_UNKNOWN, TYPE_OBJECT = "~unknown", "~object"
+Farm.TYPE_UNKNOWN, Farm.TYPE_OBJECT = TYPE_UNKNOWN, TYPE_OBJECT
+Farm.TYPE_MIN = 10 -- ab so vielen Leichen zeigt die Rangliste eine Zahl, darunter "zu wenig Daten"
+local MAX_TYPE_ITEMS = 100 -- verschiedene Gegenstände je Typ; der Rest läuft als Kupferbetrag (rest)
+local MAX_SEEN = 2000 -- gemerkte Leichen je Sitzung (nur im Speicher, nicht gespeichert)
+local MARKER_GRACE = 2 -- Sekunden nach LOOT_CLOSED, in denen Beute und Münzen noch zum Marker gehören
+
+local function clock()
+  return (type(GetTime) == "function") and GetTime() or now()
+end
+
+local function typeEntry(s, key, create)
+  if type(s.types) ~= "table" then
+    if not create then
+      return nil
+    end
+    s.types = {}
+  end
+  local t = s.types[key]
+  if type(t) ~= "table" then
+    if not create then
+      return nil
+    end
+    t = { n = 0, coins = 0, rest = 0, items = {}, names = {} }
+    s.types[key] = t
+  end
+  return t
+end
+
+-- Der Typ, dem Beute und Münzen gerade zugeordnet werden (oder nil). s: nur gültig für die Sitzung, die beim Öffnen lief.
+function Farm.lootType(s)
+  local c = Farm.lootCtx
+  if type(c) ~= "table" then
+    return nil
+  end
+  if c.untilAt and clock() > c.untilAt then
+    Farm.lootCtx = nil
+    return nil
+  end
+  if s and c.sid ~= s.id then
+    return nil
+  end
+  return c.typ
+end
+
+-- Bucht Stücke eines Gegenstands auf einen Typ (key = Typ-Schlüssel). Ignoriertes wird erst bei der Auswertung herausgerechnet.
+local function bookItem(s, key, id, count)
+  if type(key) ~= "string" or type(id) ~= "number" then
+    return
+  end
+  local t = typeEntry(s, key, true)
+  if type(t.items) ~= "table" then
+    t.items = {}
+  end
+  if t.items[id] then
+    t.items[id] = t.items[id] + count
+    return
+  end
+  local distinct = 0
+  for _ in pairs(t.items) do
+    distinct = distinct + 1
+  end
+  if distinct < MAX_TYPE_ITEMS then
+    t.items[id] = count
+  else
+    local entry = s.loot and s.loot[id] or s.other and s.other.ids and s.other.ids[id]
+    t.rest = (t.rest or 0) + (entry and (unitOf(entry, id)) or 0) * count
+  end
+end
+
+local function bookCoins(s, key, amount)
+  if type(key) ~= "string" or type(amount) ~= "number" or amount <= 0 then
+    return
+  end
+  local t = typeEntry(s, key, true)
+  t.coins = (t.coins or 0) + amount
+end
+
 local QUALITY_OF_COLOR = { ["9d9d9d"] = 0, ["ffffff"] = 1, ["1eff00"] = 2, ["0070dd"] = 3, ["a335ee"] = 4, ["ff8000"] = 5 }
 
 local function qualityFromLink(link)
@@ -567,7 +662,8 @@ end
 
 -- Eine Beute kommt an (Nummer, Anzahl, Link). Wird nur gezählt, solange die Sitzung läuft. session (0.11.1, nur für Beute aus dem Kampf):
 -- die Sitzung, die lief, als die Beute kam; sie bekommt sie auch, wenn sie inzwischen pausiert oder beendet ist.
-function Farm.addLoot(id, count, link, session)
+-- ctype (0.12.2): Typ-Schlüssel aus dem Marker (Farm.lootType); die Beute wird zusätzlich auf diesen Gegnertyp gebucht. nil = keine Zuordnung.
+function Farm.addLoot(id, count, link, session, ctype)
   local s = session or Farm.current()
   if not s or (not session and s.state ~= "running") or type(id) ~= "number" then
     return false
@@ -603,6 +699,7 @@ function Farm.addLoot(id, count, link, session)
           other.restValue = other.restValue + (unit or 0) * count
         end
       end
+      bookItem(s, ctype, id, count)
       Farm.changed()
       return true
     end
@@ -620,6 +717,7 @@ function Farm.addLoot(id, count, link, session)
     entry.zones = entry.zones or {}
     entry.zones[zone] = (entry.zones[zone] or 0) + count
   end
+  bookItem(s, ctype, id, count)
   Farm.changed()
   return true
 end
@@ -748,7 +846,7 @@ local function patterns()
 end
 
 -- Wertet einen Meldungstext aus (nie im Kampf). Liefert true, wenn es eigene Beute war.
-function Farm.parseLoot(text, session)
+function Farm.parseLoot(text, session, ctype)
   if Compat.isSecret(text) or type(text) ~= "string" then
     return false
   end
@@ -765,7 +863,7 @@ function Farm.parseLoot(text, session)
       end
       local id = Compat.idFromLink(link)
       if id then
-        Farm.addLoot(id, count or 1, link, session)
+        Farm.addLoot(id, count or 1, link, session, ctype)
         return true
       end
     end
@@ -796,9 +894,10 @@ function Farm.drain()
     elseif type(item) == "table" and item.sid then
       -- 0.11.1: nach dem Zeitpunkt der Beute entscheiden, nicht nach dem Zustand am Kampfende: die Sitzung, die lief, als sie kam,
       -- bekommt sie, auch wenn sie inzwischen pausiert oder beendet ist (eine zurückgesetzte oder gelöschte Sitzung bekommt nichts mehr)
+      -- 0.12.2: der Gegnertyp, der beim Einreihen galt (der Marker ist nach dem Kampf vielleicht schon abgelaufen)
       local s = Farm.byId(item.sid)
       if s then
-        Farm.parseLoot(text, s)
+        Farm.parseLoot(text, s, item.ctype)
       end
     else
       Farm.parseLoot(text)
@@ -855,11 +954,156 @@ local function onLootMessage(text)
     if #Farm.queue >= MAX_QUEUE then
       countUnread(1)
     else
-      Farm.queue[#Farm.queue + 1] = { text = text, sid = s.id } -- 0.11.1: mit der Sitzung, die lief, als die Beute kam
+      -- 0.11.1: mit der Sitzung, die lief, als die Beute kam; 0.12.2: und mit dem Gegnertyp, der dann galt
+      Farm.queue[#Farm.queue + 1] = { text = text, sid = s.id, ctype = Farm.lootType(s) }
     end
     return
   end
-  Farm.parseLoot(text)
+  Farm.parseLoot(text, nil, Farm.lootType(s))
+end
+
+---------------------------------------------------------------------------
+-- Gegnertypen (0.12.2): Beutefenster lesen, Marker setzen
+---------------------------------------------------------------------------
+
+-- GUID-Art aus dem Präfix. Annahme, im Spiel prüfen: Leichen tragen "Creature-..." (Fahrzeuge "Vehicle-..."), Truhen, Erz und Kräuter "GameObject-...".
+local function guidKind(guid)
+  local prefix = string.match(guid, "^(%a+)%-")
+  if prefix == "Creature" or prefix == "Vehicle" then
+    return "creature"
+  elseif prefix == "GameObject" then
+    return "object"
+  end
+  return nil
+end
+
+-- Zählt eine Leiche (oder ein Objekt) einmal je Sitzung: ein zweites Öffnen derselben GUID (Kürschnern, erneut plündern) zählt nicht doppelt.
+-- Gemerkt werden höchstens 2000 GUIDs je Sitzung (nur im Speicher); darüber hinaus wird nur noch gezählt, ohne Doppelprüfung.
+-- Namen (0.12.2 nach Gutachten): bis zu 16 verschiedene mit Zähler; der Tooltip zeigt die 3 häufigsten. Ist die Liste voll, kommt kein neuer dazu.
+local MAX_NAMES = 16
+
+local function countCorpse(s, guid, key, name)
+  local seen = Farm.seen[s.id]
+  if not seen then
+    seen = { n = 0, key = {} }
+    Farm.seen[s.id] = seen
+  end
+  if seen.key[guid] then
+    return
+  end
+  if seen.n < MAX_SEEN then
+    seen.n = seen.n + 1
+    seen.key[guid] = key
+  end
+  local t = typeEntry(s, key, true)
+  t.n = (t.n or 0) + 1
+  if name then
+    if type(t.names) ~= "table" then
+      t.names = {}
+    end
+    name = string.sub(name, 1, MAX_NAME)
+    if t.names[name] then
+      t.names[name] = t.names[name] + 1
+    else
+      local distinct = 0
+      for _ in pairs(t.names) do
+        distinct = distinct + 1
+      end
+      if distinct < MAX_NAMES then
+        t.names[name] = 1
+      end
+    end
+  end
+end
+
+-- LOOT_OPENED: liest einmal die Quellen des Beutefensters und setzt den Marker. Nie im Kampf, nie bei offenem Händler, Briefkasten, Handel oder
+-- Auktionshaus, nur bei laufender Sitzung. Ist irgendein Wert geheim oder fehlt die Schnittstelle, gibt es keinen Marker.
+-- Nach dem Gutachten: Ein Fenster bekommt EINEN Typ. Nur wenn alle Leichen darin denselben erkannten Typ haben, gilt er; ist eine unbekannt oder
+-- unterscheiden sich die Typen, zählen alle neuen Leichen des Fensters unter "~unknown" (Anzahl und Wert bleiben so zusammen). Nur Objekte
+-- ergeben "~object"; Objekte und Leichen gemischt ergeben "~unknown". Schon gesehene Leichen behalten ihren Typ und zählen nicht neu.
+-- Annahme, im Spiel prüfen: Die Leiche ist beim Plündern das Ziel oder die Maus-Einheit. Wird sie mit der Interaktionstaste (ohne Ziel und ohne
+-- Maus darüber) geplündert, ist der Typ nicht erkennbar und die Beute landet unter "~unknown".
+-- Annahme, im Spiel prüfen: UnitCreatureType liefert den Typ in der Sprache des Spiels; wer die Sprache wechselt, bekäme einen Typ in zwei Zeilen.
+-- Darum merkt sich jede Sitzung ihre Sprache (s.locale) und die Rangliste zählt nur Sitzungen in der aktuellen Sprache.
+function Farm.openLoot()
+  Farm.lootCtx = nil
+  local s = Farm.current()
+  if not s or s.state ~= "running" or ns.inCombat() or Farm.lootBlocked() then
+    return
+  end
+  local sources = Compat.lootSources()
+  if not sources then
+    return
+  end
+  local wanted, hasCreature, hasObject = {}, false, false
+  local list = {}
+  for _, guid in ipairs(sources) do
+    local kind = guidKind(guid)
+    if kind == "creature" then
+      wanted[guid] = true
+      hasCreature = true
+      list[#list + 1] = guid
+    elseif kind == "object" then
+      hasObject = true
+      list[#list + 1] = guid
+    end
+  end
+  if #list == 0 then
+    return -- keine Leiche, kein Objekt (zum Beispiel ein Beutel, den man öffnet): nichts zuordnen
+  end
+  if not s.locale then
+    s.locale = Compat.locale()
+  end
+  -- Nur das Ziel oder die Maus-Einheit kennt den Typ, und nur, wenn ihre GUID zu einer Quelle des Fensters passt
+  local who = {}
+  if hasCreature then
+    for _, unit in ipairs({ "target", "mouseover" }) do
+      local guid, ctype, name = Compat.unitCreature(unit)
+      if guid and wanted[guid] and not who[guid] then
+        who[guid] = { ctype = ctype, name = name }
+      end
+    end
+  end
+  local seen = Farm.seen[s.id]
+  local keys, unknown, first = {}, false, nil
+  for _, guid in ipairs(list) do
+    local key
+    if not wanted[guid] then
+      key = TYPE_OBJECT
+    else
+      key = (seen and seen.key[guid]) or (who[guid] and who[guid].ctype) or nil
+    end
+    if not key or key == TYPE_UNKNOWN then
+      unknown = true
+    else
+      keys[key] = true
+      first = first or key
+    end
+  end
+  local distinct = 0
+  for _ in pairs(keys) do
+    distinct = distinct + 1
+  end
+  local windowKey = TYPE_UNKNOWN
+  if not unknown and distinct == 1 then
+    windowKey = first
+  end
+  for _, guid in ipairs(list) do
+    local w = who[guid]
+    countCorpse(s, guid, windowKey, w and w.name or nil)
+  end
+  Farm.lootCtx = { typ = windowKey, sid = s.id }
+  Farm.changed()
+end
+
+-- LOOT_CLOSED: liest nichts, der Marker gilt noch 2 Sekunden (die Münzen kommen etwas später).
+-- Annahme, im Spiel prüfen: 2 Sekunden reichen für die Chatmeldungen und PLAYER_MONEY nach dem Schließen des Fensters (Münzen aus dem Kampf
+-- trägt Farm.noteMoney nach).
+function Farm.closeLoot()
+  local c = Farm.lootCtx
+  if type(c) == "table" then
+    c.untilAt = clock() + MARKER_GRACE
+  end
 end
 
 ---------------------------------------------------------------------------
@@ -1458,6 +1702,40 @@ function Farm.reconcileMail(readInbox)
   end
 end
 
+-- Münzen aus dem Kampf (0.12.2 nach Gutachten): Bei jedem PLAYER_MONEY im Kampf (GoldFarm meldet es) merkt sich GoalHub nur den Typ des Markers
+-- (Zeichenkette oder false), liest nichts aus dem Spiel. GoldFarm rechnet die Summe erst nach dem Kampf aus; dann gilt der Typ, wenn alle Merker
+-- gleich sind. Unterscheiden sie sich (oder fehlt einer), werden die Münzen keinem Typ zugeordnet. Farm.endMoney räumt nach jeder Auswertung auf.
+Farm.moneyMarks = {}
+
+function Farm.noteMoney()
+  local s = Farm.current()
+  if s and s.state == "running" then
+    Farm.moneyMarks[#Farm.moneyMarks + 1] = Farm.lootType(s) or false
+    if #Farm.moneyMarks > 200 then
+      table.remove(Farm.moneyMarks, 1)
+    end
+  end
+end
+
+function Farm.endMoney()
+  Farm.moneyMarks = {}
+end
+
+-- Der Typ für Münzen, die gerade gemeldet werden: die Merker aus dem Kampf (alle gleich), sonst der Marker von jetzt
+local function coinType(running)
+  local marks = Farm.moneyMarks
+  if #marks > 0 then
+    local first = marks[1]
+    for _, mark in ipairs(marks) do
+      if mark ~= first then
+        return nil
+      end
+    end
+    return first or nil
+  end
+  return Farm.lootType(running)
+end
+
 function Farm.onMoney(amount, kind, detail)
   if type(amount) ~= "number" then
     return
@@ -1514,6 +1792,7 @@ function Farm.onMoney(amount, kind, detail)
     end
     if kind == "loot" then
       book("coinsZ", "coins")
+      bookCoins(running, coinType(running), amount) -- 0.12.2: Münzen zählen auch für den Gegnertyp
     elseif kind == "spend" then
       book("spentZ", "spent")
     else
@@ -1725,6 +2004,138 @@ function Farm.zones(s, at)
   if base.unknown ~= 0 or rest >= 2 or #list == 0 then
     list[#list + 1] = { unknown = true, seconds = rest, value = base.unknown, perHour = rest >= 60 and math.floor(base.unknown / rest * 3600) or nil }
   end
+  return list
+end
+
+-- Rangliste der Gegnertypen (0.12.2): über alle gespeicherten Sitzungen dieses Charakters. Liste { key, n, value, seconds, perHour, perKill, names,
+-- enough, special, pct }, die besten zuerst. Wert = Münzen + Beute (zum Preis der Beuteliste, ohne Ignoriertes). Zeit: Je Sitzung wird die
+-- Sitzungszeit zuerst um den Anteil gekürzt, den die zugeordnete Beute am ganzen Sitzungswert (Beute plus Münzen) hat (Beute ohne Marker gehört keinem
+-- Typ, die Zeit dafür auch nicht), dann nach dem Anteil der Leichen auf die Typen verteilt: eine Schätzung, so steht sie auch in der Oberfläche.
+-- pct (in jeder Zeile gleich) = wertgewichteter Anteil der zugeordneten Beute in Prozent. Unter Farm.TYPE_MIN Leichen: enough = false (zu wenig Daten).
+-- Reihenfolge: echte Typen mit genug Daten (nach Gold pro Stunde), echte Typen mit zu wenig Daten, zuletzt die Sondergruppen "~unknown" und
+-- "~object" (special = true, ohne Rangnummer). perHour ist nil ohne eine Minute Zeitbasis. Sitzungen ohne Typen zählen nicht; Sitzungen in einer
+-- anderen Spielsprache (s.locale) auch nicht (der Typname steht in Spielsprache). Der schwere Teil (Werte je Sitzung) ist bis zur nächsten Änderung
+-- (Farm.rev: Beute, Ignorierliste, eigene Preise) gemerkt; die Zeit rechnet jedes Mal neu.
+-- Hinweis zu "rest" und Sonstigem: "rest" (Kupfer) ist nur eine Notlösung für Gegenstände jenseits der 100 je Typ und wurde zum Preis beim Buchen
+-- festgehalten (Ignorierliste und eigene Preise wirken dort nicht). Ein Gegenstand, für den es weder in der Beuteliste noch in "Sonstiges" einen
+-- Eintrag gibt, ist nicht bepreisbar und zählt 0.
+local rankCache -- { rev, locale, sessions }
+
+function Farm.creatureRanking()
+  local locale = Farm.localeNow()
+  if not rankCache or rankCache.rev ~= Farm.rev or rankCache.locale ~= locale then
+    local skip = ignored()
+    local sessions = {}
+    for _, s in ipairs(Farm.list()) do
+      local types = type(s.types) == "table" and s.types or nil
+      if types and (s.locale == nil or locale == nil or s.locale == locale) then
+        local entry = { s = s, types = {}, total = 0, assigned = 0 }
+        for key, t in pairs(types) do
+          if type(key) == "string" and type(t) == "table" then
+            local n = tonumber(t.n) or 0
+            local value = (tonumber(t.coins) or 0) + (tonumber(t.rest) or 0)
+            for id, count in pairs(type(t.items) == "table" and t.items or {}) do
+              if type(id) == "number" and not skip[id] then
+                local item = s.loot and s.loot[id] or s.other and s.other.ids and s.other.ids[id] or {}
+                value = value + (tonumber(count) or 0) * (unitOf(item, id))
+              end
+            end
+            local names = {}
+            for name, count in pairs(type(t.names) == "table" and t.names or {}) do
+              if type(name) == "string" then
+                names[name] = tonumber(count) or 0
+              end
+            end
+            entry.types[key] = { n = n, value = value, names = names }
+            entry.total = entry.total + n
+            entry.assigned = entry.assigned + value
+          end
+        end
+        -- Der ganze Wert der Sitzung (Beute ohne Ignoriertes, brutto, plus Münzen): so viel Beute hat einen Typ
+        local whole = s.coins or 0
+        for id, item in pairs(s.loot or {}) do
+          if not skip[id] then
+            whole = whole + (item.count or 0) * (unitOf(item, id))
+          end
+        end
+        local _, otherValue = otherTotals(s.other, skip)
+        whole = whole + otherValue
+        entry.whole = whole
+        sessions[#sessions + 1] = entry
+      end
+    end
+    rankCache = { rev = Farm.rev, locale = locale, sessions = sessions }
+  end
+  local byKey = {}
+  local assignedSum, wholeSum = 0, 0
+  for _, entry in ipairs(rankCache.sessions) do
+    local share = 1
+    if entry.whole > 0 then
+      share = math.min(1, entry.assigned / entry.whole)
+    end
+    assignedSum = assignedSum + math.min(entry.assigned, entry.whole)
+    wholeSum = wholeSum + entry.whole
+    local seconds = Farm.seconds(entry.s) * share
+    for key, t in pairs(entry.types) do
+      local row = byKey[key]
+      if not row then
+        row = { key = key, n = 0, value = 0, seconds = 0, names = {}, special = string.sub(key, 1, 1) == "~" }
+        byKey[key] = row
+      end
+      row.n = row.n + t.n
+      row.value = row.value + t.value
+      if entry.total > 0 then
+        row.seconds = row.seconds + seconds * t.n / entry.total
+      end
+      for name, count in pairs(t.names) do
+        row.names[name] = (row.names[name] or 0) + count
+      end
+    end
+  end
+  local pct = wholeSum > 0 and math.floor(assignedSum / wholeSum * 100 + 0.5) or nil -- ohne Wert keine Prozentangabe (Gutachten B2)
+  local list = {}
+  for _, row in pairs(byKey) do
+    row.seconds = math.floor(row.seconds)
+    row.enough = row.n >= Farm.TYPE_MIN
+    row.perHour = row.seconds >= 60 and math.floor(row.value / row.seconds * 3600) or nil
+    row.perKill = row.n > 0 and math.floor(row.value / row.n) or nil
+    row.pct = pct
+    local names = {}
+    for name, count in pairs(row.names) do
+      names[#names + 1] = { name = name, n = count }
+    end
+    table.sort(names, function(a, b)
+      if a.n ~= b.n then
+        return a.n > b.n
+      end
+      return a.name < b.name
+    end)
+    row.names = names
+    list[#list + 1] = row
+  end
+  local function group(r)
+    if r.special then
+      return 3
+    end
+    return (r.enough and r.perHour ~= nil) and 1 or 2
+  end
+  table.sort(list, function(a, b)
+    local ga, gb = group(a), group(b)
+    if ga ~= gb then
+      return ga < gb
+    end
+    local aOk, bOk = a.enough and a.perHour ~= nil, b.enough and b.perHour ~= nil
+    if aOk ~= bOk then
+      return aOk
+    end
+    if aOk and a.perHour ~= b.perHour then
+      return a.perHour > b.perHour
+    end
+    if not aOk and a.n ~= b.n then
+      return a.n > b.n
+    end
+    return a.key < b.key
+  end)
   return list
 end
 
@@ -2086,6 +2497,15 @@ local handlers = {}
 
 function handlers.CHAT_MSG_LOOT(text)
   onLootMessage(text)
+end
+
+-- 0.12.2 (Gegnertypen): Beutefenster auf und zu. Annahme, im Spiel prüfen: beide Ereignisse gibt es in Forever wie in Retail.
+function handlers.LOOT_OPENED()
+  Farm.openLoot()
+end
+
+function handlers.LOOT_CLOSED()
+  Farm.closeLoot()
 end
 
 -- Handelsfenster und Auktionshaus: nur Merker, damit Handel und Käufe nicht als Beute zählen (es wird nichts gelesen).

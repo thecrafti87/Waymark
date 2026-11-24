@@ -1109,12 +1109,44 @@ const SCENES = [
       env.exec(`Mock.world.player.money = Mock.world.player.money + 63400 Mock.fire("PLAYER_MONEY")`);
       env.advance(1);
       for (const [id, n] of [[9002, 2], [9006, 1], [9001, 24], [9007, 41], [9005, 3], [9004, 8]]) env.exec(`Mock.fire("CHAT_MSG_LOOT", Mock.lootText(${id}, ${n}))`);
+      // 0.12.2 Gegnertypen: geplünderte Leichen mit Typ (Marker über LOOT_OPENED/LOOT_CLOSED), je Typ mit eigener Beute
+      env.exec(`
+        local seq = 0
+        local function corpses(ctype, name, count, id, n, coins)
+          for i = 1, count do
+            seq = seq + 1
+            local guid = "Creature-0-1-1-1-" .. seq .. "-0000000A"
+            Mock.units.target = ctype and { guid = guid, ctype = ctype, name = name } or nil
+            Mock.openLoot({ guid })
+            Mock.fire("CHAT_MSG_LOOT", Mock.lootText(id, n))
+            if coins and i <= 3 then Mock.world.player.money = Mock.world.player.money + coins Mock.fire("PLAYER_MONEY") end
+            Mock.closeLoot()
+            Mock.advance(3)
+          end
+        end
+        corpses("Humanoid", "Defias-Räuber", 14, 9007, 3, 900)
+        corpses("Beast", "Hungriger Wolf", 22, 9001, 1)
+        corpses("Undead", "Zerfallender Knochenkrieger", 11, 9004, 2)
+        corpses(nil, nil, 4, 9004, 1)
+        for i = 1, 3 do
+          Mock.openLoot({ "GameObject-0-1-1-1-" .. i .. "-0000000A" })
+          Mock.fire("CHAT_MSG_LOOT", Mock.lootText(9002, 1))
+          Mock.closeLoot()
+          Mock.advance(3)
+        end
+        Mock.units.target = nil`);
       env.exec(`Mock.world.player.money = Mock.world.player.money - 4000 Mock.fire("PLAYER_MONEY")`);
       env.exec("Mock.skipTime(5520)");
       env.advance(1);
       env.exec("ns.Hub.setTab('farm') ns.Farm.changed()");
       env.advance(1);
       stages.push({ title: "Reiter Farmen: laufende Sitzung mit Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen läuft" }) });
+      env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), "gegnertypen", 1, true) then return i - 1 end end return 0 end)())`);
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: Abschnitt „Gegnertypen“ (Rangliste Gold pro Stunde, 0.12.2)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Gegnertypen" }) });
+      env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "ctype" then return i - 1 end end return 0 end)())`);
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: die Rangliste der Gegnertypen weiter unten (die unteren haben zu wenig Daten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Gegnertypen Liste" }) });
       env.exec("ns.Hub.scrollTo(1000)");
       env.advance(1);
       stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (Frühere Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen früher" }) });

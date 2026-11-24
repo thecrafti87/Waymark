@@ -4,6 +4,17 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.12.2 – 24.11.2026 – Gegnertypen: welcher Gegner bringt am meisten Gold
+
+- Neu auf der Farm-Seite: der Abschnitt „Gegnertypen“. Er zeigt aus all deinen gespeicherten Farm-Sitzungen, welcher Gegnertyp (zum Beispiel Humanoide, Wildtiere oder Untote) dir am meisten Gold pro Stunde gebracht hat. Dazu stehen Gold je Gegner und die Zahl der geplünderten Gegner.
+- So funktioniert es: Öffnest du während einer Farm-Sitzung eine Leiche, merkt sich GoalHub den Gegnertyp. Beute und Münzen aus diesem Fenster zählen dann für diesen Typ. Am besten hast du den Gegner dabei im Ziel oder unter der Maus.
+- Truhen, Erz und Kräuter stehen in einer eigenen Zeile. Plünderst du mehrere verschiedene Gegner auf einmal oder ist der Typ nicht erkennbar, landet das unter „Typ nicht erkennbar“. Beide Zeilen stehen immer am Ende der Liste.
+- Gold pro Stunde ist geschätzt: GoalHub teilt die Zeit einer Sitzung auf die Zahl der geplünderten Gegner auf. Im Tooltip steht, wie viel Prozent deiner Beute einem Typ zugeordnet werden konnten und welche Gegner dabei am häufigsten vorkamen.
+- Unter 10 Gegnern eines Typs steht noch keine Zahl, sondern „zu wenig Daten“.
+- Im Kampf liest GoalHub weiterhin nichts. Was du im Kampf plünderst, wird dem Typ nur zugeordnet, wenn er vorher schon feststand.
+- Die Daten sammelt GoalHub selbst; Daten aus anderen Addons werden nicht verwendet.
+- Nur außerhalb des Spiels geprüft (62.064 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: ob GoalHub den Gegnertyp beim Plündern zuverlässig erkennt.
+
 ## 0.12.1 – 24.11.2026 – Feinschliff: Rückkauf, Post, Aussehen
 
 - Rückkauf beim Händler: Kaufst du etwas zurück, zieht GoalHub den Betrag jetzt nach dem Wert des zurückgekauften Gegenstands von der richtigen Farm-Sitzung ab. Kaufst du etwas zurück, das gar keine Beute war, bleibt deine Beute unangetastet. Rundungsreste gehen nicht mehr verloren.

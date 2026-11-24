@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.12.1");
+  same("Version", env.ev("ns.version"), "0.12.2");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.12\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.12\.2 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -9048,7 +9048,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.12.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.12.2", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9214,7 +9214,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.12.1", env.ev("ns.version"), "0.12.1");
+  same("E1 Version 0.12.2", env.ev("ns.version"), "0.12.2");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9709,7 +9709,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.12.1", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.12.2", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13153,7 +13153,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.12.1", "0.12.1"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.12.2", "0.12.2"]);
   env.clean("G6");
 }
 
@@ -13662,7 +13662,7 @@ function ablaufP121_Farm(env) {
   };
   const both = fallback("{ { id = 9001, count = 5, price = 1000, noLink = true }, { id = 9005, count = 2, price = 300, noLink = true } }");
   same("P2 ohne lesbaren Link: beide Plätze haben keine ID", both[3], 2);
-  ok("P2 Rückfall ohne ID (Beute + Fremdstück): keine Ausgabe, A und B sinken nach dem bisherigen Weg (nie unter 0)", both[2] === 0 && both[0] >= 0 && both[1] >= 0, both);
+  same("P2 Rückfall ohne ID (Beute + Fremdstück): Verkauf A, Verkauf B, Ausgabe (fester Sollwert nach dem bisherigen Weg)", both.slice(0, 3), [0, 300, 0]);
   const mixed = fallback("{ { id = 9001, count = 5, price = 1000 }, { id = 9005, count = 2, price = 300, noLink = true } }");
   same("P2 gemischt (ein Platz mit ID, einer ohne): ein Platz ohne ID", mixed[3], 1);
   same("P2 gemischt: der bisherige Weg, gleiches Ergebnis wie ganz ohne IDs", mixed.slice(0, 3), both.slice(0, 3));
@@ -13797,6 +13797,287 @@ function ablaufP121_KannWegHinweis(env) {
   env.exec("ns.setLanguage('en') ns.Treasures.invalidate()");
   same("P2 Kann weg: Hinweis auf Englisch", sure() && sure().hint, "Rarely, a follow-up quest still needs this item. If unsure, wait until after your next quest.");
   env.clean("P2 Kann weg");
+}
+
+// ---------------------------------------------------------------------------
+// 0.12.2 Gegnertypen: Rangliste Gold pro Stunde nach Gegnertyp, aus den eigenen Sitzungen (kein anderes Addon)
+// ---------------------------------------------------------------------------
+
+function ablaufP122_Gegnertypen(env) {
+  farmEnv(env);
+  const guid = (n) => `Creature-0-1-1-1-${n}-0000000A`;
+  const rank = () => env.ev(`(function() local out = {} for _, r in ipairs(ns.Farm.creatureRanking()) do out[#out + 1] = { r.key, r.n, r.value, r.seconds, r.perHour or false, r.perKill or false, r.enough } end return out end)()`);
+  const row = (key) => rank().find((r) => r[0] === key);
+  const marker = () => env.ev("ns.Farm.lootCtx and ns.Farm.lootCtx.typ or false");
+  const sumValue = () => rank().reduce((a, x) => a + x[2], 0);
+  const sumN = () => rank().reduce((a, x) => a + x[1], 0);
+  // Eine Leiche plündern: Ziel setzen (oder nicht), Fenster öffnen, Beute (und Münzen) kommen, Fenster schließen
+  const corpse = (n, ctype, name, items = [[9001, 1]], coins = 0) => {
+    env.exec(ctype ? `Mock.units.target = { guid = "${guid(n)}", ctype = "${ctype}", name = "${name}" }` : "Mock.units.target = nil");
+    env.exec(`Mock.openLoot({ "${guid(n)}" })`);
+    for (const [id, count] of items) farmLoot(env, id, count);
+    if (coins) farmMoney(env, coins);
+    env.exec("Mock.closeLoot()");
+  };
+  const entries = () => env.ev(`(function() local out = {} for _, e in ipairs(ns.FarmPage.collect({})) do out[#out + 1] = { e.kind, e.text or false, e.ctype and e.ctype.key or false, e.rank or false } end return out end)()`);
+  const ofKind = (kind) => entries().filter((e) => e[0] === kind);
+  const headings = () => ofKind("heading").map((e) => e[1]);
+  const namesOf = (type) => env.ev(`(function() local t = ns.Farm.current().types["${type}"] local n = 0 for _ in pairs(t.names) do n = n + 1 end return n end)()`);
+
+  // --- Ohne Sitzung und ohne Daten ---
+  same("P3 noch keine Daten: die Rangliste ist leer", rank(), []);
+  same("P3 ganz ohne Sitzung gibt es den Abschnitt noch nicht (der leere Zustand der Seite bleibt kurz)", headings().some((t) => /Gegnertypen/i.test(t)), false);
+  env.exec("ns.Farm.start()");
+  ok("P3 der Abschnitt 'Gegnertypen' steht zwischen Beute und Frühere Sitzungen", (() => { const h = headings(); const i = h.findIndex((t) => /Gegnertypen/i.test(t)); return i >= 0 && /Frühere/i.test(h[i + 1] || ""); })(), headings());
+  ok("P3 leerer Zustand nennt den nächsten Schritt (Sitzung starten, Gegner plündern)", ofKind("note").some((e) => /Farm-Sitzung/.test(e[1]) && /plündere/.test(e[1])), ofKind("note"));
+  ok("P3 die Erklärzeile sagt, wofür die Liste ist und dass Gold pro Stunde geschätzt ist", ofKind("note").some((e) => /Gold pro Stunde/.test(e[1]) && /geschätzt/.test(e[1])), ofKind("note"));
+  env.exec("ns.Farm.stop()");
+  env.exec(`Mock.openLoot({ "${guid(1)}" }) Mock.closeLoot()`);
+  same("P3 ohne laufende Sitzung wird nichts erfasst und kein Marker gesetzt", [rank(), marker()], [[], false]);
+
+  // --- Erfassen ---
+  env.exec("ns.Farm.start()");
+  for (let i = 1; i <= 12; i++) corpse(i, "Beast", i % 3 === 0 ? "Eber" : "Wolf"); // 12 Tiere, je 200
+  for (let i = 21; i <= 30; i++) corpse(i, "Humanoid", "Räuber", [[9001, 1], [9004, 1]], i === 21 ? 700 : 0); // 10 Humanoide, je 230, dazu 700 Münzen
+  for (let i = 41; i <= 43; i++) corpse(i, null, null); // 3 Leichen ohne Ziel: Typ nicht erkennbar
+  env.exec("Mock.units.target = nil");
+  for (let i = 51; i <= 52; i++) {
+    env.exec(`Mock.openLoot({ "GameObject-0-1-1-1-${i}-0000000A" })`);
+    farmLoot(env, 9002);
+    env.exec("Mock.closeLoot()");
+  }
+  const beast = row("Beast"), human = row("Humanoid"), unknown = row("~unknown"), object = row("~object");
+  same("P3 Tiere: 12 Leichen, Wert 12 x 200", [beast[1], beast[2]], [12, 2400]);
+  same("P3 Humanoide: 10 Leichen, Wert 10 x 230 plus 700 Münzen (die Münzen kommen kurz nach der Beute und zählen mit)", [human[1], human[2]], [10, 3000]);
+  same("P3 ohne Ziel: Typ nicht erkennbar (3 Leichen, 600)", [unknown[1], unknown[2]], [3, 600]);
+  same("P3 Truhe/Erz/Kräuter ('GameObject'): eigene Gruppe, kein Gegner (2 Funde, je 5000)", [object[1], object[2]], [2, 10000]);
+  same("P3 die Beute der Sitzung zählt weiter wie bisher (die Typen sind nur eine zusätzliche Buchung)", farmStats(env).loot, 2400 + 2300 + 600 + 10000);
+  same("P3 Münzen der Sitzung unverändert (700)", farmStats(env).coins, 700);
+  same("P3 Speicher: s.types[typ] = n, coins, items, names", env.ev("(function() local t = ns.Farm.current().types.Beast return { t.n, t.coins, t.items[9001], t.names.Wolf, t.names['Eber'] } end)()"), [12, 0, 12, 8, 4]);
+
+  // --- Rangliste ---
+  env.exec("Mock.skipTime(3600)");
+  const r = rank();
+  same("P3 Rangliste: Humanoide (300 je Leiche) vor Tieren (200); wenig Daten (unter 10 Leichen) am Ende, mehr Leichen zuerst", r.map((x) => x[0]), ["Humanoid", "Beast", "~unknown", "~object"]);
+  same("P3 genug Daten ab 10 Leichen", r.map((x) => x[6]), [true, true, false, false]);
+  const T = env.ev("ns.Farm.seconds(ns.Farm.current())");
+  const share = (n) => Math.floor((T * n) / 27);
+  same("P3 die Zeit wird nach Anteil der Leichen verteilt (geschätzt)", r.map((x) => x[3]), [share(10), share(12), share(3), share(2)]);
+  same("P3 Gold pro Stunde = Wert / Zeitanteil x 3600, Gold je Gegner = Wert / Leichen", [r[0][4], r[1][4], r[0][5], r[1][5]],
+    [Math.floor((3000 / share(10)) * 3600), Math.floor((2400 / share(12)) * 3600), 300, 200]);
+  same("P3 Zeilen im Abschnitt: Rang 1 und 2, bei zu wenig Daten kein Rang", ofKind("ctype").map((e) => [e[2], e[3]]), [["Humanoid", 1], ["Beast", 2], ["~unknown", false], ["~object", false]]);
+  // Ignorierte Gegenstände zählen nicht mit; ein eigener Preis gilt (gleicher Preis wie die Beuteliste)
+  env.exec("ns.Farm.ignore(9004)");
+  same("P3 'Nicht mitzählen' wirkt auch in der Rangliste (10 x 30 weniger)", row("Humanoid")[2], 2700);
+  env.exec("ns.Farm.clearIgnored() ns.Farm.setOwnPrice(9001, 1000)");
+  same("P3 ein eigener Preis wirkt auch in der Rangliste (Tiere 12 x 1000)", row("Beast")[2], 12000);
+  env.exec("ns.Farm.setOwnPrice(9001, nil)");
+
+  // --- Leiche zweimal öffnen (Kürschnern) zählt einmal, die Beute zählt ---
+  corpse(1, null, null, [[9004, 1]]); // das Ziel ist weg: der gemerkte Typ der Leiche gilt trotzdem
+  same("P3 dieselbe Leiche zweimal geöffnet zählt einmal, die Kürschner-Beute geht an ihren Typ", [row("Beast")[1], row("Beast")[2], row("~unknown")[1]], [12, 2430, 3]);
+
+  // --- Zwei Leichen in einem Fenster: nur eine ist erkannt; die Beute gehört keinem sicheren Typ ---
+  env.exec(`Mock.units.target = { guid = "${guid(61)}", ctype = "Beast", name = "Wolf" } Mock.lootWindow = { slots = { { "${guid(61)}" }, { "${guid(62)}" } } } Mock.fire("LOOT_OPENED")`);
+  same("P3 zwei Leichen im Fenster: der Typ der Beute ist unsicher ('nicht erkennbar')", marker(), "~unknown");
+  env.exec("Mock.closeLoot()");
+  same("P3 zwei Leichen im Fenster, nur eine erkannt: beide zählen als nicht erkennbar (Anzahl und Wert bleiben zusammen)", [row("Beast")[1], row("~unknown")[1]], [12, 5]);
+  // Das Ziel passt nicht zur Leiche im Fenster: nicht raten
+  env.exec(`Mock.units.target = { guid = "${guid(70)}", ctype = "Undead", name = "Skelett" } Mock.units.mouseover = nil Mock.openLoot({ "${guid(71)}" })`);
+  same("P3 ein Ziel mit anderer GUID wird nicht übernommen (nicht raten)", [marker(), row("Undead") === undefined], ["~unknown", true]);
+  env.exec("Mock.closeLoot() Mock.units.target = nil");
+  // Maus-Einheit reicht, wenn das Ziel fehlt
+  env.exec(`Mock.units.mouseover = { guid = "${guid(80)}", ctype = "Undead", name = "Skelett" } Mock.openLoot({ "${guid(80)}" })`);
+  same("P3 ohne Ziel erkennt GoalHub den Typ über die Maus-Einheit", marker(), "Undead");
+  env.exec("Mock.closeLoot() Mock.units.mouseover = nil");
+  same("P3 Namen der Gegner werden mitgezählt", namesOf("Beast"), 2);
+  env.exec("for i = 1, 20 do Mock.units.target = { guid = 'Creature-0-1-1-1-' .. (900 + i) .. '-0', ctype = 'Beast', name = 'Tier ' .. i } Mock.openLoot({ 'Creature-0-1-1-1-' .. (900 + i) .. '-0' }) Mock.closeLoot() end Mock.units.target = nil");
+  same("P3 höchstens 16 verschiedene Namen je Typ", namesOf("Beast"), 16);
+
+  // --- Marker: gültig bis 2 Sekunden nach dem Schließen; ohne Marker keine Zuordnung ---
+  const beastValue = () => row("Beast")[2];
+  env.exec(`Mock.units.target = { guid = "${guid(100)}", ctype = "Beast", name = "Wolf" } Mock.openLoot({ "${guid(100)}" }) Mock.closeLoot() Mock.units.target = nil`);
+  let v0 = beastValue();
+  env.advance(1);
+  farmLoot(env, 9001);
+  same("P3 eine Sekunde nach dem Schließen gehört die Beute noch zum Typ", beastValue() - v0, 200);
+  env.advance(3);
+  v0 = sumValue();
+  farmLoot(env, 9001);
+  same("P3 drei Sekunden nach dem Schließen: kein Marker mehr, nichts wird einem Typ zugeordnet (die Sitzung zählt die Beute trotzdem)", [sumValue() - v0, marker()], [0, false]);
+
+  // --- Händler offen: kein Marker ---
+  env.exec("Mock.openMerchant({})");
+  env.exec(`Mock.openLoot({ "${guid(110)}" })`);
+  same("P3 bei offenem Händler gibt es keinen Marker", marker(), false);
+  env.exec("Mock.closeLoot() Mock.closeMerchant()");
+
+  // --- Geheimer Wert: Probe verworfen ---
+  const nBefore = sumN();
+  env.exec(`Mock.lootSecret = true Mock.openLoot({ "${guid(120)}" })`);
+  same("P3 ein geheimer Wert verwirft die Probe: kein Marker, nichts gezählt", [marker(), sumN()], [false, nBefore]);
+  env.exec("Mock.closeLoot() Mock.lootSecret = false");
+
+  // --- Kampf: nichts lesen, nichts zuordnen; Beute aus dem Kampf geht an den Typ, der beim Einreihen galt ---
+  const nAll = sumN(), vAll = sumValue();
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec(`Mock.units.target = { guid = "${guid(130)}", ctype = "Beast", name = "Wolf" } Mock.openLoot({ "${guid(130)}" })`);
+  farmLoot(env, 9001);
+  env.exec("Mock.closeLoot()");
+  same("P3 im Kampf wird nichts gelesen und kein Marker gesetzt", [env.reads() - reads, marker()], [0, false]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("P3 Beute aus einem im Kampf geöffneten Fenster wird keinem Typ zugeordnet, die Leiche nicht gezählt", [sumN() - nAll, sumValue() - vAll], [0, 0]);
+  const nBeast = row("Beast")[1], vBeast = beastValue();
+  env.exec(`Mock.units.target = { guid = "${guid(140)}", ctype = "Beast", name = "Wolf" } Mock.openLoot({ "${guid(140)}" })`);
+  env.exec("Mock.setCombat(true)");
+  farmLoot(env, 9001);
+  env.exec("Mock.closeLoot()");
+  env.advance(5); // der Marker ist abgelaufen, bevor der Kampf endet
+  same("P3 im Kampf eingereihte Beute wartet als Rohtext", env.ev("#ns.Farm.queue"), 1);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("P3 nach dem Kampf geht die eingereihte Beute an den Typ von damals", [row("Beast")[1] - nBeast, beastValue() - vBeast], [1, 200]);
+  env.exec("Mock.units.target = nil");
+
+  // --- Beenden und Zurücksetzen ---
+  const id = env.ev("ns.Farm.current().id");
+  env.exec("ns.Farm.stop()");
+  ok("P3 nach dem Beenden bleiben die Typen der Sitzung gespeichert", env.ev(`ns.Farm.byId("${id}").types.Beast.n`) > 0);
+  same("P3 die Rangliste liest auch beendete Sitzungen", row("Humanoid")[1], 10);
+  env.exec(`ns.Farm.resumeSession("${id}") ns.Farm.reset("${id}")`);
+  same("P3 Sitzung zurücksetzen löscht auch ihre Typen", rank(), []);
+  env.exec("ns.Farm.stop()");
+
+  // --- Oberfläche ---
+  env.exec(`ns.Farm.start() Mock.units.target = { guid = "${guid(200)}", ctype = "Beast", name = "Wolf" } Mock.openLoot({ "${guid(200)}" }) Mock.closeLoot()`);
+  env.exec("ns.Hub.show()");
+  const uiRows = () => env.ev(`(function() ns.Hub.setTab('farm') ns.Hub.scrollTo(0) local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "ctype" then out[#out + 1] = { r.title:GetText(), r.where:GetText() } end end return out end)()`);
+  env.advance(1);
+  same("P3 Zeile in der Oberfläche: Typ und 'zu wenig Daten' mit der Zahl der Plünderungen", uiRows(), [["Beast", "Zu wenig Daten · 1 geplündert – ab 10 gibt es eine Zahl"]]);
+  env.exec("ns.setLanguage('en') ns.Hub.refresh()");
+  same("P3 dieselbe Zeile auf Englisch", uiRows(), [["Beast", "Too little data · 1 looted – a number from 10 on"]]);
+  ok("P3 Tooltip nennt die Grundlage und dass es geschätzt ist", env.ev(`(function() for _, e in ipairs(ns.FarmPage.collect({})) do if e.kind == "ctype" then return table.concat(ns.FarmPage.tooltip(e), " | ") end end end)()`).includes("Estimated from 1 looted enemies and finds"));
+  env.exec("ns.setLanguage('de')");
+  env.exec("ns.Farm.stop()");
+  env.clean("P3 Gegnertypen");
+}
+
+// ---------------------------------------------------------------------------
+// 0.12.2 nach Gutachten: gemischte Fenster, Münzen im Kampf, Zeitbasis nach Anteil, mehrere Sitzungen, Sondergruppen, Sprache
+// ---------------------------------------------------------------------------
+
+function ablaufP122b_NachGutachten(env) {
+  farmEnv(env);
+  const guid = (n) => `Creature-0-1-1-1-${n}-0000000A`;
+  const type = (key) => env.ev(`(function() local t = ns.Farm.current().types["${key}"] return t and { t.n, t.coins } or false end)()`);
+  const marker = () => env.ev("ns.Farm.lootCtx and ns.Farm.lootCtx.typ or false");
+
+  // --- Fenster mit mehreren Leichen ---
+  same("P3b eine neue Sitzung merkt sich die Sprache des Spiels", (env.exec("ns.Farm.start()"), env.ev("ns.Farm.current().locale")), "deDE");
+  env.exec(`Mock.units.target = { guid = "${guid(1)}", ctype = "Beast", name = "Wolf" } Mock.units.mouseover = { guid = "${guid(2)}", ctype = "Beast", name = "Eber" }
+    Mock.lootWindow = { slots = { { "${guid(1)}" }, { "${guid(2)}" } } } Mock.fire("LOOT_OPENED")`);
+  same("P3b zwei Leichen, beide als Tier erkannt: der Typ gilt für das Fenster, beide zählen", [marker(), type("Beast")], ["Beast", [2, 0]]);
+  env.exec("Mock.closeLoot()");
+  env.exec(`Mock.units.mouseover = nil Mock.units.target = { guid = "${guid(3)}", ctype = "Beast", name = "Wolf" } Mock.lootWindow = { slots = { { "${guid(3)}" }, { "${guid(4)}" } } } Mock.fire("LOOT_OPENED")`);
+  same("P3b eine erkannte und eine unbekannte Leiche: beide zählen unter 'nicht erkennbar'", [marker(), type("Beast"), type("~unknown")], ["~unknown", [2, 0], [2, 0]]);
+  env.exec("Mock.closeLoot()");
+  env.exec(`Mock.units.target = { guid = "${guid(5)}", ctype = "Beast", name = "Wolf" } Mock.lootWindow = { slots = { { "${guid(5)}" }, { "GameObject-0-1-1-1-9-0000000A" } } } Mock.fire("LOOT_OPENED")`);
+  same("P3b Leiche und Objekt gemischt: 'nicht erkennbar' für beide", [marker(), type("~unknown"), type("~object")], ["~unknown", [4, 0], false]);
+  env.exec("Mock.closeLoot()");
+  env.exec(`Mock.units.target = nil Mock.lootWindow = { slots = { { "GameObject-0-1-1-1-10-0000000A" }, { "GameObject-0-1-1-1-11-0000000A" } } } Mock.fire("LOOT_OPENED")`);
+  same("P3b nur Objekte: bleiben 'kein Gegner'", [marker(), type("~object")], ["~object", [2, 0]]);
+  env.exec("Mock.closeLoot()");
+
+  // --- Münzen aus dem Kampf ---
+  const open = (n) => env.exec(`Mock.units.target = { guid = "${guid(n)}", ctype = "Beast", name = "Wolf" } Mock.openLoot({ "${guid(n)}" })`);
+  const money = (n) => env.exec(`Mock.world.player.money = Mock.world.player.money + ${n} Mock.fire("PLAYER_MONEY")`);
+  const beastCoins = () => type("Beast")[1];
+  const coins0 = beastCoins(), session0 = farmStats(env).coins;
+  open(20);
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  money(500);
+  env.exec("Mock.closeLoot()");
+  env.advance(5); // der Marker ist abgelaufen, bevor der Kampf endet
+  same("P3b Münzen im Kampf: nichts wird gelesen", env.reads() - reads, 0);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("P3b Münzen aus dem Kampf gehen an den Typ, der beim Eintreffen galt (500)", [beastCoins() - coins0, farmStats(env).coins - session0], [500, 500]);
+  open(21);
+  env.exec("Mock.setCombat(true)");
+  money(100);
+  env.exec("Mock.closeLoot()");
+  env.advance(5);
+  money(200); // dieses Ereignis hat keinen Marker mehr
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("P3b Münzen aus mehreren Ereignissen mit unterschiedlichen Merkern: keinem Typ zugeordnet (die Sitzung zählt sie trotzdem)", [beastCoins() - coins0, farmStats(env).coins - session0], [500, 800]);
+  open(22);
+  env.exec("Mock.setCombat(true)");
+  money(40);
+  money(60);
+  env.exec("Mock.closeLoot() Mock.setCombat(false)");
+  env.advance(2);
+  same("P3b mehrere Ereignisse mit gleichem Merker: zusammen zugeordnet", [beastCoins() - coins0, farmStats(env).coins - session0], [600, 900]);
+  env.exec("Mock.units.target = nil");
+
+  // --- Aufräumen ---
+  const id = env.ev("ns.Farm.current().id");
+  ok("P3b die gemerkten Leichen der Sitzung sind im Speicher", env.ev(`ns.Farm.seen["${id}"] ~= nil`));
+  env.exec("ns.Farm.stop()");
+  env.exec(`ns.Farm.delete("${id}")`);
+  same("P3b eine gelöschte Sitzung räumt ihre gemerkten Leichen auf", env.ev(`ns.Farm.seen["${id}"] == nil`), true);
+  env.exec("ns.Farm.start()");
+  const id2 = env.ev("ns.Farm.current().id");
+  open(30);
+  env.exec("Mock.closeLoot() Mock.units.target = nil");
+  env.exec(`ns.Farm.reset("${id2}")`);
+  same("P3b Zurücksetzen räumt auch auf", env.ev(`ns.Farm.seen["${id2}"] == nil`), true);
+  env.exec("ns.Farm.stop()");
+
+  // --- Rangliste über mehrere Sitzungen (feste Sollwerte) ---
+  env.exec(`
+    local f = ns.db.chars[ns.charKey()].farm
+    f.sessions = {}
+    local function item(count) return { id = 9001, name = "Wolfsfell", quality = 1, count = count, sold = 0, unit = 200, src = "vendor" } end
+    local function add(id, started, acc, coins, count, locale, types)
+      local s = { id = id, started = started, day = "2026-11-20", state = "ended", acc = acc, coins = coins, vendor = 0, spent = 0, loot = count > 0 and { [9001] = item(count) } or {}, locale = locale, types = types }
+      f.sessions[#f.sessions + 1] = s
+    end
+    -- A: 7000 Münzen + 10 x 200 Beute = 9000, alles einem Typ zugeordnet (Tiere 3000, nicht erkennbar 6000), 3600 s
+    add("a", 1000, 3600, 7000, 10, "deDE", { Beast = { n = 10, coins = 1000, rest = 0, items = { [9001] = 10 }, names = { Wolf = 6, Eber = 4 } }, ["~unknown"] = { n = 10, coins = 6000, rest = 0, items = {}, names = {} } })
+    -- B: unter einer Minute (30 s), 1 x 200
+    add("b", 2000, 30, 0, 1, "deDE", { Beast = { n = 2, coins = 0, rest = 0, items = { [9001] = 1 }, names = { Wolf = 2 } } })
+    -- C: eine Sitzung ohne Typen (alte Daten)
+    add("c", 3000, 3600, 500, 3, nil, nil)
+    -- D: andere Sprache des Spiels
+    add("d", 4000, 3600, 0, 0, "enUS", { Undead = { n = 20, coins = 4000, rest = 0, items = {}, names = {} } })
+    -- E: Wert 4000 (1000 Münzen + 15 x 200), davon nur 2000 zugeordnet: die Zeit wird um die Hälfte gekürzt (1800 s)
+    add("e", 5000, 3600, 1000, 15, "deDE", { Beast = { n = 10, coins = 0, rest = 0, items = { [9001] = 10 }, names = {} } })
+    ns.Farm.changed()`);
+  const rank = () => env.ev(`(function() local out = {} for _, r in ipairs(ns.Farm.creatureRanking()) do out[#out + 1] = { r.key, r.n, r.value, r.seconds, r.perHour or false, r.enough, r.special or false, r.pct } end return out end)()`);
+  same("P3b mehrere Sitzungen: Tiere 22 Leichen, Wert 5200, Zeit 1800 + 30 + 1800 s; 'nicht erkennbar' 10 Leichen, 6000, 1800 s und trotz mehr Gold am Ende; Sitzung ohne Typen und andere Sprache zählen nicht; 85 % der Beute zugeordnet",
+    rank(), [["Beast", 22, 5200, 3630, 5157, true, false, 85], ["~unknown", 10, 6000, 1800, 12000, true, true, 85]]);
+  same("P3b die Sondergruppe hat keine Rangnummer, die Tiere Rang 1", env.ev(`(function() local out = {} for _, e in ipairs(ns.FarmPage.collect({})) do if e.kind == "ctype" then out[#out + 1] = e.rank or false end end return out end)()`), [1, false]);
+  ok("P3b der Tooltip nennt den zugeordneten Anteil", env.ev(`(function() for _, e in ipairs(ns.FarmPage.collect({})) do if e.kind == "ctype" and e.ctype.key == "Beast" then return table.concat(ns.FarmPage.tooltip(e), " | ") end end end)()`).includes("85 % der Beute zugeordnet"));
+  same("P3b häufigste Namen zuerst (Wolf 8, Eber 4)", env.ev(`(function() local r = ns.Farm.creatureRanking()[1] return { r.names[1].name, r.names[1].n, r.names[2].name, r.names[2].n } end)()`), ["Wolf", 8, "Eber", 4]);
+  env.exec("ns.Farm.ignore(9001)");
+  same("P3b 'Nicht mitzählen' ändert die Rangliste sofort (Tiere nur noch 1000 Münzen)", rank().map((r) => [r[0], r[2]]), [["Beast", 1000], ["~unknown", 6000]]);
+  env.exec("ns.Farm.clearIgnored()");
+  same("P3b und wieder zurück", rank()[0][2], 5200);
+  env.exec("ns.Farm.localeCache = 'enUS'");
+  same("P3b in anderer Sprache zählen nur die Sitzungen dieser Sprache", rank().map((r) => [r[0], r[1], r[2]]), [["Undead", 20, 4000]]);
+  env.exec("ns.Farm.localeCache = 'deDE'");
+  same("P3b zurück in der Sprache des Spiels", rank().length, 2);
+
+  // --- Texte ---
+  ok("P3b 'Sitzung starten' erklärt auch die Rangliste (Deutsch und Englisch)", env.ev("ns.L.farmStartWhy").includes("welcher Gegnertyp dir am meisten Gold bringt"));
+  env.exec("ns.setLanguage('en')");
+  ok("P3b dasselbe auf Englisch", env.ev("ns.L.farmStartWhy").includes("which enemy type brings you the most gold"));
+  env.exec("ns.setLanguage('de')");
+  env.clean("P3b nach Gutachten");
 }
 
 // ---------------------------------------------------------------------------
@@ -15581,6 +15862,8 @@ const PLAN = [
   [ablaufP121_Aussehen, BOTH], // 0.12.1 Paket P1
   [ablaufP121_Farm, BOTH], // 0.12.1 Paket P2
   [ablaufP121_KannWegHinweis, BOTH], // 0.12.1 Paket P2
+  [ablaufP122_Gegnertypen, BOTH], // 0.12.2 Gegnertypen
+  [ablaufP122b_NachGutachten, BOTH], // 0.12.2 nach Gutachten
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

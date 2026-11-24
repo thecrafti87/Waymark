@@ -28,6 +28,7 @@ local M = Mock
 
 M.chat = {}
 M.reads = 0 -- zählt jeden Lesezugriff auf Spiel-Daten (im Kampf darf er nicht steigen)
+M.units = {} -- 0.12.2: Einheiten (target, mouseover) für UnitName/UnitGUID/UnitCreatureType
 M.secretHits = 0 -- zählt jede unerlaubte Operation mit einem geheimen Wert
 M.luaErrors = {} -- Fehler, die aus Ereignis-Behandlern, Zeitgebern oder Slash-Befehlen nach außen drangen
 M.violations = {} -- z. B. Bank gelesen, obwohl sie zu ist
@@ -1120,6 +1121,7 @@ M.defaultEvents = {
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
   "UNIT_MODEL_CHANGED", -- 0.8.0 (3D-Modell im Buch)
   "CHAT_MSG_LOOT", -- 0.9.0 (Farm-Sitzung)
+  "LOOT_OPENED", "LOOT_CLOSED", -- 0.12.2 (Gegnertypen der Farm-Sitzung)
   "ZONE_CHANGED_NEW_AREA", -- 0.9.2 (Gebiete der Farm-Sitzung)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
@@ -1778,7 +1780,13 @@ local function itemIDOf(x)
 end
 
 local function installIdentity()
-  function UnitName() read() return W.player.name end
+  -- 0.12.2: UnitName(einheit) kennt auch "target" und "mouseover" aus M.units (Standard und "player": der Spieler)
+  function UnitName(unit)
+    read()
+    local u = unit and unit ~= "player" and M.units[unit] or nil
+    if u then return u.name end
+    return W.player.name
+  end
   function GetRealmName() read() return W.player.realm end
   function UnitClass() read() return W.player.class, W.player.class, 3 end
   function UnitLevel() read() return W.player.level end
@@ -2588,6 +2596,24 @@ end
 -- 0.9.0 (Farm-Sitzung): Instanz, Zonenname und die Textbausteine der eigenen Beute (deutsch und englisch wie im Spiel)
 local function installFarm()
   M.inInstance, M.instanceType, M.zone = false, "none", "Brachland"
+  -- 0.12.2 (Gegnertypen): Einheiten und Beutefenster. M.units[einheit] = { guid, ctype, name }; M.lootWindow = { slots = { { guid, ... }, ... } }.
+  -- Jede Funktion zählt als Lesezugriff (read), damit der Kampf-Wächter greift. M.lootSecret: GetLootSourceInfo liefert einen geheimen Wert.
+  M.units, M.lootWindow, M.lootSecret = {}, nil, false
+  function UnitGUID(unit) read() local u = M.units[unit] return u and u.guid or nil end
+  function UnitCreatureType(unit) read() local u = M.units[unit] return u and u.ctype or nil end
+  function GetNumLootItems() read() return M.lootWindow and #M.lootWindow.slots or 0 end
+  function GetLootSourceInfo(slot)
+    read()
+    local w = M.lootWindow
+    local sources = w and w.slots[slot]
+    if not sources then return end
+    local out = {}
+    for i, guid in ipairs(sources) do
+      out[#out + 1] = M.lootSecret and M.secret() or guid
+      out[#out + 1] = 1
+    end
+    return unpack_(out)
+  end
   function IsInInstance() read() return maybeSecret(M.inInstance), M.instanceType end
   function GetRealZoneText() read() return M.zone end
   if M.locale == "enUS" then
@@ -2599,6 +2625,19 @@ local function installFarm()
     LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE = "Ihr erhaltet Gegenstand: %s.", "Ihr erhaltet Gegenstand: %sx%d."
     LOOT_ITEM_CREATED_SELF, LOOT_ITEM_CREATED_SELF_MULTIPLE = "Ihr stellt her: %s.", "Ihr stellt her: %sx%d."
   end
+end
+
+-- Öffnet ein Beutefenster (0.12.2): guids = Liste der Quellen (je Platz eine; mehrere Plätze derselben Leiche wiederholen die GUID) und löst LOOT_OPENED aus.
+function M.openLoot(guids)
+  local slots = {}
+  for i, guid in ipairs(guids) do slots[i] = { guid } end
+  M.lootWindow = { slots = slots }
+  M.fire("LOOT_OPENED")
+end
+
+function M.closeLoot()
+  M.lootWindow = nil
+  M.fire("LOOT_CLOSED")
 end
 
 -- Eine Beutemeldung wie im Spiel (kind: "loot" | "pushed" | "created"; count > 1 nimmt den Baustein "mehrere")
