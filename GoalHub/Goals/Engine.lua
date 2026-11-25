@@ -418,6 +418,9 @@ function Goals.list()
         end
       end
       track(entry, events)
+      if ns.Eta then
+        ns.safe("eta:sample", ns.Eta.sample, entry) -- 0.13.0: der Stand für die Restzeit (höchstens alle 9 Minuten Spielzeit ein Messpunkt)
+      end
       out[#out + 1] = entry
     end
   end
@@ -1038,6 +1041,7 @@ function Goals.update(uid, changes)
     if goal.target ~= staged.target then
       goal.announced = nil -- neuer Zielwert: wird er erreicht, meldet sich das Ziel neu
       goal.doneAt = nil
+      goal.eta = nil -- 0.13.0: der Verlauf der Restzeit beginnt neu
     end
     goal.target = staged.target
     if goal.span == "today" then
@@ -1082,6 +1086,17 @@ function Goals.measure()
     end
   end
   if not open then
+    return false
+  end
+  cache = nil
+  Goals.list()
+  return true
+end
+
+-- Liest alle Ziele einmal frisch (0.13.0): So entstehen die Messpunkte der Restzeit (Goals/Eta.lua) auch, wenn kein Fenster offen ist.
+-- Verwirft den Zwischenspeicher, ohne die Oberfläche zu benachrichtigen. Im Kampf passiert nichts. Liefert true, wenn gemessen wurde.
+function Goals.measureAll()
+  if ns.inCombat() or not ns.db then
     return false
   end
   cache = nil
@@ -1148,6 +1163,7 @@ function Goals.rollover()
     table.remove(list, index)
     if not done and carry then
       goal.milestones, goal.doneAt, goal.announced, goal.lastDone, goal.lastDay = nil, nil, nil, nil, nil
+      goal.eta = nil -- 0.13.0: der Verlauf der Restzeit gilt nicht für einen neuen Tag
       table.insert(pending, 1, goal) -- die Schleife läuft rückwärts: so bleibt die Reihenfolge, in der sie angelegt wurden
     end
   end

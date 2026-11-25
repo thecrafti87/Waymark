@@ -599,6 +599,13 @@ local function goalTip(e)
     if e.result.summary then
       lines[#lines + 1] = e.result.summary
     end
+    -- 0.13.0: die Restzeit mit ihrer Grundlage (bei zu wenig Daten der Hinweis)
+    if ns.Eta then
+      local _, etaTips = ns.Eta.display(e)
+      for _, text in ipairs(etaTips or {}) do
+        lines[#lines + 1] = text
+      end
+    end
     local nextStep = (not e.result.unavailable and not e.result.detail) and nextStepOf(e.result) or nil
     if nextStep and nextStep.manual then
       lines[#lines + 1] = L.barManualHint -- 0.12.0 (Fassung 2): ein Schritt von Hand wird im Fenster abgehakt, nicht in der Leiste
@@ -712,6 +719,23 @@ local function fillGoal(row, e)
   row.barObj:Show()
   y = y + (warm and 5 or 6) + 3
   local detail = detailLine(result)
+  -- 0.13.0: die Restzeit hängt hinten an der grauen Zeile (nur mit genug Daten, sonst steht der Hinweis im Tooltip)
+  local etaText, etaTips, etaCompact
+  if ns.Eta then
+    etaText, etaTips, etaCompact = ns.Eta.display(e)
+  end
+  if etaText then
+    if not detail then
+      detail = etaText
+    else
+      -- wird die Zeile dadurch zu lang, fällt die Klammer mit den Abenden weg
+      local joined = detail .. " · " .. etaText
+      if string.len(joined) > 70 and etaCompact then
+        joined = detail .. " · " .. etaCompact
+      end
+      detail = joined
+    end
+  end
   if detail then
     row.detail:ClearAllPoints()
     row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", 2, -y)

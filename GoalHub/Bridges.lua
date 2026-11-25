@@ -184,3 +184,338 @@ if ns.Treasures then
     pawnCache = {}
   end)
 end
+
+---------------------------------------------------------------------------
+-- Fundorte und Dropchancen (0.12.3, nach Gutachten 0.13.0): Questie und AtlasLootClassic, nur lesen, zur Laufzeit
+---------------------------------------------------------------------------
+-- Nichts aus den Addons wird mitgeliefert oder kopiert. Fremde Tabellen und Funktionen kommen nur über Compat.rawPath (rawget);
+-- jeder Aufruf läuft geschützt und nie im Kampf. Ohne Questie liefert Bridges.dropInfo nil (dann gibt es keine Zeile).
+--
+-- Questie liefert die Gegner: QuestieDB.QueryItemSingle(itemID, "npcDrops") -> Gegner-Nummern, QuestieDB.QueryNPCSingle(npcID, "name") -> Name.
+--   Das Modul liegt unter QuestieLoader._modules.QuestieDB (rawget, kein ImportModule, das würde ein leeres Modul anlegen); bereit ist die
+--   Datenbank, wenn Questie.started wahr ist. Annahme, im Spiel prüfen: Item.Get liefert für "npcDrops" eine Liste von Zahlen.
+-- AtlasLoot ergänzt nur den Prozentwert: öffentlich ist allein AtlasLoot.Data.Droprate:GetData(npcNummer, gegenstandsNummer) -> Prozent oder nil.
+--   GoalHub fragt es nur für die Gegner, die Questie nennt (billig). Ohne Questie gibt es keine Zeile: AtlasLoot zeigt seine Dropchance selbst.
+--   Zeigt AtlasLoot den Prozentwert schon in seiner eigenen Tooltip-Zeile (Modul "Sources" an und showDropRate), lässt GoalHub den Prozentteil weg
+--   und zeigt nur "Fällt bei ...": keine Doppelinfo. Annahme, im Spiel prüfen: AtlasLoot.Addons:GetAddon("Sources").db.enabled / .showDropRate
+--   (steht so im installierten AtlasLoot, Addons/Sources.lua); ist das nicht lesbar, zeigt GoalHub den Prozentwert wie bisher.
+--   Die Daten der Instanzen liegen im Modul AtlasLootClassic_DungeonsAndRaids; GoalHub lädt es nie selbst (AtlasLoot lädt es beim Start,
+--   wenn showDropRate an ist).
+-- Die Werte stammen aus Classic-Daten; in Forever können sie abweichen.
+-- Zwischenspeicher: für die ganze Sitzung (auch "nichts"), höchstens MAX_CACHE Gegenstände (die ältesten fallen heraus). Er wird nur geleert,
+-- wenn Questie oder AtlasLoot geladen werden (ADDON_LOADED) oder Questie von "noch nicht bereit" auf "bereit" wechselt, nicht beim Betreten der Welt.
+
+local ATLAS_MODULE = "AtlasLootClassic_DungeonsAndRaids"
+local MAX_CANDIDATES = 400 -- so viele Questie-Gegner prüft GoalHub höchstens je Gegenstand
+local MAX_NAMES = 12 -- so viele Namen schlägt GoalHub je Gegenstand nach (gezeigt werden zwei)
+local MAX_CACHE = 500
+
+local dropCache = {} -- itemID -> { info oder false }
+local cacheOrder = {} -- Reihenfolge des Eintragens (die ältesten zuerst)
+local dropState = { lastError = nil, queries = 0, wasReady = false, clears = 0 }
+Bridges.dropState = dropState
+
+-- AtlasLoot: die Tabelle Droprate und ihre Funktion GetData, oder nil
+local function atlasApi()
+  local drop = Compat.rawPath("AtlasLoot.Data.Droprate")
+  if type(drop) ~= "table" then
+    return nil
+  end
+  local fn = rawget(drop, "GetData")
+  if type(fn) ~= "function" then
+    return nil
+  end
+  return drop, fn
+end
+
+-- "absent" (nicht geladen), "noapi" (geladen, Schnittstelle fehlt), "nodata" (die Instanzdaten sind nicht geladen), "ready"
+function Bridges.atlasStatus()
+  local okCore, core = pcall(Compat.isAddOnLoaded, "AtlasLootClassic")
+  if not okCore or not core then
+    return "absent"
+  end
+  if not atlasApi() then
+    return "noapi"
+  end
+  local okMod, module = pcall(Compat.isAddOnLoaded, ATLAS_MODULE)
+  if not okMod or not module then
+    return "nodata"
+  end
+  return "ready"
+end
+
+-- Zeigt AtlasLoot den Prozentwert selbst im Tooltip? true / false, oder nil, wenn es sich nicht lesen lässt (dann gilt: GoalHub zeigt ihn auch)
+function Bridges.atlasShowsOwn()
+  local ok, result = pcall(function()
+    local addons = Compat.rawPath("AtlasLoot.Addons")
+    if type(addons) ~= "table" then
+      return nil
+    end
+    local get = rawget(addons, "GetAddon")
+    if type(get) ~= "function" then
+      return nil
+    end
+    local sources = get(addons, "Sources")
+    local db = type(sources) == "table" and rawget(sources, "db") or nil
+    if type(db) ~= "table" then
+      return nil
+    end
+    return rawget(db, "enabled") == true and rawget(db, "showDropRate") == true
+  end)
+  if ok then
+    return result
+  end
+  return nil
+end
+
+local function atlasChance(drop, fn, npc, itemID)
+  local ok, value = pcall(fn, drop, npc, itemID)
+  if not ok then
+    dropState.lastError = tostring(value)
+    return nil
+  end
+  value = numberOf(value)
+  if value and value > 0 then
+    return value
+  end
+  return nil
+end
+
+-- Questie: die Funktionen QueryItemSingle und QueryNPCSingle, oder nil, solange die Datenbank nicht bereit ist
+local function questieApi()
+  local okLoaded, loaded = pcall(Compat.isAddOnLoaded, "Questie")
+  if not okLoaded or not loaded then
+    return nil
+  end
+  if Compat.rawPath("Questie.started") ~= true then
+    return nil
+  end
+  local db = Compat.rawPath("QuestieLoader._modules.QuestieDB")
+  if type(db) ~= "table" then
+    return nil
+  end
+  local item, npc = rawget(db, "QueryItemSingle"), rawget(db, "QueryNPCSingle")
+  if type(item) ~= "function" or type(npc) ~= "function" then
+    return nil
+  end
+  return item, npc
+end
+
+local function clearCache()
+  dropCache = {}
+  cacheOrder = {}
+  dropState.clears = dropState.clears + 1
+end
+
+-- "absent" (nicht geladen), "waiting" (geladen, Datenbank noch nicht bereit oder Schnittstelle fehlt), "ready".
+-- Wechselt Questie von "nicht bereit" auf "bereit", wird der Zwischenspeicher geleert (vorher gemerkte "nichts" gelten nicht mehr).
+function Bridges.questieStatus()
+  local okLoaded, loaded = pcall(Compat.isAddOnLoaded, "Questie")
+  if not okLoaded or not loaded then
+    dropState.wasReady = false
+    return "absent"
+  end
+  if not questieApi() then
+    dropState.wasReady = false
+    return "waiting"
+  end
+  if not dropState.wasReady then
+    dropState.wasReady = true
+    clearCache()
+  end
+  return "ready"
+end
+
+-- Die Gegner-Nummern, bei denen Questie den Gegenstand kennt: Liste (höchstens MAX_CANDIDATES, sortiert) und die echte Länge; nil, wenn Questie nicht bereit ist
+local function questieNpcs(itemID)
+  local queryItem = questieApi()
+  if not queryItem then
+    return nil
+  end
+  dropState.queries = dropState.queries + 1
+  local ok, value = pcall(queryItem, itemID, "npcDrops")
+  if not ok then
+    dropState.lastError = tostring(value)
+    return nil
+  end
+  local ids, total = {}, 0
+  if numberOf(value) then
+    ids[1], total = value, 1
+  elseif type(value) == "table" and not Compat.isSecret(value) then
+    local readOk = pcall(function()
+      for _, id in pairs(value) do
+        if numberOf(id) then
+          total = total + 1 -- die echte Länge, vor dem Kappen
+          if #ids < MAX_CANDIDATES then
+            ids[#ids + 1] = id
+          end
+        end
+      end
+    end)
+    if not readOk then
+      return nil
+    end
+  end
+  table.sort(ids)
+  return ids, total
+end
+
+local function questieName(npcID)
+  local _, queryNpc = questieApi()
+  if not queryNpc then
+    return nil
+  end
+  local ok, name = pcall(queryNpc, npcID, "name")
+  if not ok then
+    dropState.lastError = tostring(name)
+    return nil
+  end
+  name = Compat.str(name)
+  if name and name ~= "" then
+    return name
+  end
+  return nil
+end
+
+-- { source, chance, names, more, total }: names = Namen (höchstens zwei; der Gegner mit der höchsten Chance zuerst, sonst die ersten zwei),
+-- more = wie viele Gegner (echte Länge der Liste von Questie) darüber hinaus
+local function shape(source, chance, npcs, total, firstNpc)
+  local order = {}
+  if firstNpc then
+    order[1] = firstNpc
+  end
+  for _, npc in ipairs(npcs) do
+    if npc ~= firstNpc then
+      order[#order + 1] = npc
+    end
+  end
+  local names, tried = {}, 0
+  for _, npc in ipairs(order) do
+    if #names >= 2 or tried >= MAX_NAMES then
+      break
+    end
+    tried = tried + 1
+    local name = questieName(npc)
+    if name then
+      names[#names + 1] = name
+    end
+  end
+  return { source = source, chance = chance, names = names, more = math.max(0, total - #names), total = total }
+end
+
+local function lookup(itemID)
+  local npcs, total = questieNpcs(itemID)
+  if not npcs then
+    return nil -- Questie ist nicht (mehr) bereit: nichts merken
+  end
+  if #npcs == 0 then
+    return false
+  end
+  local best, bestNpc
+  if Bridges.atlasStatus() == "ready" then
+    local drop, fn = atlasApi()
+    for _, npc in ipairs(npcs) do
+      local chance = atlasChance(drop, fn, npc, itemID)
+      if chance and (not best or chance > best) then
+        best, bestNpc = chance, npc
+      end
+    end
+  end
+  return shape(best and "atlasloot" or "questie", best, npcs, total, bestNpc)
+end
+
+local function remember(itemID, info)
+  if dropCache[itemID] == nil then
+    cacheOrder[#cacheOrder + 1] = itemID
+    while #cacheOrder > MAX_CACHE do
+      dropCache[table.remove(cacheOrder, 1)] = nil
+    end
+  end
+  dropCache[itemID] = info
+end
+
+-- Zahl der gemerkten Gegenstände (für den Probelauf)
+function Bridges.dropCacheSize()
+  return #cacheOrder
+end
+
+-- nil, wenn es nichts (oder noch nichts) zu sagen gibt; sonst { source = "atlasloot" | "questie", chance = Prozent oder nil, names = {...},
+-- more = Zahl, total = Zahl }. Im Kampf wird nichts gelesen.
+function Bridges.dropInfo(itemID)
+  if type(itemID) ~= "number" or ns.inCombat() then
+    return nil
+  end
+  local cached = dropCache[itemID]
+  if cached ~= nil then
+    return cached or nil
+  end
+  Bridges.questieStatus() -- erkennt den Wechsel auf "bereit" und leert dann den Speicher
+  local ok, result = pcall(lookup, itemID)
+  if not ok then
+    dropState.lastError = tostring(result)
+    result = false
+  end
+  if result == nil then
+    return nil -- Questie noch nicht bereit: nichts merken, später neu fragen
+  end
+  remember(itemID, result)
+  return result or nil
+end
+
+-- "56 %" / "5,2 %": ab 10 Prozent ganze Zahlen
+function Bridges.percentText(chance)
+  local text
+  if chance >= 10 then
+    text = string.format("%d", math.floor(chance + 0.5))
+  else
+    text = string.format("%.1f", chance)
+    text = string.gsub(text, "%.0$", "")
+    text = string.gsub(text, "%.", ns.L.decimalSeparator)
+  end
+  return string.format(ns.L.dropPercent, text)
+end
+
+-- Die fertige Zeile für Tooltip und Zielansicht ("Dropchance laut AtlasLoot: 56 % (Name)" oder "Fällt bei: A, B (+3) – laut Questie"), oder nil.
+-- Nur, wenn die Einstellung an ist. Zeigt AtlasLoot den Prozentwert schon selbst, steht hier nur der Fundort.
+function Bridges.dropLine(itemID)
+  if not (ns.db and ns.db.settings.dropInfo ~= false) then
+    return nil
+  end
+  local info = Bridges.dropInfo(itemID)
+  if not info then
+    return nil
+  end
+  local L = ns.L
+  if info.source == "atlasloot" and info.chance and Bridges.atlasShowsOwn() ~= true then
+    if info.names[1] then
+      return string.format(L.tipDropAtlas, Bridges.percentText(info.chance), info.names[1])
+    end
+    return string.format(L.tipDropAtlasNoName, Bridges.percentText(info.chance))
+  end
+  if #info.names == 0 then
+    return nil -- ohne Namen gibt es nichts zu sagen
+  end
+  local list = table.concat(info.names, ", ")
+  if info.more > 0 then
+    return string.format(L.tipDropQuestieMore, list, info.more)
+  end
+  return string.format(L.tipDropQuestie, list)
+end
+
+-- Zwischenspeicher leeren (Einstellung gewechselt)
+function Bridges.resetDropCache()
+  clearCache()
+end
+
+-- Questie oder AtlasLoot werden geladen (auch ihre Module): was bisher gemerkt wurde, gilt nicht mehr
+if Compat.has("CreateFrame") then
+  local made, frame = pcall(CreateFrame, "Frame")
+  if made and type(frame) == "table" then
+    pcall(frame.RegisterEvent, frame, "ADDON_LOADED")
+    pcall(frame.SetScript, frame, "OnEvent", function(_, _, name)
+      if type(name) == "string" and (name == "Questie" or string.sub(name, 1, 9) == "AtlasLoot") then
+        clearCache()
+      end
+    end)
+  end
+end

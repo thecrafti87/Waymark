@@ -235,10 +235,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("GoalHubDB.schema", env.ev("GoalHubDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.12.2");
+  same("Version", env.ev("ns.version"), "0.13.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.12\.2 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.13\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -840,7 +840,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/Guide.lua", "Farm/Session.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua", "Auction/Page.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/Guide.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua", "Auction/Page.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -2221,7 +2221,7 @@ function luaLit(v) {
 }
 
 // Seit 0.6.0 tragen gespeicherte Ziele zusätzlich uid, span, created (und kurz migrated): für Vergleiche über die alten Felder entfernen
-const oldFields = (goals) => goals.map((g) => { const { uid, span, created, migrated, lastDay, lastDone, announced, ...rest } = g; return rest; });
+const oldFields = (goals) => goals.map((g) => { const { uid, span, created, migrated, lastDay, lastDone, announced, eta, ...rest } = g; return rest; });
 
 const GOAL_KINDS = ["quest", "dungeon", "craft", "gather", "travel", "buy", "sell", "level", "other"];
 
@@ -2634,7 +2634,9 @@ function ablaufG4_Auswahl(env) {
   reloaded.boot({ login: false, before: `GoalHubDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", level = 60, class = "HUNTER", faction = "Horde", money = 1, seen = {} } }, goals = ${luaLit(saved)} }` });
   reloaded.exec("Mock.login()");
   reloaded.advance(2);
-  same("G4: gespeicherte Ziele überleben ein Neuladen (Reihenfolge und Inhalt)", reloaded.ev("ns.db.goals"), saved);
+  // 0.13.0: der Verlauf der Restzeit (eta) entsteht beim Auswerten und gehört nicht zum Vergleich
+  const withoutEta = (goals) => goals.map(({ eta, ...rest }) => rest);
+  same("G4: gespeicherte Ziele überleben ein Neuladen (Reihenfolge und Inhalt)", withoutEta(reloaded.ev("ns.db.goals")), withoutEta(saved));
   same("G4: nach dem Neuladen werden die Ziele des vorhandenen Charakters ausgewertet", reloaded.ev("(function() local t = {} for i, e in ipairs(ns.Goals.list()) do t[i] = e.goal.id end return t end)()").slice(0, 2), ["raidready", "gold"]);
   reloaded.clean("G4 Neuladen");
   // entfernen
@@ -8384,7 +8386,7 @@ function ablaufB5_Einstellungen(env) {
   same("B5 'Leiste an den Ausgangsort zurücksetzen' vergisst den Ort", env.ev("ns.db.settings.goals.barPoint == nil"), true);
   // Jeder Punkt mit einem Satz, wofür er ist
   const whys = env.ev("(function() local t = {} for name, fs in pairs(ns.Hub.ui.goalMenu.whys) do t[name] = #fs:GetText() end return t end)()");
-  ok("B5 jeder Punkt hat einen Satz 'wofür ist das'", Object.keys(whys).length === 8 && Object.values(whys).every((n) => n > 25), whys);
+  ok("B5 jeder Punkt hat einen Satz 'wofür ist das'", Object.keys(whys).length === 10 && Object.values(whys).every((n) => n > 25), whys);
   ok("B5 auch der Satz zum Zurücksetzen", env.ev("#ns.Hub.ui.goalMenu.resetWhy:GetText()") > 25);
   // Wechsel der Sprache beschriftet neu
   if (!nothing) {
@@ -9048,7 +9050,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.12.2", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.13.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9214,7 +9216,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.12.2", env.ev("ns.version"), "0.12.2");
+  same("E1 Version 0.13.0", env.ev("ns.version"), "0.13.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9709,7 +9711,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.12.2", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.13.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13153,7 +13155,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.12.2", "0.12.2"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.13.0", "0.13.0"]);
   env.clean("G6");
 }
 
@@ -15605,6 +15607,455 @@ function ablaufL3i_LeisteHinweis(env) {
   env.clean("L3i");
 }
 
+// ---------------------------------------------------------------------------
+// 0.12.3 Dropchancen und Fundorte (nach Gutachten 0.13.0): Die Gegner kommen nur von Questie, AtlasLoot ergänzt den Prozentwert.
+// Beide werden nur zur Laufzeit gelesen. Hier mit erfundenen Attrappen (eigene Nummern und Namen).
+// ---------------------------------------------------------------------------
+
+// AtlasLoot-Attrappe: nur Droprate:GetData(npc, item) ist öffentlich (die Daten selbst sind versteckt). Mock.atlasBroken lässt GetData fehlschlagen;
+// Mock.atlasOwn schaltet die eigene Dropchancen-Zeile von AtlasLoot (AtlasLoot.Addons:GetAddon("Sources").db) an.
+const DROP_ATLAS = `
+  Mock.addAddon("AtlasLootClassic") Mock.addAddon("AtlasLootClassic_DungeonsAndRaids")
+  Mock.atlasCalls = 0 Mock.atlasBroken = false Mock.atlasOwn = false
+  local data = { [9100] = { [7701] = 40.5, [7703] = 2 }, [9101] = { [7701] = 12 }, [9150] = { [7702] = 3.5 } }
+  _G.AtlasLoot = { Data = { Droprate = { GetData = function(self, npc, item)
+    Mock.atlasCalls = Mock.atlasCalls + 1
+    if Mock.atlasBroken then error("AtlasLoot kaputt") end
+    local t = data[npc]
+    return t and t[item] or nil
+  end } }, Addons = { GetAddon = function(self, name)
+    if name ~= "Sources" then return nil end
+    return { db = { enabled = true, showDropRate = Mock.atlasOwn } }
+  end } }`;
+// Questie-Attrappe: QuestieLoader._modules.QuestieDB mit QueryItemSingle und QueryNPCSingle; Questie.started sagt, ob die Datenbank bereit ist
+const DROP_QUESTIE = `
+  Mock.addAddon("Questie") Mock.questieCalls = 0 Mock.questieBroken = false
+  local big = {} for i = 0, 449 do big[#big + 1] = 20000 + i end
+  local drops = { [7701] = { 9104, 9100, 9102, 9101, 9103 }, [7702] = { 9150 }, [7704] = { 9200, 9201 }, [7705] = big }
+  local names = { [9100] = "Grubenwächter", [9101] = "Tunnelgräber", [9102] = "Erzkriecher", [9103] = "Steinbeißer", [9104] = "Höhlenschleicher", [9150] = "Wurzelhüter", [9200] = "Nachtpirscher", [9201] = "Dornenwolf", [20000] = "Alpha", [20001] = "Beta" }
+  _G.Questie = { started = true }
+  _G.QuestieLoader = { _modules = { QuestieDB = {
+    QueryItemSingle = function(id, key) Mock.questieCalls = Mock.questieCalls + 1 if Mock.questieBroken then error("Questie kaputt") end return drops[id] end,
+    QueryNPCSingle = function(id, key) Mock.questieCalls = Mock.questieCalls + 1 if Mock.questieBroken then error("Questie kaputt") end return names[id] end } } }`;
+
+function ablaufP123_Dropdaten(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const line = (id) => env.ev(`ns.Bridges.dropLine(${id}) or false`);
+  const calls = () => env.ev("{ Mock.atlasCalls or 0, Mock.questieCalls or 0 }");
+  const reset = () => env.exec("ns.Bridges.resetDropCache()");
+  const hover = (id) => env.ev(`Mock.hoverItem(${id})`).filter((t) => /Dropchance|Fällt bei|Drop chance|Drops from/.test(t));
+  const status = () => env.ev("{ ns.Bridges.atlasStatus(), ns.Bridges.questieStatus() }");
+  const clears = () => env.ev("ns.Bridges.dropState.clears");
+  const diag = () => {
+    env.slash("/goalhub diagnose");
+    return env.ev("ns.db.diagnose.lines").find((l) => l.id === "bridge:drops");
+  };
+
+  // --- Ohne beide Addons: keine Zeile, die Diagnose sagt es, die Einstellung ist an ---
+  same("P123 ohne beide Addons: keine Zeile, kein Fehler", [line(7701), hover(7701)], [false, []]);
+  same("P123 ohne beide Addons: der Status", status(), ["absent", "absent"]);
+  same("P123 die Einstellung ist ab Werk an", env.ev("ns.db.settings.dropInfo"), true);
+  const d0 = diag();
+  ok("P123 Diagnose: 'nicht installiert' mit dem Hinweis, was man braucht", d0 && d0.status === "missing" && /nicht installiert/.test(d0.detail) && /brauchen Questie/.test(d0.detail), d0);
+  env.clean("P123 ohne beide");
+
+  // --- Nur AtlasLoot: GoalHub zeigt nichts (AtlasLoot zeigt seine Dropchance selbst) und liest die Daten nicht durch ---
+  env.exec(DROP_ATLAS);
+  reset();
+  same("P123 nur AtlasLoot: der Status", status(), ["ready", "absent"]);
+  env.advance(2);
+  same("P123 nur AtlasLoot: keine Zeile, kein Zugriff auf die Daten (kein Durchgang über Gegner-Nummern)", [line(7701), hover(7701), calls()[0]], [false, [], 0]);
+  env.clean("P123 nur AtlasLoot");
+
+  // --- Mit Questie: die Kandidaten kommen von dort, AtlasLoot gibt den Prozentwert, Questie die Namen ---
+  env.exec(DROP_QUESTIE);
+  reset();
+  same("P123 beide: der Status", status(), ["ready", "ready"]);
+  same("P123 beide: Prozentwert von AtlasLoot, Name von Questie (der Gegner mit dem höchsten Wert)", line(7701), "Dropchance laut AtlasLoot: 41 % (Grubenwächter)");
+  same("P123 beide: ein kleiner Wert mit Komma", line(7702), "Dropchance laut AtlasLoot: 3,5 % (Wurzelhüter)");
+  same("P123 beide: ohne Prozentwert fällt es auf Questie zurück (zwei Namen)", line(7704), "Fällt bei: Nachtpirscher, Dornenwolf – laut Questie");
+  same("P123 beide: der Tooltip trägt genau eine Zeile dazu", hover(7701), ["GoalHub: Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
+  same("P123 beide: ein Gegenstand, den Questie nicht kennt, hat keine Zeile", line(7799), false);
+  ok("P123 Diagnose: beide verfügbar", /AtlasLoot: verfügbar \| Questie: verfügbar/.test(diag().detail) && diag().status === "open", diag());
+  // Die Zahl in Klammern ist die echte Länge der Liste von Questie (nicht die gekappte)
+  same("P123 (+N) aus der echten Länge der Liste von Questie: 450 Gegner, zwei Namen", line(7705), "Fällt bei: Alpha, Beta (+448) – laut Questie");
+  // AtlasLoot zeigt den Prozentwert selbst: GoalHub lässt ihn weg (keine Doppelinfo), der Gegner mit der höchsten Chance steht vorn
+  env.exec("Mock.atlasOwn = true ns.Bridges.resetDropCache()");
+  same("P123 AtlasLoot zeigt die Dropchance selbst: nur der Fundort, der Gegner mit der höchsten Chance zuerst", [env.ev("ns.Bridges.atlasShowsOwn()"), line(7701)], [true, "Fällt bei: Grubenwächter, Tunnelgräber (+3) – laut Questie"]);
+  same("P123 AtlasLoot zeigt die Dropchance selbst: der Tooltip hat genau eine Zeile, ohne Prozent", hover(7701), ["GoalHub: Fällt bei: Grubenwächter, Tunnelgräber (+3) – laut Questie"]);
+  env.exec("Mock.atlasOwn = false ns.Bridges.resetDropCache()");
+  same("P123 AtlasLoot zeigt sie nicht selbst: der Prozentwert steht wieder da", [env.ev("ns.Bridges.atlasShowsOwn()"), line(7701)], [false, "Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
+  env.exec("local a = _G.AtlasLoot.Addons _G.AtlasLoot.Addons = nil ns.Bridges.resetDropCache()");
+  same("P123 Erkennung nicht möglich: wie bisher mit Prozentwert", [env.ev("ns.Bridges.atlasShowsOwn() == nil"), line(7701)], [true, "Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
+  env.exec(DROP_ATLAS); // Attrappe wieder vollständig
+  reset();
+  // Ohne Instanzdaten von AtlasLoot: nur Questie, mit mehreren Gegnern "(+3)" (die Nummern sind nach Größe sortiert)
+  env.exec(`Mock.loaded["AtlasLootClassic_DungeonsAndRaids"] = nil ns.Bridges.resetDropCache()`);
+  same("P123 AtlasLoot ohne Instanzdaten: nur Questie, zwei Namen und die Zahl der übrigen", [status()[0], line(7701)], ["nodata", "Fällt bei: Grubenwächter, Tunnelgräber (+3) – laut Questie"]);
+  env.exec(`Mock.addAddon("AtlasLootClassic_DungeonsAndRaids") ns.Bridges.resetDropCache()`);
+  // Englisch
+  env.exec("ns.setLanguage('en') ns.Bridges.resetDropCache()");
+  same("P123 Englisch: Zeile und Prozentzeichen", [line(7701), line(7702), line(7704)], ["Drop chance per AtlasLoot: 41% (Grubenwächter)", "Drop chance per AtlasLoot: 3.5% (Wurzelhüter)", "Drops from: Nachtpirscher, Dornenwolf – per Questie"]);
+  env.exec("ns.setLanguage('de') ns.Bridges.resetDropCache()");
+
+  // --- Zwischenspeicher: für die ganze Sitzung, auch ein "nichts"; geleert nur beim Laden von Questie oder AtlasLoot und beim Bereitwerden von Questie ---
+  reset();
+  line(7701); line(7799); line(7704);
+  const c0 = calls();
+  const k0 = clears();
+  line(7701); line(7799); line(7704); hover(7701); hover(7704);
+  same("P123 Speicher: ein zweiter Tooltip fragt nichts mehr ab (auch ein 'nichts' nicht)", calls(), c0);
+  env.fire("PLAYER_ENTERING_WORLD", false, false);
+  env.advance(1);
+  line(7701); line(7799);
+  same("P123 Speicher: das Betreten der Welt leert ihn nicht", [calls(), clears()], [c0, k0]);
+  env.fire("ADDON_LOADED", "Questie");
+  same("P123 Speicher: das Laden von Questie leert ihn (der nächste Tooltip fragt neu)", [clears(), (line(7701), calls()[1] > c0[1])], [k0 + 1, true]);
+  const c1 = calls();
+  env.fire("ADDON_LOADED", "AtlasLootClassic_DungeonsAndRaids");
+  line(7701);
+  same("P123 Speicher: das Laden eines AtlasLoot-Moduls leert ihn auch", [clears(), calls()[1] > c1[1]], [k0 + 2, true]);
+  env.fire("ADDON_LOADED", "Details");
+  same("P123 Speicher: das Laden eines fremden Addons leert ihn nicht", clears(), k0 + 2);
+  // Questie noch nicht bereit: nichts gemerkt; wird es bereit, beginnt der Speicher neu
+  env.exec("ns.Bridges.resetDropCache() Questie.started = false");
+  same("P123 Questie noch nicht bereit: keine Zeile, der Status sagt es, nichts wird gemerkt", [line(7704), status()[1], env.ev("ns.Bridges.dropCacheSize()")], [false, "waiting", 0]);
+  ok("P123 Diagnose: Questie wartet", /Datenbank noch nicht bereit/.test(diag().detail) && diag().status === "unknown", diag());
+  const k1 = clears();
+  env.exec("Questie.started = true");
+  same("P123 Questie wird bereit: der Speicher wird geleert und die Zeile ist da", [line(7704), clears() > k1], ["Fällt bei: Nachtpirscher, Dornenwolf – laut Questie", true]);
+  // Grenze: höchstens 500 Gegenstände, die ältesten fallen heraus
+  env.exec("ns.Bridges.resetDropCache() for i = 1, 600 do ns.Bridges.dropInfo(100000 + i) end");
+  const cq = calls()[1];
+  env.exec("ns.Bridges.dropInfo(100600)");
+  const cNew = calls()[1];
+  env.exec("ns.Bridges.dropInfo(100001)");
+  same("P123 Speicher: höchstens 500 Gegenstände; der jüngste ist noch da, der älteste ist herausgefallen", [env.ev("ns.Bridges.dropCacheSize()"), cNew === cq, calls()[1] > cNew], [500, true, true]);
+  reset();
+
+  // --- Im Kampf wird nichts gelesen (auch nicht im Tooltip-Weg) ---
+  const c2 = calls();
+  env.exec("Mock.setCombat(true)");
+  same("P123 im Kampf: keine Zeile, kein Zugriff auf fremde Addons", [line(7701), hover(7701), env.ev("ns.Bridges.dropInfo(7701) or false"), calls()], [false, [], false, c2]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  same("P123 nach dem Kampf geht es wieder", line(7701), "Dropchance laut AtlasLoot: 41 % (Grubenwächter)");
+
+  // --- Schalter aus: keine Zeile, kein Zugriff ---
+  env.exec("ns.db.settings.dropInfo = false ns.Bridges.resetDropCache()");
+  const c3 = calls();
+  same("P123 Schalter aus: keine Zeile im Tooltip und keine Abfrage", [line(7701), hover(7701), calls()], [false, [], c3]);
+  env.exec("ns.db.settings.dropInfo = true ns.Bridges.resetDropCache()");
+  same("P123 Schalter wieder an: die Zeile ist da", line(7701), "Dropchance laut AtlasLoot: 41 % (Grubenwächter)");
+
+  // --- Ein Fehler im fremden Addon bricht nichts ---
+  env.exec("Mock.atlasBroken = true ns.Bridges.resetDropCache()");
+  same("P123 Fehler in AtlasLoot: die Zeile fällt auf Questie zurück", line(7701), "Fällt bei: Grubenwächter, Tunnelgräber (+3) – laut Questie");
+  same("P123 Fehler in AtlasLoot: der Tooltip hält", hover(7701).length, 1);
+  env.exec("Mock.atlasBroken = false Mock.questieBroken = true ns.Bridges.resetDropCache()");
+  same("P123 Fehler in Questie: keine Zeile, kein Absturz, nichts gemerkt", [line(7701), env.ev("ns.Bridges.dropCacheSize()")], [false, 0]);
+  env.exec("Mock.questieBroken = false ns.Bridges.resetDropCache()");
+  ok("P123 der Fehler wurde gemerkt, aber nicht nach außen gegeben", typeof env.ev("ns.Bridges.dropState.lastError") === "string");
+  env.clean("P123 Fehler im fremden Addon");
+
+  // --- Ziel-Detail: ein Gegenstands-Ziel zeigt dieselbe Zeile als Hinweis ---
+  env.exec(`ns.db.chars[ns.charKey()].bags = {} ns.Goals.create({ id = "items", span = "long", param = 7701, target = 3 }) ns.Goals.invalidate()`);
+  env.openWin("stock");
+  env.advance(1);
+  const rowIndex = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'items'");
+  ok("P123 Ziel-Detail: die Zeile des Ziels ist da", rowIndex > 0, rowIndex);
+  const notes = () => env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text then t[#t + 1] = e.text end end return t end)()").filter((t) => /Dropchance|Fällt bei/.test(t));
+  same("P123 Ziel-Detail: zugeklappt steht noch keine Zeile da", notes(), []);
+  env.exec(`local r = ns.Hub.ui.rows[${rowIndex}] r._scripts.OnClick(r, "LeftButton")`);
+  same("P123 Ziel-Detail: aufgeklappt steht die Dropzeile da", notes(), ["Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
+  env.exec("ns.db.settings.dropInfo = false");
+  env.exec("ns.Hub.refresh()");
+  same("P123 Ziel-Detail: bei ausgeschalteter Einstellung fehlt sie", notes(), []);
+  env.exec("ns.db.settings.dropInfo = true");
+
+  // --- Die Einstellung im Menü: Satz 'wofür', Hinweis ohne Questie ---
+  env.exec("ns.Hub.refreshMenu()");
+  const why = () => env.ev("ns.Hub.ui.settings.whys.drops:GetText()");
+  same("P123 Menü: mit Questie der Satz 'wofür'", why(), env.ev("ns.L.setDropsWhy"));
+  env.exec(`Mock.loaded["Questie"] = nil ns.Hub.refreshMenu()`);
+  same("P123 Menü: ohne Questie der Hinweis, was man braucht", why(), env.ev("ns.L.setDropsWhyNone"));
+  same("P123 Menü: der Haken zeigt den Zustand und das Umschalten wirkt", [env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.drops)"), (env.exec("ns.Hub.ui.settings.drops._scripts.OnClick(ns.Hub.ui.settings.drops)"), env.ev("ns.db.settings.dropInfo"))], [true, false]);
+  env.clean("P123 Ziel-Detail und Menü");
+}
+
+// ---------------------------------------------------------------------------
+// 0.13.0 "Wie lange noch?": Restzeit der Ziele aus deinem Tempo (Farm-Sitzungen bei Gold und Gegenständen, sonst der eigene Verlauf des Ziels)
+// ---------------------------------------------------------------------------
+
+function ablaufP130_WieLangeNoch(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  // Die Schätzung eines Ziels (ohne Tabellen) samt Texten
+  const eta = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == ${JSON.stringify(uid)} then
+    local i = ns.Eta.forEntry(e)
+    if not i then return false end
+    local t = {}
+    for k, v in pairs(i) do if type(v) ~= "table" then t[k] = v end end
+    t.short = ns.Eta.shortText(i) or false
+    t.tip = ns.Eta.tipLines(i)
+    t.best = i.best and { label = i.best.label, hours = i.best.hours } or nil
+    return t
+  end end return nil end)()`);
+  // Spielzeit vergehen lassen, ohne den Mock Stunden laufen zu lassen: die Online-Zeit des Charakters wird fortgeschrieben
+  const play = (secs) => env.exec(`ns.db.online = ns.db.online or {} local key = ns.charKey() ns.db.online[key] = (ns.db.online[key] or 0) + ${secs} ns.Eta.state.last = GetTime()`);
+  const refresh = () => env.exec("ns.Goals.invalidate()");
+  const sessions = (list) => env.exec(`local rec = ns.db.chars[ns.charKey()] rec.farm = { sessions = ${luaLit(list)} } ns.Farm.changed() ns.Goals.invalidate()`);
+  const session = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, started: 1700000000 - i * 86400, state: "ended", acc: 3600, coins: 0, vendor: 0, spent: 0, loot: {}, unread: 0, day: "2026-11-19", ...extra }));
+  const samples = (uid) => env.ev(`(function() local g = ns.Goals.byUid(${JSON.stringify(uid)}) return g.eta and #g.eta or 0 end)()`);
+
+  // --- Vorgaben ---
+  same("P130 Vorgaben: Restzeit an, ein Abend dauert 2 Stunden", env.ev("{ ns.db.settings.goals.eta, ns.db.settings.goals.eveningHours, ns.Eta.enabled(), ns.Eta.eveningHours() }"), [true, 2, true, 2]);
+
+  // --- Texte ---
+  const text = (hours) => env.ev(`ns.Eta.shortText({ hours = ${hours}, source = "progress", span = 1 }) or false`);
+  same("P130 Text: unter einer Stunde in Minuten auf fünf gerundet, ohne Abende", [text(0.4), text(0.02), text(0.74)], ["noch etwa 25 Min.", "noch etwa 5 Min.", "noch etwa 45 Min."]);
+  same("P130 Text: Stunden auf eine halbe gerundet, mit Abenden (aufgerundet)", [text(1), text(2), text(4.7059), text(12), text(2.1)], ["noch etwa 1 Std. (1 Abend)", "noch etwa 2 Std. (1 Abend)", "noch etwa 4,5 Std. (3 Abende)", "noch etwa 12 Std. (6 Abende)", "noch etwa 2 Std. (2 Abende)"]);
+  same("P130 Text: über 40 Abende", [text(80), text(81), text(500)], ["noch etwa 80 Std. (40 Abende)", "noch mehr als 40 Abende", "noch mehr als 40 Abende"]);
+  same("P130 Text: ohne Schätzung nichts", env.ev("{ ns.Eta.shortText({ nodata = true }) or false, ns.Eta.shortText(nil) or false }"), [false, false]);
+  env.exec("ns.setLanguage('en')");
+  same("P130 Text Englisch", [text(1.5), text(0.4), text(81)], ["about 1.5 h left (1 evening)", "about 25 min left", "more than 40 evenings left"]);
+  env.exec("ns.setLanguage('de')");
+
+  // --- Gold: Gold pro Stunde aus den Farm-Sitzungen ---
+  env.exec("ns.db.chars[ns.charKey()].money = 1000000");
+  const gold = make(env, { id: "gold", span: "long", target: 5000000 }).goal;
+  ok("P130 Gold-Ziel angelegt", gold && typeof gold.uid === "string", gold);
+  same("P130 Gold ohne Farm-Daten: zu wenig Daten, der Tooltip sagt, was zu tun ist", [eta(gold.uid).nodata, eta(gold.uid).short, eta(gold.uid).tip], [true, false, ["Noch keine Schätzung – spiel ein wenig, dann rechnet GoalHub mit deinem Tempo."]]);
+  sessions(session(1, { acc: 600, coins: 100000 })); // nur 10 Minuten: zu wenig
+  same("P130 Gold mit einer Sitzung von 10 Minuten: noch zu wenig Daten", eta(gold.uid).nodata, true);
+  sessions(session(4, { coins: 850000 }));
+  const g1 = eta(gold.uid);
+  same("P130 Gold aus 4 Farm-Sitzungen (85 g pro Std.): 4,7 Stunden", [g1.source, g1.sessions, g1.rate, Math.round(g1.hours * 100) / 100, g1.short], ["farm", 4, 850000, 4.71, "noch etwa 4,5 Std. (3 Abende)"]);
+  ok("P130 Gold: der Tooltip nennt die Grundlage (Sitzungen und Tempo) und 'geschätzt'", g1.tip.length === 3 && /^noch etwa 4,5 Std\./.test(g1.tip[0]) && /Grundlage: 4 Farm-Sitzungen, .* pro Std\./.test(g1.tip[1]) && /Nur geschätzt/.test(g1.tip[2]), g1.tip);
+  // Der beste Platz: ein Typ mit genug Daten bringt mehr
+  sessions(session(4, { coins: 850000, types: { Wildtier: { n: 10, coins: 600000, rest: 0, items: {}, names: {} }, Untote: { n: 10, coins: 250000, rest: 0, items: {}, names: {} } } }));
+  const g2 = eta(gold.uid);
+  same("P130 Gold: der beste Gegnertyp als Zusatz (3,3 Stunden)", [g2.best && g2.best.label, g2.best && Math.round(g2.best.hours * 10) / 10], ["Wildtier", 3.3]);
+  ok("P130 Gold: die Zeile 'an deinem besten Platz' steht im Tooltip", g2.tip.some((t) => /^Bei deinem besten Gegnertyp \(Wildtier\): etwa 3,5 Std\.$/.test(t)), g2.tip);
+  // Ein Abend dauert anders
+  env.exec("ns.db.settings.goals.eveningHours = 1");
+  same("P130 Abendlänge 1 Stunde: mehr Abende", eta(gold.uid).short, "noch etwa 4,5 Std. (5 Abende)");
+  env.exec("ns.db.settings.goals.eveningHours = 6");
+  same("P130 Abendlänge 6 Stunden: ein Abend", eta(gold.uid).short, "noch etwa 4,5 Std. (1 Abend)");
+  env.exec("ns.db.settings.goals.eveningHours = 99");
+  same("P130 Abendlänge wird auf 1 bis 6 begrenzt", env.ev("ns.Eta.eveningHours()"), 6);
+  env.exec("ns.db.settings.goals.eveningHours = 2");
+
+  // --- Farm-Sitzungen gehören dem eingeloggten Charakter: für das Ziel eines anderen Charakters zählen sie nicht ---
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "MAGE", level = 20, money = 1000000, seen = { bags = time() } } ns.Goals.invalidate()`);
+  const other = make(env, { id: "gold", span: "long", char: "Zweit-Testrealm", target: 5000000 }).goal;
+  ok("P130 Gold-Ziel eines anderen Charakters angelegt", other && typeof other.uid === "string", other);
+  same("P130 Farm-Quellen nur für den eingeloggten Charakter: das Ziel des anderen Charakters hat keine Schätzung aus den Sitzungen", [eta(other.uid).source === "farm", eta(other.uid).nodata], [false, true]);
+  same("P130 Farm-Quellen: das eigene Ziel und ein Konto-Ziel (*) nutzen sie", [eta(gold.uid).source, eta(make(env, { id: "gold", span: "long", char: "*", target: 9000000 }).goal.uid).source], ["farm", "farm"]);
+
+  // --- Stufen-Ziel: Stufe plus Erfahrungsanteil aus dem Bestand ---
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = 40 rec.xp = 500 rec.xpMax = 1000 ns.Goals.invalidate()`);
+  const lvl = make(env, { id: "level", span: "long", target: 50 }).goal;
+  ok("P130 Stufen-Ziel angelegt", lvl && typeof lvl.uid === "string", lvl);
+  eta(lvl.uid);
+  same("P130 Stufe: der Messwert ist Stufe plus Erfahrungsanteil (40,5)", env.ev(`ns.Goals.byUid(${JSON.stringify(lvl.uid)}).eta[1][2]`), 40.5);
+  play(1200);
+  env.exec(`ns.db.chars[ns.charKey()].xp = 800`);
+  refresh();
+  const l1 = eta(lvl.uid);
+  same("P130 Stufe: 0,3 Stufen in 20 Minuten, 9,2 fehlen: gut 10 Stunden", [l1.source, Math.round(l1.hours * 10) / 10, l1.short], ["progress", 10.2, "noch etwa 10 Std. (6 Abende)"]);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.xp = nil rec.xpMax = nil`);
+  play(1200);
+  refresh();
+  same("P130 Stufe ohne gespeicherte Erfahrung: ganze Stufen, der Verlauf beginnt neu (keine Schätzung)", eta(lvl.uid).nodata, true);
+
+  // --- Gegenstand: Stück pro Stunde aus den Sitzungen, in denen er gefallen ist, dazu 'oder kaufen' ---
+  env.exec("ns.db.chars[ns.charKey()].bags = { { id = 9001, count = 2 } }");
+  const item = make(env, { id: "items", span: "long", param: 9001, target: 12 }).goal;
+  ok("P130 Gegenstands-Ziel angelegt", item && typeof item.uid === "string", item);
+  same("P130 Gegenstand ohne Drops: zu wenig Daten", eta(item.uid).nodata, true);
+  sessions(session(4, { coins: 100, loot: { 9001: { id: 9001, count: 5, sold: 0, unit: 0, src: "none" } } }));
+  const i1 = eta(item.uid);
+  same("P130 Gegenstand: 5 Stück pro Stunde, 10 fehlen: 2 Stunden", [i1.source, i1.sessions, i1.rate, i1.hours, i1.short], ["items", 4, 5, 2, "noch etwa 2 Std. (1 Abend)"]);
+  ok("P130 Gegenstand: die Grundlage nennt Sitzungen und Stück pro Stunde", i1.tip.some((t) => /^Grundlage: dein Fund dort, wo er fällt \(4 Farm-Sitzungen\), 5 Stück pro Std\.$/.test(t)), i1.tip);
+  same("P130 Gegenstand ohne Preis: kein 'oder kaufen'", i1.buy === undefined, true);
+  env.exec("Mock.enableAuctionator({ [9001] = 25000 }) ns.Goals.invalidate()");
+  const i2 = eta(item.uid);
+  same("P130 Gegenstand mit Auktionspreis: 'oder kaufen' (10 mal 25 Silber)", [i2.buy, i2.tip.some((t) => /^Oder kaufen: ca\. /.test(t))], [250000, true]);
+  // Nur in zwei Sitzungen gefallen (3 Funde): nur deren Zeit zählt (2 Stunden)
+  const mixed = session(4, { coins: 100 });
+  mixed[0].loot = { 9001: { id: 9001, count: 2, sold: 0, unit: 0, src: "none" } };
+  mixed[1].loot = { 9001: { id: 9001, count: 1, sold: 0, unit: 0, src: "none" } };
+  sessions(mixed);
+  same("P130 Gegenstand: 3 Funde in 2 Sitzungen reichen (1,5 Stück pro Stunde, nur ihre Zeit zählt)", [eta(item.uid).sessions, eta(item.uid).rate], [2, 1.5]);
+  const thin = session(4, { coins: 100 });
+  thin[0].loot = { 9001: { id: 9001, count: 5, sold: 0, unit: 0, src: "none" } };
+  sessions(thin);
+  same("P130 Gegenstand: 5 Funde, aber nur in einer Sitzung: zu wenig Daten (kein Tempo aus einem Zufall)", eta(item.uid).nodata, true);
+  const twoFew = session(4, { coins: 100 });
+  twoFew[0].loot = { 9001: { id: 9001, count: 1, sold: 0, unit: 0, src: "none" } };
+  twoFew[1].loot = { 9001: { id: 9001, count: 1, sold: 0, unit: 0, src: "none" } };
+  sessions(twoFew);
+  same("P130 Gegenstand: nur 2 Funde in 2 Sitzungen: zu wenig Daten", eta(item.uid).nodata, true);
+  // Die Sitzungen sind zu kurz: zu wenig Daten, der Kaufpreis bleibt
+  sessions(session(1, { acc: 300, coins: 100, loot: { 9001: { id: 9001, count: 5, sold: 0, unit: 0, src: "none" } } }));
+  same("P130 Gegenstand: Sitzung unter 15 Minuten: zu wenig Daten, der Kaufpreis steht trotzdem da", [eta(item.uid).nodata, eta(item.uid).buy], [true, 250000]);
+  sessions([]);
+
+  // --- Ruf (und alles andere mit Zahlen): der eigene Verlauf des Ziels ---
+  env.exec(`Mock.world.reputations = { { name = "Orgrimmar", factionID = 76, standing = 5, value = 1000, min = 0, max = 6000 } }`);
+  env.fire("UPDATE_FACTION");
+  env.advance(2);
+  const rep = make(env, { id: "reputation", span: "today", param: 76, target: 3000 }).goal;
+  ok("P130 Ruf-Ziel angelegt", rep && typeof rep.uid === "string", rep);
+  refresh();
+  const look = (uid) => { const e = eta(uid); return [samples(uid), e && e.nodata]; }; // erst auswerten (das legt den Messpunkt an), dann zählen
+  same("P130 Ruf: gleich nach dem Anlegen ein Messpunkt, noch zu wenig Daten", look(rep.uid), [1, true]);
+  const setRep = (value) => { env.exec(`Mock.world.reputations[1].value = ${value}`); env.fire("UPDATE_FACTION"); env.advance(1); };
+  play(300);
+  setRep(1200);
+  refresh();
+  same("P130 Ruf nach 5 Minuten Spielzeit: weniger als 15 Minuten, keine Schätzung", look(rep.uid), [1, true]);
+  play(900);
+  setRep(1600);
+  refresh();
+  const r1 = eta(rep.uid);
+  same("P130 Ruf: 600 Punkte in 20 Minuten Spielzeit, 2400 fehlen: gut 1,3 Stunden", [samples(rep.uid), r1.source, Math.round(r1.hours * 100) / 100, r1.short], [2, "progress", 1.33, "noch etwa 1,5 Std. (1 Abend)"]);
+  ok("P130 Ruf: der Tooltip nennt die Grundlage mit der Spielzeit", r1.tip.some((t) => /^Grundlage: dein Fortschritt der letzten 20 Min\. Spielzeit$/.test(t)) && /Nur geschätzt/.test(r1.tip[r1.tip.length - 1]), r1.tip);
+  env.exec("ns.db.settings.goals.eveningHours = 1");
+  same("P130 Ruf: Abendlänge 1 Stunde", eta(rep.uid).short, "noch etwa 1,5 Std. (2 Abende)");
+  env.exec("ns.db.settings.goals.eveningHours = 2");
+  // Zu schnell hintereinander: kein neuer Messpunkt (frühestens alle 9 Minuten Spielzeit)
+  play(100);
+  refresh();
+  eta(rep.uid);
+  same("P130 Ruf: zwischen zwei Messpunkten liegen mindestens 9 Minuten Spielzeit", samples(rep.uid), 2);
+  // Höchstens 20 Messpunkte
+  for (let n = 0; n < 24; n++) {
+    play(600);
+    setRep(1600 + 10 * (n + 1));
+    refresh();
+    eta(rep.uid);
+  }
+  same("P130 Ruf: höchstens 20 Messpunkte", samples(rep.uid), 20);
+  ok("P130 Ruf: mit dem langen Verlauf bleibt es eine Schätzung (der Zuwachs zählt über die 20 Punkte)", eta(rep.uid).source === "progress" && typeof eta(rep.uid).short === "string", eta(rep.uid));
+
+  // --- Wertrückgang: der Verlauf beginnt neu ---
+  setRep(1000); // Zuwachs seit dem Anlegen wieder 0
+  refresh();
+  same("P130 Rückgang: der Verlauf beginnt neu (ein Messpunkt) und es gibt keine negative Schätzung", look(rep.uid), [1, true]);
+
+  // --- Kampf: keine Messung, keine Schätzung ---
+  play(1200);
+  setRep(1500);
+  refresh();
+  const entry = env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == ${JSON.stringify(rep.uid)} then return true end end end)()`);
+  ok("P130 Kampf: Ziel ist in der Liste", entry === true);
+  const before = samples(rep.uid);
+  env.exec(`local keep for _, e in ipairs(ns.Goals.list()) do if e.uid == ${JSON.stringify(rep.uid)} then keep = e end end Mock.keep = keep`);
+  env.exec("Mock.setCombat(true)");
+  play(1200);
+  same("P130 Kampf: es gibt keine Schätzung und keinen neuen Messpunkt", env.ev("{ ns.Eta.forEntry(Mock.keep) or false, (ns.Eta.sample(Mock.keep) or false) }"), [false, false]);
+  same("P130 Kampf: der Verlauf ist unverändert", samples(rep.uid), before);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  setRep(1500);
+  refresh();
+  eta(rep.uid);
+  ok("P130 nach dem Kampf wird wieder gemessen", samples(rep.uid) === before + 1, [samples(rep.uid), before]);
+
+  // --- Schalter aus: keine Anzeige, keine Messung ---
+  env.exec("ns.db.settings.goals.eta = false");
+  play(1200);
+  setRep(1900);
+  refresh();
+  same("P130 Schalter aus: keine Schätzung und kein neuer Messpunkt", [eta(rep.uid), samples(rep.uid)], [false, before + 1]);
+  env.exec("ns.db.settings.goals.eta = true");
+  refresh();
+  ok("P130 Schalter wieder an: die Schätzung ist da (aus dem alten Verlauf)", eta(rep.uid) !== false, eta(rep.uid));
+
+  // --- Anzeige in der Leiste und im Fenster ---
+  sessions(session(4, { coins: 850000 }));
+  env.exec("ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh()");
+  const barDetail = () => env.ev(`(function() local out = {} for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.detail:IsShown() then local t = r.detail:GetText() or "" if string.find(t, "noch etwa", 1, true) then out[#out + 1] = t end end end return out end)()`);
+  const found = barDetail();
+  ok("P130 Leiste: das Gold-Ziel zeigt die Restzeit in der grauen Zeile", found.some((t) => /^noch etwa 4,5 Std\. \(3 Abende\)$/.test(t)), found);
+  ok("P130 Leiste: bei einer grauen Zeile hängt die Restzeit hinten an (Mittelpunkt)", found.some((t) => / · noch etwa 2,5 Std\.$/.test(t)), found);
+  env.exec(`local r for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.detail:IsShown() and string.find(row.detail:GetText() or "", "noch etwa", 1, true) and string.find(row.detail:GetText() or "", "4,5", 1, true) then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
+  ok("P130 Leiste: der Tooltip nennt die Grundlage und 'geschätzt'", env.ev("Mock.tipCalls()").some((c) => /Grundlage: 4 Farm-Sitzungen/.test(c)) && env.ev("Mock.tipCalls()").some((c) => /Nur geschätzt/.test(c)), env.ev("Mock.tipCalls()"));
+  env.exec("ns.db.settings.goals.eta = false ns.GoalBar.refresh()");
+  same("P130 Leiste mit ausgeschalteter Restzeit: keine Restzeit", barDetail(), []);
+  env.exec("ns.db.settings.goals.eta = true ns.GoalBar.refresh()");
+  env.openWin("stock");
+  env.advance(1);
+  const goldRow = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'gold'");
+  ok("P130 Fenster: das Gold-Ziel hat eine Zeile", goldRow > 0, goldRow);
+  env.exec(`local r = ns.Hub.ui.rows[${goldRow}] r._scripts.OnClick(r, "LeftButton")`);
+  const notes = () => env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text then t[#t + 1] = e.text end end return t end)()").filter((t) => /noch etwa|Noch keine Schätzung/.test(t));
+  ok("P130 Fenster: aufgeklappt steht die Restzeit mit der Grundlage als Hinweis da", notes().some((t) => /^noch etwa 4,5 Std\. \(3 Abende\) · Grundlage: 4 Farm-Sitzungen/.test(t)), notes());
+  const reason = env.ev(`ns.Hub.ui.rows[${goldRow}].reason:GetText()`);
+  ok("P130 Fenster: die Zeile des Ziels trägt die kurze Restzeit", /noch etwa 4,5 Std\. \(3 Abende\)/.test(reason), reason);
+  env.clean("P130 Anzeige");
+
+  // --- Einstellungen im Feld "Meine Ziele": Schalter und Regler, jeder mit einem Satz 'wofür' ---
+  env.exec("ns.Hub.openGoalMenu()");
+  const menu = () => env.ev("{ ns.Hub.isChecked(ns.Hub.ui.goalMenu.checks.eta), ns.Hub.ui.goalMenu.labels.eta:GetText(), ns.Hub.ui.goalMenu.whys.eta:GetText(), ns.Hub.ui.goalMenu.labels.eveningHours:GetText(), ns.Hub.ui.goalMenu.whys.eveningHours:GetText(), ns.Hub.ui.goalMenu.values.eveningHours:GetText() }");
+  same("P130 Einstellungen: Schalter an, Beschriftung und Satz 'wofür', Regler mit '2 Std.'", menu(), [true, "Restzeit anzeigen", "Zeigt bei Zielen mit Zahlen, wie viel Spielzeit sie bei deinem Tempo noch brauchen.", "Ein Abend dauert", "So lange spielst du etwa an einem Abend. Damit nennt GoalHub die Restzeit auch in Abenden.", "2 Std."]);
+  env.exec("local s = ns.Hub.ui.goalMenu.sliders.eveningHours s._scripts.OnValueChanged(s, 3.4)");
+  same("P130 Einstellungen: der Regler rundet auf ganze Stunden und die Anzeige folgt", [env.ev("ns.db.settings.goals.eveningHours"), env.ev("ns.Hub.ui.goalMenu.values.eveningHours:GetText()")], [3, "3 Std."]);
+  same("P130 Einstellungen: der Regler hat die Grenzen 1 bis 6", env.ev("{ ns.Hub.ui.goalMenu.sliders.eveningHours._min, ns.Hub.ui.goalMenu.sliders.eveningHours._max }"), [1, 6]);
+  env.exec("local b = ns.Hub.ui.goalMenu.checks.eta b._scripts.OnClick(b)");
+  same("P130 Einstellungen: der Schalter schaltet die Restzeit aus", [env.ev("ns.db.settings.goals.eta"), env.ev("ns.Eta.enabled()")], [false, false]);
+  env.exec("local b = ns.Hub.ui.goalMenu.checks.eta b._scripts.OnClick(b) ns.db.settings.goals.eveningHours = 2 ns.Hub.ui.goalMenu:Hide()");
+  same("P130 Einstellungen: wieder an", env.ev("ns.Eta.enabled()"), true);
+  env.exec("ns.Hub.ui.frame:Hide()");
+
+  // --- Eine Änderung des Zielwerts beginnt den Verlauf neu ---
+  const zielwert = make(env, { id: "counter", span: "long", text: "Zielwert", target: 10 }).goal;
+  env.exec(`ns.Goals.byUid(${JSON.stringify(zielwert.uid)}).eta = { { 1, 1 }, { 600, 3 } }`);
+  env.exec(`ns.Goals.update(${JSON.stringify(zielwert.uid)}, { target = 20 })`);
+  same("P130 Zielwert geändert: der Verlauf ist weg", env.ev(`ns.Goals.byUid(${JSON.stringify(zielwert.uid)}).eta == nil`), true);
+
+  // --- Online-Zeit: der Zähler zählt Minuten, nicht Stunden, und überlebt keine Zeitsprünge ---
+  const online = () => env.ev("ns.db.online[ns.charKey()] or 0");
+  const o0 = online();
+  env.advance(130);
+  const o1 = online();
+  ok("P130 Online-Zeit: nach gut zwei Minuten sind etwa zwei Minuten dazugekommen", o1 - o0 >= 60 && o1 - o0 <= 135, [o0, o1]);
+  env.fire("PLAYER_LOGOUT"); // gleicht den Zähler ab: so beginnen die 30 Sekunden unten sauber
+  const o2 = online();
+  env.advance(30);
+  env.fire("PLAYER_LOGOUT");
+  ok("P130 Online-Zeit: beim Ausloggen wird der Rest fortgeschrieben", Math.abs(online() - o2 - 30) <= 2, [o2, online()]);
+  const o3 = online();
+  env.exec("Mock.clockMs = Mock.clockMs + 3600000");
+  env.fire("PLAYER_LOGOUT");
+  same("P130 Online-Zeit: ein Zeitsprung (Ruhezustand) zählt höchstens 2 Minuten", Math.round(online() - o3), 120);
+  env.clean("P130 Online-Zeit");
+
+  // --- Messrunde: alle 9 Minuten Spielzeit liest GoalHub die Ziele auch ohne offenes Fenster ---
+  env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+  const zaehler = make(env, { id: "counter", span: "long", text: "Zähler", target: 10 }).goal;
+  env.exec(`ns.Goals.adjustCount(${JSON.stringify(zaehler.uid)}, 3)`);
+  same("P130 Messrunde: vor der Runde gibt es keinen Messpunkt (kein Fenster liest das Ziel)", samples(zaehler.uid), 0);
+  env.advance(700);
+  ok("P130 Messrunde: nach gut 11 Minuten ist der Stand des Ziels gemerkt (eine Runde, höchstens zwei, weil die Spielzeit zuvor einen Sprung machte)", samples(zaehler.uid) >= 1 && samples(zaehler.uid) <= 2, samples(zaehler.uid));
+  // Ändert sich eine Schätzung bei der Messrunde, zeichnen die Fenster neu (die Liste der Ziele wird neu gemeldet)
+  env.exec(`Mock.gi = 0 local orig = ns.Goals.invalidate ns.Goals.invalidate = function(...) Mock.gi = Mock.gi + 1 return orig(...) end ns.Eta.state.signature = "alt" ns.Eta.state.nextRound = 0`);
+  env.advance(61);
+  ok("P130 Messrunde: hat sich eine Schätzung geändert, werden die Fenster benachrichtigt", env.ev("Mock.gi") >= 1, env.ev("Mock.gi"));
+  env.clean("P130 Messrunde");
+
+  // --- "Gestern offen": der Verlauf geht nicht mit in den neuen Tag ---
+  const heute = make(env, { id: "counter", span: "today", text: "Heute", target: 5 }).goal;
+  env.exec(`ns.Goals.byUid(${JSON.stringify(heute.uid)}).eta = { { 1, 1 } }`);
+  env.exec("Mock.skipTime(2 * 86400) ns.Goals.rollover()");
+  same("P130 Gestern offen: das Ziel steht dort ohne Verlauf", env.ev(`(function() for _, g in ipairs(ns.db.carryOver) do if g.uid == ${JSON.stringify(heute.uid)} then return g.eta == nil end end return "fehlt" end)()`), true);
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -15864,6 +16315,8 @@ const PLAN = [
   [ablaufP121_KannWegHinweis, BOTH], // 0.12.1 Paket P2
   [ablaufP122_Gegnertypen, BOTH], // 0.12.2 Gegnertypen
   [ablaufP122b_NachGutachten, BOTH], // 0.12.2 nach Gutachten
+  [ablaufP123_Dropdaten, BOTH], // 0.12.3 Dropchancen und Fundorte
+  [ablaufP130_WieLangeNoch, BOTH], // 0.13.0 Wie lange noch?
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

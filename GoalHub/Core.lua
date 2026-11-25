@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.12.2"
+ns.version = "0.13.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -347,11 +347,11 @@ end
 local function defaults()
   return {
     schema = ns.schema,
-    settings = { language = "auto", look = "book", minValue = 10000, obsolete = true, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, minimap = { angle = 200, hide = false },
+    settings = { language = "auto", look = "book", minValue = 10000, obsolete = true, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, dropInfo = true, minimap = { angle = 200, hide = false },
       actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true },
       reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, xpbuffs = true, loginSummary = true }, usePawn = false,
       goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, barCollapsed = false, hideDone = false,
-        milestones = true, celebrate = true, sound = true },
+        milestones = true, celebrate = true, sound = true, eta = true, eveningHours = 2 },
       farm = { tiny = true, auto = false, spend = false, quality = 0, hideGrey = false, scope = "this", tinyCollapsed = false } },
     auction = {}, -- 0.10.0: Preisspeicher des Auktionshaus-Scans (Auction/Prices.lua), kontoweit
     farmPrices = {}, -- 0.9.0: eigene Preise je Gegenstand (Kupfer), gelten für alle Sitzungen dieses Kontos
