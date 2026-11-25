@@ -30,7 +30,7 @@ local LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT -- so viel Platz hat die Liste; die Z
 local ROW_POOL = 12 -- so viele Zeilen werden höchstens gleichzeitig gezeigt (kurze Zeilen wie Überschriften brauchen wenig Platz)
 local NOTE_WIDTH = 430 -- Breite der Hinweiszeilen
 -- Feste Höhen je Art der Zeile (alles andere: ROW_HEIGHT; Hinweise und Schritte rechnen sich aus dem Text)
-local KIND_HEIGHT = { loot = 40, heading = 26, restheading = 26, carryall = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
+local KIND_HEIGHT = { loot = 40, heading = 26, restheading = 26, carryall = 30, gearedit = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
 local STEP_HEIGHT = 40 -- ein Schritt eines Ziels; mit Hinweis ROW_HEIGHT
 -- Dunkel (0.8.1): Zeilen sind Karten mit Symbol; ihre Höhe wächst mit dem Text (Titel bis 2, Grund bis 3 Zeilen, siehe bookFit).
 -- build() stellt die Werte für das Buch ein (schmalere Zeilen, mehr Abstand zu den Seitenrändern).
@@ -643,6 +643,10 @@ local function collect()
               entries[#entries + 1] = { kind = "note", text = table.concat(etaTips, " · ") }
             end
           end
+          -- 0.14.0: bei einem Ausrüstungsset ein Knopf, der den Planer mit diesem Set öffnet
+          if e.goal.id == "gearset" then
+            entries[#entries + 1] = { kind = "gearedit", uid = e.uid }
+          end
           local nextSeen, nextGroup, later = false, nil, 0
           for _, step in ipairs(e.result.steps) do
             if step.later and not step.blocked then
@@ -1094,6 +1098,17 @@ local function fillCarryAllRow(row)
   setButtonText(row.hide, L.btnResumeAll)
   row.hide:Show()
   row.hideMode = "carryall"
+end
+
+-- 0.14.0: "Set bearbeiten" unter einem aufgeklappten Ausrüstungsset
+local function fillGearEditRow(row)
+  row.title:SetText("")
+  row.where:SetText("")
+  row.reason:SetText("")
+  row.hide:SetWidth(170)
+  setButtonText(row.hide, L.btnGearEdit)
+  row.hide:Show()
+  row.hideMode = "gearedit"
 end
 
 local STEP_DONE_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready" -- Annahme, im Spiel prüfen: diese Texturen gibt es
@@ -1552,6 +1567,8 @@ local function fillRow(row, entry)
     fillCarryRow(row, entry)
   elseif entry.kind == "carryall" then
     fillCarryAllRow(row)
+  elseif entry.kind == "gearedit" then
+    fillGearEditRow(row)
   elseif entry.kind == "addgoal" then
     fillAddRow(row)
   elseif entry.kind == "budget" then
@@ -1886,6 +1903,10 @@ local function buildRow(index)
     elseif row.hideMode == "carryall" then
       Goals.resumeAll()
       Hub.refreshGoals()
+    elseif row.hideMode == "gearedit" then
+      if ns.GearPlanner then
+        ns.GearPlanner.open(entry.uid)
+      end
     elseif row.hideMode == "budget" then
       Planner.setBudget(120)
       Hub.refresh()
@@ -1981,6 +2002,8 @@ local function buildRow(index)
       return L.tipCarryDrop
     elseif row.hideMode == "carryall" then
       return L.tipResumeAll
+    elseif row.hideMode == "gearedit" then
+      return L.tipGearEdit
     elseif row.hideMode == "plan" then
       return L.tipSkip
     elseif row.hideMode == "active" then

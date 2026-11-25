@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.13.0");
+  same("Version", env.ev("ns.version"), "0.14.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.13\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.14\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -839,8 +839,8 @@ function zusatzStatisch() {
   same("toc: SavedVariables", tocHeaders["SavedVariables"], "GoalHubDB");
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
-    "Treasures/Weights.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/Guide.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "Farm/Page.lua", "Auction/Page.lua"];
+    "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Guide.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "Farm/Page.lua", "Auction/Page.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -945,7 +945,7 @@ function ablauf03Regeln(env) {
   prepareTreasures(env);
   let { finds, states } = findAll(env);
   const stateOf = (id) => states.find((s) => s.id === id);
-  same("Regeln in der Reihenfolge ihrer order", states.map((s) => s.id), ["questStarter", "gearUpgrade", "recipes", "materials", "valuables", "obsolete"]);
+  same("Regeln in der Reihenfolge ihrer order", states.map((s) => s.id), ["questStarter", "gearUpgrade", "gearSet", "recipes", "materials", "valuables", "obsolete"]);
 
   // 1. Quest-Starter
   const quest = byRule(finds, "questStarter");
@@ -6703,7 +6703,7 @@ function ablaufA7_Eingaben(env) {
   // Eingabefelder und Angebot aller Arten
   const kinds = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do local def = ns.Goals.defs[id] out[#out + 1] = { id, def.category, def.icon ~= nil, def.spans ~= nil } end return out end)()`);
   ok("A7 jede Art hat Kategorie, Symbol und Zeiträume", kinds.every((k) => tstring(k[1]) && k[2] === true && k[3] === true), kinds);
-  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free", guide: "library" });
+  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", gearset: "gearset", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free", guide: "library" });
   const fieldsOk = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do for _, span in ipairs({ "long", "today" }) do local f = ns.Goals.fields(id, span) out[#out + 1] = type(f) == "table" end end return out end)()`);
   ok("A7 fields liefert für jede Art und jeden Zeitraum eine Liste", fieldsOk.every((x) => x === true));
   env.clean("A7");
@@ -7493,8 +7493,8 @@ function ablaufB1a_AblaufKategorien(env) {
   const w = wiz(env);
   w.open();
   same("B1 der Ablauf öffnet auf Schritt 1: 'Was willst du erreichen?'", [w.shown(), w.step(), w.stepText(), w.heading()], [true, 1, "Schritt 1 von 3", "Was willst du erreichen?"]);
-  same("B1 zehn Kacheln mit Namen und je einem Satz 'wofür'", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = { tile.name:GetText(), #tile.why:GetText() > 15 } end return t end)()`).map((x) => x[0]),
-    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel"]);
+  same("B1 elf Kacheln mit Namen und je einem Satz 'wofür' (0.14.0: dazu das Ausrüstungsset)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = { tile.name:GetText(), #tile.why:GetText() > 15 } end return t end)()`).map((x) => x[0]),
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset"]);
   ok("B1 jede angebotene Kachel erklärt sich mit einem Satz", env.ev(`(function() for i, tile in ipairs(${WZ}.ui.tileList) do if tile:IsEnabled() and #tile.why:GetText() < 15 then return false end end return true end)()`) === true);
   same("B1 Vorlagen stehen oben in Schritt 1", [env.ev(`ns.Hub.buttonText(${WZ}.ui.farm)`), env.ev(`ns.Hub.buttonText(${WZ}.ui.raid)`)], ["Farmabend", "Raidvorbereitung"]);
 
@@ -9050,7 +9050,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.13.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.14.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9216,7 +9216,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.13.0", env.ev("ns.version"), "0.13.0");
+  same("E1 Version 0.14.0", env.ev("ns.version"), "0.14.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9711,7 +9711,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.13.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.14.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13155,7 +13155,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.13.0", "0.13.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.14.0", "0.14.0"]);
   env.clean("G6");
 }
 
@@ -13275,7 +13275,7 @@ function ablaufD103_Nachpruefung(env) {
     return { dx(${W}.steps), dx(${W}.heading), dx(${W}.content), dx(${W}.cancel), f.x + f.w - (Mock.rectOf(${W}.next).x + Mock.rectOf(${W}.next).w) } end)()`), [12, 12, 12, 12, 12]);
   same("D103 Neues Ziel: Inhalt und Zierlinie so breit wie das Fenster abzüglich 2 x 12", e.ev(`{ ${W}.content._w, ${W}.divider._w, ${W}.frame._w - 24 }`), [476, 476, 476]);
   const tiles = e.ev(`{ ${W}.tileList[1].icon._w, #${W}.tileList }`);
-  same("D103 Neues Ziel: Kacheln mit Symbol in Kartengröße (36), zehn Kacheln", tiles, [36, 10]);
+  same("D103 Neues Ziel: Kacheln mit Symbol in Kartengröße (36), elf Kacheln (0.14.0: dazu das Ausrüstungsset)", tiles, [36, 11]);
   e.exec(`local t = ${W}.tileList[1] ns.Theme.markSelected(t, true)`);
   const gold = e.ev("ns.Theme.c('goldEdge')");
   same("D103 Neues Ziel: gewählte Kachel hat den feinen Goldrand", e.ev(`${W}.tileList[1].goalhubEdges.top._color`).slice(0, 3), gold.slice(0, 3));
@@ -14911,12 +14911,12 @@ function ablaufL1c_Auswahl(env) {
   same("L1 unbekannter Schlüssel: 'Diese Anleitung gibt es nicht mehr'", goalList(env)[0].result.unavailable, "reasonGuideGone");
   same("L1 unbekannter Schlüssel: der Text dazu", env.ev("ns.L.reasonGuideGone"), "Diese Anleitung gibt es in dieser Fassung nicht mehr.");
 
-  // (j) Der Assistent hat weiterhin zehn Kacheln, keine für die Bibliothek
+  // (j) Der Assistent hat weiterhin dieselben Kacheln (seit 0.14.0 elf: dazu das Ausrüstungsset), keine für die Bibliothek
   wizardWorld(env);
   const w = wiz(env);
   w.open();
-  same("L1 Assistent: weiterhin zehn Kacheln wie vorher", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = tile.name:GetText() end return t end)()`),
-    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel"]);
+  same("L1 Assistent: weiterhin dieselben Kacheln wie vorher (dazu seit 0.14.0 das Ausrüstungsset)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = tile.name:GetText() end return t end)()`),
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset"]);
   same("L1 Assistent: keine Kategorie 'library' im Angebot, die Art ist aber registriert", env.ev(`{ ${WZ}.state.avail.library == nil, ns.Goals.defs.guide.category }`), [true, "library"]);
   w.cancel();
 
@@ -14973,7 +14973,7 @@ function ablaufL2a_Seite(env) {
   same("L2 Schritt 1: oben der Knopf 'Fertige Ziele ansehen' mit dem Satz dazu, darunter die Überschrift der eigenen Ziele, die Vorlagen bleiben", entry1,
     [true, "Fertige Ziele ansehen", true, "Such dir ein fertiges Ziel aus, zum Beispiel einen Dungeon-Schlüssel, ein Reittier oder Ruf bei einer Fraktion. GoalHub kennt die Schritte dorthin.",
       "Oder ein eigenes Ziel zusammenstellen", 500, false, "Farmabend", "Raidvorbereitung"]);
-  ok("L2 Schritt 1: der Knopf steht über den Kacheln, die Kacheln sind weiter da (zehn)", env.ev(`(function() local u = ${LW}.ui return #u.tileList == 10 and u.tiles:IsShown() and u.libBlock:IsShown() and u.libOpen:GetParent() == u.libBlock end)()`) === true);
+  ok("L2 Schritt 1: der Knopf steht über den Kacheln, die Kacheln sind weiter da (elf)", env.ev(`(function() local u = ${LW}.ui return #u.tileList == 11 and u.tiles:IsShown() and u.libBlock:IsShown() and u.libOpen:GetParent() == u.libBlock end)()`) === true);
   w.click("libOpen");
   same("L2 Klick: die Bibliotheksseite ist offen, breiter, ohne Schrittanzeige, 'Zurück' da, 'Weiter' weg",
     env.ev(`(function() local u = ${LW}.ui return { ${LW}.state.step, u.lib.frame:IsShown(), u.libBlock:IsShown(), u.tiles:IsShown(), u.frame:GetWidth(), u.heading:GetText(), u.stepText:GetText(), u.back:IsShown(), u.next:IsShown(), u.cancel:IsShown() } end)()`),
@@ -16056,6 +16056,393 @@ function ablaufP130_WieLangeNoch(env) {
   same("P130 Gestern offen: das Ziel steht dort ohne Verlauf", env.ev(`(function() for _, g in ipairs(ns.db.carryOver) do if g.uid == ${JSON.stringify(heute.uid)} then return g.eta == nil end end return "fehlt" end)()`), true);
 }
 
+// ---------------------------------------------------------------------------
+// 0.14.0 Ausrüstungsplaner: die Ziel-Art "gearset", das Fenster, Teilen, Tooltip, Schätze (erfundene Gegenstände, keine echten Set-Listen)
+// ---------------------------------------------------------------------------
+
+// Plätze: Kopf 1, Hals 2, Schultern 3, Hemd 4, Brust 5, Taille 6, Beine 7, Füße 8, Handgelenke 9, Hände 10, Finger 11/12, Schmuck 13/14,
+// Rücken 15, Waffenhand 16, Nebenhand 17, Fernkampf 18, Wappenrock 19. classID 4 = Rüstung (Unterart 3 Kette, 2 Leder, 4 Platte, 6 Schild), 2 = Waffe
+const GEARSET_ITEMS = [
+  [8001, "Testhelm", "INVTYPE_HEAD", 4, 3], [8002, "Testhalskette", "INVTYPE_NECK", 4, 0], [8003, "Testschultern", "INVTYPE_SHOULDER", 4, 2],
+  [8004, "Testumhang", "INVTYPE_CLOAK", 4, 1], [8005, "Testbrust", "INVTYPE_CHEST", 4, 3], [8006, "Testhemd", "INVTYPE_BODY", 4, 0],
+  [8007, "Testwappenrock", "INVTYPE_TABARD", 4, 0], [8008, "Testarmschienen", "INVTYPE_WRIST", 4, 3], [8009, "Testhandschuhe", "INVTYPE_HAND", 4, 3],
+  [8010, "Testgürtel", "INVTYPE_WAIST", 4, 3], [8011, "Testbeine", "INVTYPE_LEGS", 4, 3], [8012, "Teststiefel", "INVTYPE_FEET", 4, 3],
+  [8013, "Testring A", "INVTYPE_FINGER", 4, 0], [8014, "Testring B", "INVTYPE_FINGER", 4, 0], [8015, "Testschmuck A", "INVTYPE_TRINKET", 4, 0],
+  [8016, "Testschmuck B", "INVTYPE_TRINKET", 4, 0], [8017, "Testzweihandaxt", "INVTYPE_2HWEAPON", 2, 1], [8018, "Testeinhandschwert", "INVTYPE_WEAPON", 2, 7],
+  [8019, "Testschild", "INVTYPE_SHIELD", 4, 6], [8020, "Testplattenbrust", "INVTYPE_CHEST", 4, 4], [8021, "Testbogen", "INVTYPE_RANGED", 2, 2],
+  [8022, "Testeinhandschwert 2", "INVTYPE_WEAPON", 2, 7], [8023, "Testbuchband", "INVTYPE_RELIC", 4, 7], [8040, "Testbrief", "", 12, 0],
+];
+
+function gearWorld(env, className = "HUNTER") {
+  const defs = GEARSET_ITEMS.map(([id, name, loc, cls, sub]) =>
+    `d(${id}, { name = ${JSON.stringify(name)}, quality = 3, ilvl = 40, minLevel = 1, equipLoc = ${JSON.stringify(loc)}, classID = ${cls}, subclassID = ${sub}, stats = { ITEM_MOD_AGILITY_SHORT = 5 } })`).join("\n");
+  env.exec(`
+    local d = Mock.defineItem
+    ${defs}
+    local rec = ns.db.chars[ns.charKey()]
+    rec.class = ${JSON.stringify(className)} rec.level = 60 rec.faction = "Horde"
+    rec.equipped = {} rec.bags = {} rec.bank = {} rec.mail = {}
+    rec.seen = rec.seen or {}
+    rec.seen.equipped = time() rec.seen.bags = time()
+    ns.db.goals = {}
+    ns.Goals.invalidate()`);
+}
+
+// Den gespeicherten Bestand des Charakters ändern (Code mit "rec"), danach alles neu auswerten
+const gearRec = (env, code) => env.exec(`local rec = ns.db.chars[ns.charKey()] ${code} ns.Goals.invalidate()`);
+
+function ablaufP140_Ausruestung(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  gearWorld(env);
+  const P = "ns.GearPlanner";
+  const GS = "ns.GearSet";
+  const fits = (id, slot, cls) => env.ev(`(function() local ok, why = ns.Gear.fits(ns.Compat.itemDetails(${id}), ${slot}, ${JSON.stringify(cls)}) return { ok = ok, why = why } end)()`);
+  const assign = (slot, input) => env.ev(`(function() local ok, text = ${P}.assign(${slot}, ${luaLit(input)}) return { ok = ok, text = text } end)()`);
+  const slots = () => env.ev(`(function() local out = {} for slot, id in pairs(${P}.state.slots) do out[tostring(slot)] = id end return out end)()`);
+  const setOf = (uid) => env.ev(`(function() local e for _, x in ipairs(ns.Goals.list()) do if x.uid == ${JSON.stringify(uid)} then e = x end end return { result = e.result, goal = e.goal } end)()`);
+  const step = (res, slot) => res.result.steps.find((s) => s.key === `slot${slot}`);
+  const hover = (id) => env.ev(`Mock.hoverItem(${id})`).filter((t) => /Für dein Set|Für das Set|For your set|For the set/.test(t));
+
+  // --- Gemeinsame Hilfe: Platz und Klasse ---
+  same("P140 Gear.fits: Helm an Kopf, Jäger", fits(8001, 1, "HUNTER"), { ok: true });
+  same("P140 Gear.fits: Helm an Hals: falscher Platz", fits(8001, 2, "HUNTER"), { ok: false, why: "gearErrSlot" });
+  same("P140 Gear.fits: Platte kann der Jäger nie tragen (Stufe zählt beim Planen nicht, aber die Art)", fits(8020, 5, "HUNTER"), { ok: false, why: "gearErrClass" });
+  same("P140 Gear.fits: Platte trägt der Krieger (auch unter Stufe 40: man plant voraus)", fits(8020, 5, "WARRIOR"), { ok: true });
+  same("P140 Gear.fits: Schild ist für den Jäger nichts", fits(8019, 17, "HUNTER"), { ok: false, why: "gearErrClass" });
+  same("P140 Gear.fits: Einhandschwert in die Nebenhand: der Jäger führt zwei Waffen, der Hexenmeister nicht", [fits(8018, 17, "HUNTER").ok, fits(8018, 17, "WARLOCK")], [true, { ok: false, why: "gearErrDual" }]);
+  same("P140 Gear.fits: ein Brief ist kein Ausrüstungsgegenstand", fits(8040, 1, "HUNTER"), { ok: false, why: "gearErrNotEquip" });
+  same("P140 Gear.fits: Hemd und Wappenrock gehen für jede Klasse", [fits(8006, 4, "HUNTER").ok, fits(8007, 19, "WARLOCK").ok], [true, true]);
+  same("P140 Gear.fits: Buchband nur für den Paladin (Fernkampfplatz)", [fits(8023, 18, "PALADIN").ok, fits(8023, 18, "HUNTER")], [true, { ok: false, why: "gearErrClass" }]);
+  same("P140 Gear.candidateSlots: ein Ring passt an zwei Plätze", env.ev(`ns.Gear.candidateSlots(ns.Compat.itemDetails(8013), "HUNTER")`), [11, 12]);
+  env.exec("Mock.setItemMissing(8099, true) Mock.defineItem(8099, { name = 'Spätzünder', equipLoc = 'INVTYPE_HEAD', classID = 4, subclassID = 3 })");
+  same("P140 Gear.fits: ein noch nicht geladener Gegenstand: weder ja noch nein", fits(8099, 1, "HUNTER"), { why: "pending" });
+  env.exec("Mock.setItemMissing(8099, false)");
+  same("P140 GearUpgrade nutzt dieselben Tabellen wie der Planer (keine zweite Kopie)", env.ev("ns.Gear.slotsFor ~= nil and ns.Gear.LOC_SLOTS.INVTYPE_HEAD[1]"), 1);
+
+  // --- Planer ohne Fenster: Entwurf ---
+  same("P140 Entwurf: ein neues Set bekommt einen Namen", env.ev(`{ ${P}.load() }`), [true]);
+  same("P140 Entwurf: Standardname und leer", env.ev(`{ ${P}.state.name, ${P}.state.uid == nil, ${GS}.count(${P}.state.slots) }`), ["Mein Set", true, 0]);
+  const wrongSlot = assign(2, 8001);
+  ok("P140 falscher Platz abgelehnt, ein Satz sagt warum", wrongSlot.ok === false && /„Testhelm“ passt nicht an den Platz „Hals“\./.test(wrongSlot.text), wrongSlot);
+  const wrongClass = assign(5, 8020);
+  ok("P140 falsche Klasse abgelehnt, ein Satz sagt warum", wrongClass.ok === false && /„Testplattenbrust“ kann deine Klasse \(.+\) nicht tragen\./.test(wrongClass.text), wrongClass);
+  ok("P140 Nicht-Gegenstand abgelehnt", assign(1, "kein Gegenstand").ok === false && assign(1, 0).ok === false && assign(1, "|Hspell:123").ok === false, null);
+  same("P140 nach Ablehnungen bleibt der Entwurf leer", slots(), []);
+  same("P140 Gegenstand an den Platz: Nummer, Link und Text mit Nummer gehen", [assign(1, 8001).ok, assign(2, env.ev("Mock.link(8002)")).ok, assign(3, "8003").ok], [true, true, true]);
+  same("P140 der Entwurf hat drei Plätze", slots(), { 1: 8001, 2: 8002, 3: 8003 });
+  same("P140 Platz leeren", [env.ev(`${P}.clear(3)`), env.ev(`${P}.clear(3)`), Object.keys(slots()).length], [true, false, 2]);
+  // Zweihandwaffe und Nebenhand
+  assign(16, 8018);
+  assign(17, 8022);
+  same("P140 zwei Einhandwaffen für Jäger in Waffen- und Nebenhand", [slots()[16], slots()[17]], [8018, 8022]);
+  const twoHand = assign(16, 8017);
+  ok("P140 eine Zweihandwaffe leert die Nebenhand und sagt es", twoHand.ok === true && /Nebenhand wurde geleert/.test(twoHand.text) && slots()[17] === undefined && slots()[16] === 8017, [twoHand, slots()]);
+  const offHand = assign(17, 8022);
+  ok("P140 mit einer Zweihandwaffe lässt sich die Nebenhand nicht belegen", offHand.ok === false && /beide Hände/.test(offHand.text), offHand);
+  // Hemd und Wappenrock zählen nur, wenn belegt
+  const tally = (uidOrNothing) => env.ev(`{ ${GS}.tally(${GS}.states(ns.db.chars[ns.charKey()], ${P}.state.slots)) }`);
+  same("P140 Zählung: nichts angelegt, nichts in den Taschen, alles fehlt (4 Plätze: Kopf, Hals, Waffenhand ...)", tally(), [0, 0, 3, 3]);
+  assign(4, 8006);
+  assign(19, 8007);
+  same("P140 Hemd und Wappenrock zählen mit, wenn sie belegt sind", tally()[3], 5);
+  env.exec(`${P}.clear(4) ${P}.clear(19)`);
+  same("P140 ... und nicht, wenn sie leer sind", tally()[3], 3);
+
+  // --- Speichern, Fortschritt ---
+  env.exec(`${P}.clearAll() ${P}.state.name = "Test: Raid, Phase 1 = 50%|x"`);
+  const empty = env.ev(`(function() local g, e = ${P}.save() return { g = g and g.uid, e = e } end)()`);
+  same("P140 ein leeres Set wird nicht gespeichert", empty, { e: "gearErrEmpty" });
+  assign(1, 8001); assign(2, 8002); assign(3, 8003); assign(5, 8005); assign(11, 8013); assign(12, 8014); assign(16, 8017);
+  env.exec(`${P}.state.name = ""`);
+  same("P140 ohne Namen wird nicht gespeichert", env.ev(`select(2, ${P}.save())`), "gearErrName");
+  env.exec(`${P}.state.name = string.rep("a", 41)`);
+  same("P140 ein zu langer Name wird nicht gespeichert", env.ev(`select(2, ${P}.save())`), "gearErrNameLong");
+  env.exec(`${P}.state.name = "Test: Raid, Phase 1 = 50%|x"`);
+  const saved = env.ev(`(function() local g = ${P}.save() return { uid = g.uid, param = g.param, text = g.text, id = g.id, char = g.char, span = g.span } end)()`);
+  same("P140 Speichern legt das Ziel an (das '|' im Namen fällt weg)", [saved.id, saved.param, saved.text, saved.span, saved.char === env.ev("ns.charKey()")], ["gearset", "Test: Raid, Phase 1 = 50%x", "Test: Raid, Phase 1 = 50%x", "long", true]);
+  same("P140 Speichern merkt sich das Ziel im Entwurf (das nächste Speichern ändert es)", env.ev(`${P}.state.uid`), saved.uid);
+  // Bestand: Kopf angelegt, Ringe vertauscht angelegt, Hals in den Taschen, Schultern in der Bank, Brust fehlt, Zweihandaxt in den Taschen, Nebenhand überflüssig
+  gearRec(env, `rec.equipped = { [1] = { id = 8001 }, [11] = { id = 8014 }, [12] = { id = 8013 } }
+    rec.bags = { { id = 8002, count = 1, bag = 0, slot = 1 }, { id = 8017, count = 1, bag = 0, slot = 2 } }
+    rec.bank = { { id = 8003, count = 1, bag = 6, slot = 1 } }`);
+  let res = setOf(saved.uid);
+  same("P140 Fortschritt: 3 von 7 Plätzen angelegt (Kopf und beide Ringe, auch vertauscht), 3 liegen bereit, 1 fehlt", [res.result.summary, res.result.done, res.result.valueText], ["3 von 7 Plätzen angelegt · 3 liegen bereit · 1 fehlen", false, "3 / 7"]);
+  same("P140 Fortschritt: Anteil", Math.round(res.result.progress * 1000) / 1000, Math.round(3 / 7 * 1000) / 1000);
+  same("P140 Schritt Kopf: angelegt", [step(res, 1).done, step(res, 1).title], [true, "Testhelm (Kopf): angelegt"]);
+  same("P140 Schritt Ring: der vertauschte Ring zählt als angelegt", [step(res, 11).done, step(res, 12).done], [true, true]);
+  same("P140 Schritt Hals: in den Taschen, anziehen", [step(res, 2).done, step(res, 2).title, step(res, 2).hint], [false, "Anziehen: Testhalskette (Hals)", "Liegt in den Taschen. Zieh es an."]);
+  same("P140 Schritt Schultern: in der Bank", [step(res, 3).title, step(res, 3).hint], ["Anziehen: Testschultern (Schultern)", "Liegt in der Bank. Hol es dort ab und zieh es an."]);
+  same("P140 Schritt Brust: fehlt, ohne Fundort und Preis steht ein Satz da", [step(res, 5).title, step(res, 5).hint], ["Besorgen: Testbrust (Brust)", "Noch kein Fundort bekannt."]);
+  same("P140 Das Set hat 7 Plätze (die Nebenhand gehört mit der Zweihandaxt nicht dazu)", [res.result.target, step(res, 17) === undefined], [7, true]);
+  // Ein Set, das beide Hände belegt (etwa aus einer anderen Quelle): die Nebenhand zählt nicht mit und bleibt als Hinweis stehen
+  env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "Beide", title = "Beide", slots = { [16] = 8017, [17] = 8018 } })`);
+  const both = env.ev(`(function() for _, x in ipairs(ns.Goals.list()) do if x.goal.param == "Beide" then return { result = x.result } end end end)()`);
+  same("P140 Zweihandwaffe und Nebenhand im Set: die Nebenhand zählt nicht mit, ein Hinweis nennt den Grund", [both.result.target, step(both, 17).info, step(both, 17).title], [1, true, "Testeinhandschwert (Nebenhand): wird mit der Zweihandwaffe nicht gebraucht"]);
+  env.exec(`for i = #ns.db.goals, 1, -1 do if ns.db.goals[i].param == "Beide" then table.remove(ns.db.goals, i) end end ns.Goals.invalidate()`);
+  env.exec("Mock.enableAuctionator({ [8005] = 150000 })");
+  env.exec("ns.Goals.invalidate()");
+  res = setOf(saved.uid);
+  ok("P140 Schritt Brust: der Preis aus dem Auktionshaus steht dabei", /^Im Auktionshaus etwa /.test(step(res, 5).hint), step(res, 5).hint);
+  // Fundort (Questie): ein anderer Gegenstand im Set
+  env.exec(DROP_ATLAS);
+  env.exec(DROP_QUESTIE);
+  env.exec("Mock.defineItem(7704, { name = 'Dornenbeine', quality = 3, equipLoc = 'INVTYPE_LEGS', classID = 4, subclassID = 3 }) ns.Bridges.resetDropCache()");
+  assign(7, 7704);
+  env.exec(`${P}.save()`);
+  res = setOf(saved.uid);
+  ok("P140 Schritt Beine: der Fundort (Questie) steht dabei", /Fällt bei: Nachtpirscher, Dornenwolf/.test(step(res, 7).hint), step(res, 7).hint);
+  env.exec(`${P}.clear(7) ${P}.save()`);
+  // Alles angelegt: erreicht, das Ziel meldet sich
+  recordHooks(env);
+  gearRec(env, `rec.equipped[2] = { id = 8002 } rec.equipped[3] = { id = 8003 } rec.equipped[5] = { id = 8005 } rec.equipped[16] = { id = 8017 } rec.bags = {} rec.bank = {}`);
+  res = setOf(saved.uid);
+  same("P140 alles angelegt: erreicht, 7 von 7", [res.result.done, res.result.summary, res.result.progress], [true, "7 von 7 Plätzen angelegt · 0 liegen bereit · 0 fehlen", 1]);
+  same("P140 erreicht: das Ziel meldet sich einmal", env.ev("Mock.events").filter((e) => e[0] === "done").length, 1);
+
+  // --- Ändern, Namen, Entfernen ---
+  env.exec(`${P}.load(${JSON.stringify(saved.uid)})`);
+  same("P140 Set zum Ändern laden: Name und Plätze kommen zurück", env.ev(`{ ${P}.state.name, ${GS}.count(${P}.state.slots), ${P}.state.uid }`), ["Test: Raid, Phase 1 = 50%x", 7, saved.uid]);
+  env.exec(`${P}.clear(12) ${P}.state.name = "Neuer Name"`);
+  const changed = env.ev(`(function() local g = ${P}.save() return { uid = g.uid, param = g.param, n = #ns.db.goals } end)()`);
+  same("P140 Ändern: dasselbe Ziel, neuer Name, kein zweites Ziel", changed, { uid: saved.uid, param: "Neuer Name", n: 1 });
+  res = setOf(saved.uid);
+  same("P140 Ändern: der Titel und die Plätze folgen", [res.result.title, res.result.target], ["Ausrüstungsset „Neuer Name“", 6]);
+  same("P140 Ändern: das Ziel meldet sich nach der Änderung wieder, wenn es erreicht ist", env.ev(`ns.Goals.byUid(${JSON.stringify(saved.uid)}).announced`), true);
+  // Zweites Set mit demselben Namen
+  env.exec(`${P}.load() ${P}.state.name = "Neuer Name"`);
+  assign(1, 8001);
+  same("P140 ein zweites Set mit demselben Namen wird abgelehnt", env.ev(`select(2, ${P}.save())`), "gearErrDuplicate");
+  env.exec(`${P}.state.name = "Zweites Set"`);
+  const second = env.ev(`(function() local g = ${P}.save() return g.uid end)()`);
+  same("P140 ein zweites Set mit anderem Namen geht", env.ev("#ns.db.goals"), 2);
+  env.exec(`${P}.load(${JSON.stringify(second)}) ${P}.state.name = "Neuer Name"`);
+  same("P140 Umbenennen auf den Namen eines anderen Sets wird abgelehnt", env.ev(`select(2, ${P}.save())`), "gearErrDuplicate");
+  // Entfernen
+  same("P140 Entfernen: das Set ist weg, der Planer legt es beim Speichern neu an", [env.ev(`ns.Goals.removeUid(${JSON.stringify(second)})`), env.ev("#ns.db.goals")], [true, 1]);
+  env.exec(`${P}.state.name = "Zweites Set"`);
+  const again = env.ev(`(function() local g = ${P}.save() return g and g.uid end)()`);
+  ok("P140 ein entferntes Set wird beim Speichern neu angelegt", typeof again === "string" && again !== second && env.ev("#ns.db.goals") === 2, again);
+  env.exec(`ns.Goals.removeUid(${JSON.stringify(again)})`);
+  same("P140 das Set eines anderen Charakters lässt sich hier nicht bearbeiten", env.ev(`(function()
+    ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "MAGE", level = 20, money = 1, seen = { bags = time() }, bags = {}, equipped = {}, bank = {}, mail = {} }
+    ns.db.goals[#ns.db.goals + 1] = { id = "gearset", uid = "gx1", char = "Zweit-Testrealm", span = "long", param = "Fremdes", text = "Fremdes", slots = { [1] = 8001 } }
+    ns.Goals.invalidate()
+    local ok, text = ${P}.load("gx1") ns.db.goals[#ns.db.goals] = nil ns.Goals.invalidate() return { ok, text } end)()`), [false, "Dieses Set gehört zu Zweit. Logge dich mit diesem Charakter ein, um es zu ändern."]);
+
+  // --- Gegenstand nicht geladen: später ausgewertet ---
+  env.exec("Mock.defineItem(8030, { name = 'Spätes Haupt', quality = 3, equipLoc = 'INVTYPE_HEAD', classID = 4, subclassID = 3 }) Mock.defineItem(8031, { name = 'Späte Kette', quality = 3, equipLoc = 'INVTYPE_NECK', classID = 4, subclassID = 0 })");
+  env.exec("Mock.setItemMissing(8030, true) Mock.setItemMissing(8031, true)");
+  env.exec(`${P}.load() ${P}.state.name = "Spät"`);
+  same("P140 nicht geladene Gegenstände werden angenommen (noch nichts bekannt)", [assign(1, 8030).ok, assign(1, 8031).ok, assign(2, 8031).ok], [true, true, true]);
+  same("P140 ... und zur Prüfung vorgemerkt", env.ev(`{ ${P}.state.unchecked[1], ${P}.state.unchecked[2] }`), [8031, 8031]);
+  const lateGoal = env.ev(`(function() ${P}.state.slots = { [1] = 8030, [2] = 8031 } ${P}.state.unchecked = { [1] = 8030, [2] = 8031 } local g = ${P}.save() return g.uid end)()`);
+  same("P140 nicht geladen: der Schritt trägt den Ersatznamen", step(setOf(lateGoal), 1).title, "Besorgen: Gegenstand 8030 (Kopf)");
+  env.exec(`${P}.state.slots[1] = 8031 ${P}.state.unchecked[1] = 8031`); // falscher Platz, erst nach dem Laden erkennbar
+  env.exec("Mock.deliverItem(8030) Mock.deliverItem(8031)");
+  env.advance(2);
+  same("P140 geliefert: der Name steht im Ziel", step(setOf(lateGoal), 1).title, "Besorgen: Spätes Haupt (Kopf)");
+  same("P140 geliefert: der falsch zugeordnete Gegenstand verschwindet mit einem Hinweis (Planer ist zu, aber die Prüfung läuft auf Anforderung)", env.ev(`(function() ${P}.revalidate() return { s1 = ${P}.state.slots[1], s2 = ${P}.state.slots[2], notes = #${P}.state.notes, u2 = ${P}.state.unchecked[2] } end)()`), { s2: 8031, notes: 1 });
+  ok("P140 der Hinweis nennt den Grund", /passt nicht an den Platz „Kopf“/.test(env.ev(`${P}.state.notes[1]`)), env.ev(`${P}.state.notes`));
+  env.exec(`ns.Goals.removeUid(${JSON.stringify(lateGoal)})`);
+
+  // --- Teilen ---
+  env.exec(`${P}.load() ${P}.state.name = "Raid: Phase 1, 50% = gut" ${P}.state.slots = { [1] = 8001, [11] = 8013, [16] = 8017 }`);
+  const text = env.ev(`${P}.exportText()`);
+  same("P140 Export: das Format mit sicher kodiertem Namen", text, "GH1:set:Raid%3A Phase 1%2C 50%25 %3D gut:1=8001,11=8013,16=8017");
+  env.exec(`${P}.state.name = "andere" ${P}.state.slots = {}`);
+  same("P140 Import des eigenen Formats: Name und Plätze kommen zurück", [env.ev(`${P}.importText(${JSON.stringify(text)})`), env.ev(`{ ${P}.state.name }`), slots()], [true, ["Raid: Phase 1, 50% = gut"], { 1: 8001, 11: 8013, 16: 8017 }]);
+  same("P140 Import: der Satz sagt, was eingelesen wurde", env.ev(`${P}.messageText()`), "3 Plätze eingelesen, 0 Einträge unbrauchbar.");
+  // Eigenes Format mit Fehlern: falscher Platz, unbekannter Platz, Unsinn
+  env.exec(`${P}.importText("GH1:set:Fehler:1=8001,2=8001,99=8002,abc,5=8020,3=")`);
+  same("P140 Import mit Fehlern: nur Brauchbares bleibt, der Rest wird gezählt und erklärt", [slots(), env.ev(`${P}.messageText()`)], [{ 1: 8001 }, "1 Plätze eingelesen, 5 Einträge unbrauchbar."]);
+  ok("P140 Import mit Fehlern: Hinweise zu den abgelehnten Gegenständen", env.ev(`${P}.state.notes`).length === 2, env.ev(`${P}.state.notes`));
+  // Nachsichtig: Links, Nummern, Text drumherum
+  env.exec(`${P}.clearAll() ${P}.state.name = "Liste"`);
+  const link = (id) => env.ev(`Mock.link(${id})`);
+  const mess = `Mein Set: ${link(8001)} und ${link(8013)}, dann ${link(8014)}!\n1. 8015\n2. item:8016\n3. ${link(8020)} (Platte?)\n4. ${link(8040)}\n5. ${link(8030)}\nIgnoriere 12 und die 2 hier.`;
+  env.exec("Mock.setItemMissing(8030, true)");
+  same("P140 nachsichtiger Import: was passt, wird verteilt", [env.ev(`${P}.importText(${luaLit(mess)})`), slots()], [true, { 1: 8001, 11: 8013, 12: 8014, 13: 8015, 14: 8016 }]);
+  same("P140 nachsichtiger Import: unklare Gegenstände (Platte, Brief) bekommen einen Hinweis, der noch nicht geladene wartet", [env.ev(`${P}.state.notes`), env.ev(`${P}.state.pendingIds`)], [["„Testplattenbrust“ kann deine Klasse (Jäger) nicht tragen.".replace("Jäger", env.ev(`${P}.state.notes[1]`).match(/\((.+)\)/)[1]), "„Testbrief“ lässt sich nicht anlegen."], [8030]]);
+  same("P140 nachsichtiger Import: der Satz", env.ev(`${P}.messageText()`), "5 zugeordnet, 2 ohne Platz, 1 noch nicht geladen.");
+  env.exec("Mock.deliverItem(8030)");
+  env.advance(2);
+  env.exec(`${P}.revalidate()`);
+  same("P140 der nachgelieferte Gegenstand wird nachträglich verteilt (Kopf ist belegt: kein freier Platz)", [env.ev(`#${P}.state.pendingIds`), env.ev(`${P}.state.notes`).length], [0, 3]);
+  same("P140 ohne Gegenstand im Text: ein Satz sagt, was zu tun ist", [env.ev(`${P}.importText("Hallo Welt, 12 und 5")`), env.ev(`${P}.messageText()`)], [false, "Im Text steht kein Gegenstand. Füge einen Text von GoalHub oder eine Liste mit Gegenstandslinks oder -nummern ein."]);
+  // Zweihandwaffe aus einer Liste leert die Nebenhand
+  env.exec(`${P}.clearAll() ${P}.importText(${luaLit(`${link(8018)} ${link(8022)} ${link(8017)}`)})`);
+  same("P140 Liste mit zwei Einhandwaffen und einer Zweihandwaffe: die Einhandwaffen gehen in beide Hände, die Zweihandwaffe findet keinen Platz", [slots()], [{ 16: 8018, 17: 8022 }]);
+  same("P140 ... und die Zweihandwaffe steht mit einem Hinweis in den unklaren", env.ev(`${P}.state.notes`), ["„Testzweihandaxt“: Alle passenden Plätze sind schon belegt."]);
+
+  // --- Schätze: Set-Gegenstand in Tasche oder Bank, nicht angelegt ---
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  // Schultern und Ringe sind gut ausgerüstet: dort ist kein Gegenstand der Tasche eine Verbesserung, nur das Set will sie. Der Hals ist schwach: dort greift "Bessere Ausrüstung".
+  env.exec("Mock.defineItem(8051, { name = 'Gute Schultern', quality = 3, ilvl = 60, minLevel = 1, equipLoc = 'INVTYPE_SHOULDER', classID = 4, subclassID = 2, stats = { ITEM_MOD_AGILITY_SHORT = 30 } }) Mock.defineItem(8052, { name = 'Guter Ring', quality = 3, ilvl = 60, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 30 } })");
+  gearRec(env, `rec.equipped = { [2] = { id = 8050, link = Mock.link(8050) }, [3] = { id = 8051, link = Mock.link(8051) }, [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } } rec.bags = { { id = 8002, count = 1, bag = 0, slot = 1, link = Mock.link(8002) }, { id = 8013, count = 1, bag = 0, slot = 2, link = Mock.link(8013) } }
+    rec.bank = { { id = 8003, count = 1, bag = 6, slot = 1, link = Mock.link(8003) } } rec.mail = {}`);
+  env.exec("Mock.defineItem(8050, { name = 'Alte Kette', quality = 2, ilvl = 5, minLevel = 1, equipLoc = 'INVTYPE_NECK', classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 1 } })");
+  env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "Funde", title = "Funde", slots = { [2] = 8002, [3] = 8003, [5] = 8005, [11] = 8013 } })`);
+  env.exec("ns.Treasures.invalidate()");
+  let finds = findAll(env).finds;
+  const gearFinds = byRule(finds, "gearSet");
+  same("P140 Schätze: der Gegenstand in der Bank, der Ring in der Tasche; nicht der Hals (den meldet 'Bessere Ausrüstung'), nicht der fehlende", [gearFinds.map((f) => f.itemID).sort(), gearFinds.map((f) => f.action)], [[8003, 8013], ["equip", "equip"]]);
+  const ringFind = gearFinds.find((f) => f.itemID === 8013);
+  ok("P140 Schätze: der Fund nennt Set und Platz, 'anziehen'", /Gehört zu deinem Set „Funde“ \(Platz „Finger“\): jetzt anziehen\./.test(ringFind.reason) && ringFind.forMe === true && ringFind.slot === 11, ringFind);
+  const bankFind = gearFinds.find((f) => f.itemID === 8003);
+  ok("P140 Schätze: aus der Bank holen", /hol ihn aus der Bank und zieh ihn an/.test(bankFind.reason), bankFind.reason);
+  same("P140 Schätze: der Hals wird genau einmal gemeldet, von 'Bessere Ausrüstung' (keine Doppelmeldung)", finds.filter((f) => f.itemID === 8002).map((f) => f.rule), ["gearUpgrade"]);
+  // Ohne die bessere Kette: der Hals kommt vom Set
+  gearRec(env, `rec.equipped = { [2] = { id = 8002, link = Mock.link(8002) }, [3] = { id = 8051, link = Mock.link(8051) }, [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } } rec.bags = { { id = 8013, count = 1, bag = 0, slot = 2, link = Mock.link(8013) } }`);
+  env.exec("ns.Treasures.invalidate()");
+  finds = findAll(env).finds;
+  same("P140 Schätze: angelegt heißt kein Fund mehr", byRule(finds, "gearSet").map((f) => f.itemID).sort(), [8003, 8013]);
+  // Entfernen des Sets nimmt die Funde mit (ohne weiteren Eingriff)
+  env.exec(`ns.Goals.removeUid(ns.db.goals[1].uid)`);
+  same("P140 Schätze: das Set ist entfernt, die Funde auch", byRule(findAll(env).finds, "gearSet").length, 0);
+
+  // --- Tooltip ---
+  gearRec(env, `rec.equipped = {} rec.bags = { { id = 8002, count = 1, bag = 0, slot = 1 } } rec.bank = {}`);
+  env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "Tipp", title = "Tipp", slots = { [2] = 8002, [3] = 8003 } })`);
+  same("P140 Tooltip: Set-Gegenstand, noch nicht angelegt: die Zeile mit Set und Platz", [hover(8002), hover(8003)], [["GoalHub: Für dein Set „Tipp“ (Hals)"], ["GoalHub: Für dein Set „Tipp“ (Schultern)"]]);
+  same("P140 Tooltip: ein anderer Gegenstand hat keine Zeile", hover(8001), []);
+  gearRec(env, `rec.equipped = { [2] = { id = 8002 } }`);
+  same("P140 Tooltip: angelegt: keine Zeile mehr", [hover(8002), hover(8003).length], [[], 1]);
+  env.exec("ns.setLanguage('en')");
+  same("P140 Tooltip Englisch", hover(8003), ["GoalHub: For your set \"Tipp\" (Shoulders)"]);
+  env.exec("ns.setLanguage('de')");
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+
+  // --- Paare: Schmuck und zwei Einhandwaffen dürfen an der anderen Hand stecken ---
+  gearRec(env, `rec.equipped = { [13] = { id = 8016 }, [14] = { id = 8015 }, [16] = { id = 8022 }, [17] = { id = 8018 } } rec.bags = {} rec.bank = {}`);
+  env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "Paare", title = "Paare", slots = { [13] = 8015, [14] = 8016, [16] = 8018, [17] = 8022 } })`);
+  const pairs = env.ev(`(function() for _, x in ipairs(ns.Goals.list()) do if x.goal.param == "Paare" then return { summary = x.result.summary, done = x.result.done } end end end)()`);
+  same("P140 Schmuck und Einhandwaffen, an der anderen Hand angelegt, zählen als angelegt", pairs, { summary: "4 von 4 Plätzen angelegt · 0 liegen bereit · 0 fehlen", done: true });
+  gearRec(env, `rec.equipped = { [13] = { id = 8016 }, [14] = { id = 8016 }, [16] = { id = 8018 }, [17] = { id = 8018 } }`);
+  same("P140 derselbe Gegenstand zweimal angelegt ersetzt nicht den zweiten: es zählt, was wirklich passt", env.ev(`(function() for _, x in ipairs(ns.Goals.list()) do if x.goal.param == "Paare" then return x.result.summary end end end)()`), "2 von 4 Plätzen angelegt · 0 liegen bereit · 2 fehlen");
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+
+  // --- Fenster ---
+  gearRec(env, `rec.equipped = { [1] = { id = 8001 }, [2] = { id = 8002 } } rec.bags = { { id = 8003, count = 1, bag = 0, slot = 1 }, { id = 8004, count = 1, bag = 0, slot = 2 }, { id = 8040, count = 1, bag = 0, slot = 3 } } rec.bank = {} ns.db.goals = {}`);
+  env.slash("/goalhub set");
+  const ui = (expr) => env.ev(`${P}.ui.${expr}`);
+  same("P140 /goalhub set öffnet den Planer", [ui("frame:IsShown()"), ui("title:GetText()")], [true, "Ausrüstungsplaner"]);
+  ok("P140 das Fenster erklärt in wenigen Sätzen, was ein Set ist und wie man belegt", /Ein Set ist eine Liste/.test(ui("intro:GetText()")) && /zieh/.test(ui("intro:GetText()")), ui("intro:GetText()"));
+  same("P140 leerer Zustand: Hinweis zum nächsten Schritt, Name vorbelegt", [ui("progress:GetText()"), ui("nameEdit:GetText()"), ui("slotTitle:GetText()"), ui("save:IsShown()")], ["Noch leer", "Mein Set", "Wähle einen Platz", true]);
+  same("P140 alle 19 Plätze haben einen Knopf", env.ev(`(function() local n = 0 for slot = 1, 19 do if ${P}.ui.slotButtons[slot] then n = n + 1 end end return n end)()`), 19);
+  const btn = (slot) => `${P}.ui.slotButtons[${slot}]`;
+  const click = (slot, mouse = "LeftButton") => env.exec(`local b = ${btn(slot)} b._scripts.OnClick(b, ${JSON.stringify(mouse)})`);
+  click(1);
+  same("P140 Klick wählt den Platz: Titel, Liste aus dem eigenen Bestand (nur Passendes), Feld hat den Fokus", [ui("slotTitle:GetText()"), ui("listRows[1].entry.id"), ui("listRows[2]:IsShown()"), ui("itemEdit:HasFocus()")], ["Kopf", 8001, false, true]);
+  same("P140 die Liste nennt, wo der Gegenstand liegt", env.ev(`ns.Hub.buttonText(${P}.ui.listRows[1])`), "Testhelm (angelegt)");
+  env.exec(`local r = ${P}.ui.listRows[1] r._scripts.OnClick(r)`);
+  same("P140 Wahl aus der Liste belegt den Platz", [slots(), ui("progress:GetText()")], [{ 1: 8001 }, "1 von 1 Plätzen angelegt · 0 liegen bereit · 0 fehlen"]);
+  // Ziehen
+  env.exec(`Mock.cursorInfo = { "item", 8003 } Mock.cursorClears = 0 local b = ${btn(3)} b._scripts.OnReceiveDrag(b)`);
+  same("P140 Ziehen auf einen Platz belegt ihn und räumt den Mauszeiger auf", [slots()[3], env.ev("Mock.cursorClears")], [8003, 1]);
+  env.exec(`Mock.cursorInfo = { "item", 8003 } local b = ${btn(9)} b._scripts.OnReceiveDrag(b)`);
+  same("P140 Ziehen auf den falschen Platz: abgelehnt, die Meldung steht im Fenster", [slots()[9], ui("message:GetText()")], [undefined, "„Testschultern“ passt nicht an den Platz „Handgelenke“."]);
+  env.exec("Mock.cursorInfo = nil");
+  // Umschalt-Klick: ein Link kommt ins Feld des gewählten Platzes
+  click(2);
+  env.exec(`ChatEdit_InsertLink(Mock.link(8002))`);
+  same("P140 Umschalt-Klick auf einen Gegenstand setzt ihn in den gewählten Platz ein, das Feld ist danach leer", [slots()[2], ui("itemEdit:GetText()")], [8002, ""]);
+  // Nummer tippen
+  click(5);
+  env.exec(`${P}.ui.itemEdit:SetText("8005") local b = ${P}.ui.itemSet b._scripts.OnClick(b)`);
+  same("P140 Nummer tippen und 'Festlegen'", [slots()[5], ui("itemEdit:GetText()")], [8005, ""]);
+  env.exec(`${P}.ui.itemEdit:SetText("8001") local b = ${P}.ui.itemSet b._scripts.OnClick(b)`);
+  same("P140 falsche Nummer für den Platz: abgelehnt, das Feld bleibt zum Korrigieren", [slots()[5], ui("itemEdit:GetText()"), ui("message:GetText()")], [8005, "8001", "„Testhelm“ passt nicht an den Platz „Brust“."]);
+  env.exec(`${P}.ui.itemEdit:SetText("")`);
+  // Rechtsklick leert
+  click(5, "RightButton");
+  same("P140 Rechtsklick leert den Platz", [slots()[5], ui("message:GetText()")], [undefined, "Platz „Brust“ geleert."]);
+  // Anprobe
+  env.exec("Mock.dressUps = {}");
+  env.exec("Mock.ctrl = true");
+  click(1);
+  same("P140 Strg-Klick probiert den Gegenstand des Platzes an (DressUpItemLink)", env.ev("Mock.dressUps"), ["item:8001"]);
+  click(9);
+  same("P140 Strg-Klick auf einen leeren Platz tut nichts", env.ev("#Mock.dressUps"), 1);
+  env.exec("Mock.ctrl = false");
+  env.exec("Mock.dressUps = {} local b = " + P + ".ui.tryAll b._scripts.OnClick(b)");
+  same("P140 'Ganzes Set anprobieren': ein Aufruf je belegtem Platz, in der Reihenfolge der Plätze", env.ev("Mock.dressUps"), ["item:8001", "item:8002", "item:8003"]);
+  same("P140 ... und der Satz dazu", ui("message:GetText()"), "3 Gegenstände in der Anprobe.");
+  env.exec("Mock.dressUps = {} DressUpItemLink = nil local b = " + P + ".ui.tryAll b._scripts.OnClick(b)");
+  same("P140 ohne die Anprobe im Spiel: kein Fehler, ein Satz sagt es", [env.ev("#Mock.dressUps"), ui("message:GetText()")], [0, "Die Anprobe gibt es in dieser Spielfassung nicht."]);
+  env.exec("DressUpItemLink = function(link) Mock.dressUps[#Mock.dressUps + 1] = link return true end");
+  // Aktuelle Ausrüstung übernehmen, Tooltip des Platzes
+  env.exec(`local b = ${P}.ui.adopt b._scripts.OnClick(b)`);
+  same("P140 'Aktuelle Ausrüstung übernehmen' ersetzt den Entwurf durch das Angelegte", [slots(), ui("message:GetText()")], [{ 1: 8001, 2: 8002 }, "2 angelegte Gegenstände übernommen."]);
+  env.exec(`Mock.clearTip() local b = ${btn(3)} b._scripts.OnEnter(b)`);
+  ok("P140 der Tooltip eines leeren Platzes nennt den Platz und die Bedienung", env.ev("Mock.tipCalls()").some((t) => /Schultern/.test(t)) && env.ev("Mock.tipCalls()").some((t) => /Rechtsklick: leeren/.test(t)), env.ev("Mock.tipCalls()"));
+  // Teilen im Fenster
+  env.exec(`${P}.ui.nameEdit:SetText("Fenster-Set") ${P}.state.name = "Fenster-Set" local b = ${P}.ui.shareMake b._scripts.OnClick(b)`);
+  same("P140 'Text erzeugen' füllt das Feld", ui("share:GetText()"), "GH1:set:Fenster-Set:1=8001,2=8002");
+  env.exec(`${P}.ui.share:SetText("GH1:set:Eingelesen:3=8003") local b = ${P}.ui.shareRead b._scripts.OnClick(b)`);
+  same("P140 'Text einlesen' liest das Feld", [slots(), ui("nameEdit:GetText()")], [{ 3: 8003 }, "Eingelesen"]);
+  // Speichern
+  env.exec(`local b = ${P}.ui.save b._scripts.OnClick(b)`);
+  const winGoal = env.ev(`{ #ns.db.goals, ns.db.goals[1].id, ns.db.goals[1].param, ${P}.state.uid ~= nil, ns.Hub.buttonText(${P}.ui.save) }`);
+  same("P140 Speichern im Fenster legt das Ziel an, der Knopf heißt danach 'Änderungen speichern'", winGoal, [1, "gearset", "Eingelesen", true, "Änderungen speichern"]);
+  same("P140 ... und meldet es", ui("message:GetText()"), "Set „Eingelesen“ gespeichert. Den Fortschritt siehst du bei deinen Zielen.");
+
+  // --- Zielzeile im Hauptfenster und Menü: Set bearbeiten ---
+  env.exec(`${P}.ui.frame:Hide()`);
+  const uid = env.ev("ns.db.goals[1].uid");
+  env.exec("ns.Hub.show() ns.Hub.setTab('stock')");
+  env.advance(1);
+  env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "goal" and e.entry.goal.id == "gearset" then ns.Hub.scrollTo(i - 1) return end end end)()`);
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.goal.id == "gearset" then r._scripts.OnClick(r, "LeftButton") return end end end)()`);
+  const editRows = env.ev(`(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == "gearedit" then n = n + 1 end end return n end)()`);
+  same("P140 aufgeklappt: unter dem Set steht der Knopf 'Set bearbeiten'", editRows, 1);
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "gearedit" then r.hide._scripts.OnClick(r.hide) return end end end)()`);
+  same("P140 der Knopf öffnet den Planer mit diesem Set", [ui("frame:IsShown()"), env.ev(`${P}.state.uid`), ui("nameEdit:GetText()")], [true, uid, "Eingelesen"]);
+  env.exec(`${P}.ui.frame:Hide() ns.Hub.ui.frame:Hide()`);
+  env.exec(`ns.GoalBar.openMenu(${JSON.stringify(uid)})`);
+  same("P140 das Menü des Ziels bietet 'Set bearbeiten' (nur bei Sets)", [env.ev("ns.GoalBar.ui.menu.items.gearedit:IsShown()"), env.ev("ns.GoalBar.ui.menu.items.loot:IsShown()")], [true, false]);
+  env.exec("local b = ns.GoalBar.ui.menu.items.gearedit b._scripts.OnClick(b)");
+  same("P140 das Menü öffnet den Planer", [ui("frame:IsShown()"), env.ev(`${P}.state.uid`)], [true, uid]);
+  env.exec(`${P}.ui.frame:Hide()`);
+
+  // --- Assistent: die Kachel ---
+  env.exec("ns.GoalWizard.open()");
+  const tiles = env.ev("#ns.GoalWizard.ui.tileList");
+  same("P140 Assistent: eine Kachel mehr, 'Ausrüstungsset' mit dem Satz 'wofür'", [tiles, env.ev("ns.GoalWizard.ui.tileList[11].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[11].why:GetText()")], [11, "Ausrüstungsset", "Plane ein Set und sieh, was noch fehlt."]);
+  env.exec("local t = ns.GoalWizard.ui.tileList[11] t._scripts.OnClick(t)");
+  same("P140 Assistent: die Kachel schließt ihn und öffnet den Planer mit einem neuen Set", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), ui("frame:IsShown()"), env.ev(`${P}.state.uid == nil`), ui("nameEdit:GetText()")], [false, true, true, "Mein Set"]);
+  env.exec(`${P}.ui.frame:Hide()`);
+
+  // --- Kampf ---
+  env.exec("Mock.setCombat(true)");
+  const reads = env.ev("Mock.reads");
+  env.exec(`${P}.open()`);
+  same("P140 Kampf: der Planer öffnet nicht und liest nichts", [ui("frame:IsShown()"), env.ev("Mock.reads")], [false, reads]);
+  env.exec("Mock.setCombat(false)");
+  env.exec(`${P}.open()`);
+  env.exec("Mock.setCombat(true)");
+  const readsOpen = env.ev("Mock.reads");
+  env.exec("local b = " + btn(1) + " b._scripts.OnClick(b, 'LeftButton')");
+  same("P140 Kampf: ein offenes Fenster bleibt offen, zeigt den Hinweis und reagiert nicht", [ui("frame:IsShown()"), ui("message:GetText()"), env.ev(`${P}.state.selected`), env.ev(`select(1, ${P}.assign(1, 8001))`)], [true, "Im Kampf geht das nicht, gleich wieder.", null, false]);
+  same("P140 Kampf: Anprobe und Speichern tun nichts", [env.ev(`${P}.tryOn(nil)`), env.ev(`select(2, ${P}.save())`)], [0, "goalErrCombat"]);
+  same("P140 Kampf: nichts gelesen", env.ev("Mock.reads"), readsOpen);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  ok("P140 nach dem Kampf geht es weiter", env.ev(`select(1, ${P}.assign(1, 8001))`) === true, null);
+  env.exec(`${P}.ui.frame:Hide()`);
+
+  // --- Englisch ---
+  env.exec("ns.setLanguage('en')");
+  env.exec(`${P}.open() ${P}.state.name = "My" ${P}.assign(1, 8001) ${P}.render()`);
+  same("P140 Englisch: Titel, Beschriftung, gewählter Platz", [ui("title:GetText()"), ui("nameLabel:GetText()"), ui("slotTitle:GetText()")], ["Gear planner", "Name of the set", "Head"]);
+  ok("P140 Englisch: die Erklärung steht da", /^A set is a list/.test(ui("intro:GetText()")), ui("intro:GetText()"));
+  same("P140 Englisch: Meldung", env.ev(`select(2, ${P}.assign(2, 8001))`), "\"Testhelm\" does not fit the \"Neck\" slot.");
+  env.exec(`${P}.ui.frame:Hide() ns.setLanguage('de')`);
+  env.clean("P140");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -16317,6 +16704,7 @@ const PLAN = [
   [ablaufP122b_NachGutachten, BOTH], // 0.12.2 nach Gutachten
   [ablaufP123_Dropdaten, BOTH], // 0.12.3 Dropchancen und Fundorte
   [ablaufP130_WieLangeNoch, BOTH], // 0.13.0 Wie lange noch?
+  [ablaufP140_Ausruestung, BOTH], // 0.14.0 Ausrüstungsplaner
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

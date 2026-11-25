@@ -1013,6 +1013,40 @@ const SCENES = [
     },
   },
   {
+    id: "ausruestung",
+    title: "Ausrüstungsplaner",
+    intro: "Das Fenster zum Planen eines Ausrüstungssets: die Figur mit den Plätzen (grün angelegt, gelb liegt bereit, rot fehlt), in der Mitte der gewählte Platz mit der Auswahl aus dem Bestand, unten das Teilen. Dazu die Kachel im Assistenten und der Knopf „Set bearbeiten“ am Ziel.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate()");
+      const items = [
+        [8001, "Helm der Wildnis", "INVTYPE_HEAD", 4, 3], [8002, "Halskette der Ruhe", "INVTYPE_NECK", 4, 0], [8003, "Schulterstücke des Jägers", "INVTYPE_SHOULDER", 4, 3],
+        [8004, "Umhang des Spähers", "INVTYPE_CLOAK", 4, 1], [8005, "Brustpanzer der Ausdauer", "INVTYPE_CHEST", 4, 3], [8009, "Handschuhe der Jagd", "INVTYPE_HAND", 4, 3],
+        [8011, "Beinschienen der Bergwacht", "INVTYPE_LEGS", 4, 3], [8013, "Ring der Findigkeit", "INVTYPE_FINGER", 4, 0], [8014, "Siegelring des Waldes", "INVTYPE_FINGER", 4, 0],
+        [8015, "Talisman der Wildnis", "INVTYPE_TRINKET", 4, 0], [8017, "Zweihandaxt der Tiefe", "INVTYPE_2HWEAPON", 2, 1], [8021, "Wolfsjäger-Bogen", "INVTYPE_RANGED", 2, 2],
+        [8031, "Helm der Tiefe", "INVTYPE_HEAD", 4, 3],
+      ];
+      env.exec(items.map(([id, name, loc, cls, sub]) => `Mock.defineItem(${id}, { name = ${JSON.stringify(name)}, quality = 3, equipLoc = ${JSON.stringify(loc)}, classID = ${cls}, subclassID = ${sub} })`).join(" "));
+      env.exec(`local rec = ns.db.chars[ns.charKey()] rec.class = "HUNTER"
+        rec.equipped = { [1] = { id = 8001 }, [2] = { id = 8002 }, [13] = { id = 8015 } }
+        rec.bags = { { id = 8003, count = 1, bag = 0, slot = 1 }, { id = 8031, count = 1, bag = 0, slot = 2 } } rec.bank = { { id = 8009, count = 1, bag = 6, slot = 1 } } rec.mail = {}
+        ns.Goals.invalidate()`);
+      const only = ["GoalHubGearPlanner"];
+      const stages = [];
+      const shot = (title) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title }) });
+      env.exec("ns.GearPlanner.open()");
+      shot("Neues Set, noch leer (die Erklärung steht oben, der nächste Schritt in der Mitte)");
+      env.exec(`local P = ns.GearPlanner P.adoptEquipped() P.assign(3, 8003) P.assign(5, 8005) P.assign(9, "8004") P.assign(10, 8009) P.assign(7, 8011) P.assign(12, 8014) P.assign(16, 8017) P.assign(18, 8021) P.state.name = "Raid-Set Phase 1" P.state.selected = 1 P.render()`);
+      shot("Gefülltes Set: Kopf gewählt, die Liste zeigt den Helm der Tiefe aus den Taschen (grün angelegt, gelb liegt bereit, rot fehlt)");
+      env.exec(`local P = ns.GearPlanner P.assign(9, "8004") P.state.selected = 5 P.ui.share:SetText(P.exportText()) P.render()`);
+      shot("Platz Brust gewählt (fehlt noch), die Meldung zum letzten Versuch, das Teilen-Feld mit dem Text");
+      env.exec("ns.GearPlanner.save() ns.GoalWizard.open()");
+      stages.push({ title: "Der Assistent mit der neuen Kachel „Ausrüstungsset“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubGoalWizard"], title: "Assistent" }) });
+      return stages;
+    },
+  },
+  {
     id: "bibliothek",
     title: "Seite „Fertige Ziele“",
     intro: "Links die Gruppen, in der Mitte die Liste mit Suchfeld, rechts die Vorschau mit den Schritten und dem Knopf „Zu meinen Zielen hinzufügen“. Das Fenster ist hier 820 Pixel breit.",

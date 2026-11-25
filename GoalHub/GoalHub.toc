@@ -2,7 +2,7 @@
 ## Title: GoalHub
 ## Notes: Your goals for today and the long run, gold per hour while farming, and what in your bags can go.
 ## Notes-deDE: Deine Ziele für heute und für länger, Gold pro Stunde beim Farmen und was aus den Taschen weg kann.
-## Version: 0.13.0
+## Version: 0.14.0
 ## Author: BeZi-Film
 ## X-License: All Rights Reserved
 ## SavedVariables: GoalHubDB
@@ -19,6 +19,7 @@ Auction\Prices.lua
 Auction\Materials.lua
 Treasures\Engine.lua
 Treasures\Weights.lua
+Gear.lua
 Treasures\GearUpgrade.lua
 Treasures\QuestStarter.lua
 Treasures\Recipes.lua
@@ -42,6 +43,7 @@ Goals\Spell.lua
 Goals\Honor.lua
 Goals\Raid.lua
 Goals\Free.lua
+Goals\GearSet.lua
 Goals\Guide.lua
 Farm\Session.lua
 Goals\Eta.lua
@@ -68,5 +70,6 @@ Hub.lua
 Character.lua
 GoalBar.lua
 GoalWizard.lua
+GearPlanner.lua
 Farm\Page.lua
 Auction\Page.lua

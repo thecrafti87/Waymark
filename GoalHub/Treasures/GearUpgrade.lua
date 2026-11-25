@@ -9,101 +9,10 @@ local Treasures = ns.Treasures
 
 local RULE = "gearUpgrade"
 
-local function enum(path, default)
-  return Compat.num(Compat.resolve(path)) or default
-end
-
--- Gegenstandsarten über Zahlen (nicht über übersetzte Namen).
--- Annahme, im Spiel prüfen: Enum.ItemClass / ItemArmorSubclass / ItemWeaponSubclass gibt es, sonst gelten die bekannten Zahlen.
-local ARMOR = enum("Enum.ItemClass.Armor", 4)
-local WEAPON = enum("Enum.ItemClass.Weapon", 2)
-local CLOTH = enum("Enum.ItemArmorSubclass.Cloth", 1)
-local LEATHER = enum("Enum.ItemArmorSubclass.Leather", 2)
-local MAIL = enum("Enum.ItemArmorSubclass.Mail", 3)
-local PLATE = enum("Enum.ItemArmorSubclass.Plate", 4)
-local SHIELD = enum("Enum.ItemArmorSubclass.Shield", 6)
-
-local WS = {
-  Axe1H = enum("Enum.ItemWeaponSubclass.Axe1H", 0),
-  Axe2H = enum("Enum.ItemWeaponSubclass.Axe2H", 1),
-  Bows = enum("Enum.ItemWeaponSubclass.Bows", 2),
-  Guns = enum("Enum.ItemWeaponSubclass.Guns", 3),
-  Mace1H = enum("Enum.ItemWeaponSubclass.Mace1H", 4),
-  Mace2H = enum("Enum.ItemWeaponSubclass.Mace2H", 5),
-  Polearm = enum("Enum.ItemWeaponSubclass.Polearm", 6),
-  Sword1H = enum("Enum.ItemWeaponSubclass.Sword1H", 7),
-  Sword2H = enum("Enum.ItemWeaponSubclass.Sword2H", 8),
-  Staff = enum("Enum.ItemWeaponSubclass.Staff", 10),
-  Unarmed = enum("Enum.ItemWeaponSubclass.Unarmed", 13),
-  Dagger = enum("Enum.ItemWeaponSubclass.Dagger", 15),
-  Thrown = enum("Enum.ItemWeaponSubclass.Thrown", 16),
-  Crossbow = enum("Enum.ItemWeaponSubclass.Crossbow", 18),
-  Wand = enum("Enum.ItemWeaponSubclass.Wand", 19),
-}
-
--- Annahme, im Spiel prüfen: Welche Klasse trägt was, ab welcher Stufe (aus Classic-Wissen, kein Abgleich mit dem Spiel).
--- Rüstungsart -> ab welcher Stufe. Fehlt eine Art, trägt die Klasse sie nicht.
-local ARMOR_BY_CLASS = {
-  WARRIOR = { [CLOTH] = 1, [LEATHER] = 1, [MAIL] = 1, [PLATE] = 40, [SHIELD] = 1 },
-  PALADIN = { [CLOTH] = 1, [LEATHER] = 1, [MAIL] = 1, [PLATE] = 40, [SHIELD] = 1 },
-  HUNTER = { [CLOTH] = 1, [LEATHER] = 1, [MAIL] = 40 },
-  SHAMAN = { [CLOTH] = 1, [LEATHER] = 1, [MAIL] = 40, [SHIELD] = 1 },
-  ROGUE = { [CLOTH] = 1, [LEATHER] = 1 },
-  DRUID = { [CLOTH] = 1, [LEATHER] = 1 },
-  PRIEST = { [CLOTH] = 1 },
-  MAGE = { [CLOTH] = 1 },
-  WARLOCK = { [CLOTH] = 1 },
-}
-
--- Waffenarten je Klasse (Annahme, im Spiel prüfen)
-local function set(...)
-  local out = {}
-  for _, value in ipairs({ ... }) do
-    out[value] = true
-  end
-  return out
-end
-
-local WEAPONS_BY_CLASS = {
-  WARRIOR = set(WS.Axe1H, WS.Axe2H, WS.Bows, WS.Guns, WS.Mace1H, WS.Mace2H, WS.Polearm, WS.Sword1H, WS.Sword2H,
-    WS.Staff, WS.Unarmed, WS.Dagger, WS.Thrown, WS.Crossbow),
-  PALADIN = set(WS.Axe1H, WS.Axe2H, WS.Mace1H, WS.Mace2H, WS.Polearm, WS.Sword1H, WS.Sword2H),
-  HUNTER = set(WS.Axe1H, WS.Axe2H, WS.Bows, WS.Guns, WS.Polearm, WS.Sword1H, WS.Sword2H, WS.Staff, WS.Unarmed,
-    WS.Dagger, WS.Thrown, WS.Crossbow),
-  ROGUE = set(WS.Mace1H, WS.Sword1H, WS.Unarmed, WS.Dagger, WS.Thrown, WS.Bows, WS.Guns, WS.Crossbow),
-  PRIEST = set(WS.Mace1H, WS.Staff, WS.Dagger, WS.Wand),
-  SHAMAN = set(WS.Axe1H, WS.Axe2H, WS.Mace1H, WS.Mace2H, WS.Staff, WS.Unarmed, WS.Dagger),
-  MAGE = set(WS.Sword1H, WS.Staff, WS.Dagger, WS.Wand),
-  WARLOCK = set(WS.Sword1H, WS.Staff, WS.Dagger, WS.Wand),
-  DRUID = set(WS.Mace1H, WS.Mace2H, WS.Polearm, WS.Staff, WS.Unarmed, WS.Dagger),
-}
-
--- Wer zwei Einhandwaffen führen kann, ab welcher Stufe (Annahme, im Spiel prüfen, aus Classic-Wissen):
--- Schurke ab 10, Krieger und Jäger ab 20, Schamane nicht (das kommt in Classic erst über ein Talent)
-local DUAL_WIELD_FROM = { ROGUE = 10, WARRIOR = 20, HUNTER = 20 }
-
--- Plätze je Ausrüstungsart. Hemd und Wappenrock fehlen absichtlich.
-local LOC_SLOTS = {
-  INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 },
-  INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 },
-  INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 },
-  INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
-  INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 }, INVTYPE_HOLDABLE = { 17 },
-  INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 }, INVTYPE_THROWN = { 18 },
-}
-
--- Diese Arten trägt jede Klasse (Schmuck, Ringe, Hals, Umhang, Nebenhand-Gegenstände)
-local FREE_LOC = {
-  INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true, INVTYPE_CLOAK = true, INVTYPE_HOLDABLE = true,
-}
-
--- Namen der Plätze (Schlüssel in Locale.lua)
-local SLOT_KEYS = {
-  [1] = "slotHead", [2] = "slotNeck", [3] = "slotShoulder", [5] = "slotChest", [6] = "slotWaist", [7] = "slotLegs",
-  [8] = "slotFeet", [9] = "slotWrist", [10] = "slotHands", [11] = "slotFinger", [12] = "slotFinger",
-  [13] = "slotTrinket", [14] = "slotTrinket", [15] = "slotBack", [16] = "slotMainHand", [17] = "slotOffHand",
-  [18] = "slotRanged",
-}
+local Gear = ns.Gear -- 0.14.0: die Tabellen zu Rüstung, Waffen und Plätzen liegen in Gear.lua (gemeinsam mit dem Ausrüstungsplaner)
+local ARMOR, WEAPON, SHIELD = Gear.ARMOR, Gear.WEAPON, Gear.SHIELD
+local FREE_LOC, SLOT_KEYS = Gear.FREE_LOC, Gear.SLOT_KEYS
+local heaviestArmor, slotsFor = Gear.heaviestArmor, Gear.slotsFor
 
 -- Annahme, im Spiel prüfen: Waffen-Schaden pro Sekunde steht in den Werten unter diesem Namen
 local DPS_KEY = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
@@ -142,52 +51,6 @@ local function measure(role, mode, details, link)
     value = value + (stats[DPS_KEY] or 0)
   end
   return value
-end
-
--- Die höchste Rüstungsart, die die Klasse auf dieser Stufe trägt (ohne Schild)
-local function heaviestArmor(classToken, level)
-  local best = 0
-  for armorType, from in pairs(ARMOR_BY_CLASS[classToken] or {}) do
-    if armorType ~= SHIELD and level >= from and armorType > best then
-      best = armorType
-    end
-  end
-  return best
-end
-
--- Plätze, in die der Gegenstand für diese Klasse und Stufe passt (oder nil, wenn nicht tragbar/unbekannt)
-local function slotsFor(details, classToken, level)
-  local loc = details.equipLoc
-  local slots = loc and LOC_SLOTS[loc]
-  if not slots then
-    return nil
-  end
-  if details.classID == ARMOR then
-    if not FREE_LOC[loc] then
-      local from = ARMOR_BY_CLASS[classToken] and ARMOR_BY_CLASS[classToken][details.subclassID]
-      if not from or level < from then
-        return nil
-      end
-    end
-  elseif details.classID == WEAPON then
-    local allowed = WEAPONS_BY_CLASS[classToken]
-    if not allowed or not allowed[details.subclassID] then
-      return nil
-    end
-  else
-    return nil
-  end
-  local dualFrom = DUAL_WIELD_FROM[classToken]
-  if (loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND") and not (dualFrom and level >= dualFrom) then
-    if loc == "INVTYPE_WEAPONOFFHAND" then
-      return nil
-    end
-    return { 16 }
-  end
-  if loc == "INVTYPE_SHIELD" and details.subclassID ~= SHIELD then
-    return nil
-  end
-  return slots
 end
 
 -- Mindestgewinn gegenüber dem Angelegten
