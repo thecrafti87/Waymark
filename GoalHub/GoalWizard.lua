@@ -25,7 +25,7 @@ ns.GoalWizard = Wizard
 local ui = {}
 Wizard.ui = ui
 
-local WIN_W, WIN_H = 500, 560
+local WIN_W, WIN_H = 500, 616 -- 0.14.0: die elfte Kachel (Ausrüstungsset) braucht eine Zeile mehr
 local LIB_W = 820 -- 0.12.0: auf der Seite "Fertige Ziele" ist das Fenster breiter (Gruppen, Liste, Vorschau nebeneinander)
 local LIB_LEFT_W, LIB_MID_X, LIB_MID_W, LIB_RIGHT_X = 160, 170, 330, 512
 local LIB_ROWS = 8
@@ -50,6 +50,7 @@ local CATEGORIES = {
   { "honor", "catHonor", "catHonorWhy", "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" },
   { "raid", "catRaid", "catRaidWhy", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
   { "free", "catFree", "catFreeWhy", "Interface\\Icons\\INV_Misc_Note_03" },
+  { "gearset", "catGearSet", "catGearSetWhy", "Interface\\Icons\\INV_Chest_Plate06" }, -- 0.14.0: öffnet den Ausrüstungsplaner
 }
 
 -- Arten, bei denen "Heute" vorbelegt ist (es geht um einen Zuwachs); sonst "Langfristig"
@@ -1982,6 +1983,15 @@ local function chooseCategory(cat)
     render()
     return
   end
+  if cat == "gearset" then
+    -- 0.14.0: ein Set plant man in einem eigenen Fenster (Platz für Platz), nicht in den drei Schritten
+    state.status = nil
+    closeWindow()
+    if ns.GearPlanner then
+      ns.GearPlanner.open()
+    end
+    return
+  end
   state.cat = cat
   state.status = nil
   chooseDef(info.ids[1])
@@ -2274,7 +2284,7 @@ local function build()
     return L.wizTplRaidWhy
   end)
   ui.tiles = CreateFrame("Frame", nil, ui.content)
-  ui.tiles:SetSize(CONTENT_W, 5 * (TILE_H + 6))
+  ui.tiles:SetSize(CONTENT_W, math.ceil(#CATEGORIES / 2) * (TILE_H + 6))
   ui.tiles:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -112)
   for index, entry in ipairs(CATEGORIES) do
     local tile = newButton(ui.tiles, TILE_W, TILE_H, function()

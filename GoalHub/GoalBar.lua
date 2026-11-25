@@ -296,9 +296,15 @@ local function buildMenu()
         Bar.refresh()
       end
     end,
+    gearedit = function(uid)
+      if ns.GearPlanner then
+        ns.GearPlanner.open(uid) -- 0.14.0: das Ausrüstungsset im Planer ändern
+      end
+    end,
     remove = askRemove,
   }
-  local entries = { { "favorite", "menuTipFavorite" }, { "note", "menuTipNote" }, { "target", "menuTipTarget" }, { "loot", "menuTipLoot" }, { "remove", "menuTipRemove" } }
+  local entries = { { "favorite", "menuTipFavorite" }, { "note", "menuTipNote" }, { "target", "menuTipTarget" }, { "loot", "menuTipLoot" },
+    { "gearedit", "menuTipGearEdit" }, { "remove", "menuTipRemove" } }
   for index, entry in ipairs(entries) do
     local name, tipKey = entry[1], entry[2]
     local button = newButton(m.frame, Theme.book() and 182 or 194, 22, function()
@@ -338,12 +344,13 @@ function Bar.openMenu(uid)
   setButtonText(menu.items.target, L.menuTarget)
   setButtonText(menu.items.remove, L.menuRemove)
   setButtonText(menu.items.loot, goal.mode == "loot" and L.menuLootOff or L.menuLootOn)
+  setButtonText(menu.items.gearedit, L.menuGearEdit)
   Compat.callMethod(menu.items.target, "SetEnabled", targetEditable(goal, def))
   -- 0.9.0: "Beute mit ihrem Wert" gibt es nur beim Ziel "Gold farmen"; sonst rücken die Knöpfe zusammen
   local shown = 0
   for _, name in ipairs(menu.order) do
     local button = menu.items[name]
-    local visible = name ~= "loot" or goal.id == "goldfarm"
+    local visible = (name ~= "loot" or goal.id == "goldfarm") and (name ~= "gearedit" or (goal.id == "gearset" and goal.char == ns.charKey()))
     button:SetShown(visible)
     if visible then
       button:ClearAllPoints()

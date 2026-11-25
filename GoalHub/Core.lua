@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.13.0"
+ns.version = "0.14.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -466,6 +466,7 @@ local function showHelp()
   ns.print(L.helpGoal)
   ns.print(L.helpGoals)
   ns.print(L.helpFarm)
+  ns.print(L.helpSet)
   ns.print(L.helpDiagnose)
   ns.print(L.helpAtlas)
   ns.print(L.helpHelp)
@@ -483,6 +484,9 @@ function ns.handleSlash(message)
   elseif word == "ziel" or word == "goal" then
     -- Öffnet den Ablauf "Ziel hinzufügen" (drei Schritte)
     ns.GoalWizard.open()
+  elseif word == "set" or word == "ausruestung" or word == "gear" then
+    -- 0.14.0: der Ausrüstungsplaner (ein neues Set); im Kampf öffnet er nicht
+    ns.GearPlanner.open()
   elseif word == "ziele" or word == "goals" then
     -- Schaltet die Leiste "Meine Ziele" ein oder aus
     ns.GoalBar.toggle()

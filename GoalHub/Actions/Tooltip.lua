@@ -71,6 +71,13 @@ local function buildGoalIndex()
     if type(goal) == "table" and type(result) == "table" and not result.unavailable and not result.done then
       if goal.id == "items" then
         add(goal.param, entry)
+      elseif goal.id == "gearset" then
+        -- 0.14.0: jeder Gegenstand des Sets, der noch nicht angelegt ist und gebraucht wird (nicht die Nebenhand bei einer Zweihandwaffe)
+        for _, step in ipairs(result.steps or {}) do
+          if step.itemID and step.gearSlot and not step.done and not step.info then
+            add(step.itemID, { char = entry.char, charName = entry.charName, result = result, setName = goal.param, gearSlot = step.gearSlot })
+          end
+        end
       elseif goal.id == "guide" then
         local def = ns.Library and ns.Library.byKey[goal.param]
         for _, stepDef in ipairs(def and def.steps or {}) do
@@ -104,11 +111,17 @@ local function goalNeedsLine(id)
   local me = ns.charKey()
   for _, entry in ipairs(entries) do
     if entry.char == me then
+      if entry.setName then
+        return string.format(L.tipGearSet, entry.setName, ns.Gear.slotName(entry.gearSlot))
+      end
       return string.format(L.tipGoalNeeds, entry.result.title or "")
     end
   end
   for _, entry in ipairs(entries) do
     if entry.char ~= "*" then
+      if entry.setName then
+        return string.format(L.tipGearSetChar, entry.setName, entry.charName or entry.char or "?", ns.Gear.slotName(entry.gearSlot))
+      end
       return string.format(L.tipGoalNeedsChar, entry.charName or entry.char or "?", entry.result.title or "")
     end
   end

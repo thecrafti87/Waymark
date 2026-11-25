@@ -428,7 +428,7 @@ local ALLOWED = {
     IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetChecked GetChecked
     SetCheckedTexture GetCheckedTexture SetDisabledCheckedTexture]])),
   EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HasFocus HighlightText SetCursorPosition SetAutoFocus SetFontObject
-    SetMaxLetters SetTextInsets Insert]])),
+    SetMaxLetters SetTextInsets Insert SetMultiLine]])),
   AnimationGroup = list([[CreateAnimation Play Stop Pause IsPlaying SetToFinalAlpha SetLooping SetScript]]),
   Animation = list([[SetFromAlpha SetToAlpha SetDuration SetOrder SetSmoothing SetStartDelay SetOffset]]),
 }
@@ -2164,6 +2164,15 @@ local function installCommon()
   function GetCursorInfo() read() if not M.cursorInfo then return nil end return unpack_(M.cursorInfo, 1, 4) end
   function PlaySound(id) M.sounds[#M.sounds + 1] = id end
   function IsShiftKeyDown() return M.shift end
+  -- 0.14.0: Strg-Taste und Anprobe (Annahme, im Spiel prüfen: DressUpItemLink(link) öffnet die Anprobe und legt den Gegenstand an)
+  M.ctrl = false
+  M.dressUps = {}
+  function IsControlKeyDown() return M.ctrl end
+  function DressUpItemLink(link)
+    if type(link) ~= "string" and type(link) ~= "number" then return false end
+    M.dressUps[#M.dressUps + 1] = link
+    return true
+  end
   function ChatEdit_InsertLink(link) M.insertedLinks[#M.insertedLinks + 1] = link return false end
   -- Annahme für Forever: neuere Fassungen haben ChatFrameUtil.InsertLink (GoalHub hakt beide, nur wenn sie da sind)
   if not M.opts.noChatFrameUtil then
