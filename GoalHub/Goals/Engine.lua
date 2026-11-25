@@ -1041,6 +1041,7 @@ function Goals.update(uid, changes)
     if goal.target ~= staged.target then
       goal.announced = nil -- neuer Zielwert: wird er erreicht, meldet sich das Ziel neu
       goal.doneAt = nil
+      goal.eta = nil -- 0.13.0: der Verlauf der Restzeit beginnt neu
     end
     goal.target = staged.target
     if goal.span == "today" then
@@ -1162,6 +1163,7 @@ function Goals.rollover()
     table.remove(list, index)
     if not done and carry then
       goal.milestones, goal.doneAt, goal.announced, goal.lastDone, goal.lastDay = nil, nil, nil, nil, nil
+      goal.eta = nil -- 0.13.0: der Verlauf der Restzeit gilt nicht für einen neuen Tag
       table.insert(pending, 1, goal) -- die Schleife läuft rückwärts: so bleibt die Reihenfolge, in der sie angelegt wurden
     end
   end

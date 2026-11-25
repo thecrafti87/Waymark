@@ -251,9 +251,9 @@ local function stepDrops()
   end
   local atlas, questie = ns.Bridges.atlasStatus(), ns.Bridges.questieStatus()
   local detail = string.format(L.diagDropFmt, L[ATLAS_STATES[atlas] or "dropStAbsent"], L[QUESTIE_STATES[questie] or "dropStAbsent"])
-  if atlas == "absent" and questie == "absent" then
+  if questie == "absent" then
     add("bridge:drops", "missing", detail .. " " .. L.diagDropHint)
-  elseif atlas == "ready" or questie == "ready" then
+  elseif questie == "ready" then
     add("bridge:drops", "open", detail)
   else
     add("bridge:drops", "unknown", detail)

@@ -719,10 +719,22 @@ local function fillGoal(row, e)
   row.barObj:Show()
   y = y + (warm and 5 or 6) + 3
   local detail = detailLine(result)
-  -- 0.13.0: die Restzeit steht als erste Zeile über der grauen Zeile (nur mit genug Daten, sonst steht der Hinweis im Tooltip)
-  local etaText = ns.Eta and (ns.Eta.display(e)) or nil
+  -- 0.13.0: die Restzeit hängt hinten an der grauen Zeile (nur mit genug Daten, sonst steht der Hinweis im Tooltip)
+  local etaText, etaTips, etaCompact
+  if ns.Eta then
+    etaText, etaTips, etaCompact = ns.Eta.display(e)
+  end
   if etaText then
-    detail = detail and (etaText .. "\n" .. detail) or etaText
+    if not detail then
+      detail = etaText
+    else
+      -- wird die Zeile dadurch zu lang, fällt die Klammer mit den Abenden weg
+      local joined = detail .. " · " .. etaText
+      if string.len(joined) > 70 and etaCompact then
+        joined = detail .. " · " .. etaCompact
+      end
+      detail = joined
+    end
   end
   if detail then
     row.detail:ClearAllPoints()

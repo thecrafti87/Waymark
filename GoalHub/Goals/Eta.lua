@@ -4,8 +4,9 @@ local ADDON, ns = ...
 -- Das Tempo kommt aus drei Quellen, in dieser Reihenfolge:
 --   1. Gold-Ziele (gold, goldfarm): Gold pro Stunde aus deinen eigenen Farm-Sitzungen (Farm.statsAll); dazu, wenn die Rangliste der
 --      Gegnertypen einen Typ mit genug Daten hat, "an deinem besten Platz".
---   2. Gegenstands-Ziele (items): Stück pro Stunde aus den Farm-Sitzungen, in denen der Gegenstand gefallen ist; dazu "oder kaufen",
---      wenn ein Auktionspreis bekannt ist (Compat.auctionPrice).
+--   2. Gegenstands-Ziele (items): Stück pro Stunde aus den Farm-Sitzungen, in denen der Gegenstand gefallen ist (mindestens 3 Funde in 2
+--      Sitzungen); dazu "oder kaufen", wenn ein Auktionspreis bekannt ist (Compat.auctionPrice).
+--      Die Farm-Sitzungen gehören dem eingeloggten Charakter: sie zählen nur für sein Ziel oder ein Konto-Ziel ("*").
 --   3. Alles andere mit Zahlen (Ruf, Beruf, Stufe, Ehre, Zähler) und alles, wofür die Farm-Sitzungen nicht reichen: der eigene Verlauf
 --      des Ziels. goal.eta = { { Online-Sekunden, Wert }, ... }, höchstens 20 Messpunkte, ein neuer frühestens alle 9 Minuten Spielzeit
 --      (20 Punkte reichen so etwa 3 Stunden zurück). Der Wert ist result.current. Fällt er (Gold ausgegeben, Tageswechsel), beginnt der Verlauf neu.
@@ -44,9 +45,23 @@ end
 
 -- Was am Ergebnis wächst: Zahl und Zielzahl (result.current / result.target), sonst der Anteil (progress, 0 bis 1; so läuft zum Beispiel
 -- ein Ruf-Ziel nach Stufe). Liefert den Wert und das, was noch fehlt, oder nil.
-local function measureOf(result)
+-- Stufen-Ziele (nicht "heute"): Stufe plus Erfahrungsanteil der laufenden Stufe aus dem Bestand (rec.xp / rec.xpMax, vom Snapshot gemerkt, auch bei anderen
+-- Charakteren); fehlt der Anteil, zählen ganze Stufen. Es wird nichts live gelesen, also auch nichts im Kampf.
+local function levelFraction(goal)
+  local rec = ns.db and ns.db.chars and ns.db.chars[goal.char]
+  if type(rec) ~= "table" or not (isNumber(rec.xp) and isNumber(rec.xpMax)) or rec.xpMax <= 0 then
+    return 0
+  end
+  return math.max(0, math.min(0.999, rec.xp / rec.xpMax))
+end
+
+local function measureOf(result, goal)
   if isNumber(result.current) and isNumber(result.target) then
-    return result.current, result.target - result.current, true
+    local current = result.current
+    if goal and goal.id == "level" and goal.span ~= "today" and current < result.target then
+      current = current + levelFraction(goal)
+    end
+    return current, result.target - current, true
   end
   if isNumber(result.progress) then
     return result.progress, 1 - result.progress, false
@@ -135,7 +150,7 @@ function Eta.sample(entry)
   if not ELIGIBLE[goal.id] or result.unavailable or result.done then
     return
   end
-  local value = measureOf(result)
+  local value = measureOf(result, goal)
   if not value then
     return
   end
@@ -231,8 +246,8 @@ local function itemInfo(itemID, remaining)
       count, seconds, sessions = count + got, seconds + row.seconds, sessions + 1
     end
   end
-  if count <= 0 or seconds < FARM_MIN_SECONDS then
-    return nil
+  if count < 3 or sessions < 2 or seconds < FARM_MIN_SECONDS then
+    return nil -- ein Tempo aus einem oder zwei Funden wäre Zufall: mindestens 3 Funde in 2 Sitzungen
   end
   local perHour = count / (seconds / 3600)
   return { source = "items", hours = remaining / perHour, sessions = sessions, rate = perHour }
@@ -266,12 +281,14 @@ function Eta.forEntry(entry)
   end
   local goal, result = entry.goal, entry.result
   local info
-  local value, remaining, real = measureOf(result)
+  local value, remaining, real = measureOf(result, goal)
   if ELIGIBLE[goal.id] and not result.unavailable and not result.done and value then
     if remaining > 0 then
-      if real and (goal.id == "gold" or goal.id == "goldfarm") then
+      -- Die Farm-Sitzungen gehören dem eingeloggten Charakter: nur für sein Ziel oder ein Konto-Ziel ("*") zählen sie
+      local farmOk = real and (goal.char == "*" or goal.char == ns.charKey())
+      if farmOk and (goal.id == "gold" or goal.id == "goldfarm") then
         info = goldInfo(remaining)
-      elseif real and goal.id == "items" then
+      elseif farmOk and goal.id == "items" then
         info = itemInfo(goal.param, remaining)
       end
       info = info or progressInfo(goal, value, remaining) or { nodata = true }
@@ -317,8 +334,8 @@ function Eta.evenings(hours)
   return math.max(1, math.ceil(hours / Eta.eveningHours() - 0.001))
 end
 
--- Die kurze Zeile für Leiste und Fensterzeile: "noch ≈ 2 Std. (1 Abend)", nil ohne Schätzung
-function Eta.shortText(info)
+-- Die kurze Zeile für Leiste und Fensterzeile: "noch etwa 2 Std. (1 Abend)", nil ohne Schätzung. compact: ohne die Klammer mit den Abenden
+function Eta.shortText(info, compact)
   if type(info) ~= "table" or info.nodata or not isNumber(info.hours) then
     return nil
   end
@@ -326,7 +343,7 @@ function Eta.shortText(info)
   if evenings > MAX_EVENINGS then
     return string.format(L.etaTooMany, MAX_EVENINGS)
   end
-  if info.hours < 1 then
+  if info.hours < 1 or compact then
     return string.format(L.etaShort, Eta.durationText(info.hours))
   end
   local evening = evenings == 1 and L.etaEveningOne or string.format(L.etaEveningMany, evenings)
@@ -346,7 +363,7 @@ function Eta.tipLines(info)
     if info.source == "farm" then
       lines[#lines + 1] = string.format(info.sessions == 1 and L.etaBasisFarmOne or L.etaBasisFarm, info.sessions, (ns.Farm and ns.Farm.shortMoney(info.rate) or ns.formatMoney(info.rate)))
     elseif info.source == "items" then
-      lines[#lines + 1] = string.format(info.sessions == 1 and L.etaBasisItemsOne or L.etaBasisItems, info.sessions, decimalText(info.rate))
+      lines[#lines + 1] = string.format(L.etaBasisItems, info.sessions, decimalText(info.rate))
     else
       lines[#lines + 1] = string.format(L.etaBasisProgress, Eta.durationText(info.span or 0))
     end
@@ -363,14 +380,14 @@ function Eta.tipLines(info)
   return lines
 end
 
--- Für die Fenster (geschützt): die kurze Zeile und die Zeilen für den Tooltip eines Eintrags von Goals.list. nil, nil ohne Schätzung
+-- Für die Fenster (geschützt): die kurze Zeile, die Zeilen für den Tooltip und die kurze Zeile ohne Abende (für enge Stellen) eines Eintrags von Goals.list. nil, nil ohne Schätzung
 -- (kein Ziel mit Zahlen, erreicht, Restzeit aus); bei zu wenig Daten nur der Hinweis in den Tooltip-Zeilen.
 function Eta.display(entry)
   local ok, info = ns.safe("eta:display", Eta.forEntry, entry)
   if not ok or not info then
     return nil, nil
   end
-  return Eta.shortText(info), Eta.tipLines(info)
+  return Eta.shortText(info), Eta.tipLines(info), Eta.shortText(info, true)
 end
 
 ---------------------------------------------------------------------------
@@ -392,6 +409,17 @@ local function loop()
     elseif key and at >= state.nextRound then
       state.nextRound = at + SAMPLE_GAP
       ns.safe("eta:measure", Goals.measureAll) -- alle Ziele einmal frisch lesen: so entstehen die Messpunkte auch, wenn kein Fenster offen ist
+      -- Hat sich dabei eine Schätzung geändert, zeichnen die Fenster neu (sparsam: höchstens einmal je Runde, nie im Kampf)
+      local parts = {}
+      for _, entry in ipairs(Goals.list()) do
+        parts[#parts + 1] = (entry.uid or "?") .. "=" .. tostring(Eta.shortText(Eta.forEntry(entry)))
+      end
+      local signature = table.concat(parts, "|")
+      local old = state.signature
+      state.signature = signature
+      if old ~= nil and old ~= signature and not ns.inCombat() then
+        Goals.invalidate()
+      end
     end
   end
   ns.safe("eta:schedule", ns.schedule, "etaTick", TICK_SECONDS, loop)

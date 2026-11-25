@@ -2722,8 +2722,8 @@ function Hub.refreshMenu()
   Theme.fitRow(roleButtons, 56, COLUMN_WIDTH - 12)
   set.labels.drops:SetText(L.setDrops)
   setChecked(set.drops, settings().dropInfo ~= false)
-  -- Ist weder AtlasLoot noch Questie da, sagt der Satz, was man dafür braucht
-  local hasDrops = ns.Bridges.atlasStatus() ~= "absent" or ns.Bridges.questieStatus() ~= "absent"
+  -- Ist Questie nicht da, sagt der Satz, was man dafür braucht (AtlasLoot ergänzt nur die Dropchancen)
+  local hasDrops = ns.Bridges.questieStatus() ~= "absent"
   set.whys.drops:SetText(hasDrops and L.setDropsWhy or L.setDropsWhyNone)
   set.labels.pawn:SetText(L.setPawn)
   setChecked(set.pawn, settings().usePawn == true)
