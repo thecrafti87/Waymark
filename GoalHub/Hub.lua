@@ -636,6 +636,13 @@ local function collect()
               entries[#entries + 1] = { kind = "note", text = dropLine }
             end
           end
+          -- 0.13.0: die Restzeit mit ihrer Grundlage (bei zu wenig Daten der Hinweis, was zu tun ist)
+          if ns.Eta then
+            local _, etaTips = ns.Eta.display(e)
+            if etaTips and #etaTips > 0 then
+              entries[#entries + 1] = { kind = "note", text = table.concat(etaTips, " · ") }
+            end
+          end
           local nextSeen, nextGroup, later = false, nil, 0
           for _, step in ipairs(e.result.steps) do
             if step.later and not step.blocked then
@@ -1020,6 +1027,10 @@ local function fillGoalRow(row, entry)
     row.card.setShown(true)
   end
   local reason = result.unavailable and L[result.unavailable] or result.summary or ""
+  local etaText = ns.Eta and (ns.Eta.display(e)) or nil -- 0.13.0: die kurze Restzeit hinter der Zusammenfassung
+  if etaText then
+    reason = (reason ~= "" and (reason .. " · ") or "") .. etaText
+  end
   local noteLine = (e.note and e.note ~= "") and string.format(L.goalNoteLine, e.note) or nil -- die Notiz gehört dem Spieler
   row.reason:SetText(noteLine and (reason .. "\n" .. noteLine) or reason)
   row.reason:SetWidth(245)
@@ -1620,6 +1631,12 @@ local function rowTooltip(row)
     local lines = { e.result.title or "", L[e.def.explainKey] }
     if e.result.summary then
       lines[#lines + 1] = e.result.summary
+    end
+    if ns.Eta then
+      local _, etaTips = ns.Eta.display(e) -- 0.13.0: die Restzeit mit ihrer Grundlage
+      for _, text in ipairs(etaTips or {}) do
+        lines[#lines + 1] = text
+      end
     end
     if e.note and e.note ~= "" then
       lines[#lines + 1] = string.format(L.goalNoteLine, e.note)
@@ -2919,11 +2936,13 @@ local GOAL_CHECKS = {
   { "milestones", "gsMilestones", "gsMilestonesWhy", true },
   { "celebrate", "gsCelebrate", "gsCelebrateWhy", true },
   { "sound", "gsSound", "gsSoundWhy", true },
+  { "eta", "gsEta", "gsEtaWhy", true }, -- 0.13.0
 }
 -- Regler: Name, Beschriftung, Satz, kleinster, größter Wert, Vorgabe
 local GOAL_SLIDERS = {
   { "barScale", "gsScale", "gsScaleWhy", 0.7, 1.5, 1 },
   { "barAlpha", "gsAlpha", "gsAlphaWhy", 0.3, 1, 0.9 },
+  { "eveningHours", "gsEvening", "gsEveningWhy", 1, 6, 2, 1, "etaHours" }, -- 0.13.0: Schritt 1, Anzeige "2 Std."
 }
 
 local function goalFlag(name, default)
@@ -2954,6 +2973,9 @@ function Hub.setGoalNumber(name, value)
     ns.GoalBar.applySettings()
   end
   Hub.refreshGoalMenu()
+  if name == "eveningHours" then
+    Hub.refresh() -- die Zeilen der Ziele nennen die Restzeit auch in Abenden
+  end
 end
 
 function Hub.refreshGoalMenu()
@@ -2983,7 +3005,11 @@ function Hub.refreshGoalMenu()
     if panel.sliders[entry[1]] then
       Compat.callMethod(panel.sliders[entry[1]], "SetValue", value)
     end
-    panel.values[entry[1]]:SetText(string.format(L.gsPercent, math.floor(value * 100 + 0.5)))
+    if entry[8] then
+      panel.values[entry[1]]:SetText(string.format(L[entry[8]], tostring(math.floor(value + 0.5)))) -- ganze Zahlen mit Einheit ("2 Std.")
+    else
+      panel.values[entry[1]]:SetText(string.format(L.gsPercent, math.floor(value * 100 + 0.5)))
+    end
   end
   panel.syncing = false
   setButtonText(panel.reset, L.gsReset)
@@ -2995,7 +3021,7 @@ local function buildGoalMenu()
   local panel = CreateFrame("Frame", nil, ui.frame)
   ui.goalMenu = panel
   local extra = Theme.book() and 28 or 0 -- Dunkel: der Satz zur Deckkraft braucht zwei Zeilen mehr
-  panel:SetSize(COLUMN_WIDTH * 2 + 32, 376 + extra)
+  panel:SetSize(COLUMN_WIDTH * 2 + 32, 376 + extra + 124) -- 0.13.0: Spalte 2 hat zwei Einträge mehr (Restzeit, Länge eines Abends)
   panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(panel.SetFrameStrata, panel, "DIALOG")
   panel:EnableMouse(true)
@@ -3017,7 +3043,7 @@ local function buildGoalMenu()
     panel.whys[name] = text
   end
   -- Spalte 1: Leiste (zeigen, sperren, Größe, Deckkraft, zurücksetzen), Spalte 2: Anzeige und Meldungen
-  local columns = { { "bar", "barLocked", "barScale", "barAlpha" }, { "hideDone", "milestones", "celebrate", "sound" } }
+  local columns = { { "bar", "barLocked", "barScale", "barAlpha" }, { "hideDone", "milestones", "celebrate", "sound", "eta", "eveningHours" } }
   local checkByName = {}
   for _, entry in ipairs(GOAL_CHECKS) do
     checkByName[entry[1]] = entry
@@ -3055,14 +3081,15 @@ local function buildGoalMenu()
           call(slider, "SetSize", 140, 14)
           call(slider, "SetPoint", "TOPLEFT", panel, "TOPLEFT", x + 130, y - 2)
           call(slider, "SetMinMaxValues", entry[4], entry[5])
-          call(slider, "SetValueStep", 0.05)
+          call(slider, "SetValueStep", entry[7] or 0.05)
           Theme.slider(slider, 10, 18, 0.8)
           call(slider, "SetScript", "OnValueChanged", function(_, value)
             if panel.syncing or type(value) ~= "number" then
               return
             end
             ns.safe("hub:slider", function()
-              Hub.setGoalNumber(name, math.floor(value * 20 + 0.5) / 20)
+              local step = entry[7]
+              Hub.setGoalNumber(name, step and (math.floor(value / step + 0.5) * step) or (math.floor(value * 20 + 0.5) / 20))
             end)
           end)
           panel.sliders[name] = slider

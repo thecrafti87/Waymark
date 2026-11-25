@@ -955,6 +955,44 @@ const SCENES = [
     },
   },
   {
+    id: "restzeit",
+    title: "Restzeit der Ziele („Wie lange noch?“)",
+    intro: "Die Leiste „Meine Ziele“ und das Fenster mit der Restzeit: bei Gold und Gegenständen aus den eigenen Farm-Sitzungen, sonst aus dem eigenen Verlauf des Ziels. Unten die Einstellungen „Restzeit anzeigen“ und „Ein Abend dauert“.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleGoals(env);
+      env.exec("Mock.defineItem(9001, { name = \"Seidenstoff\", quality = 1 }) Mock.enableAuctionator({ [9001] = 25000 })");
+      // Vier Farm-Sitzungen mit je einer Stunde (85 Gold pro Stunde), zwei Gegnertypen; der Seidenstoff fällt 5 mal je Stunde
+      const sessions = Array.from({ length: 4 }, (_, i) => ({
+        id: `r${i}`, started: 1700000000 - i * 86400, state: "ended", acc: 3600, coins: 850000, vendor: 0, spent: 0, unread: 0, day: "2026-11-19",
+        loot: { 9001: { id: 9001, count: 5, sold: 0, unit: 0, src: "none" } },
+        types: { Wildtier: { n: 10, coins: 600000, rest: 0, items: {}, names: {} }, Untote: { n: 10, coins: 250000, rest: 0, items: {}, names: {} } },
+      }));
+      env.exec(`local rec = ns.db.chars[ns.charKey()] rec.farm = { sessions = ${luaLit(sessions)} } ns.Farm.changed()`);
+      env.exec(`ns.db.chars[ns.charKey()].bags = { { id = 9001, count = 2 } }`);
+      make(env, { id: "items", span: "long", param: 9001, target: 12 });
+      // Der Ruf-Verlauf: 20 Minuten Spielzeit, 600 Punkte
+      env.exec(`ns.db.online = { [ns.charKey()] = 7200 } ns.Eta.state.last = GetTime()`);
+      env.exec(`for _, g in ipairs(ns.db.goals) do if g.id == "reputation" then g.eta = { { 6000, 0 }, { 7200, 600 } } end if g.id == "counter" and g.text == "Mondblumen sammeln" then g.eta = { { 5000, 0 }, { 7200, 2 } } end end`);
+      env.exec(`ns.db.settings.goals.barPoint = { point = "TOPRIGHT", rel = "TOPRIGHT", x = -12, y = -30 } ${BAR}.place()`); // die Leiste ist mit der Restzeit hoch: oben am Rand
+      env.exec("ns.Goals.invalidate() ns.GoalBar.refresh()");
+      env.advance(1);
+      env.exec("ns.GoalBar.refresh()");
+      const stages = [];
+      stages.push({ title: "Leiste mit der Restzeit über der grauen Zeile", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubGoalBar"], title: "Leiste mit Restzeit" }) });
+      // Das Fenster: Reiter Stand, das Gold-Ziel aufgeklappt (mit der Grundlage als Hinweis)
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.Hub.show() ns.Hub.setTab('stock')");
+      env.advance(1);
+      env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "goal" and e.entry.goal.id == "items" then ns.Hub.scrollTo(i - 1) return end end end)()`);
+      env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.goal.id == "items" then r._scripts.OnClick(r, "LeftButton") return end end end)()`);
+      stages.push({ title: "Fenster: Reiter Stand, das Gegenstands-Ziel aufgeklappt (Restzeit, Grundlage, Kaufpreis)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame"], title: "Fenster mit Restzeit" }) });
+      env.exec("ns.Hub.openGoalMenu()");
+      stages.push({ title: "Einstellungen „Meine Ziele“: Restzeit anzeigen, Ein Abend dauert", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame"], title: "Einstellungen", keepCheck: false }) });
+      return stages;
+    },
+  },
+  {
     id: "ablauf",
     title: "Eingabe-Ablauf „Neues Ziel“",
     intro: "Der Ablauf in drei Schritten: 1 Was willst du erreichen? 2 Einzelheiten (hier: Ruf, heute) 3 Für wann? mit Kontrollsatz.",
