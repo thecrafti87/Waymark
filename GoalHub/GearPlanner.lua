@@ -30,7 +30,7 @@ ns.GearPlanner = Planner
 local ui = {}
 Planner.ui = ui
 
-local WIN_W, WIN_H = 620, 740
+local WIN_W, WIN_H = 620, 764
 local PAD = 16
 local BTN, GAP = 40, 4
 local LIST_ROWS = 6
@@ -41,7 +41,7 @@ local FIGURE_Y = -122
 local MAX_SHARE = 4000
 
 local state = {
-  uid = nil, name = "", slots = {}, selected = nil, page = 1, message = nil, notes = {}, unchecked = {}, pendingIds = {},
+  uid = nil, name = "", slots = {}, saved = nil, suspended = false, allowHide = false, selected = nil, page = 1, message = nil, notes = {}, unchecked = {}, pendingIds = {},
 }
 Planner.state = state
 
@@ -110,7 +110,7 @@ local function reasonText(reason, name, slot)
     return string.format(L.gearErrSlot, name, Gear.slotName(slot))
   elseif reason == "gearErrClass" then
     return string.format(L.gearErrClass, name, className(classToken()))
-  elseif reason == "gearErrDual" or reason == "gearErrNotEquip" or reason == "gearErrFull" then
+  elseif reason == "gearErrDual" or reason == "gearErrNotEquip" or reason == "gearErrFull" or reason == "gearErrUnique" then
     return string.format(L[reason], name)
   end
   return L.gearErrNoItem
@@ -168,12 +168,43 @@ local function freshName()
 end
 
 -- Beginnt einen Entwurf: mit uid das gespeicherte Set, sonst ein leeres. Liefert true oder false und einen Fehlertext.
+-- Was zuletzt gespeichert (oder geladen) war: damit erkennt der Planer ungespeicherte Änderungen
+local function snapshot()
+  local copy = {}
+  for slot, id in pairs(state.slots) do
+    copy[slot] = id
+  end
+  state.saved = { name = state.name, slots = copy }
+end
+
+function Planner.isDirty()
+  local saved = state.saved
+  if not saved then
+    return false
+  end
+  if saved.name ~= state.name then
+    return true
+  end
+  for slot, id in pairs(state.slots) do
+    if saved.slots[slot] ~= id then
+      return true
+    end
+  end
+  for slot in pairs(saved.slots) do
+    if state.slots[slot] == nil then
+      return true
+    end
+  end
+  return false
+end
+
 function Planner.load(uid)
   state.selected, state.page, state.message, state.notes, state.unchecked, state.pendingIds = nil, 1, nil, {}, {}, {}
   if uid then
     local goal = GearSet.byUid(uid)
     if not goal then
       state.uid, state.name, state.slots = nil, freshName(), {}
+      snapshot()
       return false, L.gearErrGone
     end
     local _, key = myRec()
@@ -182,9 +213,11 @@ function Planner.load(uid)
       return false, string.format(L.gearErrOtherChar, rec and rec.name or tostring(goal.char))
     end
     state.uid, state.name, state.slots = uid, goal.param or "", GearSet.cleanSlots(goal.slots)
+    snapshot()
     return true
   end
   state.uid, state.name, state.slots = nil, freshName(), {}
+  state.saved = { name = state.name, slots = {} } -- ein neues Set ist erst "geändert", wenn etwas drinsteht
   return true
 end
 
@@ -195,7 +228,7 @@ local function refuse(reason, name, slot)
     args = { name, Gear.slotName(slot) }
   elseif reason == "gearErrClass" then
     args = { name, className(classToken()) }
-  elseif reason == "gearErrDual" or reason == "gearErrNotEquip" or reason == "gearErrFull" then
+  elseif reason == "gearErrDual" or reason == "gearErrNotEquip" or reason == "gearErrFull" or reason == "gearErrUnique" then
     args = { name }
   elseif reason == "gearErrTwoHand" then
     args = {}
@@ -228,8 +261,14 @@ function Planner.assign(slot, input)
   if slot == 17 and state.slots[16] and Gear.isTwoHand(Compat.itemDetails(state.slots[16])) then
     return refuse("gearErrTwoHand")
   end
+  if GearSet.takenUnique(state.slots, id, slot) then
+    return refuse("gearErrUnique", name)
+  end
   state.slots[slot] = id
   state.unchecked[slot] = (fits == nil) and id or nil -- noch nicht geladen: wird geprüft, sobald das Spiel ihn liefert
+  if fits == nil then
+    Planner.watchPending()
+  end
   state.selected = slot
   if slot == 16 and Gear.isTwoHand(details) and state.slots[17] then
     state.slots[17] = nil
@@ -338,6 +377,7 @@ function Planner.importText(text)
       end
     end
     state.slots, state.unchecked, state.pendingIds = slots, unchecked, {}
+    Planner.watchPending()
     if parsed.name then
       state.name = parsed.name
     end
@@ -354,9 +394,13 @@ function Planner.importText(text)
   for _, entry in ipairs(result.unclear) do
     state.notes[#state.notes + 1] = reasonText(entry.why, itemName(entry.id), 1)
   end
+  if result.cleared17 then
+    state.notes[#state.notes + 1] = L.gearNoteTwoHandList
+  end
   for _, id in ipairs(result.pending) do
     state.pendingIds[#state.pendingIds + 1] = id
   end
+  Planner.watchPending()
   say("gearMsgImportList", result.placed, #result.unclear, #result.pending)
   return result.placed > 0 or #result.pending > 0
 end
@@ -407,6 +451,44 @@ function Planner.revalidate()
   return changed
 end
 
+-- Ein Gegenstand, den das Spiel nach etwa 30 Sekunden noch nicht geliefert hat, gibt es vermutlich nicht: er wird mit einem Hinweis entfernt.
+local PENDING_WAIT = 30
+
+function Planner.expirePending()
+  if inCombat() then
+    Planner.watchPending()
+    return false
+  end
+  local changed = false
+  for slot, id in pairs(state.unchecked) do
+    if state.slots[slot] == id and not Compat.itemDetails(id) then
+      state.slots[slot], state.unchecked[slot] = nil, nil
+      state.notes[#state.notes + 1] = string.format(L.gearNoteUnknownId, id)
+      changed = true
+    end
+  end
+  for _, id in ipairs(state.pendingIds) do
+    if not Compat.itemDetails(id) then
+      state.notes[#state.notes + 1] = string.format(L.gearNoteUnknownId, id)
+      changed = true
+    end
+  end
+  state.pendingIds = {}
+  if changed then
+    render()
+  end
+  return changed
+end
+
+-- Merkt sich, dass noch Gegenstände geladen werden: nach 30 Sekunden gelten die übrigen als unbekannt
+function Planner.watchPending()
+  if next(state.unchecked) ~= nil or #state.pendingIds > 0 then
+    ns.schedule("gearplanner:pending", PENDING_WAIT, function()
+      ns.safe("gearplanner:expire", Planner.expirePending)
+    end)
+  end
+end
+
 -- Speichert den Entwurf: legt das Ziel an oder ändert es. Liefert das Ziel oder nil und einen Fehler-Schlüssel.
 function Planner.save()
   if inCombat() then
@@ -424,6 +506,7 @@ function Planner.save()
   end
   state.uid = goal.uid
   state.name = goal.param
+  snapshot()
   say("gearMsgSaved", goal.param)
   if Hub.refreshGoals then
     Hub.refreshGoals()
@@ -561,8 +644,13 @@ local function onSlotClick(slot, mouse)
   else
     state.selected = slot
     state.page = 1
-    if ui.itemEdit then
-      Compat.callMethod(ui.itemEdit, "SetFocus") -- so landet ein Umschalt-Klick auf einen Gegenstand gleich im Feld
+    -- Nur ein Umschalt-Klick auf den Platz setzt den Fokus ins Feld (dann landet der nächste Umschalt-Klick auf einen Gegenstand dort);
+    -- ein normaler Klick wählt nur den Platz
+    if ui.itemEdit and Compat.has("IsShiftKeyDown") then
+      local okShift, shift = pcall(IsShiftKeyDown)
+      if okShift and shift == true then
+        Compat.callMethod(ui.itemEdit, "SetFocus")
+      end
     end
   end
   render()
@@ -813,8 +901,22 @@ local function build()
   ui.shareLabel = makeText(frame, "label")
   ui.shareLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, shareY)
   ui.shareLabel:SetWidth(CONTENT_W)
-  ui.share = newEdit(frame, CONTENT_W, MAX_SHARE, nil)
-  ui.share:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, shareY - 16)
+  -- Mehrzeilig in einem Scroll-Feld (Annahme, im Spiel prüfen: ein EditBox mit SetMultiLine als Kind eines ScrollFrame ohne Vorlage, wie bei
+  -- Textfeldern anderer Addons; das Mausrad blättert)
+  ui.shareScroll = CreateFrame("ScrollFrame", nil, frame)
+  ui.shareScroll:SetSize(CONTENT_W, 44)
+  ui.shareScroll:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, shareY - 16)
+  ui.share = newEdit(ui.shareScroll, CONTENT_W, MAX_SHARE, nil)
+  ui.share:SetHeight(44)
+  pcall(ui.share.SetMultiLine, ui.share, true)
+  pcall(ui.shareScroll.SetScrollChild, ui.shareScroll, ui.share)
+  pcall(ui.shareScroll.EnableMouseWheel, ui.shareScroll, true)
+  ui.shareScroll:SetScript("OnMouseWheel", function(self, delta)
+    local okGet, current = pcall(self.GetVerticalScroll, self)
+    if okGet and type(current) == "number" then
+      pcall(self.SetVerticalScroll, self, math.max(0, current - delta * 14))
+    end
+  end)
   ui.editBoxes[#ui.editBoxes + 1] = ui.share
   ui.shareMake = newButton(frame, 170, 22, function()
     ui.share:SetText(Planner.exportText())
@@ -823,14 +925,14 @@ local function build()
     say("gearMsgExported")
     render()
   end, "small")
-  ui.shareMake:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, shareY - 44)
+  ui.shareMake:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, shareY - 66)
   ui.shareRead = newButton(frame, 170, 22, function()
     Planner.importText(ui.share:GetText())
     render()
   end, "small")
   ui.shareRead:SetPoint("LEFT", ui.shareMake, "RIGHT", 6, 0)
   ui.shareWhy = makeText(frame, "note")
-  ui.shareWhy:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, shareY - 70)
+  ui.shareWhy:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, shareY - 92)
   ui.shareWhy:SetWidth(CONTENT_W)
   ui.shareWhy:SetHeight(28)
   pcall(ui.shareWhy.SetWordWrap, ui.shareWhy, true)
@@ -838,10 +940,10 @@ local function build()
 
   -- Meldung, Hinweise zum Einlesen und Fuß
   ui.message = makeText(frame, "rowTitle")
-  ui.message:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -656)
+  ui.message:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -678)
   ui.message:SetWidth(CONTENT_W)
   ui.notes = makeText(frame, "note")
-  ui.notes:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -674)
+  ui.notes:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -696)
   ui.notes:SetWidth(CONTENT_W)
   ui.notes:SetHeight(28)
   pcall(ui.notes.SetWordWrap, ui.notes, true)
@@ -880,10 +982,46 @@ local function build()
   attachTip(ui.close, function()
     return L.gearCloseWhy
   end)
+  -- Rückfrage bei ungespeicherten Änderungen (Verwerfen / Zurück), eigenes kleines Fenster im Stil der anderen
+  ui.confirm = CreateFrame("Frame", nil, frame)
+  ui.confirm:SetSize(380, 120)
+  ui.confirm:SetPoint("CENTER", frame, "CENTER", 0, 0)
+  pcall(ui.confirm.SetFrameStrata, ui.confirm, "FULLSCREEN_DIALOG")
+  ui.confirm:EnableMouse(true)
+  Theme.window(ui.confirm, { popup = true, alpha = 0.99 })
+  ui.confirmText = makeText(ui.confirm, "rowTitle")
+  ui.confirmText:SetPoint("TOP", ui.confirm, "TOP", 0, -16)
+  ui.confirmText:SetWidth(340)
+  ui.confirmDiscard = newButton(ui.confirm, 150, 24, function()
+    ui.confirm:Hide()
+    local action = state.confirmAction
+    state.confirmAction = nil
+    if action then
+      action()
+    end
+  end, "primary")
+  ui.confirmDiscard:SetPoint("BOTTOMLEFT", ui.confirm, "BOTTOMLEFT", 20, 16)
+  ui.confirmBack = newButton(ui.confirm, 150, 24, function()
+    state.confirmAction = nil
+    ui.confirm:Hide()
+  end)
+  ui.confirmBack:SetPoint("BOTTOMRIGHT", ui.confirm, "BOTTOMRIGHT", -20, 16)
+  ui.confirm:Hide()
   frame:SetScript("OnHide", function()
     Compat.callMethod(ui.itemEdit, "ClearFocus")
     Compat.callMethod(ui.share, "ClearFocus")
     kit.hideTip()
+    if state.allowHide then
+      ui.confirm:Hide()
+      return
+    end
+    if Planner.isDirty() then
+      -- Esc oder Schließen mit ungespeicherten Änderungen: das Fenster bleibt, die Rückfrage kommt
+      frame:Show()
+      Planner.ask(function()
+        Planner.hide()
+      end)
+    end
   end)
   if type(UISpecialFrames) == "table" then
     table.insert(UISpecialFrames, "GoalHubGearPlanner")
@@ -1009,21 +1147,41 @@ Planner.render = render
 ---------------------------------------------------------------------------
 
 -- Öffnet den Planer: mit uid das gespeicherte Set zum Ändern, ohne ein neues. Im Kampf öffnet er nicht.
-function Planner.open(uid)
+function Planner.open(uid, forced)
   if inCombat() then
     ns.print(L.restsInCombat)
     return false
   end
-  local ok, err = Planner.load(uid)
-  if not ok then
-    ns.print(err)
-    return false
+  -- Ist schon ein anderes Set mit Änderungen offen, fragt der Planer erst
+  if not forced and Planner.isOpen() then
+    if uid == state.uid then
+      render() -- dasselbe Set ist schon offen: nichts wird neu geladen
+      return true
+    end
+    if Planner.isDirty() then
+      Planner.ask(function()
+        Planner.open(uid, true)
+      end)
+      return false
+    end
+  end
+  local resume = state.suspended and uid == state.uid
+  state.suspended = false
+  if not resume then
+    local ok, err = Planner.load(uid)
+    if not ok then
+      ns.print(err)
+      return false
+    end
   end
   if not ui.frame then
     build()
   end
-  ui.share:SetText("")
-  ui.itemEdit:SetText("")
+  if not resume then
+    ui.share:SetText("")
+    ui.itemEdit:SetText("")
+  end
+  ui.confirm:Hide()
   ui.frame:Show()
   -- Ist der Bildschirm zu klein, wird das Fenster verkleinert (eigene Rechnung wie im Assistenten)
   local scale = 1
@@ -1036,6 +1194,28 @@ function Planner.open(uid)
   Compat.callMethod(ui.frame, "SetScale", (type(scale) == "number" and scale > 0.3) and scale or 1)
   render()
   return true
+end
+
+-- Fragt, ob ungespeicherte Änderungen verworfen werden sollen; bei "Verwerfen" läuft action
+function Planner.ask(action)
+  state.confirmAction = action
+  if ui.confirm then
+    ui.confirmText:SetText(L.gearConfirmText)
+    setButtonText(ui.confirmDiscard, L.gearConfirmDiscard)
+    setButtonText(ui.confirmBack, L.gearConfirmBack)
+    ui.confirm:Show()
+  end
+end
+
+-- Schließt das Fenster ohne Rückfrage (der Entwurf bleibt im Speicher, wenn suspend: so bei Kampfbeginn)
+function Planner.hide(suspend)
+  if not ui.frame then
+    return
+  end
+  state.allowHide = true
+  state.suspended = suspend == true
+  ui.frame:Hide()
+  state.allowHide = false
 end
 
 function Planner.isOpen()
@@ -1056,9 +1236,10 @@ ns.addHook("language", function()
   end
 end)
 
+-- Bei Kampfbeginn schließt das Fenster (wie die anderen); der Entwurf bleibt, beim nächsten Öffnen nach dem Kampf ist er wieder da
 ns.addHook("combatStart", function()
   if Planner.isOpen() then
-    render()
+    Planner.hide(true)
   end
 end)
 

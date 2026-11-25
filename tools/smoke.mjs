@@ -16169,7 +16169,7 @@ function ablaufP140_Ausruestung(env) {
     rec.bags = { { id = 8002, count = 1, bag = 0, slot = 1 }, { id = 8017, count = 1, bag = 0, slot = 2 } }
     rec.bank = { { id = 8003, count = 1, bag = 6, slot = 1 } }`);
   let res = setOf(saved.uid);
-  same("P140 Fortschritt: 3 von 7 Plätzen angelegt (Kopf und beide Ringe, auch vertauscht), 3 liegen bereit, 1 fehlt", [res.result.summary, res.result.done, res.result.valueText], ["3 von 7 Plätzen angelegt · 3 liegen bereit · 1 fehlen", false, "3 / 7"]);
+  same("P140 Fortschritt: 3 von 7 Plätzen angelegt (Kopf und beide Ringe, auch vertauscht), 3 liegen bereit, 1 fehlt", [res.result.summary, res.result.done, res.result.valueText], ["3 von 7 Plätzen angelegt · bereit: 3 · fehlt noch: 1", false, "3 / 7"]);
   same("P140 Fortschritt: Anteil", Math.round(res.result.progress * 1000) / 1000, Math.round(3 / 7 * 1000) / 1000);
   same("P140 Schritt Kopf: angelegt", [step(res, 1).done, step(res, 1).title], [true, "Testhelm (Kopf): angelegt"]);
   same("P140 Schritt Ring: der vertauschte Ring zählt als angelegt", [step(res, 11).done, step(res, 12).done], [true, true]);
@@ -16199,16 +16199,18 @@ function ablaufP140_Ausruestung(env) {
   recordHooks(env);
   gearRec(env, `rec.equipped[2] = { id = 8002 } rec.equipped[3] = { id = 8003 } rec.equipped[5] = { id = 8005 } rec.equipped[16] = { id = 8017 } rec.bags = {} rec.bank = {}`);
   res = setOf(saved.uid);
-  same("P140 alles angelegt: erreicht, 7 von 7", [res.result.done, res.result.summary, res.result.progress], [true, "7 von 7 Plätzen angelegt · 0 liegen bereit · 0 fehlen", 1]);
+  same("P140 alles angelegt: erreicht, 7 von 7", [res.result.done, res.result.summary, res.result.progress], [true, "7 von 7 Plätzen angelegt · bereit: 0 · fehlt noch: 0", 1]);
   same("P140 erreicht: das Ziel meldet sich einmal", env.ev("Mock.events").filter((e) => e[0] === "done").length, 1);
 
   // --- Ändern, Namen, Entfernen ---
   env.exec(`${P}.load(${JSON.stringify(saved.uid)})`);
   same("P140 Set zum Ändern laden: Name und Plätze kommen zurück", env.ev(`{ ${P}.state.name, ${GS}.count(${P}.state.slots), ${P}.state.uid }`), ["Test: Raid, Phase 1 = 50%x", 7, saved.uid]);
+  env.exec(`ns.Goals.byUid(${JSON.stringify(saved.uid)}).eta = { { 1, 1 } }`);
   env.exec(`${P}.clear(12) ${P}.state.name = "Neuer Name"`);
   const changed = env.ev(`(function() local g = ${P}.save() return { uid = g.uid, param = g.param, n = #ns.db.goals } end)()`);
   same("P140 Ändern: dasselbe Ziel, neuer Name, kein zweites Ziel", changed, { uid: saved.uid, param: "Neuer Name", n: 1 });
   res = setOf(saved.uid);
+  same("P140 N8 Ändern: der Verlauf der Restzeit beginnt neu", env.ev(`ns.Goals.byUid(${JSON.stringify(saved.uid)}).eta == nil`), true);
   same("P140 Ändern: der Titel und die Plätze folgen", [res.result.title, res.result.target], ["Ausrüstungsset „Neuer Name“", 6]);
   same("P140 Ändern: das Ziel meldet sich nach der Änderung wieder, wenn es erreicht ist", env.ev(`ns.Goals.byUid(${JSON.stringify(saved.uid)}).announced`), true);
   // Zweites Set mit demselben Namen
@@ -16254,10 +16256,10 @@ function ablaufP140_Ausruestung(env) {
   same("P140 Export: das Format mit sicher kodiertem Namen", text, "GH1:set:Raid%3A Phase 1%2C 50%25 %3D gut:1=8001,11=8013,16=8017");
   env.exec(`${P}.state.name = "andere" ${P}.state.slots = {}`);
   same("P140 Import des eigenen Formats: Name und Plätze kommen zurück", [env.ev(`${P}.importText(${JSON.stringify(text)})`), env.ev(`{ ${P}.state.name }`), slots()], [true, ["Raid: Phase 1, 50% = gut"], { 1: 8001, 11: 8013, 16: 8017 }]);
-  same("P140 Import: der Satz sagt, was eingelesen wurde", env.ev(`${P}.messageText()`), "3 Plätze eingelesen, 0 Einträge unbrauchbar.");
+  same("P140 Import: der Satz sagt, was eingelesen wurde", env.ev(`${P}.messageText()`), "Eingelesen (Plätze): 3, unbrauchbar: 0.");
   // Eigenes Format mit Fehlern: falscher Platz, unbekannter Platz, Unsinn
   env.exec(`${P}.importText("GH1:set:Fehler:1=8001,2=8001,99=8002,abc,5=8020,3=")`);
-  same("P140 Import mit Fehlern: nur Brauchbares bleibt, der Rest wird gezählt und erklärt", [slots(), env.ev(`${P}.messageText()`)], [{ 1: 8001 }, "1 Plätze eingelesen, 5 Einträge unbrauchbar."]);
+  same("P140 Import mit Fehlern: nur Brauchbares bleibt, der Rest wird gezählt und erklärt", [slots(), env.ev(`${P}.messageText()`)], [{ 1: 8001 }, "Eingelesen (Plätze): 1, unbrauchbar: 5."]);
   ok("P140 Import mit Fehlern: Hinweise zu den abgelehnten Gegenständen", env.ev(`${P}.state.notes`).length === 2, env.ev(`${P}.state.notes`));
   // Nachsichtig: Links, Nummern, Text drumherum
   env.exec(`${P}.clearAll() ${P}.state.name = "Liste"`);
@@ -16266,7 +16268,7 @@ function ablaufP140_Ausruestung(env) {
   env.exec("Mock.setItemMissing(8030, true)");
   same("P140 nachsichtiger Import: was passt, wird verteilt", [env.ev(`${P}.importText(${luaLit(mess)})`), slots()], [true, { 1: 8001, 11: 8013, 12: 8014, 13: 8015, 14: 8016 }]);
   same("P140 nachsichtiger Import: unklare Gegenstände (Platte, Brief) bekommen einen Hinweis, der noch nicht geladene wartet", [env.ev(`${P}.state.notes`), env.ev(`${P}.state.pendingIds`)], [["„Testplattenbrust“ kann deine Klasse (Jäger) nicht tragen.".replace("Jäger", env.ev(`${P}.state.notes[1]`).match(/\((.+)\)/)[1]), "„Testbrief“ lässt sich nicht anlegen."], [8030]]);
-  same("P140 nachsichtiger Import: der Satz", env.ev(`${P}.messageText()`), "5 zugeordnet, 2 ohne Platz, 1 noch nicht geladen.");
+  same("P140 nachsichtiger Import: der Satz", env.ev(`${P}.messageText()`), "Zugeordnet: 5, ohne Platz: 2, noch nicht geladen: 1.");
   env.exec("Mock.deliverItem(8030)");
   env.advance(2);
   env.exec(`${P}.revalidate()`);
@@ -16319,9 +16321,9 @@ function ablaufP140_Ausruestung(env) {
   gearRec(env, `rec.equipped = { [13] = { id = 8016 }, [14] = { id = 8015 }, [16] = { id = 8022 }, [17] = { id = 8018 } } rec.bags = {} rec.bank = {}`);
   env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "Paare", title = "Paare", slots = { [13] = 8015, [14] = 8016, [16] = 8018, [17] = 8022 } })`);
   const pairs = env.ev(`(function() for _, x in ipairs(ns.Goals.list()) do if x.goal.param == "Paare" then return { summary = x.result.summary, done = x.result.done } end end end)()`);
-  same("P140 Schmuck und Einhandwaffen, an der anderen Hand angelegt, zählen als angelegt", pairs, { summary: "4 von 4 Plätzen angelegt · 0 liegen bereit · 0 fehlen", done: true });
+  same("P140 Schmuck und Einhandwaffen, an der anderen Hand angelegt, zählen als angelegt", pairs, { summary: "4 von 4 Plätzen angelegt · bereit: 0 · fehlt noch: 0", done: true });
   gearRec(env, `rec.equipped = { [13] = { id = 8016 }, [14] = { id = 8016 }, [16] = { id = 8018 }, [17] = { id = 8018 } }`);
-  same("P140 derselbe Gegenstand zweimal angelegt ersetzt nicht den zweiten: es zählt, was wirklich passt", env.ev(`(function() for _, x in ipairs(ns.Goals.list()) do if x.goal.param == "Paare" then return x.result.summary end end end)()`), "2 von 4 Plätzen angelegt · 0 liegen bereit · 2 fehlen");
+  same("P140 derselbe Gegenstand zweimal angelegt ersetzt nicht den zweiten: es zählt, was wirklich passt", env.ev(`(function() for _, x in ipairs(ns.Goals.list()) do if x.goal.param == "Paare" then return x.result.summary end end end)()`), "2 von 4 Plätzen angelegt · bereit: 0 · fehlt noch: 2");
   env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
 
   // --- Fenster ---
@@ -16335,10 +16337,10 @@ function ablaufP140_Ausruestung(env) {
   const btn = (slot) => `${P}.ui.slotButtons[${slot}]`;
   const click = (slot, mouse = "LeftButton") => env.exec(`local b = ${btn(slot)} b._scripts.OnClick(b, ${JSON.stringify(mouse)})`);
   click(1);
-  same("P140 Klick wählt den Platz: Titel, Liste aus dem eigenen Bestand (nur Passendes), Feld hat den Fokus", [ui("slotTitle:GetText()"), ui("listRows[1].entry.id"), ui("listRows[2]:IsShown()"), ui("itemEdit:HasFocus()")], ["Kopf", 8001, false, true]);
+  same("P140 Klick wählt den Platz: Titel, Liste aus dem eigenen Bestand (nur Passendes), das Feld bekommt keinen Fokus", [ui("slotTitle:GetText()"), ui("listRows[1].entry.id"), ui("listRows[2]:IsShown()"), ui("itemEdit:HasFocus()")], ["Kopf", 8001, false, false]);
   same("P140 die Liste nennt, wo der Gegenstand liegt", env.ev(`ns.Hub.buttonText(${P}.ui.listRows[1])`), "Testhelm (angelegt)");
   env.exec(`local r = ${P}.ui.listRows[1] r._scripts.OnClick(r)`);
-  same("P140 Wahl aus der Liste belegt den Platz", [slots(), ui("progress:GetText()")], [{ 1: 8001 }, "1 von 1 Plätzen angelegt · 0 liegen bereit · 0 fehlen"]);
+  same("P140 Wahl aus der Liste belegt den Platz", [slots(), ui("progress:GetText()")], [{ 1: 8001 }, "1 von 1 Plätzen angelegt · bereit: 0 · fehlt noch: 0"]);
   // Ziehen
   env.exec(`Mock.cursorInfo = { "item", 8003 } Mock.cursorClears = 0 local b = ${btn(3)} b._scripts.OnReceiveDrag(b)`);
   same("P140 Ziehen auf einen Platz belegt ihn und räumt den Mauszeiger auf", [slots()[3], env.ev("Mock.cursorClears")], [8003, 1]);
@@ -16346,7 +16348,9 @@ function ablaufP140_Ausruestung(env) {
   same("P140 Ziehen auf den falschen Platz: abgelehnt, die Meldung steht im Fenster", [slots()[9], ui("message:GetText()")], [undefined, "„Testschultern“ passt nicht an den Platz „Handgelenke“."]);
   env.exec("Mock.cursorInfo = nil");
   // Umschalt-Klick: ein Link kommt ins Feld des gewählten Platzes
+  env.exec("Mock.shift = true");
   click(2);
+  env.exec("Mock.shift = false");
   env.exec(`ChatEdit_InsertLink(Mock.link(8002))`);
   same("P140 Umschalt-Klick auf einen Gegenstand setzt ihn in den gewählten Platz ein, das Feld ist danach leer", [slots()[2], ui("itemEdit:GetText()")], [8002, ""]);
   // Nummer tippen
@@ -16369,13 +16373,13 @@ function ablaufP140_Ausruestung(env) {
   env.exec("Mock.ctrl = false");
   env.exec("Mock.dressUps = {} local b = " + P + ".ui.tryAll b._scripts.OnClick(b)");
   same("P140 'Ganzes Set anprobieren': ein Aufruf je belegtem Platz, in der Reihenfolge der Plätze", env.ev("Mock.dressUps"), ["item:8001", "item:8002", "item:8003"]);
-  same("P140 ... und der Satz dazu", ui("message:GetText()"), "3 Gegenstände in der Anprobe.");
+  same("P140 ... und der Satz dazu", ui("message:GetText()"), "Zur Anprobe geschickt: 3");
   env.exec("Mock.dressUps = {} DressUpItemLink = nil local b = " + P + ".ui.tryAll b._scripts.OnClick(b)");
   same("P140 ohne die Anprobe im Spiel: kein Fehler, ein Satz sagt es", [env.ev("#Mock.dressUps"), ui("message:GetText()")], [0, "Die Anprobe gibt es in dieser Spielfassung nicht."]);
   env.exec("DressUpItemLink = function(link) Mock.dressUps[#Mock.dressUps + 1] = link return true end");
   // Aktuelle Ausrüstung übernehmen, Tooltip des Platzes
   env.exec(`local b = ${P}.ui.adopt b._scripts.OnClick(b)`);
-  same("P140 'Aktuelle Ausrüstung übernehmen' ersetzt den Entwurf durch das Angelegte", [slots(), ui("message:GetText()")], [{ 1: 8001, 2: 8002 }, "2 angelegte Gegenstände übernommen."]);
+  same("P140 'Aktuelle Ausrüstung übernehmen' ersetzt den Entwurf durch das Angelegte", [slots(), ui("message:GetText()")], [{ 1: 8001, 2: 8002 }, "Aus der angelegten Ausrüstung übernommen: 2"]);
   env.exec(`Mock.clearTip() local b = ${btn(3)} b._scripts.OnEnter(b)`);
   ok("P140 der Tooltip eines leeren Platzes nennt den Platz und die Bedienung", env.ev("Mock.tipCalls()").some((t) => /Schultern/.test(t)) && env.ev("Mock.tipCalls()").some((t) => /Rechtsklick: leeren/.test(t)), env.ev("Mock.tipCalls()"));
   // Teilen im Fenster
@@ -16390,7 +16394,7 @@ function ablaufP140_Ausruestung(env) {
   same("P140 ... und meldet es", ui("message:GetText()"), "Set „Eingelesen“ gespeichert. Den Fortschritt siehst du bei deinen Zielen.");
 
   // --- Zielzeile im Hauptfenster und Menü: Set bearbeiten ---
-  env.exec(`${P}.ui.frame:Hide()`);
+  env.exec(`${P}.hide()`);
   const uid = env.ev("ns.db.goals[1].uid");
   env.exec("ns.Hub.show() ns.Hub.setTab('stock')");
   env.advance(1);
@@ -16405,7 +16409,7 @@ function ablaufP140_Ausruestung(env) {
   same("P140 das Menü des Ziels bietet 'Set bearbeiten' (nur bei Sets)", [env.ev("ns.GoalBar.ui.menu.items.gearedit:IsShown()"), env.ev("ns.GoalBar.ui.menu.items.loot:IsShown()")], [true, false]);
   env.exec("local b = ns.GoalBar.ui.menu.items.gearedit b._scripts.OnClick(b)");
   same("P140 das Menü öffnet den Planer", [ui("frame:IsShown()"), env.ev(`${P}.state.uid`)], [true, uid]);
-  env.exec(`${P}.ui.frame:Hide()`);
+  env.exec(`${P}.hide()`);
 
   // --- Assistent: die Kachel ---
   env.exec("ns.GoalWizard.open()");
@@ -16413,7 +16417,7 @@ function ablaufP140_Ausruestung(env) {
   same("P140 Assistent: eine Kachel mehr, 'Ausrüstungsset' mit dem Satz 'wofür'", [tiles, env.ev("ns.GoalWizard.ui.tileList[11].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[11].why:GetText()")], [11, "Ausrüstungsset", "Plane ein Set und sieh, was noch fehlt."]);
   env.exec("local t = ns.GoalWizard.ui.tileList[11] t._scripts.OnClick(t)");
   same("P140 Assistent: die Kachel schließt ihn und öffnet den Planer mit einem neuen Set", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), ui("frame:IsShown()"), env.ev(`${P}.state.uid == nil`), ui("nameEdit:GetText()")], [false, true, true, "Mein Set"]);
-  env.exec(`${P}.ui.frame:Hide()`);
+  env.exec(`${P}.hide()`);
 
   // --- Kampf ---
   env.exec("Mock.setCombat(true)");
@@ -16421,17 +16425,96 @@ function ablaufP140_Ausruestung(env) {
   env.exec(`${P}.open()`);
   same("P140 Kampf: der Planer öffnet nicht und liest nichts", [ui("frame:IsShown()"), env.ev("Mock.reads")], [false, reads]);
   env.exec("Mock.setCombat(false)");
-  env.exec(`${P}.open()`);
+  env.exec(`${P}.open() ${P}.assign(1, 8001)`);
   env.exec("Mock.setCombat(true)");
   const readsOpen = env.ev("Mock.reads");
-  env.exec("local b = " + btn(1) + " b._scripts.OnClick(b, 'LeftButton')");
-  same("P140 Kampf: ein offenes Fenster bleibt offen, zeigt den Hinweis und reagiert nicht", [ui("frame:IsShown()"), ui("message:GetText()"), env.ev(`${P}.state.selected`), env.ev(`select(1, ${P}.assign(1, 8001))`)], [true, "Im Kampf geht das nicht, gleich wieder.", null, false]);
-  same("P140 Kampf: Anprobe und Speichern tun nichts", [env.ev(`${P}.tryOn(nil)`), env.ev(`select(2, ${P}.save())`)], [0, "goalErrCombat"]);
+  same("P140 Kampf: das offene Fenster schließt bei Kampfbeginn, der Entwurf bleibt (keine Rückfrage)", [ui("frame:IsShown()"), ui("confirm:IsShown()"), slots()], [false, false, { 1: 8001 }]);
+  same("P140 Kampf: Zuweisen, Anprobe und Speichern tun nichts", [env.ev(`select(1, ${P}.assign(2, 8002))`), env.ev(`${P}.tryOn(nil)`), env.ev(`select(2, ${P}.save())`)], [false, 0, "goalErrCombat"]);
   same("P140 Kampf: nichts gelesen", env.ev("Mock.reads"), readsOpen);
   env.exec("Mock.setCombat(false)");
   env.advance(1);
-  ok("P140 nach dem Kampf geht es weiter", env.ev(`select(1, ${P}.assign(1, 8001))`) === true, null);
+  env.exec(`${P}.open()`);
+  same("P140 nach dem Kampf ist der Entwurf wieder da", [ui("frame:IsShown()"), slots()], [true, { 1: 8001 }]);
+  env.exec(`${P}.hide()`);
+
+  // --- Gutachten: Sets und "Bessere Ausrüstung" / "Wertvolles" (M1, M2) ---
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  const me = env.ev("{ ns.db.chars[ns.charKey()].realm, ns.db.chars[ns.charKey()].faction }");
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = ${JSON.stringify(me[0])}, faction = ${JSON.stringify(me[1])}, class = "HUNTER", level = 60, money = 1, seen = { bags = time(), equipped = time() }, bags = {}, equipped = {}, bank = {}, mail = {} }`);
+  env.exec(`Mock.defineItem(8060, { name = 'Beste Kette', quality = 4, ilvl = 60, minLevel = 1, equipLoc = 'INVTYPE_NECK', classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 50 } })
+    Mock.defineItem(8050, { name = 'Alte Kette', quality = 2, ilvl = 5, minLevel = 1, equipLoc = 'INVTYPE_NECK', classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 1 } })`);
+  gearRec(env, `rec.equipped = { [2] = { id = 8050, link = Mock.link(8050) }, [3] = { id = 8051, link = Mock.link(8051) }, [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } }
+    rec.bags = { { id = 8002, count = 1, bag = 0, slot = 1, bound = false, link = Mock.link(8002) }, { id = 8060, count = 1, bag = 0, slot = 2, bound = false, link = Mock.link(8060) },
+      { id = 8013, count = 1, bag = 0, slot = 3, bound = false, link = Mock.link(8013) } } rec.bank = {} rec.mail = {}`);
+  env.exec("ns.Treasures.invalidate()");
+  const rulesOf = (id) => findAll(env).finds.filter((f) => f.itemID === id).map((f) => `${f.rule}:${f.action}`).sort();
+  same("P140 M1 ohne Set: der Ring in der Tasche wird dem Twink angeboten (Vorprobe)", rulesOf(8013), ["gearUpgrade:send"]);
+  env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "M1", title = "M1", slots = { [2] = 8002, [11] = 8013 } })`);
+  env.exec("ns.Treasures.invalidate()");
+  same("P140 M1 mit Set: der Ring wird nie an einen anderen Charakter geraten, das Set meldet ihn für mich", rulesOf(8013), ["gearSet:equip"]);
+  same("P140 M1 die Kette im Set, die den Platz an eine bessere verliert: gemeldet wird die bessere, das Set meldet seine (nicht nur Kandidat)", [rulesOf(8060), rulesOf(8002)], [["gearUpgrade:equip"], ["gearSet:equip"]]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  // M2: Set-Teile werden nicht zum Verkauf angeboten, auch nicht, wenn das Set zu einem anderen Charakter gehört
+  env.exec(`Mock.enableAuctionator({ [8014] = 900000 }) ns.db.settings.minValue = 1000`);
+  env.exec(`ns.db.chars["Zweit-Testrealm"].equipped = { [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } } ns.Goals.invalidate()`); // der Twink hat gute Ringe: der Ring ist keine Verbesserung für ihn
+  gearRec(env, `rec.bags = { { id = 8014, count = 1, bag = 0, slot = 1, bound = false, link = Mock.link(8014) } }`);
+  env.exec("ns.Treasures.invalidate()");
+  same("P140 M2 ohne Set: der wertvolle ungebundene Ring wird zum Verkauf angeboten (Vorprobe)", rulesOf(8014), ["valuables:sell"]);
+  env.exec(`ns.db.goals[#ns.db.goals + 1] = { id = "gearset", uid = "gx2", char = "Zweit-Testrealm", span = "long", param = "Twink", text = "Twink", slots = { [12] = 8014 } } ns.Goals.invalidate()`);
+  env.exec("ns.Treasures.invalidate()");
+  same("P140 M2 mit dem Set eines anderen Charakters: kein 'verkaufen'", rulesOf(8014), []);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+
+  // --- Gutachten: Einzigartiges, Beidhändigkeit, Namen, Laden ---
+  env.exec(`Mock.defineItem(8070, { name = 'Einzigartiger Siegelring', quality = 3, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, unique = true })
+    Mock.defineItem(8071, { name = 'Nebenhandschwert', quality = 3, minLevel = 1, equipLoc = 'INVTYPE_WEAPONOFFHAND', classID = 2, subclassID = 7 })`);
+  env.exec(`${P}.load()`);
+  assign(11, 8070);
+  const uniq = assign(12, 8070);
+  same("P140 N9 ein einzigartiger Gegenstand wird nicht zweimal eingeplant (nur mit Auskunft des Spiels: modern)", [uniq.ok, env.variant === "modern" ? /einzigartig/.test(uniq.text) : true], env.variant === "modern" ? [false, true] : [true, true]);
+  same("P140 N4 Nebenhandwaffe ohne Beidhändigkeit: eigener Text", [fits(8071, 17, "WARLOCK"), fits(8071, 17, "HUNTER").ok], [{ ok: false, why: "gearErrDual" }, true]);
+  same("P140 N9 ungültiges UTF-8 im Namen wird abgelehnt", env.ev(`{ ${GS}.cleanName("a\\255b") }`), { 2: "gearErrName" });
+  env.exec(`${P}.state.name = "Behalte" ${P}.importText("GH1:set:%FF%FE:1=8001")`);
+  same("P140 N9 Import mit ungültigem Namen: der alte Name bleibt, die Plätze kommen", [env.ev(`${P}.state.name`), slots()], ["Behalte", { 1: 8001 }]);
+  env.exec(`${P}.clearAll() ${P}.state.slots[17] = 8022 ${P}.importText(${luaLit(link(8017))})`);
+  ok("P140 N9 Zweihandwaffe aus einer Liste leert die Nebenhand und sagt es", env.ev(`${P}.state.notes`).includes("Eine Zweihandwaffe belegt beide Hände: die Nebenhand wurde geleert.") && slots()[17] === undefined && slots()[16] === 8017, [env.ev(`${P}.state.notes`), slots()]);
+  env.exec(`${P}.clearAll() Mock.setItemMissing(8099, true)`);
+  env.exec(`${P}.assign(1, 8099) ${P}.importText(${luaLit(link(8099))})`);
+  env.advance(31);
+  same("P140 N9 eine nach 30 Sekunden nicht geladene Nummer wird als unbekannt gezeigt und entfernt", [slots(), env.ev(`#${P}.state.pendingIds`), env.ev(`${P}.state.notes`).filter((t) => /Gegenstandsnummer 8099 unbekannt/.test(t)).length], [[], 0, 2]);
+  env.exec("Mock.setItemMissing(8099, false)");
+
+  // --- Gutachten: Rückfrage bei ungespeicherten Änderungen (N3), Fokus (N5), Teilen-Feld (N6) ---
+  env.exec(`${P}.open() ${P}.assign(1, 8001)`);
   env.exec(`${P}.ui.frame:Hide()`);
+  same("P140 N3 Schließen mit Änderungen: das Fenster bleibt, die Rückfrage kommt", [ui("frame:IsShown()"), ui("confirm:IsShown()"), ui("confirmText:GetText()")], [true, true, "Du hast Änderungen nicht gespeichert. Verwerfen?"]);
+  env.exec(`local b = ${P}.ui.confirmBack b._scripts.OnClick(b)`);
+  same("P140 N3 'Zurück': alles bleibt", [ui("frame:IsShown()"), ui("confirm:IsShown()"), slots()], [true, false, { 1: 8001 }]);
+  env.exec(`${P}.ui.frame:Hide()`);
+  env.exec(`local b = ${P}.ui.confirmDiscard b._scripts.OnClick(b)`);
+  const closedAfterDiscard = ui("frame:IsShown()");
+  env.exec(`${P}.open()`);
+  same("P140 N3 'Verwerfen': das Fenster schließt, beim nächsten Öffnen ist das Set leer", [closedAfterDiscard, slots()], [false, []]);
+  env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "Anderes", title = "Anderes", slots = { [3] = 8003 } })`);
+  const otherUid = env.ev("ns.db.goals[1].uid");
+  env.exec(`${P}.assign(1, 8001) ${P}.open(${JSON.stringify(otherUid)})`);
+  same("P140 N3 ein anderes Set öffnen mit Änderungen: erst die Rückfrage", [ui("confirm:IsShown()"), env.ev(`${P}.state.uid == nil`)], [true, true]);
+  env.exec(`local b = ${P}.ui.confirmDiscard b._scripts.OnClick(b)`);
+  same("P140 N3 nach 'Verwerfen' ist das andere Set geladen", [env.ev(`${P}.state.name`), slots()], ["Anderes", { 3: 8003 }]);
+  env.exec(`${P}.assign(1, 8001) ${P}.save()`);
+  env.exec(`${P}.ui.frame:Hide()`);
+  same("P140 N3 gespeichert: Schließen ohne Rückfrage", [ui("frame:IsShown()"), ui("confirm:IsShown()")], [false, false]);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  env.exec("Mock.shift = false");
+  click(3);
+  same("P140 N5 normaler Klick wählt nur den Platz, das Feld hat keinen Fokus", [env.ev(`${P}.state.selected`), ui("itemEdit:HasFocus()")], [3, false]);
+  env.exec("Mock.shift = true");
+  click(3);
+  env.exec("Mock.shift = false");
+  same("P140 N5 Umschalt-Klick auf den Platz setzt den Fokus ins Feld", ui("itemEdit:HasFocus()"), true);
+  env.exec(`${P}.ui.itemEdit:ClearFocus()`);
+  same("P140 N6 Das Teilen-Feld ist mehrzeilig in einem Scroll-Feld", [ui("shareScroll ~= nil"), ui("share:GetParent() == " + P + ".ui.shareScroll")], [true, true]);
+  env.exec(`${P}.hide()`);
 
   // --- Englisch ---
   env.exec("ns.setLanguage('en')");

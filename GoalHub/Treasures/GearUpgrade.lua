@@ -292,6 +292,10 @@ local function run(ctx)
     if item.bound ~= false then
       return
     end
+    -- 0.14.0: ein Gegenstand aus einem Ausrüstungsset des aktuellen Charakters wird nie an andere geraten
+    if ns.GearSet and ns.GearSet.wantedIds(ctx.myKey)[item.id] then
+      return
+    end
     local best
     for _, other in ipairs(ctx.others) do
       local result = ctx.reachable(other.rec) and compare(details, link, other.rec) or nil
@@ -330,6 +334,9 @@ local function run(ctx)
     end
     if chosen then
       taken[candidate.owner .. ":" .. chosen.slot] = true
+      if candidate.owner == "me" then
+        ctx.shared.upgradeReported[candidate.item.id] = true -- 0.14.0: wirklich für mich gemeldet (die Regel "gearSet" überspringt nur das)
+      end
       candidate.result = chosen
       candidate.score = scoreFor(chosen, candidate.owner ~= "me")
       if candidate.details.equipLoc == "INVTYPE_2HWEAPON" and chosen.slot == 16 then

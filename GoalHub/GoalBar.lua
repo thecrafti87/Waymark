@@ -350,7 +350,7 @@ function Bar.openMenu(uid)
   local shown = 0
   for _, name in ipairs(menu.order) do
     local button = menu.items[name]
-    local visible = (name ~= "loot" or goal.id == "goldfarm") and (name ~= "gearedit" or goal.id == "gearset")
+    local visible = (name ~= "loot" or goal.id == "goldfarm") and (name ~= "gearedit" or (goal.id == "gearset" and goal.char == ns.charKey()))
     button:SetShown(visible)
     if visible then
       button:ClearAllPoints()

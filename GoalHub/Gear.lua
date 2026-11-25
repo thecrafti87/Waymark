@@ -242,6 +242,11 @@ function Gear.fits(details, slot, classToken)
   end
   local allowed = slotsFor(details, classToken, 100)
   if not allowed then
+    -- Eine Waffe nur für die Nebenhand: kann die Klasse die Waffenart führen, fehlt ihr nur die Beidhändigkeit
+    local weapons = WEAPONS_BY_CLASS[classToken]
+    if details.equipLoc == "INVTYPE_WEAPONOFFHAND" and details.classID == WEAPON and weapons and weapons[details.subclassID] then
+      return false, "gearErrDual"
+    end
     return false, "gearErrClass"
   end
   if not contains(allowed, slot) then

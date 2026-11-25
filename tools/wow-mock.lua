@@ -428,7 +428,7 @@ local ALLOWED = {
     IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetChecked GetChecked
     SetCheckedTexture GetCheckedTexture SetDisabledCheckedTexture]])),
   EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HasFocus HighlightText SetCursorPosition SetAutoFocus SetFontObject
-    SetMaxLetters SetTextInsets Insert]])),
+    SetMaxLetters SetTextInsets Insert SetMultiLine]])),
   AnimationGroup = list([[CreateAnimation Play Stop Pause IsPlaying SetToFinalAlpha SetLooping SetScript]]),
   Animation = list([[SetFromAlpha SetToAlpha SetDuration SetOrder SetSmoothing SetStartDelay SetOffset]]),
 }

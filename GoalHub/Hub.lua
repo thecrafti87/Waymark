@@ -645,7 +645,11 @@ local function collect()
           end
           -- 0.14.0: bei einem Ausrüstungsset ein Knopf, der den Planer mit diesem Set öffnet
           if e.goal.id == "gearset" then
-            entries[#entries + 1] = { kind = "gearedit", uid = e.uid }
+            if e.char == ns.charKey() then
+              entries[#entries + 1] = { kind = "gearedit", uid = e.uid }
+            else
+              entries[#entries + 1] = { kind = "note", text = string.format(L.gearEditWith, e.charName or "?") } -- ändern geht nur mit dem Charakter des Sets
+            end
           end
           local nextSeen, nextGroup, later = false, nil, 0
           for _, step in ipairs(e.result.steps) do

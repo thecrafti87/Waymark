@@ -122,7 +122,7 @@ local function buildContext()
     me = myKey and db.chars[myKey] or nil,
     keyOf = {},
     others = {},
-    shared = { upgrades = {}, keep = {} }, -- Regeln dürfen einander hier etwas mitteilen (keep: Zutaten, die "Material" zum Behalten meldet)
+    shared = { upgrades = {}, upgradeReported = {}, keep = {} }, -- upgradeReported: nur was "Bessere Ausrüstung" tatsächlich für den aktuellen Charakter meldet; -- Regeln dürfen einander hier etwas mitteilen (keep: Zutaten, die "Material" zum Behalten meldet)
   }
   -- Liefert die Schnittstelle "gebunden" durchgehend nicht (alle Einträge nil), gilt das als Problem
   if ctx.me then

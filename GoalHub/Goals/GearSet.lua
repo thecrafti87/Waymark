@@ -36,8 +36,28 @@ end
 
 -- Der Name eines Sets (Text des Spielers): ohne Steuerzeichen und "|", Ränder gekürzt, höchstens 40 Zeichen.
 -- Liefert den Namen oder nil und einen Fehler-Schlüssel ("gearErrName" leer, "gearErrNameLong" zu lang).
+-- Ist der Text gültiges UTF-8? (ein eingelesener Name kann beliebige Bytes enthalten)
+local function validUtf8(text)
+  local i, n = 1, #text
+  while i <= n do
+    local c = string.byte(text, i)
+    local len = (c < 128 and 1) or (c >= 194 and c <= 223 and 2) or (c >= 224 and c <= 239 and 3) or (c >= 240 and c <= 244 and 4) or nil
+    if not len or i + len - 1 > n then
+      return false
+    end
+    for k = i + 1, i + len - 1 do
+      local b = string.byte(text, k)
+      if b < 128 or b > 191 then
+        return false
+      end
+    end
+    i = i + len
+  end
+  return true
+end
+
 function GearSet.cleanName(text)
-  if type(text) ~= "string" then
+  if type(text) ~= "string" or not validUtf8(text) then
     return nil, "gearErrName"
   end
   text = string.gsub(text, "[%z\1-\31\127|]", "")
@@ -268,6 +288,19 @@ function GearSet.byUid(uid)
   return nil
 end
 
+-- Alle Gegenstandsnummern der Sets: eines Charakters (charKey) oder, ohne Angabe, aller eigenen Charaktere. Tabelle id -> true.
+function GearSet.wantedIds(charKey)
+  local out = {}
+  for _, goal in ipairs(ns.db and ns.db.goals or {}) do
+    if type(goal) == "table" and goal.id == "gearset" and (charKey == nil or goal.char == charKey) then
+      for _, id in pairs(type(goal.slots) == "table" and goal.slots or {}) do
+        out[id] = true
+      end
+    end
+  end
+  return out
+end
+
 -- Die Sets eines Charakters (Liste gespeicherter Ziele)
 function GearSet.listFor(charKey)
   local out = {}
@@ -313,6 +346,7 @@ function GearSet.save(uid, name, slots)
   goal.slots = cleanSlots
   -- Das Set hat sich geändert: ein früher erreichtes Ziel meldet sich wieder, wenn es (neu) erreicht ist
   goal.announced, goal.announcedAt, goal.doneAt, goal.lastDone = nil, nil, nil, nil
+  goal.eta = nil -- der Verlauf der Restzeit gilt für das alte Set
   Goals.invalidate()
   if ns.Treasures then
     ns.Treasures.invalidate()
@@ -423,6 +457,19 @@ function GearSet.idsFromText(text, strict)
   return ids
 end
 
+-- Ist der Gegenstand einzigartig anlegbar und schon in einem Platz (außer except)? Dann gehört er nicht noch einmal ins Set.
+function GearSet.takenUnique(slots, id, except)
+  if Compat.itemUnique(id) ~= true then
+    return false
+  end
+  for slot, other in pairs(slots) do
+    if other == id and slot ~= except then
+      return true
+    end
+  end
+  return false
+end
+
 -- Verteilt Gegenstände nach ihrer Art auf freie Plätze (Kopfstück auf Kopf, Ring auf den ersten freien Fingerplatz ...).
 -- slots: schon belegte Plätze (wird verändert). Liefert { placed = n, pending = { Nummern, noch nicht geladen }, unclear = { { id, why } } }.
 -- why: "gearErrNotEquip" (kein Ausrüstungsgegenstand), "gearErrClass" (nicht für diese Klasse), "gearErrFull" (alle passenden Plätze belegt).
@@ -430,7 +477,9 @@ function GearSet.distribute(ids, slots, classToken)
   local result = { placed = 0, pending = {}, unclear = {} }
   for _, id in ipairs(ids) do
     local details = Compat.itemDetails(id)
-    if not details then
+    if GearSet.takenUnique(slots, id) then
+      result.unclear[#result.unclear + 1] = { id = id, why = "gearErrUnique" }
+    elseif not details then
       result.pending[#result.pending + 1] = id
     else
       local candidates = Gear.candidateSlots(details, classToken)
@@ -446,6 +495,9 @@ function GearSet.distribute(ids, slots, classToken)
         slots[free] = id
         result.placed = result.placed + 1
         if free == 16 and Gear.isTwoHand(details) then
+          if slots[17] then
+            result.cleared17 = true
+          end
           slots[17] = nil -- eine Zweihandwaffe macht die Nebenhand frei
         end
       else
@@ -515,6 +567,10 @@ local function run(ctx)
   if not me then
     return {}, { unavailable = "reasonNoData" }
   end
+  -- Teile aller Sets (auch anderer eigener Charaktere: ein ungebundenes Stück kann für ein Twink-Set gekauft sein) nie zum Verkauf anbieten
+  for id in pairs(GearSet.wantedIds(nil)) do
+    ctx.shared.keep[id] = true
+  end
   local sets = GearSet.listFor(ctx.myKey)
   if #sets == 0 then
     return {}
@@ -544,7 +600,7 @@ local function run(ctx)
     local states = GearSet.states(me, slots)
     for _, slot in ipairs(Gear.ALL_SLOTS) do
       local entry = states[slot]
-      if entry and (entry.state == "bags" or entry.state == "bank") and not done[entry.id] and not ctx.shared.upgrades[entry.id] then
+      if entry and (entry.state == "bags" or entry.state == "bank") and not done[entry.id] and not ctx.shared.upgradeReported[entry.id] then
         local location = where[entry.id]
         if location then
           done[entry.id] = true
