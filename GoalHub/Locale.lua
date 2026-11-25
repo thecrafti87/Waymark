@@ -28,6 +28,13 @@ local de = {
   diagNoBuildInfo = "Keine Versionsangabe vom Spiel",
   diagAddonNotLoaded = "nicht geladen",
   diagAddonNoGlobal = "geladen, aber die erwartete Schnittstelle fehlt",
+  diagDropFmt = "AtlasLoot: %s | Questie: %s",
+  diagDropHint = "Mit AtlasLoot oder Questie siehst du Dropchancen.",
+  dropStAbsent = "nicht installiert",
+  dropStNoApi = "geladen, Schnittstelle fehlt",
+  dropStNoData = "geladen, Instanzdaten fehlen",
+  dropStWaiting = "geladen, Datenbank noch nicht bereit",
+  dropStReady = "verfügbar",
 
   -- Regeln: Namen und Erklärungen
   ruleGearTitle = "Bessere Ausrüstung",
@@ -395,6 +402,10 @@ local de = {
   setRole = "Wofür bewertest du diesen Charakter?",
   setPawn = "Bewertung von Pawn nutzen, wenn installiert",
   setPawnWhy = "Nimmt für „Bessere Ausrüstung“ den Wert aus Pawn, wenn Pawn etwas liefert; sonst gilt die einfache Bewertung von GoalHub.",
+  setDrops = "Dropchancen und Fundorte zeigen",
+  setDropsWhy = "Zeigt am Gegenstand, wie oft er fällt und bei wem (AtlasLoot oder Questie, wenn installiert).",
+  setDropsWhyNone = "Dafür brauchst du AtlasLoot oder Questie: Mit einem von beiden siehst du hier Dropchancen.",
+  setDropsTip = "Die Werte stammen aus Classic-Daten. In Forever können sie abweichen.",
   setReminders = "Erinnerungen",
   remMail = "Post, die bald verfällt",
   remMailWhy = "Erinnert an Briefe mit Anhang oder Geld, die in drei Tagen oder weniger ablaufen, bei allen deinen Charakteren.",
@@ -507,6 +518,8 @@ local de = {
 
   -- Meine Ziele (0.6.0): Zahlen, Hilfe, Fehler beim Anlegen
   thousandsSeparator = ".",
+  decimalSeparator = ",",
+  dropPercent = "%s %%",
   helpGoal = "/goalhub ziel: legt ein neues Ziel an (Ablauf in drei Schritten).",
   helpGoals = "/goalhub ziele: zeigt oder verbirgt die Leiste „Meine Ziele“.",
   goalErrKind = "Diese Art von Ziel gibt es nicht.",
@@ -1279,6 +1292,10 @@ local de = {
   goldDockNever = "Noch kein Scan",
   tipPriceScan = "Auktionshaus: %s je Stück (eigener Scan, %s)",
   tipPriceAuctionator = "Auktionshaus: %s je Stück (Auctionator)",
+  tipDropAtlas = "Dropchance laut AtlasLoot: %s (%s)",
+  tipDropAtlasNoName = "Dropchance laut AtlasLoot: %s",
+  tipDropQuestie = "Fällt bei: %s – laut Questie",
+  tipDropQuestieMore = "Fällt bei: %s (+%d) – laut Questie",
   valReasonOwn = "Zusammen etwa %s wert (dein Preis, %d Stück).",
   -- 0.11.3: Fraktionen und Wege zum Ruf
   facStartsLow = "Du startest hier mit schlechtem Ruf.",
@@ -1521,6 +1538,13 @@ local en = {
   diagNoBuildInfo = "No version information from the game",
   diagAddonNotLoaded = "not loaded",
   diagAddonNoGlobal = "loaded, but the expected interface is missing",
+  diagDropFmt = "AtlasLoot: %s | Questie: %s",
+  diagDropHint = "With AtlasLoot or Questie you see drop chances.",
+  dropStAbsent = "not installed",
+  dropStNoApi = "loaded, interface missing",
+  dropStNoData = "loaded, dungeon data missing",
+  dropStWaiting = "loaded, database not ready yet",
+  dropStReady = "available",
 
   -- Rules: names and explanations
   ruleGearTitle = "Better gear",
@@ -1888,6 +1912,10 @@ local en = {
   setRole = "What do you rate this character for?",
   setPawn = "Use Pawn's rating if installed",
   setPawnWhy = "Takes the value from Pawn for \"Better gear\" when Pawn delivers something; otherwise GoalHub's simple rating applies.",
+  setDrops = "Show drop chances and locations",
+  setDropsWhy = "Shows on an item how often it drops and from whom (AtlasLoot or Questie, if installed).",
+  setDropsWhyNone = "This needs AtlasLoot or Questie: with either one installed you see drop chances here.",
+  setDropsTip = "The values come from Classic data. In Forever they may differ.",
   setReminders = "Reminders",
   remMail = "Mail that is about to expire",
   remMailWhy = "Reminds you of letters with attachments or money that expire in three days or less, on all your characters.",
@@ -2000,6 +2028,8 @@ local en = {
 
   -- Meine Ziele (0.6.0): Zahlen, Hilfe, Fehler beim Anlegen
   thousandsSeparator = ",",
+  decimalSeparator = ".",
+  dropPercent = "%s%%",
   helpGoal = "/goalhub goal: adds a new goal (a flow in three steps).",
   helpGoals = "/goalhub goals: shows or hides the \"My goals\" bar.",
   goalErrKind = "There is no such kind of goal.",
@@ -2772,6 +2802,10 @@ local en = {
   goldDockNever = "No scan yet",
   tipPriceScan = "Auction house: %s each (own scan, %s)",
   tipPriceAuctionator = "Auction house: %s each (Auctionator)",
+  tipDropAtlas = "Drop chance per AtlasLoot: %s (%s)",
+  tipDropAtlasNoName = "Drop chance per AtlasLoot: %s",
+  tipDropQuestie = "Drops from: %s – per Questie",
+  tipDropQuestieMore = "Drops from: %s (+%d) – per Questie",
   valReasonOwn = "Worth about %s together (your price, %d pieces).",
   -- 0.11.3: Fraktionen und Wege zum Ruf
   facStartsLow = "Your reputation here starts out low.",

@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.12.2"
+ns.version = "0.12.3"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -347,7 +347,7 @@ end
 local function defaults()
   return {
     schema = ns.schema,
-    settings = { language = "auto", look = "book", minValue = 10000, obsolete = true, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, minimap = { angle = 200, hide = false },
+    settings = { language = "auto", look = "book", minValue = 10000, obsolete = true, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, dropInfo = true, minimap = { angle = 200, hide = false },
       actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true },
       reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, xpbuffs = true, loginSummary = true }, usePawn = false,
       goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, barCollapsed = false, hideDone = false,

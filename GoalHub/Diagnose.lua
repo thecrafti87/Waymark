@@ -240,6 +240,26 @@ local function stepPawn()
   add("bridge:pawn", state.worked and "open" or "unknown", state.worked and "-" or (state.lastError or "-"))
 end
 
+-- Dropdaten (0.12.3): gibt es AtlasLoot und/oder Questie, und sind ihre Daten bereit? Nur nachsehen, nichts anfragen.
+local ATLAS_STATES = { absent = "dropStAbsent", noapi = "dropStNoApi", nodata = "dropStNoData", ready = "dropStReady" }
+local QUESTIE_STATES = { absent = "dropStAbsent", waiting = "dropStWaiting", ready = "dropStReady" }
+
+local function stepDrops()
+  if not ns.Bridges then
+    add("bridge:drops", "missing", L.diagAddonNotLoaded)
+    return
+  end
+  local atlas, questie = ns.Bridges.atlasStatus(), ns.Bridges.questieStatus()
+  local detail = string.format(L.diagDropFmt, L[ATLAS_STATES[atlas] or "dropStAbsent"], L[QUESTIE_STATES[questie] or "dropStAbsent"])
+  if atlas == "absent" and questie == "absent" then
+    add("bridge:drops", "missing", detail .. " " .. L.diagDropHint)
+  elseif atlas == "ready" or questie == "ready" then
+    add("bridge:drops", "open", detail)
+  else
+    add("bridge:drops", "unknown", detail)
+  end
+end
+
 -- Die Namen der Werte, die das Spiel für die angelegten Gegenstände nennt (nur Namen, höchstens 40):
 -- so lässt sich im Spiel prüfen, welche ITEM_MOD_-Namen Forever nutzt
 local function stepItemStats()
@@ -293,6 +313,7 @@ local STEPS = {
   { "auction", stepAuction },
   { "bridges", stepBridges },
   { "pawn", stepPawn },
+  { "drops", stepDrops },
   { "stats", stepItemStats },
   { "events", stepEvents },
   { "errors", stepErrors },

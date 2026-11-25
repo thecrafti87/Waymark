@@ -629,6 +629,13 @@ local function collect()
           if e.goal.id == "guide" then
             entries[#entries + 1] = { kind = "note", text = L.guideClickHint } -- 0.12.0 (Fassung 2): wo man einen Schritt abhakt
           end
+          -- 0.12.3: bei einem Gegenstands-Ziel die Dropchance oder der Fundort (AtlasLoot oder Questie), wenn eines da ist
+          if e.goal.id == "items" and type(e.goal.param) == "number" then
+            local okDrop, dropLine = ns.safe("hub:drop", ns.Bridges.dropLine, e.goal.param)
+            if okDrop and dropLine then
+              entries[#entries + 1] = { kind = "note", text = dropLine }
+            end
+          end
           local nextSeen, nextGroup, later = false, nil, 0
           for _, step in ipairs(e.result.steps) do
             if step.later and not step.blocked then
@@ -2590,6 +2597,15 @@ local function togglePawn()
   Hub.refreshMenu()
 end
 
+-- 0.12.3: Dropchancen und Fundorte im Tooltip (AtlasLoot, Questie) an oder aus
+local function toggleDrops()
+  settings().dropInfo = not (settings().dropInfo ~= false)
+  if ns.Bridges.resetDropCache then
+    ns.Bridges.resetDropCache()
+  end
+  Hub.refreshMenu()
+end
+
 local COLUMN_WIDTH = 420
 local FRAME_MARGIN = 2 * 16 -- der Metallrahmen sitzt außen um das Fenster: je 16 links und rechts bzw. oben und unten
 
@@ -2687,6 +2703,11 @@ function Hub.refreshMenu()
     end
   end
   Theme.fitRow(roleButtons, 56, COLUMN_WIDTH - 12)
+  set.labels.drops:SetText(L.setDrops)
+  setChecked(set.drops, settings().dropInfo ~= false)
+  -- Ist weder AtlasLoot noch Questie da, sagt der Satz, was man dafür braucht
+  local hasDrops = ns.Bridges.atlasStatus() ~= "absent" or ns.Bridges.questieStatus() ~= "absent"
+  set.whys.drops:SetText(hasDrops and L.setDropsWhy or L.setDropsWhyNone)
   set.labels.pawn:SetText(L.setPawn)
   setChecked(set.pawn, settings().usePawn == true)
   set.whys.pawn:SetText(L.setPawnWhy)
@@ -2849,6 +2870,8 @@ local function buildMenu()
       toggleAct(name)
     end, nil, true)
   end
+  -- Dropchancen und Fundorte (0.12.3): eine Zeile im Tooltip, wenn AtlasLoot oder Questie da ist
+  set.drops = checkRow("drops", toggleDrops, "setDropsTip", true)
   -- Schätze (0.8.1): der Abschnitt "Kann weg" an oder aus, mit Satz "wofür"
   set.obsolete = checkRow("obsolete", toggleObsolete, "setObsoleteTip", true)
   -- Darstellung (0.8.0): Effekte an oder aus, mit Satz "wofür"

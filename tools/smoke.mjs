@@ -235,10 +235,10 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("GoalHubDB.schema", env.ev("GoalHubDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.12.2");
+  same("Version", env.ev("ns.version"), "0.12.3");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.12\.2 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.12\.3 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -9048,7 +9048,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.12.2", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.12.3", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9214,7 +9214,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.12.2", env.ev("ns.version"), "0.12.2");
+  same("E1 Version 0.12.3", env.ev("ns.version"), "0.12.3");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9709,7 +9709,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.12.2", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.12.3", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13153,7 +13153,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.12.2", "0.12.2"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.12.3", "0.12.3"]);
   env.clean("G6");
 }
 
@@ -15605,6 +15605,156 @@ function ablaufL3i_LeisteHinweis(env) {
   env.clean("L3i");
 }
 
+// ---------------------------------------------------------------------------
+// 0.12.3 Dropchancen und Fundorte: AtlasLoot und Questie werden nur zur Laufzeit gelesen. Hier mit erfundenen Attrappen (eigene Nummern und Namen).
+// ---------------------------------------------------------------------------
+
+// AtlasLoot-Attrappe: nur Droprate:GetData(npc, item) ist öffentlich (die Daten selbst sind versteckt). Mock.atlasBroken lässt GetData fehlschlagen.
+const DROP_ATLAS = `
+  Mock.addAddon("AtlasLootClassic") Mock.addAddon("AtlasLootClassic_DungeonsAndRaids")
+  Mock.atlasCalls = 0 Mock.atlasBroken = false
+  local data = { [9100] = { [7701] = 40.5, [7703] = 2 }, [9101] = { [7701] = 12 }, [9150] = { [7702] = 3.5 } }
+  _G.AtlasLoot = { Data = { Droprate = { GetData = function(self, npc, item)
+    Mock.atlasCalls = Mock.atlasCalls + 1
+    if Mock.atlasBroken then error("AtlasLoot kaputt") end
+    local t = data[npc]
+    return t and t[item] or nil
+  end } } }`;
+// Questie-Attrappe: QuestieLoader._modules.QuestieDB mit QueryItemSingle und QueryNPCSingle; Questie.started sagt, ob die Datenbank bereit ist
+const DROP_QUESTIE = `
+  Mock.addAddon("Questie") Mock.questieCalls = 0 Mock.questieBroken = false
+  local drops = { [7701] = { 9104, 9100, 9102, 9101, 9103 }, [7702] = { 9150 }, [7704] = { 9200, 9201 } }
+  local names = { [9100] = "Grubenwächter", [9101] = "Tunnelgräber", [9102] = "Erzkriecher", [9103] = "Steinbeißer", [9104] = "Höhlenschleicher", [9150] = "Wurzelhüter", [9200] = "Nachtpirscher", [9201] = "Dornenwolf" }
+  _G.Questie = { started = true }
+  _G.QuestieLoader = { _modules = { QuestieDB = {
+    QueryItemSingle = function(id, key) Mock.questieCalls = Mock.questieCalls + 1 if Mock.questieBroken then error("Questie kaputt") end return drops[id] end,
+    QueryNPCSingle = function(id, key) Mock.questieCalls = Mock.questieCalls + 1 if Mock.questieBroken then error("Questie kaputt") end return names[id] end } } }`;
+
+function ablaufP123_Dropdaten(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const line = (id) => env.ev(`ns.Bridges.dropLine(${id}) or false`);
+  const calls = () => env.ev("{ Mock.atlasCalls or 0, Mock.questieCalls or 0 }");
+  const reset = () => env.exec("ns.Bridges.resetDropCache()");
+  const hover = (id) => env.ev(`Mock.hoverItem(${id})`).filter((t) => /Dropchance|Fällt bei|Drop chance|Drops from/.test(t));
+  const status = () => env.ev("{ ns.Bridges.atlasStatus(), ns.Bridges.questieStatus() }");
+  const diag = () => {
+    env.slash("/goalhub diagnose");
+    return env.ev("ns.db.diagnose.lines").find((l) => l.id === "bridge:drops");
+  };
+  // Ein Durchgang ohne Questie braucht ein paar Zeitgeber-Schritte (70.000 Nummern in Stücken)
+  const settle = () => env.advance(2);
+
+  // --- Ohne beide Addons: keine Zeile, die Diagnose sagt es, die Einstellung ist an ---
+  same("P123 ohne beide Addons: keine Zeile, kein Fehler", [line(7701), hover(7701)], [false, []]);
+  same("P123 ohne beide Addons: der Status", status(), ["absent", "absent"]);
+  same("P123 die Einstellung ist ab Werk an", env.ev("ns.db.settings.dropInfo"), true);
+  const d0 = diag();
+  ok("P123 Diagnose: 'nicht installiert' mit dem Hinweis auf AtlasLoot und Questie", d0 && d0.status === "missing" && /nicht installiert/.test(d0.detail) && /AtlasLoot oder Questie/.test(d0.detail), d0);
+  env.clean("P123 ohne beide");
+
+  // --- Nur AtlasLoot: erst ein Durchgang über die Gegner-Nummern (in Stücken), dann steht der Prozentwert da ---
+  env.exec(DROP_ATLAS);
+  reset();
+  same("P123 nur AtlasLoot: der Status", status(), ["ready", "absent"]);
+  same("P123 nur AtlasLoot: der erste Blick liefert noch nichts (der Durchgang läuft zeitversetzt)", [line(7701), calls()[0]], [false, 0]);
+  settle();
+  same("P123 nur AtlasLoot: danach steht der beste Prozentwert da (ohne Namen)", line(7701), "Dropchance laut AtlasLoot: 41 %");
+  ok("P123 nur AtlasLoot: der Durchgang hat die Nummern 1 bis 70.000 einmal gesehen", calls()[0] === 70000, calls());
+  same("P123 nur AtlasLoot: der Tooltip trägt die Zeile mit dem Wort GoalHub", hover(7701), ["GoalHub: Dropchance laut AtlasLoot: 41 %"]);
+  same("P123 nur AtlasLoot: zweiter Gegenstand, ein Wert unter 10 Prozent mit Komma", [line(7702), (settle(), line(7702))], [false, "Dropchance laut AtlasLoot: 3,5 %"]);
+  const before = calls()[0];
+  [line(7701), line(7701), hover(7701)];
+  same("P123 nur AtlasLoot: das Ergebnis steht im Speicher (kein neuer Zugriff)", calls()[0], before);
+  same("P123 nur AtlasLoot: ein Gegenstand ohne Daten bekommt keine Zeile", [line(7799), (settle(), line(7799))], [false, false]);
+  const afterNothing = calls()[0];
+  line(7799);
+  same("P123 nur AtlasLoot: auch ein 'nichts' wird kurz gemerkt", calls()[0], afterNothing);
+  const d1 = diag();
+  ok("P123 Diagnose: AtlasLoot verfügbar", d1 && d1.status === "open" && /AtlasLoot: verfügbar/.test(d1.detail) && /Questie: nicht installiert/.test(d1.detail), d1);
+  // Die Instanzdaten sind (noch) nicht geladen: nichts wird gelesen
+  env.exec(`Mock.loaded["AtlasLootClassic_DungeonsAndRaids"] = nil ns.Bridges.resetDropCache() Mock.atlasCalls = 0`);
+  same("P123 AtlasLoot ohne Instanzdaten: keine Zeile, kein Zugriff, der Status sagt es", [line(7701), settle(), calls()[0], status()[0]], [false, null, 0, "nodata"]);
+  ok("P123 Diagnose: die fehlenden Instanzdaten werden genannt", /Instanzdaten fehlen/.test(diag().detail), diag());
+  env.exec(`Mock.addAddon("AtlasLootClassic_DungeonsAndRaids") ns.Bridges.resetDropCache()`);
+  env.clean("P123 nur AtlasLoot");
+
+  // --- Mit Questie: die Kandidaten kommen von dort, AtlasLoot gibt den Prozentwert, Questie die Namen ---
+  env.exec(DROP_QUESTIE);
+  reset();
+  same("P123 beide: der Status", status(), ["ready", "ready"]);
+  same("P123 beide: Prozentwert von AtlasLoot, Name von Questie (der Gegner mit dem höchsten Wert)", line(7701), "Dropchance laut AtlasLoot: 41 % (Grubenwächter)");
+  same("P123 beide: ein kleiner Wert mit Komma", line(7702), "Dropchance laut AtlasLoot: 3,5 % (Wurzelhüter)");
+  same("P123 beide: ohne Prozentwert fällt es auf Questie zurück (zwei Namen)", line(7704), "Fällt bei: Nachtpirscher, Dornenwolf – laut Questie");
+  same("P123 beide: der Tooltip trägt genau eine Zeile dazu", hover(7701), ["GoalHub: Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
+  ok("P123 Diagnose: beide verfügbar", /AtlasLoot: verfügbar \| Questie: verfügbar/.test(diag().detail), diag());
+  // Ohne Instanzdaten von AtlasLoot: nur Questie, mit mehreren Gegnern "(+3)" (die Nummern sind nach Größe sortiert)
+  env.exec(`Mock.loaded["AtlasLootClassic_DungeonsAndRaids"] = nil ns.Bridges.resetDropCache()`);
+  same("P123 nur Questie: zwei Namen und die Zahl der übrigen", line(7701), "Fällt bei: Grubenwächter, Tunnelgräber (+3) – laut Questie");
+  env.exec(`Mock.addAddon("AtlasLootClassic_DungeonsAndRaids") ns.Bridges.resetDropCache()`);
+  // Questie ist noch nicht bereit (startet verzögert): nichts, dann geht es von selbst
+  env.exec(`Questie.started = false ns.Bridges.resetDropCache()`);
+  same("P123 Questie noch nicht bereit: der Status sagt es, AtlasLoot allein zeigt den Wert (ohne Namen)", [status()[1], line(7701), (settle(), line(7701))], ["waiting", false, "Dropchance laut AtlasLoot: 41 %"]);
+  env.exec(`Questie.started = true ns.Bridges.resetDropCache()`);
+  ok("P123 Diagnose: Questie wartet", (env.exec("Questie.started = false"), /Datenbank noch nicht bereit/.test(diag().detail)), diag());
+  env.exec(`Questie.started = true ns.Bridges.resetDropCache()`);
+  // Englisch
+  env.exec("ns.setLanguage('en') ns.Bridges.resetDropCache()");
+  same("P123 Englisch: Zeile und Prozentzeichen", [line(7701), line(7702), line(7704)], ["Drop chance per AtlasLoot: 41% (Grubenwächter)", "Drop chance per AtlasLoot: 3.5% (Wurzelhüter)", "Drops from: Nachtpirscher, Dornenwolf – per Questie"]);
+  env.exec("ns.setLanguage('de') ns.Bridges.resetDropCache()");
+
+  // --- Im Kampf wird nichts gelesen ---
+  reset();
+  const c0 = calls();
+  env.exec("Mock.setCombat(true)");
+  same("P123 im Kampf: keine Zeile, kein Zugriff auf fremde Addons", [line(7701), hover(7701), env.ev("ns.Bridges.dropInfo(7701) or false"), calls()], [false, [], false, c0]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  same("P123 nach dem Kampf geht es wieder", line(7701), "Dropchance laut AtlasLoot: 41 % (Grubenwächter)");
+
+  // --- Schalter aus: keine Zeile, kein Zugriff ---
+  env.exec("ns.db.settings.dropInfo = false ns.Bridges.resetDropCache()");
+  const c1 = calls();
+  same("P123 Schalter aus: keine Zeile im Tooltip und keine Abfrage", [line(7701), hover(7701), calls()], [false, [], c1]);
+  env.exec("ns.db.settings.dropInfo = true ns.Bridges.resetDropCache()");
+  same("P123 Schalter wieder an: die Zeile ist da", line(7701), "Dropchance laut AtlasLoot: 41 % (Grubenwächter)");
+
+  // --- Ein Fehler im fremden Addon bricht nichts ---
+  env.exec("Mock.atlasBroken = true ns.Bridges.resetDropCache()");
+  same("P123 Fehler in AtlasLoot: die Zeile fällt auf Questie zurück", line(7701), "Fällt bei: Grubenwächter, Tunnelgräber (+3) – laut Questie");
+  same("P123 Fehler in AtlasLoot: der Tooltip hält", hover(7701).length, 1);
+  env.exec("Mock.atlasBroken = false Mock.questieBroken = true ns.Bridges.resetDropCache()");
+  same("P123 Fehler in Questie: kein Absturz; ohne Kandidaten läuft der Durchgang von AtlasLoot allein", [line(7701), (settle(), line(7701))], [false, "Dropchance laut AtlasLoot: 41 %"]);
+  env.exec("Mock.questieBroken = false ns.Bridges.resetDropCache()");
+  ok("P123 der Fehler wurde gemerkt, aber nicht nach außen gegeben", typeof env.ev("ns.Bridges.dropState.lastError") === "string");
+  env.clean("P123 Fehler im fremden Addon");
+
+  // --- Ziel-Detail: ein Gegenstands-Ziel zeigt dieselbe Zeile als Hinweis ---
+  env.exec(`ns.db.chars[ns.charKey()].bags = {} ns.Goals.create({ id = "items", span = "long", param = 7701, target = 3 }) ns.Goals.invalidate()`);
+  env.openWin("stock");
+  env.advance(1);
+  const rowIndex = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'items'");
+  ok("P123 Ziel-Detail: die Zeile des Ziels ist da", rowIndex > 0, rowIndex);
+  const notes = () => env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text then t[#t + 1] = e.text end end return t end)()").filter((t) => /Dropchance|Fällt bei/.test(t));
+  same("P123 Ziel-Detail: zugeklappt steht noch keine Zeile da", notes(), []);
+  env.exec(`local r = ns.Hub.ui.rows[${rowIndex}] r._scripts.OnClick(r, "LeftButton")`);
+  same("P123 Ziel-Detail: aufgeklappt steht die Dropzeile da", notes(), ["Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
+  env.exec("ns.db.settings.dropInfo = false");
+  env.exec("ns.Hub.refresh()");
+  same("P123 Ziel-Detail: bei ausgeschalteter Einstellung fehlt sie", notes(), []);
+  env.exec("ns.db.settings.dropInfo = true");
+
+  // --- Die Einstellung im Menü: Satz 'wofür', Hinweis ohne die Addons ---
+  env.exec("ns.Hub.refreshMenu()");
+  const why = () => env.ev("ns.Hub.ui.settings.whys.drops:GetText()");
+  same("P123 Menü: mit den Addons der Satz 'wofür'", why(), env.ev("ns.L.setDropsWhy"));
+  env.exec(`Mock.loaded["AtlasLootClassic"] = nil Mock.loaded["Questie"] = nil ns.Hub.refreshMenu()`);
+  same("P123 Menü: ohne die Addons der Hinweis, was man braucht", why(), env.ev("ns.L.setDropsWhyNone"));
+  same("P123 Menü: der Haken zeigt den Zustand und das Umschalten wirkt", [env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.drops)"), (env.exec("ns.Hub.ui.settings.drops._scripts.OnClick(ns.Hub.ui.settings.drops)"), env.ev("ns.db.settings.dropInfo"))], [true, false]);
+  env.clean("P123 Ziel-Detail und Menü");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -15864,6 +16014,7 @@ const PLAN = [
   [ablaufP121_KannWegHinweis, BOTH], // 0.12.1 Paket P2
   [ablaufP122_Gegnertypen, BOTH], // 0.12.2 Gegnertypen
   [ablaufP122b_NachGutachten, BOTH], // 0.12.2 nach Gutachten
+  [ablaufP123_Dropdaten, BOTH], // 0.12.3 Dropchancen und Fundorte
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

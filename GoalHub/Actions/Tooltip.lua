@@ -293,6 +293,12 @@ function Tooltip.linesFor(id, link)
   if price then
     lines[#lines + 1] = price -- 0.10.0: zusätzlich zu den bis zu drei Zeilen
   end
+  -- 0.12.3: höchstens eine Zeile zur Dropchance oder zum Fundort (AtlasLoot, sonst Questie; nur wenn eines der beiden Addons da ist und die
+  -- Einstellung an ist). Der Rückruf läuft geschützt, im Kampf liest die Brücke nichts.
+  local okDrop, dropLine = ns.safe("tooltip:drop", ns.Bridges.dropLine, id)
+  if okDrop and dropLine then
+    lines[#lines + 1] = dropLine
+  end
   return lines
 end
 
