@@ -4,6 +4,27 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.14.0 – 26.11.2026 – Ausrüstungsplaner
+
+- Neues Ziel „Ausrüstungsset“: Ein Set legst du als Ziel an, im Assistenten (Kachel), mit `/gh set` oder über „Set bearbeiten“ am Ziel. Das geht nur für den eigenen Charakter.
+- Das Set-Fenster sieht aus wie dein Charakterfenster. Für jeden Platz gibt es einen Knopf. Du füllst ihn so:
+  - Gegenstand auf den Platz ziehen,
+  - Umschalt-Klick auf einen Gegenstandslink,
+  - Nummer eintippen,
+  - oder einen Gegenstand aus deinem Bestand wählen.
+- „Aktuelle Ausrüstung übernehmen“ füllt das Set mit dem, was du gerade trägst. Rechtsklick auf einen Platz leert ihn.
+- Strg-Klick auf einen Platz und „Ganzes Set anprobieren“ öffnen die Anprobe des Spiels.
+- Der Fortschritt steht oben, zum Beispiel „5 von 17 Plätzen angelegt“. Je Platz siehst du:
+  - angelegt,
+  - liegt bereit (in Taschen, Bank oder Post),
+  - oder fehlt, mit Fundort (aus Questie) und Auktionspreis.
+- Ringe, Schmuck und Einhandwaffen kannst du tauschen. Eine Zweihandwaffe macht die Nebenhand frei.
+- Teilen: Ein Set kopierst du als Text (`GH1:set:…`) und liest es bei einem anderen Spieler wieder ein. Das geht auch aus beliebigen Listen mit Gegenstandslinks.
+- Der Tooltip zeigt bei Gegenständen „Für dein Set …“, wenn du den Gegenstand für dein Set brauchst.
+- Schätze meldet „anziehen“, wenn ein Set-Teil in deiner Tasche liegt. Set-Teile werden nie zum Verkauf oder für andere Charaktere vorgeschlagen.
+- Hast du ungespeicherte Änderungen, fragt GoalHub nach, bevor es das Fenster schließt. Im Kampf schließt das Fenster; dein Entwurf bleibt erhalten.
+- Nur außerhalb des Spiels geprüft (66.456 Prüfpunkte, 0 Fehler). Im Spiel prüfen: Anprobe, Ziehen auf die Plätze, Umschalt-Klick, mehrzeiliges Teilen-Feld, Fenstergröße, Esc mit Rückfrage.
+
 ## 0.13.0 – 25.11.2026 – Wie lange noch?: Restzeit bis zum Ziel
 
 - Jedes Ziel mit Zahlenfortschritt zeigt jetzt, wie lange du noch spielst, zum Beispiel „noch etwa 2 Std. (1 Abend)“. Die Angabe steht hinten an der grauen Zeile in der Leiste, im Fenster und ausführlich, wenn du das Ziel aufklappst.
