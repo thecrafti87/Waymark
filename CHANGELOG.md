@@ -4,6 +4,32 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.13.0 – 25.11.2026 – Wie lange noch?: Restzeit bis zum Ziel
+
+- Jedes Ziel mit Zahlenfortschritt zeigt jetzt, wie lange du noch spielst, zum Beispiel „noch etwa 2 Std. (1 Abend)“. Die Angabe steht hinten an der grauen Zeile in der Leiste, im Fenster und ausführlich, wenn du das Ziel aufklappst.
+- So wird gerechnet:
+  - Gold-Ziele: GoalHub nimmt das Gold pro Stunde aus deinen Farm-Sitzungen. Zusätzlich steht „Bei deinem besten Gegnertyp“ dabei.
+  - Gegenstands-Ziele: GoalHub nimmt dein Tempo dort, wo der Gegenstand fällt. Dafür braucht es mindestens 3 Funde in 2 Sitzungen. Steht ein Preis im Auktionshaus, zeigt GoalHub zusätzlich „oder kaufen: ca. X“.
+  - Alle anderen Ziele (Ruf, Beruf, Stufe mit Erfahrungsanteil, Ehre, Zähler): GoalHub nimmt dein eigenes Tempo über die Spielzeit.
+- Farm-Daten gelten nur für Ziele des eingeloggten Charakters oder für kontoweite Ziele.
+- GoalHub zählt dafür die Online-Zeit je Charakter mit.
+- Einstellungen in „Meine Ziele“:
+  - „Restzeit anzeigen“ (an): schaltet die Angabe ein oder aus.
+  - „Ein Abend dauert“ (2 Std., 1 bis 6): legt fest, wie lange ein Abend bei dir dauert. Daraus rechnet GoalHub die Zahl in Abende um.
+- Zu wenig Daten? Dann steht „spiel ein wenig“ statt einer Zahl.
+- Nur außerhalb des Spiels geprüft (63.420 Prüfpunkte, 0 Fehler). Im Spiel prüfen: Questie- und AtlasLoot-Zugriff, Erkennung der AtlasLoot-Eigenzeile, keine doppelte Zeile, Online-Zeit zählt nach /reload und Logout weiter, Restzeit-Anzeige in der Leiste passt.
+
+## 0.12.3 – 25.11.2026 – Dropchancen und Fundorte
+
+- Mit installiertem Questie zeigt der Tooltip eines Gegenstands, bei welchen Gegnern er fällt, zum Beispiel „Fällt bei: A, B (+3) – laut Questie“.
+- Mit AtlasLoot kommt zusätzlich die Dropchance dazu.
+- Zeigt AtlasLoot seine Dropchance schon selbst, lässt GoalHub den Prozentwert weg. So steht die Zahl nicht doppelt da.
+- Die Zeile steht auch in der aufgeklappten Zielansicht von Gegenstands-Zielen.
+- GoalHub liest die Daten von Questie und AtlasLoot nur zur Laufzeit. Nichts davon wird ins Addon übernommen. Ohne Questie gibt es keine Zeile.
+- Neue Einstellung: „Dropchancen und Fundorte zeigen“ (an). Eine Diagnosezeile zeigt, ob GoalHub die Daten findet.
+- Die Werte stammen aus Classic-Daten.
+- Nur außerhalb des Spiels geprüft (63.420 Prüfpunkte, 0 Fehler). Im Spiel prüfen: Questie- und AtlasLoot-Zugriff, Erkennung der AtlasLoot-Eigenzeile, keine doppelte Zeile, Online-Zeit zählt nach /reload und Logout weiter, Restzeit-Anzeige in der Leiste passt.
+
 ## 0.12.2 – 24.11.2026 – Gegnertypen: welcher Gegner bringt am meisten Gold
 
 - Neu auf der Farm-Seite: der Abschnitt „Gegnertypen“. Er zeigt aus all deinen gespeicherten Farm-Sitzungen, welcher Gegnertyp (zum Beispiel Humanoide, Wildtiere oder Untote) dir am meisten Gold pro Stunde gebracht hat. Dazu stehen Gold je Gegner und die Zahl der geplünderten Gegner.
