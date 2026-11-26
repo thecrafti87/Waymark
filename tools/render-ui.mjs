@@ -1327,6 +1327,10 @@ const SCENES = [
       env.exec("ns.Hub.setTab('farm') ns.Farm.changed()");
       env.advance(1);
       stages.push({ title: "Reiter Farmen: laufende Sitzung mit Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen läuft" }) });
+      // 0.16.0: ein Live-Tipp (gilt 90 Sekunden): im Farm-Reiter eine Zeile, im kleinen Fenster unter den Knöpfen
+      env.exec(`local s = ns.Farm.current() ns.Farm.tip = { sid = s.id, key = "worse", text = string.format(ns.L.farmTipWorse, ns.Farm.shortMoney(42000), ns.Farm.shortMoney(81000)), at = time() } ns.Farm.changed()`);
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: mit einem Live-Tipp („Hier läuft es schlechter als dein Schnitt“, eine Zeile unter den Knöpfen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Tipp" }) });
       env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), "gegnertypen", 1, true) then return i - 1 end end return 0 end)())`);
       env.advance(1);
       stages.push({ title: "Reiter Farmen: Abschnitt „Gegnertypen“ (Rangliste Gold pro Stunde, 0.12.2)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Gegnertypen" }) });
@@ -1337,7 +1341,7 @@ const SCENES = [
       env.advance(1);
       stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (Frühere Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen früher" }) });
       env.exec("ns.Hub.scrollTo(0)");
-      stages.push({ title: "Fenster „Farm-Sitzung“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubFarmFrame"], title: "Farm klein", padding: 30 }) });
+      stages.push({ title: "Fenster „Farm-Sitzung“ (mit Live-Tipp unter den Knöpfen)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubFarmFrame"], title: "Farm klein", padding: 30 }) });
       // Rechtsklick-Menü der Beute und Einstellungen
       env.exec("Mock.cursor = { 800, 450 } ns.FarmPage.openMenu(ns.Farm.stats(ns.Farm.current()).items[1])");
       stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame", "GoalHubFarmMenu"], title: "Farm Menü" }) });

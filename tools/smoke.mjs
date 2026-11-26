@@ -17595,7 +17595,7 @@ const p160Corpse = (env, n, items = [[9001, 1]], coins = 0, ctype = "Beast") => 
   if (coins) farmMoney(env, coins);
   env.exec("Mock.closeLoot() Mock.units.target = nil");
 };
-const p160SessionSum = (env) => env.ev("(function() local s = ns.Farm.current() local sum = 0 for _, r in ipairs(ns.Farm.sessionSpots(s)) do sum = sum + r.seconds end return { sum, ns.Farm.seconds(s) } end)()");
+const p160SessionSum = (env) => env.ev("(function() local s = ns.Farm.current() or ns.Farm.list()[1] local sum = 0 for _, r in ipairs(ns.Farm.sessionSpots(s)) do sum = sum + r.seconds end return { sum, ns.Farm.seconds(s) } end)()");
 
 function ablaufP160_Plaetze(env) {
   farmEnv(env);
@@ -17693,10 +17693,14 @@ function ablaufP160_Tageszeit(env) {
   env.exec("ns.Farm.start()");
   farmLoot(env, 9001);
   env.exec("Mock.skipTime(1800) ns.Farm.pause()");
-  const tod = env.ev("(function() local s = ns.Farm.current() local out = {} for slot, b in pairs(s.spots[1].tod) do out[tostring(slot)] = { b.s, b.v } end return out end)()");
-  same("P160 Dienstag 11:50 bis 12:20: 10 Minuten Vormittag (Werktag) und 20 Minuten Nachmittag, der Wert beim Aufheben im Vormittag", [tod["2"], tod["3"]], [[600, 200], [1200, 0]]);
+  const tod = env.ev("(function() local s = ns.Farm.current() local out = {} for slot, b in pairs(s.spots[1].tod) do out[tostring(slot)] = b.s end return out end)()");
+  same("P160 Dienstag 11:50 bis 12:20: 10 Minuten Vormittag (Werktag) und 20 Minuten Nachmittag", [tod["2"], tod["3"]], [600, 1200]);
   const slots = env.ev("ns.Farm.timeSlots()");
   same("P160 Beste Zeiten: Vormittag 600 s (zu wenig Daten), Nachmittag 1200 s nur an Werktagen", [slots[1].seconds, slots[1].enough, slots[2].seconds, slots[2].weekday.seconds, slots[2].weekend.seconds, slots[2].enough], [600, false, 1200, 1200, 0, true]);
+  same("P160 der Wert je Abschnitt ist der heutige Platzwert (200), nach Zeit verteilt: 67 und 133", [Math.round(slots[1].value), Math.round(slots[2].value)], [67, 133]);
+  env.exec("ns.Farm.setOwnPrice(9001, 1800)");
+  same("P160 ein eigener Preis wirkt auch auf die Tageszeiten (1800 statt 200: 600 und 1200)", env.ev("(function() local t = ns.Farm.timeSlots() return { math.floor(t[2].value + 0.5), math.floor(t[3].value + 0.5) } end)()"), [600, 1200]);
+  env.exec("ns.Farm.setOwnPrice(9001, nil)");
   env.exec("ns.Farm.stop()");
   // Wochenende: Samstag 23:50 bis Sonntag 0:10 (Abend und Nacht, beides Wochenende)
   env.exec(`Mock.epoch = ${at(2026, 11, 28, 23, 50)} - math.floor(Mock.clockMs / 1000)`);
@@ -17804,10 +17808,10 @@ function ablaufP160_Auswertung(env) {
     ns.Farm.changed()`);
   const rank = env.ev("(function() local out = {} for _, r in ipairs(ns.Farm.spotRanking()) do out[#out + 1] = { r.key, r.perHour or false, r.enough, r.kills, r.comp or false, r.density or false } end return out end)()");
   same("P160 Rangliste: nach Gold pro Stunde, genug Daten (ab 15 Minuten) vor zu wenig Daten", rank.map((r) => [r[0], r[1], r[2]]),
-    [["Brachland|Eisenbogen", 75000, true], ["Feralas|", 50000, true], ["Brachland|Mondlichtung", 6000, true], ["Brachland|Kurz", 12000, false]]);
+    [["Brachland|Eisenbogen", 75000, true], ["Feralas|~zone", 50000, true], ["Brachland|Mondlichtung", 6000, true], ["Brachland|Kurz", 12000, false]]);
   same("P160 alte Sitzung ohne Plätze: rechnet mit ihrem Gebiet, ohne Gegner, Konkurrenz und Dichte", [rank[1][3], rank[1][4], rank[1][5]], [0, false, false]);
   const old = env.ev("(function() local s = ns.Farm.byId('old1') local st = ns.Farm.stats(s) return { st.total, #ns.Farm.zones(s), ns.Farm.sessionKills(s) } end)()");
-  same("P160 alte Sitzungen laufen unverändert weiter (Werte, Gebiete)", old, [50000, 1, 0]);
+  same("P160 alte Sitzungen laufen unverändert weiter (Werte, Gebiete; Gegner unbekannt)", old, [50000, 1, 0, false]);
   const totals = env.ev("ns.Farm.periodTotals()");
   const per = (g, sec) => Math.floor((g / sec) * 3600);
   same("P160 Ausbeute: heute und 7 Tage (3 Sitzungen), insgesamt mit der alten", [totals.today.gold, totals.today.seconds, totals.today.perHour, totals.week.sessions, totals.all.gold, totals.all.seconds, totals.all.perHour, totals.all.sessions],
@@ -17858,8 +17862,10 @@ function ablaufP160_Tipps(env) {
     end
     old("alt1", "Die Kreuzung", 7200, 200000, 0, 0)
     old("alt2", "Ruhig", 1800, 50000, 12, 0)
+    old("alt3", "Weit", 3600, 100000, 0, 0)
+    ns.Farm.byId("alt3").acc = 36000 -- die Sitzung dauerte 10 Stunden, am Platz waren es 1 Stunde: der Schnitt zählt Platz-Sekunden
     ns.Farm.changed()`);
-  const reset = () => env.exec("local s = ns.Farm.current() s.tipAt = nil ns.Farm.tip = nil ns.Farm.tipCheck = nil");
+  const reset = () => env.exec("local s = ns.Farm.current() s.tipAt = nil s.tipLast = nil ns.Farm.tip = nil ns.Farm.tipCheck = nil");
   const tip = () => env.ev("ns.Farm.activeTip() or false");
   env.exec("ns.Farm.start()");
   farmLoot(env, 9001, 3);
@@ -17869,6 +17875,7 @@ function ablaufP160_Tipps(env) {
   env.exec("Mock.skipTime(400)");
   env.advance(10);
   ok("P160 Tipp 'schlechter als dein Schnitt' nach 10 Minuten, mit beiden Zahlen", /Hier läuft es schlechter als dein Schnitt \(.+ statt .+ pro Stunde\)/.test(tip()), tip());
+  ok("P160 der Schnitt ist Summe Platzwert durch Summe Platz-Sekunden (100000 pro Stunde), nicht Sitzungszeit", tip().includes(env.ev("ns.Farm.shortMoney(100000)")), tip());
   same("P160 höchstens ein Tipp zugleich: der aktive bleibt, keiner kommt dazu", env.ev("(function() local n = 0 for _ in pairs(ns.Farm.current().tipAt or {}) do n = n + 1 end return n end)()"), 1);
   env.exec("Mock.skipTime(100)");
   same("P160 der Tipp verschwindet nach 90 Sekunden", tip(), false);
@@ -17911,11 +17918,23 @@ function ablaufP160_Tipps(env) {
   env.exec("local s = ns.Farm.current() local sp = s.spots[s.pcur] sp.kills, sp.idle = 12, 5000 Mock.skipTime(1000)");
   env.advance(10);
   ok("P160 Tipp 'Wenig Gegner' nennt den Anteil der Wartezeit in Prozent", /^Wenig Gegner: \d+ % der Zeit wartest du\.$/.test(tip()), tip());
+  // Zwischen zwei beliebigen Tipps mindestens 5 Minuten
+  reset();
+  env.exec("ns.Farm.current().tipLast = time() Mock.skipTime(100)");
+  env.advance(10);
+  same("P160 nach einem Tipp kommt in den nächsten 5 Minuten kein anderer", tip(), false);
+  env.exec("Mock.skipTime(250)");
+  env.advance(10);
+  ok("P160 danach darf wieder einer kommen", tip() !== false, tip());
   // Neuer Bestwert
   reset();
   env.exec("local s = ns.Farm.current() local sp = s.spots[s.pcur] sp.kills, sp.idle = 0, 0 Mock.skipTime(1000)");
   env.advance(10);
   ok("P160 Tipp 'Neuer Bestwert' mit der Rate", /^Neuer Bestwert für diesen Platz: .+ pro Stunde\.$/.test(tip()), tip());
+  env.exec("local s = ns.Farm.current() s.tipLast = nil ns.Farm.tip = nil ns.Farm.tipCheck = nil Mock.skipTime(1000)");
+  env.advance(10);
+  same("P160 'Neuer Bestwert' kommt je Sitzung und Platz nur einmal", tip(), false);
+  env.exec("local s = ns.Farm.current() ns.Farm.tip = { sid = s.id, key = 'best', text = 'Neuer Bestwert für diesen Platz: 1g pro Stunde.', at = time() } ns.Farm.changed()");
   // Oberfläche: im Farm-Reiter eine Zeile, im kleinen Fenster eine Zeile
   env.exec("ns.Hub.show() ns.Hub.setTab('farm') ns.FarmTiny.refreshNow()");
   env.advance(1);
@@ -17955,6 +17974,123 @@ function ablaufP160_AlteSitzungen(env) {
   ok("P160 Farm-Reiter, Gold-Reiter und kleines Fenster zeichnen sich mit alter Sitzung", env.ev("ns.Hub.ui.frame:IsShown()"));
   env.exec("ns.Farm.stop()");
   env.clean("P160 alte Sitzungen");
+}
+
+// 0.16.0 nach dem Gutachten: Leerlauf nie größer als die Zeit am Platz, Platz-Sekunden, eine Wertdefinition, alte Sitzungen, Plausibilität, Alle zeigen
+function ablaufP160_Luecken(env) {
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = 'A' ns.Farm.start()");
+  const spotsIdle = () => env.ev("(function() local s = ns.Farm.current() local out = {} for i, r in ipairs(ns.Farm.sessionSpots(s)) do out[i] = { r.key, s.spots[i].idle, r.seconds } end return out end)()");
+  const goTo = (sub) => env.exec(`Mock.subzone = ${JSON.stringify(sub)} ns.Farm.spotNow() Mock.skipTime(21) ns.Farm.spotNow()`);
+  p160Corpse(env, 1);
+  goTo("B");
+  env.exec("Mock.skipTime(300)"); // fünf Minuten ohne Leiche an B, dann zurück zu A
+  goTo("A");
+  p160Corpse(env, 2);
+  same("P160 A, dann B ohne Leiche, dann A: die Abwesenheit zählt nicht als Leerlauf von A", spotsIdle().map((r) => r[1]), [0, 0]);
+  // Pause und Fortsetzen: keine Lücke
+  env.exec("Mock.skipTime(10) ns.Farm.pause() Mock.skipTime(900) ns.Farm.resume()");
+  p160Corpse(env, 3);
+  same("P160 über Pause und Fortsetzen wird keine Lücke gebucht", spotsIdle().map((r) => r[1]), [0, 0]);
+  env.exec("Mock.skipTime(120)");
+  p160Corpse(env, 4);
+  const rows = spotsIdle();
+  ok("P160 eine echte Lücke (120 Sekunden) zählt, der Leerlauf ist nie größer als die Zeit am Platz", rows[0][1] === 120 && rows.every((r) => r[1] <= r[2] + 1), rows);
+  // Plätze: Summe der Platz-Sekunden höchstens die Sitzungszeit (Wechsel, Pause, Fortsetzen, Beenden, resumeSession, Neuladen, Ausloggen)
+  const check = (text) => {
+    const sums = p160SessionSum(env);
+    ok(`P160 Platz-Sekunden: ${text}`, sums[0] <= sums[1] + 1, sums);
+  };
+  check("nach Wechsel und Pause");
+  env.exec("ns.Farm.stop()");
+  const id = env.ev("ns.Farm.list()[1].id");
+  env.exec(`ns.Farm.resumeSession("${id}")`);
+  env.advance(30);
+  check("nach resumeSession");
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, true)");
+  env.advance(30);
+  check("nach /reload");
+  env.exec("Mock.skipTime(500) Mock.fire('PLAYER_ENTERING_WORLD', true, false)");
+  same("P160 Ausloggen und Einloggen pausiert die Sitzung", env.ev("ns.Farm.current().state"), "paused");
+  check("nach Ausloggen");
+  env.exec("ns.Farm.stop()");
+  check("nach dem Beenden");
+  // Eine Wertdefinition: Ignorierliste, eigener Preis, Neuberechnung wirken auf Platzwert und Tageszeit
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 5);
+  const val = () => env.ev("(function() local s = ns.Farm.current() local t = ns.Farm.timeSlots() local sum, all = 0, 0 for _, x in ipairs(t) do sum = sum + x.value end for _, r in ipairs(ns.Farm.spotRanking()) do all = all + r.value end return { ns.Farm.sessionSpots(s)[1].value, math.floor(sum + 0.5), math.floor(all + 0.5) } end)()");
+  const consistent = (v) => v[1] === v[2];
+  const v0 = val();
+  same("P160 Platzwert dieser Sitzung: 5 x 200; Tageszeiten und Rangliste rechnen mit demselben Wert", [v0[0], consistent(v0)], [1000, true]);
+  env.exec("ns.Farm.ignore(9001)");
+  const v1 = val();
+  same("P160 'Nicht mitzählen' wirkt auf Platzwert, Rangliste und Tageszeiten", [v1[0], consistent(v1), v1[2] < v0[2]], [0, true, true]);
+  env.exec("ns.Farm.clearIgnored() ns.Farm.setOwnPrice(9001, 1000)");
+  const v2 = val();
+  same("P160 ein eigener Preis wirkt auf Platzwert, Rangliste und Tageszeiten (5 x 1000)", [v2[0], consistent(v2), v2[2] > v0[2]], [5000, true, true]);
+  env.exec("ns.Farm.setOwnPrice(9001, nil) Mock.enableAuctionator({ [9001] = 1000 })");
+  const before = val();
+  env.exec("ns.Farm.recalc()");
+  const after = val();
+  same("P160 'Preise neu berechnen' wirkt auf Platzwert, Rangliste und Tageszeiten (Marktpreis nach 5 % Abzug: 5 x 950)", [before[0], after[0], consistent(after)], [1000, 4750, true]);
+  env.exec("ns.Farm.stop()");
+  // Alte Sitzungen: eigene Zeile "Gebiet|~zone", Hinweis, keine Mischung mit neuen Plätzen
+  env.exec(`local f = ns.db.chars[ns.charKey()].farm
+    f.sessions[#f.sessions + 1] = { id = "old2", state = "ended", started = time() - 9 * 86400, day = ns.dayKey(time() - 9 * 86400), acc = 3600, coins = 36000, vendor = 0, spent = 0, loot = {}, zone = "Brachland", zcur = "Brachland", zsecs = { Brachland = 3600 }, coinsZ = { Brachland = 36000 }, name = "Alt" }
+    ns.Farm.changed()`);
+  const keys = env.ev("(function() local out = {} for _, r in ipairs(ns.Farm.spotRanking()) do out[#out + 1] = r.key .. (r.legacy and '#legacy' or '') end return out end)()");
+  ok("P160 alte Sitzungen stehen in einer eigenen Zeile 'Brachland|~zone' und vermischen sich nicht mit neuen Plätzen", keys.includes("Brachland|~zone#legacy") && keys.includes("Brachland|A"), keys);
+  const legacySub = env.ev(`(function() for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.title and string.find(e.title, "Brachland", 1, true) and e.cardSub and string.find(e.cardSub, "ältere Sitzungen", 1, true) then return e.cardSub end end end)()`);
+  ok("P160 die Zeile ist gekennzeichnet ('ältere Sitzungen, nur Gebiet')", legacySub === "ältere Sitzungen, nur Gebiet", legacySub);
+  // Sitzungen ohne Leichen-Daten: 'Gegner unbekannt' statt 0
+  const dash = env.ev(`(function() local out = {} for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.sessionId == "old2" then out[#out + 1] = e.reason end end return out end)()`);
+  ok("P160 alte Sitzung ohne Leichen-Daten: 'Gegner unbekannt', nicht '0 Gegner'", dash.length === 1 && /Gegner unbekannt/.test(dash[0]) && !/^0 Gegner/.test(dash[0]), dash);
+  // Plausibilität: viel mehr Beutestücke als Leichen: Gegnerdichte und Leerlauf unbekannt
+  env.exec(`local f = ns.db.chars[ns.charKey()].farm
+    local function sp(sub, kills, items) return { k = "Tanaris|" .. sub, z = "Tanaris", u = sub, secs = 3600, kills = kills, idle = 2000, vis = 1, items = items, coins = 10000, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0 } end
+    f.sessions[#f.sessions + 1] = { id = "pl1", state = "ended", started = time() - 86400, day = ns.dayKey(time() - 86400), acc = 7200, coins = 20000, vendor = 0, spent = 0, loot = {}, zone = "Tanaris", name = "Plausibel",
+      spots = { sp("Viel", 5, 60), sp("Wenig", 300, 400) } }
+    ns.Farm.changed()`);
+  const pl = env.ev("(function() local out = {} for _, r in ipairs(ns.Farm.spotRanking()) do if r.key == 'Tanaris|Viel' or r.key == 'Tanaris|Wenig' then out[r.key] = { r.killsPerHour or false, r.idleShare and true or false, r.density or false, r.killsDoubt } end end return out end)()");
+  same("P160 viel mehr Beutestücke als Leichen: Gegnerdichte und Leerlauf bleiben 'unbekannt'; sonst gelten sie", [pl["Tanaris|Viel"], pl["Tanaris|Wenig"][0], pl["Tanaris|Wenig"][3]], [[false, false, false, true], 300, false]);
+  const tipText = env.ev(`(function() for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.title and string.find(e.title, "Tanaris · Wenig", 1, true) then return table.concat(e.tip, " | ") end end end)()`);
+  ok("P160 der Tooltip sagt, dass nur außerhalb des Kampfes geplünderte Gegner zählen", /Gezählt werden nur Gegner, die du außerhalb des Kampfes plünderst\./.test(tipText), tipText);
+  // Alle zeigen: mehr als 10 Plätze
+  env.exec(`local f = ns.db.chars[ns.charKey()].farm
+    local spots = {}
+    for i = 1, 13 do spots[i] = { k = "Feralas|P" .. i, z = "Feralas", u = "P" .. i, secs = 1000 + i, kills = 0, idle = 0, vis = 1, items = 0, coins = 1000 * i, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0 } end
+    f.sessions[#f.sessions + 1] = { id = "many", state = "ended", started = time() - 3 * 86400, day = ns.dayKey(time() - 3 * 86400), acc = 20000, coins = 91000, vendor = 0, spent = 0, loot = {}, zone = "Feralas", name = "Viele", spots = spots }
+    ns.Farm.changed()`);
+  const spotRows = () => env.ev(`(function() local out = {} local seen = false for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "heading" and string.find(string.lower(e.text), "farmpl", 1, true) then seen = true elseif e.kind == "heading" then seen = false end if seen and e.kind == "gold" then out[#out + 1] = { e.title, e.actionText or false } end end return out end)()`);
+  let sr = spotRows();
+  same("P160 Deine Farmplätze: zehn Plätze und eine Zeile mit dem Knopf 'Alle zeigen'", [sr.length, sr[sr.length - 1][1]], [11, "Alle zeigen"]);
+  env.exec(`for _, e in ipairs(ns.GoldPage.collect({})) do if e.action then e.action() break end end`);
+  sr = spotRows();
+  same("P160 'Alle zeigen' klappt die ganze Liste auf und bietet 'Weniger zeigen'", [sr.length > 11, sr[sr.length - 1][1]], [true, "Weniger zeigen"]);
+  env.exec(`for _, e in ipairs(ns.GoldPage.collect({})) do if e.action then e.action() break end end`);
+  same("P160 'Weniger zeigen' klappt wieder zu", spotRows().length, 11);
+  // Breite: der Wert der Zeilen hat eine breite Spalte (Gold pro Stunde mit "pro Std." ganz sichtbar)
+  env.exec("ns.Hub.show() ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
+  env.advance(1);
+  const wide = env.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "gold" and r.entry.cardValue then out[#out + 1] = (r.cardValueW or 0) >= 150 or not ns.Theme.book() end end return out end)()`);
+  ok("P160 Wertspalte der Gold-Zeilen ist breit genug (mindestens 150)", wide.length > 0 && wide.every((x) => x === true), wide);
+  env.exec("ns.setLanguage('en') ns.Hub.refresh()");
+  const wideEn = env.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "gold" and r.entry.cardValue then out[#out + 1] = (r.cardValueW or 0) >= 150 or not ns.Theme.book() end end return out end)()`);
+  ok("P160 auch auf Englisch", wideEn.length > 0 && wideEn.every((x) => x === true), wideEn);
+  env.exec("ns.setLanguage('de')");
+  env.clean("P160 Lücken und Werte");
+}
+
+// 0.16.0 Vorab: der Spiegel zeichnet ein Scroll-Kind ohne eigenen Anker oben links im ScrollFrame (vorher fehlte es, z. B. das Teilen-Textfeld)
+function ablaufP160_Spiegel(env) {
+  env.boot();
+  env.exec("Mock.renderAids()");
+  env.exec(`local sf = CreateFrame("ScrollFrame", "P160Scroll", UIParent) sf:SetSize(100, 40) sf:SetPoint("CENTER") local e = CreateFrame("EditBox", "P160Edit", sf) e:SetSize(100, 40) sf:SetScrollChild(e)`);
+  const nodes = env.ev("Mock.dumpUI().nodes");
+  const edit = nodes.find((n) => n.name === "P160Edit");
+  const sf = nodes.find((n) => n.name === "P160Scroll");
+  same("P160 Vorab Spiegel: ein Scroll-Kind ohne Anker sitzt oben links im ScrollFrame", [edit.points.length, edit.points[0].p, edit.points[0].rel === sf.id], [1, "TOPLEFT", true]);
+  env.clean("P160 Spiegel");
 }
 
 const PLAN = [
@@ -18232,6 +18368,7 @@ const PLAN = [
   [ablaufP151_AtlasDa, BOTH],
   [ablaufP151_AtlasOhneKoordinaten, BOTH], // 0.15.1 Nachbesserung: Spiegeln nicht möglich
   [ablaufP151_Haerten, BOTH], // 0.15.1 nach dem Gutachten: hängender Durchgang, Leiste beim Foto, Ereignisse
+  [ablaufP160_Spiegel, BOTH], // 0.16.0 Vorab: Scroll-Kind im Spiegel
   [ablaufP160_Plaetze, BOTH], // 0.16.0 Farmplätze: Wechsel nach 20 Sekunden, Instanz, Obergrenze, Pause, Kampf
   [ablaufP160_Leichen, BOTH], // 0.16.0 Leichen, Leerlauf, Wert je Platz, keine GUIDs
   [ablaufP160_Tageszeit, BOTH], // 0.16.0 Tagesabschnitte, Werktag und Wochenende
@@ -18239,6 +18376,7 @@ const PLAN = [
   [ablaufP160_Auswertung, BOTH], // 0.16.0 Rangliste, alte Sitzungen, Ausbeute, Reiter Gold
   [ablaufP160_Tipps, BOTH], // 0.16.0 Live-Tipps: Reihenfolge, Drosselung, Kampf, Einstellung, Oberfläche
   [ablaufP160_AlteSitzungen, BOTH], // 0.16.0 Sitzungen ohne Plätze
+  [ablaufP160_Luecken, BOTH], // 0.16.0 nach Gutachten: Leerlauf, Platz-Sekunden, eine Wertdefinition, alte Sitzungen, Plausibilität, Alle zeigen
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

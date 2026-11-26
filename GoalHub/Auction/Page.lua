@@ -19,7 +19,7 @@ local kit = Hub.kit
 
 local makeText, newButton, setButtonText, attachTip = kit.makeText, kit.newButton, kit.setButtonText, kit.attachTip
 
-local Page = { cache = nil }
+local Page = { cache = nil, allSpots = false }
 ns.GoldPage = Page
 
 local ui = {}
@@ -480,7 +480,7 @@ local function dashEntries(entries)
   Hub.explainNote(entries, L.goldDashExplain)
   if #Farm.list() == 0 then
     entries[#entries + 1] = {
-      kind = "gold", icon = SESSION_ICON, title = L.goldDashEmptyTitle, where = L.goldDashEmptyHint, reason = "", cardSub = L.goldDashEmptyHint,
+      kind = "gold", icon = SESSION_ICON, title = L.goldDashEmptyTitle, where = L.goldDashEmptyShort, reason = "", cardSub = L.goldDashEmptyShort,
       action = openFarmTab, actionText = L.goldBtnToFarm, tip = { L.goldDashEmptyTitle, L.goldDashEmptyHint },
     }
     return false
@@ -493,7 +493,7 @@ local function dashEntries(entries)
       entries[#entries + 1] = { kind = "gold", icon = SESSION_ICON, title = title, where = L.goldDashNone, reason = "", cardSub = L.goldDashNone, tip = { title, L.goldDashNone } }
     else
       local where = string.format(L.goldDashWhere, money(sum.gold), Farm.durationText(sum.seconds))
-      local counts = string.format(L.goldDashCounts, sum.kills, sum.items)
+      local counts = sum.killsKnown and string.format(L.goldDashCounts, sum.kills, sum.items) or string.format(L.goldDashCountsNoKills, sum.items)
       entries[#entries + 1] = {
         kind = "gold", icon = SESSION_ICON, title = title, where = where, reason = counts,
         cardValue = sum.perHour and rateText(sum.perHour) or nil, cardSub = join({ where, counts }), tip = { title, where, counts },
@@ -533,6 +533,11 @@ local function spotTip(r)
   if r.tapped > 0 then
     lines[#lines + 1] = string.format(L.goldTipSpotTapped, r.tapped)
   end
+  if r.legacy then
+    lines[#lines + 1] = L.goldSpotLegacy
+  else
+    lines[#lines + 1] = L.goldTipSpotKills
+  end
   local timeName, timeRate = bestTimeOf(r)
   if timeName then
     lines[#lines + 1] = string.format(L.goldTipSpotTime, timeName, money(timeRate))
@@ -565,7 +570,8 @@ local function spotEntries(entries)
     end
   end
   local rank = 0
-  for i = 1, math.min(#rows, MAX_SPOTS_SHOWN) do
+  local shownCount = Page.allSpots and #rows or math.min(#rows, MAX_SPOTS_SHOWN)
+  for i = 1, shownCount do
     local r = rows[i]
     local counted = r.enough and r.perHour ~= nil and not r.other
     if counted then
@@ -574,15 +580,19 @@ local function spotEntries(entries)
     local parts = {}
     local sub
     if r.enough and r.perHour then
-      if r.density then
-        parts[#parts + 1] = string.format(L.goldSpotDens, L[DENS_KEYS[r.density]], r.killsPerHour)
-      elseif r.killSeconds == 0 then
-        parts[#parts + 1] = L.goldSpotNoKills
+      if r.legacy then
+        parts[#parts + 1] = L.goldSpotLegacy
+      else
+        if r.density then
+          parts[#parts + 1] = string.format(L.goldSpotDens, L[DENS_KEYS[r.density]], r.killsPerHour)
+        else
+          parts[#parts + 1] = L.goldSpotNoKills
+        end
+        if r.idleShare then
+          parts[#parts + 1] = string.format(L.goldSpotIdle, math.floor(r.idleShare * 100 + 0.5))
+        end
+        parts[#parts + 1] = r.comp and L[COMP_KEYS[r.comp]] or L.goldCompUnknown
       end
-      if r.idleShare then
-        parts[#parts + 1] = string.format(L.goldSpotIdle, math.floor(r.idleShare * 100 + 0.5))
-      end
-      parts[#parts + 1] = r.comp and L[COMP_KEYS[r.comp]] or L.goldCompUnknown
       sub = join(parts)
     else
       sub = string.format(L.goldSpotFew, ns.Farm.durationText(r.seconds), minutesNeeded())
@@ -595,7 +605,16 @@ local function spotEntries(entries)
     }
   end
   if #rows > MAX_SPOTS_SHOWN then
-    entries[#entries + 1] = { kind = "more", count = #rows - MAX_SPOTS_SHOWN }
+    -- "Alle zeigen" klappt die ganze Liste auf (und wieder zu)
+    local title = Page.allSpots and string.format(L.goldSpotsShown, #rows) or string.format(L.goldSpotsMore, #rows - MAX_SPOTS_SHOWN)
+    entries[#entries + 1] = {
+      kind = "gold", icon = SPOT_ICON, title = title, where = "", reason = "", cardSub = "", tip = { title, L.goldTipAll },
+      action = function()
+        Page.allSpots = not Page.allSpots
+        Hub.refresh()
+      end,
+      actionText = Page.allSpots and L.goldBtnLess or L.goldBtnAll,
+    }
   end
 end
 
@@ -608,13 +627,13 @@ local function sessionListEntries(entries)
   for i = 1, math.min(#list, MAX_FSESS_SHOWN) do
     local s = list[i]
     local st = Farm.stats(s)
-    local kills = Farm.sessionKills(s)
+    local kills, killsKnown = Farm.sessionKills(s)
     local tag = (s.state == "running" and L.goldFSessRunning) or (s.state == "paused" and L.goldFSessPaused) or nil
     local title = Farm.displayName(s) -- der Name gehört dem Spieler
     -- Datum und Ort stehen schon im Vorschlag für den Namen ("Gebiet · Datum"): nur wer die Sitzung umbenannt hat, bekommt sie zusätzlich
     local place = (title ~= Farm.proposeName(s)) and string.format(L.farmSessWhere, Farm.dateText(s.started), s.zone or L.farmZoneUnknown) or ""
     local total = string.format(L.goldDashWhere, money(st.total), Farm.durationText(st.seconds))
-    local counts = string.format(L.goldDashCounts, kills, st.itemCount or 0)
+    local counts = killsKnown and string.format(L.goldDashCounts, kills, st.itemCount or 0) or string.format(L.goldDashCountsNoKills, st.itemCount or 0)
     if tag then
       title = title .. " (" .. tag .. ")"
     end
@@ -764,6 +783,9 @@ function Page.fill(row, entry)
   row.reason:SetWidth(width)
   if Theme.book() then
     row.cardValue, row.cardSub = entry.cardValue, entry.cardSub -- 0.10.1: Wert rechts, Zweittext eine Zeile (Hub.bookLayout)
+    if entry.cardValue then
+      row.cardValueW = 150 -- 0.16.0: Gold pro Stunde mit Münzsymbolen und "pro Std." muss ganz sichtbar sein
+    end
   end
   if hasButton then
     row.show:ClearAllPoints()

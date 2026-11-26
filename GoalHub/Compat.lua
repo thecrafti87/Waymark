@@ -928,18 +928,18 @@ function Compat.unitTapped(unit)
 end
 
 -- Freie Plätze in den normalen Taschen (0.16.0, Tipp "Taschen fast voll") oder nil. Zählt nur Taschen ohne Sonderart (Reagenzientasche,
--- Kräuterbeutel ... zählen nicht). Annahme, im Spiel prüfen: GetContainerNumFreeSlots(tasche) liefert freie Plätze und die Taschenart (0 = normal).
+-- Kräuterbeutel ... zählen nicht). Nur Taschen der Art 0 zählen; fehlt die Art, gibt es nil. Annahme, im Spiel prüfen: GetContainerNumFreeSlots(tasche) liefert freie Plätze und die Taschenart (0 = normal).
 function Compat.freeBagSlots()
   local total, available = 0, false
   for _, bag in ipairs(Compat.playerBags()) do
     local kind, free, family = tryBoth("C_Container.GetContainerNumFreeSlots", "GetContainerNumFreeSlots", bag)
     if kind then
       free, family = num(free), num(family)
-      if not free then
-        return nil
+      if not free or not family then
+        return nil -- Platzzahl oder Taschenart unbekannt: lieber kein Tipp als ein falscher
       end
       available = true
-      if family == nil or family == 0 then
+      if family == 0 then
         total = total + free
       end
     end
