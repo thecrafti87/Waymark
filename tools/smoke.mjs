@@ -17093,6 +17093,23 @@ function ablaufP150_Gutachten(env) {
   env.exec(`ns.Hub.scrollTo(${idx - 1})`);
   same("P150 N1: der Knopf heißt 'Wowhead-Link: Ragnaros'", env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "wowlink" and r.entry.target.kind == "npc" then return ns.Hub.buttonText(r.hide) end end end)()`), "Wowhead-Link: Ragnaros");
   env.exec("ns.Hub.ui.frame:Hide()");
+  // --- Nachprüfung: Ruf notYet beim Import, Umlaute in Bytes, Text ohne Beruf, Zeile im Katalog ---
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ns.db.chars[ns.charKey()].reputations = { { name = "Hydraxianer", factionID = 749, standing = 4 } }`);
+  same("P150 Import: Ruf-Ziel einer notYet-Fraktion (749) wird übersprungen, Grund libNotYet", env.ev(`(function() local p = ${S}.parse("GH1:reputation:long:749:8:standing:") local v = ${S}.preview(p) return { v.new, v.unknown, v.rows[1].why } end)()`), [0, 1, "libNotYet"]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  env.exec(`for i = 1, 150 do ns.Goals.create({ id = "counter", text = string.rep("ä", 100) .. i, target = 5 }) end`);
+  const uml = env.ev(`(function() local t, n, s = ${S}.exportText(nil, "U") return { #t, n, s } end)()`);
+  ok("P150 Export mit Umlauten: der Text ist in Bytes höchstens 20.000 lang, der Rest zählt als nicht teilbar", uml[0] <= 20000 && uml[1] + uml[2] === 150 && uml[2] > 0, uml);
+  env.exec(`Mock.umlText = ${S}.exportText(nil, "U") ns.db.goals = {} ns.Goals.invalidate()`);
+  same("P150 Export mit Umlauten: Import ohne Verlust", env.ev(`(function() local p = ${S}.parse(Mock.umlText) local v = ${S}.preview(p) return { v.new, v.unknown } end)()`), [uml[1], 0]);
+  same("P150 Import ohne den Beruf: eigener Satz (de und en)", [env.ev("ns.L.shareErrNoProfession"), env.ev("ns.texts.en.shareErrNoProfession")], ["Dieser Charakter hat den Beruf nicht.", "This character doesn't have that profession."]);
+  env.exec(`ns.db.chars[ns.charKey()].professions = {}`);
+  same("P150 Import ohne den Beruf: die Vorschau nennt diesen Grund", env.ev(`(function() local p = ${S}.parse("GH1:profession:long:164:130::") local v = ${S}.preview(p) return v.rows[1].why end)()`), "shareErrNoProfession");
+  env.exec(`${"ns.GoalWizard"}.openLibrary()`);
+  env.exec(`ns.GoalWizard.ui.lib.cats[1]._scripts.OnClick(ns.GoalWizard.ui.lib.cats[1])`);
+  const rowTxt = env.ev(`(function() for g = 1, 12 do local b = ns.GoalWizard.ui.lib.cats[6] b._scripts.OnClick(b) for _, r in ipairs(ns.GoalWizard.ui.lib.rows) do if r:IsShown() and r.entry and r.entry.key == "acc_mc" then return r.state:GetText() end end return "" end end)()`);
+  same("P150 Katalogzeile eines notYet-Eintrags zeigt den Grund selbst", rowTxt, "Noch nicht in Forever – kommt später.");
+  env.exec("ns.GoalWizard.ui.frame:Hide()");
   env.clean("P150 Gutachten");
 }
 

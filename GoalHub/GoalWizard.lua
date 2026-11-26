@@ -1523,14 +1523,18 @@ libRender = function()
         stateText = L.wizLibAdded
       elseif stateOf == "done" then
         stateText = L.wizLibDone
+      elseif entry.unavailable == "libNotYet" then
+        stateText = L.libNotYet -- 0.15.0: der Grund steht gleich da, nicht nur "geht gerade nicht"
       elseif entry.unavailable then
         stateText = L.wizLibNotNow
       elseif entry.tooEarly and entry.minLevel then
         stateText = string.format(L.wizLibTooEarly, entry.minLevel)
       end
+      local stateW = (entry.unavailable == "libNotYet" and stateOf ~= "added" and stateOf ~= "done") and 196 or 120
+      row.state:SetWidth(stateW)
       row.title:SetText(Library.titleOf(entry))
       -- Steht rechts nichts, nutzt der Titel die ganze Zeile; "ab Stufe N" ist nur ein Hinweis rechts (der Titel bleibt normal)
-      row.title:SetWidth(stateText == "" and (LIB_MID_W - 16) or (LIB_MID_W - 16 - 124))
+      row.title:SetWidth(stateText == "" and (LIB_MID_W - 16) or (LIB_MID_W - 16 - stateW - 4))
       Theme.textColor(row.title, (stateOf == "done" or (entry.unavailable and stateOf == "open")) and "dim" or "body2")
       row.state:SetText(stateText)
       markSelected(row, entry.key == lib.sel)

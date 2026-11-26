@@ -167,14 +167,14 @@ function Share.exportText(uids, title)
   end
   local clean = cleanTitle(title) or L.shareDefaultTitle
   local lines = { "GH1:list:" .. encode(clean) }
-  local total = ns.textLength(lines[1]) + 1
+  local total = #lines[1] + 1
   local count, skipped = 0, 0
   local ctx = (not ns.inCombat()) and Goals.buildContext and Goals.buildContext() or nil
   for _, item in ipairs(Share.shareable()) do
     if wanted == nil or wanted[item.uid] then
       local line = lineFor(item.goal, ctx)
       -- Der Text hält die Grenzen des Einlesens ein: keine Zeile über MAX_LINE, nicht mehr als MAX_TEXT Zeichen, nicht mehr als MAX_GOALS Ziele
-      local size = line and (ns.textLength(line) + 1) or 0
+      local size = line and (#line + 1) or 0 -- in Bytes, wie der Parser die Zeilenlänge misst
       if line and size <= MAX_LINE and total + size <= Share.MAX_TEXT and count < Share.MAX_GOALS then
         lines[#lines + 1] = line
         total = total + size
@@ -419,7 +419,11 @@ local function check(item, ctx)
   elseif item.kind == "goal" then
     local fields = resolveFields(item, ctx)
     if not fields then
-      return "unknown", "reasonGoalNoProfession"
+      return "unknown", "shareErrNoProfession"
+    end
+    local faction = fields.id == "reputation" and ns.Factions and ns.Factions.byId[fields.param] or nil
+    if faction and faction.notYet then
+      return "unknown", "libNotYet" -- die Fraktion gibt es in Forever noch nicht
     end
     fields.char = (Goals.defs[fields.id] and Goals.defs[fields.id].scope == "account") and "*" or ctx.myKey
     fields.dryRun = true
