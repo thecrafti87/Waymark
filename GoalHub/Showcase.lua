@@ -51,6 +51,10 @@ local function savedFit()
   return run and run.saved and run.saved.libFit or false
 end
 
+local function savedPage()
+  return run and run.saved and run.saved.libPage or 1
+end
+
 local function hubTab(key, tab, labelKey)
   return {
     key = key, hub = true,
@@ -129,7 +133,7 @@ local STATIONS = {
     end,
     close = function()
       ns.GoalWizard.hide()
-      ns.GoalWizard.setLibraryFit(savedFit())
+      ns.GoalWizard.setLibraryFit(savedFit(), savedPage())
     end,
     shown = function()
       return ns.GoalWizard.isOpen()
@@ -146,7 +150,7 @@ local STATIONS = {
     end,
     close = function()
       ns.GoalWizard.hide()
-      ns.GoalWizard.setLibraryFit(savedFit())
+      ns.GoalWizard.setLibraryFit(savedFit(), savedPage())
     end,
     shown = function()
       return ns.GoalWizard.isOpen()
@@ -271,6 +275,44 @@ Showcase.stations = STATIONS
 -- Die kleine Leiste (Fortschritt, Abbrechen, Weiter)
 ---------------------------------------------------------------------------
 
+-- Zwei Lagen: "top" (Auto-Weg: oben, zwei Zeilen; vor dem Foto unsichtbar) und "bottom" (von Hand: eine schmale Zeile ganz unten,
+-- damit sie kein Fenster auf dem Foto verdeckt)
+local function layoutBar(kind)
+  if not ui.frame or ui.layout == kind then
+    return
+  end
+  ui.layout = kind
+  local frame = ui.frame
+  frame:ClearAllPoints()
+  ui.title:ClearAllPoints()
+  ui.hint:ClearAllPoints()
+  ui.cancel:ClearAllPoints()
+  ui.next:ClearAllPoints()
+  if kind == "bottom" then
+    frame:SetSize(640, 34)
+    frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 0)
+    ui.title:SetPoint("LEFT", frame, "LEFT", 12, 0)
+    ui.title:SetWidth(420)
+    ui.hint:Hide()
+    ui.cancel:SetSize(90, 22)
+    ui.cancel:SetPoint("RIGHT", frame, "RIGHT", -8, 0)
+    ui.next:SetSize(80, 22)
+    ui.next:SetPoint("RIGHT", ui.cancel, "LEFT", -6, 0)
+  else
+    frame:SetSize(480, 98)
+    frame:SetPoint("TOP", UIParent, "TOP", 0, -10)
+    ui.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
+    ui.title:SetWidth(452)
+    ui.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -34)
+    ui.hint:SetWidth(452)
+    ui.hint:Show()
+    ui.cancel:SetSize(120, 22)
+    ui.cancel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, 10)
+    ui.next:SetSize(120, 22)
+    ui.next:SetPoint("RIGHT", ui.cancel, "LEFT", -8, 0)
+  end
+end
+
 local function buildBar()
   local frame = CreateFrame("Frame", "GoalHubShowcaseBar", UIParent)
   frame:SetSize(480, 98)
@@ -279,6 +321,7 @@ local function buildBar()
   frame:EnableMouse(true) -- fängt Klicks ab, sonst gehen sie zum Fenster darunter durch
   Theme.window(frame, { popup = true, alpha = 0.97 })
   ui.frame = frame
+  ui.layout = "top"
   ui.title = kit.makeText(frame, "rowTitle")
   ui.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
   ui.title:SetWidth(452)
@@ -299,6 +342,13 @@ local function buildBar()
   frame:Hide()
 end
 
+-- Die Leiste sichtbar (1) oder unsichtbar (0, nur für den Augenblick des Fotos)
+local function barAlpha(value)
+  if ui.frame then
+    Compat.callMethod(ui.frame, "SetAlpha", value)
+  end
+end
+
 -- Schreibt die Leiste neu: Fortschritt, Hinweis, Knöpfe
 local function refreshBar()
   if not ui.frame or not run then
@@ -307,9 +357,9 @@ local function refreshBar()
   local station = run.list[run.index]
   local name = station and station.title() or ""
   local manual = run.stage == "manual"
+  layoutBar(manual and "bottom" or "top")
   if manual then
-    ui.title:SetText(string.format(L.showManualTitle, run.index, #run.list, name))
-    ui.hint:SetText(L.showHintManual)
+    ui.title:SetText(string.format(L.showManualLine, run.index, #run.list, name))
   else
     ui.title:SetText(string.format(L.showProgress, run.index, #run.list, name))
     ui.hint:SetText(L.showHintAuto)
@@ -325,8 +375,15 @@ ns.addHook("language", refreshBar)
 -- Ablauf
 ---------------------------------------------------------------------------
 
+local STALE = 300 -- so lange darf ein Durchgang ohne Fortschritt stehen, dann gilt er als hängend
+local WATCH = 30 -- so oft schaut der Wächter nach
+
 local function now()
   return (type(time) == "function") and time() or 0
+end
+
+local function stale(r)
+  return now() - (r.progressAt or 0) > STALE
 end
 
 local function record(station, result)
@@ -361,16 +418,23 @@ local function setEvents(on)
   end
 end
 
--- Holt zurück, was vorher war (nach dem Durchgang oder nach dem Abbruch)
+-- Holt zurück, was vorher war (nach dem Durchgang oder nach dem Abbruch). Jeder Teil läuft für sich geschützt.
 local function restore(r, combat)
   for _, station in ipairs(STATIONS) do
     if station.close then
       ns.safe("showcase:close", station.close)
     end
   end
-  ns.safe("showcase:restore", function()
-    ns.GoalWizard.setLibraryFit(r.saved.libFit)
+  ns.safe("showcase:restore:wizard", function()
+    ns.GoalWizard.setLibraryFit(r.saved.libFit, r.saved.libPage)
+  end)
+  ns.safe("showcase:restore:share", function()
+    ns.ShareWindow.setMode(r.saved.shareMode)
+  end)
+  ns.safe("showcase:restore:bar", function()
     ns.GoalBar.preview(false)
+  end)
+  ns.safe("showcase:restore:hub", function()
     Hub.closeMenus()
     if combat or not r.saved.hubOpen then
       hideHub()
@@ -385,15 +449,19 @@ local function restore(r, combat)
   end)
 end
 
+-- Beendet den Durchgang in jedem Fall: wiederherstellen, Leiste weg, Meldung. how: "done", "user", "combat", "error"
 local function finish(r, how)
   if run ~= r then
     return
   end
-  setEvents(false)
-  restore(r, how == "combat") -- noch mit run = r: manche close() brauchen den Stand des Durchgangs
+  ns.safe("showcase:events", setEvents, false)
+  ns.safe("showcase:restore", restore, r, how == "combat") -- noch mit run = r: manche close() brauchen den Stand des Durchgangs
   run = nil -- ab jetzt laufen alle noch anstehenden Zeitgeber ins Leere
   if ui.frame then
-    ui.frame:Hide()
+    ns.safe("showcase:bar", function()
+      barAlpha(1)
+      ui.frame:Hide()
+    end)
   end
   if how == "done" then
     if r.counts.ok == #r.list then
@@ -403,24 +471,55 @@ local function finish(r, how)
     end
   elseif how == "combat" then
     ns.print(L.showAbortedCombat)
+  elseif how == "error" then
+    ns.print(L.showAbortedError)
   else
     ns.print(L.showAborted)
   end
 end
 
+-- Ein Schritt des Ablaufs als Ganzes geschützt: geht etwas schief, endet der Durchgang mit Wiederherstellung (er hängt nie)
+local function guarded(r, fn, ...)
+  if run ~= r then
+    return
+  end
+  local ok = ns.safe("showcase:step", fn, ...)
+  if not ok and run == r then
+    finish(r, "error")
+  end
+end
+
 local openStation
+
+-- Der Wächter: ohne Fortschritt länger als STALE bricht der Durchgang ab
+local function watch(r)
+  if run ~= r then
+    return
+  end
+  if stale(r) then
+    finish(r, "error")
+    return
+  end
+  r.watchCount = (r.watchCount or 0) + 1
+  later(r, "watch", r.watchCount, WATCH, function()
+    watch(r)
+  end)
+end
 
 -- Das Foto (oder der Versuch) ist erledigt: festhalten, schließen, nach einer kurzen Pause die nächste Station
 local function endStation(r, index, result)
   local station = r.list[index]
   r.stage = "gap"
+  r.progressAt = now()
+  barAlpha(1)
   r.counts[result] = (r.counts[result] or 0) + 1
   record(station, result)
   if station.close then
     ns.safe("showcase:close", station.close)
   end
+  refreshBar()
   later(r, "gap", index, GAP, function()
-    openStation(r, index + 1)
+    guarded(r, openStation, r, index + 1)
   end)
 end
 
@@ -428,6 +527,8 @@ end
 local function toManual(r)
   r.mode = "manual"
   r.stage = "manual"
+  r.progressAt = now()
+  barAlpha(1)
   if not r.notified then
     r.notified = true
     ns.print(L.showManualNote)
@@ -451,21 +552,28 @@ local function capture(r, index)
   end
   if r.mode == "auto" then
     r.stage = "await"
+    r.progressAt = now()
+    -- die Leiste soll kein Fenster auf dem Foto verdecken: für den Augenblick des Fotos unsichtbar
+    barAlpha(0)
     -- Annahme, im Spiel prüfen: Screenshot() darf von einem Addon aufgerufen werden
     local okShot = Compat.has("Screenshot") and pcall(Screenshot)
     if not okShot then
       toManual(r)
       return
     end
+    r.unanswered, r.unansweredAt = index, now()
     later(r, "wait", index, TIMEOUT, function()
-      if run == r and r.index == index and r.stage == "await" then
-        toManual(r) -- keine Bestätigung des Spiels: von Hand
-      end
+      guarded(r, function()
+        if run == r and r.index == index and r.stage == "await" then
+          toManual(r) -- keine Bestätigung des Spiels: von Hand
+        end
+      end)
     end)
   else
     r.stage = "manual"
+    r.progressAt = now()
+    refreshBar()
   end
-  refreshBar()
 end
 
 openStation = function(r, index)
@@ -483,26 +591,47 @@ openStation = function(r, index)
   local station = r.list[index]
   r.index = index
   r.stage = "settle"
+  r.progressAt = now()
+  -- eine Antwort auf ein altes Foto, die lange nicht kam, kommt nicht mehr
+  if r.unanswered and now() - (r.unansweredAt or 0) > 10 then
+    r.unanswered = nil
+  end
   if not station.hub then
     ns.safe("showcase:hide", hideHub) -- das Hauptfenster soll nicht ins Foto der anderen Fenster ragen
   end
   ns.safe("showcase:open", station.open)
   refreshBar()
   later(r, "settle", index, SETTLE, function()
-    capture(r, index)
+    guarded(r, capture, r, index)
   end)
 end
 
 -- Ein Ereignis des Spiels zum Bildschirmfoto
-local function onEvent(event)
-  local r = run
-  if not r or (r.stage ~= "await" and r.stage ~= "manual") then
+local function handleEvent(r, event)
+  if r.stage ~= "await" and r.stage ~= "manual" then
+    return
+  end
+  local late = r.unanswered ~= nil
+  if late and r.unanswered ~= r.index then
+    -- die verspätete Antwort auf das Foto einer früheren Station: gehört nicht zu dieser
+    r.unanswered = nil
     return
   end
   if event == "SCREENSHOT_SUCCEEDED" then
+    if late and r.stage == "manual" then
+      r.mode = "auto" -- das Spiel antwortet doch, nur spät: der automatische Weg geht weiter
+    end
+    r.unanswered = nil
     endStation(r, r.index, "ok")
   elseif event == "SCREENSHOT_FAILED" and r.stage == "await" then
+    r.unanswered = nil
     toManual(r) -- der automatische Weg hat nicht geklappt; von Hand kann es noch gehen
+  end
+end
+
+local function onEvent(event)
+  if run then
+    guarded(run, handleEvent, run, event)
   end
 end
 
@@ -510,33 +639,48 @@ end
 function Showcase.manualNext()
   local r = run
   if r and r.stage == "manual" then
-    endStation(r, r.index, "failed")
+    guarded(r, endStation, r, r.index, "failed")
   end
 end
 
+-- Läuft ein Durchgang (und hängt er nicht)? Auch die Riegel in anderen Dateien fragen das.
 function Showcase.isRunning()
-  return run ~= nil
+  return run ~= nil and not stale(run)
 end
 
--- Bricht ab (Knopf "Abbrechen" oder Kampfbeginn), schließt alles und stellt wieder her, was vorher offen war
+-- Bricht ab (Knopf "Abbrechen", zweiter Befehl, Kampfbeginn), schließt alles und stellt wieder her, was vorher offen war
 function Showcase.abort(reason)
   if run then
-    finish(run, reason == "combat" and "combat" or "user")
+    finish(run, (reason == "combat" or reason == "error") and reason or "user")
   end
 end
 
--- Hält ein Fenster Eingaben des Spielers fest? Dann startet das Vorführen nicht (es würde sie überschreiben).
-local function busy()
-  return (ns.GoalWizard and ns.GoalWizard.isOpen())
-    or (ns.GearPlanner and ns.GearPlanner.busy())
-    or (ns.ShareWindow and ns.ShareWindow.isOpen())
-    or (ns.LinkBox and ns.LinkBox.isOpen())
+-- Die Namen der Fenster, die Eingaben festhalten und gerade offen sind (leer: nichts hindert den Start)
+local function busyNames()
+  local names = {}
+  local function add(name)
+    names[#names + 1] = string.format(L.showQuoted, name)
+  end
+  if ns.GoalWizard and ns.GoalWizard.isOpen() then
+    add(L.showStWizard)
+  end
+  if ns.GearPlanner and ns.GearPlanner.busy() then
+    add(L.showStPlanner)
+  end
+  if ns.ShareWindow and ns.ShareWindow.isOpen() then
+    add(L.shareTitle)
+  end
+  if ns.LinkBox and ns.LinkBox.isOpen() then
+    add(L.showStLink)
+  end
+  return names
 end
 
--- Startet das Vorführen (/goalhub vorführen, Knopf im Menü "…"). Liefert true, wenn es läuft.
+-- Startet das Vorführen (/goalhub vorführen, Knopf im Menü "…"). Ein zweiter Aufruf bricht den laufenden Durchgang ab.
+-- Liefert true, wenn ein neuer Durchgang läuft.
 function Showcase.start()
   if run then
-    ns.print(L.showRunning)
+    Showcase.abort("user")
     return false
   end
   if ns.inCombat() then
@@ -546,12 +690,13 @@ function Showcase.start()
   if not ns.db or not Compat.has("CreateFrame") then
     return false
   end
-  if busy() then
-    ns.print(L.showBusy)
+  local busy = busyNames()
+  if #busy > 0 then
+    ns.print(string.format(L.showBusy, table.concat(busy, ", ")))
     return false
   end
   runSerial = runSerial + 1
-  local r = { serial = runSerial, list = {}, counts = { ok = 0, failed = 0 }, index = 0, stage = "gap", saved = {} }
+  local r = { serial = runSerial, list = {}, counts = { ok = 0, failed = 0 }, index = 0, stage = "gap", saved = {}, progressAt = now() }
   if type(ns.db.showcase) ~= "table" then
     ns.db.showcase = {}
   end
@@ -577,31 +722,50 @@ function Showcase.start()
   r.saved.menuOpen = hubOpen and Hub.ui.menu ~= nil and Hub.ui.menu:IsShown() == true
   r.saved.goalMenuOpen = hubOpen and Hub.ui.goalMenu ~= nil and Hub.ui.goalMenu:IsShown() == true
   r.saved.libFit = ns.GoalWizard.libraryFit()
+  r.saved.libPage = ns.GoalWizard.libraryPage()
+  r.saved.shareMode = ns.ShareWindow.getMode()
   r.mode = Compat.has("Screenshot") and "auto" or "manual"
   run = r
-  if not eventFrame then
-    local ok, frame = pcall(CreateFrame, "Frame")
-    if ok and type(frame) == "table" then
-      eventFrame = frame
-      eventFrame:SetScript("OnEvent", function(_, event)
-        ns.safe("showcase:event", onEvent, event)
-      end)
+  -- Ab hier endet jeder Fehler mit Wiederherstellung
+  guarded(r, function()
+    if not eventFrame then
+      local ok, frame = pcall(CreateFrame, "Frame")
+      if ok and type(frame) == "table" then
+        eventFrame = frame
+        eventFrame:SetScript("OnEvent", function(_, event)
+          ns.safe("showcase:event", onEvent, event)
+        end)
+      end
     end
-  end
-  setEvents(true)
-  if not ui.frame then
-    ns.safe("showcase:bar", buildBar)
-  end
-  if ui.frame then
+    setEvents(true)
+    if not ui.frame then
+      buildBar()
+    end
+    barAlpha(1)
+    ui.layout = nil
+    layoutBar("top")
     ui.frame:Show()
+    ns.print(string.format(L.showStart, #r.list))
+    if r.mode == "manual" then
+      r.notified = true
+      ns.print(L.showManualNote)
+    end
+    watch(r)
+    openStation(r, 1)
+  end)
+  return run == r
+end
+
+-- Der Befehl: ohne Zusatz starten (oder, wenn es läuft, abbrechen); "stop" oder "stopp" bricht nur ab
+function Showcase.command(arg)
+  arg = string.lower(arg or "")
+  if arg == "stop" or arg == "stopp" then
+    if run then
+      Showcase.abort("user")
+    end
+    return
   end
-  ns.print(string.format(L.showStart, #r.list))
-  if r.mode == "manual" then
-    r.notified = true
-    ns.print(L.showManualNote)
-  end
-  openStation(r, 1)
-  return true
+  Showcase.start()
 end
 
 -- Im Kampf liest GoalHub nichts: das Vorführen bricht sofort ab und schließt alles

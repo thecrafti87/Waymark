@@ -570,6 +570,17 @@ function Window.open(mode)
   return true
 end
 
+-- 0.15.1 (Vorführmodus): die gewählte Seite ("give" oder "take"), lesen und ohne Öffnen zurücksetzen
+function Window.getMode()
+  return state.mode
+end
+
+function Window.setMode(mode)
+  if mode == "give" or mode == "take" then
+    state.mode = mode
+  end
+end
+
 function Window.isOpen()
   return ui.frame ~= nil and ui.frame:IsShown() == true
 end

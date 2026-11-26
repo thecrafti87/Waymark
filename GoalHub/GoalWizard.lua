@@ -2606,10 +2606,15 @@ function Wizard.libraryFit()
   return lib.fit == true
 end
 
+-- 0.15.1 (Vorführmodus): die Seite der Liste (nur im Speicher)
+function Wizard.libraryPage()
+  return lib.page or 1
+end
+
 -- 0.15.1 (Vorführmodus): setzt den Filter "Nur Passendes" der Seite "Fertige Ziele" und liefert den bisherigen Stand (nur im Speicher)
-function Wizard.setLibraryFit(on)
+function Wizard.setLibraryFit(on, page)
   local before = lib.fit == true
-  lib.fit, lib.page = on == true, 1
+  lib.fit, lib.page = on == true, page or 1
   if Wizard.isOpen() and not inCombat() then
     render()
   end

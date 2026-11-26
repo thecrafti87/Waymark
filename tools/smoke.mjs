@@ -17187,7 +17187,15 @@ function ablaufP151_Vorfuehren(env) {
 
   env.slash("/goalhub vorführen");
   ok("P151: Chatzeile zum Start nennt die Zahl der Fenster", env.chat().includes(`GoalHub zeigt nacheinander ${N} Fenster`), env.chat());
-  same("P151: zweiter Start: läuft schon", [env.ev("(function() return ns.Showcase.start() end)()"), env.chat().includes("Das Vorführen läuft schon.")], [false, true]);
+  same("P151: zweiter Befehl bricht den laufenden Durchgang ab (statt 'läuft schon')", [env.ev("(function() return ns.Showcase.start() end)()"), env.ev("ns.Showcase.isRunning()"), env.chat().includes("Vorführen abgebrochen")], [false, false, true]);
+  env.advance(5);
+  env.exec("Mock.screenshotCalls = 0 ns.db.showcase = nil");
+  env.slash("/goalhub vorführen");
+  env.slash("/goalhub vorführen stop");
+  same("P151: '… stop' bricht ebenfalls ab, ein weiteres 'stopp' ohne Durchgang tut nichts", [env.ev("ns.Showcase.isRunning()"), (env.slash("/goalhub vorführen stopp"), env.ev("ns.Showcase.isRunning()"))], [false, false]);
+  env.advance(5);
+  env.exec("Mock.screenshotCalls = 0 ns.db.showcase = nil");
+  env.slash("/goalhub vorführen");
   same("P151: Leiste steht oben und zeigt den Fortschritt", [showBool(env, SHOW_WINDOWS.showBar), showBarText(env)], [true, `1 von ${N} – Hauptfenster: Heute`]);
   same("P151: der Knopf Weiter ist im automatischen Weg weg", showBool(env, "ns.Showcase.ui.next:IsShown()"), false);
 
@@ -17257,28 +17265,30 @@ function ablaufP151_VonHand(env) {
   env.advance(2.8);
   same("P151 Hand: kurz vor Ablauf der 3 s noch im Warten", showBool(env, "ns.Showcase.ui.next:IsShown()"), false);
   env.advance(0.3);
-  same("P151 Hand: danach 'von Hand': Hinweis in der Leiste, Knopf Weiter", [showBarText(env), env.ev("ns.Showcase.ui.hint:GetText()"), showBool(env, "ns.Showcase.ui.next:IsShown()")],
-    [`Station 1 von ${N}: Hauptfenster: Heute`, "Drück jetzt die Druck-Taste. Danach geht es von allein weiter, oder klick auf „Weiter“.", true]);
+  same("P151 Hand: danach 'von Hand': Hinweiszeile unten am Bildschirmrand, Knopf Weiter, Leiste sichtbar", [showBarText(env), env.ev("ns.Showcase.ui.layout"), showBool(env, "ns.Showcase.ui.next:IsShown()"), env.ev("ns.Showcase.ui.frame._alpha")],
+    [`Station 1 von ${N}: Hauptfenster: Heute – drück jetzt die Druck-Taste`, "bottom", true, 1]);
   ok("P151 Hand: der Hinweis im Chat kommt einmal", env.chat().split("nicht von allein gemacht").length === 2, env.chat());
   // Station 1: die Druck-Taste von Hand
   env.exec("Mock.pressPrintKey()");
   same("P151 Hand: Druck-Taste: Station 1 ok", showRan(env), ["ok"]);
   env.advance(0.8);
   env.advance(1.2);
-  same("P151 Hand: ab jetzt kein Aufruf von Screenshot() mehr, sondern Warten auf die Taste", [env.ev("Mock.screenshotCalls"), showBarText(env)], [1, `Station 2 von ${N}: Hauptfenster: Schätze`]);
+  same("P151 Hand: die Taste war die späte Antwort auf das Foto: Station 2 wird wieder automatisch versucht", env.ev("Mock.screenshotCalls"), 2);
+  env.advance(3.1);
+  same("P151 Hand: ohne Antwort wieder von Hand", [env.ev("Mock.screenshotCalls"), showBarText(env)], [2, `Station 2 von ${N}: Hauptfenster: Schätze – drück jetzt die Druck-Taste`]);
   // Weiter ohne Bestätigung: nicht bestätigt (fehlgeschlagen)
   env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
   same("P151 Hand: Weiter ohne Bestätigung gilt als nicht bestätigt", showRan(env), ["ok", "failed"]);
   env.advance(0.8);
   env.advance(1.2);
-  same("P151 Hand: Station 3 (Stand) zeigt das Hauptfenster", [showBarText(env), env.ev("ns.Hub.currentTab()")], [`Station 3 von ${N}: Hauptfenster: Stand`, "stock"]);
+  same("P151 Hand: Station 3 (Stand) zeigt das Hauptfenster", [showBarText(env), env.ev("ns.Hub.currentTab()")], [`Station 3 von ${N}: Hauptfenster: Stand – drück jetzt die Druck-Taste`, "stock"]);
   // Zur Bibliothek vorspulen, mit Weiter
   for (let i = 3; i < 8; i++) {
     env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
     env.advance(0.8);
     env.advance(1.2);
   }
-  same("P151 Hand: Station 8 ist die Bibliothek, offen", [showBarText(env), showBool(env, "ns.GoalWizard.isOpen()")], [`Station 8 von ${N}: Fertige Ziele`, true]);
+  same("P151 Hand: Station 8 ist die Bibliothek, offen", [showBarText(env), showBool(env, "ns.GoalWizard.isOpen()")], [`Station 8 von ${N}: Fertige Ziele – drück jetzt die Druck-Taste`, true]);
   // Abbrechen
   env.exec("ns.Showcase.ui.cancel._scripts.OnClick(ns.Showcase.ui.cancel)");
   same("P151 Hand: Abbrechen: läuft nicht mehr, Leiste weg", [env.ev("ns.Showcase.isRunning()"), showBool(env, SHOW_WINDOWS.showBar)], [false, false]);
@@ -17304,8 +17314,8 @@ function ablaufP151_Grenzen(env) {
   env.slash("/goalhub showcase");
   ok("P151 Grenzen: Englisch: Start und Hinweis", env.chat().includes("GoalHub now shows 15 windows in turn") && env.chat().includes("did not take the screenshot by itself"), env.chat());
   env.advance(1.3);
-  same("P151 Grenzen: ohne Screenshot() sofort 'von Hand' (englisch)", [showBarText(env), env.ev("ns.Showcase.ui.hint:GetText()"), env.ev("Mock.screenshotCalls")],
-    ["Step 1 of 15: Main window: Today", "Press the Print Screen key now. It then continues by itself, or click \"Next\".", 0]);
+  same("P151 Grenzen: ohne Screenshot() sofort 'von Hand' (englisch)", [showBarText(env), env.ev("Mock.screenshotCalls")],
+    ["Step 1 of 15: Main window: Today – press the Print Screen key now", 0]);
   // Kampfbeginn mitten im Warten: sofort abbrechen, alles zu
   env.exec("Mock.setCombat(true)");
   same("P151 Kampf: Abbruch sofort, alles geschlossen", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, bar: true }]);
@@ -17323,7 +17333,7 @@ function ablaufP151_Grenzen(env) {
   env.exec("ns.GoalWizard.open()");
   env.clearChat();
   env.slash("/goalhub showcase");
-  same("P151 Offen: das Fenster Ziel hinzufügen ist offen: kein Start, ein Hinweis, das Fenster bleibt", [env.ev("ns.Showcase.isRunning()"), env.chat().includes("Please close the windows"), showBool(env, "ns.GoalWizard.isOpen()")], [false, true, true]);
+  same("P151 Offen: das Fenster Ziel hinzufügen ist offen: kein Start, ein Hinweis, das Fenster bleibt", [env.ev("ns.Showcase.isRunning()"), env.chat().includes("Please close first: \"New goal\"") || env.chat().includes("Please close first: \"Add goal\""), showBool(env, "ns.GoalWizard.isOpen()")], [false, true, true]);
   env.exec("ns.GoalWizard.hide() ns.ShareWindow.open('give')");
   env.slash("/goalhub showcase");
   same("P151 Offen: Ziele teilen offen: kein Start", env.ev("ns.Showcase.isRunning()"), false);
@@ -17375,6 +17385,110 @@ function ablaufP151_Menue(env) {
   same("P151 Menü: Abbruch: das Hauptfenster war vorher offen und ist es wieder", showBool(env, SHOW_WINDOWS.hub), true);
   same("P151 Menü: das Vorführen legt auch den Startvorschlag nicht an (nur ansehen)", [env.ev("#ns.db.goals"), env.ev("ns.db.settings.goalsSeeded")], [0, false]);
   env.clean("P151 Menü");
+}
+
+
+// Ablauf 5: nach dem Gutachten: hängender Durchgang, Leiste beim Foto, Ereignisse, Zustand danach
+function ablaufP151_Haerten(env) {
+  showBoot(env, { farm: false });
+  const N = SHOW_KEYS.length - 1;
+  const alpha = () => env.ev("ns.Showcase.ui.frame._alpha");
+  // M2: im Auto-Weg ist die Leiste für den Augenblick des Fotos unsichtbar
+  env.slash("/goalhub vorführen");
+  same("P151 M2: vor dem Foto ist die Leiste sichtbar, oben", [alpha(), env.ev("ns.Showcase.ui.layout")], [1, "top"]);
+  env.advance(1.25);
+  same("P151 M2: beim Foto ist die Leiste unsichtbar", [env.ev("Mock.screenshotCalls"), alpha()], [1, 0]);
+  env.advance(0.3);
+  same("P151 M2: nach der Bestätigung wieder sichtbar", alpha(), 1);
+  env.exec("ns.Showcase.abort('user')");
+  env.advance(5);
+  // M2: ohne Bestätigung: nach dem Zeitablauf wieder sichtbar, jetzt die schmale Zeile unten
+  env.exec("Mock.screenshotMode = 'silent' Mock.screenshotCalls = 0 ns.db.showcase = nil");
+  env.slash("/goalhub vorführen");
+  env.advance(1.25);
+  same("P151 M2: beim Foto unsichtbar (ohne Antwort)", alpha(), 0);
+  env.advance(3.1);
+  same("P151 M2: nach 3 s ohne Antwort wieder sichtbar, schmale Zeile unten", [alpha(), env.ev("ns.Showcase.ui.layout"), showBool(env, "ns.Showcase.ui.hint:IsShown()")], [1, "bottom", false]);
+
+  // N3: die späte Antwort auf das Foto dieser Station: ok, und der Auto-Weg geht weiter
+  env.exec("Mock.pressPrintKey()");
+  same("P151 N3: späte Antwort zählt als ok", showRan(env), ["ok"]);
+  env.advance(0.8);
+  env.advance(1.25);
+  same("P151 N3: die nächste Station wird wieder automatisch fotografiert", [env.ev("Mock.screenshotCalls"), alpha()], [2, 0]);
+  env.advance(3.1);
+  // Station 2 ohne Antwort: von Hand, Weiter
+  env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+  same("P151 N3: Weiter ohne Antwort", showRan(env), ["ok", "failed"]);
+  env.advance(0.8);
+  env.advance(1.25);
+  same("P151 N3: nach dem Zeitablauf bleibt Station 3 von Hand (kein neuer Aufruf)", [env.ev("Mock.screenshotCalls"), showBarText(env).includes(`3 von ${N}`)], [2, true]);
+  env.exec("ns.Showcase.abort('user')");
+  env.advance(5);
+
+  // N3: eine verspätete Antwort auf das Foto einer früheren Station wird verworfen
+  env.exec("Mock.screenshotCalls = 0 ns.db.showcase = nil Mock.screenshotMode = 'silent'");
+  env.slash("/goalhub vorführen");
+  env.advance(1.25);
+  env.advance(3.1); // Station 1: Zeitablauf, von Hand
+  env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)"); // nicht bestätigt, Station 2
+  env.advance(0.8);
+  env.advance(1.25); // Station 2: wieder automatisch versucht (noch nicht beantwortet)
+  env.exec("Mock.pressPrintKey()"); // die späte Antwort auf das Foto von Station 1
+  same("P151 N3: die späte Antwort der früheren Station zählt nicht für Station 2", showRan(env), ["failed"]);
+  env.exec("Mock.pressPrintKey()");
+  same("P151 N3: die nächste Meldung zählt", showRan(env), ["failed", "ok"]);
+  env.exec("ns.Showcase.abort('user')");
+  env.advance(5);
+
+  // N2/N4: Seite von Ziele teilen und Seite der Bibliothek bleiben, wie sie waren
+  env.exec("ns.ShareWindow.setMode('take') ns.GoalWizard.setLibraryFit(true, 3) Mock.screenshotMode = 'ok' ns.db.showcase = nil");
+  env.slash("/goalhub vorführen");
+  for (let i = 0; i < 40; i++) env.advance(2.3);
+  same("P151 Durchlauf zu Ende", env.ev("ns.Showcase.isRunning()"), false);
+  same("P151 N2: die Seite von Ziele teilen ist wie vorher (Einlesen)", env.ev("ns.ShareWindow.getMode()"), "take");
+  same("P151 N4: Filter und Seite der Bibliothek wie vorher", [env.ev("ns.GoalWizard.libraryFit()"), env.ev("ns.GoalWizard.libraryPage()")], [true, 3]);
+  env.exec("ns.ShareWindow.setMode('give') ns.GoalWizard.setLibraryFit(false, 1)");
+
+  // M1: ein Fehler mitten im Durchgang beendet ihn mit Wiederherstellung (er hängt nie)
+  env.exec("ns.Hub.openTab('stock') ns.db.showcase = nil");
+  env.clearChat();
+  env.slash("/goalhub vorführen");
+  env.advance(1.25);
+  env.exec("ns.Showcase.ui.title.SetText = function() error('kaputt') end"); // refreshBar wirft bei der Bestätigung
+  env.advance(0.3);
+  same("P151 M1: Fehler in refreshBar: Durchgang beendet, alles wie vorher", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, hub: true, bar: true }]);
+  same("P151 M1: Fehler: eigene Chatzeile", env.chat().includes("Vorführen abgebrochen, weil etwas nicht geklappt hat"), true);
+  env.advance(30);
+  env.exec("ns.Showcase.ui.title.SetText = nil ns.lastErrors = {}");
+  // und es startet wieder (der Riegel ist nicht hängen geblieben)
+  same("P151 M1: danach startet es wieder", [env.ev("ns.Showcase.start()"), env.ev("ns.Showcase.isRunning()")], [true, true]);
+  env.advance(1.25);
+  env.exec("ns.db.showcase.last = setmetatable({}, { __newindex = function() error('kaputt') end })"); // record wirft
+  env.advance(0.3);
+  same("P151 M1: Fehler in record: Durchgang beendet", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, hub: true, bar: true }]);
+  env.advance(30);
+  env.exec("ns.lastErrors = {}");
+
+  // M1: der Wächter: ohne Fortschritt über 5 Minuten bricht der Durchgang ab
+  env.exec("Mock.screenshotMode = 'silent' ns.db.showcase = nil");
+  env.slash("/goalhub vorführen");
+  env.advance(1.25);
+  env.advance(3.1);
+  same("P151 M1: Durchgang wartet von Hand", env.ev("ns.Showcase.isRunning()"), true);
+  env.advance(250);
+  same("P151 M1: nach 4 Minuten noch da", env.ev("ns.Showcase.isRunning()"), true);
+  env.advance(80);
+  same("P151 M1: nach über 5 Minuten ohne Fortschritt abgebrochen, wiederhergestellt", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, hub: true, bar: true }]);
+  env.exec("ns.lastErrors = {}");
+
+  // N6: die Meldung nennt nur die wirklich offenen Fenster
+  env.exec("ns.Hub.ui.frame:Hide() ns.GoalWizard.open() ns.LinkBox.open('item', 6948)");
+  env.clearChat();
+  env.slash("/goalhub vorführen");
+  same("P151 N6: Meldung nennt genau die offenen Fenster", [env.ev("ns.Showcase.isRunning()"), env.chat().includes("Schließ bitte zuerst: „Ziel hinzufügen“, „Wowhead-Link“. Sonst gingen deine Eingaben dort verloren.")], [false, true]);
+  env.exec("ns.GoalWizard.hide() ns.LinkBox.hide()");
+  env.clean("P151 Härten");
 }
 
 const PLAN = [
@@ -17648,6 +17762,7 @@ const PLAN = [
   [ablaufP151_VonHand, BOTH], // 0.15.1 Rückfall von Hand, Abbrechen
   [ablaufP151_Grenzen, BOTH], // 0.15.1 ohne Screenshot, Fehler, Kampf, offene Fenster
   [ablaufP151_Menue, BOTH], // 0.15.1 Knopf im Menü, Leiste Meine Ziele
+  [ablaufP151_Haerten, BOTH], // 0.15.1 nach dem Gutachten: hängender Durchgang, Leiste beim Foto, Ereignisse
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

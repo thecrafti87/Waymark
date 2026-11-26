@@ -521,7 +521,7 @@ function ns.handleSlash(message)
     ns.ShareWindow.open()
   elseif word == "vorführen" or word == "vorfuehren" or word == "demo" or word == "showcase" then
     -- 0.15.1: zeigt alle Fenster nacheinander und macht von jedem ein Bildschirmfoto (nur ansehen, nichts wird geändert)
-    ns.Showcase.start()
+    ns.Showcase.command(string.match(tostring(message or ""), "^%s*%S+%s+(%S+)"))
   elseif word == "ziele" or word == "goals" then
     -- Schaltet die Leiste "Meine Ziele" ein oder aus
     ns.GoalBar.toggle()
