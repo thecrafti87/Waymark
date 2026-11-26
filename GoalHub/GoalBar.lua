@@ -1308,6 +1308,28 @@ function Bar.applySettings(deferred)
   end
 end
 
+-- 0.15.1 (Vorführmodus): zeigt die Leiste, auch wenn sie ausgeschaltet ist, ohne die Einstellung zu ändern. Mit false gilt wieder die Einstellung.
+function Bar.preview(on)
+  if not ns.db then
+    return
+  end
+  if on ~= true then
+    Bar.applySettings()
+    return
+  end
+  if not ui.frame then
+    build()
+    Bar.place()
+  end
+  ui.frame:SetScale(barScale())
+  if ui.win then
+    ui.win.setAlpha(barAlpha())
+  end
+  Bar.applyTexts()
+  ui.frame:Show()
+  Bar.refresh()
+end
+
 -- Schaltet die Leiste ein oder aus (/goalhub ziele, Umschalt-Klick auf den Knopf an der Minikarte, Taste)
 function Bar.toggle()
   settings().bar = not flag("bar", true)

@@ -1472,6 +1472,43 @@ const SCENES = [
       return stages;
     },
   },
+  {
+    id: "vorfuehren",
+    title: "Vorführmodus: die Hinweisleiste",
+    intro: "Die kleine Leiste oben beim Vorführen (0.15.1): im automatischen Weg mit Fortschritt und „Abbrechen“, im Weg von Hand mit dem Hinweis auf die Druck-Taste und dem Knopf „Weiter“, dazu dieselbe Leiste in einem langen Stationsnamen.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      const stages = [];
+      const only = ["GoalHubShowcaseBar"];
+      const shot = (title) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title, padding: 20 }) });
+      env.exec("ns.Showcase.start()");
+      env.advance(0.3);
+      shot("Automatischer Weg: Fortschritt „1 von 15“, Knopf „Abbrechen“");
+      // von Hand: kein Screenshot() mehr, nach 3 Sekunden ohne Bestätigung
+      env.exec("ns.Showcase.abort('user') Mock.screenshotMode = 'silent' ns.Showcase.start()");
+      env.advance(1.3);
+      env.advance(3.2);
+      shot("Weg von Hand (nach 3 s ohne Bestätigung): Hinweis zur Druck-Taste, Knopf „Weiter“");
+      env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+      env.advance(0.8);
+      env.advance(1.2);
+      env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+      env.advance(0.8);
+      env.advance(1.2);
+      env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+      env.advance(0.8);
+      env.advance(1.2);
+      shot("Station 4: weiter von Hand");
+      env.exec("ns.Showcase.abort('user') ns.db.settings.language = 'en' ns.setLanguage('en') Mock.screenshotMode = 'silent' ns.Showcase.start()");
+      env.advance(1.3);
+      env.advance(3.2);
+      shot("Englisch, von Hand");
+      env.exec("ns.Showcase.abort('user')");
+      return stages;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------

@@ -1124,6 +1124,7 @@ M.defaultEvents = {
   "LOOT_OPENED", "LOOT_CLOSED", -- 0.12.2 (Gegnertypen der Farm-Sitzung)
   "ZONE_CHANGED_NEW_AREA", -- 0.9.2 (Gebiete der Farm-Sitzung)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
+  "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", -- 0.15.1 (Vorführmodus)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
 }
 
@@ -2748,6 +2749,25 @@ function M.setup(variant, opts)
     M.timerSeq = M.timerSeq + 1
     M.timers[#M.timers + 1] = { due = M.clockMs + floor(seconds * 1000 + 0.5), fn = fn, seq = M.timerSeq }
   end }
+
+  -- 0.15.1 (Vorführmodus): Screenshot() macht ein Bildschirmfoto; das Spiel meldet danach SCREENSHOT_SUCCEEDED oder SCREENSHOT_FAILED.
+  -- Mock.screenshotMode: "ok" (Bestätigung nach 0,3 s), "fail" (Fehlermeldung nach 0,3 s), "silent" (nie eine Meldung), "error" (die Funktion wirft).
+  -- opts.noScreenshot lässt die Funktion ganz fehlen. Mock.screenshotCalls zählt die Aufrufe. Mock.pressPrintKey() ist die Druck-Taste von Hand.
+  M.screenshotMode, M.screenshotCalls = "ok", 0
+  if not opts.noScreenshot then
+    function Screenshot()
+      M.screenshotCalls = M.screenshotCalls + 1
+      if M.screenshotMode == "error" then error("Screenshot ist geschützt") end
+      if M.screenshotMode == "ok" then
+        C_Timer.After(0.3, function() M.fire("SCREENSHOT_SUCCEEDED") end)
+      elseif M.screenshotMode == "fail" then
+        C_Timer.After(0.3, function() M.fire("SCREENSHOT_FAILED") end)
+      end
+    end
+  end
+  function M.pressPrintKey()
+    M.fire("SCREENSHOT_SUCCEEDED")
+  end
 
   if variant == "modern" then
     -- CreateColor und Texture:SetGradient(orientation, farbe, farbe) kennt die neue Schnittstelle; in "alt" fehlt CreateColor

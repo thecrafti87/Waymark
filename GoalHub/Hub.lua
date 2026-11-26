@@ -2795,6 +2795,7 @@ function Hub.refreshMenu()
   setChecked(set.tracker, settings().showTracker ~= false)
   setButtonText(set.unhide, string.format(L.menuUnhide, Treasures.ignoredCount()))
   setButtonText(set.diagnose, L.menuDiagnose)
+  setButtonText(set.showcase, L.menuShowcase)
   set.labels.obsolete:SetText(L.setObsolete)
   setChecked(set.obsolete, Treasures.obsoleteEnabled())
   set.whys.obsolete:SetText(L.setObsoleteWhy)
@@ -2968,6 +2969,11 @@ local function buildMenu()
     ui.menu:Hide()
     ns.Diagnose.run()
   end, "menuDiagnoseTip")
+  -- 0.15.1: alle Fenster nacheinander zeigen und fotografieren (hilfreich, um Darstellungsfehler zu melden)
+  set.showcase = wide(function()
+    ui.menu:Hide()
+    ns.Showcase.start()
+  end, "menuShowcaseTip")
   -- Erinnerungen: unter "Allgemein" in derselben Spalte (0.11.1: zwei Spalten statt drei)
   y = y - 6
   set.remindersHeading = heading()
@@ -3233,6 +3239,32 @@ function Hub.openGoalMenu()
   fitToScreen(ui.goalMenu)
   ui.goalMenu:Show()
   Hub.refreshGoalMenu()
+end
+
+-- 0.15.1 (Vorführmodus): öffnet das Menü "…" (und das Hauptfenster, falls zu); im Kampf öffnet nichts
+function Hub.openMenu()
+  if not (ui.frame and ui.frame:IsShown()) then
+    Hub.show()
+  end
+  if not (ui.frame and ui.frame:IsShown()) or not ui.menu then
+    return
+  end
+  if ui.goalMenu then
+    ui.goalMenu:Hide()
+  end
+  fitToScreen(ui.menu)
+  ui.menu:Show()
+  Hub.refreshMenu()
+end
+
+-- Schließt beide Menüfelder ("…" und "Meine Ziele"), das Hauptfenster bleibt
+function Hub.closeMenus()
+  if ui.menu then
+    ui.menu:Hide()
+  end
+  if ui.goalMenu then
+    ui.goalMenu:Hide()
+  end
 end
 
 -- Die Bausteine des Fensters für die Dateien, die nach Hub.lua laden (GoalBar.lua, GoalWizard.lua): so sehen alle Fenster gleich aus

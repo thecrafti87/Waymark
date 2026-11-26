@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.15.0"
+ns.version = "0.15.1"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -495,6 +495,7 @@ local function showHelp()
   ns.print(L.helpFarm)
   ns.print(L.helpSet)
   ns.print(L.helpShare)
+  ns.print(L.helpShowcase)
   ns.print(L.helpDiagnose)
   ns.print(L.helpAtlas)
   ns.print(L.helpHelp)
@@ -518,6 +519,9 @@ function ns.handleSlash(message)
   elseif word == "teilen" or word == "share" then
     -- 0.15.0: das Fenster "Ziele teilen" (Weitergeben und Einlesen); im Kampf öffnet es nicht
     ns.ShareWindow.open()
+  elseif word == "vorführen" or word == "vorfuehren" or word == "demo" or word == "showcase" then
+    -- 0.15.1: zeigt alle Fenster nacheinander und macht von jedem ein Bildschirmfoto (nur ansehen, nichts wird geändert)
+    ns.Showcase.start()
   elseif word == "ziele" or word == "goals" then
     -- Schaltet die Leiste "Meine Ziele" ein oder aus
     ns.GoalBar.toggle()

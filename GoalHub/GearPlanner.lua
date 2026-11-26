@@ -1322,6 +1322,11 @@ function Planner.isOpen()
   return ui.frame ~= nil and ui.frame:IsShown() == true
 end
 
+-- 0.15.1 (Vorführmodus): hält das Fenster Eingaben fest (offen, oder ein bei Kampfbeginn zurückgestellter Entwurf)?
+function Planner.busy()
+  return Planner.isOpen() or (state.suspended == true and Planner.isDirty())
+end
+
 -- Die Gegenstände sind da (oder neu geladen): ungeprüfte Plätze und Einlesungen nachholen
 ns.addHook("itemInfo", function()
   if Planner.isOpen() and not inCombat() then

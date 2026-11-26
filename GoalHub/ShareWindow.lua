@@ -702,6 +702,13 @@ function LinkBox.isOpen()
   return box.frame ~= nil and box.frame:IsShown() == true
 end
 
+-- 0.15.1 (Vorführmodus)
+function LinkBox.hide()
+  if box.frame then
+    box.frame:Hide()
+  end
+end
+
 ns.addHook("language", function()
   if LinkBox.isOpen() then
     renderLink()

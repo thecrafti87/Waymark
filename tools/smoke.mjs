@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.15.0");
+  same("Version", env.ev("ns.version"), "0.15.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.15\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.15\.1 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -840,7 +840,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9050,7 +9050,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.15.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.15.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9216,7 +9216,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.15.0", env.ev("ns.version"), "0.15.0");
+  same("E1 Version 0.15.1", env.ev("ns.version"), "0.15.1");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9711,7 +9711,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.15.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.15.1", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13155,7 +13155,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.15.0", "0.15.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.15.1", "0.15.1"]);
   env.clean("G6");
 }
 
@@ -17113,6 +17113,270 @@ function ablaufP150_Gutachten(env) {
   env.clean("P150 Gutachten");
 }
 
+// ---------------------------------------------------------------------------
+// 0.15.1 Vorführmodus: alle Fenster nacheinander, mit Bildschirmfoto
+// ---------------------------------------------------------------------------
+
+const SHOW_KEYS = ["hub_today", "hub_treasures", "hub_stock", "hub_farm", "hub_gold", "bar", "wizard", "library", "library_fit", "planner", "share_give", "share_take", "link", "tiny", "menu", "goal_menu"];
+// Was das Vorführen nie verändern darf (nur ansehen): Ziele, Einstellungen, Verlauf, Merker
+// (die Zeitmessung "eta" der Ziele und leere Merkfelder je Charakter schreibt das Spiel ohnehin fort, auch ohne Vorführen: sie bleiben außen vor)
+const showSnap = (env) => env.ev(`(function() local out = {} for _, k in ipairs({ "goals", "settings", "history", "carryOver", "skipped", "activeByChar", "dismissed", "shopping", "farmPrices", "farmIgnored" }) do out[k] = ns.db[k] end
+  local goals = {} for i, g in ipairs(ns.db.goals) do local copy = {} for key, value in pairs(g) do if key ~= "eta" then copy[key] = value end end goals[i] = copy end out.goals = goals
+  local skipped = {} for key, value in pairs(ns.db.skipped) do if next(value) ~= nil then skipped[key] = value end end out.skipped = skipped return out end)()`);
+const showBool = (env, expr) => env.ev(`(${expr}) == true`) === true;
+const showBarText = (env) => env.ev("ns.Showcase.ui.title:GetText()");
+const showLast = (env) => env.ev("ns.db.showcase and ns.db.showcase.last or {}");
+const showRan = (env) => showLast(env).filter((e) => e.result !== "skipped").map((e) => e.result);
+// Alle Fenster, die das Vorführen öffnet: keines darf danach offen sein (außer dem, was vorher offen war)
+const SHOW_WINDOWS = {
+  hub: "ns.Hub.ui.frame ~= nil and ns.Hub.ui.frame:IsShown()",
+  menu: "ns.Hub.ui.menu ~= nil and ns.Hub.ui.menu:IsShown()",
+  goalMenu: "ns.Hub.ui.goalMenu ~= nil and ns.Hub.ui.goalMenu:IsShown()",
+  wizard: "ns.GoalWizard.isOpen()",
+  planner: "ns.GearPlanner.isOpen()",
+  share: "ns.ShareWindow.isOpen()",
+  link: "ns.LinkBox.isOpen()",
+  tiny: "ns.FarmTiny.ui.frame ~= nil and ns.FarmTiny.ui.frame:IsShown()",
+  bar: "ns.GoalBar.ui.frame ~= nil and ns.GoalBar.ui.frame:IsShown()",
+  showBar: "ns.Showcase.ui.frame ~= nil and ns.Showcase.ui.frame:IsShown()",
+};
+const showWindows = (env) => Object.fromEntries(Object.entries(SHOW_WINDOWS).map(([k, expr]) => [k, showBool(env, expr)]));
+const ALL_CLOSED = { hub: false, menu: false, goalMenu: false, wizard: false, planner: false, share: false, link: false, tiny: false, bar: false, showBar: false };
+
+function showBoot(env, { language = "de", farm = true, bar = true, goal = true, boot = {} } = {}) {
+  env.boot(boot);
+  env.advance(2);
+  env.exec(`ns.db.settings.language = ${JSON.stringify(language)} ns.setLanguage(${JSON.stringify(language)})`);
+  env.exec("ns.db.settings.goals.celebrate = false ns.db.settings.goals.sound = false ns.db.settings.goals.milestones = false");
+  env.exec(`ns.db.settings.goals.bar = ${bar} ns.GoalBar.applySettings()`);
+  if (goal) env.exec(`ns.Goals.create({ id = "gold", char = "*", target = 7500000 }) ns.Goals.invalidate() ns.Goals.list()`);
+  // eine beendete Farm-Sitzung: das kleine Farm-Fenster hat dann etwas zu zeigen
+  if (farm) env.exec("ns.Farm.start() ns.Farm.stop() ns.FarmTiny.ui.dismissedId = nil ns.FarmTiny.ui.endedId = nil if ns.FarmTiny.ui.frame then ns.FarmTiny.ui.frame:Hide() end");
+  env.advance(1);
+  env.clearChat();
+}
+
+// Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
+function ablaufP151_Vorfuehren(env) {
+  showBoot(env);
+  same("P151: Version 0.15.1", env.ev("ns.version"), "0.15.1");
+  same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
+  ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
+  same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do k[#k + 1] = s.key end return k end)()"), SHOW_KEYS);
+  same("P151: Screenshot() gibt es im Mock", env.ev("C.has('Screenshot')"), true);
+  const before = showSnap(env);
+  same("P151: vorher ist nur die Leiste Meine Ziele offen", showWindows(env), { ...ALL_CLOSED, bar: true });
+  same("P151: ein Ziel ist da (echte Daten)", env.ev("#ns.db.goals"), 1);
+  env.exec("ns.db.showcase = nil");
+  const N = SHOW_KEYS.length;
+
+  // Befehl und Namen
+  for (const word of ["vorführen", "vorfuehren", "demo", "showcase"]) {
+    env.slash(`/goalhub ${word}`);
+    same(`P151: /goalhub ${word} startet`, env.ev("ns.Showcase.isRunning()"), true);
+    env.exec("ns.Showcase.abort('user')");
+    same(`P151: ${word}: nach dem Abbruch läuft nichts mehr`, env.ev("ns.Showcase.isRunning()"), false);
+    env.advance(5);
+  }
+  env.slash("/gh demo");
+  same("P151: /gh demo startet ebenso (wenn /gh frei ist)", env.ev("ns.Showcase.isRunning()"), true);
+  env.exec("ns.Showcase.abort('user')");
+  env.advance(5);
+  env.exec("Mock.screenshotCalls = 0 ns.db.showcase = nil");
+  env.clearChat();
+
+  env.slash("/goalhub vorführen");
+  ok("P151: Chatzeile zum Start nennt die Zahl der Fenster", env.chat().includes(`GoalHub zeigt nacheinander ${N} Fenster`), env.chat());
+  same("P151: zweiter Start: läuft schon", [env.ev("(function() return ns.Showcase.start() end)()"), env.chat().includes("Das Vorführen läuft schon.")], [false, true]);
+  same("P151: Leiste steht oben und zeigt den Fortschritt", [showBool(env, SHOW_WINDOWS.showBar), showBarText(env)], [true, `1 von ${N} – Hauptfenster: Heute`]);
+  same("P151: der Knopf Weiter ist im automatischen Weg weg", showBool(env, "ns.Showcase.ui.next:IsShown()"), false);
+
+  const expectOpen = {
+    hub_today: "ns.Hub.currentTab() == 'today' and ns.Hub.ui.frame:IsShown()",
+    hub_treasures: "ns.Hub.currentTab() == 'treasures' and ns.Hub.ui.frame:IsShown()",
+    hub_stock: "ns.Hub.currentTab() == 'stock' and ns.Hub.ui.frame:IsShown()",
+    hub_farm: "ns.Hub.currentTab() == 'farm' and ns.Hub.ui.frame:IsShown()",
+    hub_gold: "ns.Hub.currentTab() == 'gold' and ns.Hub.ui.frame:IsShown()",
+    bar: "ns.GoalBar.ui.frame:IsShown() and not ns.Hub.ui.frame:IsShown()",
+    wizard: "ns.GoalWizard.isOpen() and not ns.Hub.ui.frame:IsShown()",
+    library: "ns.GoalWizard.isOpen() and ns.GoalWizard.libraryFit() == false",
+    library_fit: "ns.GoalWizard.isOpen() and ns.GoalWizard.libraryFit() == true",
+    planner: "ns.GearPlanner.isOpen() and not ns.GoalWizard.isOpen()",
+    share_give: "ns.ShareWindow.isOpen() and not ns.GearPlanner.isOpen()",
+    share_take: "ns.ShareWindow.isOpen()",
+    link: "ns.LinkBox.isOpen() and not ns.ShareWindow.isOpen()",
+    tiny: "ns.FarmTiny.ui.frame:IsShown() and not ns.LinkBox.isOpen()",
+    menu: "ns.Hub.ui.menu:IsShown() and ns.Hub.ui.frame:IsShown() and not ns.Hub.ui.goalMenu:IsShown()",
+    goal_menu: "ns.Hub.ui.goalMenu:IsShown() and ns.Hub.ui.frame:IsShown() and not ns.Hub.ui.menu:IsShown()",
+  };
+  for (let i = 0; i < N; i++) {
+    const key = SHOW_KEYS[i];
+    ok(`P151 Station ${i + 1} ${key}: Leiste "${i + 1} von ${N}"`, showBarText(env).startsWith(`${i + 1} von ${N} – `), showBarText(env));
+    env.advance(1.1);
+    same(`P151 Station ${i + 1} ${key}: vor dem Foto noch kein Aufruf`, env.ev("Mock.screenshotCalls"), i);
+    env.advance(0.1);
+    same(`P151 Station ${i + 1} ${key}: nach 1,2 s genau ein Foto mehr`, env.ev("Mock.screenshotCalls"), i + 1);
+    ok(`P151 Station ${i + 1} ${key}: das Fenster ist offen, wie es sein soll`, showBool(env, expectOpen[key]), key);
+    env.advance(0.3); // die Bestätigung des Spiels
+    same(`P151 Station ${i + 1} ${key}: bestätigt, eingetragen`, showLast(env).map((e) => e.result).join(","), Array(i + 1).fill("ok").join(","));
+    env.advance(0.8); // Pause, dann die nächste Station
+  }
+  same("P151: Ende: genau so viele Fotos wie Stationen", env.ev("Mock.screenshotCalls"), N);
+  same("P151: Ende: es läuft nichts mehr", env.ev("ns.Showcase.isRunning()"), false);
+  same("P151: Ende: alles zu, die Leiste Meine Ziele ist wie eingestellt (an)", showWindows(env), { ...ALL_CLOSED, bar: true });
+  const last = showLast(env);
+  same("P151: Diagnose-Zeilen: Schlüssel und Ergebnis je Station", last.map((e) => [e.key, e.result]), SHOW_KEYS.map((k) => [k, "ok"]));
+  ok("P151: jede Zeile hat eine Uhrzeit", last.every((e) => typeof e.at === "number" && e.at > 0), last);
+  ok("P151: Chatzeile am Ende", env.chat().includes(`${N} Bildschirmfotos liegen im Ordner Screenshots deines Spiels.`), env.chat());
+  same("P151: nichts gespeichert, kein Ziel angelegt oder geändert", showSnap(env), before);
+  same("P151: der Filter 'Nur Passendes' ist wie vorher", env.ev("ns.GoalWizard.libraryFit()"), false);
+  // Die Diagnose nennt das Vorführen
+  env.slash("/goalhub diagnose");
+  const diag = env.ev("(function() for _, l in ipairs(ns.db.diagnose.lines) do if l.id == 'showcase' then return l end end end)()");
+  same("P151: Diagnose nennt das letzte Vorführen", [diag && diag.status, diag && diag.detail], ["open", `${N} fotografiert, 0 fehlgeschlagen, 0 übersprungen`]);
+  same("P151: Diagnose prüft Screenshot()", env.ev("(function() for _, l in ipairs(ns.db.diagnose.lines) do if l.id == 'api:Screenshot' then return l.status end end end)()"), "open");
+  env.advance(20);
+  same("P151: danach kommt nichts mehr von allein", [env.ev("Mock.screenshotCalls"), showWindows(env)], [N, { ...ALL_CLOSED, bar: true }]);
+  env.clean("P151 Vorführen");
+}
+
+// Ablauf 2: Rückfall von Hand, Weiter, Abbrechen; vorher offene Fenster kommen zurück; ohne Farm-Sitzung entfällt das Farm-Fenster
+function ablaufP151_VonHand(env) {
+  showBoot(env, { farm: false, bar: false });
+  env.exec("ns.Hub.openTab('stock')");
+  const before = showSnap(env);
+  same("P151 Hand: vorher offen: das Hauptfenster auf Stand", [env.ev("ns.Hub.currentTab()"), showBool(env, SHOW_WINDOWS.hub)], ["stock", true]);
+  // Das Spiel bestätigt nichts
+  env.exec("Mock.screenshotMode = 'silent' ns.db.showcase = nil");
+  env.clearChat();
+  env.slash("/goalhub vorführen");
+  const N = SHOW_KEYS.length - 1; // ohne Farm-Fenster (keine Sitzung)
+  same("P151 Hand: ohne Sitzung entfällt das kleine Farm-Fenster (steht als übersprungen in der Liste)", [showBarText(env), showLast(env).map((e) => [e.key, e.result])], [`1 von ${N} – Hauptfenster: Heute`, [["tiny", "skipped"]]]);
+  env.advance(1.2);
+  same("P151 Hand: das Foto wurde versucht", env.ev("Mock.screenshotCalls"), 1);
+  env.advance(2.8);
+  same("P151 Hand: kurz vor Ablauf der 3 s noch im Warten", showBool(env, "ns.Showcase.ui.next:IsShown()"), false);
+  env.advance(0.3);
+  same("P151 Hand: danach 'von Hand': Hinweis in der Leiste, Knopf Weiter", [showBarText(env), env.ev("ns.Showcase.ui.hint:GetText()"), showBool(env, "ns.Showcase.ui.next:IsShown()")],
+    [`Station 1 von ${N}: Hauptfenster: Heute`, "Drück jetzt die Druck-Taste. Danach geht es von allein weiter, oder klick auf „Weiter“.", true]);
+  ok("P151 Hand: der Hinweis im Chat kommt einmal", env.chat().split("nicht von allein gemacht").length === 2, env.chat());
+  // Station 1: die Druck-Taste von Hand
+  env.exec("Mock.pressPrintKey()");
+  same("P151 Hand: Druck-Taste: Station 1 ok", showRan(env), ["ok"]);
+  env.advance(0.8);
+  env.advance(1.2);
+  same("P151 Hand: ab jetzt kein Aufruf von Screenshot() mehr, sondern Warten auf die Taste", [env.ev("Mock.screenshotCalls"), showBarText(env)], [1, `Station 2 von ${N}: Hauptfenster: Schätze`]);
+  // Weiter ohne Bestätigung: nicht bestätigt (fehlgeschlagen)
+  env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+  same("P151 Hand: Weiter ohne Bestätigung gilt als nicht bestätigt", showRan(env), ["ok", "failed"]);
+  env.advance(0.8);
+  env.advance(1.2);
+  same("P151 Hand: Station 3 (Stand) zeigt das Hauptfenster", [showBarText(env), env.ev("ns.Hub.currentTab()")], [`Station 3 von ${N}: Hauptfenster: Stand`, "stock"]);
+  // Zur Bibliothek vorspulen, mit Weiter
+  for (let i = 3; i < 8; i++) {
+    env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+    env.advance(0.8);
+    env.advance(1.2);
+  }
+  same("P151 Hand: Station 8 ist die Bibliothek, offen", [showBarText(env), showBool(env, "ns.GoalWizard.isOpen()")], [`Station 8 von ${N}: Fertige Ziele`, true]);
+  // Abbrechen
+  env.exec("ns.Showcase.ui.cancel._scripts.OnClick(ns.Showcase.ui.cancel)");
+  same("P151 Hand: Abbrechen: läuft nicht mehr, Leiste weg", [env.ev("ns.Showcase.isRunning()"), showBool(env, SHOW_WINDOWS.showBar)], [false, false]);
+  ok("P151 Hand: Abbrechen: Chatzeile", env.chat().includes("Vorführen abgebrochen. Die Fenster sind wieder so wie vorher."), env.chat());
+  same("P151 Hand: Abbrechen: das Hauptfenster ist wie vorher offen (Stand), alles andere zu, die Leiste aus wie eingestellt",
+    [showWindows(env), env.ev("ns.Hub.currentTab()")], [{ ...ALL_CLOSED, hub: true }, "stock"]);
+  same("P151 Hand: Abbrechen: Filter wie vorher", env.ev("ns.GoalWizard.libraryFit()"), false);
+  const calls = env.ev("Mock.screenshotCalls");
+  const rows = showLast(env).length;
+  env.advance(30);
+  same("P151 Hand: nach dem Abbruch kommt nichts mehr nach", [env.ev("Mock.screenshotCalls"), showLast(env).length, showWindows(env)], [calls, rows, { ...ALL_CLOSED, hub: true }]);
+  same("P151 Hand: nichts gespeichert", showSnap(env), before);
+  // Ein später Bericht des Spiels nach dem Abbruch ändert nichts
+  env.exec("Mock.pressPrintKey()");
+  same("P151 Hand: spätes Ereignis nach dem Abbruch ohne Wirkung", [showLast(env).length, env.ev("ns.Showcase.isRunning()")], [rows, false]);
+  env.clean("P151 Von Hand");
+}
+
+// Ablauf 3: ohne Screenshot(), mit Fehlern, Kampf, offene Fenster, Englisch
+function ablaufP151_Grenzen(env) {
+  showBoot(env, { language: "en", farm: false, boot: { opts: { noScreenshot: true } } });
+  same("P151 Grenzen: ohne Screenshot() gibt es die Funktion nicht", env.ev("C.has('Screenshot')"), false);
+  env.slash("/goalhub showcase");
+  ok("P151 Grenzen: Englisch: Start und Hinweis", env.chat().includes("GoalHub now shows 15 windows in turn") && env.chat().includes("did not take the screenshot by itself"), env.chat());
+  env.advance(1.3);
+  same("P151 Grenzen: ohne Screenshot() sofort 'von Hand' (englisch)", [showBarText(env), env.ev("ns.Showcase.ui.hint:GetText()"), env.ev("Mock.screenshotCalls")],
+    ["Step 1 of 15: Main window: Today", "Press the Print Screen key now. It then continues by itself, or click \"Next\".", 0]);
+  // Kampfbeginn mitten im Warten: sofort abbrechen, alles zu
+  env.exec("Mock.setCombat(true)");
+  same("P151 Kampf: Abbruch sofort, alles geschlossen", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, bar: true }]);
+  ok("P151 Kampf: Chatzeile (englisch)", env.chat().includes("Showcase cancelled because of combat. All windows are closed."), env.chat());
+  env.advance(10);
+  same("P151 Kampf: auch danach nichts mehr", [showWindows(env), env.ev("ns.Showcase.isRunning()")], [{ ...ALL_CLOSED, bar: true }, false]);
+  // Start im Kampf
+  env.clearChat();
+  env.slash("/goalhub showcase");
+  same("P151 Kampf: Start im Kampf wird abgelehnt", [env.ev("ns.Showcase.isRunning()"), env.chat().includes("Nothing is shown during combat.")], [false, true]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+
+  // offene Eingabefenster: kein Start
+  env.exec("ns.GoalWizard.open()");
+  env.clearChat();
+  env.slash("/goalhub showcase");
+  same("P151 Offen: das Fenster Ziel hinzufügen ist offen: kein Start, ein Hinweis, das Fenster bleibt", [env.ev("ns.Showcase.isRunning()"), env.chat().includes("Please close the windows"), showBool(env, "ns.GoalWizard.isOpen()")], [false, true, true]);
+  env.exec("ns.GoalWizard.hide() ns.ShareWindow.open('give')");
+  env.slash("/goalhub showcase");
+  same("P151 Offen: Ziele teilen offen: kein Start", env.ev("ns.Showcase.isRunning()"), false);
+  env.exec("ns.ShareWindow.hide()");
+
+  // Screenshot() wirft: sofort von Hand, ohne Absturz
+  env.exec("Screenshot = function() error('geschützt') end");
+  env.slash("/goalhub showcase");
+  env.advance(1.3);
+  same("P151 Fehler: Screenshot() wirft: von Hand, kein Fehler nach außen", [showBarText(env).startsWith("Step 1 of 15"), showBool(env, "ns.Showcase.ui.next:IsShown()")], [true, true]);
+  env.exec("ns.Showcase.abort('user')");
+  env.advance(5);
+  // Das Spiel meldet einen Fehler: von Hand
+  env.exec("Mock.screenshotCalls = 0 Screenshot = function() Mock.screenshotCalls = Mock.screenshotCalls + 1 C_Timer.After(0.2, function() Mock.fire('SCREENSHOT_FAILED') end) end ns.db.showcase = nil");
+  env.slash("/goalhub showcase");
+  env.advance(1.5);
+  same("P151 Fehler: SCREENSHOT_FAILED: sofort von Hand (ohne 3 s zu warten)", [env.ev("Mock.screenshotCalls"), showBool(env, "ns.Showcase.ui.next:IsShown()")], [1, true]);
+  env.exec("Mock.pressPrintKey()");
+  same("P151 Fehler: dann die Taste von Hand: ok", showRan(env), ["ok"]);
+  // Kampf in der Pause zwischen zwei Stationen
+  env.exec("Mock.setCombat(true)");
+  same("P151 Kampf in der Pause: abgebrochen", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, bar: true }]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(10);
+  same("P151 Grenzen: nichts gespeichert, kein Ziel angelegt", [env.ev("#ns.db.goals"), env.ev("ns.db.settings.goals.bar")], [1, true]);
+  env.clean("P151 Grenzen");
+}
+
+// Ablauf 4: der Knopf im Menü und die Leiste Meine Ziele, wenn sie ausgeschaltet ist
+function ablaufP151_Menue(env) {
+  showBoot(env, { bar: false, goal: false });
+  same("P151 Menü: neuer Spieler ohne Ziele, der Startvorschlag ist noch nicht angelegt", [env.ev("#ns.db.goals"), env.ev("ns.db.settings.goalsSeeded")], [0, false]);
+  env.exec("ns.Hub.show()");
+  env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  same("P151 Menü: der Knopf trägt den Text", env.ev("ns.Hub.ui.settings.showcase:GetText()"), "Alle Fenster vorführen");
+  env.exec("GameTooltip._added = nil ns.Hub.ui.settings.showcase._scripts.OnEnter(ns.Hub.ui.settings.showcase)");
+  const tip = env.ev("table.concat(GameTooltip._added or {}, '|')");
+  ok("P151 Menü: der Tooltip sagt, wofür es ist", tip.includes("hilfreich, um Darstellungsfehler zu melden"), tip);
+  env.exec("ns.Hub.ui.settings.showcase._scripts.OnClick(ns.Hub.ui.settings.showcase)");
+  same("P151 Menü: Klick startet, das Menü ist zu", [env.ev("ns.Showcase.isRunning()"), showBool(env, "not ns.Hub.ui.menu:IsShown()")], [true, true]);
+  // bis zur Leiste Meine Ziele (Station 6): sie erscheint, obwohl ausgeschaltet
+  for (let i = 0; i < 5; i++) env.advance(2.3);
+  env.advance(1.3);
+  same("P151 Menü: Station 6: die Leiste Meine Ziele erscheint, obwohl sie ausgeschaltet ist", [showBool(env, SHOW_WINDOWS.bar), env.ev("ns.db.settings.goals.bar")], [true, false]);
+  env.advance(1.0);
+  same("P151 Menü: danach ist sie wieder zu (Einstellung unverändert)", [showBool(env, SHOW_WINDOWS.bar), env.ev("ns.db.settings.goals.bar")], [false, false]);
+  env.exec("ns.Showcase.abort('user')");
+  env.advance(5);
+  same("P151 Menü: Abbruch: das Hauptfenster war vorher offen und ist es wieder", showBool(env, SHOW_WINDOWS.hub), true);
+  same("P151 Menü: das Vorführen legt auch den Startvorschlag nicht an (nur ansehen)", [env.ev("#ns.db.goals"), env.ev("ns.db.settings.goalsSeeded")], [0, false]);
+  env.clean("P151 Menü");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -17380,6 +17644,10 @@ const PLAN = [
   [ablaufP150_Teilen, BOTH], // 0.15.0 Ziele teilen
   [ablaufP150_Wowhead, BOTH], // 0.15.0 Wowhead-Link
   [ablaufP150_Gutachten, BOTH], // 0.15.0 nach dem Gutachten
+  [ablaufP151_Vorfuehren, BOTH], // 0.15.1 Vorführmodus: automatischer Durchlauf
+  [ablaufP151_VonHand, BOTH], // 0.15.1 Rückfall von Hand, Abbrechen
+  [ablaufP151_Grenzen, BOTH], // 0.15.1 ohne Screenshot, Fehler, Kampf, offene Fenster
+  [ablaufP151_Menue, BOTH], // 0.15.1 Knopf im Menü, Leiste Meine Ziele
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
