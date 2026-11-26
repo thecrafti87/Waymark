@@ -4,6 +4,27 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.15.0 – 26.11.2026 – Katalog, Ziele teilen
+
+- Der Katalog wächst von 25 auf 66 feste Ziele. Mit den Zielen, die GoalHub für deinen Charakter erzeugt, sind es rund 100 je Charakter.
+- Neuer Filter „Nur Passendes“: Er zeigt nur Ziele, die zu deinem Charakter passen.
+- Jede Katalogseite zeigt zwölf Zeilen.
+- Ziele für Raids, die es in Forever noch nicht gibt (zum Beispiel Geschmolzener Kern, Pechschwingenhort, Zul'Gurub, Naxxramas), sind mit „Noch nicht in Forever – kommt später.“ markiert.
+- Neues Fenster „Ziele teilen“: Du kopierst deine Ziele als Text und gibst ihn weiter. Einen fremden Text liest du ein, nachdem du eine Vorschau gesehen hast. Das Fenster öffnest du auch mit `/goalhub teilen`.
+- „Wowhead-Link kopieren“ gibt es bei Gegenstands-, Quest- und Gegner-Zielen. Die Gegenstands-Links sind geprüft. Bei Quest- und Gegner-Links ist es eine Annahme.
+- Nur außerhalb des Spiels geprüft (69.173 Prüfpunkte, 0 Fehler). Im Spiel noch zu prüfen: das Fenster „Ziele teilen“, die Wowhead-Links, die Katalogseiten.
+
+## 0.14.1 – 26.11.2026 – Korrekturen am Ausrüstungsplaner
+
+- Ein Entwurf aus dem Kampf geht nicht mehr ohne Rückfrage verloren. Öffnest du danach ein anderes Set, fragt GoalHub erst.
+- Die Wartezeit für unbekannte Gegenstandsnummern gilt jetzt für jede Nummer einzeln.
+- Die Prüfung, ob ein Set-Teil schon angelegt ist, läuft bei den Schätzen schneller.
+- Teile aus dem Set eines anderen Charakters werden nicht mehr als Verbesserung vorgeschlagen. Der Tooltip sagt, zu wessen Set das Teil gehört.
+- Beim Einfügen prüft GoalHub einzigartige Gegenstände.
+- Texte werden nicht mehr mitten im Umlaut abgeschnitten.
+- Die Restzeit erscheint schon nach der ersten Messung.
+- Nur außerhalb des Spiels geprüft (69.173 Prüfpunkte, 0 Fehler).
+
 ## 0.14.0 – 26.11.2026 – Ausrüstungsplaner
 
 - Neues Ziel „Ausrüstungsset“: Ein Set legst du als Ziel an, im Assistenten (Kachel), mit `/gh set` oder über „Set bearbeiten“ am Ziel. Das geht nur für den eigenen Charakter.
