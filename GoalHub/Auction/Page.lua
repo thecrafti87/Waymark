@@ -19,7 +19,7 @@ local kit = Hub.kit
 
 local makeText, newButton, setButtonText, attachTip = kit.makeText, kit.newButton, kit.setButtonText, kit.attachTip
 
-local Page = { cache = nil }
+local Page = { cache = nil, allSpots = false }
 ns.GoldPage = Page
 
 local ui = {}
@@ -447,6 +447,271 @@ local function sessionEntries()
 end
 
 ---------------------------------------------------------------------------
+-- Auswertung der Farmplätze (0.16.0): Ausbeute, Farmplätze, Sitzungen, beste Zeiten
+-- Alles aus den gespeicherten Farm-Sitzungen (Farm.periodTotals, Farm.spotRanking, Farm.timeSlots), nichts aus dem Spiel; im Kampf öffnet das
+-- Fenster nicht. Die Zeilen sind Karten der Art "gold" wie die übrigen Abschnitte; entry.bar ist ein Balken (0 bis 1), entry.action ein Knopf,
+-- entry.sessionId macht die Zeile klickbar (öffnet die Sitzung im Reiter Farmen).
+---------------------------------------------------------------------------
+
+local MAX_SPOTS_SHOWN = 10
+local MAX_FSESS_SHOWN = 10
+local SPOT_ICON = "Interface\\Icons\\INV_Misc_Map_01" -- Annahme, im Spiel prüfen: diese Symbole gibt es
+local TIME_ICON = "Interface\\Icons\\INV_Misc_PocketWatch_01"
+local TOD_KEYS = { "goldTod1", "goldTod2", "goldTod3", "goldTod4" }
+local DENS_KEYS = { dense = "goldDensDense", medium = "goldDensMedium", thin = "goldDensThin" }
+local COMP_KEYS = { alone = "goldCompAlone", few = "goldCompFew", many = "goldCompMany" }
+
+local function openFarmTab()
+  Hub.setTab("farm")
+end
+
+local function minutesNeeded()
+  return math.floor(ns.Farm.SPOT_MIN_SECONDS / 60)
+end
+
+local function rateText(perHour)
+  return money(perHour) .. " " .. L.goldPerHourShort
+end
+
+-- Ausbeute: heute, 7 Tage, insgesamt
+local function dashEntries(entries)
+  local Farm = ns.Farm
+  entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.goldHeadDash, L.goldHeadDashCaps) }
+  Hub.explainNote(entries, L.goldDashExplain)
+  if #Farm.list() == 0 then
+    entries[#entries + 1] = {
+      kind = "gold", icon = SESSION_ICON, title = L.goldDashEmptyTitle, where = L.goldDashEmptyShort, reason = "", cardSub = L.goldDashEmptyShort,
+      action = openFarmTab, actionText = L.goldBtnToFarm, tip = { L.goldDashEmptyTitle, L.goldDashEmptyHint },
+    }
+    return false
+  end
+  local totals = Farm.periodTotals()
+  for _, def in ipairs({ { "today", "goldDashToday" }, { "week", "goldDashWeek" }, { "all", "goldDashAll" } }) do
+    local sum = totals[def[1]]
+    local title = L[def[2]]
+    if sum.sessions == 0 then
+      entries[#entries + 1] = { kind = "gold", icon = SESSION_ICON, title = title, where = L.goldDashNone, reason = "", cardSub = L.goldDashNone, tip = { title, L.goldDashNone } }
+    else
+      local where = string.format(L.goldDashWhere, money(sum.gold), Farm.durationText(sum.seconds))
+      local counts = sum.killsKnown and string.format(L.goldDashCounts, sum.kills, sum.items) or string.format(L.goldDashCountsNoKills, sum.items)
+      entries[#entries + 1] = {
+        kind = "gold", icon = SESSION_ICON, title = title, where = where, reason = counts,
+        cardValue = sum.perHour and rateText(sum.perHour) or nil, cardSub = join({ where, counts }), tip = { title, where, counts },
+      }
+    end
+  end
+  return true
+end
+
+-- Die beste Tageszeit eines Platzes (Name und Gold pro Stunde) aus seinen Tagesabschnitten, oder nil
+local function bestTimeOf(row)
+  local best, bestRate
+  for period = 1, 4 do
+    local secs = (row.tod[period] and row.tod[period].s or 0) + (row.tod[period + 4] and row.tod[period + 4].s or 0)
+    local value = (row.tod[period] and row.tod[period].v or 0) + (row.tod[period + 4] and row.tod[period + 4].v or 0)
+    if secs >= 300 then
+      local rate = math.floor(value / secs * 3600)
+      if not bestRate or rate > bestRate then
+        best, bestRate = period, rate
+      end
+    end
+  end
+  if best then
+    return L[TOD_KEYS[best]], bestRate
+  end
+  return nil
+end
+
+local function spotTip(r)
+  local Farm = ns.Farm
+  local lines = { r.name, string.format(L.goldTipSpotBasis, Farm.durationText(r.seconds), r.visits, r.kills, r.items) }
+  if r.comp then
+    lines[#lines + 1] = string.format(L.goldTipSpotComp, r.withOthers, r.probes, r.maxOthers)
+  else
+    lines[#lines + 1] = L.goldTipSpotCompNone
+  end
+  if r.tapped > 0 then
+    lines[#lines + 1] = string.format(L.goldTipSpotTapped, r.tapped)
+  end
+  if r.legacy then
+    lines[#lines + 1] = L.goldSpotLegacy
+  else
+    lines[#lines + 1] = L.goldTipSpotKills
+  end
+  local timeName, timeRate = bestTimeOf(r)
+  if timeName then
+    lines[#lines + 1] = string.format(L.goldTipSpotTime, timeName, money(timeRate))
+  end
+  if #r.topTypes > 0 then
+    local parts = {}
+    for i = 1, math.min(3, #r.topTypes) do
+      parts[#parts + 1] = string.format(L.farmTypeNameCount, r.topTypes[i].key, r.topTypes[i].n) -- Typnamen kommen aus dem Spiel
+    end
+    lines[#lines + 1] = string.format(L.goldTipSpotTypes, table.concat(parts, ", "))
+  end
+  lines[#lines + 1] = r.enough and L.goldTipSpotEstimate or string.format(L.goldTipSpotFew, minutesNeeded())
+  return lines
+end
+
+-- Deine Farmplätze: die Rangliste nach Gold pro Stunde
+local function spotEntries(entries)
+  local Farm = ns.Farm
+  local rows = Farm.spotRanking()
+  entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadSpots, L.goldHeadSpotsCaps), count = #rows }
+  Hub.explainNote(entries, L.goldSpotsExplain)
+  if #rows == 0 then
+    entries[#entries + 1] = { kind = "note", text = L.goldSpotsEmpty }
+    return
+  end
+  local best = 0
+  for _, r in ipairs(rows) do
+    if r.enough and r.perHour and r.perHour > best then
+      best = r.perHour
+    end
+  end
+  local rank = 0
+  local shownCount = Page.allSpots and #rows or math.min(#rows, MAX_SPOTS_SHOWN)
+  for i = 1, shownCount do
+    local r = rows[i]
+    local counted = r.enough and r.perHour ~= nil and not r.other
+    if counted then
+      rank = rank + 1
+    end
+    local parts = {}
+    local sub
+    if r.enough and r.perHour then
+      if r.legacy then
+        parts[#parts + 1] = L.goldSpotLegacy
+      else
+        if r.density then
+          parts[#parts + 1] = string.format(L.goldSpotDens, L[DENS_KEYS[r.density]], r.killsPerHour)
+        else
+          parts[#parts + 1] = L.goldSpotNoKills
+        end
+        if r.idleShare then
+          parts[#parts + 1] = string.format(L.goldSpotIdle, math.floor(r.idleShare * 100 + 0.5))
+        end
+        parts[#parts + 1] = r.comp and L[COMP_KEYS[r.comp]] or L.goldCompUnknown
+      end
+      sub = join(parts)
+    else
+      sub = string.format(L.goldSpotFew, ns.Farm.durationText(r.seconds), minutesNeeded())
+    end
+    local good = r.enough and r.perHour ~= nil
+    entries[#entries + 1] = {
+      kind = "gold", icon = SPOT_ICON, title = counted and string.format(L.goldSpotTitle, rank, r.name) or r.name, -- Gebiet und Teilgebiet gehören dem Spiel
+      where = good and rateText(r.perHour) or "", reason = sub, cardValue = good and rateText(r.perHour) or nil, cardSub = sub,
+      bar = (good and best > 0) and math.max(0, r.perHour) / best or nil, tip = spotTip(r),
+    }
+  end
+  if #rows > MAX_SPOTS_SHOWN then
+    -- "Alle zeigen" klappt die ganze Liste auf (und wieder zu)
+    local title = Page.allSpots and string.format(L.goldSpotsShown, #rows) or string.format(L.goldSpotsMore, #rows - MAX_SPOTS_SHOWN)
+    entries[#entries + 1] = {
+      kind = "gold", icon = SPOT_ICON, title = title, where = "", reason = "", cardSub = "", tip = { title, L.goldTipAll },
+      action = function()
+        Page.allSpots = not Page.allSpots
+        Hub.refresh()
+      end,
+      actionText = Page.allSpots and L.goldBtnLess or L.goldBtnAll,
+    }
+  end
+end
+
+-- Deine Sitzungen: die neuesten zuerst, ein Klick öffnet sie im Reiter Farmen
+local function sessionListEntries(entries)
+  local Farm = ns.Farm
+  local list = Farm.list()
+  entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.goldHeadFSess, L.goldHeadFSessCaps), count = #list }
+  Hub.explainNote(entries, L.goldFSessExplain)
+  for i = 1, math.min(#list, MAX_FSESS_SHOWN) do
+    local s = list[i]
+    local st = Farm.stats(s)
+    local kills, killsKnown = Farm.sessionKills(s)
+    local tag = (s.state == "running" and L.goldFSessRunning) or (s.state == "paused" and L.goldFSessPaused) or nil
+    local title = Farm.displayName(s) -- der Name gehört dem Spieler
+    -- Datum und Ort stehen schon im Vorschlag für den Namen ("Gebiet · Datum"): nur wer die Sitzung umbenannt hat, bekommt sie zusätzlich
+    local place = (title ~= Farm.proposeName(s)) and string.format(L.farmSessWhere, Farm.dateText(s.started), s.zone or L.farmZoneUnknown) or ""
+    local total = string.format(L.goldDashWhere, money(st.total), Farm.durationText(st.seconds))
+    local counts = killsKnown and string.format(L.goldDashCounts, kills, st.itemCount or 0) or string.format(L.goldDashCountsNoKills, st.itemCount or 0)
+    if tag then
+      title = title .. " (" .. tag .. ")"
+    end
+    local tipLines = { title }
+    if place ~= "" then
+      tipLines[#tipLines + 1] = place
+    end
+    tipLines[#tipLines + 1] = total
+    tipLines[#tipLines + 1] = counts
+    tipLines[#tipLines + 1] = L.goldTipFSess
+    entries[#entries + 1] = {
+      kind = "gold", icon = SESSION_ICON, title = title, where = place, reason = join({ total, counts }), sessionId = s.id,
+      cardValue = st.perHour and rateText(st.perHour) or nil, cardSub = join({ place ~= "" and place or false, total, counts }), tip = tipLines,
+    }
+  end
+  if #list > MAX_FSESS_SHOWN then
+    entries[#entries + 1] = { kind = "more", count = #list - MAX_FSESS_SHOWN }
+  end
+end
+
+-- Beste Zeiten: die vier Tagesabschnitte im Vergleich
+local function timeEntries(entries)
+  local Farm = ns.Farm
+  local slots = Farm.timeSlots()
+  entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.goldHeadTimes, L.goldHeadTimesCaps) }
+  Hub.explainNote(entries, L.goldTimesExplain)
+  local any, best = false, 0
+  for _, slot in ipairs(slots) do
+    if slot.seconds >= 60 then
+      any = true
+    end
+    if slot.enough and slot.perHour and slot.perHour > best then
+      best = slot.perHour
+    end
+  end
+  if not any then
+    entries[#entries + 1] = { kind = "note", text = L.goldTimesEmpty }
+    return
+  end
+  for period, slot in ipairs(slots) do
+    local title = L[TOD_KEYS[period]]
+    local good = slot.enough and slot.perHour ~= nil
+    local sub = good and string.format(L.goldTimesSub, Farm.durationText(slot.seconds), slot.kills)
+      or string.format(L.goldSpotFew, Farm.durationText(slot.seconds), minutesNeeded())
+    local function part(p)
+      return p.perHour and rateText(p.perHour) or L.goldTipTimesNone
+    end
+    entries[#entries + 1] = {
+      kind = "gold", icon = TIME_ICON, title = title, where = good and rateText(slot.perHour) or "", reason = sub, cardValue = good and rateText(slot.perHour) or nil,
+      cardSub = sub, bar = (good and best > 0) and math.max(0, slot.perHour) / best or nil,
+      tip = { title, sub, string.format(L.goldTipTimes, part(slot.weekday), part(slot.weekend)) },
+    }
+  end
+end
+
+-- Die Seite zeigt zuerst die Auswertung der Farm-Sitzungen (nur, wenn es welche gibt: sonst steht dort der Weg zum Reiter Farmen), danach das
+-- Bisherige (Das hast du schon, Das kannst du farmen, Aus deinen Farm-Sitzungen).
+local function summaryEntries(entries)
+  if dashEntries(entries) then
+    spotEntries(entries)
+    sessionListEntries(entries)
+    timeEntries(entries)
+  end
+end
+
+-- Öffnet eine Sitzung im Reiter Farmen (auch eine, die gerade läuft: dann zeigt der Reiter die laufende)
+function Page.openSession(id)
+  if type(id) ~= "string" or not ns.Farm.byId(id) then
+    return
+  end
+  if ns.FarmPage then
+    ns.FarmPage.state.viewId = id
+  end
+  ns.Farm.settings().scope = "this"
+  Hub.setTab("farm")
+end
+
+---------------------------------------------------------------------------
 -- Liste (Einträge für Hub.collect)
 ---------------------------------------------------------------------------
 
@@ -460,6 +725,7 @@ function Page.collect(entries)
     Page.cache = data
   end
   local priced = hasPrices()
+  summaryEntries(entries) -- 0.16.0: zuerst die Auswertung der Farm-Sitzungen
   local function noteAndRows(rows, emptyKey)
     if #rows == 0 then
       entries[#entries + 1] = { kind = "note", text = priced and L[emptyKey] or L.goldNoPrices }
@@ -510,22 +776,31 @@ function Page.fill(row, entry)
   row.title:SetText(entry.title) -- Name aus dem Spiel, Gebiet oder Sitzungsname
   row.where:SetText(entry.where or "")
   row.reason:SetText(entry.reason or "")
-  local width = entry.canShow and 340 or 440
+  local hasButton = entry.canShow or entry.action
+  local width = hasButton and 340 or 440
   row.title:SetWidth(width)
   row.where:SetWidth(width)
   row.reason:SetWidth(width)
   if Theme.book() then
     row.cardValue, row.cardSub = entry.cardValue, entry.cardSub -- 0.10.1: Wert rechts, Zweittext eine Zeile (Hub.bookLayout)
+    if entry.cardValue then
+      row.cardValueW = 150 -- 0.16.0: Gold pro Stunde mit Münzsymbolen und "pro Std." muss ganz sichtbar sein
+    end
   end
-  if entry.canShow then
+  if hasButton then
     row.show:ClearAllPoints()
-    row.show:SetWidth(78)
+    row.show:SetWidth(entry.action and 150 or 78)
     row.show:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     row.show.goalhubOffset = 0
-    setButtonText(row.show, L.goldBtnShow)
+    setButtonText(row.show, entry.action and entry.actionText or L.goldBtnShow)
     row.show:Show()
   end
-  row.hideMode = "gold"
+  if entry.bar and Theme.book() then
+    -- 0.16.0: Gold pro Stunde im Vergleich zum besten Platz als dünner Balken unter dem Zweittext (Hub.bookLayout setzt ihn)
+    row.barObj:SetProgress(entry.bar, false)
+    row.barObj:Show()
+  end
+  row.hideMode = entry.action and "goldgo" or "gold"
 end
 
 function Page.tooltip(entry)
@@ -552,7 +827,9 @@ end
 
 -- Der Knopf "Zeigen": sucht den Gegenstand in den Taschen. Eingestellt wird im Auktionshaus immer vom Spieler.
 function Page.onButton(entry)
-  if entry and entry.name then
+  if entry and entry.action then
+    entry.action()
+  elseif entry and entry.name then
     Hub.showItem({ title = entry.name })
   end
 end
@@ -747,6 +1024,9 @@ local function refreshIfShown()
     Hub.scheduleRefresh()
   end
 end
+
+-- 0.16.0: eine neue Beute oder ein Platzwechsel ändert die Auswertung (entprellt)
+ns.Farm.addListener(refreshIfShown)
 
 Prices.addListener(function()
   Page.cache = nil

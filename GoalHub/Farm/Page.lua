@@ -575,6 +575,7 @@ local CHECKS = {
   { "tiny", "farmSetTiny", "farmSetTinyWhy", true },
   { "auto", "farmSetAuto", "farmSetAutoWhy", false },
   { "spend", "farmSetSpend", "farmSetSpendWhy", false },
+  { "tips", "farmSetTips", "farmSetTipsWhy", true }, -- 0.16.0: Tipps beim Farmen
 }
 
 local LIST_ROWS = 4 -- so viele Zeilen zeigt jede Liste; der Rest rückt nach, wenn oben welche wegfallen
@@ -691,7 +692,7 @@ local function buildSettings()
   local frame = CreateFrame("Frame", "GoalHubFarmSettings", Hub.ui.frame)
   local p = { frame = frame, checks = {}, labels = {}, whys = {} }
   ui.settings = p
-  frame:SetSize(460, 600)
+  frame:SetSize(460, 660)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(frame.SetFrameStrata, frame, "DIALOG")
   frame:EnableMouse(true)
@@ -924,6 +925,12 @@ function Page.build(page)
   ui.note:SetWidth(layout.rowW)
   pcall(ui.note.SetWordWrap, ui.note, true)
   pcall(ui.note.SetMaxLines, ui.note, 2)
+  -- 0.16.0: der Live-Tipp (höchstens einer, nur während einer laufenden Sitzung)
+  ui.tipLine = makeText(h, "bodyStrong")
+  ui.tipLine:SetWidth(layout.rowW)
+  pcall(ui.tipLine.SetWordWrap, ui.tipLine, true)
+  pcall(ui.tipLine.SetMaxLines, ui.tipLine, 2)
+  ui.tipLine:Hide()
   ui.quality = {}
   for index, entry in ipairs(QUALITY_FILTERS) do
     local button = newButton(h, 64, 20, function()
@@ -1043,6 +1050,7 @@ function Page.layout(top)
     local height = 40 + why + 6
     h:SetHeight(height)
     ui.settingsBtn:Show()
+    ui.tipLine:Hide()
     return height
   end
   -- Zusammenfassung, Kacheln, Knöpfe, Hinweis, Filter
@@ -1091,6 +1099,19 @@ function Page.layout(top)
   place(ui.scopeAll, rowW - 106, y)
   place(ui.scopeThis, rowW - 106 * 2 - 4, y)
   y = y + 26
+  -- Live-Tipp (0.16.0): eine Zeile, solange er gilt; er kommt nur aus der laufenden Sitzung
+  local tip = (session and isCurrent and session.state == "running") and Farm.activeTip() or nil
+  if tip then
+    ui.tipLine:SetText(string.format(L.farmTipLine, tip))
+    local tipH = textHeight(ui.tipLine, 14, 30)
+    ui.tipLine:SetHeight(tipH)
+    place(ui.tipLine, 0, y)
+    ui.tipLine:Show()
+    y = y + tipH + 4
+  else
+    ui.tipLine:SetText("")
+    ui.tipLine:Hide()
+  end
   -- Hinweise: Ausgaben (zählen nicht mit), nicht lesbare Meldungen, Pause nach dem Ausloggen
   local notes = {}
   if session and isCurrent and session.state == "running" and Farm.lootBlocked() then

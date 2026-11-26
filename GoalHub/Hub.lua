@@ -1540,8 +1540,8 @@ local function bookLayout(row, entry)
     row.value:SetText("")
     row.value:Hide()
   end
-  if entry.kind == "goal" then
-    -- der Fortschritt als dünner Balken unter dem Zweittext, so breit wie der Text
+  if entry.kind == "goal" or entry.bar then
+    -- der Fortschritt als dünner Balken unter dem Zweittext, so breit wie der Text (0.16.0: auch Gold pro Stunde im Vergleich, entry.bar)
     row.barObj:ClearAllPoints()
     -- 0.11.1: Zweitzeile endet bei 34, der Balken (4 hoch) beginnt bei 38: 4 Punkt Abstand
     row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", x, -(BOOK_CARD_H - 6))
@@ -2034,6 +2034,8 @@ local function buildRow(index)
       return L.farmTipContinue
     elseif row.hideMode == "gold" then
       return L.goldTipShow
+    elseif row.hideMode == "goldgo" then
+      return L.goldTipGo
     elseif row.hideMode == "carry" then
       return L.tipResume
     elseif row.hideMode == "goal" then
@@ -2136,6 +2138,8 @@ local function buildRow(index)
         Hub.refresh()
       elseif entry and (entry.kind == "loot" or entry.kind == "fsession") then
         ns.FarmPage.onClick(entry, button)
+      elseif entry and entry.kind == "gold" and entry.sessionId and button ~= "RightButton" then
+        ns.GoldPage.openSession(entry.sessionId) -- 0.16.0: eine Sitzung in der Liste der Gold-Auswertung öffnet sich im Reiter Farmen
       end
     end)
   end)

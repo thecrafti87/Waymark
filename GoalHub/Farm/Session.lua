@@ -20,7 +20,7 @@ local ADDON, ns = ...
 local Compat = ns.Compat
 local L = ns.L
 
-local Farm = { listeners = {}, queue = {}, patterns = nil, snapshot = nil, rev = 0, seen = {} }
+local Farm = { listeners = {}, queue = {}, patterns = nil, snapshot = nil, rev = 0, seen = {}, tapSeen = {} }
 ns.Farm = Farm
 
 local MAX_SESSIONS = 50
@@ -241,6 +241,7 @@ local function fillZone(id)
       Farm.changed()
     end
   end
+  Farm.spotNow() -- 0.16.0: auch der Farmplatz wird nach dem Kampf nachgetragen
 end
 
 -- Gebiete (0.9.2): Die Sitzung merkt sich, in welchem Gebiet sie gerade ist (zcur), seit wann (zmark, Zeitstempel) und wie lange sie in jedem
@@ -289,6 +290,209 @@ function Farm.zoneSeconds(s, at)
   return out
 end
 
+-- Farmplätze (0.16.0): Ein Platz ist Gebiet plus Teilgebiet (in Instanzen nur der Name der Instanz). Die Sitzung merkt sich in s.spots (Liste, höchstens
+-- MAX_SPOTS) je Platz: k (Schlüssel "Gebiet|Teilgebiet"), z, u (Gebiet, Teilgebiet), secs (Sekunden), kills (geplünderte Gegner ohne Truhen und
+-- Erz), idle (Sekunden in Lücken von mehr als IDLE_GAP zwischen zwei Leichen), vis (Besuche), items (Beutestücke), coins (aufgehobene Münzen),
+-- probes/withOthers/maxOthers (Konkurrenz-Proben: gesamt, mit Fremden, höchste Zahl),
+-- tapped (schon von anderen vergebene Gegner in der Stichprobe von Ziel und Maus), tod (Tagesabschnitte mit Sekunden s und Leichen k, siehe todSlot; der Wert je Abschnitt wird
+-- anteilig nach Zeit aus dem Platzwert abgeleitet, sessionSpots) und types (häufigste Gegnertypen). Die Beute trägt ihren Platz in
+-- entry.spots[nr] (Menge je Platz, wie entry.zones). s.pcur ist der Platz, s.pmark seit wann die Zeit ihm gehört, s.pvisit wann er betreten wurde.
+-- Wechsel: ein anderer Ort zählt erst, wenn der Spieler SPOT_STAY Sekunden dort bleibt (Durchlaufen zählt nicht); die Zeit am neuen Ort
+-- gehört dann rückwirkend ihm. Ist die Liste voll, laufen neue Orte unter "Sonstige Orte" (Schlüssel "~other"). Ohne Zonenname (Kampf, fehlende
+-- Schnittstelle) gibt es keinen Platz; alte Sitzungen ohne s.spots rechnen mit ihren Gebieten (Farm.zones).
+local MAX_SPOTS = 24
+local MAX_SPOT_TYPES = 12
+local SPOT_STAY = 20
+local IDLE_GAP = 45 -- Annahme (im Spiel prüfen): mehr als 45 Sekunden zwischen zwei geöffneten Leichen heißt "ich warte"
+local PROBE_SECONDS = 10
+local OTHER_SPOT = "~other"
+Farm.MAX_SPOTS, Farm.OTHER_SPOT, Farm.SPOT_STAY, Farm.IDLE_GAP, Farm.PROBE_SECONDS = MAX_SPOTS, OTHER_SPOT, SPOT_STAY, IDLE_GAP, PROBE_SECONDS
+
+local function spotKey(zone, sub)
+  return zone .. "|" .. (sub or "")
+end
+Farm.spotKey = spotKey
+
+-- Tagesabschnitt und Wochentag einer Zeit: Nummer 1 bis 8 (Werktag: Nacht, Vormittag, Nachmittag, Abend; Wochenende ebenso). Ortszeit des Spielers.
+local function todSlot(at)
+  if type(date) ~= "function" then
+    return nil
+  end
+  local ok, t = pcall(date, "*t", at)
+  if not ok or type(t) ~= "table" then
+    return nil
+  end
+  local weekend = (t.wday == 1 or t.wday == 7) and 4 or 0
+  return weekend + math.floor((t.hour or 0) / 6) + 1, t
+end
+Farm.todSlot = todSlot
+
+local function todBucket(spot, slot)
+  spot.tod = type(spot.tod) == "table" and spot.tod or {}
+  local b = spot.tod[slot]
+  if type(b) ~= "table" then
+    b = { s = 0, k = 0 }
+    spot.tod[slot] = b
+  end
+  return b
+end
+
+-- Zeit auf einen Platz buchen, über die Grenzen der Tagesabschnitte (alle 6 Stunden) hinweg aufgeteilt
+local function addSpan(spot, from, to)
+  spot.secs = (spot.secs or 0) + (to - from)
+  local t, guard = from, 0
+  while t < to and guard < 40 do
+    guard = guard + 1
+    local slot, tt = todSlot(t)
+    if not slot then
+      return
+    end
+    local hour = tt.hour or 0
+    local stop = t + ((math.floor(hour / 6) + 1) * 6 - hour) * 3600 - (tt.min or 0) * 60 - (tt.sec or 0)
+    if stop <= t then
+      stop = t + 1
+    end
+    local seg = math.min(to, stop) - t
+    local b = todBucket(spot, slot)
+    b.s = b.s + seg
+    t = t + seg
+  end
+end
+
+local function currentSpot(s)
+  local spots = type(s.spots) == "table" and s.spots or nil
+  if spots and s.pcur then
+    return spots[s.pcur], s.pcur
+  end
+  return nil
+end
+
+local function spotAdd(s, upTo)
+  local spot = currentSpot(s)
+  if spot and s.pmark then
+    if upTo > s.pmark then
+      addSpan(spot, s.pmark, upTo)
+    end
+    s.pmark = math.max(s.pmark, upTo)
+  end
+end
+
+-- Die Nummer des Platzes in der Sitzung; legt ihn an (oder nimmt "Sonstige Orte", wenn die Liste voll ist)
+local function spotIndex(s, key, zone, sub)
+  if type(s.spots) ~= "table" then
+    s.spots = {}
+  end
+  for index, spot in ipairs(s.spots) do
+    if spot.k == key then
+      return index
+    end
+  end
+  local function new(k, z, u)
+    s.spots[#s.spots + 1] = { k = k, z = z, u = u, secs = 0, kills = 0, idle = 0, vis = 0, items = 0, coins = 0, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0 }
+    return #s.spots
+  end
+  if #s.spots < MAX_SPOTS - 1 then
+    return new(key, zone, sub)
+  end
+  for index, spot in ipairs(s.spots) do
+    if spot.k == OTHER_SPOT then
+      return index
+    end
+  end
+  return new(OTHER_SPOT, nil, nil)
+end
+
+local function switchSpot(s, key, zone, sub, since)
+  local at = now()
+  since = math.min(at, math.max(since or at, s.pmark or 0))
+  local index = spotIndex(s, key, zone, sub)
+  if index == s.pcur then
+    return
+  end
+  if s.pcur and s.pmark then
+    spotAdd(s, since)
+  end
+  s.pcur = index
+  s.pmark = since
+  s.pvisit = since
+  s.lk, s.lkSpot = nil, nil -- Abwesenheit (A, dann B, dann A) ist kein Leerlauf von A
+  s.spots[index].vis = (s.spots[index].vis or 0) + 1
+  Farm.changed()
+end
+
+-- Der Platz jetzt: Gebiet und Teilgebiet (nie im Kampf gelesen). Ein neuer Ort wird erst nach SPOT_STAY Sekunden zum Platz; der erste Platz
+-- einer Sitzung gilt sofort. Annahme, im Spiel prüfen: GetSubZoneText und GetRealZoneText liefern den Ort des Spielers; in Instanzen gilt nur der Name der Instanz.
+function Farm.spotNow()
+  if ns.inCombat() then
+    return
+  end
+  local s = Farm.current()
+  if not s or s.state ~= "running" then
+    return
+  end
+  local zone = Compat.zoneName()
+  if not zone then
+    return
+  end
+  local sub
+  local inside = Compat.inInstance()
+  if inside ~= true then
+    sub = Compat.subZoneName()
+  end
+  local key = spotKey(zone, sub)
+  local cur = currentSpot(s)
+  if cur and cur.k == key then
+    Farm.spotCand = nil
+    return
+  end
+  local at = now()
+  if not cur then
+    switchSpot(s, key, zone, sub, at)
+    Farm.spotCand = nil
+    return
+  end
+  local cand = Farm.spotCand
+  if type(cand) ~= "table" or cand.sid ~= s.id or cand.key ~= key then
+    Farm.spotCand = { sid = s.id, key = key, since = at }
+    return
+  end
+  if at - cand.since >= SPOT_STAY then
+    Farm.spotCand = nil
+    switchSpot(s, key, zone, sub, cand.since)
+  end
+end
+
+-- Name eines Platzes zum Anzeigen: Gebiet und Teilgebiet kommen aus dem Spiel
+function Farm.spotName(spot)
+  if spot.k == OTHER_SPOT then
+    return L.farmSpotOther
+  end
+  if spot.u then
+    return string.format(L.farmSpotFmt, spot.z or L.farmZoneUnknown, spot.u)
+  end
+  return spot.z or L.farmZoneUnknown
+end
+
+-- Der Platz, auf den gerade gebucht wird: bei der laufenden Sitzung frisch gelesen (nicht im Kampf), sonst der letzte
+local function bookSpot(s)
+  if s.state == "running" and s == Farm.current() then
+    Farm.spotNow()
+  end
+  return currentSpot(s)
+end
+
+-- Die Probe (0.16.0): alle PROBE_SECONDS Sekunden, solange eine Sitzung läuft (Farm.probe in der Auswertung weiter unten)
+local function probeLoop()
+  local s = Farm.current()
+  if not s or s.state ~= "running" then
+    return
+  end
+  ns.safe("farm:probe", function()
+    Farm.probe()
+  end)
+  ns.schedule("farmProbe", PROBE_SECONDS, probeLoop)
+end
+
 -- Was beim Start in den Taschen liegt (0.11.1): Verkäufe von diesem Bestand zählen nicht als Sitzungsverkauf (siehe allocate). Im Kampf geht es
 -- nicht (dann gibt es keinen Bestand und alles zählt wie vorher). Höchstens MAX_STOCK verschiedene Gegenstände.
 local MAX_STOCK = 600
@@ -332,7 +536,7 @@ function Farm.start(opts)
     locale = (not inFight) and Compat.locale() or nil, -- 0.12.2: Sprache des Spiels (der Typname der Gegner steht in Spielsprache)
     id = newId(), zone = (not inFight) and Farm.zoneName() or nil, started = at, day = ns.dayKey(at), state = "running", seg = at, acc = 0,
     coins = 0, vendor = 0, spent = 0, loot = {}, unread = 0, auto = (opts and opts.auto) and true or nil,
-    zcur = (not inFight) and Farm.zoneName() or Farm.lastZone, zmark = at, zsecs = {}, stock = captureStock(),
+    zcur = (not inFight) and Farm.zoneName() or Farm.lastZone, zmark = at, zsecs = {}, stock = captureStock(), spots = {},
   }
   if s.zcur then
     Farm.lastZone = s.zcur
@@ -340,6 +544,9 @@ function Farm.start(opts)
   f.sessions[#f.sessions + 1] = s
   f.lastSeen = at
   ns.schedule("farmBeat", BEAT_SECONDS, beat)
+  ns.schedule("farmProbe", PROBE_SECONDS, probeLoop)
+  Farm.spotCand = nil
+  Farm.spotNow()
   if inFight then
     local id = s.id
     ns.afterCombat(function()
@@ -358,6 +565,10 @@ function Farm.pause(reason)
   end
   zoneAdd(s, now())
   s.zmark = nil
+  spotAdd(s, now())
+  s.pmark = nil
+  s.lk, s.lkSpot = nil, nil
+  Farm.spotCand = nil
   s.acc = Farm.seconds(s)
   s.seg = nil
   s.state = "paused"
@@ -376,6 +587,8 @@ function Farm.resume(fromAuto)
   s.state = "running"
   s.seg = now()
   s.zmark = s.seg
+  s.pmark = s.seg
+  s.pvisit = s.seg
   s.pausedBy = nil
   s.autoPaused = nil
   s.auto = fromAuto and true or nil
@@ -384,7 +597,9 @@ function Farm.resume(fromAuto)
     f.lastSeen = s.seg
   end
   ns.schedule("farmBeat", BEAT_SECONDS, beat)
+  ns.schedule("farmProbe", PROBE_SECONDS, probeLoop)
   Farm.zoneNow()
+  Farm.spotNow()
   Farm.changed()
   return true
 end
@@ -397,6 +612,10 @@ function Farm.stop()
   end
   zoneAdd(s, now())
   s.zmark = nil
+  spotAdd(s, now())
+  s.pmark = nil
+  s.lk, s.lkSpot = nil, nil
+  Farm.spotCand = nil
   s.acc = Farm.seconds(s)
   s.seg = nil
   s.state = "ended"
@@ -422,13 +641,17 @@ function Farm.resumeSession(id)
   s.state = "running"
   s.seg = now()
   s.zmark = s.seg
+  s.pmark = s.seg
+  s.pvisit = s.seg
   s.ended = nil
   local f = store()
   if f then
     f.lastSeen = s.seg
   end
   ns.schedule("farmBeat", BEAT_SECONDS, beat)
+  ns.schedule("farmProbe", PROBE_SECONDS, probeLoop)
   Farm.zoneNow()
+  Farm.spotNow()
   Farm.changed()
   return s
 end
@@ -469,10 +692,14 @@ function Farm.reset(id)
   s.seg = (s.state == "running") and at or nil
   s.zmark = (s.state == "running") and at or nil
   s.zsecs, s.coinsZ, s.vendorZ, s.spentZ = {}, nil, nil, nil
+  s.spots, s.pcur, s.pmark, s.pvisit, s.lk, s.lkSpot, s.tipAt, s.tipLast = {}, nil, nil, nil, nil, nil, nil, nil -- 0.16.0: auch die Farmplätze
+  Farm.spotCand, Farm.tip = nil, nil
   s.coins, s.vendor, s.spent, s.unread = 0, 0, 0, 0
   s.loot, s.other, s.types = {}, nil, nil
   Farm.seen[oldId] = nil -- 0.12.2
+  Farm.tapSeen[oldId] = nil
   s.stock = captureStock() -- ab jetzt zählt, was darüber hinaus verkauft wird
+  Farm.spotNow()
   Farm.changed()
   return true
 end
@@ -485,6 +712,7 @@ function Farm.delete(id)
   end
   table.remove(f.sessions, index)
   Farm.seen[id] = nil -- 0.12.2: die gemerkten Leichen der Sitzung fallen weg
+  Farm.tapSeen[id] = nil
   Farm.changed()
   return true
 end
@@ -716,6 +944,15 @@ function Farm.addLoot(id, count, link, session, ctype)
   if zone then
     entry.zones = entry.zones or {}
     entry.zones[zone] = (entry.zones[zone] or 0) + count
+  end
+  -- 0.16.0: auch der Farmplatz bekommt die Beute (Menge, Stücke, Wert beim Aufheben)
+  local spot, spotNo = bookSpot(s)
+  if spot then
+    if type(entry.spots) ~= "table" then
+      entry.spots = {}
+    end
+    entry.spots[spotNo] = (entry.spots[spotNo] or 0) + count
+    spot.items = (spot.items or 0) + count
   end
   bookItem(s, ctype, id, count)
   Farm.changed()
@@ -982,6 +1219,45 @@ end
 -- Namen (0.12.2 nach Gutachten): bis zu 16 verschiedene mit Zähler; der Tooltip zeigt die 3 häufigsten. Ist die Liste voll, kommt kein neuer dazu.
 local MAX_NAMES = 16
 
+-- Eine geplünderte Leiche am Farmplatz (0.16.0): Zähler, Tagesabschnitt, Gegnertyp und die Lücke zur letzten Leiche (Leerlauf). Gezählt wird die
+-- Sitzungszeit (Pausen zählen nicht); eine Lücke gilt nur, wenn beide Leichen am selben Platz lagen.
+local function noteKill(s, key)
+  local spot, index = bookSpot(s)
+  if not spot then
+    return
+  end
+  spot.kills = (spot.kills or 0) + 1
+  local slot = todSlot(now())
+  if slot then
+    local b = todBucket(spot, slot)
+    b.k = b.k + 1
+  end
+  if key ~= TYPE_UNKNOWN then
+    if type(spot.types) ~= "table" then
+      spot.types = {}
+    end
+    if spot.types[key] then
+      spot.types[key] = spot.types[key] + 1
+    else
+      local distinct = 0
+      for _ in pairs(spot.types) do
+        distinct = distinct + 1
+      end
+      if distinct < MAX_SPOT_TYPES then
+        spot.types[key] = 1
+      end
+    end
+  end
+  local seconds = Farm.seconds(s)
+  if s.lkSpot == index and type(s.lk) == "number" then
+    local gap = seconds - s.lk
+    if gap > IDLE_GAP then
+      spot.idle = (spot.idle or 0) + gap
+    end
+  end
+  s.lk, s.lkSpot = seconds, index
+end
+
 local function countCorpse(s, guid, key, name)
   local seen = Farm.seen[s.id]
   if not seen then
@@ -997,6 +1273,9 @@ local function countCorpse(s, guid, key, name)
   end
   local t = typeEntry(s, key, true)
   t.n = (t.n or 0) + 1
+  if key ~= TYPE_OBJECT then
+    noteKill(s, key)
+  end
   if name then
     if type(t.names) ~= "table" then
       t.names = {}
@@ -1793,6 +2072,10 @@ function Farm.onMoney(amount, kind, detail)
     if kind == "loot" then
       book("coinsZ", "coins")
       bookCoins(running, coinType(running), amount) -- 0.12.2: Münzen zählen auch für den Gegnertyp
+      local spot = bookSpot(running) -- 0.16.0: und für den Farmplatz
+      if spot then
+        spot.coins = (spot.coins or 0) + amount
+      end
     elseif kind == "spend" then
       book("spentZ", "spent")
     else
@@ -2137,6 +2420,527 @@ function Farm.creatureRanking()
     return a.key < b.key
   end)
   return list
+end
+
+---------------------------------------------------------------------------
+-- Farmplätze auswerten (0.16.0)
+---------------------------------------------------------------------------
+
+-- Ab so vielen Sekunden Daten gilt ein Platz als "genug Daten" (15 Minuten); ab so vielen Proben gibt es ein Wort zur Konkurrenz
+Farm.SPOT_MIN_SECONDS = 900
+Farm.COMP_MIN_PROBES = 6
+local COMP_MANY = 0.4 -- Annahme (im Spiel prüfen): ab 40 Prozent der Proben mit Fremden heißt "viel Konkurrenz"
+local DENSE_KPH, MEDIUM_KPH = 240, 100 -- Annahme (im Spiel prüfen): Gegner pro Stunde, ab denen es "dicht" (240) oder "mittel" (100) heißt
+local IDLE_TIP = 0.4
+local TIP_AFTER, TIP_REPEAT, TIP_SHOW, TIP_CHECK, TIP_GAP = 600, 900, 90, 30, 300 -- TIP_GAP: zwischen zwei beliebigen Tipps mindestens 5 Minuten
+Farm.TIP_AFTER, Farm.TIP_REPEAT, Farm.TIP_SHOW = TIP_AFTER, TIP_REPEAT, TIP_SHOW
+
+-- Wert je Platz einer Sitzung: Beute (Menge je Platz mal heutiger Preis, ohne Ignoriertes, brutto) plus aufgehobene Münzen. Was keinen Platz trägt
+-- (Beute vor dem ersten Platz, "Sonstiges"), steht unter unknown. Verkäufe beim Händler zählen nicht: der Wert entsteht dort, wo die Beute fällt.
+-- Je Sitzung bis zur nächsten Änderung gemerkt (Farm.rev).
+local spotValueCache = setmetatable({}, { __mode = "k" })
+
+local function spotValues(s)
+  local cached = spotValueCache[s]
+  if cached and cached.rev == Farm.rev then
+    return cached
+  end
+  local skip = ignored()
+  local value, unknown = {}, 0
+  for id, entry in pairs(s.loot or {}) do
+    if not skip[id] then
+      local unit = unitOf(entry, id)
+      local named = 0
+      for no, n in pairs(type(entry.spots) == "table" and entry.spots or {}) do
+        value[no] = (value[no] or 0) + (tonumber(n) or 0) * unit
+        named = named + (tonumber(n) or 0)
+      end
+      unknown = unknown + math.max(0, (entry.count or 0) - named) * unit
+    end
+  end
+  local _, otherValue = otherTotals(s.other, skip)
+  unknown = unknown + otherValue
+  local coinsNamed = 0
+  for no, spot in ipairs(type(s.spots) == "table" and s.spots or {}) do
+    local coins = tonumber(spot.coins) or 0
+    value[no] = (value[no] or 0) + coins
+    coinsNamed = coinsNamed + coins
+  end
+  unknown = unknown + math.max(0, (s.coins or 0) - coinsNamed)
+  cached = { rev = Farm.rev, value = value, unknown = unknown }
+  spotValueCache[s] = cached
+  return cached
+end
+
+-- Die Plätze einer Sitzung als Liste { key, name, seconds, value, kills, haveKills, items, idle, visits, probes, withOthers, maxOthers, tapped, tod, types,
+-- other }. Alte Sitzungen ohne Plätze rechnen mit ihren Gebieten (ohne Gegner, Leerlauf und Konkurrenz).
+function Farm.sessionSpots(s, at)
+  local out = {}
+  local spots = type(s.spots) == "table" and s.spots or nil
+  if spots and #spots > 0 then
+    local values = spotValues(s)
+    for no, spot in ipairs(spots) do
+      local secs = tonumber(spot.secs) or 0
+      if s.state == "running" and s.pcur == no and s.pmark then
+        secs = secs + math.max(0, (at or now()) - s.pmark)
+      end
+      local value = math.floor(values.value[no] or 0)
+      -- Tagesabschnitte (M2): der Wert je Abschnitt ist der heutige Platzwert, nach Zeit verteilt: so wirken Ignorierliste, eigene Preise und
+      -- "Preise neu berechnen" auch auf "Beste Zeiten"
+      local tod, todSecs = nil, 0
+      do
+        tod = {}
+        for slot, b in pairs(type(spot.tod) == "table" and spot.tod or {}) do
+          if type(slot) == "number" and type(b) == "table" then
+            tod[slot] = { s = tonumber(b.s) or 0, k = tonumber(b.k) or 0, v = 0 }
+          end
+        end
+        -- der laufende Abschnitt des laufenden Platzes ist noch nicht gebucht: er zählt zum Abschnitt von jetzt
+        if s.state == "running" and s.pcur == no and s.pmark and (at or now()) > s.pmark then
+          local slot = todSlot(at or now())
+          if slot then
+            tod[slot] = tod[slot] or { s = 0, k = 0, v = 0 }
+            tod[slot].s = tod[slot].s + ((at or now()) - s.pmark)
+          end
+        end
+        for _, b in pairs(tod) do
+          todSecs = todSecs + b.s
+        end
+        if todSecs <= 0 and value > 0 then
+          -- noch keine Zeit gebucht (gerade erst begonnen): der ganze Wert gehört zum Abschnitt von jetzt
+          local slot = todSlot(at or now())
+          if slot then
+            tod[slot] = { s = 0, k = 0, v = value }
+          end
+        end
+        for _, b in pairs(tod) do
+          if todSecs > 0 then
+            b.v = value * b.s / todSecs
+          end
+        end
+      end
+      out[#out + 1] = {
+        key = spot.k, name = Farm.spotName(spot), seconds = secs, value = value, kills = tonumber(spot.kills) or 0, haveKills = true,
+        items = tonumber(spot.items) or 0, idle = math.min(tonumber(spot.idle) or 0, secs), visits = tonumber(spot.vis) or 0, probes = tonumber(spot.probes) or 0,
+        withOthers = tonumber(spot.withOthers) or 0, maxOthers = tonumber(spot.maxOthers) or 0, tapped = tonumber(spot.tapped) or 0,
+        tod = tod, types = type(spot.types) == "table" and spot.types or nil, other = spot.k == OTHER_SPOT,
+      }
+    end
+    return out
+  end
+  for _, zone in ipairs(Farm.zones(s, at)) do
+    if not zone.unknown and zone.name then
+      out[#out + 1] = {
+        key = zone.name .. "|~zone", name = zone.name, seconds = zone.seconds or 0, value = zone.value or 0, kills = 0, haveKills = false, items = 0, idle = 0,
+        visits = 1, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0, legacy = true, -- ältere Sitzungen: nur das Gebiet, eigene Zeile
+      }
+    end
+  end
+  return out
+end
+
+-- Wie viel Konkurrenz? "alone" (nie Fremde), "few", "many", oder nil (zu wenig Proben oder keine Schnittstelle: unbekannt)
+function Farm.compLevel(row)
+  if (row.probes or 0) < Farm.COMP_MIN_PROBES then
+    return nil
+  end
+  if (row.withOthers or 0) == 0 then
+    return "alone"
+  end
+  if row.withOthers / row.probes >= COMP_MANY then
+    return "many"
+  end
+  return "few"
+end
+
+-- Wie dicht stehen die Gegner? "dense", "medium", "thin" (aus Leichen pro Stunde), oder nil ohne Daten
+function Farm.densityLevel(row)
+  local kph = row.killsPerHour
+  if not kph then
+    return nil
+  end
+  if kph >= DENSE_KPH then
+    return "dense"
+  elseif kph >= MEDIUM_KPH then
+    return "medium"
+  end
+  return "thin"
+end
+
+local spotRankCache -- { rev, bucket, list }
+
+-- Die Güte aller Plätze über alle Sitzungen dieses Charakters: Liste { key, name, seconds, value, perHour, kills, killsPerHour, perKill, items, idleShare,
+-- visits, probes, withOthers, maxOthers, tapped, comp, density, enough, other, tod, types, sessions }. Reihenfolge: Plätze mit genug Daten
+-- (ab Farm.SPOT_MIN_SECONDS) nach Gold pro Stunde, dann die mit zu wenig Daten nach Zeit, zuletzt "Sonstige Orte". Bis zur nächsten Änderung
+-- (Farm.rev) und höchstens 30 Sekunden gemerkt (die Proben ändern Farm.rev nicht).
+function Farm.spotRanking(at)
+  at = at or now()
+  local bucket = math.floor(at / 30)
+  if spotRankCache and spotRankCache.rev == Farm.rev and spotRankCache.bucket == bucket then
+    return spotRankCache.list
+  end
+  local byKey, order = {}, {}
+  for _, s in ipairs(Farm.list()) do
+    for _, r in ipairs(Farm.sessionSpots(s, at)) do
+      local row = byKey[r.key]
+      if not row then
+        row = {
+          key = r.key, name = r.name, seconds = 0, value = 0, kills = 0, killSeconds = 0, items = 0, idle = 0, visits = 0, probes = 0, withOthers = 0, maxOthers = 0,
+          tapped = 0, tod = {}, types = {}, sessions = 0, other = r.other == true, legacy = r.legacy == true,
+        }
+        byKey[r.key] = row
+        order[#order + 1] = row
+      end
+      row.sessions = row.sessions + 1
+      row.seconds = row.seconds + r.seconds
+      row.value = row.value + r.value
+      row.visits = row.visits + r.visits
+      row.items = row.items + r.items
+      if r.haveKills then
+        row.kills = row.kills + r.kills
+        row.killSeconds = row.killSeconds + r.seconds
+        row.idle = row.idle + r.idle
+      end
+      row.probes = row.probes + r.probes
+      row.withOthers = row.withOthers + r.withOthers
+      row.maxOthers = math.max(row.maxOthers, r.maxOthers)
+      row.tapped = row.tapped + r.tapped
+      for slot, b in pairs(r.tod or {}) do
+        if type(slot) == "number" and type(b) == "table" then
+          local into = row.tod[slot]
+          if not into then
+            into = { s = 0, k = 0, v = 0 }
+            row.tod[slot] = into
+          end
+          into.s = into.s + (tonumber(b.s) or 0)
+          into.k = into.k + (tonumber(b.k) or 0)
+          into.v = into.v + (tonumber(b.v) or 0)
+        end
+      end
+      for key, n in pairs(r.types or {}) do
+        if type(key) == "string" then
+          row.types[key] = (row.types[key] or 0) + (tonumber(n) or 0)
+        end
+      end
+    end
+  end
+  for _, row in ipairs(order) do
+    row.seconds = math.floor(row.seconds)
+    row.perHour = row.seconds >= 60 and math.floor(row.value / row.seconds * 3600) or nil
+    row.killsPerHour = (row.killSeconds >= 60 and row.kills > 0) and math.floor(row.kills / row.killSeconds * 3600) or nil
+    row.perKill = row.kills > 0 and math.floor(row.value / row.kills) or nil
+    row.idleShare = (row.killSeconds > 0 and row.kills >= 5) and math.min(1, row.idle / row.killSeconds) or nil
+    -- Leichen aus dem Kampf fehlen (openLoot liest dort nichts). Liegen deutlich mehr Beutestücke als Leichen am Platz (mehr als 3 je Leiche),
+    -- ist die Zahl der Gegner wohl zu klein: dann gilt sie als unbekannt. Annahme, im Spiel prüfen: normale Leichen bringen höchstens 3 Beutestücke.
+    row.killsDoubt = row.kills > 0 and row.items > row.kills * 3 or false
+    if row.killsDoubt then
+      row.killsPerHour, row.idleShare, row.perKill = nil, nil, nil
+    end
+    row.comp = Farm.compLevel(row)
+    row.density = Farm.densityLevel(row) -- (nach killsDoubt: ohne Zahl kein Wort)
+    row.enough = row.seconds >= Farm.SPOT_MIN_SECONDS
+    local top = {}
+    for key, n in pairs(row.types) do
+      top[#top + 1] = { key = key, n = n }
+    end
+    table.sort(top, function(a, b)
+      if a.n ~= b.n then
+        return a.n > b.n
+      end
+      return a.key < b.key
+    end)
+    row.topTypes = top
+  end
+  local function group(r)
+    if r.other then
+      return 3
+    end
+    return (r.enough and r.perHour ~= nil) and 1 or 2
+  end
+  table.sort(order, function(a, b)
+    local ga, gb = group(a), group(b)
+    if ga ~= gb then
+      return ga < gb
+    end
+    if ga == 1 and a.perHour ~= b.perHour then
+      return a.perHour > b.perHour
+    end
+    if ga ~= 1 and a.seconds ~= b.seconds then
+      return a.seconds > b.seconds
+    end
+    return a.key < b.key
+  end)
+  spotRankCache = { rev = Farm.rev, bucket = bucket, list = order }
+  return order
+end
+
+-- Die vier Tagesabschnitte (Nacht, Vormittag, Nachmittag, Abend) aus den Plätzen aller Sitzungen: Liste { period, seconds, value, kills, perHour, enough,
+-- weekday = { seconds, value, perHour }, weekend = { ... } }. Der Wert ist der Wert beim Aufheben (Preise von damals, ohne spätere Verkäufe).
+function Farm.timeSlots(at)
+  local sums = {}
+  for slot = 1, 8 do
+    sums[slot] = { s = 0, k = 0, v = 0 }
+  end
+  for _, row in ipairs(Farm.spotRanking(at)) do
+    for slot, b in pairs(row.tod) do
+      if sums[slot] then
+        sums[slot].s = sums[slot].s + b.s
+        sums[slot].k = sums[slot].k + b.k
+        sums[slot].v = sums[slot].v + b.v
+      end
+    end
+  end
+  local function part(slots)
+    local secs, value, kills = 0, 0, 0
+    for _, slot in ipairs(slots) do
+      secs, value, kills = secs + sums[slot].s, value + sums[slot].v, kills + sums[slot].k
+    end
+    return { seconds = math.floor(secs), value = value, kills = kills, perHour = secs >= 60 and math.floor(value / secs * 3600) or nil }
+  end
+  local out = {}
+  for period = 1, 4 do
+    local both = part({ period, period + 4 })
+    both.period = period
+    both.weekday = part({ period })
+    both.weekend = part({ period + 4 })
+    both.enough = both.seconds >= Farm.SPOT_MIN_SECONDS
+    out[period] = both
+  end
+  return out
+end
+
+-- Geplünderte Gegner einer Sitzung (ohne Truhen, Erz und Kräuter); bei Sitzungen ohne Typen die Zähler der Plätze. Zweiter Wert: ist die Zahl bekannt?
+-- Sitzungen vor 0.12.2 (weder Typen noch Plätze) kennen keine Leichen: "unbekannt" statt 0. Gezählt werden nur Gegner, die außerhalb des Kampfes
+-- geplündert werden (Annahme, im Spiel prüfen: openLoot liest im Kampf nichts).
+function Farm.sessionKills(s)
+  local n = 0
+  local known = type(s.types) == "table" or type(s.spots) == "table"
+  for key, t in pairs(type(s.types) == "table" and s.types or {}) do
+    if type(key) == "string" and key ~= TYPE_OBJECT and type(t) == "table" then
+      n = n + (tonumber(t.n) or 0)
+    end
+  end
+  if n == 0 then
+    for _, spot in ipairs(type(s.spots) == "table" and s.spots or {}) do
+      n = n + (tonumber(spot.kills) or 0)
+    end
+  end
+  return n, known
+end
+
+-- Heute, die letzten 7 Tage und alles zusammen: { gold, seconds, perHour, kills, items, sessions } je Zeitraum (today, week, all)
+function Farm.periodTotals(at)
+  at = at or now()
+  local day = ns.dayKey(at)
+  local function blank()
+    return { gold = 0, seconds = 0, kills = 0, items = 0, sessions = 0, killsKnown = false }
+  end
+  local out = { today = blank(), week = blank(), all = blank() }
+  for _, s in ipairs(Farm.list()) do
+    local st = Farm.stats(s, at)
+    local kills, killsKnown = Farm.sessionKills(s)
+    local function add(sum)
+      sum.killsKnown = sum.killsKnown or killsKnown
+      sum.gold = sum.gold + st.total
+      sum.seconds = sum.seconds + st.seconds
+      sum.kills = sum.kills + kills
+      sum.items = sum.items + (st.itemCount or 0)
+      sum.sessions = sum.sessions + 1
+    end
+    add(out.all)
+    if (s.started or 0) >= at - 7 * 86400 then
+      add(out.week)
+    end
+    if s.day == day then
+      add(out.today)
+    end
+  end
+  for _, sum in pairs(out) do
+    sum.seconds = math.floor(sum.seconds)
+    sum.perHour = sum.seconds >= 60 and math.floor(sum.gold / sum.seconds * 3600) or nil
+  end
+  return out
+end
+
+---------------------------------------------------------------------------
+-- Probe (Konkurrenz) und Live-Tipps (0.16.0)
+---------------------------------------------------------------------------
+
+local MAX_TAP_SEEN = 300
+
+-- Alle PROBE_SECONDS Sekunden, solange die Sitzung läuft und kein Kampf ist: wo bin ich (Farmplatz), wie viele Fremde sind in der Nähe, wie viele
+-- Gegner sind schon vergeben, und vielleicht ein Tipp. Im Kampf liest sie nichts. Fehlt eine Schnittstelle oder ist ein Wert geheim, bleibt
+-- die Probe aus ("unbekannt"), es gibt keinen Fehler. Es werden nur Zähler gespeichert, nie Namen und nie GUIDs (die der Gegner stehen nur im Speicher).
+function Farm.probe()
+  local s = Farm.current()
+  if not s or s.state ~= "running" or ns.inCombat() then
+    return
+  end
+  Farm.spotNow()
+  local spot = currentSpot(s)
+  if not spot then
+    return
+  end
+  local count = Compat.nearbyStrangers()
+  if count then
+    spot.probes = (spot.probes or 0) + 1
+    if count > 0 then
+      spot.withOthers = (spot.withOthers or 0) + 1
+      if count > (spot.maxOthers or 0) then
+        spot.maxOthers = count
+      end
+    end
+  end
+  for _, unit in ipairs({ "target", "mouseover" }) do
+    local tapped, guid = Compat.unitTapped(unit)
+    if tapped and guid then
+      local seen = Farm.tapSeen[s.id]
+      if not seen then
+        seen = { n = 0 }
+        Farm.tapSeen[s.id] = seen
+      end
+      if not seen[guid] and seen.n < MAX_TAP_SEEN then
+        seen[guid] = true
+        seen.n = seen.n + 1
+        spot.tapped = (spot.tapped or 0) + 1
+      end
+    end
+  end
+  Farm.evalTips(s)
+end
+
+-- Tipps beim Farmen: an (Standard) oder aus
+function Farm.tipsOn()
+  return Farm.settings().tips ~= false
+end
+
+-- Gold pro Stunde aller anderen Sitzungen, gleiche Messgröße wie am aktuellen Platz: Summe der Platzwerte durch Summe der Platz-Sekunden
+-- (nil, wenn zusammen unter 30 Minuten)
+local function othersAverage(s, at)
+  local seconds, value = 0, 0
+  for _, other in ipairs(Farm.list()) do
+    if other.id ~= s.id then
+      for _, r in ipairs(Farm.sessionSpots(other, at)) do
+        seconds, value = seconds + r.seconds, value + r.value
+      end
+    end
+  end
+  if seconds >= 1800 then
+    return math.floor(value / seconds * 3600)
+  end
+  return nil
+end
+
+-- Welcher Tipp passt jetzt? Liefert Schlüssel und Text, oder nil. Reihenfolge: Taschen voll, viel Konkurrenz, schlechter als der Schnitt, viel Warten,
+-- neuer Bestwert. Jeder Tipp höchstens einmal je TIP_REPEAT Sekunden (gemerkt in der Sitzung: s.tipAt).
+local function tipChoice(s, spot, at)
+  local function due(key)
+    local last = type(s.tipAt) == "table" and s.tipAt[key] or nil
+    return not last or at - last >= TIP_REPEAT
+  end
+  local mine
+  for _, r in ipairs(Farm.sessionSpots(s, at)) do
+    if r.key == spot.k then
+      mine = r
+    end
+  end
+  local rate = (mine and mine.seconds >= TIP_AFTER) and math.floor(mine.value / mine.seconds * 3600) or nil
+  if due("bags") then
+    local free = Compat.freeBagSlots()
+    if free and free <= 3 then
+      return "bags", string.format(L.farmTipBags, free)
+    end
+  end
+  if due("crowd") and (spot.probes or 0) >= 12 and (spot.withOthers or 0) / spot.probes >= COMP_MANY then
+    for _, row in ipairs(Farm.spotRanking(at)) do
+      if row.key ~= spot.k and not row.other and row.enough and row.perHour and (row.comp == "alone" or row.comp == "few") and row.perHour > (rate or 0) then
+        return "crowd", string.format(L.farmTipCrowd, row.name)
+      end
+    end
+  end
+  if due("worse") and rate then
+    local avg = othersAverage(s, at)
+    if avg and avg > 0 and rate < avg * 0.7 then
+      return "worse", string.format(L.farmTipWorse, Farm.shortMoney(rate), Farm.shortMoney(avg))
+    end
+  end
+  if due("idle") and mine and mine.kills >= 5 and mine.seconds >= TIP_AFTER then
+    local share = mine.idle / mine.seconds
+    if share >= IDLE_TIP then
+      return "idle", string.format(L.farmTipIdle, math.floor(math.min(1, share) * 100 + 0.5))
+    end
+  end
+  -- "Neuer Bestwert" höchstens einmal je Sitzung und Platz (nie wiederholt)
+  local bestKey = "best|" .. tostring(spot.k)
+  if rate and not (type(s.tipAt) == "table" and s.tipAt[bestKey]) then
+    local best
+    for _, other in ipairs(Farm.list()) do
+      if other.id ~= s.id then
+        for _, r in ipairs(Farm.sessionSpots(other, at)) do
+          if r.key == spot.k and r.seconds >= TIP_AFTER then
+            local o = math.floor(r.value / r.seconds * 3600)
+            if not best or o > best then
+              best = o
+            end
+          end
+        end
+      end
+    end
+    if best and best > 0 and rate > best * 1.05 then
+      return bestKey, string.format(L.farmTipBest, Farm.shortMoney(rate))
+    end
+  end
+  return nil
+end
+
+-- Prüft (höchstens alle TIP_CHECK Sekunden, nie im Kampf, nur mit Haken "Tipps beim Farmen"), ob ein Tipp zu zeigen ist. Höchstens einer zugleich,
+-- frühestens TIP_AFTER Sekunden nach dem Betreten des Platzes.
+function Farm.evalTips(s)
+  if not Farm.tipsOn() or ns.inCombat() then
+    return
+  end
+  local at = now()
+  if Farm.tip and Farm.tip.sid == s.id and at - Farm.tip.at < TIP_SHOW then
+    return
+  end
+  if Farm.tipCheck and at - Farm.tipCheck < TIP_CHECK then
+    return
+  end
+  if type(s.tipLast) == "number" and at - s.tipLast < TIP_GAP then
+    return
+  end
+  Farm.tipCheck = at
+  local spot = currentSpot(s)
+  if not spot or not s.pvisit or at - s.pvisit < TIP_AFTER then
+    return
+  end
+  local key, text = tipChoice(s, spot, at)
+  if not key then
+    return
+  end
+  s.tipAt = type(s.tipAt) == "table" and s.tipAt or {}
+  s.tipAt[key] = at
+  s.tipLast = at
+  Farm.tip = { sid = s.id, key = key, text = text, at = at }
+  ns.schedule("farmTipEnd", TIP_SHOW + 1, Farm.changed)
+  Farm.changed()
+end
+
+-- Der Tipp, der gerade zu sehen ist (Text), oder nil. Nur für die laufende Sitzung und nur mit dem Haken in den Einstellungen.
+function Farm.activeTip()
+  local t = Farm.tip
+  if type(t) ~= "table" then
+    return nil
+  end
+  local s = Farm.current()
+  if not s or s.id ~= t.sid or s.state ~= "running" or not Farm.tipsOn() then
+    return nil
+  end
+  if now() - t.at >= TIP_SHOW then
+    Farm.tip = nil
+    return nil
+  end
+  return t.text
 end
 
 -- Alle Sitzungen zusammen (Dauer, Münzen, Verkäufe, Beute nach Gegenstand zusammengelegt)
@@ -2621,6 +3425,9 @@ function Farm.afterLogin()
   s.acc = (s.acc or 0) + math.max(0, upto - (s.seg or upto))
   zoneAdd(s, upto)
   s.zmark = nil
+  spotAdd(s, upto)
+  s.pmark = nil
+  s.lk, s.lkSpot = nil, nil
   s.seg = nil
   s.state = "paused"
   s.pausedBy = "logout"
@@ -2643,6 +3450,7 @@ ns.addHook("enterWorld", function(start, login)
     local s = Farm.current()
     if s and s.state == "running" then
       ns.schedule("farmBeat", BEAT_SECONDS, beat)
+      ns.schedule("farmProbe", PROBE_SECONDS, probeLoop)
     end
   end
   Farm.checkInstance()

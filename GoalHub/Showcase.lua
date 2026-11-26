@@ -91,7 +91,14 @@ local STATIONS = {
   hubTab("hub_treasures", "treasures", "tabTreasures"),
   hubTab("hub_stock", "stock", "tabStock"),
   hubTab("hub_farm", "farm", "tabFarm"),
-  hubTab("hub_gold", "gold", "tabGold"), -- der Reiter "Gold" ist das Auktionshaus
+  (function()
+    -- 0.16.0: der Reiter "Gold" zeigt oben die Auswertung der Farmplätze (Ausbeute, Plätze, Sitzungen, beste Zeiten), danach das Auktionshaus
+    local station = hubTab("hub_gold", "gold", "tabGold")
+    station.title = function()
+      return L.showStGold
+    end
+    return station
+  end)(),
   {
     key = "bar",
     title = function()
@@ -348,6 +355,13 @@ local function barAlpha(value)
     Compat.callMethod(ui.frame, "SetAlpha", value)
     -- unsichtbar heißt auch: kein Klick darf an der Leiste hängen bleiben (sie liegt über den Fenstern)
     Compat.callMethod(ui.frame, "EnableMouse", value > 0)
+    -- 0.16.0: auch die Knöpfe der Leiste fangen bei Alpha 0 keinen Klick (sie sind eigene Rahmen und erben das Abschalten nicht)
+    if ui.cancel then
+      Compat.callMethod(ui.cancel, "EnableMouse", value > 0)
+    end
+    if ui.next then
+      Compat.callMethod(ui.next, "EnableMouse", value > 0)
+    end
   end
 end
 

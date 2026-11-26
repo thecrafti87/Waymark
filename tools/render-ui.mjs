@@ -44,11 +44,13 @@ const LOOK = LOOK_ARG === "classic" ? "classic" : LOOK_ARG === "warm" ? "warm" :
 // ins getrackte design/spiegel/ kommt nur, was ohne Spielgrafik entstanden ist (--ohne-spielgrafik oder Ordner fehlt).
 const GFX = createGfx({ dir: process.env.GOALHUB_SPIELGRAFIK || DEFAULT_DIR, enabled: !args.includes("--ohne-spielgrafik") });
 const BASE_DIR = GFX.active ? "design/spiegel-lokal" : "design/spiegel";
+const sameDir = (a, b) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+const underDir = (p, dir) => sameDir(p, dir) || (process.platform === "win32" ? p.toLowerCase().startsWith((dir + path.sep).toLowerCase()) : p.startsWith(dir + path.sep));
 const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? BASE_DIR : `${BASE_DIR}/${LANG}`) + (LOOK === "classic" ? "/klassisch" : LOOK === "warm" ? "/warm" : "")));
 {
   // Getrackte Dateien bekommen nie file:///-Pfade: mit echter Spielgrafik nie nach design/spiegel/ schreiben, auch nicht mit --out
   const tracked = path.resolve(root, "design/spiegel");
-  if (GFX.active && (OUT === tracked || OUT.startsWith(tracked + path.sep))) {
+  if (GFX.active && underDir(OUT, tracked)) {
     console.error(`Abbruch: Mit echter Spielgrafik darf nicht nach ${tracked} geschrieben werden (getrackte Dateien bekommen keine file:///-Pfade). Nimm design/spiegel-lokal/ oder --ohne-spielgrafik.`);
     process.exit(1);
   }
@@ -1325,6 +1327,10 @@ const SCENES = [
       env.exec("ns.Hub.setTab('farm') ns.Farm.changed()");
       env.advance(1);
       stages.push({ title: "Reiter Farmen: laufende Sitzung mit Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen läuft" }) });
+      // 0.16.0: ein Live-Tipp (gilt 90 Sekunden): im Farm-Reiter eine Zeile, im kleinen Fenster unter den Knöpfen
+      env.exec(`local s = ns.Farm.current() ns.Farm.tip = { sid = s.id, key = "worse", text = string.format(ns.L.farmTipWorse, ns.Farm.shortMoney(42000), ns.Farm.shortMoney(81000)), at = time() } ns.Farm.changed()`);
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: mit einem Live-Tipp („Hier läuft es schlechter als dein Schnitt“, eine Zeile unter den Knöpfen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Tipp" }) });
       env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), "gegnertypen", 1, true) then return i - 1 end end return 0 end)())`);
       env.advance(1);
       stages.push({ title: "Reiter Farmen: Abschnitt „Gegnertypen“ (Rangliste Gold pro Stunde, 0.12.2)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Gegnertypen" }) });
@@ -1335,7 +1341,7 @@ const SCENES = [
       env.advance(1);
       stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (Frühere Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen früher" }) });
       env.exec("ns.Hub.scrollTo(0)");
-      stages.push({ title: "Fenster „Farm-Sitzung“", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubFarmFrame"], title: "Farm klein", padding: 30 }) });
+      stages.push({ title: "Fenster „Farm-Sitzung“ (mit Live-Tipp unter den Knöpfen)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubFarmFrame"], title: "Farm klein", padding: 30 }) });
       // Rechtsklick-Menü der Beute und Einstellungen
       env.exec("Mock.cursor = { 800, 450 } ns.FarmPage.openMenu(ns.Farm.stats(ns.Farm.current()).items[1])");
       stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame", "GoalHubFarmMenu"], title: "Farm Menü" }) });
@@ -1403,8 +1409,8 @@ const SCENES = [
   },
   {
     id: "gold",
-    title: "Reiter Gold und Feld am Auktionshaus (0.10.0)",
-    intro: "Der Reiter Gold: leer (noch kein Scan), nach einem Scan (Das hast du schon, Das kannst du farmen, Aus deinen Farm-Sitzungen), während des Scans (Fortschritt) und das kleine Feld am Auktionshaus. Beispieldaten.",
+    title: "Reiter Gold: Auswertung der Farmplätze und Feld am Auktionshaus (0.16.0)",
+    intro: "Der Reiter Gold: leer (keine Farm-Sitzung, noch kein Scan), mit wenigen Daten (alte Sitzungen ohne Plätze), mit vielen Daten (Ausbeute, Farmplätze mit Balken, Sitzungen, beste Zeiten), danach das Auktionshaus (Das hast du schon, Das kannst du farmen, Aus deinen Farm-Sitzungen), während des Scans (Fortschritt) und das kleine Feld am Auktionshaus. Beispieldaten.",
     build(env) {
       env.boot();
       sampleWorld(env);
@@ -1427,7 +1433,7 @@ const SCENES = [
       env.advance(1);
       env.exec("ns.Hub.show() ns.Hub.setTab('gold')");
       env.advance(1);
-      stages.push({ title: "Reiter Gold: noch kein Scan, Auktionshaus zu (der nächste Schritt steht da)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold leer" }) });
+      stages.push({ title: "Reiter Gold: leer, noch keine Farm-Sitzung und kein Scan (der nächste Schritt steht da)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold leer" }) });
       // Scan fertig: Preise, Sitzungen
       env.exec(`Mock.ah.auto = false
         local p, q = {}, {}
@@ -1451,13 +1457,68 @@ const SCENES = [
         past("p4", "Brachland · 19.11.2026", "Brachland", 1500, 41000, 0, { [9001] = { id = 9001, name = "Wolfsfell", quality = 1, count = 14, sold = 0, unit = 200, src = "vendor" } })
         ns.Hub.refresh()`);
       env.advance(1);
+      env.exec("ns.Hub.scrollTo(0)");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: wenige Daten (nur alte Sitzungen, die Plätze rechnen mit den Gebieten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold wenige Daten" }) });
+      const toHeading = (word) => env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), ${JSON.stringify(word)}, 1, true) then ns.Hub.scrollTo(i - 1) return end end end)()`);
+      toHeading("das hast du schon");
+      env.advance(1);
       stages.push({ title: "Reiter Gold: nach einem Scan (Das hast du schon)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Scan" }) });
-      env.exec("ns.Hub.scrollTo(7)");
+      toHeading("das kannst du farmen");
       env.advance(1);
       stages.push({ title: "Reiter Gold: weiter unten (Das kannst du farmen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold farmen" }) });
       env.exec("ns.Hub.scrollTo(1000)");
       env.advance(1);
       stages.push({ title: "Reiter Gold: ganz unten (Aus deinen Farm-Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Sitzungen" }) });
+      // Viele Daten: Sitzungen mit Farmplätzen, Konkurrenz-Proben und Tagesabschnitten (0.16.0)
+      const spotsWorld = [
+        // Sitzung: Tage zurück, Plätze [Gebiet, Teilgebiet, Sekunden, Gegner, Leerlauf, Münzen, Proben, mit Fremden, höchstens, vergeben, Tagesabschnitt]
+        { id: "v1", days: 0, spots: [["Feralas", "Mondlichtung", 5400, 640, 380, 118000, 36, 2, 1, 4, 3], ["Feralas", "Nordwacht", 1500, 150, 600, 21000, 9, 6, 3, 9, 3]] },
+        { id: "v2", days: 1, spots: [["Feralas", "Mondlichtung", 3600, 410, 200, 82000, 24, 1, 1, 2, 4], ["Tanaris", "Dünenmeer", 3000, 260, 700, 47000, 20, 15, 4, 31, 4]] },
+        { id: "v3", days: 2, spots: [["Brachland", "Kreuzung", 4200, 700, 120, 61000, 28, 3, 2, 6, 2], ["Feralas", "Mondlichtung", 2400, 280, 150, 51000, 16, 0, 0, 1, 2]] },
+        { id: "v4", days: 4, spots: [["Tanaris", "Dünenmeer", 3300, 230, 900, 39000, 22, 17, 5, 40, 3], ["Brachland", "Kreuzung", 1800, 310, 60, 30000, 12, 2, 1, 2, 1]] },
+        { id: "v5", days: 6, spots: [["Feralas", "Sumpf von Rotschlamm", 2100, 90, 1100, 16000, 14, 1, 1, 0, 4], ["Brachland", "Kreuzung", 600, 100, 20, 9000, 4, 0, 0, 0, 1]] },
+      ];
+      env.exec(`do
+        local f = ns.db.chars[ns.charKey()].farm
+        f.sessions = {}
+        local world = ${luaLit(spotsWorld)}
+        local zoneOf = { Feralas = "Feralas", Tanaris = "Tanaris", Brachland = "Brachland" }
+        for _, w in ipairs(world) do
+          local started = time() - w.days * 86400 - 7200
+          local s = { id = w.id, state = "ended", started = started, ended = started + 7000, day = ns.dayKey(started), acc = 0, coins = 0, vendor = 0, spent = 0, loot = {}, spots = {}, types = {}, zone = w.spots[1][1], name = nil }
+          for i, d in ipairs(w.spots) do
+            local zone, sub, secs, kills, idle, coins, probes, others, maxO, tapped, period = unpack(d)
+            local tod = {}
+            tod[period + (w.days % 3 == 2 and 4 or 0)] = { s = secs, k = kills, v = coins + kills * 60 }
+            local sp = { k = zone .. "|" .. sub, z = zone, u = sub, secs = secs, kills = kills, idle = idle, vis = 1 + (i % 2), items = kills, coins = coins, val = coins + kills * 60,
+              probes = probes, withOthers = others, maxOthers = maxO, tapped = tapped, tod = tod, types = { Beast = math.floor(kills * 0.6), Humanoid = math.floor(kills * 0.4) } }
+            s.spots[i] = sp
+            s.acc = s.acc + secs
+            s.coins = s.coins + coins
+            s.types.Beast = s.types.Beast or { n = 0, coins = 0, rest = 0, items = {}, names = {} }
+            s.types.Beast.n = s.types.Beast.n + kills
+            s.loot[9001 + i] = s.loot[9001 + i] or { id = 9001 + i, name = "Wolfsfell", quality = 1, count = 0, sold = 0, unit = 60, src = "vendor", spots = {} }
+            s.loot[9001 + i].count = s.loot[9001 + i].count + kills
+            s.loot[9001 + i].spots[i] = kills
+          end
+          f.sessions[#f.sessions + 1] = s
+        end
+        ns.Farm.changed()
+        ns.Hub.refresh()
+      end`);
+      env.exec("ns.Hub.scrollTo(0)");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: viele Daten, oben: Ausbeute (heute, 7 Tage, insgesamt) und Farmplätze mit Balken nach Gold pro Stunde", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold viele Daten" }) });
+      toHeading("deine farmpl");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: die Farmplätze mit Gegnerdichte, Leerlauf und Konkurrenz", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Farmplätze" }) });
+      toHeading("deine sitzungen");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: Deine Sitzungen (ein Klick öffnet sie im Reiter Farmen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Sitzungsliste" }) });
+      toHeading("beste zeiten");
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: Beste Zeiten (Tagesabschnitte im Vergleich)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Zeiten" }) });
       // Scan läuft
       env.exec("Mock.openAuction() ns.Hub.scrollTo(0) ns.Act.click(ns.Scan.start)() Mock.ahRespond() Mock.ahRespond()");
       env.advance(1);

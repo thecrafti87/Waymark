@@ -412,6 +412,12 @@ local function build()
   ui.footer = Theme.text(body, "note")
   ui.footer:SetWidth(WIDTH - 2 * PAD)
   pcall(ui.footer.SetMaxLines, ui.footer, 1)
+  -- 0.16.0: der Live-Tipp unter den Knöpfen (höchstens zwei Zeilen, nur solange er gilt)
+  ui.tip = Theme.text(body, "note")
+  ui.tip:SetWidth(WIDTH - 2 * PAD)
+  pcall(ui.tip.SetWordWrap, ui.tip, true)
+  pcall(ui.tip.SetMaxLines, ui.tip, 2)
+  ui.tip:Hide()
   -- Knöpfe
   local bw = math.floor((WIDTH - 2 * PAD - 3 * 4) / 4)
   ui.start = newButton(body, bw, function()
@@ -536,7 +542,20 @@ function Tiny.layout()
     button:ClearAllPoints()
     button:SetPoint("TOPLEFT", ui.body, "TOPLEFT", button.goalhubX, -buttonY)
   end
-  ui.frame:SetHeight(buttonY + 22 + (Theme.book() and 16 or 10)) -- Dunkel: etwas mehr Luft über dem unteren Rahmen
+  local extra = 0
+  local tip = ns.Farm.activeTip()
+  if tip then
+    ui.tip:SetText(string.format(L.farmTipLine, tip))
+    ui.tip:SetHeight(28)
+    ui.tip:ClearAllPoints()
+    ui.tip:SetPoint("TOPLEFT", ui.body, "TOPLEFT", PAD, -(buttonY + 28))
+    ui.tip:Show()
+    extra = 30
+  else
+    ui.tip:SetText("")
+    ui.tip:Hide()
+  end
+  ui.frame:SetHeight(buttonY + 22 + (Theme.book() and 16 or 10) + extra) -- Dunkel: etwas mehr Luft über dem unteren Rahmen
 end
 
 local function setMoney(block, copper, short)
