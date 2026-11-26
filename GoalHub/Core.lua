@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.14.1"
+ns.version = "0.15.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -494,6 +494,7 @@ local function showHelp()
   ns.print(L.helpGoals)
   ns.print(L.helpFarm)
   ns.print(L.helpSet)
+  ns.print(L.helpShare)
   ns.print(L.helpDiagnose)
   ns.print(L.helpAtlas)
   ns.print(L.helpHelp)
@@ -514,6 +515,9 @@ function ns.handleSlash(message)
   elseif word == "set" or word == "ausruestung" or word == "gear" then
     -- 0.14.0: der Ausrüstungsplaner (ein neues Set); im Kampf öffnet er nicht
     ns.GearPlanner.open()
+  elseif word == "teilen" or word == "share" then
+    -- 0.15.0: das Fenster "Ziele teilen" (Weitergeben und Einlesen); im Kampf öffnet es nicht
+    ns.ShareWindow.open()
   elseif word == "ziele" or word == "goals" then
     -- Schaltet die Leiste "Meine Ziele" ein oder aus
     ns.GoalBar.toggle()

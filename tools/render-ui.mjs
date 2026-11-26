@@ -1087,6 +1087,81 @@ const SCENES = [
       pick("gold1000");
       click("preview.add");
       stage("Ziel schon angelegt, vorher noch offen (Zeile „Schon bei deinen Zielen“, Knopf aus)");
+      // 0.15.0: der große Katalog (rund 100 Ziele): zwölf Zeilen je Seite, die Zähler der Gruppen, der Filter „Nur Passendes“
+      click("cats[1]");
+      stage("0.15.0: Gruppe „Alle“ mit dem großen Katalog (zwölf Zeilen je Seite, Zähler links, Knopf „Nur Passendes“ neben der Suche)");
+      click("fit");
+      stage("0.15.0: Filter „Nur Passendes“ an: ohne Vorhandenes, ohne „ab Stufe N“, die Zähler folgen");
+      click("fit");
+      click("cats[10]"); // Raid
+      pick("stock_titans");
+      stage("0.15.0: Gruppe „Raid“, ein Vorrat (Fläschchen) gewählt: die Vorschau sagt, was GoalHub misst");
+      click("cats[7]"); // Ruf
+      stage("0.15.0: Gruppe „Ruf“ mit Ehrfürchtig und Respektvoll je Fraktion");
+      search("vorrat");
+      stage("0.15.0: Suche „vorrat“ über alle Gruppen");
+      return stages;
+    },
+  },
+  {
+    id: "teilen",
+    title: "Ziele teilen und Wowhead-Link",
+    intro: "Das Fenster „Ziele teilen“: links Weitergeben (Ziele mit Haken wählen, Text zum Kopieren erzeugen), dann Einlesen (Text einfügen, Vorschau, Übernehmen). Dazu das kleine Feld mit dem Wowhead-Link und die Knöpfe im Hauptfenster (Ziele teilen, Wowhead-Link, Link kopieren am Schritt). Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleCharacter(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate()");
+      env.exec(`Mock.defineItem(6001, { name = "Mondblume", quality = 1 }) Mock.defineItem(19364, { name = "Ashkandi, Großschwert der Bruderschaft", quality = 4 })
+        local rec = ns.db.chars[ns.charKey()] rec.bags = rec.bags or {} rec.seen = rec.seen or {} rec.seen.reputations = time()`);
+      env.exec(`ns.Library.add("gold100") ns.Library.add("key_brd") ns.Library.add("stock_titans") ns.Library.add("wpn_ashkandi")
+        ns.Goals.create({ id = "level", target = 45 }) ns.Goals.create({ id = "items", param = 6001, target = 20 })
+        ns.Goals.create({ id = "counter", text = "Kisten im Auktionshaus prüfen", target = 5 }) ns.Goals.create({ id = "check", text = "Gilde nach Raidtermin fragen" })
+        ns.Goals.create({ id = "questchain", param = "moltencore" }) ns.Goals.invalidate()`);
+      const stages = [];
+      const hubOnly = ["GoalHubHubFrame"];
+      const shareOnly = ["GoalHubShareWindow"];
+      const shot = (title, only) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title }) });
+      const SW = "ns.ShareWindow";
+      const click = (name) => env.exec(`local b = ${SW}.ui.${name} b._scripts.OnClick(b)`);
+      // Hauptfenster: die Zeile unter den Zielen mit "Ziele teilen"
+      env.exec("ns.Hub.show() ns.Hub.setTab('stock')");
+      env.advance(1);
+      env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "addgoal" then ns.Hub.scrollTo(math.max(0, i - 3)) return end end end)()`);
+      shot("Hauptfenster, Reiter Stand: unter den Zielen die Knöpfe „Ziele teilen“, „Fertige Ziele“ und „Ziel hinzufügen“", hubOnly);
+      env.exec("ns.Hub.ui.frame:Hide()");
+      // Weitergeben
+      env.exec(`${SW}.open()`);
+      shot("Ziele teilen: Weitergeben, alle Ziele mit Haken, Name der Liste", shareOnly);
+      env.exec(`${SW}.pickAll(false) local r = ${SW}.ui.rows[1] r.check._scripts.OnClick(r.check) r = ${SW}.ui.rows[3] r.check._scripts.OnClick(r.check)`);
+      env.exec(`${SW}.ui.titleEdit:SetText("Für die Gilde") ${SW}.ui.titleEdit._scripts.OnTextChanged(${SW}.ui.titleEdit, true)`);
+      click("make");
+      shot("Weitergeben: zwei Ziele gewählt, der Text ist erzeugt und markiert", shareOnly);
+      env.exec(`${SW}.pickAll(true)`);
+      click("make");
+      env.exec(`${SW}.state.page = 2 ${SW}.render()`);
+      shot("Weitergeben: alle gewählt, zweite Seite der Liste, Text für alle Ziele", shareOnly);
+      // Einlesen (mit Text, der bekannte, schon vorhandene und unbekannte Zeilen mischt)
+      const mixed = ["GH1:list:Raid-Start der Gilde", "GH1:lib:gold100", "GH1:lib:basic_bags", "GH1:level:long::50::", "GH1:profession:long:Alchemie:225::", "GH1:items:long:13510:3::",
+        "GH1:lib:gibtesnicht", "GH1:nuke:long::1::", "GH1:counter:long::10::Fl%C3%A4schchen kaufen", "kaputte Zeile"].join("\\n");
+      click("modeTake");
+      env.exec(`${SW}.ui.share:SetText("${mixed}")`);
+      shot("Einlesen: Text eingefügt, noch keine Vorschau („Übernehmen“ geht noch nicht)", shareOnly);
+      click("previewButton");
+      shot("Einlesen: Vorschau mit „wird angelegt“, „schon vorhanden“ und „unbekannt, übersprungen“", shareOnly);
+      click("apply");
+      shot("Einlesen: nach „Übernehmen“ (Meldung, danach ist alles „schon vorhanden“)", shareOnly);
+      env.exec(`${SW}.hide()`);
+      // Wowhead-Link: ein Gegenstands-Ziel und eine Anleitung mit Gegenstands-Schritt aufklappen
+      env.exec(`for _, g in ipairs(ns.db.goals) do if g.id == "items" or g.id == "guide" or g.id == "questchain" then ns.Hub.showGoal(g.uid) end end`);
+      env.advance(1);
+      env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "wowlink" then ns.Hub.scrollTo(math.max(0, i - 4)) return end end end)()`);
+      shot("Hauptfenster: aufgeklapptes Gegenstands-Ziel mit dem Knopf „Wowhead-Link: Gegenstand“ und Schritten mit „Link kopieren“", hubOnly);
+      env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.step.questID then ns.Hub.scrollTo(math.max(0, i - 3)) return end end end)()`);
+      shot("Hauptfenster: Schritte einer Questreihe, jeder mit „Link kopieren“", hubOnly);
+      env.exec("ns.Hub.ui.frame:Hide()");
+      env.exec(`ns.LinkBox.open("item", 19364)`);
+      shot("Das Feld „Wowhead-Link“: der Link ist markiert zum Kopieren, mit den Hinweisen", ["GoalHubLinkBox"]);
       return stages;
     },
   },

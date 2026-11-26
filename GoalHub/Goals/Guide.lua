@@ -133,6 +133,7 @@ function Goals.guideSteps(entry, rec, ticks)
       step.title = string.format(L.guideStepGold, ns.formatMoney(check[2]))
     end
     if kind == "item" then
+      step.itemID = check[2] -- 0.15.0: für den Wowhead-Link am Schritt
       local name, known = itemName(def, check[2])
       local count = check[3] or 1
       if not def.text then

@@ -28,7 +28,7 @@ Wizard.ui = ui
 local WIN_W, WIN_H = 500, 616 -- 0.14.0: die elfte Kachel (Ausrüstungsset) braucht eine Zeile mehr
 local LIB_W = 820 -- 0.12.0: auf der Seite "Fertige Ziele" ist das Fenster breiter (Gruppen, Liste, Vorschau nebeneinander)
 local LIB_LEFT_W, LIB_MID_X, LIB_MID_W, LIB_RIGHT_X = 160, 170, 330, 512
-local LIB_ROWS = 8
+local LIB_ROWS = 12 -- 0.15.0: mit rund 100 Zielen im Katalog sind es zwölf Zeilen je Seite (vorher acht)
 local LIB_MAX_STEPS = 6
 local CONTENT_W = 462
 local TILE_W, TILE_H = 226, 50
@@ -1128,7 +1128,7 @@ local STEP_OPEN_ICON = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
 
 -- Stand der Seite. all: die Einträge für den Charakter, states: Stand je Eintrag (open, added, done), sel: gewählter Eintrag,
 -- msg/err: Rückmeldung zum letzten Hinzufügen (für den Eintrag msgKey)
-local lib = { cat = "all", search = "", page = 1, sel = nil, all = {}, states = {}, msg = nil, err = nil, msgKey = nil }
+local lib = { cat = "all", search = "", page = 1, sel = nil, all = {}, states = {}, msg = nil, err = nil, msgKey = nil, fit = false }
 state.lib = lib
 
 local function libTrim(text)
@@ -1153,10 +1153,31 @@ local function libGroups()
   return out
 end
 
+-- 0.15.0: Der Filter "Nur Passendes": ohne Ziele, die du schon hast oder erreicht hast, ohne Ziele für höhere Stufen und ohne das, was gerade nicht
+-- geht. Seite und Klasse filtert der Katalog ohnehin immer. Im Kampf gilt der letzte Stand (es wird nichts gelesen).
+local function libFitsNow(entry)
+  local state_ = lib.states[entry.key]
+  return not entry.tooEarly and not entry.unavailable and state_ ~= "added" and state_ ~= "done"
+end
+
+-- Die Einträge, die zählen: alle, oder mit dem Filter nur die passenden
+local function libPool()
+  if not lib.fit then
+    return lib.all
+  end
+  local out = {}
+  for _, entry in ipairs(lib.all) do
+    if libFitsNow(entry) then
+      out[#out + 1] = entry
+    end
+  end
+  return out
+end
+
 local function libVisible()
   local needle = libLower(libTrim(lib.search))
   local out = {}
-  for _, entry in ipairs(lib.all) do
+  for _, entry in ipairs(libPool()) do
     if needle ~= "" then
       local hay = libLower(ns.Library.titleOf(entry) .. " " .. ns.Library.whyOf(entry))
       if string.find(hay, needle, 1, true) then
@@ -1451,9 +1472,16 @@ libRender = function()
     lib.all = Library.entriesFor(ctx)
   end
   local searching = libTrim(lib.search) ~= ""
+  -- Mit dem Filter "Nur Passendes" braucht jeder Eintrag seinen Stand (nicht im Kampf)
+  if lib.fit and not combat then
+    for _, entry in ipairs(lib.all) do
+      lib.states[entry.key] = Library.state(entry.key, ctx)
+    end
+  end
   -- Gruppen mit Zahl
-  local counts = { all = #lib.all }
-  for _, entry in ipairs(lib.all) do
+  local pool = libPool()
+  local counts = { all = #pool }
+  for _, entry in ipairs(pool) do
     counts[entry.cat] = (counts[entry.cat] or 0) + 1
   end
   local whyText = L.wizLibSearchWhy
@@ -1522,7 +1550,13 @@ libRender = function()
   if lib.cat == "professions" and lib.noProfession then
     emptyText = L.wizLibEmptyProf -- ohne Beruf gibt es hier nichts: sag, was zu tun ist
   end
+  if lib.fit and #list == 0 and not searching and not (lib.cat == "professions" and lib.noProfession) then
+    emptyText = L.wizLibEmptyFit -- der Filter lässt hier nichts übrig: sag, wie man wieder alles sieht
+  end
   p.empty:SetText(#list == 0 and (searching and L.wizLibEmptySearch or emptyText) or "")
+  setButtonText(p.fit, L.wizLibFit)
+  markSelected(p.fit, lib.fit)
+  setEnabled(p.fit, not combat)
   p.pageText:SetText(pages > 1 and string.format(L.wizPickPage, lib.page, pages) or "")
   p.prev:SetShown(lib.page > 1)
   p.next:SetShown(lib.page < pages)
@@ -1577,7 +1611,7 @@ local function buildLibrary(frame)
   pcall(p.catWhy.SetMaxLines, p.catWhy, 8)
   Theme.textColor(p.catWhy, "muted")
   -- Mitte: Suche, Liste, Blättern
-  p.search = newEdit(holder, LIB_MID_W - 8, 60, function(text)
+  p.search = newEdit(holder, LIB_MID_W - 8 - 112, 60, function(text)
     if lib.settingText then
       return
     end
@@ -1587,6 +1621,19 @@ local function buildLibrary(frame)
   end)
   p.search:SetPoint("TOPLEFT", holder, "TOPLEFT", LIB_MID_X + 4, 0)
   ui.editBoxes[#ui.editBoxes + 1] = p.search
+  -- 0.15.0: der Filter "Nur Passendes" (Stufe, schon vorhanden, geht gerade nicht) rechts neben dem Suchfeld
+  p.fit = newButton(holder, 106, 22, function()
+    if inCombat() then
+      return
+    end
+    lib.fit, lib.page = not lib.fit, 1
+    lib.msg, lib.err = nil, nil
+    render()
+  end)
+  p.fit:SetPoint("TOPRIGHT", holder, "TOPLEFT", LIB_MID_X + LIB_MID_W, 0)
+  attachTip(p.fit, function()
+    return L.wizLibFitWhy
+  end)
   p.searchHint = makeText(p.search, "note") -- der Platzhalter: steht im leeren Suchfeld
   p.searchHint:SetPoint("LEFT", p.search, "LEFT", 8, 0)
   Theme.textColor(p.searchHint, "dim")

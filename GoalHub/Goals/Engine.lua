@@ -807,7 +807,7 @@ function Goals.current(goal, ctx)
   return result[1], result[2]
 end
 
--- Legt ein Ziel aus den Eingaben an: { id, span, char, param, target, mode, text, title, note }.
+-- Legt ein Ziel aus den Eingaben an: { id, span, char, param, target, mode, text, title, note }. Mit dryRun = true wird alles geprüft, aber nichts gespeichert.
 -- Prüft alles und gibt das Ziel zurück oder nil und einen Fehler-Schlüssel (Texte dazu stehen in Locale.lua, goalErr...).
 function Goals.create(fields)
   local list = stored()
@@ -927,6 +927,9 @@ function Goals.create(fields)
       and existing.text == goal.text and existing.mode == goal.mode and existing.day == goal.day then
       return nil, "goalErrDuplicate"
     end
+  end
+  if fields.dryRun == true then
+    return goal -- 0.15.0: nur prüfen (Vorschau beim Einlesen geteilter Ziele): das Ziel wird nicht gespeichert
   end
   list[#list + 1] = goal
   if ns.Snapshot and def.wantedQuests then
