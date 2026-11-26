@@ -377,8 +377,8 @@ local function questieName(npcID)
   return nil
 end
 
--- { source, chance, names, more, total }: names = Namen (höchstens zwei; der Gegner mit der höchsten Chance zuerst, sonst die ersten zwei),
--- more = wie viele Gegner (echte Länge der Liste von Questie) darüber hinaus
+-- { source, chance, names, npcIDs, more, total }: names = Namen (höchstens zwei; der Gegner mit der höchsten Chance zuerst, sonst die ersten zwei),
+-- npcIDs = deren Nummern in derselben Reihenfolge (0.15.0, für den Wowhead-Link), more = wie viele Gegner (echte Länge der Liste von Questie) darüber hinaus
 local function shape(source, chance, npcs, total, firstNpc)
   local order = {}
   if firstNpc then
@@ -389,7 +389,7 @@ local function shape(source, chance, npcs, total, firstNpc)
       order[#order + 1] = npc
     end
   end
-  local names, tried = {}, 0
+  local names, npcIDs, tried = {}, {}, 0
   for _, npc in ipairs(order) do
     if #names >= 2 or tried >= MAX_NAMES then
       break
@@ -398,9 +398,10 @@ local function shape(source, chance, npcs, total, firstNpc)
     local name = questieName(npc)
     if name then
       names[#names + 1] = name
+      npcIDs[#npcIDs + 1] = npc
     end
   end
-  return { source = source, chance = chance, names = names, more = math.max(0, total - #names), total = total }
+  return { source = source, chance = chance, names = names, npcIDs = npcIDs, more = math.max(0, total - #names), total = total }
 end
 
 local function lookup(itemID)
@@ -500,6 +501,21 @@ function Bridges.dropLine(itemID)
     return string.format(L.tipDropQuestieMore, list, info.more)
   end
   return string.format(L.tipDropQuestie, list)
+end
+
+-- Wowhead-Link (0.15.0). Forever liegt bei Wowhead unter "/forever"; "/item=123" ist geprüft. Annahme, im Spiel prüfen: "/quest=123" und
+-- "/npc=123" gibt es dort genauso. Die Basis-Adresse steht nur hier, an EINER Stelle.
+-- Ein Addon darf keine Webseite öffnen; die Oberfläche zeigt den Link markiert zum Kopieren (ns.LinkBox).
+Bridges.WOWHEAD_BASE = "https://www.wowhead.com/forever"
+local WOWHEAD_PATHS = { item = "item", quest = "quest", npc = "npc" }
+
+-- Die Adresse zu einem Gegenstand, einer Quest oder einem Gegner (kind "item", "quest", "npc"); nil bei unbekannter Art oder ungültiger Nummer
+function Bridges.wowheadUrl(kind, id)
+  local path = WOWHEAD_PATHS[kind]
+  if not path or type(id) ~= "number" or id ~= math.floor(id) or id <= 0 or id > 99999999 then
+    return nil
+  end
+  return string.format("%s/%s=%d", Bridges.WOWHEAD_BASE, path, id)
 end
 
 -- Zwischenspeicher leeren (Einstellung gewechselt)

@@ -30,7 +30,7 @@ QuestChain.chains = {
   },
   -- Annahme, im Spiel prüfen: eine einzelne Quest (7848) für den Zugang zum Geschmolzenen Kern, für beide Fraktionen
   moltencore = { titleKey = "chainMoltenCore", quests = { 7848 }, groups = {} },
-  -- Annahme, im Spiel prüfen: eine einzelne Quest (7761) für den Zugang zur Pechschwingenhöhle, für beide Fraktionen
+  -- Annahme, im Spiel prüfen: eine einzelne Quest (7761) für den Zugang zum Pechschwingenhort, für beide Fraktionen
   blackwinglair = { titleKey = "chainBlackwing", quests = { 7761 }, groups = {} },
 }
 QuestChain.order = { "onyxia_horde", "onyxia_alliance", "moltencore", "blackwinglair" }

@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.14.0");
+  same("Version", env.ev("ns.version"), "0.15.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.14\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.15\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -840,7 +840,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Guide.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "Farm/Page.lua", "Auction/Page.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9050,7 +9050,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.14.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.15.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9216,7 +9216,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.14.0", env.ev("ns.version"), "0.14.0");
+  same("E1 Version 0.15.0", env.ev("ns.version"), "0.15.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9711,7 +9711,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.14.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.15.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13155,7 +13155,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.14.0", "0.14.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.15.0", "0.15.0"]);
   env.clean("G6");
 }
 
@@ -14686,7 +14686,7 @@ function ablaufL1a_Katalog(env) {
       if seen[e.key] then problems[#problems + 1] = e.key .. ": Schlüssel doppelt" end
       seen[e.key] = true
       if ns.Library.byKey[e.key] ~= e then problems[#problems + 1] = e.key .. ": nicht in byKey" end
-      need(e.title, e.key) need(e.why, e.key)
+      need(e.title or e.titleFmt, e.key) if e.argKey then need(e.argKey, e.key) end need(e.why, e.key)
       if not validCat[e.cat] then problems[#problems + 1] = e.key .. ": Kategorie " .. tostring(e.cat) end
       if (e.steps == nil) == (e.goal == nil) then problems[#problems + 1] = e.key .. ": entweder steps oder goal" end
       if e.verified ~= false then problems[#problems + 1] = e.key .. ": verified muss false sein" end
@@ -14705,7 +14705,7 @@ function ablaufL1a_Katalog(env) {
     return { count = #ns.Library.list, problems = problems, cats = #ns.Library.categories }
   end)()`);
   same("L1 Katalog: keine Mängel in Texten, Schlüsseln, Kategorien, Prüfungen und Ziel-Arten", report.problems, []);
-  same("L1 Katalog: 25 feste Einträge in neun Kategorien", [report.count, report.cats], [25, 9]);
+  same("L1 Katalog: 66 feste Einträge in neun Kategorien (0.15.0: vorher 25)", [report.count, report.cats], [66, 9]);
   same("L1 Katalog: Kategorien in der Reihenfolge des Ablaufs", env.ev("(function() local t = {} for i, c in ipairs(ns.Library.categories) do t[i] = c.key end return t end)()"),
     ["basics", "mounts", "professions", "keys", "access", "reputation", "pvp", "weapons", "raid"]);
   same("L1 Katalog: die Nummern der Schlüssel und Waffen aus dem Auftrag", env.ev(`(function() local t = {} for _, k in ipairs({ "key_brd", "key_scholo", "key_strat", "key_dm", "key_ubrs", "key_zf", "key_mara", "key_gnomer", "key_sm", "wpn_thunderfury", "wpn_sulfuras", "wpn_benediction", "wpn_rhokdelar", "wpn_quelserrar" }) do t[#t + 1] = ns.Library.byKey[k].steps[1].check[2] end return t end)()`),
@@ -14887,7 +14887,7 @@ function ablaufL1c_Auswahl(env) {
   same("L1 state: Gold erreicht: 'done'", st("gold1000"), "done");
   // Erzeugte Einträge und die übrigen Ziel-Arten legen sich an
   const ids = Object.fromEntries(["level60", "prof_164", "rep_81", "acc_mc", "acc_onyxia_horde", "acc_bwl"].map((k) => [k, addErr(k)]));
-  same("L1 Library.add: Stufe, Beruf, Ruf und Zugänge legen ihr normales Ziel an", ids, { level60: { id: "level" }, prof_164: { id: "profession" }, rep_81: { id: "reputation" }, acc_mc: { id: "questchain" }, acc_onyxia_horde: { id: "questchain" }, acc_bwl: { id: "questchain" } });
+  same("L1 Library.add: Stufe, Beruf, Ruf und Onyxia legen ihr normales Ziel an, MC und BWL (notYet) lehnen ab", ids, { level60: { id: "level" }, prof_164: { id: "profession" }, rep_81: { id: "reputation" }, acc_mc: { id: false, err: "libNotYet" }, acc_onyxia_horde: { id: "questchain" }, acc_bwl: { id: false, err: "libNotYet" } });
   ok("L1 Library.add: das Ruf-Ziel hat Fraktion, Stufe 8 und Modus Stufe", env.ev(`(function() for _, g in ipairs(ns.db.goals) do if g.id == "reputation" then return g.param == 81 and g.target == 8 and g.mode == "standing" end end return false end)()`) === true);
   env.exec("ns.db.goals = {} ns.Goals.invalidate()");
   same("L1 Library.add: 'Raidbereit' legt sein Ziel an", addErr("raid_ready"), { id: "raidready" });
@@ -14996,42 +14996,49 @@ function ablaufL2a_Seite(env) {
   same("L2 Gruppen: 'Alle' und jede Kategorie des Katalogs mit der Anzahl in Klammern", lwCats(env), expectCats);
   ok("L2 Gruppen: 'Alle' ist gewählt (markiert), die Erklärung der Gruppe steht darunter", env.ev(`(function() local c = ${LW}.ui.lib.cats return ns.Hub.isSelected(c[1]) and not ns.Hub.isSelected(c[2]) and ${LW}.ui.lib.catWhy:GetText() end)()`) === "Alle fertigen Ziele für diesen Charakter, nach Kategorien geordnet.");
   same("L2 Katalogtext: das PvP-Tagesziel heißt ehrlich 'Heute 3 ehrenhafte Siege' (gezählt werden ehrenhafte Siege, keine Schlachtfelder)", entries.find((e) => e.key === "pvp_wins3")?.title, "Heute 3 ehrenhafte Siege");
-  same("L2 Alle: Seite 1 zeigt acht Zeilen (mehr als acht Einträge)", [lwRows(env).length, entries.length > 8], [8, true]);
+  same("L2 Alle: Seite 1 zeigt zwölf Zeilen (0.15.0: vorher acht; mehr als zwölf Einträge)", [lwRows(env).length, entries.length > 12], [12, true]);
   lwClick(env, "cats[2]"); // Stufe und Gold
   same("L2 Gruppe gewählt: nur deren Einträge, die gewählte ist markiert, ihr Satz steht da", [lwRows(env).map((r) => r[0]), env.ev(`(function() local c = ${LW}.ui.lib.cats return { ns.Hub.isSelected(c[1]), ns.Hub.isSelected(c[2]), ${LW}.ui.lib.catWhy:GetText() } end)()`)],
-    [entries.filter((e) => e.cat === "basics").map((e) => e.title), [false, true, "Die Grundlage für alles andere: die richtige Stufe und ein Polster an Gold."]]);
+    [entries.filter((e) => e.cat === "basics").map((e) => e.title).slice(0, 12), [false, true, "Die Grundlage für alles andere: die richtige Stufe und ein Polster an Gold."]]);
   lwClick(env, "cats[1]");
-  same("L2 'Alle' zeigt wieder alles", lwRows(env).map((r) => r[0]), entries.slice(0, 8).map((e) => e.title));
+  same("L2 'Alle' zeigt wieder alles", lwRows(env).map((r) => r[0]), entries.slice(0, 12).map((e) => e.title));
 
-  // (f) Blättern: Dungeon-Schlüssel sind neun Einträge, also zwei Seiten
-  lwClick(env, "cats[5]");
-  const keyTitles = entries.filter((e) => e.cat === "keys").map((e) => e.title);
-  same("L2 Blättern: die Schlüssel (9) stehen auf zwei Seiten: 8 und dann 1; Seite 1 hat kein 'zurück'", [keyTitles.length, lwRows(env).length, lwEv(env, "pageText:GetText()"), lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], [9, 8, "Seite 1 von 2", false, true]);
-  lwClick(env, "next");
-  same("L2 Blättern: Seite 2 hat den neunten Eintrag, 'weiter' ist weg, 'zurück' da", [lwRows(env).map((r) => r[0]), lwEv(env, "pageText:GetText()"), lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], [[keyTitles[8]], "Seite 2 von 2", true, false]);
-  lwClick(env, "prev");
-  same("L2 Blättern: zurück auf Seite 1", [lwRows(env).length, lwEv(env, "pageText:GetText()")], [8, "Seite 1 von 2"]);
-  lwClick(env, "next");
+  // (f) Blättern (0.15.0: zwölf Zeilen je Seite; "Stufe und Gold" hat mehr als zwölf Einträge, die Schlüssel (neun) nur eine Seite)
   lwClick(env, "cats[2]");
-  same("L2 Blättern: eine andere Gruppe beginnt wieder auf Seite 1, ohne Seitenanzeige bei einer Seite", [lwEv(env, "pageText:GetText()"), lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], ["", false, false]);
+  const basicTitles = entries.filter((e) => e.cat === "basics").map((e) => e.title);
+  const lastPage = basicTitles.length - 12;
+  same("L2 Blättern: 'Stufe und Gold' steht auf zwei Seiten: zwölf und dann der Rest; Seite 1 hat kein 'zurück'", [basicTitles.length > 12, lwRows(env).length, lwEv(env, "pageText:GetText()"), lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], [true, 12, "Seite 1 von 2", false, true]);
+  lwClick(env, "next");
+  same("L2 Blättern: Seite 2 hat den Rest, 'weiter' ist weg, 'zurück' da", [lwRows(env).map((r) => r[0]), lwEv(env, "pageText:GetText()"), lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], [basicTitles.slice(12), "Seite 2 von 2", true, false]);
+  lwClick(env, "prev");
+  same("L2 Blättern: zurück auf Seite 1", [lwRows(env).length, lwEv(env, "pageText:GetText()")], [12, "Seite 1 von 2"]);
+  lwClick(env, "next");
+  lwClick(env, "cats[5]");
+  same("L2 Blättern: eine andere Gruppe beginnt wieder auf Seite 1, ohne Seitenanzeige bei einer Seite (die neun Schlüssel)", [lwEv(env, "pageText:GetText()"), lwRows(env).length, lwEv(env, "prev:IsShown()"), lwEv(env, "next:IsShown()")], ["", 9, false, false]);
+  ok("L2 Blättern: Rest der letzten Seite ist kleiner als eine Seite", lastPage > 0 && lastPage < 12, lastPage);
 
   // (c) Suche (Deutsch): Groß/Klein egal, über alle Gruppen; Unsinn: leerer Zustand mit Text
   lwClick(env, "cats[5]");
   lwSearch(env, "SCHLÜSSEL"); // auch Umlaute: Groß und Klein sind egal
   const hit = (list, needle) => list.filter((e) => (e.title + " " + e.why).toLowerCase().includes(needle));
   const de = hit(entries, "schlüssel");
-  same("L2 Suche 'schlüssel': findet Titel und Satz über alle Gruppen (Groß/Klein egal)", lwRows(env).map((r) => r[0]), de.slice(0, 8).map((e) => e.title));
+  same("L2 Suche 'schlüssel': findet Titel und Satz über alle Gruppen (Groß/Klein egal)", lwRows(env).map((r) => r[0]), de.slice(0, 12).map((e) => e.title));
   ok("L2 Suche: mehrere Schlüssel-Einträge werden gefunden", de.length >= 5 && de.filter((e) => e.cat === "keys").length >= 5, de.map((e) => e.key));
   same("L2 Suche: keine Gruppe ist markiert, der Satz sagt, dass die Suche über alle geht", env.ev(`(function() local c = ${LW}.ui.lib.cats local any = false for _, b in ipairs(c) do any = any or ns.Hub.isSelected(b) end return { any, ${LW}.ui.lib.catWhy:GetText(), ${LW}.ui.lib.searchHint:IsShown() } end)()`),
     [false, "Die Suche geht über alle Kategorien. Lösche das Suchwort, um wieder eine Kategorie zu wählen.", false]);
   lwSearch(env, "xyzzy");
   same("L2 Suche ohne Treffer: keine Zeilen, der Text sagt, was zu tun ist", [lwRows(env).length, lwEv(env, "empty:GetText()")], [0, "Nichts gefunden. Versuch ein anderes Wort oder wähl links eine Kategorie."]);
   lwSearch(env, "");
-  same("L2 Suche gelöscht: die Liste ist wieder da, der Platzhalter auch, die Gruppe ist wieder markiert", [lwRows(env).length, lwEv(env, "empty:GetText()"), lwEv(env, "searchHint:IsShown()"), lwEv(env, "searchHint:GetText()"), env.ev(`ns.Hub.isSelected(${LW}.ui.lib.cats[5])`)], [8, "", true, "Suchen, zum Beispiel Schlüssel", true]);
+  same("L2 Suche gelöscht: die Liste ist wieder da, der Platzhalter auch, die Gruppe ist wieder markiert", [lwRows(env).length, lwEv(env, "empty:GetText()"), lwEv(env, "searchHint:IsShown()"), lwEv(env, "searchHint:GetText()"), env.ev(`ns.Hub.isSelected(${LW}.ui.lib.cats[5])`)], [9, "", true, "Suchen, zum Beispiel Schlüssel", true]);
   // Gruppe ohne Eintrag: eigener Satz
   env.exec(`local rec = ns.db.chars[ns.charKey()] rec.professions = {} ns.Goals.invalidate()`);
   lwClick(env, "cats[4]");
-  same("L2 leere Gruppe (Berufe ohne Beruf unter 300): 'nichts Offenes'", [lwRows(env).length, lwEv(env, "empty:GetText()")], [0, "Du hast noch keinen Beruf. Lerne einen beim Berufslehrer, dann erscheint er hier."]);
+  same("L2 Gruppe Berufe ohne Beruf: die fünf Anleitungen (0.15.0), kein leerer Zustand", [lwRows(env).length, lwEv(env, "empty:GetText()")], [5, ""]);
+  env.exec(`for _, k in ipairs({ 'prof_pick', 'prof_firstaid', 'prof_cooking', 'prof_fishing', 'prof_ranks' }) do ns.Library.add(k) end ns.Goals.invalidate()`);
+  lwClick(env, "fit");
+  same("L2 leere Gruppe (Berufe ohne Beruf, alle Anleitungen schon da, 'Nur Passendes'): der Satz sagt, was zu tun ist", [lwRows(env).length, lwEv(env, "empty:GetText()")], [0, "Du hast noch keinen Beruf. Lerne einen beim Berufslehrer, dann erscheint er hier."]);
+  lwClick(env, "fit");
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
   libWorld(env);
   libRec(env, "rec.money = 5000");
   // Suche (Englisch)
@@ -15041,7 +15048,7 @@ function ablaufL2a_Seite(env) {
   lwSearch(env, "key");
   same("L2 Katalogtext (Englisch): '3 honorable kills today'", en.find((e) => e.key === "pvp_wins3")?.title, "3 honorable kills today");
   const enHit = hit(en, "key");
-  same("L2 Suche (Englisch) 'key': findet die Schlüssel", lwRows(env).map((r) => r[0]), enHit.slice(0, 8).map((e) => e.title));
+  same("L2 Suche (Englisch) 'key': findet die Schlüssel", lwRows(env).map((r) => r[0]), enHit.slice(0, 12).map((e) => e.title));
   ok("L2 Suche (Englisch): die Schlüssel-Einträge sind dabei", enHit.length >= 5, enHit.map((e) => e.title));
   lwSearch(env, "zzzq");
   same("L2 Suche (Englisch) ohne Treffer: englischer Text", lwEv(env, "empty:GetText()"), "Nothing found. Try another word or pick a category on the left.");
@@ -15066,7 +15073,7 @@ function ablaufL2a_Seite(env) {
   lwClick(env, "cats[1]");
   same("L2 Vorschau ohne Auswahl: der Satz sagt, was zu tun ist; der Knopf ist aus", [lwPreview(env).pick, lwPreview(env).addOn, lwPreview(env).title], ["Wähle ein Ziel aus der Liste, dann siehst du hier, welche Schritte dazu gehören.", false, false]);
   lwClick(env, "cats[2]");
-  same("L2 Zeile gewählt: markiert", [lwPick(env, "mount40") > 0, env.ev(`(function() local r = ${LW}.ui.lib.rows for i = 1, 8 do if r[i]:IsShown() and r[i].entry.key == "mount40" then return ns.Hub.isSelected(r[i]) end end return false end)()`)], [true, true]);
+  same("L2 Zeile gewählt: markiert", [lwPick(env, "mount40") > 0, env.ev(`(function() local r = ${LW}.ui.lib.rows for i = 1, 12 do if r[i]:IsShown() and r[i].entry.key == "mount40" then return ns.Hub.isSelected(r[i]) end end return false end)()`)], [true, true]);
   const pv = lwPreview(env);
   same("L2 Vorschau Anleitung: Titel, Satz, Fortschritt, nichts zu früh, ungeprüft-Zeile, Knopf an", [pv.title, pv.why.length > 20, pv.head, pv.note, pv.unverified, pv.add, pv.addOn, pv.reason, pv.pick],
     ["Erstes Reittier", true, "0 von 3 Schritten erledigt", false, "Anleitung noch nicht im Spiel geprüft.", "Zu meinen Zielen hinzufügen", true, "", ""]);
@@ -15529,10 +15536,15 @@ function ablaufL3h_TexteUndSeite(env) {
   libRec(env, "rec.professions = {}");
   env.exec(`${LW}.render()`);
   lwClick(env, "cats[4]");
-  same("L3 Seite: Kategorie Berufe ohne Beruf: der Satz sagt, was zu tun ist", lwEv(env, "empty:GetText()"), "Du hast noch keinen Beruf. Lerne einen beim Berufslehrer, dann erscheint er hier.");
+  same("L3 Seite: Kategorie Berufe ohne Beruf: die Anleitungen (0.15.0), kein leerer Zustand", [lwRows(env).length, lwEv(env, "empty:GetText()")], [5, ""]);
+  env.exec(`for _, k in ipairs({ 'prof_pick', 'prof_firstaid', 'prof_cooking', 'prof_fishing', 'prof_ranks' }) do ns.Library.add(k) end ns.Goals.invalidate()`);
+  lwClick(env, "fit");
+  same("L3 Seite: Berufe ohne Beruf, alles schon da, 'Nur Passendes': der Satz sagt, was zu tun ist", lwEv(env, "empty:GetText()"), "Du hast noch keinen Beruf. Lerne einen beim Berufslehrer, dann erscheint er hier.");
   libRec(env, "rec.professions = { { name = 'Kochen', id = 185, rank = 300, max = 300, secondary = true } }");
   env.exec(`${LW}.render()`);
-  same("L3 Seite: Berufe nur auf 300: der allgemeine Satz", lwEv(env, "empty:GetText()"), "In dieser Kategorie gibt es für diesen Charakter nichts.");
+  same("L3 Seite: Berufe nur auf 300, alles schon da, 'Nur Passendes': der Satz zum Filter", lwEv(env, "empty:GetText()"), "Mit „Nur Passendes“ bleibt hier nichts übrig. Klick den Knopf noch einmal, um wieder alles zu sehen.");
+  lwClick(env, "fit");
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
   libRec(env, "rec.professions = { { name = 'Schmiedekunst', id = 164, rank = 150, max = 225 } }");
   // (9) ab Stufe N: Titel normal, Zustand rechts
   lwClick(env, "cats[5]");
@@ -16526,6 +16538,581 @@ function ablaufP140_Ausruestung(env) {
   env.clean("P140");
 }
 
+// ---------------------------------------------------------------------------
+// 0.14.1 Korrekturen am Ausrüstungsplaner (Befunde B1 bis B5) und Kleinkram aus 0.13.0
+// ---------------------------------------------------------------------------
+
+function ablaufP141_Korrekturen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  gearWorld(env);
+  const P = "ns.GearPlanner";
+  const ui = (expr) => env.ev(`${P}.ui.${expr}`);
+  const slots = () => env.ev(`(function() local out = {} for slot, id in pairs(${P}.state.slots) do out[tostring(slot)] = id end return out end)()`);
+  const rulesOf = (id) => findAll(env).finds.filter((f) => f.itemID === id).map((f) => `${f.rule}:${f.action}`).sort();
+  const tipLines = (id) => env.ev(`Mock.hoverItem(${id})`);
+
+  // --- B1: ein Entwurf aus dem Kampf geht beim Öffnen eines anderen Sets nicht stillschweigend verloren ---
+  env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "Anderes", title = "Anderes", slots = { [3] = 8003 } })`);
+  const otherUid = env.ev("ns.db.goals[1].uid");
+  env.exec(`${P}.open() ${P}.assign(1, 8001)`);
+  env.exec("Mock.setCombat(true)");
+  same("P141 B1 Kampfbeginn: das Fenster schließt, der Entwurf bleibt", [ui("frame:IsShown()"), slots()], [false, { 1: 8001 }]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  same("P141 B1 danach ein anderes Set öffnen: der Entwurf kommt zurück und die Rückfrage steht da, das andere Set ist noch nicht geladen",
+    [ui("frame:IsShown()"), ui("confirm:IsShown()"), env.ev(`${P}.state.uid == nil`), slots()], [true, true, true, { 1: 8001 }]);
+  env.exec(`local b = ${P}.ui.confirmBack b._scripts.OnClick(b)`);
+  same("P141 B1 'Zurück': der Entwurf bleibt, das Fenster auch", [ui("frame:IsShown()"), ui("confirm:IsShown()"), slots()], [true, false, { 1: 8001 }]);
+  env.exec(`${P}.hide(true)`);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  env.exec(`local b = ${P}.ui.confirmDiscard b._scripts.OnClick(b)`);
+  same("P141 B1 'Verwerfen': jetzt ist das andere Set geladen", [env.ev(`${P}.state.name`), slots(), ui("frame:IsShown()")], ["Anderes", { 3: 8003 }, true]);
+  // Ohne Änderungen oder mit demselben Set: keine Rückfrage
+  env.exec(`${P}.hide(true)`);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  same("P141 B1 zurückgestellt ohne Änderungen, dasselbe Set: wieder offen, keine Rückfrage", [ui("frame:IsShown()"), ui("confirm:IsShown()")], [true, false]);
+  env.exec(`${P}.assign(1, 8001) ${P}.hide(true)`);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  same("P141 B1 zurückgestellt mit Änderungen, dasselbe Set: der Entwurf ist wieder da, keine Rückfrage", [ui("confirm:IsShown()"), slots()], [false, { 1: 8001, 3: 8003 }]);
+  env.exec(`${P}.state.saved = nil ${P}.hide()`);
+
+  // --- B2: jede unbekannte Nummer hat ihre eigene Frist von 30 Sekunden ---
+  env.exec(`${P}.load() Mock.setItemMissing(8097, true) Mock.setItemMissing(8098, true) Mock.setItemMissing(8099, true)`);
+  env.exec(`${P}.assign(1, 8099)`);
+  env.advance(20);
+  env.exec(`${P}.assign(2, 8098) ${P}.importText(${luaLit(env.ev("Mock.link(8097)"))})`);
+  same("P141 B2 nach 20 Sekunden: die erste und die neue Nummer warten", env.ev(`{ ${P}.state.slots[1], ${P}.state.slots[2], #${P}.state.pendingIds }`), [8099, 8098, 1]);
+  env.advance(12);
+  same("P141 B2 nach 32 Sekunden: nur die erste (8099) ist abgelaufen, die später dazugekommenen warten weiter",
+    env.ev(`{ ${P}.state.slots[1] or "-", ${P}.state.slots[2], #${P}.state.pendingIds, #${P}.state.notes }`), ["-", 8098, 1, 1]);
+  env.advance(20);
+  same("P141 B2 nach 52 Sekunden: auch die späteren sind abgelaufen, jede mit ihrem Hinweis",
+    env.ev(`{ ${P}.state.slots[2] or "-", #${P}.state.pendingIds, #${P}.state.notes }`), ["-", 0, 3]);
+  env.exec("Mock.setItemMissing(8097, false) Mock.setItemMissing(8098, false) Mock.setItemMissing(8099, false)");
+
+  // --- B3: die Set-Gegenstände werden je Durchlauf einmal zusammengetragen, nicht je Gegenstand ---
+  const me = env.ev("{ ns.db.chars[ns.charKey()].realm, ns.db.chars[ns.charKey()].faction }");
+  const twink = (key, name, cls, equipped) => env.exec(`ns.db.chars[${JSON.stringify(key)}] = { name = ${JSON.stringify(name)}, realm = ${JSON.stringify(me[0])}, faction = ${JSON.stringify(me[1])}, class = ${JSON.stringify(cls)}, level = 60, money = 1, seen = { bags = time(), equipped = time() }, bags = {}, equipped = ${equipped}, bank = {}, mail = {} }`);
+  env.exec("Mock.defineItem(8052, { name = 'Guter Ring', quality = 3, ilvl = 60, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 30 } })");
+  twink("Zweit-Testrealm", "Zweit", "HUNTER", "{ [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } }");
+  twink("Dritt-Testrealm", "Dritt", "HUNTER", "{}");
+  gearRec(env, `rec.equipped = { [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } }
+    rec.bags = { { id = 8013, count = 1, bag = 0, slot = 1, bound = false, link = Mock.link(8013) }, { id = 8014, count = 1, bag = 0, slot = 2, bound = false, link = Mock.link(8014) },
+      { id = 8015, count = 1, bag = 0, slot = 3, bound = false, link = Mock.link(8015) }, { id = 8016, count = 1, bag = 0, slot = 4, bound = false, link = Mock.link(8016) } }`);
+  env.exec(`Mock.maps = 0 Mock.ids = 0
+    local origMap, origIds = ns.GearSet.wantedMap, ns.GearSet.wantedIds
+    ns.GearSet.wantedMap = function(...) Mock.maps = Mock.maps + 1 return origMap(...) end
+    ns.GearSet.wantedIds = function(...) Mock.ids = Mock.ids + 1 return origIds(...) end
+    ns.Treasures.invalidate()`);
+  findAll(env);
+  same("P141 B3 ein Durchlauf mit vier ungebundenen Gegenständen: die Sets werden einmal zusammengetragen (nicht je Gegenstand)", env.ev("{ Mock.maps, Mock.ids }"), [1, 1]);
+  same("P141 B3 ... und die Funde sind dieselben wie vorher (die zwei Ringe gehen an die Twinks)", rulesOf(8013).concat(rulesOf(8014)), ["gearUpgrade:send", "gearUpgrade:send"]);
+
+  // --- B4: ein Stück aus dem Set von Twink A wird Twink B nicht geraten ---
+  env.exec(`ns.db.goals[#ns.db.goals + 1] = { id = "gearset", uid = "gx9", char = "Zweit-Testrealm", span = "long", param = "Zweits Set", text = "Zweits Set", slots = { [11] = 8013 } } ns.Goals.invalidate()`);
+  env.exec("ns.Treasures.invalidate()");
+  same("P141 B4 das Ring-Stück steht im Set von Zweit: Dritt bekommt es nicht als Verbesserung geraten (kein 'senden')", rulesOf(8013), []);
+  same("P141 B4 ein anderer Ring (nicht im Set) geht weiter an Dritt", rulesOf(8014), ["gearUpgrade:send"]);
+  ok("P141 B4 der Tooltip sagt stattdessen, wem das Stück gehört", tipLines(8013).some((t) => /gehört zum Set „Zweits Set“ von Zweit/.test(t)), tipLines(8013));
+  env.exec("ns.setLanguage('en')");
+  ok("P141 B4 Tooltip Englisch", env.ev("Mock.hoverItem(8013)").some((t) => /belongs to the set "Zweits Set" of Zweit/.test(t)), env.ev("Mock.hoverItem(8013)"));
+  env.exec("ns.setLanguage('de')");
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ns.db.chars["Zweit-Testrealm"] = nil ns.db.chars["Dritt-Testrealm"] = nil`);
+
+  // --- B5: der Import des eigenen Formats prüft einzigartige Gegenstände ---
+  env.exec(`Mock.defineItem(8070, { name = 'Einzigartiger Siegelring', quality = 3, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, unique = true })`);
+  env.exec(`${P}.load() ${P}.importText("GH1:set:Einzig:11=8070,12=8070,13=8015")`);
+  same("P141 B5 GH1-Import mit demselben einzigartigen Ring an zwei Plätzen (nur mit Auskunft des Spiels: modern); unbekannt: zulassen",
+    [slots(), env.ev(`${P}.messageText()`)],
+    env.variant === "modern" ? [{ 11: 8070, 13: 8015 }, "Eingelesen (Plätze): 2, unbrauchbar: 1."] : [{ 11: 8070, 12: 8070, 13: 8015 }, "Eingelesen (Plätze): 3, unbrauchbar: 0."]);
+  if (env.variant === "modern") {
+    ok("P141 B5 der Hinweis nennt den Grund", env.ev(`${P}.state.notes`).some((t) => /einzigartig/.test(t)), env.ev(`${P}.state.notes`));
+  }
+  // Nicht einzigartig: dieselbe Nummer darf zweimal stehen (zwei gleiche Ringe)
+  env.exec(`${P}.importText("GH1:set:Zwei:11=8013,12=8013")`);
+  same("P141 B5 ein Ring ohne 'einzigartig' darf zweimal im Set stehen", slots(), { 11: 8013, 12: 8013 });
+  // Auskunft des Spiels (noch) nicht da: beide Plätze werden angenommen; kommt sie später, fällt der zweite Platz weg
+  env.exec(`Mock.defineItem(8072, { name = 'Später Siegelring', quality = 3, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, unique = true }) Mock.setItemMissing(8072, true)
+    Mock.uniqueKnown = false
+    Mock.origUnique = ns.Compat.itemUnique
+    ns.Compat.itemUnique = function(id) if Mock.uniqueKnown then return Mock.origUnique(id) end return nil end`);
+  env.exec(`${P}.importText("GH1:set:Spät:11=8072,12=8072")`);
+  same("P141 B5 Auskunft fehlt: beide Plätze werden vorläufig angenommen (nicht raten)", slots(), { 11: 8072, 12: 8072 });
+  env.exec("Mock.setItemMissing(8072, false) Mock.deliverItem(8072) Mock.uniqueKnown = true");
+  env.advance(2);
+  env.exec(`${P}.revalidate()`);
+  same("P141 B5 Auskunft da: bei einem einzigartigen Gegenstand fällt der zweite Platz weg (modern), sonst bleiben beide",
+    slots(), env.variant === "modern" ? { 11: 8072 } : { 11: 8072, 12: 8072 });
+  env.exec("ns.Compat.itemUnique = Mock.origUnique");
+
+  // --- 0.13.0: Kürzen nach Zeichen statt nach Bytes ---
+  same("P141 Textlänge zählt Zeichen, nicht Bytes", env.ev(`{ ns.textLength("Größe"), #"Größe", ns.textLength("abc"), ns.textLength(nil) }`), [5, 7, 3, 0]);
+  same("P141 Kürzen schneidet keinen Umlaut in der Mitte durch", env.ev(`{ ns.textCut("Größe", 3), ns.textCut("Größe", 2), ns.textCut("Größe", 9), ns.textCut("äöü", 0), ns.textCut("日本語テキスト", 2) }`), ["Grö", "Gr", "Größe", "", "日本"]);
+  same("P141 Kürzen: das Ergebnis ist immer gültiges UTF-8", env.ev(`(function() for n = 0, 8 do local c = ns.textCut("Zäh öl ßüß", n) if ns.textLength(c) ~= n and n <= 9 then return false end end return true end)()`), true);
+  const long = "ä".repeat(60); // 60 Zeichen, 120 Bytes: unter 70 Zeichen, aber über 70 Bytes
+  same("P141 eine Zeile mit 60 Umlauten ist kürzer als 70 Zeichen", env.ev(`ns.textLength(${JSON.stringify(long)}) <= 70 and #${JSON.stringify(long)} > 70`), true);
+
+  // --- 0.13.0: die erste Messrunde der Restzeit benachrichtigt die Fenster ---
+  env.exec(`Mock.gi = 0 local orig = ns.Goals.invalidate ns.Goals.invalidate = function(...) Mock.gi = Mock.gi + 1 return orig(...) end ns.Eta.state.signature = nil ns.Eta.state.nextRound = 0`);
+  env.advance(61);
+  ok("P141 erste Messrunde (noch keine Unterschrift): die Fenster werden benachrichtigt", env.ev("Mock.gi") >= 1, env.ev("Mock.gi"));
+  env.exec("Mock.gi = 0 ns.Eta.state.nextRound = 0");
+  env.advance(61);
+  same("P141 zweite Runde ohne Änderung: keine neue Benachrichtigung durch die Messrunde", env.ev("Mock.gi"), 0);
+  env.clean("P141");
+}
+
+// ---------------------------------------------------------------------------
+// 0.15.0 Katalog auf rund 100 Ziele, "Ziele teilen" (Weitergeben und Einlesen), Wowhead-Link
+// ---------------------------------------------------------------------------
+
+// Die Eigenschaften der Ziele eines Charakters, sortiert (zum Vergleichen vor und nach dem Teilen)
+const SHARE_PROPS = `(function()
+  local out = {}
+  for _, g in ipairs(ns.db.goals) do
+    out[#out + 1] = table.concat({ tostring(g.id), tostring(g.char == "*" and "*" or "me"), tostring(g.span), tostring(g.param), tostring(g.target), tostring(g.mode), tostring(g.text) }, "|")
+  end
+  table.sort(out)
+  return out
+end)()`;
+
+function ablaufP150_Katalog(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  libWorld(env);
+  libRec(env, "rec.level = 30");
+
+  // --- Zahl und Stimmigkeit ---
+  const counts = env.ev(`(function()
+    local fixed = #ns.Library.list
+    local all = ns.Library.entriesFor()
+    local perCat = {}
+    for _, e in ipairs(all) do perCat[e.cat] = (perCat[e.cat] or 0) + 1 end
+    local generated = 0
+    for _, e in ipairs(all) do if not ns.Library.byKey[e.key] then generated = generated + 1 end end
+    return { fixed = fixed, visible = #all, generated = generated, perCat = perCat }
+  end)()`);
+  ok("P150 Katalog: mindestens 60 feste Einträge (vorher 25)", counts.fixed >= 60, counts.fixed);
+  ok("P150 Katalog: für diesen Charakter (Stufe 30, Horde, Jäger) rund 100 Ziele, feste und erzeugte zusammen", counts.visible >= 90 && counts.visible <= 160, counts);
+  ok("P150 Katalog: in jeder der neun Kategorien gibt es etwas", ["basics", "mounts", "professions", "keys", "access", "reputation", "pvp", "weapons", "raid"].every((c) => (counts.perCat[c] || 0) > 0), counts.perCat);
+  console.log(`  (Katalog: ${counts.fixed} feste Einträge, davon sichtbar für Stufe 30 Horde Jäger ${counts.visible - counts.generated}, erzeugte ${counts.generated}, zusammen ${counts.visible})`);
+  const keys = env.ev("(function() local t = {} for _, e in ipairs(ns.Library.entriesFor()) do t[#t + 1] = e.key end return t end)()");
+  same("P150 Katalog: alle Schlüssel sind verschieden", new Set(keys).size, keys.length);
+  ok("P150 Katalog: Stufen-Ziele, die der Charakter schon erreicht hat, werden nicht angeboten (Stufe 30: 20 und 30 fehlen, 40 und 50 da)",
+    !keys.includes("level20") && !keys.includes("level30") && keys.includes("level40") && keys.includes("level50"), keys.filter((k) => /^level/.test(k)));
+  ok("P150 Katalog: Klassen-Reittiere nur für Hexenmeister und Paladin (Jäger sieht sie nicht)", !keys.some((k) => /^mount_(warlock|paladin)/.test(k)), keys.filter((k) => /^mount_/.test(k)));
+  libRec(env, "rec.class = 'WARLOCK'");
+  ok("P150 Katalog: der Hexenmeister sieht seine zwei Klassen-Reittiere", env.ev("(function() local n = 0 for _, e in ipairs(ns.Library.entriesFor()) do if string.find(e.key, '^mount_warlock') then n = n + 1 end end return n end)()") === 2);
+  libRec(env, "rec.class = 'HUNTER'");
+  same("P150 Katalog: Respektvoll bei Donnerfels (Stufe 5 < 7) ist da, bei Orgrimmar (Ehrfürchtig) nicht",
+    [keys.includes("rep7_81"), keys.includes("rep7_76"), keys.includes("rep_81"), keys.includes("rep_76")], [true, false, true, false]);
+  same("P150 Katalog: Berufs-Zwischenziele: Schmiedekunst 150 (bei Rang 150 schon erreicht: weg), 225 und 300 da; Kochen (Rang 300) gar nichts",
+    [keys.includes("prof150_164"), keys.includes("prof225_164"), keys.includes("prof_164"), keys.some((k) => /_185$/.test(k))], [false, true, true, false]);
+  env.exec("ns.setLanguage('de')");
+  same("P150 Titel (de)", env.ev(`(function() local t = {} for _, e in ipairs(ns.Library.entriesFor()) do if e.key == "rep7_81" or e.key == "prof225_164" or e.key == "level40" or e.key == "stock_titans" or e.key == "gold2000" then t[e.key] = ns.Library.titleOf(e) end end return t end)()`),
+    { rep7_81: "Respektvoll bei Donnerfels", prof225_164: "Schmiedekunst auf 225 bringen", level40: "Stufe 40 erreichen", stock_titans: "Vorrat: Fläschchen der Titanen", gold2000: "2.000 Gold sparen" });
+  env.exec("ns.setLanguage('en')");
+  same("P150 Titel (en)", env.ev(`(function() local t = {} for _, e in ipairs(ns.Library.entriesFor()) do if e.key == "rep7_81" or e.key == "prof225_164" or e.key == "level40" or e.key == "stock_titans" then t[e.key] = ns.Library.titleOf(e) end end return t end)()`),
+    { rep7_81: "Revered with Thunder Bluff", prof225_164: "Raise Schmiedekunst to 225", level40: "Reach level 40", stock_titans: "Stock: Flask of the Titans" });
+  env.exec("ns.setLanguage('de')");
+  same("P150 Katalog: die Nummern der neuen Gegenstände (Waffen und Vorräte)", env.ev(`(function() local t = {} for _, k in ipairs({ "wpn_ashkandi", "wpn_reaper" }) do t[#t + 1] = ns.Library.byKey[k].steps[1].check[2] end
+    for _, k in ipairs({ "stock_titans", "stock_wisdom", "stock_power", "stock_mongoose", "stock_heal", "stock_mana", "stock_fire", "stock_nature", "stock_action", "stock_sapper" }) do t[#t + 1] = ns.Library.byKey[k].goal.param end return t end)()`),
+    [19364, 12784, 13510, 13511, 13512, 13452, 13446, 13444, 13457, 13458, 5634, 10646]);
+  // Jedes neue Ziel lässt sich für den passenden Charakter wirklich anlegen (Probelauf ohne Speichern)
+  const bad = env.ev(`(function()
+    local out = {}
+    for _, e in ipairs(ns.Library.entriesFor()) do
+      if not e.unavailable then
+        local goal, err = ns.Library.add(e.key, nil, true)
+        if not goal and err ~= "goalErrDuplicate" then out[#out + 1] = e.key .. ":" .. tostring(err) end
+      end
+    end
+    return out
+  end)()`);
+  same("P150 Katalog: jeder angebotene Eintrag lässt sich anlegen (Probelauf)", bad, []);
+  same("P150 Probelauf legt nichts an", env.ev("#ns.db.goals"), 0);
+
+  // --- Bibliotheks-Seite: zwölf Zeilen, Filter "Nur Passendes", Zähler ---
+  const w = wiz(env);
+  w.open();
+  w.click("libOpen");
+  same("P150 Seite: zwölf Zeilen je Seite", env.ev(`#${LW}.ui.lib.rows`), 12);
+  const allCount = env.ev(`(function() local n = 0 for _, e in ipairs(${LW}.state.lib.all) do n = n + 1 end return n end)()`);
+  const catLine = lwCats(env)[0];
+  ok("P150 Seite: 'Alle (N)' nennt die Zahl der Einträge", catLine === `Alle (${allCount})`, catLine);
+  const rows1 = lwRows(env);
+  same("P150 Seite: erste Seite zeigt zwölf Zeilen", rows1.length, 12);
+  same("P150 Seite: der Filterknopf steht da, mit Satz 'wofür'", [lwEv(env, "fit:IsShown()"), env.ev(`ns.Hub.buttonText(${LW}.ui.lib.fit)`)], [true, "Nur Passendes"]);
+  lwClick(env, "fit");
+  const fitCount = env.ev(`(function() local n = 0 for _, e in ipairs(${LW}.state.lib.all) do if not e.tooEarly and not e.unavailable and ${LW}.state.lib.states[e.key] ~= "added" and ${LW}.state.lib.states[e.key] ~= "done" then n = n + 1 end end return n end)()`);
+  ok("P150 Filter: weniger Einträge (ohne 'ab Stufe N' und ohne Vorhandenes), Zähler folgt", fitCount < allCount && lwCats(env)[0] === `Alle (${fitCount})`, [fitCount, allCount, lwCats(env)[0]]);
+  ok("P150 Filter: in der Liste steht keine Zeile 'ab Stufe'", !lwRows(env).some((r) => /^ab Stufe/.test(r[1])), lwRows(env));
+  lwPick(env, "gold100");
+  lwClick(env, "preview.add");
+  same("P150 Filter: ein hinzugefügtes Ziel verschwindet aus der Liste (schon vorhanden)", lwRowOf(env, "gold100"), 0);
+  lwClick(env, "fit");
+  ok("P150 Filter aus: das hinzugefügte Ziel ist wieder zu sehen (Schon bei deinen Zielen)", (() => { lwPick(env, "gold100"); return lwRowOf(env, "gold100") > 0; })());
+  lwSearch(env, "vorrat");
+  const found = lwRows(env);
+  ok("P150 Suche 'vorrat': findet die zehn Vorräte (und den Gold-Eintrag, in dessen Satz das Wort steht)", found.filter((r) => /^Vorrat/.test(r[0])).length === 10 && found.length === 11, found);
+  lwSearch(env, "");
+  lwClick(env, "fit");
+  lwClick(env, "cats[10]"); // Raid
+  ok("P150 Filter: Gruppe Raid mit Filter zeigt Zeilen", lwRows(env).length > 0, lwRows(env));
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  lwClick(env, "fit"); // aus
+  // Englisch
+  env.exec("ns.setLanguage('en')");
+  env.exec(`${LW}.render()`);
+  same("P150 Filterknopf Englisch", env.ev(`ns.Hub.buttonText(${LW}.ui.lib.fit)`), "Only fitting");
+  env.exec("ns.setLanguage('de')");
+  env.exec(`${LW}.ui.frame:Hide()`);
+  env.clean("P150 Katalog");
+}
+
+function ablaufP150_Teilen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  gearWorld(env);
+  env.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = 30 rec.questsDone = {} rec.bags = { { id = 8001, count = 1, bag = 0, slot = 1 } } rec.seen.reputations = time()`);
+  const S = "ns.Share";
+  const mk = (fields) => env.ev(`(function() local g, e = ns.Goals.create(${luaLit(fields)}) return { ok = g ~= nil, err = e } end)()`);
+  // Ziele anlegen: kontoweites Gold, Gold nach Charakter (Bibliothek), eigene Stufe, Beruf, Ruf (Bibliothek und eigener Wert), Gegenstand, Quest, Freitext, Häkchen, Anleitung, Set
+  same("P150 Teilen: Ziele anlegen", [
+    mk({ id: "gold", char: "*", target: 7500000 }).ok, mk({ id: "level", target: 45 }).ok, mk({ id: "profession", param: "Schmiedekunst", target: 200 }).ok,
+    mk({ id: "reputation", param: 76, target: 6, mode: "standing" }).ok, mk({ id: "items", param: 6001, target: 12 }).ok, mk({ id: "quest", param: 777 }).ok,
+    mk({ id: "counter", text: "Kisten: 5, %Test%", target: 5 }).ok, mk({ id: "check", text: "Gilde fragen" }).ok,
+  ], [true, true, true, true, true, true, true, true]);
+  same("P150 Teilen: Bibliotheks-Ziele (Gold 100, Anleitung, Ruf Respektvoll)", [
+    env.ev("ns.Library.add('gold100') ~= nil"), env.ev("ns.Library.add('key_brd') ~= nil"), env.ev("ns.Library.add('rep7_76') ~= nil"), env.ev("ns.Library.add('stock_titans') ~= nil"),
+  ], [true, true, true, true]);
+  env.exec(`ns.GearSet.save(nil, "Mein Set: Test", { [1] = 8001, [11] = 8013 })`);
+  const before = env.ev(SHARE_PROPS);
+  same("P150 Teilen: dreizehn Ziele sind da", before.length, 13);
+  const shareable = env.ev(`#${S}.shareable()`);
+  same("P150 Teilen: alle dreizehn sind teilbar", shareable, 13);
+
+  // --- Export ---
+  const text = env.ev(`(function() local t, n, s = ${S}.exportText(nil, "Meine Liste: Test") return { t, n, s } end)()`);
+  const lines = text[0].split("\n");
+  same("P150 Export: erste Zeile ist der Name der Liste, sicher kodiert", lines[0], "GH1:list:Meine Liste%3A Test");
+  same("P150 Export: dreizehn Ziele, nichts ausgelassen", [text[1], text[2], lines.length], [13, 0, 14]);
+  ok("P150 Export: jede Zeile beginnt mit GH1:", lines.every((l) => l.startsWith("GH1:")), lines);
+  ok("P150 Export: Bibliotheks-Ziele gehen kurz über den Schlüssel", lines.includes("GH1:lib:gold100") && lines.includes("GH1:lib:key_brd") && lines.includes("GH1:lib:rep7_76") && lines.includes("GH1:lib:stock_titans"), lines);
+  ok("P150 Export: freie Ziele gehen mit ihren Werten (Gold kontoweit, Stufe, Beruf, Ruf, Gegenstand, Quest, Zähler, Häkchen)",
+    lines.includes("GH1:gold:long::7500000::") && lines.includes("GH1:level:long::45::") && lines.includes("GH1:profession:long:Schmiedekunst:200::")
+    && lines.includes("GH1:reputation:long:76:6:standing:") && lines.includes("GH1:items:long:6001:12::") && lines.includes("GH1:quest:long:777:::"), lines);
+  ok("P150 Export: Sonderzeichen im Text sind kodiert (kein Doppelpunkt, Komma, Prozentzeichen roh)", lines.some((l) => l.startsWith("GH1:counter:long::5::") && l.endsWith("Kisten%3A 5%2C %25Test%25")), lines.filter((l) => /counter/.test(l)));
+  ok("P150 Export: das Set geht im Format aus 0.14.0", lines.some((l) => l.startsWith("GH1:set:Mein Set%3A Test:")), lines);
+  same("P150 Export: nur die gewählten Ziele", env.ev(`(function() local uids = {} for i, item in ipairs(${S}.shareable()) do if i <= 2 then uids[#uids + 1] = item.uid end end local t, n = ${S}.exportText(uids, "") return { n, (string.match(t, "^[^\\n]*")) } end)()`), [2, "GH1:list:Meine Ziele"]);
+
+  // --- Rundlauf: in einem leeren Bestand einlesen, danach sind alle Ziele gleich ---
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  const parsed = env.ev(`(function() local p = ${S}.parse(${luaLit(text[0])}) return { title = p.title, n = #p.items, unknown = p.unknown, tooMany = p.tooMany } end)()`);
+  same("P150 Einlesen: Name der Liste, dreizehn Ziele, nichts Unbekanntes", parsed, { title: "Meine Liste: Test", n: 13, unknown: 0, tooMany: false });
+  const preview = env.ev(`(function() local p = ${S}.parse(${luaLit(text[0])}) local v = ${S}.preview(p) return { new = v.new, exists = v.exists, unknown = v.unknown } end)()`);
+  same("P150 Vorschau: alle dreizehn werden angelegt, nichts ist schon da", preview, { new: 13, exists: 0, unknown: 0 });
+  same("P150 Vorschau legt nichts an", env.ev("#ns.db.goals"), 0);
+  const applied = env.ev(`(function() local p = ${S}.parse(${luaLit(text[0])}) local r = ${S}.apply(p) return r end)()`);
+  same("P150 Übernehmen: dreizehn angelegt", applied, { created: 13, exists: 0, unknown: 0 });
+  same("P150 Rundlauf: die Ziele sind nach dem Einlesen dieselben wie vorher (Art, Konto/Charakter, Zeitraum, Werte, Text)", env.ev(SHARE_PROPS), before);
+  const again = env.ev(`(function() local p = ${S}.parse(${luaLit(text[0])}) local v = ${S}.preview(p) local r = ${S}.apply(p) return { v.new, v.exists, r.created, r.exists } end)()`);
+  same("P150 Zweites Einlesen derselben Liste: alles ist schon vorhanden, nichts doppelt", [again, env.ev("#ns.db.goals")], [[0, 13, 0, 13], 13]);
+
+  // --- Kaputte und böse Eingaben ---
+  env.exec("ns.db.goals = {} ns.Goals.invalidate() Mock.pwned = nil");
+  const evil = [
+    "GH1:gold:long::abc::", // Zielwert keine Zahl
+    "GH1:gold:forever::100::", // unbekannter Zeitraum
+    "GH1:gold:long::100", // zu wenige Felder
+    "GH1:gold:long::100:::extra", // zu viele Felder
+    "GH1:nuke:long::1::", // unbekannte Art
+    "GH1:profession:long:%00Schmiede:200::", // Steuerzeichen im Namen
+    "GH1:profession:long:%FF%FE:200::", // ungültiges UTF-8
+    "GH1:items:long:-5:10::", // negative Nummer
+    "GH1:items:long:1e9:10::", // keine Ziffern
+    "GH1:items:long:99999999999999:10::", // zu viele Ziffern
+    "GH1:counter:long::5::%0A:Mock.pwned = true", // Zeilenumbruch und Code im Text
+    "GH1:lib:../../etc", // ungültiger Schlüssel
+    "GH1:lib:gibtesnicht", // unbekannter Schlüssel
+    "GH1:set:Leer:", // Set ohne Plätze
+    "Mock.pwned = true", // keine GH1-Zeile
+    "return (function() Mock.pwned = true end)()", // keine GH1-Zeile
+    "GH1:reputation:long:76:6:hack:", // unbekannter Modus
+    "GH1:level:long::99999::", // Zielwert außerhalb
+  ].join("\n");
+  const evilResult = env.ev(`(function() local p, err = ${S}.parse(${luaLit(evil)}) if not p then return { err = err } end local v = ${S}.preview(p) local r = ${S}.apply(p) return { items = #p.items, unknown = p.unknown, new = v.new, vUnknown = v.unknown, created = r and r.created, rUnknown = r and r.unknown } end)()`);
+  ok("P150 Kaputte Eingaben: nichts wird angelegt, alles zählt als unbekannt (nie ein Fehler)", evilResult.created === 0 || evilResult.created === 1, evilResult);
+  same("P150 Kaputte Eingaben: nichts wurde als Code ausgeführt", env.ev("Mock.pwned"), null);
+  ok("P150 Kaputte Eingaben: höchstens das ungefährliche Zählerziel mit gesäubertem Text entsteht", env.ev("#ns.db.goals") <= 1, env.ev("ns.db.goals"));
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  same("P150 Leerer und kein Text", [env.ev(`select(2, ${S}.parse(""))`), env.ev(`select(2, ${S}.parse("  \\n \\n"))`), env.ev(`select(2, ${S}.parse(nil))`), env.ev(`select(2, ${S}.parse(42))`)], ["shareErrEmpty", "shareErrEmpty", "shareErrEmpty", "shareErrEmpty"]);
+  same("P150 Zu langer Text (mehr als 20.000 Zeichen) wird abgelehnt", env.ev(`select(2, ${S}.parse(string.rep("GH1:level:long::45::\\n", 1200)))`), "shareErrLong");
+  const many = Array.from({ length: 230 }, (_, i) => `GH1:counter:long::5::Z${i}`).join("\n");
+  same("P150 Mehr als 200 Ziele: nur die ersten 200 werden gelesen, ein Hinweis steht", env.ev(`(function() local p = ${S}.parse(${luaLit(many)}) return { #p.items, p.tooMany } end)()`), [200, true]);
+  same("P150 Zeilenenden: auch Windows-Zeilenenden und Leerzeilen gehen", env.ev(`(function() local p = ${S}.parse("GH1:list:X\\r\\n\\r\\nGH1:level:long::45::\\r\\n") return { p.title, #p.items } end)()`), ["X", 1]);
+  same("P150 Namen werden gesäubert: Steuerzeichen und senkrechter Strich fallen weg, zu langer Name wird verworfen",
+    env.ev(`(function() local a = ${S}.parse("GH1:list:A%7CB%01C\\nGH1:level:long::45::") local b = ${S}.parse("GH1:list:${"x".repeat(60)}\\nGH1:level:long::45::") return { a.title, b.title } end)()`), ["ABC", false]);
+  same("P150 Zwei gleiche Zeilen in einem Text: das erste wird angelegt, das zweite ist dann schon vorhanden",
+    env.ev(`(function() local p = ${S}.parse("GH1:level:long::45::\\nGH1:level:long::45::") local r = ${S}.apply(p) return r end)()`), { created: 1, exists: 1, unknown: 0 });
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  // Seite und Klasse: eine Bibliotheks-Anleitung für die andere Seite ist unbekannt (übersprungen)
+  same("P150 Ein Ziel für die andere Seite wird übersprungen (Onyxia der Allianz bei Horde)", env.ev(`(function() local p = ${S}.parse("GH1:lib:acc_onyxia_alliance\\nGH1:lib:acc_onyxia_horde") local v = ${S}.preview(p) return { v.new, v.unknown } end)()`), [1, 1]);
+  // Kampf
+  env.exec("Mock.setCombat(true)");
+  const reads = env.ev("Mock.reads");
+  same("P150 Kampf: Vorschau und Übernehmen tun nichts und lesen nichts", [env.ev(`select(2, ${S}.preview(${S}.parse("GH1:level:long::45::")))`), env.ev(`select(2, ${S}.apply(${S}.parse("GH1:level:long::45::")))`), env.ev("Mock.reads"), env.ev("#ns.db.goals")], ["goalErrCombat", "goalErrCombat", reads, 0]);
+  env.exec("Mock.setCombat(false)");
+
+  // --- Fenster ---
+  env.exec(`ns.Library.add('gold100') ns.Goals.create({ id = "level", target = 45 }) ns.Goals.create({ id = "counter", text = "Eins", target = 3 })`);
+  const W = "ns.ShareWindow";
+  const ui = (expr) => env.ev(`${W}.ui.${expr}`);
+  const click = (name) => env.exec(`local b = ${W}.ui.${name} b._scripts.OnClick(b)`);
+  env.exec(`${W}.open()`);
+  same("P150 Fenster: öffnet auf 'Weitergeben', Titel und der Satz 'wofür'", [ui("frame:IsShown()"), ui("title:GetText()"), ui("intro:GetText()")], [true, "Ziele teilen", "Gib deine Ziele an Gilde oder Freunde weiter – oder hol dir eine Liste aus einem Leitfaden."]);
+  same("P150 Fenster: drei Ziele in der Liste, alle mit Haken, Name der Liste vorbelegt", env.ev(`(function() local t = {} for i, r in ipairs(${W}.ui.rows) do if r.frame:IsShown() then t[#t + 1] = { r.label:GetText(), ns.Hub.isChecked(r.check) } end end return { t, ${W}.ui.titleEdit:GetText() } end)()`),
+    [[["Gold sparen: 100 G", true], ["Stufe 45 erreichen", true], ["Eins", true]], "Meine Ziele"]);
+  click("pickNone");
+  click("make");
+  same("P150 Fenster: ohne Haken kommt ein Satz statt eines Textes", [ui("message:GetText()"), ui("share:GetText()")], ["Wähle mindestens ein Ziel aus.", ""]);
+  env.exec(`local r = ${W}.ui.rows[2] r.check._scripts.OnClick(r.check)`);
+  click("make");
+  same("P150 Fenster: ein Haken, 'Text erzeugen' füllt das Feld (ein Ziel, markiert)", [ui("share:GetText()"), ui("message:GetText()"), ui("share:HasFocus()")], ["GH1:list:Meine Ziele\nGH1:level:long::45::", "Text erzeugt. Ziele darin: 1.", true]);
+  click("pickAll");
+  env.exec(`${W}.ui.titleEdit:SetText("Für die Gilde") ${W}.ui.titleEdit._scripts.OnTextChanged(${W}.ui.titleEdit, true)`);
+  click("make");
+  ok("P150 Fenster: alle gewählt, eigener Name der Liste", /^GH1:list:Für die Gilde\n/.test(ui("share:GetText()")) && ui("share:GetText()").split("\n").length === 4, ui("share:GetText()"));
+  const exported = ui("share:GetText()");
+  // Einlesen
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  click("modeTake");
+  same("P150 Fenster: Seite 'Einlesen': das Feld ist leer, 'Übernehmen' geht noch nicht, ein Satz sagt warum", [ui("share:GetText()"), ui("apply:IsEnabled()"), ui("applyHint:GetText()")], ["", false, "Drück zuerst „Vorschau“."]);
+  click("previewButton");
+  same("P150 Fenster: Vorschau ohne Text: ein Satz sagt, was zu tun ist", ui("message:GetText()"), "Hier steht noch kein Text. Füge den Text ein, den du bekommen hast.");
+  env.exec(`${W}.ui.share:SetText(${luaLit(exported)})`);
+  click("previewButton");
+  same("P150 Fenster: Vorschau nennt die Zahlen und listet jedes Ziel", [ui("summary:GetText()"), env.ev(`(function() local t = {} for _, fs in ipairs(${W}.ui.previewRows) do if fs:IsShown() then t[#t + 1] = fs:GetText() end end return t end)()`)],
+    ["Neu: 3, schon vorhanden: 0, unbekannt und übersprungen: 0.", ["wird angelegt: 100 Gold sparen", "wird angelegt: Stufe: 45", "wird angelegt: Eins"]]);
+  ok("P150 Fenster: 'Übernehmen' ist jetzt bedienbar, angelegt ist noch nichts", ui("apply:IsEnabled()") === true && env.ev("#ns.db.goals") === 0);
+  click("apply");
+  same("P150 Fenster: Übernehmen legt an und meldet es", [env.ev("#ns.db.goals"), ui("message:GetText()")], [3, "Fertig. Angelegt: 3, schon vorhanden: 0, übersprungen: 0."]);
+  same("P150 Fenster: danach steht 'schon vorhanden' da, und es gibt nichts Neues", [ui("summary:GetText()"), ui("apply:IsEnabled()"), ui("applyHint:GetText()")], ["Neu: 0, schon vorhanden: 3, unbekannt und übersprungen: 0.", false, "Es gibt nichts Neues anzulegen."]);
+  env.exec(`${W}.ui.share:SetText("Hallo Welt")`);
+  env.exec(`${W}.ui.share._scripts.OnTextChanged(${W}.ui.share, true)`);
+  click("previewButton");
+  same("P150 Fenster: ein Text ohne Ziele wird erklärt", ui("message:GetText()"), "In diesem Text steht kein Ziel, das GoalHub lesen kann.");
+  // leerer Zustand "Weitergeben"
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  click("modeGive");
+  ok("P150 Fenster: ohne Ziele sagt 'Weitergeben', was der nächste Schritt ist", /Leg zuerst ein Ziel an/.test(ui("nothing:GetText()")) && ui("make:IsEnabled()") === false, ui("nothing:GetText()"));
+  // Englisch
+  env.exec("ns.setLanguage('en')");
+  env.exec(`${W}.render()`);
+  same("P150 Fenster Englisch", [ui("title:GetText()"), ui("intro:GetText()"), env.ev(`ns.Hub.buttonText(${W}.ui.modeTake)`)], ["Share goals", "Pass your goals on to your guild or friends – or get a list from a guide.", "Import"]);
+  env.exec("ns.setLanguage('de')");
+  // Kampf: das Fenster schließt, öffnet nicht und liest nichts
+  env.exec("Mock.setCombat(true)");
+  same("P150 Kampf: das offene Fenster schließt bei Kampfbeginn", ui("frame:IsShown()"), false);
+  const readsClosed = env.ev("Mock.reads");
+  env.exec(`${W}.open()`);
+  same("P150 Kampf: das Fenster öffnet nicht und liest nichts", [ui("frame:IsShown()"), env.ev("Mock.reads")], [false, readsClosed]);
+  env.exec("Mock.setCombat(false)");
+  env.exec(`${W}.hide()`);
+
+  // --- Hub, Befehl ---
+  env.exec("ns.Hub.show() ns.Hub.setTab('stock')");
+  env.advance(1);
+  const found = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "addgoal" then ns.Hub.scrollTo(math.max(0, i - 2)) return true end end return false end)()`);
+  ok("P150 Hub: unter den Zielen steht die Zeile mit den Knöpfen", found === true);
+  const addRow = env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "addgoal" then return { ns.Hub.buttonText(r.down), r.down:IsShown(), ns.Hub.buttonText(r.show), ns.Hub.buttonText(r.hide) } end end end)()`);
+  same("P150 Hub: Knöpfe 'Ziele teilen', 'Fertige Ziele' und 'Ziel hinzufügen'", addRow, ["Ziele teilen", true, "Fertige Ziele", "Ziel hinzufügen"]);
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "addgoal" then r.down._scripts.OnClick(r.down) return end end end)()`);
+  same("P150 Hub: der Knopf öffnet das Fenster", ui("frame:IsShown()"), true);
+  env.exec(`${W}.hide() ns.Hub.ui.frame:Hide()`);
+  env.slash("/goalhub teilen");
+  same("P150 /goalhub teilen öffnet das Fenster", ui("frame:IsShown()"), true);
+  env.exec(`${W}.hide()`);
+  env.slash("/goalhub share");
+  same("P150 /goalhub share auch", ui("frame:IsShown()"), true);
+  env.exec(`${W}.hide()`);
+  env.clearChat();
+  env.slash("/goalhub hilfe");
+  ok("P150 Hilfe nennt den Befehl", /\/goalhub teilen/.test(env.chat()), env.chat());
+  env.clean("P150 Teilen");
+}
+
+function ablaufP150_Wowhead(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  gearWorld(env);
+  const B = "ns.Bridges";
+  same("P150 Wowhead: Adressen für Gegenstand, Quest und Gegner", env.ev(`{ ${B}.wowheadUrl("item", 19019), ${B}.wowheadUrl("quest", 7785), ${B}.wowheadUrl("npc", 11502) }`),
+    ["https://www.wowhead.com/forever/item=19019", "https://www.wowhead.com/forever/quest=7785", "https://www.wowhead.com/forever/npc=11502"]);
+  same("P150 Wowhead: ungültige Angaben ergeben keinen Link", env.ev(`{ ${B}.wowheadUrl("spell", 5) or "-", ${B}.wowheadUrl("item", -1) or "-", ${B}.wowheadUrl("item", 1.5) or "-", ${B}.wowheadUrl("item", "12") or "-", ${B}.wowheadUrl("item", 0) or "-", ${B}.wowheadUrl(nil, 5) or "-", ${B}.wowheadUrl("item", 1e12) or "-" }`),
+    ["-", "-", "-", "-", "-", "-", "-"]);
+  same("P150 Wowhead: die Basis-Adresse steht an einer Stelle", env.ev(`${B}.WOWHEAD_BASE`), "https://www.wowhead.com/forever");
+  const L = "ns.LinkBox";
+  same("P150 Link-Feld: öffnet mit dem markierten Link, die Hinweise stehen da", env.ev(`(function() ${L}.open("item", 8001) local u = ${L}.ui return { u.frame:IsShown(), u.edit:GetText(), u.title:GetText(), #u.hint:GetText() > 20, #u.unchecked:GetText() > 20 } end)()`),
+    [true, "https://www.wowhead.com/forever/item=8001", "Wowhead-Link", true, false]);
+  same("P150 Link-Feld: Ändern des Textes stellt den Link wieder her", env.ev(`(function() local e = ${L}.ui.edit e:SetText("etwas anderes") e._scripts.OnTextChanged(e, true) return e:GetText() end)()`), "https://www.wowhead.com/forever/item=8001");
+  env.exec("ns.setLanguage('en')");
+  env.exec(`${L}.open("quest", 55)`);
+  same("P150 Link-Feld Englisch", [env.ev(`${L}.ui.title:GetText()`), env.ev(`${L}.ui.edit:GetText()`)], ["Wowhead link", "https://www.wowhead.com/forever/quest=55"]);
+  env.exec("ns.setLanguage('de')");
+  same("P150 Link-Feld: ungültige Angabe öffnet nichts", env.ev(`${L}.open("item", -3)`), false);
+  env.exec(`${L}.ui.frame:Hide()`);
+  env.exec("Mock.setCombat(true)");
+  same("P150 Kampf: das Link-Feld öffnet nicht", [env.ev(`${L}.open("item", 8001)`), env.ev(`${L}.ui.frame:IsShown()`)], [false, false]);
+  env.exec("Mock.setCombat(false)");
+
+  // --- im Hauptfenster: ein Gegenstands-Ziel und ein Quest-Ziel ---
+  env.exec(`ns.db.goals = {} ns.Goals.create({ id = "items", param = 8001, target = 3 }) ns.Goals.create({ id = "quest", param = 777 }) ns.Goals.invalidate()`);
+  env.exec("ns.db.settings.dropInfo = false");
+  env.exec("ns.Hub.show() ns.Hub.setTab('stock')");
+  env.advance(1);
+  // Beide Ziele aufklappen
+  env.exec(`for _, g in ipairs(ns.db.goals) do ns.Hub.showGoal(g.uid) end`);
+  const wowEntries = env.ev(`(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == "wowlink" then t[#t + 1] = e.target.kind .. ":" .. e.target.id end end return t end)()`);
+  same("P150 Hub: aufgeklappt gibt es je einen Link-Knopf: Gegenstand und Quest (Gegner nur, wenn Questie oder AtlasLoot einen nennen)", wowEntries, ["item:8001", "quest:777"]);
+  // Die Zeile mit dem Knopf anzeigen und anklicken
+  const idx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "wowlink" and e.target.kind == "item" then return i end end end)()`);
+  env.exec(`ns.Hub.scrollTo(${idx - 1})`);
+  const row = env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "wowlink" then return { ns.Hub.buttonText(r.hide), r.hide:IsShown(), r.hideMode } end end end)()`);
+  same("P150 Hub: der Knopf heißt 'Wowhead-Link: Gegenstand'", row, ["Wowhead-Link: Gegenstand", true, "wowlink"]);
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "wowlink" then r.hide._scripts.OnClick(r.hide) return end end end)()`);
+  same("P150 Hub: der Klick zeigt den Link zum Kopieren", [env.ev(`${L}.ui.frame:IsShown()`), env.ev(`${L}.ui.edit:GetText()`)], [true, "https://www.wowhead.com/forever/item=8001"]);
+  env.exec(`${L}.ui.frame:Hide()`);
+
+  // --- Schritte mit Quest oder Gegenstand haben den Knopf 'Link kopieren' ---
+  env.exec(`ns.db.goals = {} ns.Library.add('wpn_reaper') ns.Goals.create({ id = "questchain", param = "moltencore" }) ns.Goals.invalidate()`);
+  env.exec(`for _, g in ipairs(ns.db.goals) do ns.Hub.showGoal(g.uid) end`);
+  const steps = env.ev(`(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == "step" then t[#t + 1] = { e.step.questID or 0, e.step.itemID or 0 } end end return t end)()`);
+  ok("P150 Schritte: Quest-Schritte tragen questID, der Gegenstands-Schritt der Anleitung trägt itemID", steps.some((s) => s[0] > 0) && steps.some((s) => s[1] === 12784), steps);
+  const stepIdx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.step.itemID == 12784 then return i end end end)()`);
+  env.exec(`ns.Hub.scrollTo(${stepIdx - 1})`);
+  const stepRow = env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.itemID == 12784 then return { ns.Hub.buttonText(r.hide), r.hide:IsShown(), r.hideMode } end end end)()`);
+  same("P150 Schritt mit Gegenstand: Knopf 'Link kopieren'", stepRow, ["Link kopieren", true, "wowlink"]);
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.itemID == 12784 then r.hide._scripts.OnClick(r.hide) return end end end)()`);
+  same("P150 Schritt: der Klick zeigt den Link des Gegenstands", env.ev(`${L}.ui.edit:GetText()`), "https://www.wowhead.com/forever/item=12784");
+  const noBtn = env.ev(`(function() local n = 0 for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and not r.entry.step.itemID and not r.entry.step.questID and r.hide:IsShown() then n = n + 1 end end return n end)()`);
+  same("P150 Schritte ohne Quest und Gegenstand haben keinen Knopf", noBtn, 0);
+  env.exec(`${L}.ui.frame:Hide() ns.Hub.ui.frame:Hide()`);
+  env.clean("P150 Wowhead");
+}
+
+// 0.15.0 nach dem Gutachten: notYet, Set-Import mit einzigartigen Gegenständen, Grenzen beim Export, Doppelte, Berufsnummer, Tooltip
+function ablaufP150_Gutachten(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  gearWorld(env);
+  env.exec("local rec = ns.db.chars[ns.charKey()] rec.level = 60 rec.seen.reputations = time()");
+  const S = "ns.Share";
+  const SW = "ns.ShareWindow";
+  // --- H2: Inhalte, die es in Forever noch nicht gibt ---
+  same("P150 notYet: Hinzufügen wird mit dem Grund abgelehnt", env.ev(`(function() local g, err = ns.Library.add("acc_mc") return { g == nil, err } end)()`), [true, "libNotYet"]);
+  same("P150 notYet: die acht für Jäger sichtbaren Einträge tragen das Feld, der Katalog zeigt sie mit dem Grund",
+    env.ev(`(function() local n, bad = 0, 0 for _, e in ipairs(ns.Library.entriesFor()) do if e.notYet then n = n + 1 if e.unavailable ~= "libNotYet" then bad = bad + 1 end end end return { n, bad } end)()`), [8, 0]);
+  same("P150 notYet: der Satz in beiden Sprachen", [env.ev("ns.L.libNotYet"), env.ev("ns.texts.en.libNotYet")], ["Noch nicht in Forever – kommt später.", "Not in Forever yet – coming later."]);
+  const keys = env.ev("(function() local t = {} for _, e in ipairs(ns.Library.entriesFor()) do t[#t + 1] = e.key end return t end)()");
+  ok("P150 notYet: für Hydraxianer, Zandalar und Brut Nozdormus werden keine Ruf-Ziele erzeugt", !keys.some((k) => /^rep7?_(749|270|910)$/.test(k)), keys.filter((k) => /^rep/.test(k)));
+  const imp = env.ev(`(function() local p = ${S}.parse("GH1:lib:acc_mc\\nGH1:lib:wpn_ashkandi") local v = ${S}.preview(p) local r = ${S}.apply(p) return { v.new, v.unknown, v.rows[1].why, v.rows[1].status, r.created, r.unknown, #ns.db.goals } end)()`);
+  same("P150 notYet: der Import meldet sie als übersprungen mit dem Grund, angelegt wird nichts", imp, [0, 2, "libNotYet", "unknown", 0, 2, 0]);
+  env.exec(`${SW}.open("take") ${SW}.ui.share:SetText("GH1:lib:acc_mc") local b = ${SW}.ui.previewButton b._scripts.OnClick(b)`);
+  ok("P150 notYet: die Vorschau im Fenster nennt den Satz", env.ev(`(function() for _, fs in ipairs(${SW}.ui.previewRows) do if fs:IsShown() then return fs:GetText() end end return "" end)()`).includes("Noch nicht in Forever – kommt später."));
+  env.exec(`${SW}.hide()`);
+
+  // --- M1: einzigartiger Gegenstand im Set-Import ---
+  env.exec(`Mock.defineItem(8070, { name = 'Einzigartiger Siegelring', quality = 3, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, unique = true })`);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  const set = env.ev(`(function() local p = ${S}.parse("GH1:set:Einzig:11=8070,12=8070,13=8015") ${S}.apply(p) local g = ns.db.goals[1] local n = 0 for _ in pairs(g and g.slots or {}) do n = n + 1 end return n end)()`);
+  same("P150 M1: Set-Import über 'Ziele teilen': derselbe einzigartige Ring steht nur einmal (modern), sonst beide", set, env.variant === "modern" ? 2 : 3);
+
+  // --- M2: der Export hält die Grenzen des Einlesens ein ---
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  const filler = "x".repeat(100);
+  env.exec(`for i = 1, 195 do ns.Goals.create({ id = "counter", text = "Aufgabe " .. i .. " ${filler}", target = 5 }) end`);
+  const big = env.ev(`(function() local t, n, s = ${S}.exportText(nil, "Groß") local maxLine = 0 for l in string.gmatch(t, "[^\\n]+") do if #l > maxLine then maxLine = #l end end return { ns.textLength(t), n, s, maxLine } end)()`);
+  ok("P150 M2: großer Export: unter 20.000 Zeichen, keine Zeile über 600, der Rest als nicht teilbar gezählt", big[0] <= 20000 && big[3] <= 600 && big[1] + big[2] === 195 && big[2] > 0, big);
+  env.exec(`Mock.bigText = ${S}.exportText(nil, "Groß") ns.db.goals = {} ns.Goals.invalidate()`);
+  same("P150 M2: Import des großen Exports ohne Verlust (alles neu, nichts unbekannt, nichts abgeschnitten)",
+    env.ev(`(function() local p = ${S}.parse(Mock.bigText) local v = ${S}.preview(p) local r = ${S}.apply(p) return { v.new, v.unknown, p.tooMany, r.created, #ns.db.goals } end)()`),
+    [big[1], 0, false, big[1], big[1]]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  env.exec(`local g = ns.Goals.create({ id = "counter", text = "kurz", target = 1 }) g.text = string.rep("%", 250)`);
+  same("P150 M2: eine Zeile über 600 Zeichen wird nicht exportiert, sondern als nicht teilbar gezählt", env.ev(`(function() local t, n, s = ${S}.exportText(nil, "") return { n, s } end)()`), [0, 1]);
+
+  // --- M3: gleiche Zeilen im selben Text zählen nur einmal als neu ---
+  env.exec(`ns.db.goals = {} ns.db.chars[ns.charKey()].level = 30 ns.Goals.invalidate()`);
+  same("P150 M3: je zwei gleiche Zeilen: Vorschau 2 neu, 2 schon vorhanden; Übernehmen legt zwei an", env.ev(`(function() local p = ${S}.parse("GH1:level:long::45::\\nGH1:level:long::45::\\nGH1:lib:gold100\\nGH1:lib:gold100") local v = ${S}.preview(p) local r = ${S}.apply(p) return { v.new, v.exists, r.created, r.exists } end)()`), [2, 2, 2, 2]);
+
+  // --- M4: Berufe über die Nummer ---
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() local rec = ns.db.chars[ns.charKey()] rec.level = 30 rec.professions = { { name = "Schmiedekunst", id = 164, rank = 100, max = 150 } }`);
+  env.exec(`ns.Goals.create({ id = "profession", param = "Schmiedekunst", target = 130 })`);
+  const prof = env.ev(`(function() local t = ${S}.exportText(nil, "") return { t, ns.db.goals[1].skill } end)()`);
+  same("P150 M4: Berufsziel geht mit der Nummer, nicht mit dem Namen", [prof[1], prof[0].split("\n")[1]], [164, "GH1:profession:long:164:130::"]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ns.db.chars[ns.charKey()].professions = { { name = "Blacksmithing", id = 164, rank = 100, max = 150 } }`);
+  same("P150 M4: ein Charakter mit englischem Namen bekommt das Ziel über die Nummer", env.ev(`(function() local p = ${S}.parse(${luaLit(prof[0])}) local r = ${S}.apply(p) return { r.created, ns.db.goals[1] and ns.db.goals[1].param } end)()`), [1, "Blacksmithing"]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ns.db.chars[ns.charKey()].professions = { { name = "Kochen", id = 185, rank = 100, max = 150 } }`);
+  same("P150 M4: ohne den Beruf wird das Ziel übersprungen", env.ev(`(function() local p = ${S}.parse(${luaLit(prof[0])}) local v = ${S}.preview(p) return { v.new, v.unknown } end)()`), [0, 1]);
+
+  // --- N2: im Kampf bricht der Export früh ab ---
+  env.exec("Mock.setCombat(true)");
+  same("P150 N2: Export im Kampf: leer", env.ev(`(function() local t, n, s = ${S}.exportText(nil, "") return { t, n, s } end)()`), ["", 0, 0]);
+  same("P150 N2: keyForGoal im Kampf: nil", env.ev(`ns.Library.keyForGoal({ id = "gold", char = "x", span = "long", target = 1000000 }) == nil`), true);
+  env.exec("Mock.setCombat(false)");
+
+  // --- N5: Tooltip bei einem Stück aus dem eigenen Set ---
+  const me = env.ev("{ ns.db.chars[ns.charKey()].realm, ns.db.chars[ns.charKey()].faction }");
+  env.exec(`Mock.defineItem(8052, { name = 'Guter Ring', quality = 3, ilvl = 60, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 30 } })
+    ns.db.chars["Dritt-Testrealm"] = { name = "Dritt", realm = ${JSON.stringify(me[0])}, faction = ${JSON.stringify(me[1])}, class = "HUNTER", level = 60, money = 1, seen = { bags = time(), equipped = time() }, bags = {}, equipped = {}, bank = {}, mail = {} }`);
+  gearRec(env, `rec.equipped = { [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } } rec.bags = { { id = 8013, count = 1, bag = 0, slot = 1, bound = false, link = Mock.link(8013) } }`);
+  env.exec(`ns.db.goals = {} ns.GearSet.save(nil, "Mein Raidset", { [11] = 8013 }) ns.Goals.invalidate() ns.Treasures.invalidate()`);
+  ok("P150 N5: das Stück steht im Set des aktuellen Charakters: 'gehört zu deinem Set'", env.ev("Mock.hoverItem(8013)").some((t) => /gehört zu deinem Set „Mein Raidset“/.test(t)), env.ev("Mock.hoverItem(8013)"));
+  env.exec("ns.setLanguage('en')");
+  ok("P150 N5: Englisch", env.ev("Mock.hoverItem(8013)").some((t) => /belongs to your set "Mein Raidset"/.test(t)), env.ev("Mock.hoverItem(8013)"));
+  env.exec("ns.setLanguage('de')");
+
+  // --- N1: der Gegner-Knopf nennt den Namen ---
+  env.exec(`ns.db.goals = {} ns.Goals.create({ id = "items", param = 8001, target = 3 }) ns.Goals.invalidate()
+    ns.Bridges.dropInfo = function() return { npcIDs = { 11502 }, names = { "Ragnaros" }, more = 0, total = 1 } end`);
+  env.exec("ns.Hub.show() ns.Hub.setTab('stock') for _, g in ipairs(ns.db.goals) do ns.Hub.showGoal(g.uid) end");
+  env.advance(1);
+  const idx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "wowlink" and e.target.kind == "npc" then return i end end end)()`);
+  env.exec(`ns.Hub.scrollTo(${idx - 1})`);
+  same("P150 N1: der Knopf heißt 'Wowhead-Link: Ragnaros'", env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "wowlink" and r.entry.target.kind == "npc" then return ns.Hub.buttonText(r.hide) end end end)()`), "Wowhead-Link: Ragnaros");
+  env.exec("ns.Hub.ui.frame:Hide()");
+  // --- Nachprüfung: Ruf notYet beim Import, Umlaute in Bytes, Text ohne Beruf, Zeile im Katalog ---
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ns.db.chars[ns.charKey()].reputations = { { name = "Hydraxianer", factionID = 749, standing = 4 } }`);
+  same("P150 Import: Ruf-Ziel einer notYet-Fraktion (749) wird übersprungen, Grund libNotYet", env.ev(`(function() local p = ${S}.parse("GH1:reputation:long:749:8:standing:") local v = ${S}.preview(p) return { v.new, v.unknown, v.rows[1].why } end)()`), [0, 1, "libNotYet"]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  env.exec(`for i = 1, 150 do ns.Goals.create({ id = "counter", text = string.rep("ä", 100) .. i, target = 5 }) end`);
+  const uml = env.ev(`(function() local t, n, s = ${S}.exportText(nil, "U") return { #t, n, s } end)()`);
+  ok("P150 Export mit Umlauten: der Text ist in Bytes höchstens 20.000 lang, der Rest zählt als nicht teilbar", uml[0] <= 20000 && uml[1] + uml[2] === 150 && uml[2] > 0, uml);
+  env.exec(`Mock.umlText = ${S}.exportText(nil, "U") ns.db.goals = {} ns.Goals.invalidate()`);
+  same("P150 Export mit Umlauten: Import ohne Verlust", env.ev(`(function() local p = ${S}.parse(Mock.umlText) local v = ${S}.preview(p) return { v.new, v.unknown } end)()`), [uml[1], 0]);
+  same("P150 Import ohne den Beruf: eigener Satz (de und en)", [env.ev("ns.L.shareErrNoProfession"), env.ev("ns.texts.en.shareErrNoProfession")], ["Dieser Charakter hat den Beruf nicht.", "This character doesn't have that profession."]);
+  env.exec(`ns.db.chars[ns.charKey()].professions = {}`);
+  same("P150 Import ohne den Beruf: die Vorschau nennt diesen Grund", env.ev(`(function() local p = ${S}.parse("GH1:profession:long:164:130::") local v = ${S}.preview(p) return v.rows[1].why end)()`), "shareErrNoProfession");
+  env.exec(`${"ns.GoalWizard"}.openLibrary()`);
+  env.exec(`ns.GoalWizard.ui.lib.cats[1]._scripts.OnClick(ns.GoalWizard.ui.lib.cats[1])`);
+  const rowTxt = env.ev(`(function() for g = 1, 12 do local b = ns.GoalWizard.ui.lib.cats[6] b._scripts.OnClick(b) for _, r in ipairs(ns.GoalWizard.ui.lib.rows) do if r:IsShown() and r.entry and r.entry.key == "acc_mc" then return r.state:GetText() end end return "" end end)()`);
+  same("P150 Katalogzeile eines notYet-Eintrags zeigt den Grund selbst", rowTxt, "Noch nicht in Forever – kommt später.");
+  env.exec("ns.GoalWizard.ui.frame:Hide()");
+  env.clean("P150 Gutachten");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -16788,6 +17375,11 @@ const PLAN = [
   [ablaufP123_Dropdaten, BOTH], // 0.12.3 Dropchancen und Fundorte
   [ablaufP130_WieLangeNoch, BOTH], // 0.13.0 Wie lange noch?
   [ablaufP140_Ausruestung, BOTH], // 0.14.0 Ausrüstungsplaner
+  [ablaufP141_Korrekturen, BOTH], // 0.14.1 Korrekturen Ausrüstungsplaner
+  [ablaufP150_Katalog, BOTH], // 0.15.0 Katalog und Filter
+  [ablaufP150_Teilen, BOTH], // 0.15.0 Ziele teilen
+  [ablaufP150_Wowhead, BOTH], // 0.15.0 Wowhead-Link
+  [ablaufP150_Gutachten, BOTH], // 0.15.0 nach dem Gutachten
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

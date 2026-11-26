@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.14.0"
+ns.version = "0.15.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -68,6 +68,33 @@ function ns.safe(label, fn, ...)
     ns.print(L.partFailed)
   end
   return false, info.message
+end
+
+-- Länge eines Textes in ZEICHEN (0.14.1): Folgebytes von UTF-8 zählen nicht mit, ein Umlaut ist ein Zeichen (string.len zählt Bytes)
+function ns.textLength(text)
+  if type(text) ~= "string" then
+    return 0
+  end
+  local _, count = string.gsub(text, "[^\128-\191]", "")
+  return count
+end
+
+-- Kürzt einen Text auf höchstens max ZEICHEN, ohne ein UTF-8-Zeichen in der Mitte zu zerschneiden (0.14.1)
+function ns.textCut(text, max)
+  if type(text) ~= "string" or type(max) ~= "number" or max < 0 then
+    return ""
+  end
+  local count, i, n = 0, 1, #text
+  while i <= n do
+    local c = string.byte(text, i)
+    local len = (c < 128 and 1) or (c >= 240 and 4) or (c >= 224 and 3) or (c >= 192 and 2) or 1
+    count = count + 1
+    if count > max then
+      return string.sub(text, 1, i - 1)
+    end
+    i = i + len
+  end
+  return text
 end
 
 -- Teile eines Geldbetrags (Kupfer), gemeinsam für ns.formatMoney und Theme.moneyText: Liste { { "gold"|"silver"|"copper", Zahl }, ... }.
@@ -467,6 +494,7 @@ local function showHelp()
   ns.print(L.helpGoals)
   ns.print(L.helpFarm)
   ns.print(L.helpSet)
+  ns.print(L.helpShare)
   ns.print(L.helpDiagnose)
   ns.print(L.helpAtlas)
   ns.print(L.helpHelp)
@@ -487,6 +515,9 @@ function ns.handleSlash(message)
   elseif word == "set" or word == "ausruestung" or word == "gear" then
     -- 0.14.0: der Ausrüstungsplaner (ein neues Set); im Kampf öffnet er nicht
     ns.GearPlanner.open()
+  elseif word == "teilen" or word == "share" then
+    -- 0.15.0: das Fenster "Ziele teilen" (Weitergeben und Einlesen); im Kampf öffnet es nicht
+    ns.ShareWindow.open()
   elseif word == "ziele" or word == "goals" then
     -- Schaltet die Leiste "Meine Ziele" ein oder aus
     ns.GoalBar.toggle()

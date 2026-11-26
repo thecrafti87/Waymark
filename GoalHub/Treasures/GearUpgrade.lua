@@ -271,6 +271,8 @@ local function run(ctx)
     return {}, { unavailable = "reasonGearUnknown" }
   end
   local candidates, done = {}, {}
+  -- 0.14.1: die Set-Gegenstände aller Charaktere einmal je Durchlauf zusammentragen (nicht je Gegenstand neu)
+  local wanted = ns.GearSet and ns.GearSet.wantedMap() or nil
   ctx.eachItem(me, function(item, where)
     if where.container == "mail" or done[item.id] then
       return
@@ -293,12 +295,14 @@ local function run(ctx)
       return
     end
     -- 0.14.0: ein Gegenstand aus einem Ausrüstungsset des aktuellen Charakters wird nie an andere geraten
-    if ns.GearSet and ns.GearSet.wantedIds(ctx.myKey)[item.id] then
+    if wanted and wanted.owners[item.id] and wanted.owners[item.id][ctx.myKey] then
       return
     end
     local best
     for _, other in ipairs(ctx.others) do
-      local result = ctx.reachable(other.rec) and compare(details, link, other.rec) or nil
+      -- 0.14.1: ein Stück aus dem Set eines anderen Charakters (Twink A) wird Twink B nicht als Verbesserung geraten
+      local held = wanted and ns.GearSet.heldByOther(wanted, item.id, other.key)
+      local result = (not held) and ctx.reachable(other.rec) and compare(details, link, other.rec) or nil
       if result then
         local score = scoreFor(result, true)
         if not best or score > best.score then
@@ -382,13 +386,23 @@ function Treasures.gearVerdict(link)
   if mine then
     return { mine = L[SLOT_KEYS[mine.slot]] }
   end
+  local wanted = ns.GearSet and ns.GearSet.wantedMap() or nil
+  local heldNote
   for _, other in ipairs(ctx.others) do
+    -- 0.14.1: gehört das Stück zu einem Set eines anderen Charakters, wird es nicht als Verbesserung geraten; der Tooltip sagt stattdessen, wem es gehört
+    local heldKey, heldSet = nil, nil
+    if wanted then
+      heldKey, heldSet = ns.GearSet.heldByOther(wanted, details.id, other.key)
+    end
     local result = ctx.reachable(other.rec) and compare(details, link, other.rec) or nil
-    if result then
+    if result and heldKey then
+      local owner = ns.db and ns.db.chars[heldKey]
+      heldNote = heldNote or { held = true, set = heldSet, who = (owner and owner.name) or tostring(heldKey), heldMine = (heldKey == ctx.myKey) or nil }
+    elseif result then
       return { other = other.rec.name or other.key, slot = L[SLOT_KEYS[result.slot]] }
     end
   end
-  return nil
+  return heldNote
 end
 
 Treasures.register({

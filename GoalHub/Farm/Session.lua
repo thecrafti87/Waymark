@@ -1001,7 +1001,7 @@ local function countCorpse(s, guid, key, name)
     if type(t.names) ~= "table" then
       t.names = {}
     end
-    name = string.sub(name, 1, MAX_NAME)
+    name = ns.textCut(name, MAX_NAME) -- 0.14.1: nach Zeichen, kein halber Umlaut
     if t.names[name] then
       t.names[name] = t.names[name] + 1
     else

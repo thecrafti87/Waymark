@@ -30,7 +30,7 @@ local LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT -- so viel Platz hat die Liste; die Z
 local ROW_POOL = 12 -- so viele Zeilen werden höchstens gleichzeitig gezeigt (kurze Zeilen wie Überschriften brauchen wenig Platz)
 local NOTE_WIDTH = 430 -- Breite der Hinweiszeilen
 -- Feste Höhen je Art der Zeile (alles andere: ROW_HEIGHT; Hinweise und Schritte rechnen sich aus dem Text)
-local KIND_HEIGHT = { loot = 40, heading = 26, restheading = 26, carryall = 30, gearedit = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
+local KIND_HEIGHT = { loot = 40, heading = 26, restheading = 26, carryall = 30, gearedit = 30, wowlink = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
 local STEP_HEIGHT = 40 -- ein Schritt eines Ziels; mit Hinweis ROW_HEIGHT
 -- Dunkel (0.8.1): Zeilen sind Karten mit Symbol; ihre Höhe wächst mit dem Text (Titel bis 2, Grund bis 3 Zeilen, siehe bookFit).
 -- build() stellt die Werte für das Buch ein (schmalere Zeilen, mehr Abstand zu den Seitenrändern).
@@ -636,6 +636,17 @@ local function collect()
               entries[#entries + 1] = { kind = "note", text = dropLine }
             end
           end
+          -- 0.15.0: Wowhead-Link zum Gegenstand und, wenn Questie oder AtlasLoot ihn nennen, zum Gegner. Addons dürfen keine Webseite öffnen:
+          -- der Knopf zeigt den Link zum Kopieren.
+          if e.goal.id == "items" and type(e.goal.param) == "number" then
+            entries[#entries + 1] = { kind = "wowlink", target = { kind = "item", id = e.goal.param } }
+            local okInfo, info = ns.safe("hub:dropnpc", ns.Bridges.dropInfo, e.goal.param)
+            if okInfo and type(info) == "table" and type(info.npcIDs) == "table" and type(info.npcIDs[1]) == "number" then
+              entries[#entries + 1] = { kind = "wowlink", target = { kind = "npc", id = info.npcIDs[1], name = info.names and info.names[1] } }
+            end
+          elseif e.goal.id == "quest" and type(e.goal.param) == "number" then
+            entries[#entries + 1] = { kind = "wowlink", target = { kind = "quest", id = e.goal.param } }
+          end
           -- 0.13.0: die Restzeit mit ihrer Grundlage (bei zu wenig Daten der Hinweis, was zu tun ist)
           if ns.Eta then
             local _, etaTips = ns.Eta.display(e)
@@ -1005,6 +1016,7 @@ local function resetRow(row)
   row.star:Hide()
   row.icon:Hide()
   row.hideMode = nil
+  row.wowTarget = nil
   pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1) -- eine Zeile (Dunkel: bis zwei); der Tooltip nennt den ganzen Titel
   pcall(row.reason.SetMaxLines, row.reason, Theme.book() and 3 or 2)
   placeButtons(row, "default")
@@ -1115,6 +1127,34 @@ local function fillGearEditRow(row)
   row.hideMode = "gearedit"
 end
 
+-- 0.15.0: eine Zeile mit dem Knopf "Wowhead: Gegenstand / Quest / Gegner" (kopierbarer Link, siehe ns.LinkBox)
+local WOW_BUTTON = { item = "btnWowItem", quest = "btnWowQuest", npc = "btnWowNpc" }
+
+local function fillWowLinkRow(row, entry)
+  row.title:SetText("")
+  row.where:SetText("")
+  row.reason:SetText("")
+  row.hide:SetWidth(240)
+  if entry.target.kind == "npc" and type(entry.target.name) == "string" and entry.target.name ~= "" then
+    setButtonText(row.hide, string.format(L.btnWowNpcNamed, entry.target.name)) -- Name des Gegners aus Questie/AtlasLoot: Nutzerinhalt
+  else
+    setButtonText(row.hide, L[WOW_BUTTON[entry.target.kind] or "btnWowLink"])
+  end
+  row.hide:Show()
+  row.hideMode = "wowlink"
+  row.wowTarget = entry.target
+end
+
+-- Welcher Wowhead-Link passt zu einem Schritt? { kind, id } oder nil (Quest-Schritte tragen questID, Gegenstands-Schritte itemID)
+local function stepWowTarget(step)
+  if type(step.questID) == "number" then
+    return { kind = "quest", id = step.questID }
+  elseif type(step.itemID) == "number" then
+    return { kind = "item", id = step.itemID }
+  end
+  return nil
+end
+
 local STEP_DONE_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready" -- Annahme, im Spiel prüfen: diese Texturen gibt es
 local STEP_OPEN_ICON = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
 
@@ -1163,6 +1203,15 @@ local function fillStepRow(row, entry)
     row.where:SetText((clickable and step.manual and not step.done) and L.stepManualShort or "") -- 0.12.0: ein Schritt von Hand: der Klick hakt ihn ab
   end
   row.reason:SetText(stepSubText(entry) or "")
+  -- 0.15.0: ein Schritt mit Quest oder Gegenstand bekommt rechts den Knopf "Link kopieren" (Wowhead-Link zum Kopieren)
+  local target = stepWowTarget(step)
+  if target then
+    row.hide:SetWidth(96)
+    setButtonText(row.hide, L.btnWowLink)
+    row.hide:Show()
+    row.hideMode = "wowlink"
+    row.wowTarget = target
+  end
 end
 
 local function fillTextRow(row, entry)
@@ -1216,6 +1265,13 @@ local function fillAddRow(row)
   row.show.goalhubOffset = 174
   setButtonText(row.show, L.hubLibOpen)
   row.show:Show()
+  -- 0.15.0: daneben "Ziele teilen" (Weitergeben und Einlesen)
+  row.down:SetWidth(130)
+  row.down:ClearAllPoints()
+  row.down:SetPoint("RIGHT", row, "RIGHT", -328, 0)
+  row.down.goalhubOffset = 328
+  setButtonText(row.down, L.btnShare)
+  row.down:Show()
   row.hideMode = "addgoal"
 end
 
@@ -1501,7 +1557,7 @@ end
 -- Dunkel: ein Schritt eines Ziels als kompakte Zeile (22 hoch, mit Hinweis 44): Symbol 18, Titel, die Zeit rechts als Wert
 local function bookCompact(row, entry)
   local hint = stepSubText(entry) ~= nil
-  local right = 6
+  local right = row.hide:IsShown() and ((row.hide:GetWidth() or 96) + 12) or 6 -- 0.15.0: Platz für "Link kopieren"
   local x = (entry.step and entry.step.info) and 34 or 28 -- Hinweisschritte sind eingerückt
   local valueText = row.where:GetText()
   local valueW = (type(valueText) == "string" and valueText ~= "") and 90 or 0
@@ -1573,6 +1629,8 @@ local function fillRow(row, entry)
     fillCarryAllRow(row)
   elseif entry.kind == "gearedit" then
     fillGearEditRow(row)
+  elseif entry.kind == "wowlink" then
+    fillWowLinkRow(row, entry)
   elseif entry.kind == "addgoal" then
     fillAddRow(row)
   elseif entry.kind == "budget" then
@@ -1877,6 +1935,12 @@ local function buildRow(index)
       ns.FarmPage.onButton(entry, "down")
       return
     end
+    if entry and entry.kind == "addgoal" then
+      if ns.ShareWindow then
+        ns.ShareWindow.open()
+      end
+      return
+    end
     if row.hideMode == "budget" then
       Planner.setBudget(60)
       Hub.refresh()
@@ -1910,6 +1974,11 @@ local function buildRow(index)
     elseif row.hideMode == "gearedit" then
       if ns.GearPlanner then
         ns.GearPlanner.open(entry.uid)
+      end
+    elseif row.hideMode == "wowlink" then
+      local target = row.wowTarget
+      if target and ns.LinkBox then
+        ns.LinkBox.open(target.kind, target.id)
       end
     elseif row.hideMode == "budget" then
       Planner.setBudget(120)
@@ -1990,6 +2059,8 @@ local function buildRow(index)
       return L.farmTipRename
     elseif row.hideMode == "budget" then
       return L.budgetTip
+    elseif row.hideMode == "addgoal" then
+      return L.shareIntro -- 0.15.0: "Ziele teilen" sagt, wofür es ist
     end
     return Theme.book() and L.tipDownBook or L.tipDown
   end)
@@ -2002,6 +2073,8 @@ local function buildRow(index)
       return L.tipRemoveGoal
     elseif row.hideMode == "addgoal" then
       return L.tipAddGoal
+    elseif row.hideMode == "wowlink" then
+      return L.tipWowLink
     elseif row.hideMode == "carry" then
       return L.tipCarryDrop
     elseif row.hideMode == "carryall" then
