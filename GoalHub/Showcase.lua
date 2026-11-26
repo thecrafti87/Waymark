@@ -91,7 +91,14 @@ local STATIONS = {
   hubTab("hub_treasures", "treasures", "tabTreasures"),
   hubTab("hub_stock", "stock", "tabStock"),
   hubTab("hub_farm", "farm", "tabFarm"),
-  hubTab("hub_gold", "gold", "tabGold"), -- der Reiter "Gold" ist das Auktionshaus
+  (function()
+    -- 0.16.0: der Reiter "Gold" zeigt oben die Auswertung der Farmplätze (Ausbeute, Plätze, Sitzungen, beste Zeiten), danach das Auktionshaus
+    local station = hubTab("hub_gold", "gold", "tabGold")
+    station.title = function()
+      return L.showStGold
+    end
+    return station
+  end)(),
   {
     key = "bar",
     title = function()

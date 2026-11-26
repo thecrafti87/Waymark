@@ -273,6 +273,11 @@ Compat.apiList = {
   { "creatureType", single = "UnitCreatureType" },
   { "lootCount", single = "GetNumLootItems" },
   { "lootSource", single = "GetLootSourceInfo" },
+  { "subZoneName", single = "GetSubZoneText" }, -- 0.16.0 (Farmplätze, Konkurrenz, Tipps)
+  { "namePlates", single = "C_NamePlate.GetNamePlates" },
+  { "unitIsPlayer", single = "UnitIsPlayer" },
+  { "unitTapDenied", single = "UnitIsTapDenied" },
+  { "freeSlots", modern = "C_Container.GetContainerNumFreeSlots", alt = "GetContainerNumFreeSlots" },
 }
 
 ---------------------------------------------------------------------------
@@ -777,6 +782,169 @@ function Compat.inInstance()
     return nil
   end
   return inside, str(kind)
+end
+
+-- Name des Teilgebiets (0.16.0, Farmplätze) oder nil, wenn es keins gibt (leerer Text) oder das Spiel ihn nicht nennt.
+-- Annahme, im Spiel prüfen: GetSubZoneText() liefert den Namen des Teilgebiets als Text, in Städten und Instanzen oft leer.
+function Compat.subZoneName()
+  local ok, name = try("GetSubZoneText")
+  name = ok and str(name) or nil
+  if name == "" then
+    return nil
+  end
+  return name
+end
+
+-- Ein Wert, der "ja" heißt: nicht geheim, nicht nil, nicht false, nicht 0. Liefert true/false, bei geheimem Wert nil ("unbekannt").
+local function present(v)
+  if isSecret(v) then
+    return nil
+  end
+  return v ~= nil and v ~= false and v ~= 0
+end
+
+-- Ein Ja/Nein-Wert aus einer Spielfunktion: true/false, oder nil, wenn es die Funktion nicht gibt, sie scheitert oder der Wert geheim ist
+local function readPresent(path, ...)
+  local ok, value = try(path, ...)
+  if not ok then
+    return nil
+  end
+  return present(value)
+end
+
+-- Ist die Einheit ein Spieler, der nicht ich selbst und nicht in meiner Gruppe ist? (0.16.0, Konkurrenz)
+-- Liefert true/false und die GUID (flüchtig, nur für den Doppelt-Test der Probe, wird nie gespeichert); bei fehlender Schnittstelle oder
+-- geheimem Wert nil. Annahme, im Spiel prüfen: UnitIsPlayer, UnitIsUnit, UnitInParty und UnitInRaid antworten für Einheiten aus
+-- Namensplaketten, Ziel und Maus (auch UnitInRaid mit einer Zahl, auch 0, wenn sie im Schlachtzug sind).
+local function strangerPlayer(unit)
+  local exists = readPresent("UnitExists", unit)
+  if exists == nil then
+    return nil
+  end
+  if not exists then
+    return false
+  end
+  local isPlayer = readPresent("UnitIsPlayer", unit)
+  if isPlayer == nil then
+    return nil
+  end
+  if not isPlayer then
+    return false
+  end
+  local isSelf = readPresent("UnitIsUnit", unit, "player")
+  if isSelf == nil then
+    return nil
+  end
+  if isSelf then
+    return false
+  end
+  local inParty = readPresent("UnitInParty", unit)
+  local okRaid, raidIndex = try("UnitInRaid", unit) -- die Nummer im Schlachtzug (kann 0 sein) oder nil
+  if inParty == nil or not okRaid or isSecret(raidIndex) then
+    return nil
+  end
+  local inRaid = raidIndex ~= nil and raidIndex ~= false
+  if inParty or inRaid then
+    return false
+  end
+  local okGuid, guid = try("UnitGUID", unit)
+  guid = okGuid and str(guid) or nil
+  return true, guid
+end
+
+-- Wie viele fremde Spieler sind in der Nähe? (0.16.0, Konkurrenz am Farmplatz.) Zählt Spieler auf sichtbaren Namensplaketten plus Ziel und
+-- Maus-Einheit (je GUID höchstens einmal), ohne mich und ohne meine Gruppe. Liefert die Zahl, oder nil ("unbekannt"), wenn die Schnittstelle
+-- fehlt, ein Wert geheim ist oder die Plaketten fremder Spieler ausgeschaltet sind. Namen und GUIDs werden nie gemerkt, nur die Zahl.
+-- Annahme, im Spiel prüfen: C_NamePlate.GetNamePlates() liefert Rahmen mit namePlateUnitToken; feindliche Spieler haben standardmäßig eine
+-- Plakette, befreundete nur, wenn der Spieler sie eingeschaltet hat (CVar nameplateShowFriends): ohne sie sieht die Probe nur Feinde, Ziel und Maus.
+function Compat.nearbyStrangers()
+  local okPlates, plates = try("C_NamePlate.GetNamePlates")
+  if not okPlates or type(plates) ~= "table" or isSecret(plates) then
+    return nil
+  end
+  local okCvar, cvar = try("GetCVar", "nameplateShowEnemies")
+  if okCvar and not isSecret(cvar) and (cvar == "0" or cvar == 0) then
+    return nil -- ohne Plaketten für Feinde sähe die Probe fast nie jemanden: lieber "unbekannt" als "allein"
+  end
+  local count, seen = 0, {}
+  for index, plate in ipairs(plates) do
+    if index > 60 then
+      break
+    end
+    local okToken, token = pcall(function()
+      return plate.namePlateUnitToken
+    end)
+    token = okToken and str(token) or nil
+    if token and token ~= "" then
+      local stranger, guid = strangerPlayer(token)
+      if stranger == nil then
+        return nil
+      end
+      if stranger then
+        local id = guid or token
+        if not seen[id] then
+          seen[id] = true
+          count = count + 1
+        end
+      end
+    end
+  end
+  for _, unit in ipairs({ "target", "mouseover" }) do
+    local stranger, guid = strangerPlayer(unit)
+    if stranger == nil then
+      return nil
+    end
+    if stranger and guid and not seen[guid] then
+      seen[guid] = true
+      count = count + 1
+    end
+  end
+  return count
+end
+
+-- Ist der Gegner (Ziel oder Maus-Einheit) schon von jemand anderem "vergeben" (grau)? (0.16.0) Liefert true/false und die GUID (flüchtig),
+-- oder nil, wenn es kein lebender Nicht-Spieler ist oder etwas fehlt oder geheim ist.
+-- Annahme, im Spiel prüfen: UnitIsTapDenied(einheit) ist true, wenn jemand anderes den Gegner zuerst angegriffen hat.
+function Compat.unitTapped(unit)
+  if readPresent("UnitExists", unit) ~= true then
+    return nil
+  end
+  if readPresent("UnitIsPlayer", unit) ~= false then
+    return nil
+  end
+  if readPresent("UnitIsDead", unit) ~= false then
+    return nil
+  end
+  local tapped = readPresent("UnitIsTapDenied", unit)
+  if tapped == nil then
+    return nil
+  end
+  local okGuid, guid = try("UnitGUID", unit)
+  guid = okGuid and str(guid) or nil
+  if not guid or guid == "" then
+    return nil
+  end
+  return tapped, guid
+end
+
+-- Freie Plätze in den normalen Taschen (0.16.0, Tipp "Taschen fast voll") oder nil. Zählt nur Taschen ohne Sonderart (Reagenzientasche,
+-- Kräuterbeutel ... zählen nicht). Annahme, im Spiel prüfen: GetContainerNumFreeSlots(tasche) liefert freie Plätze und die Taschenart (0 = normal).
+function Compat.freeBagSlots()
+  local total, available = 0, false
+  for _, bag in ipairs(Compat.playerBags()) do
+    local kind, free, family = tryBoth("C_Container.GetContainerNumFreeSlots", "GetContainerNumFreeSlots", bag)
+    if kind then
+      free, family = num(free), num(family)
+      if not free then
+        return nil
+      end
+      available = true
+      if family == nil or family == 0 then
+        total = total + free
+      end
+    end
+  end
+  return available and total or nil
 end
 
 -- Marktpreis eines Gegenstands (Kupfer je Stück), die EINE gemeinsame Stelle (0.10.0). Reihenfolge: der eigene Scan des Auktionshauses

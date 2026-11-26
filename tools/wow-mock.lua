@@ -1149,6 +1149,7 @@ M.defaultEvents = {
   "CHAT_MSG_LOOT", -- 0.9.0 (Farm-Sitzung)
   "LOOT_OPENED", "LOOT_CLOSED", -- 0.12.2 (Gegnertypen der Farm-Sitzung)
   "ZONE_CHANGED_NEW_AREA", -- 0.9.2 (Gebiete der Farm-Sitzung)
+  "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", -- 0.16.0 (Farmplätze)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
   "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", -- 0.15.1 (Vorführmodus)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
@@ -2290,8 +2291,21 @@ local function headerFlag(skill, alt)
   return skill.header == true
 end
 
+-- 0.16.0: freie Plätze einer Tasche (Tipp "Taschen fast voll"); M.freeSlots[tasche] überschreibt die Zählung. Die Taschenart ist immer 0 (normal).
+local function freeSlotsOf(bag)
+  read()
+  if M.freeSlots and M.freeSlots[bag] ~= nil then return M.freeSlots[bag], 0 end
+  local n = W.bagSize[bag] or 0
+  local used = 0
+  for slot = 1, n do
+    if W.bags[bag] and W.bags[bag][slot] then used = used + 1 end
+  end
+  return n - used, 0
+end
+
 local function installModern(opts)
   C_Container = {
+    GetContainerNumFreeSlots = freeSlotsOf,
     GetContainerNumSlots = function(bag)
       read()
       if (bag == -1 or bag >= 5 + (_G.NUM_REAGENTBAG_SLOTS or 0)) and not W.bankOpen then
@@ -2472,6 +2486,7 @@ end
 
 local function installAlt(opts)
   GetItemCount = countItem
+  GetContainerNumFreeSlots = freeSlotsOf
   function GetContainerNumSlots(bag)
     read()
     if (bag == -1 or bag >= 5) and not W.bankOpen then
@@ -2667,6 +2682,42 @@ local function installFarm()
   end
   function IsInInstance() read() return maybeSecret(M.inInstance), M.instanceType end
   function GetRealZoneText() read() return M.zone end
+  -- 0.16.0 (Farmplätze, Konkurrenz): Teilgebiet, Namensplaketten und Einheiten-Merkmale.
+  -- M.subzone: Name des Teilgebiets. M.units[einheit] kennt zusätzlich player, party, raid, dead, tapped (alles true/false) und secretFlags (Merkmale geheim).
+  -- M.plates = Liste von Einheitsnamen ("nameplate1" ...), die als Plaketten sichtbar sind (deren Daten stehen in M.units). M.platesMissing: es gibt
+  -- C_NamePlate nicht; M.platesSecret: die Liste ist geheim. M.cvars: Einstellungen für GetCVar. M.freeSlots: Antwort von GetContainerNumFreeSlots je Tasche.
+  M.subzone, M.plates, M.platesMissing, M.platesSecret, M.cvars, M.freeSlots = "", {}, false, false, { nameplateShowEnemies = "1" }, {}
+  function GetSubZoneText() read() return M.subzone end
+  function UnitExists(unit) read() return M.units[unit] ~= nil end
+  local function flagOf(unit, key)
+    local u = M.units[unit]
+    if u and u.secretFlags then return M.secret() end
+    return u and u[key] == true or false
+  end
+  function UnitIsPlayer(unit) read() return flagOf(unit, "player") end
+  function UnitInParty(unit) read() return flagOf(unit, "party") end
+  function UnitInRaid(unit) read() local u = M.units[unit] if u and u.raid then return 0 end return nil end
+  function UnitIsDead(unit) read() return flagOf(unit, "dead") end
+  function UnitIsTapDenied(unit) read() return flagOf(unit, "tapped") end
+  function UnitIsUnit(a, b)
+    read()
+    if a == b then return true end
+    local x, y = M.units[a], M.units[b]
+    return x ~= nil and y ~= nil and x.guid ~= nil and x.guid == y.guid
+  end
+  function GetCVar(name) read() return M.cvars[name] end
+  if not M.platesMissing then
+    C_NamePlate = {
+      GetNamePlates = function()
+        read()
+        if M.platesMissing then error("C_NamePlate gibt es hier nicht", 2) end
+        if M.platesSecret then return M.secret() end
+        local out = {}
+        for i, token in ipairs(M.plates) do out[i] = { namePlateUnitToken = token } end
+        return out
+      end,
+    }
+  end
   if M.locale == "enUS" then
     LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE = "You receive loot: %s.", "You receive loot: %sx%d."
     LOOT_ITEM_PUSHED_SELF, LOOT_ITEM_PUSHED_SELF_MULTIPLE = "You receive item: %s.", "You receive item: %sx%d."

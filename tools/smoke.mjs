@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.15.1");
+  same("Version", env.ev("ns.version"), "0.16.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.15\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.16\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -9050,7 +9050,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.15.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.16.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9216,7 +9216,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.15.1", env.ev("ns.version"), "0.15.1");
+  same("E1 Version 0.16.0", env.ev("ns.version"), "0.16.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9711,7 +9711,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.15.1", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.16.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13079,12 +13079,12 @@ function ablaufG5_ReiterGold(env) {
   same("G5 fünf Reiter, der fünfte heißt 'Gold'", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabGold)"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Gold", true]);
   env.exec("ns.Hub.setTab('gold')");
   env.advance(1);
-  same("G5 Reiter Gold: Einleitung, aktueller Reiter, Titel der Seite", [env.ev("ns.Hub.ui.intro:GetText()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Hier siehst du, was im Auktionshaus gerade Geld bringt. Scanne die Preise am Auktionshaus, dann steht hier, was sich für dich lohnt.", "gold", false]);
+  same("G5 Reiter Gold: Einleitung, aktueller Reiter, Titel der Seite", [env.ev("ns.Hub.ui.intro:GetText()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Hier siehst du, was dir das Farmen bringt: deine Ausbeute, die besten Farmplätze, Sitzungen und Tageszeiten. Darunter steht, was im Auktionshaus gerade Geld bringt; scanne dafür die Preise am Auktionshaus.", "gold", false]);
   // Zustand 1: kein Scan, keine Schnittstelle zum Auktionshaus (Fassung ohne C_AuctionHouse)
   same("G5 ohne Scan: Stand 'Noch kein Scan'", env.ev(`${T}.status:GetText()`), "Noch kein Scan");
   same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann GoalHub das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
   ok("G5 leere Zustände sagen, was zu tun ist (kein Preis)", entries().filter((e) => e[0] === "note").some((e) => /Noch keine Preise\. Scanne am Auktionshaus/.test(e[1])), entries());
-  same("G5 drei Abschnitte mit Überschriften", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Das hast du schon", "DAS HAST DU SCHON"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN"), caps("Aus deinen Farm-Sitzungen", "AUS DEINEN FARM-SITZUNGEN")]);
+  same("G5 vier Abschnitte mit Überschriften (0.16.0: vorn die Ausbeute, ohne Sitzung nur sie)", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Deine Ausbeute", "DEINE AUSBEUTE"), caps("Das hast du schon", "DAS HAST DU SCHON"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN"), caps("Aus deinen Farm-Sitzungen", "AUS DEINEN FARM-SITZUNGEN")]);
   // Zustand 2: Schnittstelle da, Auktionshaus zu, mit Auctionator
   ahInstall(env);
   env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Hub.refresh()");
@@ -13109,9 +13109,9 @@ function ablaufG5_ReiterGold(env) {
   rows = goldRows();
   const have = rows.filter((r) => r[2] !== false);
   same("G5 Das hast du schon: nach Erlös sortiert (Seide 427500, Bogen 190000); Eisenerz liegt unter dem Mindestwert", have.map((r) => [r[1], r[2]]), [["Seidenballen ×5", 427500], ["Wolfsjäger-Bogen ×1", 190000]]);
-  const farmNames = rows.filter((r) => r[2] === false && r[3] === false).map((r) => r[1]);
+  const farmNames = rows.filter((r) => r[2] === false && r[3] === false && r[1] !== "Noch keine Farm-Sitzung").map((r) => r[1]);
   same("G5 Das kannst du farmen: Kräuterkunde 75 passt bis Wilddorn (70), nicht Beulengras (100); nach Preis", farmNames, ["Wilddorn", "Maguskönigskraut", "Erdwurzel", "Friedensblume", "Silberblatt"]);
-  same("G5 Das hast du schon: Zeile mit Zeigen-Knopf und Tooltip, Münzsymbole in der Zeile", [env.ev("ns.Hub.entries()[3].canShow"), env.ev("ns.Hub.entries()[3].reason").includes("Erlös nach 5 % Abzug: ")], [true, true]);
+  same("G5 Das hast du schon: Zeile mit Zeigen-Knopf und Tooltip, Münzsymbole in der Zeile", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.canShow then return { e.canShow, string.find(e.reason, 'Erlös nach 5 % Abzug: ', 1, true) ~= nil } end end end)()"), [true, true]);
   // Alter
   env.exec("Mock.skipTime(3 * 86400) ns.Hub.refresh()");
   same("G5 drei Tage alt: 'neuer Scan lohnt sich'", env.ev(`${T}.status:GetText()`), "Preise sind 3 Tage alt – neuer Scan lohnt sich");
@@ -13131,7 +13131,8 @@ function ablaufG5_ReiterGold(env) {
   const texts = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.rate then t[#t + 1] = e.reason end end return t end)()");
   ok("G5 Zuversicht: eine Sitzung 'grobe Schätzung', zwei Sitzungen mit Dauer", /aus 1 Sitzung, 2 h 0 min – grobe Schätzung$/.test(texts[0]) && /aus 2 Sitzungen, 2 h 30 min$/.test(texts[1]), texts);
   // Tooltip der Zeilen
-  env.exec("Mock.clearTip() local w = (function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'gold' then return r end end end)() w._scripts.OnEnter(w)");
+  env.exec("for i, e in ipairs(ns.Hub.entries()) do if e.net then ns.Hub.scrollTo(i - 1) break end end");
+  env.exec("Mock.clearTip() local w = (function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'gold' and r.entry.net then return r end end end)() w._scripts.OnEnter(w)");
   ok("G5 Tooltips nennen die Herkunft (Quelle, Alter, Abzug)", env.ev("Mock.tipCalls()").some((c) => /Preis: |Abzug|Scan|Auctionator/.test(c)), env.ev("Mock.tipCalls()"));
   // Aussehen: im Buch passen fünf Symbolknöpfe vor den Titel
   const tabs = env.ev("(function() local t = {} for _, b in ipairs({ ns.Hub.ui.tabToday, ns.Hub.ui.tabStock, ns.Hub.ui.tabTreasures, ns.Hub.ui.tabFarm, ns.Hub.ui.tabGold }) do t[#t + 1] = b:IsShown() end return t end)()");
@@ -13155,7 +13156,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.15.1", "0.15.1"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.16.0", "0.16.0"]);
   env.clean("G6");
 }
 
@@ -17159,7 +17160,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.15.1", env.ev("ns.version"), "0.15.1");
+  same("P151: Version 0.16.0", env.ev("ns.version"), "0.16.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do k[#k + 1] = s.key end return k end)()"), SHOW_KEYS);
@@ -17579,16 +17580,381 @@ function ablaufP151_AtlasDa(env) {
   env.clean("P151 Atlas da");
 }
 
-// 0.16.0 Vorab: der Spiegel zeichnet ein Scroll-Kind ohne eigenen Anker oben links im ScrollFrame (vorher fehlte es, z. B. das Teilen-Textfeld)
-function ablaufP160_Spiegel(env) {
-  env.boot();
-  env.exec("Mock.renderAids()");
-  env.exec(`local sf = CreateFrame("ScrollFrame", "P160Scroll", UIParent) sf:SetSize(100, 40) sf:SetPoint("CENTER") local e = CreateFrame("EditBox", "P160Edit", sf) e:SetSize(100, 40) sf:SetScrollChild(e)`);
-  const nodes = env.ev("Mock.dumpUI().nodes");
-  const edit = nodes.find((n) => n.name === "P160Edit");
-  const sf = nodes.find((n) => n.name === "P160Scroll");
-  same("P160 Vorab Spiegel: ein Scroll-Kind ohne Anker sitzt oben links im ScrollFrame", [edit.points.length, edit.points[0].p, edit.points[0].rel === sf.id], [1, "TOPLEFT", true]);
-  env.clean("P160 Spiegel");
+// ---------------------------------------------------------------------------
+// 0.16.0 Gold-Zentrale, Teil 1: Farmplätze, Leichen und Leerlauf, Konkurrenz, Auswertung, Live-Tipps
+// ---------------------------------------------------------------------------
+
+const p160Spots = (env, expr = "ns.Farm.current()") => env.ev(`(function() local out = {} for i, sp in ipairs(${expr}.spots or {}) do out[i] = sp.k end return out end)()`);
+const p160Cur = (env) => env.ev("(function() local s = ns.Farm.current() local sp = s.spots[s.pcur] return sp and sp.k or false end)()");
+const p160Guid = (n) => `Creature-0-1-1-1-${n}-0000000A`;
+// Eine Leiche plündern: Ziel, Fenster, Beute (und Münzen), Fenster zu
+const p160Corpse = (env, n, items = [[9001, 1]], coins = 0, ctype = "Beast") => {
+  env.exec(`Mock.units.target = { guid = "${p160Guid(n)}", ctype = "${ctype}", name = "Wolf" }`);
+  env.exec(`Mock.openLoot({ "${p160Guid(n)}" })`);
+  for (const [id, count] of items) farmLoot(env, id, count);
+  if (coins) farmMoney(env, coins);
+  env.exec("Mock.closeLoot() Mock.units.target = nil");
+};
+const p160SessionSum = (env) => env.ev("(function() local s = ns.Farm.current() local sum = 0 for _, r in ipairs(ns.Farm.sessionSpots(s)) do sum = sum + r.seconds end return { sum, ns.Farm.seconds(s) } end)()");
+
+function ablaufP160_Plaetze(env) {
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = 'Die Kreuzung' ns.Farm.start()");
+  same("P160 Start: der erste Platz gilt sofort (Gebiet und Teilgebiet), ein Besuch", [p160Spots(env), p160Cur(env), env.ev("ns.Farm.current().spots[1].vis")], [["Brachland|Die Kreuzung"], "Brachland|Die Kreuzung", 1]);
+  // Durchlaufen zählt nicht: nach 10 Sekunden ein anderes Teilgebiet, nach weiteren 10 wieder zurück
+  env.exec("Mock.subzone = 'Karawanenweg'");
+  env.advance(10);
+  env.exec("Mock.subzone = 'Die Kreuzung'");
+  env.advance(10);
+  same("P160 Durchlaufen (weniger als 20 Sekunden) legt keinen neuen Platz an", [p160Spots(env), p160Cur(env)], [["Brachland|Die Kreuzung"], "Brachland|Die Kreuzung"]);
+  // Bleiben: erst nach 20 Sekunden gilt der neue Ort, die Zeit gehört ihm dann von Anfang an
+  env.exec("Mock.subzone = 'Karawanenweg'");
+  env.advance(10);
+  env.advance(10);
+  same("P160 nach 10 und 20 Sekunden: der Wechsel kommt erst beim Probelauf nach 20 Sekunden", [p160Cur(env)], ["Brachland|Die Kreuzung"]);
+  env.advance(10);
+  same("P160 nach 30 Sekunden am neuen Ort: Wechsel, zwei Plätze", [p160Spots(env), p160Cur(env), env.ev("ns.Farm.current().spots[2].vis")], [["Brachland|Die Kreuzung", "Brachland|Karawanenweg"], "Brachland|Karawanenweg", 1]);
+  const sums = p160SessionSum(env);
+  ok("P160 die Zeiten der Plätze ergeben zusammen die Sitzungszeit", Math.abs(sums[0] - sums[1]) <= 1, sums);
+  const secs2 = env.ev("ns.Farm.sessionSpots(ns.Farm.current())[2].seconds");
+  ok("P160 die Zeit am neuen Ort zählt rückwirkend ab dem Zeitpunkt, an dem er gesehen wurde (rund 20 Sekunden)", secs2 >= 19 && secs2 <= 22, secs2);
+  // Instanz: nur der Name der Instanz
+  env.exec("Mock.inInstance = true Mock.instanceType = 'party' Mock.zone = 'Düsterbruch' Mock.subzone = 'Obere Halle'");
+  env.advance(30);
+  same("P160 in einer Instanz gilt nur der Name der Instanz (kein Teilgebiet)", p160Cur(env), "Düsterbruch|");
+  // Pause: die Zeit läuft nicht, danach geht es weiter
+  const before = p160SessionSum(env)[0];
+  env.exec("ns.Farm.pause() Mock.skipTime(600)");
+  same("P160 in der Pause zählt kein Platz Zeit", Math.abs(p160SessionSum(env)[0] - before) <= 1, true);
+  env.exec("ns.Farm.resume()");
+  env.advance(10);
+  ok("P160 nach dem Fortsetzen zählt wieder der Platz von vorher", env.ev("ns.Farm.current().spots[ns.Farm.current().pcur].k") === "Düsterbruch|" && Math.abs(p160SessionSum(env)[0] - p160SessionSum(env)[1]) <= 1);
+  // Zu viele Orte: höchstens 24 Plätze, der Rest läuft unter "Sonstige Orte"
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none' Mock.zone = 'Brachland'");
+  for (let i = 1; i <= 30; i++) env.exec(`Mock.subzone = 'Ort ${i}' ns.Farm.spotNow() Mock.skipTime(21) ns.Farm.spotNow()`);
+  const keys = p160Spots(env);
+  same("P160 höchstens 24 Plätze je Sitzung, der letzte ist 'Sonstige Orte'", [keys.length, keys[23]], [24, "~other"]);
+  same("P160 der Name der Sammelgruppe", env.ev("ns.Farm.sessionSpots(ns.Farm.current())[24].name"), "Sonstige Orte");
+  same("P160 jeder Schlüssel kommt nur einmal vor", new Set(keys).size, keys.length);
+  // Kampf: weder die Probe noch der Platz liest etwas
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec("Mock.subzone = 'Im Kampf' ns.Farm.spotNow() ns.Farm.probe()");
+  env.advance(20);
+  same("P160 im Kampf wird nichts gelesen (Platz und Probe ruhen)", env.reads(), reads);
+  env.exec("Mock.setCombat(false)");
+  // Beenden, Zurücksetzen
+  env.exec("ns.Farm.stop()");
+  ok("P160 nach dem Beenden bleiben die Plätze gespeichert", p160Spots(env, "ns.Farm.list()[1]").length === 24);
+  env.exec("ns.Farm.resumeSession(ns.Farm.list()[1].id) ns.Farm.reset(ns.Farm.current().id)");
+  ok("P160 Zurücksetzen leert die Plätze und beginnt neu (nur der aktuelle Ort)", env.ev("#ns.Farm.current().spots") <= 1);
+  env.exec("ns.Farm.stop()");
+  env.clean("P160 Plätze");
+}
+
+function ablaufP160_Leichen(env) {
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = 'Die Kreuzung' ns.Farm.start()");
+  const sp = () => env.ev("(function() local s = ns.Farm.current() local sp = s.spots[1] return { sp.kills, sp.idle, sp.items, sp.coins, sp.vis } end)()");
+  p160Corpse(env, 1);
+  env.exec("Mock.skipTime(60)");
+  p160Corpse(env, 2, [[9001, 2]], 500);
+  env.exec("Mock.skipTime(10)");
+  p160Corpse(env, 3);
+  same("P160 Leichen am Platz: 3 Gegner, Leerlauf nur die Lücke über 45 Sekunden (60), 4 Beutestücke, 500 Münzen", sp(), [3, 60, 4, 500, 1]);
+  p160Corpse(env, 3, []); // dieselbe Leiche noch einmal (Kürschnern): zählt nicht
+  env.exec(`Mock.units.target = nil Mock.openLoot({ "GameObject-0-1-1-1-9-0000000A" })`);
+  farmLoot(env, 9002);
+  env.exec("Mock.closeLoot()");
+  same("P160 dieselbe Leiche zweimal und eine Truhe zählen nicht als Gegner", sp()[0], 3);
+  same("P160 die Beute trägt ihren Platz (Menge je Platz am Eintrag)", env.ev("ns.Farm.current().loot[9001].spots[1]"), 4);
+  const row = env.ev("ns.Farm.sessionSpots(ns.Farm.current())[1]");
+  same("P160 Wert des Platzes: Beute zu den Preisen von heute plus Münzen (4 x 200, 1 x 5000, 500)", row.value, 800 + 5000 + 500);
+  same("P160 Häufigster Gegnertyp am Platz", env.ev("ns.Farm.current().spots[1].types.Beast"), 3);
+  // Ein zweiter Platz bekommt nur seine eigene Beute
+  env.exec("Mock.subzone = 'Waldrand' ns.Farm.spotNow() Mock.skipTime(21) ns.Farm.spotNow()");
+  p160Corpse(env, 4, [[9002, 1]]);
+  p160Corpse(env, 5, [[9001, 1]]);
+  const rows = env.ev("ns.Farm.sessionSpots(ns.Farm.current())");
+  same("P160 zwei Plätze, jeder mit seinen Leichen und seinem Wert", [rows.map((r) => r.kills), rows.map((r) => r.value)], [[3, 2], [6300, 5200]]);
+  // Gespeichert werden nur Zähler: keine GUIDs, keine Spielernamen
+  const json = JSON.stringify(env.ev("ns.Farm.current()"));
+  ok("P160 die Sitzung enthält keine GUIDs und keine Namen von Spielern", !/Creature-0-1|Player-|GameObject-0/.test(json));
+  env.exec("ns.Farm.stop()");
+  env.clean("P160 Leichen");
+}
+
+function ablaufP160_Tageszeit(env) {
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = 'Die Kreuzung'");
+  const at = (y, m, d, h, mi = 0) => Math.floor(new Date(y, m - 1, d, h, mi).getTime() / 1000);
+  // Tagesabschnitte: Dienstag 11:50 bis 12:20
+  env.exec(`Mock.epoch = ${at(2026, 11, 24, 11, 50)} - math.floor(Mock.clockMs / 1000)`);
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001);
+  env.exec("Mock.skipTime(1800) ns.Farm.pause()");
+  const tod = env.ev("(function() local s = ns.Farm.current() local out = {} for slot, b in pairs(s.spots[1].tod) do out[tostring(slot)] = { b.s, b.v } end return out end)()");
+  same("P160 Dienstag 11:50 bis 12:20: 10 Minuten Vormittag (Werktag) und 20 Minuten Nachmittag, der Wert beim Aufheben im Vormittag", [tod["2"], tod["3"]], [[600, 200], [1200, 0]]);
+  const slots = env.ev("ns.Farm.timeSlots()");
+  same("P160 Beste Zeiten: Vormittag 600 s (zu wenig Daten), Nachmittag 1200 s nur an Werktagen", [slots[1].seconds, slots[1].enough, slots[2].seconds, slots[2].weekday.seconds, slots[2].weekend.seconds, slots[2].enough], [600, false, 1200, 1200, 0, true]);
+  env.exec("ns.Farm.stop()");
+  // Wochenende: Samstag 23:50 bis Sonntag 0:10 (Abend und Nacht, beides Wochenende)
+  env.exec(`Mock.epoch = ${at(2026, 11, 28, 23, 50)} - math.floor(Mock.clockMs / 1000)`);
+  env.exec("ns.Farm.start() Mock.skipTime(1200) ns.Farm.pause()");
+  const wend = env.ev("(function() local s = ns.Farm.current() local out = {} for slot, b in pairs(s.spots[1].tod) do out[tostring(slot)] = b.s end return out end)()");
+  same("P160 Samstag 23:50 bis Sonntag 0:10: 10 Minuten Abend und 10 Minuten Nacht, beides Wochenende", [wend["8"], wend["5"], wend["4"], wend["1"]], [600, 600, undefined, undefined]);
+  env.exec("ns.Farm.stop()");
+  env.clean("P160 Tageszeit");
+}
+
+function ablaufP160_Konkurrenz(env) {
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = 'Die Kreuzung' ns.Farm.start()");
+  const spot = () => env.ev("(function() local s = ns.Farm.current() local sp = s.spots[s.pcur] return { sp.probes, sp.withOthers, sp.maxOthers, sp.tapped } end)()");
+  env.advance(10);
+  same("P160 eine Probe nach 10 Sekunden, niemand in der Nähe", spot(), [1, 0, 0, 0]);
+  env.exec(`Mock.units.player = { guid = "Player-1-SELF", player = true } Mock.units.nameplate1 = { guid = "Player-1-AAAA", player = true } Mock.plates = { "nameplate1" }`);
+  env.advance(10);
+  same("P160 ein fremder Spieler auf einer Namensplakette zählt", spot(), [2, 1, 1, 0]);
+  env.exec(`Mock.units.nameplate2 = { guid = "Player-1-BBBB", player = true, party = true } Mock.units.nameplate3 = { guid = "Player-1-CCCC", player = true, raid = true }
+    Mock.units.nameplate4 = { guid = "Creature-0-1-1-1-77-0", player = false } Mock.units.nameplate5 = { guid = "Player-1-SELF", player = true }
+    Mock.plates = { "nameplate1", "nameplate2", "nameplate3", "nameplate4", "nameplate5" }`);
+  env.advance(10);
+  same("P160 Gruppe, Schlachtzug, Gegner und ich selbst zählen nicht (weiter 1 Fremder)", spot(), [3, 2, 1, 0]);
+  env.exec(`Mock.units.target = { guid = "Player-1-AAAA", player = true }`);
+  env.advance(10);
+  same("P160 dasselbe GUID als Ziel und Plakette zählt nur einmal", spot(), [4, 3, 1, 0]);
+  env.exec(`Mock.units.target = { guid = "Player-1-DDDD", player = true } Mock.units.mouseover = { guid = "Player-1-EEEE", player = true }`);
+  env.advance(10);
+  same("P160 Ziel und Maus-Einheit zählen mit (3 Fremde), die höchste Zahl wird gemerkt", spot(), [5, 4, 3, 0]);
+  env.exec("Mock.units.target = nil Mock.units.mouseover = nil");
+  // Unbekannt: keine Schnittstelle, geheimer Wert, ausgeschaltete Plaketten, geheime Liste: die Probe zählt nicht
+  env.exec("Mock.units.nameplate1.secretFlags = true");
+  env.advance(10);
+  same("P160 geheime Merkmale: die Probe fällt aus (unbekannt, kein Fehler)", spot()[0], 5);
+  env.exec("Mock.units.nameplate1.secretFlags = nil Mock.platesSecret = true");
+  env.advance(10);
+  same("P160 geheime Plakettenliste: die Probe fällt aus", spot()[0], 5);
+  env.exec("Mock.platesSecret = false Mock.cvars.nameplateShowEnemies = '0'");
+  env.advance(10);
+  same("P160 Plaketten für Feinde ausgeschaltet: unbekannt statt 'allein'", spot()[0], 5);
+  env.exec("Mock.cvars.nameplateShowEnemies = '1' _G.keepPlates = C_NamePlate C_NamePlate = nil");
+  env.advance(10);
+  same("P160 ohne die Schnittstelle der Plaketten: die Probe fällt aus", spot()[0], 5);
+  env.exec("C_NamePlate = _G.keepPlates");
+  env.advance(10);
+  same("P160 danach geht es wieder", spot()[0], 6);
+  // Vergebene Gegner (Ziel oder Maus), je GUID einmal; Tote und Spieler zählen nicht
+  env.exec(`Mock.plates = {} Mock.units.target = { guid = "${p160Guid(300)}", player = false, tapped = true }`);
+  env.advance(10);
+  env.advance(10);
+  same("P160 ein schon vergebener Gegner als Ziel zählt einmal, auch nach mehreren Proben", spot()[3], 1);
+  env.exec(`Mock.units.mouseover = { guid = "${p160Guid(301)}", player = false, tapped = true } Mock.units.target = { guid = "${p160Guid(302)}", player = false, tapped = true, dead = true }`);
+  env.advance(10);
+  same("P160 ein zweiter vergebener Gegner zählt, ein toter nicht", spot()[3], 2);
+  env.exec(`Mock.units.mouseover = { guid = "Player-1-FFFF", player = true, tapped = true } Mock.units.target = nil`);
+  env.advance(10);
+  same("P160 ein Spieler zählt nie als vergebener Gegner", spot()[3], 2);
+  env.exec("Mock.units.mouseover = nil");
+  // Kampf: nichts lesen
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  const probes = spot()[0];
+  env.advance(30);
+  same("P160 im Kampf liest die Probe nichts und zählt nichts", [env.reads(), spot()[0]], [reads, probes]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(10);
+  ok("P160 nach dem Kampf läuft die Probe weiter", spot()[0] > probes);
+  // Wörter
+  same("P160 Konkurrenz in Worten: unbekannt, allein, wenig, viel", env.ev("{ ns.Farm.compLevel({ probes = 5, withOthers = 0 }) or false, ns.Farm.compLevel({ probes = 6, withOthers = 0 }), ns.Farm.compLevel({ probes = 10, withOthers = 3 }), ns.Farm.compLevel({ probes = 10, withOthers = 4 }) }"), [false, "alone", "few", "many"]);
+  same("P160 Gegnerdichte in Worten", env.ev("{ ns.Farm.densityLevel({ killsPerHour = 300 }), ns.Farm.densityLevel({ killsPerHour = 150 }), ns.Farm.densityLevel({ killsPerHour = 40 }), ns.Farm.densityLevel({}) or false }"), ["dense", "medium", "thin", false]);
+  const json = JSON.stringify(env.ev("ns.Farm.current()"));
+  ok("P160 gespeichert sind nur Zähler: keine Spieler-GUIDs", !/Player-|Creature-0-1/.test(json));
+  env.exec("ns.Farm.stop()");
+  env.clean("P160 Konkurrenz");
+}
+
+function ablaufP160_Auswertung(env) {
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland'");
+  env.exec(`Mock.epoch = ${Math.floor(new Date(2026, 10, 24, 7, 0).getTime() / 1000)} - math.floor(Mock.clockMs / 1000)`); // Dienstag 7:00: alle Sitzungen liegen im Vormittag
+  const session = (sub, minutes, items) => {
+    env.exec(`Mock.subzone = ${JSON.stringify(sub)} ns.Farm.start()`);
+    for (const [id, n] of items) farmLoot(env, id, n);
+    env.exec(`Mock.skipTime(${minutes * 60}) ns.Farm.stop()`);
+  };
+  const entries = () => env.ev(`(function() local out = {} for _, e in ipairs(ns.GoldPage.collect({})) do out[#out + 1] = { e.kind, e.text or e.title or false, e.bar or false, e.sessionId or false, e.action ~= nil, e.cardValue or false } end return out end)()`);
+  // Ohne Sitzung: der leere Zustand nennt den nächsten Schritt, mit Knopf zum Reiter Farmen
+  const empty = entries();
+  ok("P160 ohne Sitzung: 'Noch keine Farm-Sitzung' mit Knopf zum Reiter Farmen, keine Plätze", empty.some((e) => e[0] === "gold" && /Noch keine Farm-Sitzung/.test(e[1]) && e[4]) && !empty.some((e) => e[0] === "heading" && /Farmplätze/i.test(e[1])), empty);
+  env.exec("ns.Hub.show() ns.Hub.setTab('gold')");
+  env.advance(1);
+  const btn = () => env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.action then return { r.show:IsShown(), ns.Hub.buttonText(r.show) } end end return false end)()`);
+  same("P160 der Knopf in der Zeile heißt 'Zum Reiter Farmen'", btn(), [true, "Zum Reiter Farmen"]);
+  env.exec(`for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.action then r.show._scripts.OnClick(r.show) break end end`);
+  same("P160 ein Klick darauf öffnet den Reiter Farmen", env.ev("ns.Hub.currentTab()"), "farm");
+  env.exec("ns.Hub.setTab('gold')");
+  // Drei Sitzungen und eine alte ohne Plätze
+  session("Mondlichtung", 20, [[9001, 10]]); // 2000 in 20 Minuten: 6000 pro Stunde
+  session("Eisenbogen", 20, [[9002, 5]]); // 25000: 75000 pro Stunde
+  session("Kurz", 5, [[9001, 5]]); // 5 Minuten: zu wenig Daten
+  env.exec(`local f = ns.db.chars[ns.charKey()].farm
+    f.sessions[#f.sessions + 1] = { id = "old1", state = "ended", started = time() - 20 * 86400, day = ns.dayKey(time() - 20 * 86400), acc = 3600, coins = 50000, vendor = 0, spent = 0, loot = {},
+      zone = "Feralas", zcur = "Feralas", zsecs = { Feralas = 3600 }, coinsZ = { Feralas = 50000 }, name = "Alte Runde" }
+    ns.Farm.changed()`);
+  const rank = env.ev("(function() local out = {} for _, r in ipairs(ns.Farm.spotRanking()) do out[#out + 1] = { r.key, r.perHour or false, r.enough, r.kills, r.comp or false, r.density or false } end return out end)()");
+  same("P160 Rangliste: nach Gold pro Stunde, genug Daten (ab 15 Minuten) vor zu wenig Daten", rank.map((r) => [r[0], r[1], r[2]]),
+    [["Brachland|Eisenbogen", 75000, true], ["Feralas|", 50000, true], ["Brachland|Mondlichtung", 6000, true], ["Brachland|Kurz", 12000, false]]);
+  same("P160 alte Sitzung ohne Plätze: rechnet mit ihrem Gebiet, ohne Gegner, Konkurrenz und Dichte", [rank[1][3], rank[1][4], rank[1][5]], [0, false, false]);
+  const old = env.ev("(function() local s = ns.Farm.byId('old1') local st = ns.Farm.stats(s) return { st.total, #ns.Farm.zones(s), ns.Farm.sessionKills(s) } end)()");
+  same("P160 alte Sitzungen laufen unverändert weiter (Werte, Gebiete)", old, [50000, 1, 0]);
+  const totals = env.ev("ns.Farm.periodTotals()");
+  const per = (g, sec) => Math.floor((g / sec) * 3600);
+  same("P160 Ausbeute: heute und 7 Tage (3 Sitzungen), insgesamt mit der alten", [totals.today.gold, totals.today.seconds, totals.today.perHour, totals.week.sessions, totals.all.gold, totals.all.seconds, totals.all.perHour, totals.all.sessions],
+    [2000 + 25000 + 1000, 2700, per(28000, 2700), 3, 78000, 6300, per(78000, 6300), 4]);
+  // Die Seite: zuerst die Auswertung, danach das Bisherige
+  const list = entries();
+  const heads = list.filter((e) => e[0] === "heading").map((e) => e[1]);
+  const idx = (re) => heads.findIndex((t) => re.test(t));
+  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Sitzungen, Beste Zeiten, dann das Bisherige", idx(/Ausbeute/i) === 0 && idx(/Farmplätze/i) === 1 && idx(/Deine Sitzungen/i) === 2 && idx(/Beste Zeiten/i) === 3 && idx(/Das hast du schon/i) === 4 && idx(/Aus deinen Farm-Sitzungen/i) === 6, heads);
+  const bars = list.filter((e) => e[2] !== false).map((e) => Math.round(e[2] * 100) / 100);
+  same("P160 Balken im Vergleich zum Besten: drei Plätze (1, 0,67, 0,08), dazu der Vormittag bei den Zeiten", bars, [1, 0.67, 0.08, 1]);
+  ok("P160 die Zeile des besten Platzes trägt Rang und Namen", list.some((e) => e[1] === "1. Brachland · Eisenbogen"));
+  same("P160 Zeilen mit Sitzung zum Anklicken: vier", list.filter((e) => e[3] !== false).length, 4);
+  // Zeilen in der Oberfläche; Klick auf eine Sitzung öffnet sie im Reiter Farmen
+  env.exec("ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
+  env.advance(1);
+  const titles = env.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "gold" then out[#out + 1] = r.title:GetText() end end return out end)()`);
+  ok("P160 die ersten Zeilen der Oberfläche: Heute, 7 Tage, Insgesamt", titles[0] === "Heute" && titles[1] === "Letzte 7 Tage" && titles[2] === "Insgesamt", titles);
+  const id = env.ev("ns.Farm.list()[1].id");
+  env.exec(`ns.GoldPage.openSession("${id}")`);
+  same("P160 eine Sitzung aus der Gold-Auswertung öffnet sich im Reiter Farmen", [env.ev("ns.Hub.currentTab()"), env.ev("ns.FarmPage.state.viewId"), env.ev("ns.Farm.settings().scope")], ["farm", id, "this"]);
+  env.exec(`ns.Hub.setTab('gold') for i, e in ipairs(ns.Hub.entries()) do if e.sessionId then ns.Hub.scrollTo(i - 1) break end end`);
+  env.advance(1);
+  env.exec(`for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.sessionId then r._scripts.OnClick(r, "LeftButton") break end end`);
+  same("P160 auch ein Klick auf die Zeile öffnet die Sitzung", env.ev("ns.Hub.currentTab()"), "farm");
+  // Tooltip: Grundlage, Konkurrenz unbekannt, beste Tageszeit nur mit Daten
+  const tip = env.ev(`(function() for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.tip and e.title and string.find(e.title, "Eisenbogen", 1, true) then return table.concat(e.tip, " | ") end end end)()`);
+  ok("P160 Tooltip eines Platzes: Grundlage (Besuche, Gegner) und 'Konkurrenz: unbekannt' ohne Proben", /Besuche 1/.test(tip) && /Konkurrenz: unbekannt/.test(tip), tip);
+  ok("P160 Tooltip nennt, dass es geschätzt ist", /Geschätzt/.test(tip), tip);
+  // Englisch
+  env.exec("ns.setLanguage('en')");
+  const en = entries();
+  ok("P160 auf Englisch: Abschnitte und Leerzustand übersetzt", en.some((e) => e[0] === "heading" && /your farming spots/i.test(e[1])) && en.some((e) => e[0] === "heading" && /your haul/i.test(e[1])), en.filter((e) => e[0] === "heading"));
+  env.exec("ns.setLanguage('de')");
+  // Speicher: Plätze und Zähler sind begrenzt
+  same("P160 gespeichert je Platz höchstens 8 Tagesabschnitte und 12 Gegnertypen", env.ev("(function() local worst, types = 0, 0 for _, s in ipairs(ns.Farm.list()) do for _, sp in ipairs(s.spots or {}) do local n = 0 for _ in pairs(sp.tod or {}) do n = n + 1 end worst = math.max(worst, n) local t = 0 for _ in pairs(sp.types or {}) do t = t + 1 end types = math.max(types, t) end end return { worst <= 8, types <= 12 } end)()"), [true, true]);
+  env.clean("P160 Auswertung");
+}
+
+function ablaufP160_Tipps(env) {
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = 'Die Kreuzung'");
+  // Eine frühere Sitzung am selben Platz mit gutem Schnitt (2 Stunden, 200000: 100000 pro Stunde) und eine an einem ruhigen Platz
+  env.exec(`local f = { sessions = {} } ns.db.chars[ns.charKey()].farm = f
+    local function old(id, sub, secs, coins, probes, others)
+      f.sessions[#f.sessions + 1] = { id = id, state = "ended", started = time() - 3 * 86400, day = ns.dayKey(time() - 3 * 86400), acc = secs, coins = coins, vendor = 0, spent = 0, loot = {}, zone = "Brachland", zcur = "Brachland", zsecs = {}, name = id,
+        spots = { { k = "Brachland|" .. sub, z = "Brachland", u = sub, secs = secs, kills = 0, idle = 0, vis = 1, items = 0, coins = coins, val = coins, probes = probes, withOthers = others, maxOthers = others > 0 and 2 or 0, tapped = 0 } } }
+    end
+    old("alt1", "Die Kreuzung", 7200, 200000, 0, 0)
+    old("alt2", "Ruhig", 1800, 50000, 12, 0)
+    ns.Farm.changed()`);
+  const reset = () => env.exec("local s = ns.Farm.current() s.tipAt = nil ns.Farm.tip = nil ns.Farm.tipCheck = nil");
+  const tip = () => env.ev("ns.Farm.activeTip() or false");
+  env.exec("ns.Farm.start()");
+  farmLoot(env, 9001, 3);
+  env.exec("Mock.skipTime(300)");
+  env.advance(10);
+  same("P160 Tipps: in den ersten 10 Minuten am Platz gibt es keinen", tip(), false);
+  env.exec("Mock.skipTime(400)");
+  env.advance(10);
+  ok("P160 Tipp 'schlechter als dein Schnitt' nach 10 Minuten, mit beiden Zahlen", /Hier läuft es schlechter als dein Schnitt \(.+ statt .+ pro Stunde\)/.test(tip()), tip());
+  same("P160 höchstens ein Tipp zugleich: der aktive bleibt, keiner kommt dazu", env.ev("(function() local n = 0 for _ in pairs(ns.Farm.current().tipAt or {}) do n = n + 1 end return n end)()"), 1);
+  env.exec("Mock.skipTime(100)");
+  same("P160 der Tipp verschwindet nach 90 Sekunden", tip(), false);
+  env.advance(10);
+  same("P160 derselbe Tipp kommt in den nächsten 15 Minuten nicht wieder", tip(), false);
+  env.exec("Mock.skipTime(900)");
+  env.advance(10);
+  ok("P160 nach 15 Minuten darf er wieder erscheinen", /schlechter als dein Schnitt/.test(tip()), tip());
+  // Aus: kein Tipp
+  reset();
+  env.exec("ns.Farm.settings().tips = false Mock.skipTime(1000)");
+  env.advance(10);
+  same("P160 mit ausgeschaltetem Haken 'Tipps beim Farmen' gibt es keinen Tipp", [tip(), env.ev("ns.Farm.tipsOn()")], [false, false]);
+  env.exec("ns.Farm.settings().tips = nil");
+  // Im Kampf: nichts berechnen, nichts lesen
+  reset();
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec("Mock.skipTime(1000)");
+  env.advance(30);
+  same("P160 im Kampf wird kein Tipp berechnet und nichts gelesen", [tip(), env.reads()], [false, reads]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(10);
+  ok("P160 nach dem Kampf kommt er", tip() !== false, tip());
+  // Taschen fast voll geht vor
+  reset();
+  env.exec("Mock.freeSlots = { [0] = 2, [1] = 0, [2] = 0, [3] = 0, [4] = 0 } Mock.skipTime(1000)");
+  env.advance(10);
+  same("P160 Tipp 'Taschen fast voll' nennt die freien Plätze", tip(), "Taschen fast voll (2 Plätze frei).");
+  env.exec("Mock.freeSlots = {}");
+  // Viel Konkurrenz: der ruhige Platz war besser
+  reset();
+  env.exec("local s = ns.Farm.current() local sp = s.spots[s.pcur] sp.probes, sp.withOthers, sp.maxOthers = 20, 12, 3 Mock.skipTime(1000)");
+  env.advance(10);
+  same("P160 Tipp 'Viel Konkurrenz' nennt den besseren, ruhigeren Platz", tip(), "Viel Konkurrenz hier – in Brachland · Ruhig hattest du weniger davon und mehr Gold pro Stunde.");
+  env.exec("local s = ns.Farm.current() local sp = s.spots[s.pcur] sp.probes, sp.withOthers, sp.maxOthers = 0, 0, 0");
+  // Viel Warten
+  reset();
+  farmLoot(env, 9002, 100); // 500000: die Rate liegt weit über dem Schnitt, 'schlechter' fällt weg
+  env.exec("local s = ns.Farm.current() local sp = s.spots[s.pcur] sp.kills, sp.idle = 12, 5000 Mock.skipTime(1000)");
+  env.advance(10);
+  ok("P160 Tipp 'Wenig Gegner' nennt den Anteil der Wartezeit in Prozent", /^Wenig Gegner: \d+ % der Zeit wartest du\.$/.test(tip()), tip());
+  // Neuer Bestwert
+  reset();
+  env.exec("local s = ns.Farm.current() local sp = s.spots[s.pcur] sp.kills, sp.idle = 0, 0 Mock.skipTime(1000)");
+  env.advance(10);
+  ok("P160 Tipp 'Neuer Bestwert' mit der Rate", /^Neuer Bestwert für diesen Platz: .+ pro Stunde\.$/.test(tip()), tip());
+  // Oberfläche: im Farm-Reiter eine Zeile, im kleinen Fenster eine Zeile
+  env.exec("ns.Hub.show() ns.Hub.setTab('farm') ns.FarmTiny.refreshNow()");
+  env.advance(1);
+  same("P160 Farm-Reiter: der Tipp steht als eine Zeile da", [env.ev("ns.FarmPage.ui.tipLine:IsShown()"), /^Tipp: Neuer Bestwert/.test(env.ev("ns.FarmPage.ui.tipLine:GetText()"))], [true, true]);
+  same("P160 kleines Fenster: der Tipp steht unter den Knöpfen", [env.ev("ns.FarmTiny.ui.tip:IsShown()"), /^Tipp: Neuer Bestwert/.test(env.ev("ns.FarmTiny.ui.tip:GetText()"))], [true, true]);
+  // Einstellung
+  env.exec("ns.FarmPage.openSettings()");
+  const box = "ns.FarmPage.ui.settings.checks.tips";
+  same("P160 Einstellung 'Tipps beim Farmen': beschriftet und angehakt", [env.ev("ns.FarmPage.ui.settings.labels.tips:GetText()"), env.ev(`${box}:GetChecked()`)], ["Tipps beim Farmen", true]);
+  env.exec(`${box}._scripts.OnClick(${box})`);
+  same("P160 der Haken schaltet die Tipps aus, die Zeilen verschwinden", [env.ev("ns.Farm.tipsOn()"), env.ev("ns.FarmPage.ui.tipLine:IsShown()"), env.ev("ns.FarmTiny.ui.tip:IsShown()")], [false, false, false]);
+  env.exec("ns.Farm.settings().tips = nil ns.FarmPage.ui.settings.frame:Hide()");
+  // Englisch
+  reset();
+  env.exec("ns.setLanguage('en') Mock.skipTime(1000)");
+  env.advance(10);
+  ok("P160 Tipp auf Englisch", /^(New best for this spot|Few enemies|Bags|This is going)/.test(tip()), tip());
+  env.exec("ns.setLanguage('de') ns.Farm.stop()");
+  env.clean("P160 Tipps");
+}
+
+// Die Sitzungen aus 0.12.x bis 0.15.x kennen keine Plätze: alles geht weiter, nichts bricht
+function ablaufP160_AlteSitzungen(env) {
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = ''");
+  env.exec(`local f = { sessions = {} } ns.db.chars[ns.charKey()].farm = f
+    f.sessions[1] = { id = "f1", state = "running", started = time() - 3600, day = ns.dayKey(time()), seg = time() - 600, acc = 3000, coins = 1000, vendor = 0, spent = 0, loot = {}, zone = "Brachland", zcur = "Brachland", zmark = time() - 600, zsecs = { Brachland = 3000 } }
+    ns.Farm.changed()`);
+  env.exec("Mock.fire('PLAYER_ENTERING_WORLD', false, true)"); // /reload: die laufende Sitzung bekommt Herzschlag und Probe wieder
+  env.advance(15);
+  ok("P160 eine laufende alte Sitzung (ohne Plätze) bekommt ihren ersten Platz beim nächsten Takt, ohne Fehler", env.ev("(function() local s = ns.Farm.current() return s.spots ~= nil and #s.spots >= 1 and s.pcur ~= nil end)()"), env.ev("ns.Farm.current().spots"));
+  same("P160 ohne Teilgebiet ist der Platz das Gebiet", p160Cur(env), "Brachland|");
+  env.exec("ns.Hub.show() ns.Hub.setTab('farm') ns.FarmTiny.refreshNow()");
+  env.advance(1);
+  env.exec("ns.Hub.setTab('gold')");
+  env.advance(1);
+  ok("P160 Farm-Reiter, Gold-Reiter und kleines Fenster zeichnen sich mit alter Sitzung", env.ev("ns.Hub.ui.frame:IsShown()"));
+  env.exec("ns.Farm.stop()");
+  env.clean("P160 alte Sitzungen");
 }
 
 const PLAN = [
@@ -17866,7 +18232,13 @@ const PLAN = [
   [ablaufP151_AtlasDa, BOTH],
   [ablaufP151_AtlasOhneKoordinaten, BOTH], // 0.15.1 Nachbesserung: Spiegeln nicht möglich
   [ablaufP151_Haerten, BOTH], // 0.15.1 nach dem Gutachten: hängender Durchgang, Leiste beim Foto, Ereignisse
-  [ablaufP160_Spiegel, BOTH], // 0.16.0 Vorab: Scroll-Kind im Spiegel
+  [ablaufP160_Plaetze, BOTH], // 0.16.0 Farmplätze: Wechsel nach 20 Sekunden, Instanz, Obergrenze, Pause, Kampf
+  [ablaufP160_Leichen, BOTH], // 0.16.0 Leichen, Leerlauf, Wert je Platz, keine GUIDs
+  [ablaufP160_Tageszeit, BOTH], // 0.16.0 Tagesabschnitte, Werktag und Wochenende
+  [ablaufP160_Konkurrenz, BOTH], // 0.16.0 Konkurrenz-Proben, geheime und fehlende Schnittstellen, vergebene Gegner, Kampf
+  [ablaufP160_Auswertung, BOTH], // 0.16.0 Rangliste, alte Sitzungen, Ausbeute, Reiter Gold
+  [ablaufP160_Tipps, BOTH], // 0.16.0 Live-Tipps: Reihenfolge, Drosselung, Kampf, Einstellung, Oberfläche
+  [ablaufP160_AlteSitzungen, BOTH], // 0.16.0 Sitzungen ohne Plätze
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
