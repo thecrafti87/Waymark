@@ -107,6 +107,7 @@ local function stepGame()
   addPath("api:GetSavedInstanceInfo", "GetSavedInstanceInfo")
   addPath("api:C_RaidLocks", "C_RaidLocks")
   addPath("api:ToggleLegacySystemUI", "ToggleLegacySystemUI")
+  addPath("api:Screenshot", "Screenshot") -- 0.15.1: der Vorführmodus nutzt sie, wenn es sie gibt
   addPath("api:C_Secrets", "C_Secrets")
   probe("value:WOW_PROJECT_ID", function()
     return _G.WOW_PROJECT_ID
@@ -303,6 +304,25 @@ local function stepErrors()
   end
 end
 
+-- 0.15.1: das letzte Vorführen (Fenster für Fenster steht in GoalHubDB.showcase.last)
+local function stepShowcase()
+  local last = ns.db and type(ns.db.showcase) == "table" and ns.db.showcase.last
+  if type(last) ~= "table" or #last == 0 then
+    return
+  end
+  local ok, failed, skipped = 0, 0, 0
+  for _, entry in ipairs(last) do
+    if entry.result == "ok" then
+      ok = ok + 1
+    elseif entry.result == "skipped" then
+      skipped = skipped + 1
+    else
+      failed = failed + 1
+    end
+  end
+  add("showcase", failed == 0 and "open" or "missing", string.format(L.diagShowcase, ok, failed, skipped))
+end
+
 local STEPS = {
   { "apis", stepApis },
   { "bank", stepBank },
@@ -316,6 +336,7 @@ local STEPS = {
   { "drops", stepDrops },
   { "stats", stepItemStats },
   { "events", stepEvents },
+  { "showcase", stepShowcase },
   { "errors", stepErrors },
 }
 

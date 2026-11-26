@@ -620,6 +620,10 @@ function Goals.seedIfNeeded()
   if not ns.db or ns.db.settings.goalsSeeded then
     return false
   end
+  -- 0.15.1: das Vorführen nur ansieht, es legt nichts an (der Vorschlag kommt beim nächsten normalen Öffnen)
+  if ns.Showcase and ns.Showcase.isRunning() then
+    return false
+  end
   local list = stored()
   local key = ns.charKey()
   if not list or not key or not ns.db.chars[key] then

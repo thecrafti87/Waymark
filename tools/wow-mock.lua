@@ -413,7 +413,7 @@ local ALLOWED = {
   FontString = union(REGION, list([[SetText GetText SetFont SetFontObject SetJustifyH SetJustifyV SetTextColor
     SetShadowColor SetShadowOffset SetWordWrap SetMaxLines SetNonSpaceWrap GetStringWidth GetStringHeight GetFont
     SetSpacing SetFormattedText GetUnboundedStringWidth GetWrappedWidth]])),
-  Texture = union(REGION, list([[SetTexture GetTexture SetColorTexture SetVertexColor SetTexCoord SetBlendMode
+  Texture = union(REGION, list([[SetTexture GetTexture SetColorTexture SetVertexColor SetTexCoord GetTexCoord SetBlendMode
     SetDesaturated SetRotation SetGradient SetGradientAlpha SetMask SetAtlas SetHorizTile SetVertTile
     AddMaskTexture CreateAnimationGroup SetSnapToPixelGrid SetTexelSnappingBias]])),
   Slider = union(FRAME, list([[SetOrientation SetMinMaxValues GetMinMaxValues SetValueStep GetValueStep SetValue
@@ -935,7 +935,23 @@ function frameMethods:SetAlpha(alpha) self._alpha = alpha end
 function frameMethods:SetDrawLayer(layer, sub) if M.capture then self._layer, self._sub = layer, sub or 0 end end
 function frameMethods:SetClipsChildren(flag) if M.capture then self._clips = flag and true or false end end
 function frameMethods:SetVertexColor(r, g, b, a) self._vertexRaw = { r, g, b, a } if M.capture then self._vertex = colorOf(r, g, b, a) end end
-function frameMethods:SetTexCoord(...) if M.capture then self._texCoord = { ... } end end
+-- 0.15.1: die Texturkoordinaten merkt der Mock immer (vier Zahlen: links, rechts, oben, unten; oder acht: oben links, unten links, oben rechts, unten rechts);
+-- GetTexCoord liefert immer acht Zahlen wie im Spiel
+local function texCoords8(a, b, c, d, e, f, g, h)
+  if e == nil then return { a, c, a, d, b, c, b, d } end
+  return { a, b, c, d, e, f, g, h }
+end
+function frameMethods:SetTexCoord(...)
+  self._tc = texCoords8(...)
+  if M.capture then self._texCoord = { ... } end
+end
+function frameMethods:SetHorizTile(flag) self._htile = flag and true or false end
+function frameMethods:SetVertTile(flag) self._vtile = flag and true or false end
+function frameMethods:GetTexCoord()
+  if M.atlasNoTexCoord then error("GetTexCoord gibt es in diesem Spiel nicht", 2) end
+  local tc = self._tc or { 0, 0, 0, 1, 1, 0, 1, 1 }
+  return tc[1], tc[2], tc[3], tc[4], tc[5], tc[6], tc[7], tc[8]
+end
 function frameMethods:SetAtlas(atlas, useAtlasSize)
   self._atlas = atlas -- immer merken: der Probelauf prüft damit, welche Grafik gesetzt ist
   -- 0.11.1: das Standard-Aussehen setzt keinen Buch-Atlas ("spellbook-...") mehr; der Probelauf zählt jeden Versuch mit
@@ -944,9 +960,13 @@ function frameMethods:SetAtlas(atlas, useAtlasSize)
     M.spellbookAtlasNames = M.spellbookAtlasNames or {}
     M.spellbookAtlasNames[atlas] = true
   end
-  if useAtlasSize and C_Texture then
+  if C_Texture then
     local info = C_Texture.GetAtlasInfo(atlas)
-    if info then self._w, self._h = info.width, info.height end
+    if info then
+      if useAtlasSize then self._w, self._h = info.width, info.height end
+      -- wie im Spiel: SetAtlas setzt die Texturkoordinaten des Atlas
+      if info.leftTexCoord then self._tc = texCoords8(info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord) end
+    end
   end
 end
 function frameMethods:SetDesaturated(flag) if M.capture then self._desat = flag and true or false end end
@@ -1124,6 +1144,7 @@ M.defaultEvents = {
   "LOOT_OPENED", "LOOT_CLOSED", -- 0.12.2 (Gegnertypen der Farm-Sitzung)
   "ZONE_CHANGED_NEW_AREA", -- 0.9.2 (Gebiete der Farm-Sitzung)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
+  "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", -- 0.15.1 (Vorführmodus)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
 }
 
@@ -2068,8 +2089,15 @@ local function installCommon()
 
   -- Atlanten (0.8.0): Mock.atlasMissing[name] = true lässt einen Atlas fehlen, Mock.atlasAll = false lässt alle fehlen
   M.atlasMissing = M.atlasMissing or {}
+  -- 0.15.1: diese fünf Namen des schlichten Metallrahmens gibt es in Forever nicht (aus den Spieldateien geprüft, Build 1.60.1.71139);
+  -- Mock.atlasNotInForever = false lässt sie wieder da sein
+  M.atlasNotInForever = {
+    ["!UI-Frame-SimpleMetal-EdgeRight"] = true, ["UI-Frame-SimpleMetal-CornerBottomLeft"] = true, ["UI-Frame-SimpleMetal-CornerBottomRight"] = true,
+    ["UI-Frame-SimpleMetal-CornerTopRight"] = true, ["_UI-Frame-SimpleMetal-EdgeBottom"] = true,
+  }
   C_Texture = { GetAtlasInfo = function(name)
     if type(name) ~= "string" or M.atlasAll == false or M.atlasMissing[name] then return nil end
+    if M.atlasNotInForever and M.atlasNotInForever[name] then return nil end
     -- Größen nur geschätzt (die echten kennt erst das Spiel)
     local w, h = 32, 32
     if string.find(name, "SimpleMetal-Corner", 1, true) then w, h = 28, 28
@@ -2080,7 +2108,10 @@ local function installCommon()
     elseif string.find(name, "search-border", 1, true) then w, h = 8, 22
     elseif string.find(name, "magnifyingglass", 1, true) then w, h = 12, 12
     end
-    return { width = w, height = h }
+    -- Ausschnitt im Bild: bewusst schief gewählt, damit ein Spiegeln im Probelauf zu erkennen ist
+    -- Mock.atlasNoTexCoord = true: weder die Atlas-Info noch GetTexCoord liefern Texturkoordinaten
+    if M.atlasNoTexCoord then return { width = w, height = h } end
+    return { width = w, height = h, leftTexCoord = 0.125, rightTexCoord = 0.875, topTexCoord = 0.25, bottomTexCoord = 0.75 }
   end }
   RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, MAGE = { r = 0.41, g = 0.80, b = 0.94 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
   function SetPortraitTexture(tex, unit)
@@ -2092,10 +2123,15 @@ local function installCommon()
   local SLOT_NAMES = { HeadSlot = 1, NeckSlot = 2, ShoulderSlot = 3, ShirtSlot = 4, ChestSlot = 5, WaistSlot = 6, LegsSlot = 7, FeetSlot = 8,
     WristSlot = 9, HandsSlot = 10, Finger0Slot = 11, Finger1Slot = 12, Trinket0Slot = 13, Trinket1Slot = 14, BackSlot = 15,
     MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18, TabardSlot = 19 }
+  -- Die Texturen der Plätze heißen im Spiel anders als die Plätze (Datei, klein geschrieben: interface/paperdoll/ui-paperdoll-slot-*.png)
+  local SLOT_TEXTURES = { HeadSlot = "Head", NeckSlot = "Neck", ShoulderSlot = "Shoulder", ShirtSlot = "Shirt", ChestSlot = "Chest", WaistSlot = "Waist",
+    LegsSlot = "Legs", FeetSlot = "Feet", WristSlot = "Wrists", HandsSlot = "Hands", Finger0Slot = "Finger", Finger1Slot = "RFinger",
+    Trinket0Slot = "Trinket", Trinket1Slot = "Trinket", BackSlot = "Rear", MainHandSlot = "MainHand", SecondaryHandSlot = "SecondaryHand",
+    RangedSlot = "Ranged", TabardSlot = "Tabard" }
   function GetInventorySlotInfo(name)
     local id = SLOT_NAMES[name]
     if not id then error("Unbekannter Platz " .. tostring(name), 2) end
-    return id, "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. name, false
+    return id, "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. SLOT_TEXTURES[name], false
   end
   function GetInventoryItemTexture(_, slot)
     read()
@@ -2748,6 +2784,25 @@ function M.setup(variant, opts)
     M.timerSeq = M.timerSeq + 1
     M.timers[#M.timers + 1] = { due = M.clockMs + floor(seconds * 1000 + 0.5), fn = fn, seq = M.timerSeq }
   end }
+
+  -- 0.15.1 (Vorführmodus): Screenshot() macht ein Bildschirmfoto; das Spiel meldet danach SCREENSHOT_SUCCEEDED oder SCREENSHOT_FAILED.
+  -- Mock.screenshotMode: "ok" (Bestätigung nach 0,3 s), "fail" (Fehlermeldung nach 0,3 s), "silent" (nie eine Meldung), "error" (die Funktion wirft).
+  -- opts.noScreenshot lässt die Funktion ganz fehlen. Mock.screenshotCalls zählt die Aufrufe. Mock.pressPrintKey() ist die Druck-Taste von Hand.
+  M.screenshotMode, M.screenshotCalls = "ok", 0
+  if not opts.noScreenshot then
+    function Screenshot()
+      M.screenshotCalls = M.screenshotCalls + 1
+      if M.screenshotMode == "error" then error("Screenshot ist geschützt") end
+      if M.screenshotMode == "ok" then
+        C_Timer.After(0.3, function() M.fire("SCREENSHOT_SUCCEEDED") end)
+      elseif M.screenshotMode == "fail" then
+        C_Timer.After(0.3, function() M.fire("SCREENSHOT_FAILED") end)
+      end
+    end
+  end
+  function M.pressPrintKey()
+    M.fire("SCREENSHOT_SUCCEEDED")
+  end
 
   if variant == "modern" then
     -- CreateColor und Texture:SetGradient(orientation, farbe, farbe) kennt die neue Schnittstelle; in "alt" fehlt CreateColor

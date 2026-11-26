@@ -8,6 +8,9 @@
 //   node tools/render-ui.mjs --only leiste,hub  nur diese Szenen
 //   node tools/render-ui.mjs --out <Ordner>     anderer Zielordner
 //   node tools/render-ui.mjs --look classic     klassisches Aussehen (0.6.0) nach design/spiegel/klassisch/ (npm run spiegel -- --look classic)
+//   node tools/render-ui.mjs --ohne-spielgrafik  ohne die echten Spielgrafiken (nur Ersatzflächen und Ersatzschrift)
+//   Echte Spielgrafiken und Schriften liegen NUR lokal (Ordner GOALHUB_SPIELGRAFIK, Standard siehe tools/spielgrafik.mjs), nie im Repo;
+//   die HTML-Dateien verweisen nur per file:///, es wird nichts eingebettet oder kopiert. Fehlendes bleibt Ersatz und steht am Ende in einer Liste.
 //   node tools/render-ui.mjs --look warm        Modern warm (0.7.x) nach design/spiegel/warm/ (Standard ist das Zauberbuch: design/spiegel/)
 //
 // Ablauf: Mock mit Zeichenhilfen (Mock.renderAids) -> Addon laden -> Szene herstellen -> Mock.dumpUI() liefert alle Rahmen und
@@ -20,6 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fengari from "fengari";
+import { createGfx, DEFAULT_DIR } from "./spielgrafik.mjs";
 
 const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
 
@@ -36,7 +40,20 @@ const LANG = argValue("--lang", "de");
 const ONLY = argValue("--only", "").split(",").map((s) => s.trim()).filter(Boolean);
 const LOOK_ARG = argValue("--look", "book");
 const LOOK = LOOK_ARG === "classic" ? "classic" : LOOK_ARG === "warm" ? "warm" : "book";
-const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? "design/spiegel" : `design/spiegel/${LANG}`) + (LOOK === "classic" ? "/klassisch" : LOOK === "warm" ? "/warm" : "")));
+// 0.15.1: Mit echter Spielgrafik schreibt der Spiegel nach design/spiegel-lokal/ (steht in .gitignore, die Seiten verweisen per file:/// auf lokale Dateien);
+// ins getrackte design/spiegel/ kommt nur, was ohne Spielgrafik entstanden ist (--ohne-spielgrafik oder Ordner fehlt).
+const GFX = createGfx({ dir: process.env.GOALHUB_SPIELGRAFIK || DEFAULT_DIR, enabled: !args.includes("--ohne-spielgrafik") });
+const BASE_DIR = GFX.active ? "design/spiegel-lokal" : "design/spiegel";
+const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? BASE_DIR : `${BASE_DIR}/${LANG}`) + (LOOK === "classic" ? "/klassisch" : LOOK === "warm" ? "/warm" : "")));
+{
+  // Getrackte Dateien bekommen nie file:///-Pfade: mit echter Spielgrafik nie nach design/spiegel/ schreiben, auch nicht mit --out
+  const tracked = path.resolve(root, "design/spiegel");
+  if (GFX.active && (OUT === tracked || OUT.startsWith(tracked + path.sep))) {
+    console.error(`Abbruch: Mit echter Spielgrafik darf nicht nach ${tracked} geschrieben werden (getrackte Dateien bekommen keine file:///-Pfade). Nimm design/spiegel-lokal/ oder --ohne-spielgrafik.`);
+    process.exit(1);
+  }
+  console.log(`Spiegel: ${GFX.active ? "mit echter Spielgrafik (lokal, nicht im Repo)" : "ohne Spielgrafik (Ersatz)"}, Ausgabe nach ${OUT}`);
+}
 const SCREEN = { w: 1600, h: 900 };
 
 // ---------------------------------------------------------------------------
@@ -285,6 +302,15 @@ class Layout {
   textMetrics(n, width) {
     const size = this.fontSize(n) * this.scale(n);
     const lines = stripCodes(n.text || "").split("\n");
+    // Echte Schrift: Breite aus den Tabellen der TTF-Datei, Umbruch an Leerzeichen (sonst die Schätzung unten)
+    const fontPath = n.font?.path || "FRIZQT__";
+    if (GFX.active && GFX.measure(fontPath, "x", size) != null) {
+      const widths = lines.map((l) => GFX.measure(fontPath, l, size));
+      let real = 0;
+      for (const line of lines) real += n.wordWrap !== false && width ? GFX.wrapLines(fontPath, line, size, Math.max(width, 1)) : 1;
+      if (n.maxLines) real = Math.min(real, n.maxLines);
+      return { width: Math.max(...widths), height: real * size * LINE_HEIGHT, lines: real };
+    }
     const widest = Math.max(...lines.map((l) => [...l].length)) * CHAR_WIDTH * size;
     let count = 0;
     for (const line of lines) {
@@ -513,8 +539,10 @@ function wowHtml(text) {
   return out + "</span>".repeat(open);
 }
 
-const fontFamily = (p) => (/ARIALN/i.test(p || "") ? "'Arial Narrow',Arial,sans-serif" : /MORPHEUS/i.test(p || "") ? "'Palatino Linotype','Book Antiqua',Georgia,serif" : "Georgia,'Times New Roman',serif");
-const fontExtra = (p) => (/MORPHEUS/i.test(p || "") ? ";font-style:italic;font-weight:600" : "");
+const fallbackFamily = (p) => (/ARIALN/i.test(p || "") ? "'Arial Narrow',Arial,sans-serif" : /MORPHEUS/i.test(p || "") ? "'Palatino Linotype','Book Antiqua',Georgia,serif" : "Georgia,'Times New Roman',serif");
+// Mit der echten Schrift aus dem lokalen Ordner (ohne Pfad gilt Friz Quadrata wie im Spiel); sonst der Ersatz
+const fontFamily = (p) => GFX.fontFamily?.(p || "FRIZQT__", fallbackFamily(p)) || fallbackFamily(p);
+const fontExtra = (p) => (!GFX.fontFamily?.(p || "FRIZQT__", "") && /MORPHEUS/i.test(p || "") ? ";font-style:italic;font-weight:600" : "");
 
 // Texturpfad -> Ersatzfläche. Liefert { css, label } oder null, wenn der Pfad nicht erkannt wird.
 function textureStand(tex, vertex, ctx) {
@@ -773,17 +801,26 @@ function renderStage(dump, opts = {}) {
     }
 
     if (n.kind === "Texture") {
+      let realTex = null;
+      let desatDone = false;
       if (n.gradient) {
         const { from: c1, to: c2 } = n.gradient;
         const dir = String(n.gradient.orientation).toUpperCase() === "HORIZONTAL" ? "to right" : "to top";
         css = `background:linear-gradient(${dir},${rgba(c1)},${rgba(c2)})`;
       } else if (n.color) {
         css = `background:${rgba(n.color)}`;
+      } else if (n.texture != null && GFX.active && !(typeof n.texture === "string" && /WHITE8X8/i.test(n.texture)) && (realTex = GFX.textureCss(n.texture, n.texCoord, n.vertex, r, n.desat))) {
+        css = realTex.css;
+        desatDone = true;
       } else if (n.texture != null) {
         const st = typeof n.texture === "number" ? { css: "background:repeating-linear-gradient(45deg,#555 0 4px,#444 4px 8px);opacity:.8", label: "#" + n.texture } : textureStand(n.texture, n.vertex, lay);
         css = st.css;
         if (st.text) inner = esc(st.text);
         if (st.label) inner = `<i class="lbl">${esc(st.label)}</i>`;
+      } else if (n.atlas && GFX.active && (realTex = GFX.atlasHtml(n.atlas, n.texCoord, n.vertex, r, es, n.desat))) {
+        css = realTex.css;
+        inner = realTex.inner;
+        desatDone = true;
       } else if (n.atlas) {
         const stand = ATLAS_CSS[n.atlas];
         if (stand) {
@@ -795,7 +832,7 @@ function renderStage(dump, opts = {}) {
           lay.warn(`Atlas nicht nachgebaut (Ersatzfläche): ${n.atlas}`);
         }
       }
-      if (n.desat) css += ";filter:grayscale(1)";
+      if (n.desat && !desatDone) css += ";filter:grayscale(1)";
       if (String(n.blend).toUpperCase() === "ADD") css += ";mix-blend-mode:screen";
     } else if (n.kind === "FontString") {
       const fs = (n.font?.size || 12) * es;
@@ -1472,6 +1509,43 @@ const SCENES = [
       return stages;
     },
   },
+  {
+    id: "vorfuehren",
+    title: "Vorführmodus: die Hinweisleiste",
+    intro: "Die kleine Leiste oben beim Vorführen (0.15.1): im automatischen Weg mit Fortschritt und „Abbrechen“, im Weg von Hand mit dem Hinweis auf die Druck-Taste und dem Knopf „Weiter“, dazu dieselbe Leiste in einem langen Stationsnamen.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      const stages = [];
+      const only = ["GoalHubShowcaseBar"];
+      const shot = (title) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title, padding: 20 }) });
+      env.exec("ns.Showcase.start()");
+      env.advance(0.3);
+      shot("Automatischer Weg: Fortschritt „1 von 15“, Knopf „Abbrechen“");
+      // von Hand: kein Screenshot() mehr, nach 3 Sekunden ohne Bestätigung
+      env.exec("ns.Showcase.abort('user') Mock.screenshotMode = 'silent' ns.Showcase.start()");
+      env.advance(1.3);
+      env.advance(3.2);
+      shot("Weg von Hand (nach 3 s ohne Bestätigung): Hinweis zur Druck-Taste, Knopf „Weiter“");
+      env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+      env.advance(0.8);
+      env.advance(1.2);
+      env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+      env.advance(0.8);
+      env.advance(1.2);
+      env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
+      env.advance(0.8);
+      env.advance(1.2);
+      shot("Station 4: weiter von Hand");
+      env.exec("ns.Showcase.abort('user') ns.db.settings.language = 'en' ns.setLanguage('en') Mock.screenshotMode = 'silent' ns.Showcase.start()");
+      env.advance(1.3);
+      env.advance(3.2);
+      shot("Englisch, von Hand");
+      env.exec("ns.Showcase.abort('user')");
+      return stages;
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -1527,7 +1601,8 @@ document.getElementById('zoom').dispatchEvent(new Event('change'));
 const only=/^#s(\\d+)$/.exec(location.hash);if(only){document.querySelectorAll('.stagewrap').forEach((e,i)=>{if(i!==+only[1]-1)e.style.display='none'})}
 `;
 
-const APPROX = "Spiegel: Spielgrafiken angenähert";
+const APPROX = GFX.active ? "Spiegel: echte Spielgrafik, Rest Ersatz" : "Spiegel: Spielgrafiken angenähert";
+const GFX_FOOTER = GFX.active ? GFX.footer() : "Spielgrafik: nicht aktiv (Ersatzflächen und Ersatzschrift).";
 const NOT_CAN = `Was der Spiegel nicht kann: echte Blizzard-Texturen (Knöpfe, Rahmen, Symbole sind Ersatzflächen), die genaue Schriftbreite (Friz Quadrata wird als Georgia gezeichnet, Textbreiten sind geschätzt), Animationen, Darüberfahren und Drücken, Schriftglättung des Spiels, UI-Skalierung des Spielers. Er zeigt, was der Code baut (Anker, Größen, Farben, Texte, Reihenfolge) – ob es im Spiel genauso aussieht, muss weiter im Spiel geprüft werden.`;
 
 function pageHtml({ title, intro, stages, back = true }) {
@@ -1546,16 +1621,18 @@ ${s.html}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GoalHub Spiegel – ${esc(title)}</title>
-<style>${CSS}</style>
+<style>${CSS}
+${GFX.fontFaceCss?.() || ""}</style>
 </head>
 <body>
+${GFX.defsHtml?.() || ""}
 <div class="ctl"><b>GoalHub Spiegel</b>${back ? '<a href="index.html">Übersicht</a>' : ""}
 <label><input type="checkbox" id="frames"> Rahmen der Frames zeigen</label>
 <label>Zoom <select id="zoom"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1" selected>100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></label>
 <span id="hover">Mit der Maus über ein Teil fahren: Name, Art, Datei:Zeile, Maße</span></div>
-<div class="intro">${esc(title)} – ${esc(intro)} Version ${esc(VERSION)}, Sprache ${LANG}.${LOOK === "book" ? ` <b>${APPROX}</b> (Metallrahmen und Knöpfe des Spiels sind hier Ersatzflächen).` : ""}</div>
+<div class="intro">${esc(title)} – ${esc(intro)} Version ${esc(VERSION)}, Sprache ${LANG}.${LOOK === "book" ? ` <b>${APPROX}</b> ${GFX.active ? "" : "(Metallrahmen und Knöpfe des Spiels sind hier Ersatzflächen)."}` : ""}</div>
 ${stageHtml}
-<footer>${esc(NOT_CAN)}</footer>
+<footer>${esc(GFX_FOOTER)}<br>${esc(NOT_CAN)}</footer>
 <script>${SCRIPT}</script>
 </body></html>
 `;
@@ -1605,6 +1682,12 @@ if (!ONLY.length || ONLY.length === SCENES.length) {
 console.log(`Spiegel geschrieben: ${OUT}`);
 for (const f of fs.readdirSync(OUT).filter((f) => f.endsWith(".html"))) console.log("  " + path.join(OUT, f));
 const warnings = [...sceneWarnings.map((w) => "Szene: " + w), ...allWarnings];
+if (GFX.active) {
+  console.log(`Spielgrafik: ${GFX.used} Teile mit echter Grafik, ${GFX.missing.size} fehlende Spielgrafik${GFX.missing.size ? " (bleibt Ersatz):" : "."}`);
+  for (const m of [...GFX.missing].sort()) console.log("  - " + m);
+} else {
+  console.log("Spielgrafik: nicht aktiv (Ordner fehlt oder --ohne-spielgrafik)");
+}
 console.log(`Warnungen: ${warnings.length}`);
 for (const w of warnings.slice(0, 40)) console.log("  - " + w);
 if (warnings.length > 40) console.log(`  ... und ${warnings.length - 40} weitere`);

@@ -789,6 +789,41 @@ function Tiny.toggle()
   return true
 end
 
+-- 0.15.1 (Vorführmodus): gibt es etwas zu zeigen (eine laufende oder die neueste beendete Sitzung, und das Fenster ist nicht ausgeschaltet)?
+function Tiny.canPreview()
+  if not ns.db or settings().tiny == false then
+    return false
+  end
+  if pick() then
+    return true
+  end
+  local newest = ns.Farm.list()[1]
+  return newest ~= nil and newest.state == "ended"
+end
+
+-- Zeigt das Fenster zum Ansehen, ohne etwas zu ändern. Liefert einen Merker für Tiny.previewEnd (oder nil, wenn es nichts zu zeigen gibt).
+function Tiny.preview()
+  if not Tiny.canPreview() then
+    return nil
+  end
+  local token = { dismissed = ui.dismissedId, ended = ui.endedId }
+  ui.dismissedId = nil
+  if not pick() then
+    ui.endedId = ns.Farm.list()[1].id
+  end
+  Tiny.refreshNow()
+  return token
+end
+
+-- Stellt den Zustand von vorher wieder her (weggeklickt oder nicht, welche beendete Sitzung)
+function Tiny.previewEnd(token)
+  if type(token) ~= "table" then
+    return
+  end
+  ui.dismissedId, ui.endedId = token.dismissed, token.ended
+  Tiny.refresh()
+end
+
 -- Zeigt oder verbirgt das Fenster je nach Sitzung und Einstellung
 function Tiny.refresh()
   local s = ns.db and pick() or nil

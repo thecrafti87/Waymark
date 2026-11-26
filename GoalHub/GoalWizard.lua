@@ -2590,6 +2590,37 @@ function Wizard.openLibrary()
   goLibrary()
 end
 
+-- 0.15.1 (Vorführmodus): ist der Ablauf offen? Schließen ohne Rückfrage (er hat nichts Eigenes zu sichern)
+function Wizard.isOpen()
+  return ui.frame ~= nil and ui.frame:IsShown() == true
+end
+
+function Wizard.hide()
+  if ui.frame then
+    ui.frame:Hide()
+  end
+end
+
+-- 0.15.1 (Vorführmodus): der Stand des Filters "Nur Passendes" (nur im Speicher)
+function Wizard.libraryFit()
+  return lib.fit == true
+end
+
+-- 0.15.1 (Vorführmodus): die Seite der Liste (nur im Speicher)
+function Wizard.libraryPage()
+  return lib.page or 1
+end
+
+-- 0.15.1 (Vorführmodus): setzt den Filter "Nur Passendes" der Seite "Fertige Ziele" und liefert den bisherigen Stand (nur im Speicher)
+function Wizard.setLibraryFit(on, page)
+  local before = lib.fit == true
+  lib.fit, lib.page = on == true, page or 1
+  if Wizard.isOpen() and not inCombat() then
+    render()
+  end
+  return before
+end
+
 ns.addHook("language", applyTexts)
 
 -- Im Kampf bleibt das Fenster offen, die Knöpfe sind aus ("Im Kampf geht das nicht, gleich wieder")
