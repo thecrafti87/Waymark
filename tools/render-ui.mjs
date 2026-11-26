@@ -40,9 +40,21 @@ const LANG = argValue("--lang", "de");
 const ONLY = argValue("--only", "").split(",").map((s) => s.trim()).filter(Boolean);
 const LOOK_ARG = argValue("--look", "book");
 const LOOK = LOOK_ARG === "classic" ? "classic" : LOOK_ARG === "warm" ? "warm" : "book";
-const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? "design/spiegel" : `design/spiegel/${LANG}`) + (LOOK === "classic" ? "/klassisch" : LOOK === "warm" ? "/warm" : "")));
-const SCREEN = { w: 1600, h: 900 };
+// 0.15.1: Mit echter Spielgrafik schreibt der Spiegel nach design/spiegel-lokal/ (steht in .gitignore, die Seiten verweisen per file:/// auf lokale Dateien);
+// ins getrackte design/spiegel/ kommt nur, was ohne Spielgrafik entstanden ist (--ohne-spielgrafik oder Ordner fehlt).
 const GFX = createGfx({ dir: process.env.GOALHUB_SPIELGRAFIK || DEFAULT_DIR, enabled: !args.includes("--ohne-spielgrafik") });
+const BASE_DIR = GFX.active ? "design/spiegel-lokal" : "design/spiegel";
+const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? BASE_DIR : `${BASE_DIR}/${LANG}`) + (LOOK === "classic" ? "/klassisch" : LOOK === "warm" ? "/warm" : "")));
+{
+  // Getrackte Dateien bekommen nie file:///-Pfade: mit echter Spielgrafik nie nach design/spiegel/ schreiben, auch nicht mit --out
+  const tracked = path.resolve(root, "design/spiegel");
+  if (GFX.active && (OUT === tracked || OUT.startsWith(tracked + path.sep))) {
+    console.error(`Abbruch: Mit echter Spielgrafik darf nicht nach ${tracked} geschrieben werden (getrackte Dateien bekommen keine file:///-Pfade). Nimm design/spiegel-lokal/ oder --ohne-spielgrafik.`);
+    process.exit(1);
+  }
+  console.log(`Spiegel: ${GFX.active ? "mit echter Spielgrafik (lokal, nicht im Repo)" : "ohne Spielgrafik (Ersatz)"}, Ausgabe nach ${OUT}`);
+}
+const SCREEN = { w: 1600, h: 900 };
 
 // ---------------------------------------------------------------------------
 // Lua-Umgebung (kleine Fassung der Hilfen aus tools/smoke.mjs)

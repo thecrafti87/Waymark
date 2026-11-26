@@ -945,7 +945,10 @@ function frameMethods:SetTexCoord(...)
   self._tc = texCoords8(...)
   if M.capture then self._texCoord = { ... } end
 end
+function frameMethods:SetHorizTile(flag) self._htile = flag and true or false end
+function frameMethods:SetVertTile(flag) self._vtile = flag and true or false end
 function frameMethods:GetTexCoord()
+  if M.atlasNoTexCoord then error("GetTexCoord gibt es in diesem Spiel nicht", 2) end
   local tc = self._tc or { 0, 0, 0, 1, 1, 0, 1, 1 }
   return tc[1], tc[2], tc[3], tc[4], tc[5], tc[6], tc[7], tc[8]
 end
@@ -2106,6 +2109,8 @@ local function installCommon()
     elseif string.find(name, "magnifyingglass", 1, true) then w, h = 12, 12
     end
     -- Ausschnitt im Bild: bewusst schief gewählt, damit ein Spiegeln im Probelauf zu erkennen ist
+    -- Mock.atlasNoTexCoord = true: weder die Atlas-Info noch GetTexCoord liefern Texturkoordinaten
+    if M.atlasNoTexCoord then return { width = w, height = h } end
     return { width = w, height = h, leftTexCoord = 0.125, rightTexCoord = 0.875, topTexCoord = 0.25, bottomTexCoord = 0.75 }
   end }
   RAID_CLASS_COLORS = { HUNTER = { r = 0.67, g = 0.83, b = 0.45 }, MAGE = { r = 0.41, g = 0.80, b = 0.94 }, WARRIOR = { r = 0.78, g = 0.61, b = 0.43 } }
@@ -2118,10 +2123,15 @@ local function installCommon()
   local SLOT_NAMES = { HeadSlot = 1, NeckSlot = 2, ShoulderSlot = 3, ShirtSlot = 4, ChestSlot = 5, WaistSlot = 6, LegsSlot = 7, FeetSlot = 8,
     WristSlot = 9, HandsSlot = 10, Finger0Slot = 11, Finger1Slot = 12, Trinket0Slot = 13, Trinket1Slot = 14, BackSlot = 15,
     MainHandSlot = 16, SecondaryHandSlot = 17, RangedSlot = 18, TabardSlot = 19 }
+  -- Die Texturen der Plätze heißen im Spiel anders als die Plätze (Datei, klein geschrieben: interface/paperdoll/ui-paperdoll-slot-*.png)
+  local SLOT_TEXTURES = { HeadSlot = "Head", NeckSlot = "Neck", ShoulderSlot = "Shoulder", ShirtSlot = "Shirt", ChestSlot = "Chest", WaistSlot = "Waist",
+    LegsSlot = "Legs", FeetSlot = "Feet", WristSlot = "Wrists", HandsSlot = "Hands", Finger0Slot = "Finger", Finger1Slot = "RFinger",
+    Trinket0Slot = "Trinket", Trinket1Slot = "Trinket", BackSlot = "Rear", MainHandSlot = "MainHand", SecondaryHandSlot = "SecondaryHand",
+    RangedSlot = "Ranged", TabardSlot = "Tabard" }
   function GetInventorySlotInfo(name)
     local id = SLOT_NAMES[name]
     if not id then error("Unbekannter Platz " .. tostring(name), 2) end
-    return id, "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. name, false
+    return id, "Interface\\PaperDoll\\UI-PaperDoll-Slot-" .. SLOT_TEXTURES[name], false
   end
   function GetInventoryItemTexture(_, slot)
     read()

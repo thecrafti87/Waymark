@@ -346,6 +346,8 @@ end
 local function barAlpha(value)
   if ui.frame then
     Compat.callMethod(ui.frame, "SetAlpha", value)
+    -- unsichtbar heißt auch: kein Klick darf an der Leiste hängen bleiben (sie liegt über den Fenstern)
+    Compat.callMethod(ui.frame, "EnableMouse", value > 0)
   end
 end
 
@@ -357,7 +359,8 @@ local function refreshBar()
   local station = run.list[run.index]
   local name = station and station.title() or ""
   local manual = run.stage == "manual"
-  layoutBar(manual and "bottom" or "top")
+  -- Die Lage folgt dem Weg (Auto: oben, von Hand: unten), nicht dem Schritt: im Weg von Hand springt die Leiste nie
+  layoutBar(run.mode == "manual" and "bottom" or "top")
   if manual then
     ui.title:SetText(string.format(L.showManualLine, run.index, #run.list, name))
   else
@@ -382,8 +385,9 @@ local function now()
   return (type(time) == "function") and time() or 0
 end
 
+-- Hängt der Durchgang? Nur automatische Schritte zählen: wer auf den Spieler wartet (Stadium "manual"), darf beliebig lange warten.
 local function stale(r)
-  return now() - (r.progressAt or 0) > STALE
+  return r.stage ~= "manual" and now() - (r.progressAt or 0) > STALE
 end
 
 local function record(station, result)

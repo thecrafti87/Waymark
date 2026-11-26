@@ -1,6 +1,6 @@
 // Echte Spielgrafik für den Spiegel (tools/render-ui.mjs) – nur lokal.
 //
-// Die Dateien liegen in einem Ordner AUSSERHALB des Repos (Standard C:\Users\benja\Werkzeuge\goalhub-spielgrafik, über die Umgebungsvariable
+// Die Dateien liegen in einem Ordner AUSSERHALB des Repos (Standard <Benutzerordner>\Werkzeuge\goalhub-spielgrafik, über die Umgebungsvariable
 // GOALHUB_SPIELGRAFIK änderbar): interface/**/*.png (Pfade kleingeschrieben wie im Spiel), fonts/*.ttf und atlas.json. Sie gehören Blizzard:
 // nichts davon kommt ins Repo, ins Paket oder in die HTML-Dateien. Die Seiten verweisen nur per file:///-Adresse auf den Ordner.
 //
@@ -14,9 +14,10 @@
 //   gfx.atlasHtml(...)            Ersatz für SetAtlas(name) mit Ausschnitt aus atlas.json, Kacheln für Kanten
 //   gfx.missing                   was gesucht wurde und fehlte (für die Liste am Ende)
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
-export const DEFAULT_DIR = "C:\\Users\\benja\\Werkzeuge\\goalhub-spielgrafik";
+export const DEFAULT_DIR = path.join(os.homedir(), "Werkzeuge", "goalhub-spielgrafik");
 
 // Die Schriften des Spiels: Dateiname ohne Endung (klein) -> Familienname im CSS
 const FONT_FILES = ["frizqt__", "arialn", "morpheus", "skurri", "frizqt___cyr", "morpheus_cyr", "skurri_cyr"];
@@ -278,13 +279,14 @@ export function createGfx({ dir, enabled }) {
     };
     let css = "";
     let inner = "";
-    if ((a.flags & 4) && rect.w > 0) {
+    const mirroredPart = crop && (crop.flipH || crop.flipV); // gespiegelte Teile streckt das Spiel (kein Kacheln, siehe Skin.lua)
+    if ((a.flags & 4) && rect.w > 0 && !mirroredPart) {
       // waagrecht gekachelt
       const tile = Math.max(1, (a.w || cw) * es);
       const n = Math.ceil(rect.w / tile);
       css = "overflow:hidden";
       for (let i = 0; i < n; i++) inner += `<i style="position:absolute;left:${num(i * tile)}px;top:0;width:${num(tile)}px;height:100%;${piece(tile, rect.h)}"></i>`;
-    } else if ((a.flags & 2) && rect.h > 0) {
+    } else if ((a.flags & 2) && rect.h > 0 && !mirroredPart) {
       const tile = Math.max(1, (a.h || ch) * es);
       const n = Math.ceil(rect.h / tile);
       css = "overflow:hidden";

@@ -10223,7 +10223,7 @@ function ablaufB5_Charakterseite(env) {
   same("B5 beim erneuten Öffnen setzt OnShow den Spieler noch einmal", [e.ev(`${P}.model:IsShown()`), e.ev("Mock.modelSetUnits")], [true, 1]);
   // Plätze: Kopf (Gegenstand 1003) und Fernkampf (1002) sind belegt, alles andere leer
   same("B5 Plätze: Kopf und Fernkampf belegt mit Symbol, Hals leer mit Leer-Textur des Platzes", [e.ev(`${P}.slots[1].hasItem`), e.ev(`${P}.slots[1].icon._texture`), e.ev(`${P}.slots[18].hasItem`), e.ev(`${P}.slots[2].hasItem`), e.ev(`${P}.slots[2].icon._texture`)],
-    [true, "Interface\\Icons\\Mock_1003", true, false, "Interface\\PaperDoll\\UI-PaperDoll-Slot-NeckSlot"]);
+    [true, "Interface\\Icons\\Mock_1003", true, false, "Interface\\PaperDoll\\UI-PaperDoll-Slot-Neck"]);
   same("B5 Plätze: belegt gilt als voll sichtbar, leer als blass", [e.ev(`${P}.slots[1].icon._alpha`), e.ev(`${P}.slots[2].icon._alpha`)], [1, 0.55]);
   // Qualität -> Rahmenfarbe
   e.exec("Mock.items[1003].quality = 4 ns.Hub.refresh()");
@@ -17279,8 +17279,10 @@ function ablaufP151_VonHand(env) {
   // Weiter ohne Bestätigung: nicht bestätigt (fehlgeschlagen)
   env.exec("ns.Showcase.ui.next._scripts.OnClick(ns.Showcase.ui.next)");
   same("P151 Hand: Weiter ohne Bestätigung gilt als nicht bestätigt", showRan(env), ["ok", "failed"]);
+  same("P151 N-E: die Leiste bleibt im Weg von Hand unten, auch in der Pause nach dem Schritt", env.ev("ns.Showcase.ui.layout"), "bottom");
   env.advance(0.8);
   env.advance(1.2);
+  same("P151 N-E: auch beim Öffnen der nächsten Station springt die Leiste nicht", env.ev("ns.Showcase.ui.layout"), "bottom");
   same("P151 Hand: Station 3 (Stand) zeigt das Hauptfenster", [showBarText(env), env.ev("ns.Hub.currentTab()")], [`Station 3 von ${N}: Hauptfenster: Stand – drück jetzt die Druck-Taste`, "stock"]);
   // Zur Bibliothek vorspulen, mit Weiter
   for (let i = 3; i < 8; i++) {
@@ -17398,8 +17400,9 @@ function ablaufP151_Haerten(env) {
   same("P151 M2: vor dem Foto ist die Leiste sichtbar, oben", [alpha(), env.ev("ns.Showcase.ui.layout")], [1, "top"]);
   env.advance(1.25);
   same("P151 M2: beim Foto ist die Leiste unsichtbar", [env.ev("Mock.screenshotCalls"), alpha()], [1, 0]);
+  same("P151 N-F: unsichtbar heißt auch: keine Maus an der Leiste", env.ev("ns.Showcase.ui.frame._mouse"), false);
   env.advance(0.3);
-  same("P151 M2: nach der Bestätigung wieder sichtbar", alpha(), 1);
+  same("P151 M2: nach der Bestätigung wieder sichtbar, die Maus wieder an", [alpha(), env.ev("ns.Showcase.ui.frame._mouse")], [1, true]);
   env.exec("ns.Showcase.abort('user')");
   env.advance(5);
   // M2: ohne Bestätigung: nach dem Zeitablauf wieder sichtbar, jetzt die schmale Zeile unten
@@ -17408,7 +17411,7 @@ function ablaufP151_Haerten(env) {
   env.advance(1.25);
   same("P151 M2: beim Foto unsichtbar (ohne Antwort)", alpha(), 0);
   env.advance(3.1);
-  same("P151 M2: nach 3 s ohne Antwort wieder sichtbar, schmale Zeile unten", [alpha(), env.ev("ns.Showcase.ui.layout"), showBool(env, "ns.Showcase.ui.hint:IsShown()")], [1, "bottom", false]);
+  same("P151 M2: nach 3 s ohne Antwort wieder sichtbar (Maus an), schmale Zeile unten", [alpha(), env.ev("ns.Showcase.ui.frame._mouse"), env.ev("ns.Showcase.ui.layout"), showBool(env, "ns.Showcase.ui.hint:IsShown()")], [1, true, "bottom", false]);
 
   // N3: die späte Antwort auf das Foto dieser Station: ok, und der Auto-Weg geht weiter
   env.exec("Mock.pressPrintKey()");
@@ -17470,14 +17473,28 @@ function ablaufP151_Haerten(env) {
   env.advance(30);
   env.exec("ns.lastErrors = {}");
 
-  // M1: der Wächter: ohne Fortschritt über 5 Minuten bricht der Durchgang ab
+  // N-D: wer auf den Spieler wartet (von Hand), darf beliebig lange warten: der Wächter gilt nur für automatische Schritte
   env.exec("Mock.screenshotMode = 'silent' ns.db.showcase = nil");
   env.slash("/goalhub vorführen");
   env.advance(1.25);
   env.advance(3.1);
-  same("P151 M1: Durchgang wartet von Hand", env.ev("ns.Showcase.isRunning()"), true);
+  same("P151 N-D: Durchgang wartet von Hand", env.ev("ns.Showcase.isRunning()"), true);
+  env.advance(400);
+  same("P151 N-D: nach über 6 Minuten Warten auf den Spieler noch da, die Leiste steht", [env.ev("ns.Showcase.isRunning()"), showBool(env, SHOW_WINDOWS.showBar)], [true, true]);
+  env.exec("Mock.pressPrintKey()");
+  env.advance(0.8);
+  same("P151 N-D: danach geht es weiter (späte Antwort: ok)", [showRan(env), env.ev("ns.Showcase.isRunning()")], [["ok"], true]);
+  env.exec("ns.Showcase.abort('user')");
+  env.advance(5);
+
+  // M1: der Wächter: ein automatischer Schritt ohne Fortschritt über 5 Minuten bricht den Durchgang ab
+  // (hier fehlt der Zeitgeber der 3-Sekunden-Frist: der Durchgang bliebe im Stadium "Warten auf das Foto" stehen)
+  env.exec("Mock.screenshotMode = 'silent' ns.db.showcase = nil");
+  env.slash("/goalhub vorführen");
+  env.advance(1.25);
+  env.exec("local keep = {} for _, t in ipairs(Mock.timers) do if t.due - Mock.clockMs > 5000 then keep[#keep + 1] = t end end Mock.timers = keep");
   env.advance(250);
-  same("P151 M1: nach 4 Minuten noch da", env.ev("ns.Showcase.isRunning()"), true);
+  same("P151 M1: nach 4 Minuten ohne Fortschritt noch da", env.ev("ns.Showcase.isRunning()"), true);
   env.advance(80);
   same("P151 M1: nach über 5 Minuten ohne Fortschritt abgebrochen, wiederhergestellt", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, hub: true, bar: true }]);
   env.exec("ns.lastErrors = {}");
@@ -17517,11 +17534,35 @@ function ablaufP151_Atlas(env) {
   same("P151 Atlas: untere Kante: obere Kante senkrecht gespiegelt", metal("bottom"), [true, "_UI-Frame-SimpleMetal-EdgeTop", V]);
   same("P151 Atlas: rechte Kante: linke Kante waagrecht gespiegelt", metal("rightEdge"), [true, "!UI-Frame-SimpleMetal-EdgeLeft", H]);
   same("P151 Atlas: obere und linke Kante echt", [metal("top")[2], metal("leftEdge")[2]], [TL, TL]);
+  const tiles = env.ev("(function() local m = ns.Hub.ui.menu.goalhubWin.metal return { m.top._htile == true, m.leftEdge._vtile == true, m.bottom._htile == true, m.rightEdge._vtile == true, m.bottom._vtile == true, m.rightEdge._htile == true } end)()");
+  same("P151 Atlas M-A: echte Kanten kacheln, die gespiegelten (unten, rechts) werden gestreckt", tiles, [true, true, false, false, false, false]);
   env.exec("Mock.clearChat() Mock.slash('/goalhub atlas')");
   ok("P151 Atlas: /goalhub atlas nennt die gespiegelten Teile", env.chat().includes("spiegelt sie aus den vorhandenen") && FIVE.every((n) => env.chat().includes(n)), env.chat());
   ok("P151 Atlas: und meldet sie nicht als fehlend", !env.chat().includes("Einzelne Spielgrafiken fehlen"), env.chat());
   ok("P151 Atlas: die Größenliste kennt die gespiegelten Namen mit der Größe ihrer Quelle", env.ev("ns.Skin.sizeLines()").some((l) => l === "UI-Frame-SimpleMetal-CornerBottomRight: 28 × 28"), env.ev("ns.Skin.sizeLines()"));
+  // N-B: scheitert das Spiegeln beim Bauen (die Koordinaten sind plötzlich nicht lesbar), bleibt das Teil leer statt ungespiegelt
+  env.exec("Mock.atlasNoTexCoord = true")
+  const parts = env.ev("(function() local f = CreateFrame('Frame') f:SetSize(300, 200) local m = ns.Skin.smallMetal(f) local function e(t) return { t.goalhubEmpty == true, t._texture == nil, t:IsShown() } end return { tl = e(m.tl), tr = e(m.tr), bl = e(m.bl), br = e(m.br), bottom = e(m.bottom), rightEdge = e(m.rightEdge), top = e(m.top) } end)()");
+  same("P151 Atlas N-B: misslingt das Spiegeln, sind die gespiegelten Teile leer und versteckt", [parts.tr, parts.bl, parts.br, parts.bottom, parts.rightEdge], Array(5).fill([true, true, false]));
+  same("P151 Atlas N-B: die echten Teile bleiben", [parts.tl[0], parts.top[0]], [false, false]);
   env.clean("P151 Atlas");
+}
+
+// N-B: lassen sich die Texturkoordinaten gar nicht lesen, meldet has() die gespiegelten Namen nicht als vorhanden: der normale Rahmen gilt, /goalhub atlas sagt es
+function ablaufP151_AtlasOhneKoordinaten(env) {
+  env.boot({ before: "Mock.atlasNoTexCoord = true" });
+  env.advance(2);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  const FIVE = ["!UI-Frame-SimpleMetal-EdgeRight", "UI-Frame-SimpleMetal-CornerBottomLeft", "UI-Frame-SimpleMetal-CornerBottomRight", "UI-Frame-SimpleMetal-CornerTopRight", "_UI-Frame-SimpleMetal-EdgeBottom"];
+  same("P151 Atlas ohne Koordinaten: nichts gilt als gespiegelt", [env.ev("#ns.Skin.mirrored()"), FIVE.some((n) => env.ev(`ns.Skin.has(${JSON.stringify(n)})`))], [0, false]);
+  same("P151 Atlas ohne Koordinaten: alle fünf gelten als nicht spiegelbar", env.ev("ns.Skin.unmirrorable()").sort(), [...FIVE].sort());
+  env.exec("ns.Hub.show()");
+  same("P151 Atlas ohne Koordinaten: der normale Metallrahmen ersetzt den schlichten", env.ev("ns.Hub.ui.menu.goalhubWin.metal ~= nil and ns.Hub.ui.menu.goalhubWin.metal.simple == false"), true);
+  env.exec("Mock.clearChat() Mock.slash('/goalhub atlas')");
+  ok("P151 Atlas ohne Koordinaten: /goalhub atlas sagt es ehrlich", env.chat().includes("nicht spiegeln") && env.chat().includes("normalen Rahmen") && !env.chat().includes("spiegelt sie aus den vorhandenen"), env.chat());
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') Mock.clearChat() Mock.slash('/goalhub atlas')");
+  ok("P151 Atlas ohne Koordinaten: auch auf Englisch", env.chat().includes("cannot mirror them") && env.chat().includes("normal frame"), env.chat());
+  env.clean("P151 Atlas ohne Koordinaten");
 }
 
 function ablaufP151_AtlasDa(env) {
@@ -17809,6 +17850,7 @@ const PLAN = [
   [ablaufP151_Menue, BOTH], // 0.15.1 Knopf im Menü, Leiste Meine Ziele
   [ablaufP151_Atlas, BOTH], // 0.15.1 Atlas-Namen, die es in Forever nicht gibt: gespiegelt
   [ablaufP151_AtlasDa, BOTH],
+  [ablaufP151_AtlasOhneKoordinaten, BOTH], // 0.15.1 Nachbesserung: Spiegeln nicht möglich
   [ablaufP151_Haerten, BOTH], // 0.15.1 nach dem Gutachten: hängender Durchgang, Leiste beim Foto, Ereignisse
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
