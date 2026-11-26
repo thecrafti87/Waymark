@@ -19,7 +19,9 @@ local Skin = {}
 ns.Skin = Skin
 
 ---------------------------------------------------------------------------
--- Atlas-Namen (Annahme aus Retail-UI-Quellen 2026-11-20, in Forever prüfen)
+-- Atlas-Namen. 0.15.1: aus den Spieldateien von Forever (Build 1.60.1.71139) geprüft am 26.11.2026: 31 dieser Namen gibt es dort
+-- (Größen und Lage der Teile weiter im Spiel prüfen). Fünf Namen des schlichten Metallrahmens gibt es in Forever NICHT: die rechte Kante,
+-- die untere Kante und drei Ecken. Sie stehen unten in Skin.MIRROR und werden aus den vorhandenen Teilen gespiegelt.
 ---------------------------------------------------------------------------
 
 local A = {
@@ -45,8 +47,9 @@ local A = {
   scrollThumbTop = "minimal-scrollbar-small-thumb-top",
   scrollThumbMiddle = "minimal-scrollbar-small-thumb-middle",
   scrollThumbBottom = "minimal-scrollbar-small-thumb-bottom",
-  -- 0.10.1: der schlichte Metallrahmen für die kleinen Fenster (Annahme aus Retail-UI-Quellen, in Forever prüfen); fehlt er, gilt der
-  -- normale Metallrahmen (mit der normalen Ecke links oben), fehlt auch der, der feine Rand von Theme
+  -- 0.10.1: der schlichte Metallrahmen für die kleinen Fenster; fehlt er, gilt der normale Metallrahmen (mit der normalen Ecke links oben),
+  -- fehlt auch der, der feine Rand von Theme. 0.15.1: in Forever gibt es nur sCornerTL, sEdgeTop und sEdgeLeft; die übrigen fünf Namen sind
+  -- die Wunschnamen und werden gespiegelt (Skin.MIRROR)
   sCornerTL = "UI-Frame-SimpleMetal-CornerTopLeft", sCornerTR = "UI-Frame-SimpleMetal-CornerTopRight",
   sCornerBL = "UI-Frame-SimpleMetal-CornerBottomLeft", sCornerBR = "UI-Frame-SimpleMetal-CornerBottomRight",
   sEdgeTop = "_UI-Frame-SimpleMetal-EdgeTop", sEdgeBottom = "_UI-Frame-SimpleMetal-EdgeBottom",
@@ -61,12 +64,22 @@ local A = {
 }
 Skin.atlas = A
 
+-- Schlichter Metallrahmen: diese fünf Atlanten gibt es in Forever nicht. Sie entstehen aus einem vorhandenen Teil, waagrecht (h) und/oder
+-- senkrecht (v) gespiegelt: die Texturkoordinaten des Quell-Atlas werden gelesen und vertauscht.
+Skin.MIRROR = {
+  [A.sCornerTR] = { from = A.sCornerTL, h = true },
+  [A.sCornerBL] = { from = A.sCornerTL, v = true },
+  [A.sCornerBR] = { from = A.sCornerTL, h = true, v = true },
+  [A.sEdgeBottom] = { from = A.sEdgeTop, v = true },
+  [A.sEdgeRight] = { from = A.sEdgeLeft, h = true },
+}
+
 -- Alle Atlanten sind Kür: fehlt eines, ersetzt nur dieses Teil ein einfacher Baustein; das Aussehen "Dunkel" bleibt immer.
 -- (Bis 0.10.1 fiel das Aussehen bei einem fehlenden Atlas der Spalten auf "Modern warm" zurück; diese Grafiken gibt es nicht mehr.)
 Skin.OPTIONAL = {
   A.portrait, A.cornerTL, A.cornerTR, A.cornerBL, A.cornerBR, A.edgeTop, A.edgeBottom, A.edgeLeft, A.edgeRight,
   A.exit, A.exitPressed, A.exitHighlight,
-  A.sCornerTL, A.sCornerTR, A.sCornerBL, A.sCornerBR, A.sEdgeTop, A.sEdgeBottom, A.sEdgeLeft, A.sEdgeRight, A.nCornerTL,
+  A.sCornerTL, A.sEdgeTop, A.sEdgeLeft, A.nCornerTL,
   A.searchLeft, A.searchRight, A.searchMiddle, A.searchGlass,
   A.scrollTrackTop, A.scrollTrackMiddle, A.scrollTrackBottom, A.scrollThumbTop, A.scrollThumbMiddle, A.scrollThumbBottom,
   A.toastBg, A.toastGlow, A.toastShine, A.toastIconFrame, A.upgradeArrow,
@@ -117,13 +130,34 @@ local SPARK_TEXTURE = "Interface\\Cooldown\\star4"
 
 local cache = {}
 
+-- Gibt es den Atlas im Spiel selbst (nicht gespiegelt)?
+local function exists(name)
+  return Compat.atlasExists(name)
+end
+
+-- Gibt es ihn, oder lässt er sich aus einem vorhandenen Teil spiegeln?
 local function has(name)
   local known = cache[name]
   if known == nil then
-    known = Compat.atlasExists(name)
+    known = exists(name)
+    if not known then
+      local mirror = Skin.MIRROR[name]
+      known = mirror ~= nil and exists(mirror.from)
+    end
     cache[name] = known
   end
   return known
+end
+
+-- Die gespiegelten Namen, die es im Spiel nicht selbst gibt (für /goalhub atlas)
+function Skin.mirrored()
+  local out = {}
+  for _, name in ipairs({ A.sCornerTR, A.sCornerBL, A.sCornerBR, A.sEdgeBottom, A.sEdgeRight }) do
+    if not exists(name) and has(name) then
+      out[#out + 1] = name
+    end
+  end
+  return out
 end
 
 function Skin.has(name)
@@ -165,6 +199,10 @@ function Skin.report()
   else
     ns.print(string.format(L.atlasAllThere, #Skin.OPTIONAL))
   end
+  local mirrored = Skin.mirrored()
+  if #mirrored > 0 then
+    ns.print(string.format(L.atlasMirrored, table.concat(mirrored, ", ")))
+  end
   ns.print(string.format(L.atlasLook, L["look" .. string.upper(string.sub(Theme.look(), 1, 1)) .. string.sub(Theme.look(), 2)]))
   Skin.reportSizes()
 end
@@ -191,10 +229,45 @@ local function unsnap(tex)
   return tex
 end
 
+-- Spiegelt die Texturkoordinaten einer Textur, auf der gerade der Atlas "source" liegt. SetAtlas setzt sie selbst: erst nach SetAtlas lesen
+-- (GetTexCoord liefert acht Zahlen: oben links, unten links, oben rechts, unten rechts), dann vertauschen. Fehlt GetTexCoord, kommen sie aus
+-- C_Texture.GetAtlasInfo (links, rechts, oben, unten). Annahme, im Spiel prüfen: beides gibt es und liefert Zahlen.
+local function mirrorTexCoord(tex, source, h, v)
+  local ok, ulx, uly, llx, lly, urx, ury, lrx, lry = pcall(tex.GetTexCoord, tex)
+  if not (ok and type(lry) == "number") then
+    local info = Compat.atlasInfo(source)
+    local l, r = info and info.leftTexCoord, info and info.rightTexCoord
+    local t, b = info and info.topTexCoord, info and info.bottomTexCoord
+    if type(l) ~= "number" or type(r) ~= "number" or type(t) ~= "number" or type(b) ~= "number" then
+      return false
+    end
+    ulx, uly, llx, lly, urx, ury, lrx, lry = l, t, l, b, r, t, r, b
+  end
+  if h then
+    ulx, uly, llx, lly, urx, ury, lrx, lry = urx, ury, lrx, lry, ulx, uly, llx, lly
+  end
+  if v then
+    ulx, uly, llx, lly, urx, ury, lrx, lry = llx, lly, ulx, uly, lrx, lry, urx, ury
+  end
+  return pcall(tex.SetTexCoord, tex, ulx, uly, llx, lly, urx, ury, lrx, lry)
+end
+
+-- Setzt einen Atlas; gibt es ihn nicht, aber lässt er sich spiegeln (Skin.MIRROR), kommt das gespiegelte Teil
+local function setAtlasOrMirror(tex, name, useSize)
+  local mirror = Skin.MIRROR[name]
+  if mirror and not exists(name) then
+    if not Compat.setAtlas(tex, mirror.from, useSize) then
+      return false
+    end
+    return mirrorTexCoord(tex, mirror.from, mirror.h, mirror.v) == true
+  end
+  return Compat.setAtlas(tex, name, useSize)
+end
+
 -- Eine Textur mit Atlas (true, wenn gesetzt)
 local function atlasTex(parent, name, layer, sub, useSize)
   local tex = newTex(parent, layer, sub)
-  local set = Compat.setAtlas(tex, name, useSize)
+  local set = setAtlasOrMirror(tex, name, useSize)
   return tex, set
 end
 
@@ -586,7 +659,8 @@ function Skin.sizeLines()
       if not seen[name] then
         seen[name] = true
         if has(name) then
-          local w, h = Compat.atlasSize(name)
+          local mirror = Skin.MIRROR[name]
+          local w, h = Compat.atlasSize((mirror and not exists(name)) and mirror.from or name)
           entries[#entries + 1] = string.format(L.atlasSizeOne, name, tostring(w or "?"), tostring(h or "?"))
         else
           entries[#entries + 1] = string.format(L.atlasSizeMissing, name)

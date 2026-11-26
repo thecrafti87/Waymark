@@ -17491,6 +17491,51 @@ function ablaufP151_Haerten(env) {
   env.clean("P151 Härten");
 }
 
+
+// 0.15.1: fünf Atlas-Namen des schlichten Metallrahmens gibt es in Forever nicht: sie werden aus den vorhandenen Teilen gespiegelt
+function ablaufP151_Atlas(env) {
+  env.boot();
+  env.advance(2);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  const FIVE = ["!UI-Frame-SimpleMetal-EdgeRight", "UI-Frame-SimpleMetal-CornerBottomLeft", "UI-Frame-SimpleMetal-CornerBottomRight", "UI-Frame-SimpleMetal-CornerTopRight", "_UI-Frame-SimpleMetal-EdgeBottom"];
+  same("P151 Atlas: der Mock kennt die fünf Namen nicht (wie Forever)", FIVE.map((n) => env.ev(`C.atlasExists(${JSON.stringify(n)})`)), [false, false, false, false, false]);
+  same("P151 Atlas: die drei vorhandenen schlichten Teile sind da", ["UI-Frame-SimpleMetal-CornerTopLeft", "!UI-Frame-SimpleMetal-EdgeLeft", "_UI-Frame-SimpleMetal-EdgeTop"].map((n) => env.ev(`C.atlasExists(${JSON.stringify(n)})`)), [true, true, true]);
+  same("P151 Atlas: Skin.mirrored nennt genau die fünf", env.ev("ns.Skin.mirrored()").sort(), [...FIVE].sort());
+  same("P151 Atlas: Skin.has gilt für die gespiegelten Namen, die Liste 'fehlt' bleibt leer", [FIVE.every((n) => env.ev(`ns.Skin.has(${JSON.stringify(n)})`)), env.ev("#ns.Skin.missing()")], [true, 0]);
+  env.exec("ns.Hub.show()");
+  const metal = (part) => env.ev(`(function() local m = ns.Hub.ui.menu.goalhubWin.metal return { m.simple, m.${part} and m.${part}._atlas, m.${part} and m.${part}._tc } end)()`);
+  // Mock: der Ausschnitt eines Atlas ist links 0,125 rechts 0,875 oben 0,25 unten 0,75
+  const TL = [0.125, 0.25, 0.125, 0.75, 0.875, 0.25, 0.875, 0.75];
+  const H = [0.875, 0.25, 0.875, 0.75, 0.125, 0.25, 0.125, 0.75];
+  const V = [0.125, 0.75, 0.125, 0.25, 0.875, 0.75, 0.875, 0.25];
+  const HV = [0.875, 0.75, 0.875, 0.25, 0.125, 0.75, 0.125, 0.25];
+  same("P151 Atlas: der schlichte Rahmen wird gebaut (nicht der normale)", env.ev("ns.Hub.ui.menu.goalhubWin.metal.simple"), true);
+  same("P151 Atlas: Ecke links oben echt (unverändert)", metal("tl"), [true, "UI-Frame-SimpleMetal-CornerTopLeft", TL]);
+  same("P151 Atlas: Ecke rechts oben: Ecke links oben waagrecht gespiegelt", metal("tr"), [true, "UI-Frame-SimpleMetal-CornerTopLeft", H]);
+  same("P151 Atlas: Ecke links unten: senkrecht gespiegelt", metal("bl"), [true, "UI-Frame-SimpleMetal-CornerTopLeft", V]);
+  same("P151 Atlas: Ecke rechts unten: beides gespiegelt", metal("br"), [true, "UI-Frame-SimpleMetal-CornerTopLeft", HV]);
+  same("P151 Atlas: untere Kante: obere Kante senkrecht gespiegelt", metal("bottom"), [true, "_UI-Frame-SimpleMetal-EdgeTop", V]);
+  same("P151 Atlas: rechte Kante: linke Kante waagrecht gespiegelt", metal("rightEdge"), [true, "!UI-Frame-SimpleMetal-EdgeLeft", H]);
+  same("P151 Atlas: obere und linke Kante echt", [metal("top")[2], metal("leftEdge")[2]], [TL, TL]);
+  env.exec("Mock.clearChat() Mock.slash('/goalhub atlas')");
+  ok("P151 Atlas: /goalhub atlas nennt die gespiegelten Teile", env.chat().includes("spiegelt sie aus den vorhandenen") && FIVE.every((n) => env.chat().includes(n)), env.chat());
+  ok("P151 Atlas: und meldet sie nicht als fehlend", !env.chat().includes("Einzelne Spielgrafiken fehlen"), env.chat());
+  ok("P151 Atlas: die Größenliste kennt die gespiegelten Namen mit der Größe ihrer Quelle", env.ev("ns.Skin.sizeLines()").some((l) => l === "UI-Frame-SimpleMetal-CornerBottomRight: 28 × 28"), env.ev("ns.Skin.sizeLines()"));
+  env.clean("P151 Atlas");
+}
+
+function ablaufP151_AtlasDa(env) {
+  // Gäbe es die fünf Namen doch (anderer Build): dann kommen sie selbst, nichts wird gespiegelt
+  env.boot({ before: "Mock.atlasNotInForever = {}" });
+  env.advance(2);
+  env.exec("ns.Hub.show()");
+  same("P151 Atlas da: nichts wird gespiegelt", env.ev("#ns.Skin.mirrored()"), 0);
+  same("P151 Atlas da: Ecke rechts oben ist die eigene, mit den Koordinaten des Atlas", env.ev("(function() local m = ns.Hub.ui.menu.goalhubWin.metal return { m.tr._atlas, m.tr._tc } end)()"),
+    ["UI-Frame-SimpleMetal-CornerTopRight", [0.125, 0.25, 0.125, 0.75, 0.875, 0.25, 0.875, 0.75]]);
+  // Fehlt die Quelle, fällt der Rahmen auf den normalen zurück (wie bisher)
+  env.clean("P151 Atlas da");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -17762,6 +17807,8 @@ const PLAN = [
   [ablaufP151_VonHand, BOTH], // 0.15.1 Rückfall von Hand, Abbrechen
   [ablaufP151_Grenzen, BOTH], // 0.15.1 ohne Screenshot, Fehler, Kampf, offene Fenster
   [ablaufP151_Menue, BOTH], // 0.15.1 Knopf im Menü, Leiste Meine Ziele
+  [ablaufP151_Atlas, BOTH], // 0.15.1 Atlas-Namen, die es in Forever nicht gibt: gespiegelt
+  [ablaufP151_AtlasDa, BOTH],
   [ablaufP151_Haerten, BOTH], // 0.15.1 nach dem Gutachten: hängender Durchgang, Leiste beim Foto, Ereignisse
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
