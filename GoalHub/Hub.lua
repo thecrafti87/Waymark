@@ -642,7 +642,7 @@ local function collect()
             entries[#entries + 1] = { kind = "wowlink", target = { kind = "item", id = e.goal.param } }
             local okInfo, info = ns.safe("hub:dropnpc", ns.Bridges.dropInfo, e.goal.param)
             if okInfo and type(info) == "table" and type(info.npcIDs) == "table" and type(info.npcIDs[1]) == "number" then
-              entries[#entries + 1] = { kind = "wowlink", target = { kind = "npc", id = info.npcIDs[1] } }
+              entries[#entries + 1] = { kind = "wowlink", target = { kind = "npc", id = info.npcIDs[1], name = info.names and info.names[1] } }
             end
           elseif e.goal.id == "quest" and type(e.goal.param) == "number" then
             entries[#entries + 1] = { kind = "wowlink", target = { kind = "quest", id = e.goal.param } }
@@ -1134,8 +1134,12 @@ local function fillWowLinkRow(row, entry)
   row.title:SetText("")
   row.where:SetText("")
   row.reason:SetText("")
-  row.hide:SetWidth(200)
-  setButtonText(row.hide, L[WOW_BUTTON[entry.target.kind] or "btnWowLink"])
+  row.hide:SetWidth(240)
+  if entry.target.kind == "npc" and type(entry.target.name) == "string" and entry.target.name ~= "" then
+    setButtonText(row.hide, string.format(L.btnWowNpcNamed, entry.target.name)) -- Name des Gegners aus Questie/AtlasLoot: Nutzerinhalt
+  else
+    setButtonText(row.hide, L[WOW_BUTTON[entry.target.kind] or "btnWowLink"])
+  end
   row.hide:Show()
   row.hideMode = "wowlink"
   row.wowTarget = entry.target

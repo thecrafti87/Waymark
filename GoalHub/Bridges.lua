@@ -503,10 +503,10 @@ function Bridges.dropLine(itemID)
   return string.format(L.tipDropQuestie, list)
 end
 
--- Wowhead-Link (0.15.0). Annahme, im Spiel prüfen: Wowhead führt Classic unter "/classic" (Gegenstand, Quest, Gegner als "/item=123",
--- "/quest=123", "/npc=123"). Ob Forever dort liegt oder eine eigene Adresse hat, ist ungeprüft: die Basis-Adresse steht nur hier, an EINER Stelle.
+-- Wowhead-Link (0.15.0). Forever liegt bei Wowhead unter "/forever"; "/item=123" ist geprüft. Annahme, im Spiel prüfen: "/quest=123" und
+-- "/npc=123" gibt es dort genauso. Die Basis-Adresse steht nur hier, an EINER Stelle.
 -- Ein Addon darf keine Webseite öffnen; die Oberfläche zeigt den Link markiert zum Kopieren (ns.LinkBox).
-Bridges.WOWHEAD_BASE = "https://www.wowhead.com/classic"
+Bridges.WOWHEAD_BASE = "https://www.wowhead.com/forever"
 local WOWHEAD_PATHS = { item = "item", quest = "quest", npc = "npc" }
 
 -- Die Adresse zu einem Gegenstand, einer Quest oder einem Gegner (kind "item", "quest", "npc"); nil bei unbekannter Art oder ungültiger Nummer

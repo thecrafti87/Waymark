@@ -11,7 +11,9 @@ local ADDON, ns = ...
 -- Sicherheit: Der Text wird nur zerlegt (Muster, Zahlen, Zeichenketten), nie als Code ausgeführt (kein load, kein loadstring). Länge
 -- begrenzt (20.000 Zeichen, 200 Ziele), jedes Feld und jeder Name wird gesäubert (keine Steuerzeichen, "|" fällt weg, Länge begrenzt).
 -- Eingelesene Ziele gelten für den aktuellen Charakter; nur die kontoweite Art (Gold) gilt für das ganze Konto.
--- Im Kampf liest und legt die Funktion nichts an (Goals.create lehnt dort ab).
+-- Im Kampf tut nichts davon etwas: exportText, preview und apply brechen sofort ab (Goals.create lehnt dort ohnehin ab).
+-- Ein Beruf geht über seine Nummer (Fertigkeits-Nummer, sprachunabhängig), nicht über den Namen; Einträge der Bibliothek, die "notYet" sind
+-- (in Forever noch nicht da), meldet die Vorschau als übersprungen mit dem Grund "Noch nicht in Forever".
 
 local L = ns.L
 local Goals = ns.Goals
@@ -32,7 +34,7 @@ local MAX_DIGITS = 12
 -- Welche Arten als freies Ziel geteilt werden (mit ihren Werten). numeric: param ist eine Nummer. Nicht dabei: "gearset" (eigenes Format),
 -- "guide" (Bibliothek), "goldfarm" (gilt nur heute und für diese Sitzung), "altlevel" (gehört zu einem Charakter dieses Kontos).
 local ARTS = {
-  gold = {}, level = {}, profession = {}, reputation = { numeric = true }, items = { numeric = true }, quest = { numeric = true },
+  gold = {}, level = {}, profession = { skill = true }, reputation = { numeric = true }, items = { numeric = true }, quest = { numeric = true },
   questchain = {}, spell = { numeric = true }, honor = {}, raid = {}, raidready = {}, counter = {}, check = {},
 }
 Share.ARTS = ARTS
@@ -134,7 +136,9 @@ local function lineFor(goal, ctx)
     return nil
   end
   local param = goal.param
-  if type(param) == "number" then
+  if goal.id == "profession" and type(goal.skill) == "number" then
+    param = numberText(goal.skill) -- sprachunabhängig; fehlt die Nummer, geht der Name
+  elseif type(param) == "number" then
     param = numberText(param)
   elseif type(param) ~= "string" then
     param = ""
@@ -158,15 +162,22 @@ function Share.exportText(uids, title)
       wanted[uid] = true
     end
   end
+  if ns.inCombat() then
+    return "", 0, 0
+  end
   local clean = cleanTitle(title) or L.shareDefaultTitle
   local lines = { "GH1:list:" .. encode(clean) }
+  local total = ns.textLength(lines[1]) + 1
   local count, skipped = 0, 0
   local ctx = (not ns.inCombat()) and Goals.buildContext and Goals.buildContext() or nil
   for _, item in ipairs(Share.shareable()) do
     if wanted == nil or wanted[item.uid] then
       local line = lineFor(item.goal, ctx)
-      if line and count < Share.MAX_GOALS then
+      -- Der Text hält die Grenzen des Einlesens ein: keine Zeile über MAX_LINE, nicht mehr als MAX_TEXT Zeichen, nicht mehr als MAX_GOALS Ziele
+      local size = line and (ns.textLength(line) + 1) or 0
+      if line and size <= MAX_LINE and total + size <= Share.MAX_TEXT and count < Share.MAX_GOALS then
         lines[#lines + 1] = line
+        total = total + size
         count = count + 1
       else
         skipped = skipped + 1
@@ -180,7 +191,7 @@ end
 -- Text zerlegen
 ---------------------------------------------------------------------------
 
--- Teilt eine Zeile an Doppelpunkten (genau n Teile, der letzte nimmt den Rest nicht auf: zu viele Teile sind ein Fehler)
+-- Teilt eine Zeile an Doppelpunkten in genau n Teile; mehr oder weniger Teile sind ein Fehler (nil)
 local function splitFields(text, n)
   local parts = {}
   local position = 1
@@ -250,7 +261,7 @@ local function parseGoalLine(art, rest)
   local param
   if rawParam ~= "" then
     local decoded = decode(rawParam)
-    if def.numeric then
+    if def.numeric or (def.skill and string.match(decoded, "^%d+$")) then
       local number, numberOk = parseNumber(decoded)
       if not numberOk or not number or number <= 0 then
         return nil
@@ -349,14 +360,37 @@ end
 local function usableSlots(slots)
   local rec = ns.db and ns.db.chars and ns.db.chars[ns.charKey() or ""]
   local class = rec and type(rec.class) == "string" and rec.class or nil
+  local clean = GearSet.cleanSlots(slots)
   local out = {}
-  for slot, id in pairs(GearSet.cleanSlots(slots)) do
-    local fits = Gear.fits(Compat.itemDetails(id), slot, class)
-    if fits ~= false then
+  for _, slot in ipairs(Gear.ALL_SLOTS) do
+    local id = clean[slot]
+    -- ein einzigartiger Gegenstand (nur mit Auskunft des Spiels) steht nur einmal im Set, der frühere Platz gewinnt
+    if id and Gear.fits(Compat.itemDetails(id), slot, class) ~= false and not GearSet.takenUnique(out, id, slot) then
       out[slot] = id
     end
   end
   return out
+end
+
+-- Die Felder eines freien Ziels für diesen Charakter: bei einem Beruf wird die Nummer zum Namen, den dieser Charakter dafür hat. nil, wenn er den Beruf nicht hat.
+local function resolveFields(item, ctx)
+  local fields = {}
+  for key, value in pairs(item.fields) do
+    fields[key] = value
+  end
+  if fields.id == "profession" and type(fields.param) == "number" then
+    local name
+    for _, profession in ipairs(type(ctx.me) == "table" and type(ctx.me.professions) == "table" and ctx.me.professions or {}) do
+      if type(profession) == "table" and profession.id == fields.param and type(profession.name) == "string" then
+        name = profession.name
+      end
+    end
+    if not name then
+      return nil
+    end
+    fields.param = name
+  end
+  return fields
 end
 
 -- Der Name eines Eintrags für die Vorschau: Bibliotheks-Ziele mit ihrem Namen, freie Ziele mit Text oder Art und Werten, Sets mit ihrem Namen
@@ -364,7 +398,8 @@ function Share.labelOf(item, ctx)
   if item.kind == "lib" then
     return ns.Library.titleForKey(item.key, ctx) or item.key
   elseif item.kind == "goal" then
-    return goalLabel(item.art, item.fields)
+    local fields = ctx and resolveFields(item, ctx) or item.fields
+    return goalLabel(item.art, fields or item.fields)
   end
   return item.label or "?"
 end
@@ -382,9 +417,9 @@ local function check(item, ctx)
     end
     return "unknown", err
   elseif item.kind == "goal" then
-    local fields = {}
-    for key, value in pairs(item.fields) do
-      fields[key] = value
+    local fields = resolveFields(item, ctx)
+    if not fields then
+      return "unknown", "reasonGoalNoProfession"
     end
     fields.char = (Goals.defs[fields.id] and Goals.defs[fields.id].scope == "account") and "*" or ctx.myKey
     fields.dryRun = true
@@ -417,6 +452,17 @@ local function check(item, ctx)
   return "unknown", "goalErrKind"
 end
 
+-- Woran man gleiche Einträge erkennt (zwei gleiche Zeilen in einem Text)
+local function itemSignature(item)
+  if item.kind == "lib" then
+    return "lib:" .. item.key
+  elseif item.kind == "set" then
+    return "set:" .. item.name
+  end
+  local f = item.fields
+  return table.concat({ "goal", f.id, f.span, tostring(f.param), tostring(f.target), tostring(f.mode), tostring(f.text) }, "|")
+end
+
 -- Die Vorschau zu einem zerlegten Text: für jeden Eintrag "new", "exists" oder "unknown" (mit Grund). Im Kampf liest sie nichts und
 -- liefert nil und "goalErrCombat".
 -- Ergebnis: { rows = { { label, kind, status, why } }, new, exists, unknown } (unknown zählt auch die nicht lesbaren Zeilen)
@@ -429,12 +475,21 @@ function Share.preview(parsed)
   end
   local ctx = Goals.buildContext()
   local out = { rows = {}, new = 0, exists = 0, unknown = parsed.unknown or 0 }
+  local seenNew = {}
   for _, item in ipairs(parsed.items) do
     local status, why = "unknown", "goalErrKind"
     if ctx.me and ctx.myKey then
       status, why = check(item, ctx)
     else
       why = "reasonGoalNoData"
+    end
+    -- Dieselbe Zeile zweimal im Text: das zweite Mal ist es "schon vorhanden" (angelegt wird es nur einmal)
+    if status == "new" then
+      local sig = itemSignature(item)
+      if seenNew[sig] then
+        status, why = "exists", nil
+      end
+      seenNew[sig] = true
     end
     out.rows[#out.rows + 1] = { label = Share.labelOf(item, ctx), kind = item.kind, status = status, why = why, item = item }
     if status == "new" then
@@ -473,10 +528,7 @@ function Share.apply(parsed)
       if item.kind == "lib" then
         goal = ns.Library.add(item.key, ctx)
       elseif item.kind == "goal" then
-        local fields = {}
-        for key, value in pairs(item.fields) do
-          fields[key] = value
-        end
+        local fields = resolveFields(item, ctx)
         fields.char = (Goals.defs[fields.id] and Goals.defs[fields.id].scope == "account") and "*" or ctx.myKey
         goal = Goals.create(fields)
       elseif item.kind == "set" then

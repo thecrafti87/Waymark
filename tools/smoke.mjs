@@ -14887,7 +14887,7 @@ function ablaufL1c_Auswahl(env) {
   same("L1 state: Gold erreicht: 'done'", st("gold1000"), "done");
   // Erzeugte Einträge und die übrigen Ziel-Arten legen sich an
   const ids = Object.fromEntries(["level60", "prof_164", "rep_81", "acc_mc", "acc_onyxia_horde", "acc_bwl"].map((k) => [k, addErr(k)]));
-  same("L1 Library.add: Stufe, Beruf, Ruf und Zugänge legen ihr normales Ziel an", ids, { level60: { id: "level" }, prof_164: { id: "profession" }, rep_81: { id: "reputation" }, acc_mc: { id: "questchain" }, acc_onyxia_horde: { id: "questchain" }, acc_bwl: { id: "questchain" } });
+  same("L1 Library.add: Stufe, Beruf, Ruf und Onyxia legen ihr normales Ziel an, MC und BWL (notYet) lehnen ab", ids, { level60: { id: "level" }, prof_164: { id: "profession" }, rep_81: { id: "reputation" }, acc_mc: { id: false, err: "libNotYet" }, acc_onyxia_horde: { id: "questchain" }, acc_bwl: { id: false, err: "libNotYet" } });
   ok("L1 Library.add: das Ruf-Ziel hat Fraktion, Stufe 8 und Modus Stufe", env.ev(`(function() for _, g in ipairs(ns.db.goals) do if g.id == "reputation" then return g.param == 81 and g.target == 8 and g.mode == "standing" end end return false end)()`) === true);
   env.exec("ns.db.goals = {} ns.Goals.invalidate()");
   same("L1 Library.add: 'Raidbereit' legt sein Ziel an", addErr("raid_ready"), { id: "raidready" });
@@ -16957,17 +16957,17 @@ function ablaufP150_Wowhead(env) {
   gearWorld(env);
   const B = "ns.Bridges";
   same("P150 Wowhead: Adressen für Gegenstand, Quest und Gegner", env.ev(`{ ${B}.wowheadUrl("item", 19019), ${B}.wowheadUrl("quest", 7785), ${B}.wowheadUrl("npc", 11502) }`),
-    ["https://www.wowhead.com/classic/item=19019", "https://www.wowhead.com/classic/quest=7785", "https://www.wowhead.com/classic/npc=11502"]);
+    ["https://www.wowhead.com/forever/item=19019", "https://www.wowhead.com/forever/quest=7785", "https://www.wowhead.com/forever/npc=11502"]);
   same("P150 Wowhead: ungültige Angaben ergeben keinen Link", env.ev(`{ ${B}.wowheadUrl("spell", 5) or "-", ${B}.wowheadUrl("item", -1) or "-", ${B}.wowheadUrl("item", 1.5) or "-", ${B}.wowheadUrl("item", "12") or "-", ${B}.wowheadUrl("item", 0) or "-", ${B}.wowheadUrl(nil, 5) or "-", ${B}.wowheadUrl("item", 1e12) or "-" }`),
     ["-", "-", "-", "-", "-", "-", "-"]);
-  same("P150 Wowhead: die Basis-Adresse steht an einer Stelle", env.ev(`${B}.WOWHEAD_BASE`), "https://www.wowhead.com/classic");
+  same("P150 Wowhead: die Basis-Adresse steht an einer Stelle", env.ev(`${B}.WOWHEAD_BASE`), "https://www.wowhead.com/forever");
   const L = "ns.LinkBox";
   same("P150 Link-Feld: öffnet mit dem markierten Link, die Hinweise stehen da", env.ev(`(function() ${L}.open("item", 8001) local u = ${L}.ui return { u.frame:IsShown(), u.edit:GetText(), u.title:GetText(), #u.hint:GetText() > 20, #u.unchecked:GetText() > 20 } end)()`),
-    [true, "https://www.wowhead.com/classic/item=8001", "Wowhead-Link", true, true]);
-  same("P150 Link-Feld: Ändern des Textes stellt den Link wieder her", env.ev(`(function() local e = ${L}.ui.edit e:SetText("etwas anderes") e._scripts.OnTextChanged(e, true) return e:GetText() end)()`), "https://www.wowhead.com/classic/item=8001");
+    [true, "https://www.wowhead.com/forever/item=8001", "Wowhead-Link", true, false]);
+  same("P150 Link-Feld: Ändern des Textes stellt den Link wieder her", env.ev(`(function() local e = ${L}.ui.edit e:SetText("etwas anderes") e._scripts.OnTextChanged(e, true) return e:GetText() end)()`), "https://www.wowhead.com/forever/item=8001");
   env.exec("ns.setLanguage('en')");
   env.exec(`${L}.open("quest", 55)`);
-  same("P150 Link-Feld Englisch", [env.ev(`${L}.ui.title:GetText()`), env.ev(`${L}.ui.edit:GetText()`)], ["Wowhead link", "https://www.wowhead.com/classic/quest=55"]);
+  same("P150 Link-Feld Englisch", [env.ev(`${L}.ui.title:GetText()`), env.ev(`${L}.ui.edit:GetText()`)], ["Wowhead link", "https://www.wowhead.com/forever/quest=55"]);
   env.exec("ns.setLanguage('de')");
   same("P150 Link-Feld: ungültige Angabe öffnet nichts", env.ev(`${L}.open("item", -3)`), false);
   env.exec(`${L}.ui.frame:Hide()`);
@@ -16990,24 +16990,110 @@ function ablaufP150_Wowhead(env) {
   const row = env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "wowlink" then return { ns.Hub.buttonText(r.hide), r.hide:IsShown(), r.hideMode } end end end)()`);
   same("P150 Hub: der Knopf heißt 'Wowhead-Link: Gegenstand'", row, ["Wowhead-Link: Gegenstand", true, "wowlink"]);
   env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "wowlink" then r.hide._scripts.OnClick(r.hide) return end end end)()`);
-  same("P150 Hub: der Klick zeigt den Link zum Kopieren", [env.ev(`${L}.ui.frame:IsShown()`), env.ev(`${L}.ui.edit:GetText()`)], [true, "https://www.wowhead.com/classic/item=8001"]);
+  same("P150 Hub: der Klick zeigt den Link zum Kopieren", [env.ev(`${L}.ui.frame:IsShown()`), env.ev(`${L}.ui.edit:GetText()`)], [true, "https://www.wowhead.com/forever/item=8001"]);
   env.exec(`${L}.ui.frame:Hide()`);
 
   // --- Schritte mit Quest oder Gegenstand haben den Knopf 'Link kopieren' ---
-  env.exec(`ns.db.goals = {} ns.Library.add('wpn_ashkandi') ns.Goals.create({ id = "questchain", param = "moltencore" }) ns.Goals.invalidate()`);
+  env.exec(`ns.db.goals = {} ns.Library.add('wpn_reaper') ns.Goals.create({ id = "questchain", param = "moltencore" }) ns.Goals.invalidate()`);
   env.exec(`for _, g in ipairs(ns.db.goals) do ns.Hub.showGoal(g.uid) end`);
   const steps = env.ev(`(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == "step" then t[#t + 1] = { e.step.questID or 0, e.step.itemID or 0 } end end return t end)()`);
-  ok("P150 Schritte: Quest-Schritte tragen questID, der Gegenstands-Schritt der Anleitung trägt itemID", steps.some((s) => s[0] > 0) && steps.some((s) => s[1] === 19364), steps);
-  const stepIdx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.step.itemID == 19364 then return i end end end)()`);
+  ok("P150 Schritte: Quest-Schritte tragen questID, der Gegenstands-Schritt der Anleitung trägt itemID", steps.some((s) => s[0] > 0) && steps.some((s) => s[1] === 12784), steps);
+  const stepIdx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.step.itemID == 12784 then return i end end end)()`);
   env.exec(`ns.Hub.scrollTo(${stepIdx - 1})`);
-  const stepRow = env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.itemID == 19364 then return { ns.Hub.buttonText(r.hide), r.hide:IsShown(), r.hideMode } end end end)()`);
+  const stepRow = env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.itemID == 12784 then return { ns.Hub.buttonText(r.hide), r.hide:IsShown(), r.hideMode } end end end)()`);
   same("P150 Schritt mit Gegenstand: Knopf 'Link kopieren'", stepRow, ["Link kopieren", true, "wowlink"]);
-  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.itemID == 19364 then r.hide._scripts.OnClick(r.hide) return end end end)()`);
-  same("P150 Schritt: der Klick zeigt den Link des Gegenstands", env.ev(`${L}.ui.edit:GetText()`), "https://www.wowhead.com/classic/item=19364");
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.itemID == 12784 then r.hide._scripts.OnClick(r.hide) return end end end)()`);
+  same("P150 Schritt: der Klick zeigt den Link des Gegenstands", env.ev(`${L}.ui.edit:GetText()`), "https://www.wowhead.com/forever/item=12784");
   const noBtn = env.ev(`(function() local n = 0 for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and not r.entry.step.itemID and not r.entry.step.questID and r.hide:IsShown() then n = n + 1 end end return n end)()`);
   same("P150 Schritte ohne Quest und Gegenstand haben keinen Knopf", noBtn, 0);
   env.exec(`${L}.ui.frame:Hide() ns.Hub.ui.frame:Hide()`);
   env.clean("P150 Wowhead");
+}
+
+// 0.15.0 nach dem Gutachten: notYet, Set-Import mit einzigartigen Gegenständen, Grenzen beim Export, Doppelte, Berufsnummer, Tooltip
+function ablaufP150_Gutachten(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  gearWorld(env);
+  env.exec("local rec = ns.db.chars[ns.charKey()] rec.level = 60 rec.seen.reputations = time()");
+  const S = "ns.Share";
+  const SW = "ns.ShareWindow";
+  // --- H2: Inhalte, die es in Forever noch nicht gibt ---
+  same("P150 notYet: Hinzufügen wird mit dem Grund abgelehnt", env.ev(`(function() local g, err = ns.Library.add("acc_mc") return { g == nil, err } end)()`), [true, "libNotYet"]);
+  same("P150 notYet: die acht für Jäger sichtbaren Einträge tragen das Feld, der Katalog zeigt sie mit dem Grund",
+    env.ev(`(function() local n, bad = 0, 0 for _, e in ipairs(ns.Library.entriesFor()) do if e.notYet then n = n + 1 if e.unavailable ~= "libNotYet" then bad = bad + 1 end end end return { n, bad } end)()`), [8, 0]);
+  same("P150 notYet: der Satz in beiden Sprachen", [env.ev("ns.L.libNotYet"), env.ev("ns.texts.en.libNotYet")], ["Noch nicht in Forever – kommt später.", "Not in Forever yet – coming later."]);
+  const keys = env.ev("(function() local t = {} for _, e in ipairs(ns.Library.entriesFor()) do t[#t + 1] = e.key end return t end)()");
+  ok("P150 notYet: für Hydraxianer, Zandalar und Brut Nozdormus werden keine Ruf-Ziele erzeugt", !keys.some((k) => /^rep7?_(749|270|910)$/.test(k)), keys.filter((k) => /^rep/.test(k)));
+  const imp = env.ev(`(function() local p = ${S}.parse("GH1:lib:acc_mc\\nGH1:lib:wpn_ashkandi") local v = ${S}.preview(p) local r = ${S}.apply(p) return { v.new, v.unknown, v.rows[1].why, v.rows[1].status, r.created, r.unknown, #ns.db.goals } end)()`);
+  same("P150 notYet: der Import meldet sie als übersprungen mit dem Grund, angelegt wird nichts", imp, [0, 2, "libNotYet", "unknown", 0, 2, 0]);
+  env.exec(`${SW}.open("take") ${SW}.ui.share:SetText("GH1:lib:acc_mc") local b = ${SW}.ui.previewButton b._scripts.OnClick(b)`);
+  ok("P150 notYet: die Vorschau im Fenster nennt den Satz", env.ev(`(function() for _, fs in ipairs(${SW}.ui.previewRows) do if fs:IsShown() then return fs:GetText() end end return "" end)()`).includes("Noch nicht in Forever – kommt später."));
+  env.exec(`${SW}.hide()`);
+
+  // --- M1: einzigartiger Gegenstand im Set-Import ---
+  env.exec(`Mock.defineItem(8070, { name = 'Einzigartiger Siegelring', quality = 3, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, unique = true })`);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  const set = env.ev(`(function() local p = ${S}.parse("GH1:set:Einzig:11=8070,12=8070,13=8015") ${S}.apply(p) local g = ns.db.goals[1] local n = 0 for _ in pairs(g and g.slots or {}) do n = n + 1 end return n end)()`);
+  same("P150 M1: Set-Import über 'Ziele teilen': derselbe einzigartige Ring steht nur einmal (modern), sonst beide", set, env.variant === "modern" ? 2 : 3);
+
+  // --- M2: der Export hält die Grenzen des Einlesens ein ---
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  const filler = "x".repeat(100);
+  env.exec(`for i = 1, 195 do ns.Goals.create({ id = "counter", text = "Aufgabe " .. i .. " ${filler}", target = 5 }) end`);
+  const big = env.ev(`(function() local t, n, s = ${S}.exportText(nil, "Groß") local maxLine = 0 for l in string.gmatch(t, "[^\\n]+") do if #l > maxLine then maxLine = #l end end return { ns.textLength(t), n, s, maxLine } end)()`);
+  ok("P150 M2: großer Export: unter 20.000 Zeichen, keine Zeile über 600, der Rest als nicht teilbar gezählt", big[0] <= 20000 && big[3] <= 600 && big[1] + big[2] === 195 && big[2] > 0, big);
+  env.exec(`Mock.bigText = ${S}.exportText(nil, "Groß") ns.db.goals = {} ns.Goals.invalidate()`);
+  same("P150 M2: Import des großen Exports ohne Verlust (alles neu, nichts unbekannt, nichts abgeschnitten)",
+    env.ev(`(function() local p = ${S}.parse(Mock.bigText) local v = ${S}.preview(p) local r = ${S}.apply(p) return { v.new, v.unknown, p.tooMany, r.created, #ns.db.goals } end)()`),
+    [big[1], 0, false, big[1], big[1]]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()`);
+  env.exec(`local g = ns.Goals.create({ id = "counter", text = "kurz", target = 1 }) g.text = string.rep("%", 250)`);
+  same("P150 M2: eine Zeile über 600 Zeichen wird nicht exportiert, sondern als nicht teilbar gezählt", env.ev(`(function() local t, n, s = ${S}.exportText(nil, "") return { n, s } end)()`), [0, 1]);
+
+  // --- M3: gleiche Zeilen im selben Text zählen nur einmal als neu ---
+  env.exec(`ns.db.goals = {} ns.db.chars[ns.charKey()].level = 30 ns.Goals.invalidate()`);
+  same("P150 M3: je zwei gleiche Zeilen: Vorschau 2 neu, 2 schon vorhanden; Übernehmen legt zwei an", env.ev(`(function() local p = ${S}.parse("GH1:level:long::45::\\nGH1:level:long::45::\\nGH1:lib:gold100\\nGH1:lib:gold100") local v = ${S}.preview(p) local r = ${S}.apply(p) return { v.new, v.exists, r.created, r.exists } end)()`), [2, 2, 2, 2]);
+
+  // --- M4: Berufe über die Nummer ---
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() local rec = ns.db.chars[ns.charKey()] rec.level = 30 rec.professions = { { name = "Schmiedekunst", id = 164, rank = 100, max = 150 } }`);
+  env.exec(`ns.Goals.create({ id = "profession", param = "Schmiedekunst", target = 130 })`);
+  const prof = env.ev(`(function() local t = ${S}.exportText(nil, "") return { t, ns.db.goals[1].skill } end)()`);
+  same("P150 M4: Berufsziel geht mit der Nummer, nicht mit dem Namen", [prof[1], prof[0].split("\n")[1]], [164, "GH1:profession:long:164:130::"]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ns.db.chars[ns.charKey()].professions = { { name = "Blacksmithing", id = 164, rank = 100, max = 150 } }`);
+  same("P150 M4: ein Charakter mit englischem Namen bekommt das Ziel über die Nummer", env.ev(`(function() local p = ${S}.parse(${luaLit(prof[0])}) local r = ${S}.apply(p) return { r.created, ns.db.goals[1] and ns.db.goals[1].param } end)()`), [1, "Blacksmithing"]);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ns.db.chars[ns.charKey()].professions = { { name = "Kochen", id = 185, rank = 100, max = 150 } }`);
+  same("P150 M4: ohne den Beruf wird das Ziel übersprungen", env.ev(`(function() local p = ${S}.parse(${luaLit(prof[0])}) local v = ${S}.preview(p) return { v.new, v.unknown } end)()`), [0, 1]);
+
+  // --- N2: im Kampf bricht der Export früh ab ---
+  env.exec("Mock.setCombat(true)");
+  same("P150 N2: Export im Kampf: leer", env.ev(`(function() local t, n, s = ${S}.exportText(nil, "") return { t, n, s } end)()`), ["", 0, 0]);
+  same("P150 N2: keyForGoal im Kampf: nil", env.ev(`ns.Library.keyForGoal({ id = "gold", char = "x", span = "long", target = 1000000 }) == nil`), true);
+  env.exec("Mock.setCombat(false)");
+
+  // --- N5: Tooltip bei einem Stück aus dem eigenen Set ---
+  const me = env.ev("{ ns.db.chars[ns.charKey()].realm, ns.db.chars[ns.charKey()].faction }");
+  env.exec(`Mock.defineItem(8052, { name = 'Guter Ring', quality = 3, ilvl = 60, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 30 } })
+    ns.db.chars["Dritt-Testrealm"] = { name = "Dritt", realm = ${JSON.stringify(me[0])}, faction = ${JSON.stringify(me[1])}, class = "HUNTER", level = 60, money = 1, seen = { bags = time(), equipped = time() }, bags = {}, equipped = {}, bank = {}, mail = {} }`);
+  gearRec(env, `rec.equipped = { [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } } rec.bags = { { id = 8013, count = 1, bag = 0, slot = 1, bound = false, link = Mock.link(8013) } }`);
+  env.exec(`ns.db.goals = {} ns.GearSet.save(nil, "Mein Raidset", { [11] = 8013 }) ns.Goals.invalidate() ns.Treasures.invalidate()`);
+  ok("P150 N5: das Stück steht im Set des aktuellen Charakters: 'gehört zu deinem Set'", env.ev("Mock.hoverItem(8013)").some((t) => /gehört zu deinem Set „Mein Raidset“/.test(t)), env.ev("Mock.hoverItem(8013)"));
+  env.exec("ns.setLanguage('en')");
+  ok("P150 N5: Englisch", env.ev("Mock.hoverItem(8013)").some((t) => /belongs to your set "Mein Raidset"/.test(t)), env.ev("Mock.hoverItem(8013)"));
+  env.exec("ns.setLanguage('de')");
+
+  // --- N1: der Gegner-Knopf nennt den Namen ---
+  env.exec(`ns.db.goals = {} ns.Goals.create({ id = "items", param = 8001, target = 3 }) ns.Goals.invalidate()
+    ns.Bridges.dropInfo = function() return { npcIDs = { 11502 }, names = { "Ragnaros" }, more = 0, total = 1 } end`);
+  env.exec("ns.Hub.show() ns.Hub.setTab('stock') for _, g in ipairs(ns.db.goals) do ns.Hub.showGoal(g.uid) end");
+  env.advance(1);
+  const idx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "wowlink" and e.target.kind == "npc" then return i end end end)()`);
+  env.exec(`ns.Hub.scrollTo(${idx - 1})`);
+  same("P150 N1: der Knopf heißt 'Wowhead-Link: Ragnaros'", env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "wowlink" and r.entry.target.kind == "npc" then return ns.Hub.buttonText(r.hide) end end end)()`), "Wowhead-Link: Ragnaros");
+  env.exec("ns.Hub.ui.frame:Hide()");
+  env.clean("P150 Gutachten");
 }
 
 const PLAN = [
@@ -17276,6 +17362,7 @@ const PLAN = [
   [ablaufP150_Katalog, BOTH], // 0.15.0 Katalog und Filter
   [ablaufP150_Teilen, BOTH], // 0.15.0 Ziele teilen
   [ablaufP150_Wowhead, BOTH], // 0.15.0 Wowhead-Link
+  [ablaufP150_Gutachten, BOTH], // 0.15.0 nach dem Gutachten
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

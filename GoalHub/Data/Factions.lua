@@ -15,8 +15,9 @@ ns.Factions = Factions
 local CITY = { "facWayCityQuests", "facWayCityCloth" }
 local STEAM = { "facWaySteamQuests", "facWaySteamPirates" }
 
-local function add(id, side, group, name, ways, startsLow, noLibrary)
-  local entry = { id = id, side = side, group = group, name = name, ways = ways, startsLow = startsLow or nil, noLibrary = noLibrary or nil }
+-- notYet (0.15.0, Stand 26.11.2026): die Fraktion gibt es in Forever noch nicht (der Schlachtzug dazu ist ohne Datum); die Zielbibliothek erzeugt dafür nichts
+local function add(id, side, group, name, ways, startsLow, noLibrary, notYet)
+  local entry = { id = id, side = side, group = group, name = name, ways = ways, startsLow = startsLow or nil, noLibrary = noLibrary or nil, notYet = notYet or nil }
   Factions.list[#Factions.list + 1] = entry
   Factions.byId[id] = entry
 end
@@ -42,9 +43,9 @@ add(576, nil, "neutral", "facName576", { "facWayTimbermawKill", "facWayTimbermaw
 add(609, nil, "neutral", "facName609", { "facWayCenarionQuests", "facWayCenarionScrolls", "facWayCenarionAq" })
 add(59, nil, "neutral", "facName59", { "facWayThoriumStart", "facWayThoriumBlackrock" })
 -- Schlachtzug
-add(749, nil, "raid", "facName749", { "facWayHydraxQuests", "facWayHydraxCore" })
-add(270, nil, "raid", "facName270", { "facWayZandalarKill", "facWayZandalarCoins" })
-add(910, nil, "raid", "facName910", { "facWayBroodAq", "facWayBroodInsignia" }, true)
+add(749, nil, "raid", "facName749", { "facWayHydraxQuests", "facWayHydraxCore" }, nil, nil, true)
+add(270, nil, "raid", "facName270", { "facWayZandalarKill", "facWayZandalarCoins" }, nil, nil, true)
+add(910, nil, "raid", "facName910", { "facWayBroodAq", "facWayBroodInsignia" }, true, nil, true)
 -- Sonstige
 add(589, "Alliance", "other", "facName589", { "facWayWintersaber" })
 add(909, nil, "other", "facName909", { "facWayDarkmoonGoods", "facWayDarkmoonCards" })

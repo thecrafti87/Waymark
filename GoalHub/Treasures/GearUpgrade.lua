@@ -397,7 +397,7 @@ function Treasures.gearVerdict(link)
     local result = ctx.reachable(other.rec) and compare(details, link, other.rec) or nil
     if result and heldKey then
       local owner = ns.db and ns.db.chars[heldKey]
-      heldNote = heldNote or { held = true, set = heldSet, who = (owner and owner.name) or tostring(heldKey) }
+      heldNote = heldNote or { held = true, set = heldSet, who = (owner and owner.name) or tostring(heldKey), heldMine = (heldKey == ctx.myKey) or nil }
     elseif result then
       return { other = other.rec.name or other.key, slot = L[SLOT_KEYS[result.slot]] }
     end

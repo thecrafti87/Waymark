@@ -1114,7 +1114,7 @@ const SCENES = [
       env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate()");
       env.exec(`Mock.defineItem(6001, { name = "Mondblume", quality = 1 }) Mock.defineItem(19364, { name = "Ashkandi, Großschwert der Bruderschaft", quality = 4 })
         local rec = ns.db.chars[ns.charKey()] rec.bags = rec.bags or {} rec.seen = rec.seen or {} rec.seen.reputations = time()`);
-      env.exec(`ns.Library.add("gold100") ns.Library.add("key_brd") ns.Library.add("stock_titans") ns.Library.add("wpn_ashkandi")
+      env.exec(`ns.Library.add("gold100") ns.Library.add("key_brd") ns.Library.add("stock_titans") ns.Library.add("wpn_reaper")
         ns.Goals.create({ id = "level", target = 45 }) ns.Goals.create({ id = "items", param = 6001, target = 20 })
         ns.Goals.create({ id = "counter", text = "Kisten im Auktionshaus prüfen", target = 5 }) ns.Goals.create({ id = "check", text = "Gilde nach Raidtermin fragen" })
         ns.Goals.create({ id = "questchain", param = "moltencore" }) ns.Goals.invalidate()`);
@@ -1160,7 +1160,7 @@ const SCENES = [
       env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.step.questID then ns.Hub.scrollTo(math.max(0, i - 3)) return end end end)()`);
       shot("Hauptfenster: Schritte einer Questreihe, jeder mit „Link kopieren“", hubOnly);
       env.exec("ns.Hub.ui.frame:Hide()");
-      env.exec(`ns.LinkBox.open("item", 19364)`);
+      env.exec(`ns.LinkBox.open("quest", 7785)`);
       shot("Das Feld „Wowhead-Link“: der Link ist markiert zum Kopieren, mit den Hinweisen", ["GoalHubLinkBox"]);
       return stages;
     },

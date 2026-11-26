@@ -618,7 +618,7 @@ local function renderLink()
   end
   box.title:SetText(L.linkTitle)
   box.hint:SetText(L.linkHint)
-  box.unchecked:SetText(L.linkUnchecked)
+  box.unchecked:SetText(LinkBox.state.kind == "item" and "" or L.linkUnchecked) -- Gegenstands-Links sind geprüft, Quest- und Gegner-Links nicht
   setButtonText(box.close, L.shareClose)
 end
 

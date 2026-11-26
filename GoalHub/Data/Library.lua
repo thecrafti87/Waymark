@@ -18,6 +18,8 @@ local ADDON, ns = ...
 --              check: { "level", n } | { "item", itemID, count? } | { "quest", questID } | { "rep", factionID, standing }
 --                     | { "gold", copper } | { "manual" }
 --              text/hint/name: Schlüssel in Locale.lua; needs: eine weitere Prüfung (level, rep oder item), vorher ist der Schritt gesperrt
+--   notYet     wahr (Stand 26.11.2026): das Ziel gibt es in Forever noch nicht (Schlachtzüge ohne Datum). Der Eintrag steht da, trägt den Grund
+--              "libNotYet", lässt sich nicht hinzufügen und fällt bei "Nur Passendes" heraus. Wenn der Inhalt öffnet: das Feld hier entfernen.
 --   goal       statt steps: der Eintrag legt ein normales Ziel dieser Art an { id, param, target, mode, span }
 -- Feste Einträge stehen hier; erzeugte (Stufe 60, Berufe, Ruf) liefert Library.entriesFor passend zum Charakter.
 
@@ -188,35 +190,35 @@ add({ key = "acc_onyxia_horde", cat = "access", title = "libAccOnyxia", why = "l
   goal = { id = "questchain", param = "onyxia_horde", span = "long" } })
 add({ key = "acc_onyxia_alliance", cat = "access", title = "libAccOnyxia", why = "libAccOnyxiaWhy", side = "Alliance",
   goal = { id = "questchain", param = "onyxia_alliance", span = "long" } })
-add({ key = "acc_mc", cat = "access", title = "libAccMc", why = "libAccMcWhy",
+add({ key = "acc_mc", notYet = true, cat = "access", title = "libAccMc", why = "libAccMcWhy",
   goal = { id = "questchain", param = "moltencore", span = "long" } })
-add({ key = "acc_bwl", cat = "access", title = "libAccBwl", why = "libAccBwlWhy",
+add({ key = "acc_bwl", notYet = true, cat = "access", title = "libAccBwl", why = "libAccBwlWhy",
   goal = { id = "questchain", param = "blackwinglair", span = "long" } })
 -- Annahme, im Spiel prüfen: 529 ist die Argentumdämmerung, Stufe 6 ist "Wohlwollend" (Stufen 1 bis 8)
-add({ key = "acc_naxx", cat = "access", title = "libAccNaxx", why = "libAccNaxxWhy", steps = {
+add({ key = "acc_naxx", notYet = true, cat = "access", title = "libAccNaxx", why = "libAccNaxxWhy", steps = {
   { key = "level", check = { "level", 60 }, kind = "level" },
   { key = "rep", check = { "rep", 529, 6 }, kind = "other" },
   { key = "unlock", check = { "manual" }, text = "libAccNaxxOpen", needs = { "rep", 529, 6 }, kind = "other" },
 } })
 
-add({ key = "acc_zg", cat = "access", title = "libAccZg", why = "libAccZgWhy", ordered = true, steps = {
+add({ key = "acc_zg", notYet = true, cat = "access", title = "libAccZg", why = "libAccZgWhy", ordered = true, steps = {
   { key = "level", check = { "level", 60 }, kind = "level" },
   { key = "group", check = { "manual" }, text = "libAccZgGroup", needs = { "level", 60 }, kind = "dungeon" },
 } })
 
 -- Besondere Waffen: ein Gegenstand je Eintrag
-add({ key = "wpn_thunderfury", cat = "weapons", title = "libWpnThunderfury", why = "libWpnThunderfuryWhy", minLevel = 60, steps = {
+add({ key = "wpn_thunderfury", notYet = true, cat = "weapons", title = "libWpnThunderfury", why = "libWpnThunderfuryWhy", minLevel = 60, steps = {
   { key = "have", check = { "item", 19019 }, name = "libWpnThunderfury", hint = "libWpnThunderfuryHint", kind = "other" } } })
-add({ key = "wpn_sulfuras", cat = "weapons", title = "libWpnSulfuras", why = "libWpnSulfurasWhy", minLevel = 60, steps = {
+add({ key = "wpn_sulfuras", notYet = true, cat = "weapons", title = "libWpnSulfuras", why = "libWpnSulfurasWhy", minLevel = 60, steps = {
   { key = "have", check = { "item", 17182 }, name = "libWpnSulfuras", hint = "libWpnSulfurasHint", kind = "other" } } })
-add({ key = "wpn_benediction", cat = "weapons", title = "libWpnBenediction", why = "libWpnBenedictionWhy", classes = { "PRIEST" }, minLevel = 60, steps = {
+add({ key = "wpn_benediction", notYet = true, cat = "weapons", title = "libWpnBenediction", why = "libWpnBenedictionWhy", classes = { "PRIEST" }, minLevel = 60, steps = {
   { key = "have", check = { "item", 18608 }, name = "libWpnBenediction", hint = "libWpnBenedictionHint", kind = "other" } } })
-add({ key = "wpn_rhokdelar", cat = "weapons", title = "libWpnRhokdelar", why = "libWpnRhokdelarWhy", classes = { "HUNTER" }, minLevel = 60, steps = {
+add({ key = "wpn_rhokdelar", notYet = true, cat = "weapons", title = "libWpnRhokdelar", why = "libWpnRhokdelarWhy", classes = { "HUNTER" }, minLevel = 60, steps = {
   { key = "have", check = { "item", 18713 }, name = "libWpnRhokdelar", hint = "libWpnRhokdelarHint", kind = "other" } } })
 add({ key = "wpn_quelserrar", cat = "weapons", title = "libWpnQuelserrar", why = "libWpnQuelserrarWhy", classes = { "WARRIOR", "PALADIN" }, minLevel = 60, steps = {
   { key = "have", check = { "item", 18348 }, name = "libWpnQuelserrar", hint = "libWpnQuelserrarHint", kind = "other" } } })
 
-add({ key = "wpn_ashkandi", cat = "weapons", title = "libWpnAshkandi", why = "libWpnAshkandiWhy", minLevel = 60, steps = {
+add({ key = "wpn_ashkandi", notYet = true, cat = "weapons", title = "libWpnAshkandi", why = "libWpnAshkandiWhy", minLevel = 60, steps = {
   { key = "have", check = { "item", 19364 }, name = "libWpnAshkandi", hint = "libWpnAshkandiHint", kind = "other" } } })
 add({ key = "wpn_reaper", cat = "weapons", title = "libWpnReaper", why = "libWpnReaperWhy", minLevel = 60, steps = {
   { key = "have", check = { "item", 12784 }, name = "libWpnReaper", hint = "libWpnReaperHint", kind = "craft" } } })
@@ -364,7 +366,7 @@ local function generated(rec)
   local side = sideOf(rec)
   for _, faction in ipairs(ns.Factions and ns.Factions.list or {}) do
     -- noLibrary: bei dieser Fraktion ist "Ehrfürchtig" kein sinnvolles Ziel (der Weg ist im Assistenten von Hand wählbar)
-    if not faction.noLibrary and (faction.side == nil or side == nil or faction.side == side) then
+    if not faction.noLibrary and not faction.notYet and (faction.side == nil or side == nil or faction.side == side) then
       local standing = standingOf(rec, faction.id)
       if standing == nil or standing < MAX_STANDING then
         local isPvp = faction.group == "pvp"
@@ -392,6 +394,9 @@ end
 -- (Goals.offer, bei Ruf auch ob der Ruf gelesen wurde), damit die Oberfläche nie etwas anbietet, das dann einen Fehler gibt.
 -- Ein Duplikat zählt hier nicht: das zeigt der Stand "added". Im Kampf wird nichts geprüft.
 local function unavailableReason(entry, ctx)
+  if entry.notYet then
+    return "libNotYet"
+  end
   if ns.inCombat() then
     return nil
   end
@@ -511,6 +516,9 @@ function Library.add(key, ctx, dryRun)
   if not entry or not fits(entry, ctx.me) then
     return nil, "goalErrParam"
   end
+  if entry.notYet then
+    return nil, "libNotYet"
+  end
   local fields = wantedGoal(entry)
   fields.char = ctx.myKey
   fields.dryRun = dryRun == true or nil -- 0.15.0: nur prüfen, nichts anlegen (Vorschau beim Einlesen geteilter Ziele)
@@ -520,7 +528,7 @@ end
 -- Der Schlüssel des Eintrags, der genau dieses Ziel anlegt, oder nil (0.15.0, fürs Teilen: ein Bibliotheks-Ziel geht über seinen kurzen
 -- Schlüssel). Kontoweite Ziele (char "*") und Ziele eines anderen Charakters gehören nicht dazu.
 function Library.keyForGoal(goal, ctx)
-  if type(goal) ~= "table" or goal.char == "*" then
+  if type(goal) ~= "table" or goal.char == "*" or ns.inCombat() then
     return nil
   end
   ctx = ctx or Goals.buildContext()
@@ -541,7 +549,8 @@ function Library.keyForGoal(goal, ctx)
   end
   for _, list in pairs(generated(ctx.me)) do
     for _, entry in ipairs(list) do
-      if matches(entry) then
+      -- Berufsziele gehen über die Berufsnummer (siehe Share.lua), nicht über einen Schlüssel: der hängt am Rang dieses Charakters
+      if entry.goal.id ~= "profession" and matches(entry) then
         return entry.key
       end
     end

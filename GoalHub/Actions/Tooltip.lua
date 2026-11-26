@@ -218,6 +218,9 @@ local function gearLine(id, link)
     return string.format(L.tipBetterMine, entry.mine)
   end
   if entry.held then
+    if entry.heldMine then
+      return string.format(L.tipHeldMine, entry.set) -- das Set gehört dem aktuellen Charakter
+    end
     return string.format(L.tipHeldForSet, entry.set, entry.who) -- 0.14.1: gehört zum Set eines anderen Charakters, wird nicht weitergeraten
   end
   if not sendable(id, link) then
