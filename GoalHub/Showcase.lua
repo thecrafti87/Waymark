@@ -348,6 +348,13 @@ local function barAlpha(value)
     Compat.callMethod(ui.frame, "SetAlpha", value)
     -- unsichtbar heißt auch: kein Klick darf an der Leiste hängen bleiben (sie liegt über den Fenstern)
     Compat.callMethod(ui.frame, "EnableMouse", value > 0)
+    -- 0.16.0: auch die Knöpfe der Leiste fangen bei Alpha 0 keinen Klick (sie sind eigene Rahmen und erben das Abschalten nicht)
+    if ui.cancel then
+      Compat.callMethod(ui.cancel, "EnableMouse", value > 0)
+    end
+    if ui.next then
+      Compat.callMethod(ui.next, "EnableMouse", value > 0)
+    end
   end
 end
 

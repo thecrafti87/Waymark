@@ -17401,8 +17401,10 @@ function ablaufP151_Haerten(env) {
   env.advance(1.25);
   same("P151 M2: beim Foto ist die Leiste unsichtbar", [env.ev("Mock.screenshotCalls"), alpha()], [1, 0]);
   same("P151 N-F: unsichtbar heißt auch: keine Maus an der Leiste", env.ev("ns.Showcase.ui.frame._mouse"), false);
+  same("P160 Vorab: auch die Knöpfe der Leiste (Abbrechen, Weiter) fangen im Foto keine Maus", env.ev("{ ns.Showcase.ui.cancel._mouse, ns.Showcase.ui.next._mouse }"), [false, false]);
   env.advance(0.3);
   same("P151 M2: nach der Bestätigung wieder sichtbar, die Maus wieder an", [alpha(), env.ev("ns.Showcase.ui.frame._mouse")], [1, true]);
+  same("P160 Vorab: danach sind die Knöpfe der Leiste wieder anklickbar", env.ev("{ ns.Showcase.ui.cancel._mouse, ns.Showcase.ui.next._mouse }"), [true, true]);
   env.exec("ns.Showcase.abort('user')");
   env.advance(5);
   // M2: ohne Bestätigung: nach dem Zeitablauf wieder sichtbar, jetzt die schmale Zeile unten
@@ -17575,6 +17577,18 @@ function ablaufP151_AtlasDa(env) {
     ["UI-Frame-SimpleMetal-CornerTopRight", [0.125, 0.25, 0.125, 0.75, 0.875, 0.25, 0.875, 0.75]]);
   // Fehlt die Quelle, fällt der Rahmen auf den normalen zurück (wie bisher)
   env.clean("P151 Atlas da");
+}
+
+// 0.16.0 Vorab: der Spiegel zeichnet ein Scroll-Kind ohne eigenen Anker oben links im ScrollFrame (vorher fehlte es, z. B. das Teilen-Textfeld)
+function ablaufP160_Spiegel(env) {
+  env.boot();
+  env.exec("Mock.renderAids()");
+  env.exec(`local sf = CreateFrame("ScrollFrame", "P160Scroll", UIParent) sf:SetSize(100, 40) sf:SetPoint("CENTER") local e = CreateFrame("EditBox", "P160Edit", sf) e:SetSize(100, 40) sf:SetScrollChild(e)`);
+  const nodes = env.ev("Mock.dumpUI().nodes");
+  const edit = nodes.find((n) => n.name === "P160Edit");
+  const sf = nodes.find((n) => n.name === "P160Scroll");
+  same("P160 Vorab Spiegel: ein Scroll-Kind ohne Anker sitzt oben links im ScrollFrame", [edit.points.length, edit.points[0].p, edit.points[0].rel === sf.id], [1, "TOPLEFT", true]);
+  env.clean("P160 Spiegel");
 }
 
 const PLAN = [
@@ -17852,6 +17866,7 @@ const PLAN = [
   [ablaufP151_AtlasDa, BOTH],
   [ablaufP151_AtlasOhneKoordinaten, BOTH], // 0.15.1 Nachbesserung: Spiegeln nicht möglich
   [ablaufP151_Haerten, BOTH], // 0.15.1 nach dem Gutachten: hängender Durchgang, Leiste beim Foto, Ereignisse
+  [ablaufP160_Spiegel, BOTH], // 0.16.0 Vorab: Scroll-Kind im Spiegel
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

@@ -586,6 +586,9 @@ end
 function frameMethods:GetName() return self._name end
 function frameMethods:GetParent() return self._parent end
 function frameMethods:SetParent(parent) self._parent = parent end
+-- 0.16.0: das Scroll-Kind merken (Spiegel: es sitzt im Spiel oben links im ScrollFrame, auch ohne eigenen Anker)
+function frameMethods:SetScrollChild(child) self._scrollChild = child end
+function frameMethods:GetScrollChild() return self._scrollChild end
 function frameMethods:SetMaxLetters(n) self._maxLetters = n end
 local function clip(self, text)
   -- Wie im Spiel: ein Eingabefeld nimmt höchstens SetMaxLetters Zeichen an (hier Bytes, die Prüfungen nutzen großzügige Grenzen)
@@ -1084,7 +1087,10 @@ function M.dumpUI()
       node.font = { path = o._fontPath or (font and font.path), size = o._fontSize or (font and font.size), color = font and font.color, name = font and font.name, flags = o._fontFlags,
         shadow = font and font.shadowColor, shadowOffset = font and font.shadowOffset }
     end
-    if o._points then
+    if (not o._points or #o._points == 0) and not o._allPoints and type(o._parent) == "table" and o._parent._scrollChild == o then
+      -- Scroll-Kind ohne Anker: oben links im ScrollFrame (nimmt dessen Größe nur, wenn es selbst keine hat; Spiegel zeichnet es beschnitten)
+      node.points = { { p = "TOPLEFT", rel = reg(o._parent), rp = "TOPLEFT", x = 0, y = 0 } }
+    elseif o._points then
       node.points = {}
       for i, p in ipairs(o._points) do
         node.points[i] = { p = p.point, rel = reg(p.rel), rp = p.relPoint, x = p.x, y = p.y }

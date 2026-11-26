@@ -44,11 +44,13 @@ const LOOK = LOOK_ARG === "classic" ? "classic" : LOOK_ARG === "warm" ? "warm" :
 // ins getrackte design/spiegel/ kommt nur, was ohne Spielgrafik entstanden ist (--ohne-spielgrafik oder Ordner fehlt).
 const GFX = createGfx({ dir: process.env.GOALHUB_SPIELGRAFIK || DEFAULT_DIR, enabled: !args.includes("--ohne-spielgrafik") });
 const BASE_DIR = GFX.active ? "design/spiegel-lokal" : "design/spiegel";
+const sameDir = (a, b) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+const underDir = (p, dir) => sameDir(p, dir) || (process.platform === "win32" ? p.toLowerCase().startsWith((dir + path.sep).toLowerCase()) : p.startsWith(dir + path.sep));
 const OUT = path.resolve(root, argValue("--out", (LANG === "de" ? BASE_DIR : `${BASE_DIR}/${LANG}`) + (LOOK === "classic" ? "/klassisch" : LOOK === "warm" ? "/warm" : "")));
 {
   // Getrackte Dateien bekommen nie file:///-Pfade: mit echter Spielgrafik nie nach design/spiegel/ schreiben, auch nicht mit --out
   const tracked = path.resolve(root, "design/spiegel");
-  if (GFX.active && (OUT === tracked || OUT.startsWith(tracked + path.sep))) {
+  if (GFX.active && underDir(OUT, tracked)) {
     console.error(`Abbruch: Mit echter Spielgrafik darf nicht nach ${tracked} geschrieben werden (getrackte Dateien bekommen keine file:///-Pfade). Nimm design/spiegel-lokal/ oder --ohne-spielgrafik.`);
     process.exit(1);
   }
