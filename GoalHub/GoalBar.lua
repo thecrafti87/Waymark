@@ -737,7 +737,7 @@ local function fillGoal(row, e)
     else
       -- wird die Zeile dadurch zu lang, fällt die Klammer mit den Abenden weg
       local joined = detail .. " · " .. etaText
-      if string.len(joined) > 70 and etaCompact then
+      if ns.textLength(joined) > 70 and etaCompact then -- 0.14.1: nach Zeichen, nicht nach Bytes (ein Umlaut zählt einmal)
         joined = detail .. " · " .. etaCompact
       end
       detail = joined

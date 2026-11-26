@@ -41,7 +41,7 @@ local FIGURE_Y = -122
 local MAX_SHARE = 4000
 
 local state = {
-  uid = nil, name = "", slots = {}, saved = nil, suspended = false, allowHide = false, selected = nil, page = 1, message = nil, notes = {}, unchecked = {}, pendingIds = {},
+  uid = nil, name = "", slots = {}, saved = nil, suspended = false, allowHide = false, selected = nil, page = 1, message = nil, notes = {}, unchecked = {}, pendingIds = {}, pendingSince = {},
 }
 Planner.state = state
 
@@ -200,6 +200,7 @@ end
 
 function Planner.load(uid)
   state.selected, state.page, state.message, state.notes, state.unchecked, state.pendingIds = nil, 1, nil, {}, {}, {}
+  state.pendingSince = {}
   if uid then
     local goal = GearSet.byUid(uid)
     if not goal then
@@ -369,6 +370,10 @@ function Planner.importText(text)
         if fits == false then
           rejected = rejected + 1
           state.notes[#state.notes + 1] = reasonText(reason, itemName(id), slot)
+        elseif GearSet.takenUnique(slots, id, slot) then
+          -- 0.14.1: ein einzigartiger Gegenstand gehört nur einmal ins Set (nur mit Auskunft des Spiels; unbekannt: zulassen, nicht raten)
+          rejected = rejected + 1
+          state.notes[#state.notes + 1] = reasonText("gearErrUnique", itemName(id), slot)
         else
           slots[slot] = id
           unchecked[slot] = (fits == nil) and id or nil
@@ -405,6 +410,22 @@ function Planner.importText(text)
   return result.placed > 0 or #result.pending > 0
 end
 
+-- Steht derselbe einzigartige Gegenstand schon an einem früheren Platz? (nur mit Auskunft des Spiels)
+local function earlierUnique(slot, id)
+  if Compat.itemUnique(id) ~= true then
+    return false
+  end
+  for _, other in ipairs(Gear.ALL_SLOTS) do
+    if other == slot then
+      return false
+    end
+    if state.slots[other] == id then
+      return true
+    end
+  end
+  return false
+end
+
 -- Das Spiel hat Gegenstände nachgeliefert: noch nicht geladene Einlesungen verteilen, ungeprüfte Plätze prüfen. Liefert true, wenn sich etwas geändert hat.
 function Planner.revalidate()
   if inCombat() then
@@ -413,18 +434,26 @@ function Planner.revalidate()
   local changed = false
   local class = classToken()
   local removed = {}
-  for slot, id in pairs(state.unchecked) do
-    if state.slots[slot] ~= id then
-      state.unchecked[slot] = nil
-    else
-      local details = Compat.itemDetails(id)
-      if details then
+  for _, slot in ipairs(Gear.ALL_SLOTS) do
+    local id = state.unchecked[slot]
+    if id then
+      if state.slots[slot] ~= id then
         state.unchecked[slot] = nil
-        local fits, reason = Gear.fits(details, slot, class)
-        if fits == false then
-          state.slots[slot] = nil
-          removed[#removed + 1] = reasonText(reason, itemName(id), slot)
-          changed = true
+      else
+        local details = Compat.itemDetails(id)
+        if details then
+          state.unchecked[slot] = nil
+          local fits, reason = Gear.fits(details, slot, class)
+          if fits == false then
+            state.slots[slot] = nil
+            removed[#removed + 1] = reasonText(reason, itemName(id), slot)
+            changed = true
+          elseif earlierUnique(slot, id) then
+            -- 0.14.1: erst jetzt bekannt, dass er einzigartig ist: der spätere Platz fällt weg
+            state.slots[slot] = nil
+            removed[#removed + 1] = reasonText("gearErrUnique", itemName(id), slot)
+            changed = true
+          end
         end
       end
     end
@@ -452,41 +481,101 @@ function Planner.revalidate()
 end
 
 -- Ein Gegenstand, den das Spiel nach etwa 30 Sekunden noch nicht geliefert hat, gibt es vermutlich nicht: er wird mit einem Hinweis entfernt.
+-- 0.14.1: Die Frist läuft für jede Nummer einzeln ab ihrem Eintreffen (pendingSince), nicht für die ganze Liste: eine später dazugekommene
+-- Nummer bekommt ihre vollen 30 Sekunden, und abgelaufen sind nur die, die wirklich so lange warten.
 local PENDING_WAIT = 30
+
+local function clock()
+  return (type(GetTime) == "function") and GetTime() or nil
+end
+
+-- Schlüssel des Wartens: "s<Platz>:<Nummer>" für einen Platz, "i<Nummer>" für eine Nummer der Liste
+local function pendingKeys()
+  local keys = {}
+  for slot, id in pairs(state.unchecked) do
+    if state.slots[slot] == id then
+      keys["s" .. slot .. ":" .. id] = id
+    end
+  end
+  for _, id in ipairs(state.pendingIds) do
+    keys["i" .. id] = id
+  end
+  return keys
+end
+
+-- Hält die Eintreffzeiten aktuell: neue Einträge bekommen jetzt, wer nicht mehr wartet, wird vergessen
+local function stampPending()
+  local keys, now = pendingKeys(), clock()
+  state.pendingSince = state.pendingSince or {}
+  for key in pairs(state.pendingSince) do
+    if not keys[key] then
+      state.pendingSince[key] = nil
+    end
+  end
+  for key in pairs(keys) do
+    if state.pendingSince[key] == nil then
+      state.pendingSince[key] = now or 0
+    end
+  end
+  return keys, now
+end
 
 function Planner.expirePending()
   if inCombat() then
     Planner.watchPending()
     return false
   end
+  local keys, now = stampPending()
+  -- Ohne Uhr (GetTime fehlt) gilt die alte Regel: alles Wartende ist abgelaufen
+  local function expired(key)
+    return now == nil or now - (state.pendingSince[key] or 0) >= PENDING_WAIT
+  end
   local changed = false
   for slot, id in pairs(state.unchecked) do
-    if state.slots[slot] == id and not Compat.itemDetails(id) then
+    if state.slots[slot] == id and expired("s" .. slot .. ":" .. id) and not Compat.itemDetails(id) then
       state.slots[slot], state.unchecked[slot] = nil, nil
       state.notes[#state.notes + 1] = string.format(L.gearNoteUnknownId, id)
       changed = true
     end
   end
+  local stay = {}
   for _, id in ipairs(state.pendingIds) do
-    if not Compat.itemDetails(id) then
+    if not expired("i" .. id) and not Compat.itemDetails(id) then
+      stay[#stay + 1] = id
+    elseif not Compat.itemDetails(id) then
       state.notes[#state.notes + 1] = string.format(L.gearNoteUnknownId, id)
       changed = true
     end
   end
-  state.pendingIds = {}
+  state.pendingIds = stay
+  stampPending()
   if changed then
     render()
   end
+  Planner.watchPending() -- wer noch wartet, bekommt seine eigene Frist
   return changed
 end
 
--- Merkt sich, dass noch Gegenstände geladen werden: nach 30 Sekunden gelten die übrigen als unbekannt
+-- Merkt sich, dass noch Gegenstände geladen werden: jede Nummer wird nach 30 Sekunden ab ihrem Eintreffen als unbekannt gezeigt
 function Planner.watchPending()
-  if next(state.unchecked) ~= nil or #state.pendingIds > 0 then
-    ns.schedule("gearplanner:pending", PENDING_WAIT, function()
-      ns.safe("gearplanner:expire", Planner.expirePending)
-    end)
+  if next(state.unchecked) == nil and #state.pendingIds == 0 then
+    return
   end
+  local keys, now = stampPending()
+  local nextIn = PENDING_WAIT
+  if now ~= nil then
+    nextIn = nil
+    for key in pairs(keys) do
+      local left = PENDING_WAIT - (now - (state.pendingSince[key] or now))
+      if nextIn == nil or left < nextIn then
+        nextIn = left
+      end
+    end
+    nextIn = math.max(1, math.min(PENDING_WAIT, nextIn or PENDING_WAIT))
+  end
+  ns.schedule("gearplanner:pending", nextIn, function()
+    ns.safe("gearplanner:expire", Planner.expirePending)
+  end)
 end
 
 -- Speichert den Entwurf: legt das Ziel an oder ändert es. Liefert das Ziel oder nil und einen Fehler-Schlüssel.
@@ -1164,6 +1253,17 @@ function Planner.open(uid, forced)
       end)
       return false
     end
+  end
+  -- 0.14.1: Ein Entwurf, der bei Kampfbeginn zurückgestellt wurde, geht nicht stillschweigend verloren, wenn danach ein anderes Set
+  -- geöffnet wird: der Entwurf kommt zurück ins Fenster, und die Rückfrage "Verwerfen?" kommt wie beim normalen Schließen.
+  if not forced and state.suspended and uid ~= state.uid and Planner.isDirty() and ui.frame then
+    state.suspended = false
+    ui.frame:Show()
+    render()
+    Planner.ask(function()
+      Planner.open(uid, true)
+    end)
+    return false
   end
   local resume = state.suspended and uid == state.uid
   state.suspended = false

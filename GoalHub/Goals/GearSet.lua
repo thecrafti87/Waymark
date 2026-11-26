@@ -301,6 +301,46 @@ function GearSet.wantedIds(charKey)
   return out
 end
 
+-- 0.14.1: alle Set-Gegenstände aller eigenen Charaktere in EINEM Durchlauf (statt je Gegenstand neu zu suchen):
+-- { owners = { [Nummer] = { [charKey] = Name des ersten Sets dort } } }. Wer es je Durchlauf einmal baut, fragt danach nur noch nach.
+function GearSet.wantedMap()
+  local owners = {}
+  for _, goal in ipairs(ns.db and ns.db.goals or {}) do
+    if type(goal) == "table" and goal.id == "gearset" and goal.char ~= nil then
+      for _, id in pairs(type(goal.slots) == "table" and goal.slots or {}) do
+        local entry = owners[id]
+        if not entry then
+          entry = {}
+          owners[id] = entry
+        end
+        if entry[goal.char] == nil then
+          entry[goal.char] = goal.param or goal.text or ""
+        end
+      end
+    end
+  end
+  return { owners = owners }
+end
+
+-- Gehört der Gegenstand zu einem Set eines anderen Charakters als charKey? Liefert dessen Schlüssel und den Namen des Sets, sonst nil.
+-- (Der Schlüssel mit dem kleinsten Namen gewinnt: immer dieselbe Antwort.)
+function GearSet.heldByOther(map, id, charKey)
+  local entry = map and map.owners[id]
+  if not entry then
+    return nil
+  end
+  local pick
+  for key in pairs(entry) do
+    if key ~= charKey and (pick == nil or tostring(key) < tostring(pick)) then
+      pick = key
+    end
+  end
+  if pick then
+    return pick, entry[pick]
+  end
+  return nil
+end
+
 -- Die Sets eines Charakters (Liste gespeicherter Ziele)
 function GearSet.listFor(charKey)
   local out = {}

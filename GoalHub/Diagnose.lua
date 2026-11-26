@@ -18,8 +18,8 @@ local lines
 
 local function cut(text)
   text = tostring(text)
-  if string.len(text) > MAX_DETAIL then
-    return string.sub(text, 1, MAX_DETAIL) .. "..."
+  if ns.textLength(text) > MAX_DETAIL then
+    return ns.textCut(text, MAX_DETAIL) .. "..."
   end
   return text
 end

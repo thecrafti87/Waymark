@@ -417,7 +417,8 @@ local function loop()
       local signature = table.concat(parts, "|")
       local old = state.signature
       state.signature = signature
-      if old ~= nil and old ~= signature and not ns.inCombat() then
+      -- 0.14.1: auch die erste Runde meldet sich (old == nil): die Fenster haben vorher nur den Stand aus dem Einloggen gezeichnet
+      if old ~= signature and not ns.inCombat() then
         Goals.invalidate()
       end
     end

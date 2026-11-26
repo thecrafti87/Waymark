@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.14.0");
+  same("Version", env.ev("ns.version"), "0.14.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.14\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.14\.1 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -9050,7 +9050,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.14.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.14.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9216,7 +9216,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.14.0", env.ev("ns.version"), "0.14.0");
+  same("E1 Version 0.14.1", env.ev("ns.version"), "0.14.1");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9711,7 +9711,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.14.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.14.1", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13155,7 +13155,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.14.0", "0.14.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.14.1", "0.14.1"]);
   env.clean("G6");
 }
 
@@ -16526,6 +16526,134 @@ function ablaufP140_Ausruestung(env) {
   env.clean("P140");
 }
 
+// ---------------------------------------------------------------------------
+// 0.14.1 Korrekturen am Ausrüstungsplaner (Befunde B1 bis B5) und Kleinkram aus 0.13.0
+// ---------------------------------------------------------------------------
+
+function ablaufP141_Korrekturen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  gearWorld(env);
+  const P = "ns.GearPlanner";
+  const ui = (expr) => env.ev(`${P}.ui.${expr}`);
+  const slots = () => env.ev(`(function() local out = {} for slot, id in pairs(${P}.state.slots) do out[tostring(slot)] = id end return out end)()`);
+  const rulesOf = (id) => findAll(env).finds.filter((f) => f.itemID === id).map((f) => `${f.rule}:${f.action}`).sort();
+  const tipLines = (id) => env.ev(`Mock.hoverItem(${id})`);
+
+  // --- B1: ein Entwurf aus dem Kampf geht beim Öffnen eines anderen Sets nicht stillschweigend verloren ---
+  env.exec(`ns.Goals.create({ id = "gearset", span = "long", param = "Anderes", title = "Anderes", slots = { [3] = 8003 } })`);
+  const otherUid = env.ev("ns.db.goals[1].uid");
+  env.exec(`${P}.open() ${P}.assign(1, 8001)`);
+  env.exec("Mock.setCombat(true)");
+  same("P141 B1 Kampfbeginn: das Fenster schließt, der Entwurf bleibt", [ui("frame:IsShown()"), slots()], [false, { 1: 8001 }]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  same("P141 B1 danach ein anderes Set öffnen: der Entwurf kommt zurück und die Rückfrage steht da, das andere Set ist noch nicht geladen",
+    [ui("frame:IsShown()"), ui("confirm:IsShown()"), env.ev(`${P}.state.uid == nil`), slots()], [true, true, true, { 1: 8001 }]);
+  env.exec(`local b = ${P}.ui.confirmBack b._scripts.OnClick(b)`);
+  same("P141 B1 'Zurück': der Entwurf bleibt, das Fenster auch", [ui("frame:IsShown()"), ui("confirm:IsShown()"), slots()], [true, false, { 1: 8001 }]);
+  env.exec(`${P}.hide(true)`);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  env.exec(`local b = ${P}.ui.confirmDiscard b._scripts.OnClick(b)`);
+  same("P141 B1 'Verwerfen': jetzt ist das andere Set geladen", [env.ev(`${P}.state.name`), slots(), ui("frame:IsShown()")], ["Anderes", { 3: 8003 }, true]);
+  // Ohne Änderungen oder mit demselben Set: keine Rückfrage
+  env.exec(`${P}.hide(true)`);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  same("P141 B1 zurückgestellt ohne Änderungen, dasselbe Set: wieder offen, keine Rückfrage", [ui("frame:IsShown()"), ui("confirm:IsShown()")], [true, false]);
+  env.exec(`${P}.assign(1, 8001) ${P}.hide(true)`);
+  env.exec(`${P}.open(${JSON.stringify(otherUid)})`);
+  same("P141 B1 zurückgestellt mit Änderungen, dasselbe Set: der Entwurf ist wieder da, keine Rückfrage", [ui("confirm:IsShown()"), slots()], [false, { 1: 8001, 3: 8003 }]);
+  env.exec(`${P}.state.saved = nil ${P}.hide()`);
+
+  // --- B2: jede unbekannte Nummer hat ihre eigene Frist von 30 Sekunden ---
+  env.exec(`${P}.load() Mock.setItemMissing(8097, true) Mock.setItemMissing(8098, true) Mock.setItemMissing(8099, true)`);
+  env.exec(`${P}.assign(1, 8099)`);
+  env.advance(20);
+  env.exec(`${P}.assign(2, 8098) ${P}.importText(${luaLit(env.ev("Mock.link(8097)"))})`);
+  same("P141 B2 nach 20 Sekunden: die erste und die neue Nummer warten", env.ev(`{ ${P}.state.slots[1], ${P}.state.slots[2], #${P}.state.pendingIds }`), [8099, 8098, 1]);
+  env.advance(12);
+  same("P141 B2 nach 32 Sekunden: nur die erste (8099) ist abgelaufen, die später dazugekommenen warten weiter",
+    env.ev(`{ ${P}.state.slots[1] or "-", ${P}.state.slots[2], #${P}.state.pendingIds, #${P}.state.notes }`), ["-", 8098, 1, 1]);
+  env.advance(20);
+  same("P141 B2 nach 52 Sekunden: auch die späteren sind abgelaufen, jede mit ihrem Hinweis",
+    env.ev(`{ ${P}.state.slots[2] or "-", #${P}.state.pendingIds, #${P}.state.notes }`), ["-", 0, 3]);
+  env.exec("Mock.setItemMissing(8097, false) Mock.setItemMissing(8098, false) Mock.setItemMissing(8099, false)");
+
+  // --- B3: die Set-Gegenstände werden je Durchlauf einmal zusammengetragen, nicht je Gegenstand ---
+  const me = env.ev("{ ns.db.chars[ns.charKey()].realm, ns.db.chars[ns.charKey()].faction }");
+  const twink = (key, name, cls, equipped) => env.exec(`ns.db.chars[${JSON.stringify(key)}] = { name = ${JSON.stringify(name)}, realm = ${JSON.stringify(me[0])}, faction = ${JSON.stringify(me[1])}, class = ${JSON.stringify(cls)}, level = 60, money = 1, seen = { bags = time(), equipped = time() }, bags = {}, equipped = ${equipped}, bank = {}, mail = {} }`);
+  env.exec("Mock.defineItem(8052, { name = 'Guter Ring', quality = 3, ilvl = 60, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, stats = { ITEM_MOD_AGILITY_SHORT = 30 } })");
+  twink("Zweit-Testrealm", "Zweit", "HUNTER", "{ [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } }");
+  twink("Dritt-Testrealm", "Dritt", "HUNTER", "{}");
+  gearRec(env, `rec.equipped = { [11] = { id = 8052, link = Mock.link(8052) }, [12] = { id = 8052, link = Mock.link(8052) } }
+    rec.bags = { { id = 8013, count = 1, bag = 0, slot = 1, bound = false, link = Mock.link(8013) }, { id = 8014, count = 1, bag = 0, slot = 2, bound = false, link = Mock.link(8014) },
+      { id = 8015, count = 1, bag = 0, slot = 3, bound = false, link = Mock.link(8015) }, { id = 8016, count = 1, bag = 0, slot = 4, bound = false, link = Mock.link(8016) } }`);
+  env.exec(`Mock.maps = 0 Mock.ids = 0
+    local origMap, origIds = ns.GearSet.wantedMap, ns.GearSet.wantedIds
+    ns.GearSet.wantedMap = function(...) Mock.maps = Mock.maps + 1 return origMap(...) end
+    ns.GearSet.wantedIds = function(...) Mock.ids = Mock.ids + 1 return origIds(...) end
+    ns.Treasures.invalidate()`);
+  findAll(env);
+  same("P141 B3 ein Durchlauf mit vier ungebundenen Gegenständen: die Sets werden einmal zusammengetragen (nicht je Gegenstand)", env.ev("{ Mock.maps, Mock.ids }"), [1, 1]);
+  same("P141 B3 ... und die Funde sind dieselben wie vorher (die zwei Ringe gehen an die Twinks)", rulesOf(8013).concat(rulesOf(8014)), ["gearUpgrade:send", "gearUpgrade:send"]);
+
+  // --- B4: ein Stück aus dem Set von Twink A wird Twink B nicht geraten ---
+  env.exec(`ns.db.goals[#ns.db.goals + 1] = { id = "gearset", uid = "gx9", char = "Zweit-Testrealm", span = "long", param = "Zweits Set", text = "Zweits Set", slots = { [11] = 8013 } } ns.Goals.invalidate()`);
+  env.exec("ns.Treasures.invalidate()");
+  same("P141 B4 das Ring-Stück steht im Set von Zweit: Dritt bekommt es nicht als Verbesserung geraten (kein 'senden')", rulesOf(8013), []);
+  same("P141 B4 ein anderer Ring (nicht im Set) geht weiter an Dritt", rulesOf(8014), ["gearUpgrade:send"]);
+  ok("P141 B4 der Tooltip sagt stattdessen, wem das Stück gehört", tipLines(8013).some((t) => /gehört zum Set „Zweits Set“ von Zweit/.test(t)), tipLines(8013));
+  env.exec("ns.setLanguage('en')");
+  ok("P141 B4 Tooltip Englisch", env.ev("Mock.hoverItem(8013)").some((t) => /belongs to the set "Zweits Set" of Zweit/.test(t)), env.ev("Mock.hoverItem(8013)"));
+  env.exec("ns.setLanguage('de')");
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ns.db.chars["Zweit-Testrealm"] = nil ns.db.chars["Dritt-Testrealm"] = nil`);
+
+  // --- B5: der Import des eigenen Formats prüft einzigartige Gegenstände ---
+  env.exec(`Mock.defineItem(8070, { name = 'Einzigartiger Siegelring', quality = 3, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, unique = true })`);
+  env.exec(`${P}.load() ${P}.importText("GH1:set:Einzig:11=8070,12=8070,13=8015")`);
+  same("P141 B5 GH1-Import mit demselben einzigartigen Ring an zwei Plätzen (nur mit Auskunft des Spiels: modern); unbekannt: zulassen",
+    [slots(), env.ev(`${P}.messageText()`)],
+    env.variant === "modern" ? [{ 11: 8070, 13: 8015 }, "Eingelesen (Plätze): 2, unbrauchbar: 1."] : [{ 11: 8070, 12: 8070, 13: 8015 }, "Eingelesen (Plätze): 3, unbrauchbar: 0."]);
+  if (env.variant === "modern") {
+    ok("P141 B5 der Hinweis nennt den Grund", env.ev(`${P}.state.notes`).some((t) => /einzigartig/.test(t)), env.ev(`${P}.state.notes`));
+  }
+  // Nicht einzigartig: dieselbe Nummer darf zweimal stehen (zwei gleiche Ringe)
+  env.exec(`${P}.importText("GH1:set:Zwei:11=8013,12=8013")`);
+  same("P141 B5 ein Ring ohne 'einzigartig' darf zweimal im Set stehen", slots(), { 11: 8013, 12: 8013 });
+  // Auskunft des Spiels (noch) nicht da: beide Plätze werden angenommen; kommt sie später, fällt der zweite Platz weg
+  env.exec(`Mock.defineItem(8072, { name = 'Später Siegelring', quality = 3, minLevel = 1, equipLoc = 'INVTYPE_FINGER', classID = 4, subclassID = 0, unique = true }) Mock.setItemMissing(8072, true)
+    Mock.uniqueKnown = false
+    Mock.origUnique = ns.Compat.itemUnique
+    ns.Compat.itemUnique = function(id) if Mock.uniqueKnown then return Mock.origUnique(id) end return nil end`);
+  env.exec(`${P}.importText("GH1:set:Spät:11=8072,12=8072")`);
+  same("P141 B5 Auskunft fehlt: beide Plätze werden vorläufig angenommen (nicht raten)", slots(), { 11: 8072, 12: 8072 });
+  env.exec("Mock.setItemMissing(8072, false) Mock.deliverItem(8072) Mock.uniqueKnown = true");
+  env.advance(2);
+  env.exec(`${P}.revalidate()`);
+  same("P141 B5 Auskunft da: bei einem einzigartigen Gegenstand fällt der zweite Platz weg (modern), sonst bleiben beide",
+    slots(), env.variant === "modern" ? { 11: 8072 } : { 11: 8072, 12: 8072 });
+  env.exec("ns.Compat.itemUnique = Mock.origUnique");
+
+  // --- 0.13.0: Kürzen nach Zeichen statt nach Bytes ---
+  same("P141 Textlänge zählt Zeichen, nicht Bytes", env.ev(`{ ns.textLength("Größe"), #"Größe", ns.textLength("abc"), ns.textLength(nil) }`), [5, 7, 3, 0]);
+  same("P141 Kürzen schneidet keinen Umlaut in der Mitte durch", env.ev(`{ ns.textCut("Größe", 3), ns.textCut("Größe", 2), ns.textCut("Größe", 9), ns.textCut("äöü", 0), ns.textCut("日本語テキスト", 2) }`), ["Grö", "Gr", "Größe", "", "日本"]);
+  same("P141 Kürzen: das Ergebnis ist immer gültiges UTF-8", env.ev(`(function() for n = 0, 8 do local c = ns.textCut("Zäh öl ßüß", n) if ns.textLength(c) ~= n and n <= 9 then return false end end return true end)()`), true);
+  const long = "ä".repeat(60); // 60 Zeichen, 120 Bytes: unter 70 Zeichen, aber über 70 Bytes
+  same("P141 eine Zeile mit 60 Umlauten ist kürzer als 70 Zeichen", env.ev(`ns.textLength(${JSON.stringify(long)}) <= 70 and #${JSON.stringify(long)} > 70`), true);
+
+  // --- 0.13.0: die erste Messrunde der Restzeit benachrichtigt die Fenster ---
+  env.exec(`Mock.gi = 0 local orig = ns.Goals.invalidate ns.Goals.invalidate = function(...) Mock.gi = Mock.gi + 1 return orig(...) end ns.Eta.state.signature = nil ns.Eta.state.nextRound = 0`);
+  env.advance(61);
+  ok("P141 erste Messrunde (noch keine Unterschrift): die Fenster werden benachrichtigt", env.ev("Mock.gi") >= 1, env.ev("Mock.gi"));
+  env.exec("Mock.gi = 0 ns.Eta.state.nextRound = 0");
+  env.advance(61);
+  same("P141 zweite Runde ohne Änderung: keine neue Benachrichtigung durch die Messrunde", env.ev("Mock.gi"), 0);
+  env.clean("P141");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -16788,6 +16916,7 @@ const PLAN = [
   [ablaufP123_Dropdaten, BOTH], // 0.12.3 Dropchancen und Fundorte
   [ablaufP130_WieLangeNoch, BOTH], // 0.13.0 Wie lange noch?
   [ablaufP140_Ausruestung, BOTH], // 0.14.0 Ausrüstungsplaner
+  [ablaufP141_Korrekturen, BOTH], // 0.14.1 Korrekturen Ausrüstungsplaner
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
