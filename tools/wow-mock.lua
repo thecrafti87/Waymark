@@ -2765,6 +2765,53 @@ function M.lootText(id, count, kind)
   return string.format(_G[name], M.link(id))
 end
 
+-- 0.17.0 (Auf der Karte zeigen): der Kartenpunkt des Spiels und die Position des Spielers. Nur in "modern" (die alte Fassung hat es nicht).
+-- M.playerMap = { map, x, y } (nil: Instanz, das Spiel liefert nichts); M.mapSecret: die Position ist geheim; M.mapCan: C_Map.CanSetUserWaypointOnMap;
+-- M.userWaypoint = { map, x, y } ist der Punkt, den das Spiel gerade zeigt (auch einer, den der Spieler selbst gesetzt hat: Mock.userSetWaypoint);
+-- M.questWaypoints[questID] = { map, x, y }; M.waypointCalls zählt "set" und "clear"; M.superWaypoint ist der Verfolgungs-Zustand.
+-- opts.noMap: die Funktionen fehlen ganz; opts.noGetWaypoint: nur Setzen und Entfernen, kein Lesen; opts.waypointError: Setzen wirft einen Fehler.
+local function installMap(opts)
+  M.playerMap, M.userWaypoint, M.mapCan, M.questWaypoints, M.mapSecret, M.waypointCalls, M.superWaypoint = { map = 1413, x = 0.52, y = 0.31 }, nil, true, {}, false, {}, nil
+  function M.userSetWaypoint(map, x, y) M.userWaypoint = { map = map, x = x, y = y } end
+  if opts.noMap then return end
+  UiMapPoint = { CreateFromCoordinates = function(map, x, y) read() return { uiMapID = map, position = { x = x, y = y } } end }
+  C_Map = {
+    GetBestMapForUnit = function(unit) read() if not M.playerMap then return nil end return M.playerMap.map end,
+    GetPlayerMapPosition = function(map, unit)
+      read()
+      local p = M.playerMap
+      if not p or p.map ~= map then return nil end
+      if M.mapSecret then return { x = M.secret(), y = M.secret() } end
+      return { x = p.x, y = p.y, GetXY = function(self) return self.x, self.y end }
+    end,
+    CanSetUserWaypointOnMap = function(map) read() return M.mapCan end,
+    SetUserWaypoint = function(point)
+      read()
+      if opts.waypointError then error("SetUserWaypoint: nicht erlaubt", 2) end
+      M.userWaypoint = { map = point.uiMapID, x = point.position.x, y = point.position.y }
+      M.waypointCalls[#M.waypointCalls + 1] = "set"
+    end,
+    ClearUserWaypoint = function() read() M.userWaypoint = nil M.waypointCalls[#M.waypointCalls + 1] = "clear" end,
+  }
+  if not opts.noGetWaypoint then
+    C_Map.GetUserWaypoint = function()
+      read()
+      local w = M.userWaypoint
+      if not w then return nil end
+      return { uiMapID = w.map, position = { x = w.x, y = w.y } }
+    end
+  end
+  C_SuperTrack = C_SuperTrack or {}
+  C_SuperTrack.SetSuperTrackedUserWaypoint = function(on) read() M.superWaypoint = on end
+  C_QuestLog = C_QuestLog or {}
+  C_QuestLog.GetNextWaypoint = function(id)
+    read()
+    local w = M.questWaypoints[id]
+    if w then return w[1], w[2], w[3] end
+    return nil
+  end
+end
+
 function M.setup(variant, opts)
   opts = opts or {}
   M.variant, M.opts = variant, opts
@@ -2884,6 +2931,7 @@ function M.setup(variant, opts)
       return color
     end
     installModern(opts)
+    installMap(opts)
     if opts.profApi == "professions" then installProfessionsList() end
   else
     installAlt(opts)

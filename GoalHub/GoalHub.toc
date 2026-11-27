@@ -59,6 +59,7 @@ Actions\Mail.lua
 Actions\Bank.lua
 Actions\Tooltip.lua
 Actions\Toast.lua
+Actions\Waypoint.lua
 Reminders\Engine.lua
 Reminders\Mail.lua
 Reminders\Cooldowns.lua

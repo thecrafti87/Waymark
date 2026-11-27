@@ -1090,6 +1090,7 @@ local function resetRow(row)
   row.icon:Hide()
   row.hideMode = nil
   row.wowTarget = nil
+  row.waypointState, row.waypointStep = nil, nil
   pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1) -- eine Zeile (Dunkel: bis zwei); der Tooltip nennt den ganzen Titel
   pcall(row.reason.SetMaxLines, row.reason, Theme.book() and 3 or 2)
   placeButtons(row, "default")
@@ -1284,6 +1285,22 @@ local function fillStepRow(row, entry)
     row.hide:Show()
     row.hideMode = "wowlink"
     row.wowTarget = target
+  end
+  -- 0.17.0: ein offener Quest-Schritt bekommt "Auf Karte zeigen" links neben "Link kopieren" (zweiter Klick: Kartenpunkt entfernen).
+  -- Ohne Quest-Schnittstelle des Spiels gibt es den Knopf nicht; ohne Ort für die Quest ist er ausgegraut (Waypoint.questState).
+  if ns.Waypoint and not step.done and type(step.questID) == "number" and not ns.inCombat() then
+    local state = ns.Waypoint.questState(step.questID)
+    if state then
+      row.show:ClearAllPoints()
+      row.show:SetWidth(128)
+      row.show:SetPoint("RIGHT", row, "RIGHT", -100, 0)
+      row.show.goalhubOffset = 100
+      setButtonText(row.show, state.text)
+      row.show:Show()
+      Compat.callMethod(row.show, "SetEnabled", state.enabled)
+      row.waypointState = state
+      row.waypointStep = step
+    end
   end
 end
 
@@ -1950,6 +1967,12 @@ local function buildRow(index)
     if not entry then
       return
     end
+    if row.waypointStep and entry.kind == "step" then
+      -- 0.17.0: Auf Karte zeigen / Kartenpunkt entfernen
+      ns.Waypoint.toggleQuest(row.waypointStep.questID, row.waypointStep.title)
+      Hub.refreshGoals()
+      return
+    end
     if entry.kind == "gold" then
       ns.GoldPage.onButton(entry)
       return
@@ -2108,6 +2131,9 @@ local function buildRow(index)
     return L.tipFavorite
   end)
   symbolTip(row.show, function()
+    if row.waypointState and row.entry and row.entry.kind == "step" then
+      return row.waypointState.tip -- 0.17.0: Auf Karte zeigen
+    end
     if row.hideMode == "gold" then
       return L.goldTipShow
     elseif row.hideMode == "goldgo" then

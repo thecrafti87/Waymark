@@ -2069,6 +2069,22 @@ local de = {
   supConfirmText = "Ungespeicherte Änderungen an „%s“ verwerfen?",
   supConfirmDiscard = "Verwerfen",
   supConfirmBack = "Zurück",
+
+  -- 0.17.0 Auf der Karte zeigen
+  wpShow = "Auf Karte zeigen",
+  wpClear = "Kartenpunkt entfernen",
+  wpTip = "Setzt den Kartenpunkt des Spiels auf diesen Ort. GoalHub merkt sich, welcher Punkt von ihm stammt, und entfernt nur diesen. Ein Punkt, den du selbst gesetzt hast, wird dabei ersetzt.",
+  wpTipClear = "Entfernt den Kartenpunkt, den GoalHub gesetzt hat. Ein Punkt, den du selbst gesetzt hast, bleibt.",
+  wpNoApi = "Diese Spielfassung kann keinen Kartenpunkt setzen.",
+  wpNoPlace = "Für diesen Platz ist noch kein Ort gespeichert – beim nächsten Besuch merkt GoalHub ihn sich.",
+  wpNoQuest = "Das Spiel nennt für diese Quest gerade keinen Ort. Sie muss in deinem Quest-Log stehen.",
+  wpSet = "Kartenpunkt gesetzt: %s.",
+  wpCleared = "Kartenpunkt entfernt.",
+  wpNotOurs = "Der Kartenpunkt auf deiner Karte stammt nicht von GoalHub. Er bleibt, wie er ist.",
+  wpCombat = "Im Kampf setzt GoalHub keinen Kartenpunkt.",
+  wpMap = "Auf dieser Karte lässt sich kein Punkt setzen.",
+  wpNoOwn = "GoalHub hat gerade keinen Kartenpunkt gesetzt.",
+  wpFailed = "Der Kartenpunkt ließ sich nicht setzen oder entfernen.",
 }
 
 local en = {
@@ -4135,6 +4151,22 @@ local en = {
   supConfirmText = "Discard unsaved changes to \"%s\"?",
   supConfirmDiscard = "Discard",
   supConfirmBack = "Back",
+
+  -- 0.17.0 Auf der Karte zeigen
+  wpShow = "Show on map",
+  wpClear = "Remove map point",
+  wpTip = "Sets the game's map point to this place. GoalHub remembers which point is its own and removes only that one. A point you set yourself is replaced.",
+  wpTipClear = "Removes the map point GoalHub set. A point you set yourself stays.",
+  wpNoApi = "This game version cannot set a map point.",
+  wpNoPlace = "No location is saved for this spot yet. GoalHub remembers it on your next visit.",
+  wpNoQuest = "The game does not name a place for this quest right now. It has to be in your quest log.",
+  wpSet = "Map point set: %s.",
+  wpCleared = "Map point removed.",
+  wpNotOurs = "The map point on your map is not from GoalHub. It stays as it is.",
+  wpCombat = "GoalHub does not set a map point in combat.",
+  wpMap = "A point cannot be set on this map.",
+  wpNoOwn = "GoalHub has not set a map point right now.",
+  wpFailed = "The map point could not be set or removed.",
 }
 
 ns.texts = { de = de, en = en }

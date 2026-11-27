@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.16\.2 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.17\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -840,7 +840,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9077,7 +9077,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.16.2", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.17.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9738,7 +9738,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.16.2", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.17.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -18988,6 +18988,207 @@ function ablaufP162_EinReiterEineFrage(env) {
   env.clean("P162 Ein Reiter, eine Frage");
 }
 
+// ---------------------------------------------------------------------------
+// 0.17.0 Baustein 1: Auf der Karte zeigen (Kartenpunkt)
+// ---------------------------------------------------------------------------
+
+const P170_QUEST = 555;
+const p170Chat = (env) => env.chat();
+// Die Zeile des Quest-Schritts im Reiter Stand: { Knopf sichtbar, Text, aktiv }
+const p170StepButton = (env, questID = P170_QUEST) => {
+  env.exec("ns.Hub.refresh()");
+  const idx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.step.questID == ${questID} then return i end end end)()`);
+  if (!idx) return null;
+  env.exec(`ns.Hub.scrollTo(${idx - 1})`);
+  return env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.questID == ${questID} then return { r.show:IsShown(), r.show:IsShown() and ns.Hub.buttonText(r.show) or false, r.show:IsEnabled() } end end end)()`);
+};
+const p170ClickStep = (env, questID = P170_QUEST) => env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.questID == ${questID} and r.show:IsShown() then r.show._scripts.OnClick(r.show) return end end end)()`);
+const p170StepTip = (env, questID = P170_QUEST) => {
+  env.exec("Mock.clearTip()");
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.questID == ${questID} and r.show:IsShown() then r.show._scripts.OnEnter(r.show) return end end end)()`);
+  return env.ev("Mock.tipCalls()").join(" | ");
+};
+const p170Wp = (env) => env.ev("Mock.userWaypoint or false");
+
+function p170Setup(env, opts = {}) {
+  env.boot({ opts });
+  env.advance(2);
+  barOff(env);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() Mock.questWaypoints = Mock.questWaypoints or {} Mock.questWaypoints[${P170_QUEST}] = { 1413, 0.4, 0.6 } Mock.questTitles[${P170_QUEST}] = "Die Quest"`);
+  make(env, { id: "quest", span: "long", param: P170_QUEST, title: "Die Quest" });
+  env.exec(`for _, g in ipairs(ns.db.goals) do ns.Hub.showGoal(g.uid) end`);
+}
+
+function ablaufP170_KarteQuest(env) {
+  const modern = env.variant === "modern";
+  p170Setup(env);
+  if (!modern) {
+    // Alte Fassung: es gibt weder Kartenpunkt noch Quest-Ort: kein Knopf an der Quest, ns.Waypoint meldet "nicht verfügbar"
+    same("P170 alt: das Spiel kann keinen Kartenpunkt setzen, GoalHub sagt es", [env.ev("ns.Waypoint.available()"), env.ev("ns.Waypoint.questState(555) == nil")], [false, true]);
+    same("P170 alt: am Quest-Schritt gibt es keinen Knopf 'Auf Karte zeigen'", (p170StepButton(env) || [false])[0], false);
+    env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest')");
+    ok("P170 alt: ein Klick-Versuch ändert nichts und wirft keinen Fehler", env.ev("Mock.userWaypoint == nil"));
+    env.clean("P170 alt");
+    return;
+  }
+  same("P170 die Schnittstelle ist da", env.ev("ns.Waypoint.available()"), true);
+  same("P170 am offenen Quest-Schritt steht der Knopf 'Auf Karte zeigen' (aktiv)", p170StepButton(env), [true, "Auf Karte zeigen", true]);
+  ok("P170 der Tooltip erklärt: GoalHub merkt sich seinen Punkt und entfernt nur diesen", /entfernt nur diesen/.test(p170StepTip(env)), p170StepTip(env));
+  env.clearChat();
+  p170ClickStep(env);
+  same("P170 Klick: der Kartenpunkt des Spiels liegt am Ort der Quest", p170Wp(env), { map: 1413, x: 0.4, y: 0.6 });
+  same("P170 Klick: der Punkt wird verfolgt (SetSuperTrackedUserWaypoint)", env.ev("Mock.superWaypoint"), true);
+  ok("P170 Klick: eine Chatzeile sagt, was gesetzt wurde", env.chat().includes("Kartenpunkt gesetzt: Die Quest."), env.chat());
+  same("P170 danach heißt der Knopf 'Kartenpunkt entfernen'", p170StepButton(env), [true, "Kartenpunkt entfernen", true]);
+  same("P170 der eigene Punkt ist festgehalten: nur Zahlen und Schlüssel, keine Namen", env.ev("ns.db.waypoint"), { map: 1413, x: 0.4, y: 0.6, ref: { kind: "quest", id: 555 } });
+  p170ClickStep(env);
+  same("P170 zweiter Klick: der eigene Punkt ist weg, der Verfolgungs-Zustand auch", [p170Wp(env), env.ev("Mock.superWaypoint"), env.ev("ns.db.waypoint == nil")], [false, false, true]);
+  same("P170 danach wieder 'Auf Karte zeigen'", p170StepButton(env)[1], "Auf Karte zeigen");
+  same("P170 es wurde genau einmal gesetzt und einmal entfernt", env.ev("Mock.waypointCalls"), ["set", "clear"]);
+
+  // Fremder Punkt: GoalHub entfernt nur seinen eigenen
+  p170ClickStep(env);
+  env.exec("Mock.userSetWaypoint(1413, 0.1, 0.9)"); // der Spieler setzt selbst einen anderen Punkt
+  same("P170 ein fremder Punkt liegt jetzt auf der Karte: der Knopf bietet wieder 'Auf Karte zeigen' an", p170StepButton(env)[1], "Auf Karte zeigen");
+  env.clearChat();
+  const wasCalls = env.ev("#Mock.waypointCalls");
+  same("P170 ns.Waypoint.clear() lässt den fremden Punkt in Ruhe und sagt es", [env.ev("(function() local ok, why = ns.Waypoint.clear() return { ok, why } end)()"), p170Wp(env), env.ev("#Mock.waypointCalls") - wasCalls], [[false, "wpNotOurs"], { map: 1413, x: 0.1, y: 0.9 }, 0]);
+  ok("P170 die Meldung nennt, dass der Punkt nicht von GoalHub ist", env.chat().includes("stammt nicht von GoalHub"), env.chat());
+  same("P170 GoalHub hat seinen Merker verworfen", env.ev("ns.db.waypoint == nil"), true);
+
+  // Quest steht nicht im Log: das Spiel nennt keinen Ort: Knopf ausgegraut mit Satz
+  env.exec(`Mock.questWaypoints[${P170_QUEST}] = nil Mock.userWaypoint = nil`);
+  same("P170 ohne Ort vom Spiel: der Knopf ist ausgegraut", p170StepButton(env), [true, "Auf Karte zeigen", false]);
+  ok("P170 der Tooltip sagt, warum (Quest-Log)", /Quest-Log/.test(p170StepTip(env)), p170StepTip(env));
+
+  // Karte erlaubt keinen Punkt
+  env.exec(`Mock.questWaypoints[${P170_QUEST}] = { 1413, 0.4, 0.6 } Mock.mapCan = false`);
+  env.clearChat();
+  env.exec("ns.Hub.refresh()");
+  p170ClickStep(env);
+  same("P170 Karte ohne Punkt-Erlaubnis: nichts gesetzt, eine Meldung", [p170Wp(env), env.chat().includes("Auf dieser Karte lässt sich kein Punkt setzen.")], [false, true]);
+  env.exec("Mock.mapCan = true");
+
+  // Schnittstelle wirft einen Fehler: kein Fehler nach außen
+  env.exec(`Mock.opts.waypointError = true`);
+  env.clearChat();
+  p170ClickStep(env);
+  same("P170 wirft das Spiel beim Setzen einen Fehler, bleibt es still und nichts ist gesetzt", [p170Wp(env), env.ev("ns.db.waypoint == nil")], [false, true]);
+  env.exec(`Mock.opts.waypointError = nil`);
+
+  // Kampf: Knopf wirkt nicht, nichts wird gelesen
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest') ns.Waypoint.clear()");
+  same("P170 im Kampf: nichts gelesen, nichts gesetzt", [env.reads(), p170Wp(env)], [reads, false]);
+  env.exec("Mock.setCombat(false)");
+
+  // Erledigt: der eigene Punkt verschwindet, ein fremder bleibt
+  p170ClickStep(env);
+  same("P170 vor dem Erledigen liegt der eigene Punkt", p170Wp(env) !== false, true);
+  env.exec(`Mock.completedQuests[${P170_QUEST}] = true`);
+  env.fire("QUEST_TURNED_IN", P170_QUEST);
+  env.advance(2);
+  same("P170 ist die Quest erledigt, entfernt GoalHub seinen eigenen Punkt", p170Wp(env), false);
+  env.exec(`Mock.completedQuests[${P170_QUEST}] = nil ns.Waypoint.toggleQuest(555, 'x')`);
+  env.exec("Mock.userSetWaypoint(1413, 0.7, 0.7)");
+  env.exec(`Mock.completedQuests[${P170_QUEST}] = true`);
+  env.fire("QUEST_TURNED_IN", P170_QUEST);
+  env.advance(2);
+  same("P170 erledigt, aber der Punkt auf der Karte ist ein fremder: er bleibt", p170Wp(env), { map: 1413, x: 0.7, y: 0.7 });
+
+  // Ohne Lese-Funktion (nur Setzen und Entfernen) entfernt GoalHub nie etwas
+  env.exec("Mock.completedQuests = {} Mock.userWaypoint = nil");
+  env.exec("C_Map.GetUserWaypoint = nil");
+  env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest')");
+  const callsBefore = env.ev("#Mock.waypointCalls");
+  same("P170 ohne Lese-Funktion kann GoalHub den Punkt nicht als eigenen erkennen: er wird nie entfernt", [env.ev("(function() local ok, why = ns.Waypoint.clear() return { ok, why } end)()"), env.ev("#Mock.waypointCalls") - callsBefore], [[false, "wpNoApi"], 0]);
+  env.clean("P170 Karte Quest");
+}
+
+function ablaufP170_KarteOhneSchnittstelle(env) {
+  p170Setup(env, { noMap: true });
+  same("P170 ohne C_Map: nicht verfügbar, kein Knopf am Quest-Schritt, kein Fehler", [env.ev("ns.Waypoint.available()"), (p170StepButton(env) || [false])[0]], [false, false]);
+  env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest') ns.Waypoint.toggleSpot({ key = 'a', map = 1, mx = 0.5, my = 0.5 }, 'Ort')");
+  same("P170 ohne C_Map: ein Versuch setzt nichts und meldet 'kann keinen Kartenpunkt setzen'", [env.ev("Mock.userWaypoint == nil"), env.chat().includes("Diese Spielfassung kann keinen Kartenpunkt setzen.")], [true, true]);
+  env.clean("P170 ohne Schnittstelle");
+}
+
+// Farmplätze: Position beim Farmen mitschreiben, Knopf in Gold
+const p170SpotRow = (env, key) => {
+  env.exec("ns.Hub.setTab('gold') ns.Hub.refresh()");
+  const idx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "gold" and e.spotKey == ${JSON.stringify(key)} then return i end end end)()`);
+  if (!idx) return null;
+  env.exec(`ns.Hub.scrollTo(${idx - 1})`);
+  return env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.spotKey == ${JSON.stringify(key)} then return { r.show:IsShown(), ns.Hub.buttonText(r.show), r.show:IsEnabled() } end end end)()`);
+};
+const p170ClickSpot = (env, key) => env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.spotKey == ${JSON.stringify(key)} then r.show._scripts.OnClick(r.show) return end end end)()`);
+
+function ablaufP170_KarteFarmplatz(env) {
+  const modern = env.variant === "modern";
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = 'Die Kreuzung' ns.Farm.start()");
+  env.advance(10);
+  env.advance(10);
+  const spot = () => env.ev("(function() local s = ns.Farm.current().spots[1] return { s.map or false, s.mx or false, s.my or false, s.mn or 0 } end)()");
+  if (!modern) {
+    same("P170 alt: ohne Karten-Schnittstelle schreibt der Platz keine Position mit", spot(), [false, false, false, 0]);
+    env.exec("ns.Farm.stop()");
+    env.clean("P170 Farmplatz alt");
+    return;
+  }
+  const s1 = spot();
+  same("P170 beim Farmen merkt sich der Platz Karte und Mittelpunkt der eigenen Position", [s1[0], Math.abs(s1[1] - 0.52) < 1e-9, Math.abs(s1[2] - 0.31) < 1e-9, s1[3] >= 1], [1413, true, true, true]);
+  // Mittelwert: ein zweiter Ort im selben Platz
+  env.exec("Mock.playerMap = { map = 1413, x = 0.60, y = 0.35 }");
+  env.advance(10);
+  const s2 = spot();
+  ok("P170 der Mittelpunkt wandert zum Mittelwert der Lesungen", s2[3] > s1[3] && s2[1] > 0.52 && s2[1] < 0.60, s2);
+  // andere Karte: zählt nicht mit
+  env.exec("Mock.playerMap = { map = 1500, x = 0.9, y = 0.9 }");
+  env.advance(10);
+  same("P170 eine andere Karten-Nummer verfälscht den Platz nicht", [spot()[0], spot()[3]], [1413, s2[3]]);
+  // höchstens POS_READINGS Lesungen
+  env.exec("Mock.playerMap = { map = 1413, x = 0.5, y = 0.5 }");
+  for (let i = 0; i < 20; i++) env.advance(10);
+  same("P170 höchstens 12 Lesungen je Platz", spot()[3], 12);
+  // Kampf: keine Lesung
+  env.exec("ns.Farm.stop() ns.Farm.start()");
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec("ns.Farm.spotNow() ns.Farm.probe()");
+  env.advance(20);
+  same("P170 im Kampf liest der Platz keine Position (nichts gelesen)", env.reads(), reads);
+  env.exec("Mock.setCombat(false)");
+  env.exec("ns.Farm.stop()");
+
+  // Gold: Rangliste mit Knopf
+  env.exec("ns.Hub.show()");
+  const key = "Brachland|Die Kreuzung";
+  same("P170 Gold: die Zeile des Platzes hat den Knopf 'Auf Karte zeigen' (aktiv, denn der Ort ist gespeichert)", p170SpotRow(env, key), [true, "Auf Karte zeigen", true]);
+  p170ClickSpot(env, key);
+  const w = env.ev("Mock.userWaypoint");
+  ok("P170 Gold: der Klick setzt den Punkt auf den gespeicherten Mittelpunkt", w && w.map === 1413 && Math.abs(w.x - 0.5) < 0.1, w);
+  same("P170 Gold: danach 'Kartenpunkt entfernen'", p170SpotRow(env, key)[1], "Kartenpunkt entfernen");
+  p170ClickSpot(env, key);
+  same("P170 Gold: zweiter Klick entfernt den eigenen Punkt", env.ev("Mock.userWaypoint == nil"), true);
+  // Instanz: keine Position
+  env.exec("Mock.inInstance = true Mock.instanceType = 'party' Mock.zone = 'Düsterbruch' Mock.subzone = '' Mock.playerMap = nil ns.Farm.start()");
+  env.advance(20);
+  same("P170 in einer Instanz gibt es keine Position", env.ev("(function() local s = ns.Farm.current().spots[1] return { s.map == nil, s.mn or 0 } end)()"), [true, 0]);
+  env.exec("ns.Farm.stop()");
+  same("P170 Gold: ein Platz ohne Ort hat den ausgegrauten Knopf mit dem Satz 'noch kein Ort gespeichert'", [p170SpotRow(env, "Düsterbruch|"), /noch kein Ort gespeichert/.test(env.ev("(function() Mock.clearTip() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.spotKey == 'Düsterbruch|' then r.show._scripts.OnEnter(r.show) end end return table.concat(Mock.tipCalls(), ' | ') end)()"))], [[true, "Auf Karte zeigen", false], true]);
+  // geheime Position: keine Lesung, kein Fehler
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none' Mock.zone = 'Tanaris' Mock.subzone = 'Gadgetzan' Mock.playerMap = { map = 1446, x = 0.5, y = 0.5 } Mock.mapSecret = true ns.Farm.start()");
+  env.advance(20);
+  same("P170 ist die Position geheim, wird nichts gespeichert", env.ev("(function() local s = ns.Farm.current().spots[1] return { s.map == nil, s.mn or 0 } end)()"), [true, 0]);
+  env.exec("ns.Farm.stop() Mock.mapSecret = false");
+  // alte Sitzung ohne Plätze (nur Gebiet)
+  env.exec(sampleSessions);
+  same("P170 alte Sitzungen ohne gespeicherte Position: der Knopf ist ausgegraut", (p170SpotRow(env, "Gnomeregan|~zone") || [])[2], false);
+  env.clean("P170 Farmplatz");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -19283,6 +19484,9 @@ const PLAN = [
   [ablaufP161_Heute, BOTH], // 0.16.1 Was farme ich heute?: Vorschläge, Plan, Reiter Heute und Gold
   [ablaufP161_Teilen, BOTH], // 0.16.1 Teilen (GH1:supply), Grenzen, Katalog
   [ablaufP162_EinReiterEineFrage, BOTH], // 0.16.2 Abnahme: jeder Abschnitt steht an genau einem Ort im Hub
+  [ablaufP170_KarteQuest, BOTH], // 0.17.0 Auf der Karte zeigen: Quest-Schritt, eigener und fremder Punkt, Kampf, erledigt
+  [ablaufP170_KarteOhneSchnittstelle, ["modern"]], // 0.17.0 ohne C_Map
+  [ablaufP170_KarteFarmplatz, BOTH], // 0.17.0 Position der Farmplätze, Knopf in Gold
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
