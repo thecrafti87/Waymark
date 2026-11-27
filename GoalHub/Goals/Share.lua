@@ -207,6 +207,115 @@ function Share.exportText(uids, title)
 end
 
 ---------------------------------------------------------------------------
+-- Zum Weitersagen (0.17.0): ein lesbarer Text über Ziele, zum Einfügen in Discord oder einen Chat. GoalHub schickt nichts selbst ab;
+-- nur auf Klick, nach Rückfrage und nur in einer Gilde geht eine einzelne Zeile in den Gildenchat (Share.sendGuild).
+---------------------------------------------------------------------------
+
+Share.GUILD_MAX = 255 -- so viele Bytes darf eine Chatzeile höchstens haben
+
+-- Die Zeile eines Ziels: "• Titel: 2.100 / 3.000 (70 %), noch etwa 2 Std. (1 Abend)"
+local function tellLine(entry)
+  local result = entry.result
+  local status
+  if result.done then
+    status = L.tellDone
+  else
+    status = result.valueText or result.summary or L.tellOpen
+    local percent = math.floor(math.max(0, math.min(1, tonumber(result.progress) or 0)) * 100)
+    if result.valueText then
+      status = string.format(L.tellPercent, status, percent)
+    end
+    local eta = ns.Eta and ns.Eta.display(entry) or nil
+    if eta then
+      status = status .. ", " .. eta
+    end
+  end
+  return string.format(L.tellLine, tostring(result.title or "?"), tostring(status))
+end
+
+-- Der Text zu den gewählten Zielen (uids: Liste oder nil für alle teilbaren). Liefert den Text und die Zahl der Ziele. Im Kampf: "", 0.
+function Share.tellText(uids)
+  if ns.inCombat() then
+    return "", 0
+  end
+  local wanted
+  if uids ~= nil then
+    wanted = {}
+    for _, uid in ipairs(uids) do
+      wanted[uid] = true
+    end
+  end
+  local key = ns.charKey()
+  local lines = {}
+  for _, entry in ipairs(Goals.list()) do
+    local goal = entry.goal
+    if (wanted == nil or wanted[entry.uid]) and type(goal) == "table" and (goal.char == key or goal.char == "*")
+      and type(entry.result) == "table" and not entry.result.unavailable then
+      lines[#lines + 1] = tellLine(entry)
+    end
+  end
+  if #lines == 0 then
+    return "", 0
+  end
+  return L.tellHead .. "\n" .. table.concat(lines, "\n"), #lines
+end
+
+-- Schneidet einen Text auf höchstens max Bytes, ohne ein UTF-8-Zeichen zu zerreißen
+local function cutBytes(text, max)
+  if #text <= max then
+    return text
+  end
+  local cut = string.sub(text, 1, max)
+  local i = #cut
+  while i > 0 and string.byte(cut, i) >= 0x80 and string.byte(cut, i) < 0xC0 do
+    i = i - 1
+  end
+  local lead = string.byte(cut, i) or 0
+  local need = lead >= 0xF0 and 4 or (lead >= 0xE0 and 3 or (lead >= 0xC0 and 2 or 1))
+  if #cut - i + 1 < need then
+    cut = string.sub(cut, 1, i - 1)
+  end
+  return cut
+end
+
+-- Aus dem Text eine einzige Zeile für den Chat: Zeilenumbrüche werden " | ", höchstens GUILD_MAX Bytes
+function Share.guildLine(text)
+  text = tostring(text or "")
+  text = string.gsub(text, "|", "/") -- ein senkrechter Strich ist im Chat ein Steuerzeichen
+  text = string.gsub(text, "\r", "")
+  text = string.gsub(text, "\n+", " | ")
+  text = string.gsub(text, "%c", " ")
+  text = string.gsub(text, "^%s+", "")
+  text = string.gsub(text, "%s+$", "")
+  if #text > Share.GUILD_MAX then
+    text = cutBytes(text, Share.GUILD_MAX - 3) .. "..."
+  end
+  return text
+end
+
+-- Schreibt eine Zeile in den Gildenchat. Nur außerhalb des Kampfes und nur in einer Gilde; der Aufrufer fragt vorher den Spieler.
+-- Liefert true, sonst false und den Schlüssel des Grundes. Annahme, im Spiel prüfen: SendChatMessage(text, "GUILD") (oder C_ChatInfo.SendChatMessage).
+function Share.sendGuild(line)
+  if ns.inCombat() then
+    return false, "goalErrCombat"
+  end
+  if type(line) ~= "string" or line == "" or #line > Share.GUILD_MAX then
+    return false, "tellErrNoText"
+  end
+  if Compat.inGuild() ~= true then
+    return false, "tellErrNoGuild"
+  end
+  local ok = Compat.try("SendChatMessage", line, "GUILD")
+  if ok == nil then
+    ok = Compat.try("C_ChatInfo.SendChatMessage", line, "GUILD")
+  end
+  if ok ~= true then
+    return false, "tellErrNoSend"
+  end
+  return true
+end
+
+---------------------------------------------------------------------------
 -- Text zerlegen
 ---------------------------------------------------------------------------
 

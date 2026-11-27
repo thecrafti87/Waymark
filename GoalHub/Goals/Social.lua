@@ -235,7 +235,10 @@ end
 
 startEvents()
 
-ns.addHook("enterWorld", function()
+ns.addHook("enterWorld", function(start)
+  if not start then
+    return -- ein Ladebildschirm liest nichts (nur das Einloggen und Neuladen)
+  end
   ns.schedule("socialRefresh", 3, function()
     ns.safe("social:refresh", Social.refresh)
   end)

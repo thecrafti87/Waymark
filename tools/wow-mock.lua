@@ -2819,6 +2819,12 @@ local function installSocialApi(variant, opts)
   M.guild, M.inGroup, M.friends = false, false, 0
   function IsInGuild() read() return M.guild end
   function IsInGroup() read() return M.inGroup end
+  -- 0.17.0 (Weitersagen): SendChatMessage schreibt in M.sentChat ({ text, Kanal }); opts.noChat lässt die Funktion fehlen; GetGuildInfo nennt M.guildName
+  M.sentChat, M.guildName = {}, "Die Testgilde"
+  if not opts.noChat then
+    function SendChatMessage(text, channel) read() M.sentChat[#M.sentChat + 1] = { text, channel } end
+  end
+  function GetGuildInfo(unit) read() if M.guild then return M.guildName, "Mitglied", 1 end return nil end
   if variant == "modern" and not opts.noFriends then
     C_FriendList = { GetNumFriends = function() read() return M.friends end }
   end

@@ -6727,7 +6727,7 @@ function ablaufA7_Eingaben(env) {
   // Eingabefelder und Angebot aller Arten
   const kinds = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do local def = ns.Goals.defs[id] out[#out + 1] = { id, def.category, def.icon ~= nil, def.spans ~= nil } end return out end)()`);
   ok("A7 jede Art hat Kategorie, Symbol und Zeiträume", kinds.every((k) => tstring(k[1]) && k[2] === true && k[3] === true), kinds);
-  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", gearset: "gearset", supply: "supply", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free", guide: "library" });
+  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", gearset: "gearset", supply: "supply", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free", guide: "library", social: "social" });
   const fieldsOk = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do for _, span in ipairs({ "long", "today" }) do local f = ns.Goals.fields(id, span) out[#out + 1] = type(f) == "table" end end return out end)()`);
   ok("A7 fields liefert für jede Art und jeden Zeitraum eine Liste", fieldsOk.every((x) => x === true));
   env.clean("A7");
@@ -16521,7 +16521,7 @@ function ablaufP140_Ausruestung(env) {
   // --- Assistent: die Kachel ---
   env.exec("ns.GoalWizard.open()");
   const tiles = env.ev("#ns.GoalWizard.ui.tileList");
-  same("P140 Assistent: eine Kachel mehr, 'Ausrüstungsset' mit dem Satz 'wofür'", [tiles, env.ev("ns.GoalWizard.ui.tileList[11].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[11].why:GetText()")], [12, "Ausrüstungsset", "Plane ein Set und sieh, was noch fehlt."]);
+  same("P140 Assistent: eine Kachel mehr, 'Ausrüstungsset' mit dem Satz 'wofür' (0.17.0: dazu Gemeinsam spielen, 13 Kacheln)", [tiles, env.ev("ns.GoalWizard.ui.tileList[11].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[11].why:GetText()")], [13, "Ausrüstungsset", "Plane ein Set und sieh, was noch fehlt."]);
   env.exec("local t = ns.GoalWizard.ui.tileList[11] t._scripts.OnClick(t)");
   same("P140 Assistent: die Kachel schließt ihn und öffnet den Planer mit einem neuen Set", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), ui("frame:IsShown()"), env.ev(`${P}.state.uid == nil`), ui("nameEdit:GetText()")], [false, true, true, "Mein Set"]);
   env.exec(`${P}.hide()`);
@@ -16974,7 +16974,7 @@ function ablaufP150_Teilen(env) {
   const ui = (expr) => env.ev(`${W}.ui.${expr}`);
   const click = (name) => env.exec(`local b = ${W}.ui.${name} b._scripts.OnClick(b)`);
   env.exec(`${W}.open()`);
-  same("P150 Fenster: öffnet auf 'Weitergeben', Titel und der Satz 'wofür'", [ui("frame:IsShown()"), ui("title:GetText()"), ui("intro:GetText()")], [true, "Ziele teilen", "Gib deine Ziele an Gilde oder Freunde weiter – oder hol dir eine Liste aus einem Leitfaden."]);
+  same("P150 Fenster: öffnet auf 'Weitergeben', Titel und der Satz 'wofür'", [ui("frame:IsShown()"), ui("title:GetText()"), ui("intro:GetText()")], [true, "Ziele teilen", "Gib deine Ziele an Gilde oder Freunde weiter, hol dir eine Liste aus einem Leitfaden – oder kopiere sie als lesbaren Text zum Weitersagen."]);
   same("P150 Fenster: drei Ziele in der Liste, alle mit Haken, Name der Liste vorbelegt", env.ev(`(function() local t = {} for i, r in ipairs(${W}.ui.rows) do if r.frame:IsShown() then t[#t + 1] = { r.label:GetText(), ns.Hub.isChecked(r.check) } end end return { t, ${W}.ui.titleEdit:GetText() } end)()`),
     [[["Gold sparen: 100 G", true], ["Stufe 45 erreichen", true], ["Eins", true]], "Meine Ziele"]);
   click("pickNone");
@@ -17013,7 +17013,7 @@ function ablaufP150_Teilen(env) {
   // Englisch
   env.exec("ns.setLanguage('en')");
   env.exec(`${W}.render()`);
-  same("P150 Fenster Englisch", [ui("title:GetText()"), ui("intro:GetText()"), env.ev(`ns.Hub.buttonText(${W}.ui.modeTake)`)], ["Share goals", "Pass your goals on to your guild or friends – or get a list from a guide.", "Import"]);
+  same("P150 Fenster Englisch", [ui("title:GetText()"), ui("intro:GetText()"), env.ev(`ns.Hub.buttonText(${W}.ui.modeTake)`)], ["Share goals", "Pass your goals on to your guild or friends, get a list from a guide – or copy them as readable text to share.", "Import"]);
   env.exec("ns.setLanguage('de')");
   // Kampf: das Fenster schließt, öffnet nicht und liest nichts
   env.exec("Mock.setCombat(true)");
@@ -18465,8 +18465,8 @@ function ablaufP161_Vorrat(env) {
   env.exec(`${W}.hide() ns.Hub.ui.frame:Hide()`);
   // Assistent: die zwölfte Kachel
   env.exec("ns.GoalWizard.open()");
-  same("P161 Assistent: zwölf Kacheln, die letzte 'Raid-Vorrat' mit dem Satz 'wofür'", [env.ev("#ns.GoalWizard.ui.tileList"), env.ev("ns.GoalWizard.ui.tileList[12].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[12].why:GetText()")],
-    [12, "Raid-Vorrat", "Tränke und Elixiere für einen Raid: was fehlt, was kaufen kostet."]);
+  same("P161 Assistent: dreizehn Kacheln (0.17.0), die zwölfte 'Raid-Vorrat' mit dem Satz 'wofür'", [env.ev("#ns.GoalWizard.ui.tileList"), env.ev("ns.GoalWizard.ui.tileList[12].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[12].why:GetText()")],
+    [13, "Raid-Vorrat", "Tränke und Elixiere für einen Raid: was fehlt, was kaufen kostet."]);
   env.exec("local t = ns.GoalWizard.ui.tileList[12] t._scripts.OnClick(t)");
   same("P161 Assistent: die Kachel schließt ihn und öffnet das Vorratsfenster mit einem neuen Vorrat", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), env.ev(`${W}.ui.frame:IsShown()`), env.ev(`${W}.state.uid == nil`)], [false, true, true]);
   env.exec(`${W}.hide()`);
@@ -19242,7 +19242,7 @@ function ablaufP170_Besorgen(env) {
   const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, en.where, table.concat(en.tip, ' | ') } end end end)()");
   ok("P170 Zeile: 'Für: ...', 'Liegt bei: ... Twink ...' und Weg stehen darin", /Für: /.test(info[0]) && /Twink/.test(info[0]) && /Auktionshaus/.test(info[0]), info);
   ok("P170 Zeile: Datenalter des anderen Charakters (vor 3 Tagen)", /vor 3 Tagen/.test(info[0]), info[0]);
-  same("P170 Zeile rechts: Fehlmenge", info[1], "3 fehlen");
+  same("P170 Zeile rechts: Fehlmenge und der Weg in einem Wort", info[1], "3 fehlen · Auktionshaus");
   ok("P170 Tooltip nennt gebraucht, vorhanden und fehlt sowie das Verschieben per Post", /Gebraucht: 20/.test(info[2]) && /per Post/.test(info[2]), info[2]);
   ok("P170 Summenzeile unten", e.some((x) => x[0] === "note" && /Alles im Auktionshaus kaufen kostet etwa/.test(String(x[6]))), e.filter((x) => x[0] === "note"));
   same("P170 die Überschrift Besorgen trägt die Zahl und den Anker", e.filter((x) => x[5]).length, 1);
@@ -19440,6 +19440,147 @@ function ablaufP170_Sozial(env) {
   }
   env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   env.clean("P170 Sozial");
+}
+
+// ---------------------------------------------------------------------------
+// 0.17.0 Baustein 4: Weitersagen und Fehler melden
+// ---------------------------------------------------------------------------
+
+function p170TellEnv(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+}
+const p170Sent = (env) => env.ev("Mock.sentChat");
+
+function ablaufP170_Weitersagen(env) {
+  p170TellEnv(env);
+  const a = make(env, { id: "counter", span: "long", text: "Mein Ziel", target: 10 }).goal;
+  const b = make(env, { id: "counter", span: "long", text: "Fertiges Ziel", target: 2 }).goal;
+  env.exec(`ns.Goals.adjustCount(${JSON.stringify(a.uid)}, 7) ns.Goals.adjustCount(${JSON.stringify(b.uid)}, 2)`);
+  const all = env.ev("(function() local t, n = ns.Share.tellText() return { t, n } end)()");
+  same("P170 Weitersagen: der Text nennt Überschrift, Fortschritt in Prozent und 'erreicht'", [all[1], /^Meine Ziele in GoalHub:/.test(all[0]), /• Mein Ziel: 7 \/ 10 \(70 %\)/.test(all[0]), /• Fertiges Ziel: erreicht/.test(all[0])], [2, true, true, true]);
+  const one = env.ev(`(function() local t, n = ns.Share.tellText({ ${JSON.stringify(a.uid)} }) return { t, n } end)()`);
+  same("P170 Weitersagen: nur das gewählte Ziel", [one[1], /Fertiges Ziel/.test(one[0])], [1, false]);
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  same("P170 Weitersagen: im Kampf kein Text und nichts gelesen", [env.ev("(function() local t, n = ns.Share.tellText() return { t, n } end)()"), env.reads()], [["", 0], reads]);
+  env.exec("Mock.setCombat(false)");
+
+  // Fenster
+  env.exec(`ns.ShareWindow.openTell({ ${JSON.stringify(a.uid)} })`);
+  same("P170 Fenster: die Seite 'Zum Weitersagen' ist offen, der Text steht markiert im Feld", [env.ev("ns.ShareWindow.getMode()"), /Mein Ziel/.test(env.ev("ns.ShareWindow.ui.share:GetText()")), env.ev("ns.ShareWindow.ui.share:GetText() ~= ''")], ["tell", true, true]);
+  same("P170 Fenster: der Satz 'GoalHub schickt selbst nichts ab' steht da", env.ev("ns.ShareWindow.ui.intro:GetText()"), "Zum Einfügen in Discord oder einen Chat. GoalHub schickt selbst nichts ab.");
+  same("P170 Fenster: erzeugen allein schickt nichts ab", p170Sent(env).length, 0);
+  same("P170 Fenster: ohne Gilde ist 'In den Gildenchat schreiben' ausgegraut", [env.ev("ns.ShareWindow.ui.guild:IsShown()"), env.ev("ns.ShareWindow.ui.guild:IsEnabled()")], [true, false]);
+  env.exec("ns.ShareWindow.askGuild()");
+  same("P170 Fenster: ohne Gilde gibt es keine Rückfrage und keinen Versand", [env.ev("ns.ShareWindow.ui.tellConfirm:IsShown()"), p170Sent(env).length], [false, 0]);
+  same("P170 Share.sendGuild ohne Gilde: abgelehnt", env.ev("(function() local ok, why = ns.Share.sendGuild('Hallo') return { ok, why } end)()"), [false, "tellErrNoGuild"]);
+  env.exec("Mock.guild = true");
+  env.exec("ns.ShareWindow.render()");
+  same("P170 Fenster: in einer Gilde ist der Knopf aktiv", env.ev("ns.ShareWindow.ui.guild:IsEnabled()"), true);
+  env.exec("ns.ShareWindow.ui.guild._scripts.OnClick(ns.ShareWindow.ui.guild)");
+  same("P170 Fenster: der Klick fragt nur zurück und zeigt die Zeile; noch nichts gesendet", [env.ev("ns.ShareWindow.ui.tellConfirm:IsShown()"), /Mein Ziel/.test(env.ev("ns.ShareWindow.ui.tellConfirmLine:GetText()")), p170Sent(env).length], [true, true, 0]);
+  env.exec("ns.ShareWindow.ui.tellConfirmBack._scripts.OnClick(ns.ShareWindow.ui.tellConfirmBack)");
+  same("P170 Fenster: 'Zurück' sendet nichts", [env.ev("ns.ShareWindow.ui.tellConfirm:IsShown()"), p170Sent(env).length], [false, 0]);
+  env.exec("ns.ShareWindow.ui.guild._scripts.OnClick(ns.ShareWindow.ui.guild)");
+  env.exec("Mock.setCombat(true)");
+  env.exec("ns.ShareWindow.ui.tellConfirmSend._scripts.OnClick(ns.ShareWindow.ui.tellConfirmSend)");
+  same("P170 Fenster: im Kampf wird nichts gesendet", p170Sent(env).length, 0);
+  env.exec("Mock.setCombat(false)");
+  env.exec("ns.ShareWindow.openTell({ " + JSON.stringify(a.uid) + " }) ns.ShareWindow.ui.guild._scripts.OnClick(ns.ShareWindow.ui.guild) ns.ShareWindow.ui.tellConfirmSend._scripts.OnClick(ns.ShareWindow.ui.tellConfirmSend)");
+  const sent = p170Sent(env);
+  same("P170 Fenster: nach 'Schreiben' geht genau eine Zeile in den Gildenchat", [sent.length, sent[0] && sent[0][1], sent[0] && sent[0][0].includes("\n")], [1, "GUILD", false]);
+  ok("P170 die Zeile hat höchstens 255 Bytes", sent[0] && sent[0][0].length <= 255 && Buffer.byteLength(sent[0][0]) <= 255, sent[0]);
+  same("P170 Meldung 'Die Zeile steht im Gildenchat.'", env.ev("ns.ShareWindow.ui.message:GetText()"), "Die Zeile steht im Gildenchat.");
+  // Länge: viele lange Ziele ergeben eine Zeile von höchstens 255 Bytes, ohne ein Umlaut-Zeichen zu zerreißen
+  for (let i = 0; i < 8; i++) env.exec(`ns.Goals.create({ id = "counter", span = "long", text = "Äöü-Ziel ${i} ${"ÄÖÜ".repeat(10)}", target = 5 })`);
+  const line = env.ev("ns.Share.guildLine((ns.Share.tellText()))");
+  ok("P170 lange Liste: höchstens 255 Bytes, gültiges UTF-8, mit '...' am Ende", Buffer.byteLength(line) <= 255 && !line.includes("�") && /\.\.\.$/.test(line) && !line.includes("\n"), [Buffer.byteLength(line), line]);
+  same("P170 Chatzeile ohne Steuerzeichen: der senkrechte Strich wird ersetzt", env.ev("ns.Share.guildLine('a|cffff0000b|r')"), "a/cffff0000b/r");
+  // ohne Schreib-Funktion
+  env.exec("SendChatMessage = nil C_ChatInfo = nil");
+  same("P170 ohne Schreib-Funktion: abgelehnt, kein Fehler", env.ev("(function() local ok, why = ns.Share.sendGuild('Hallo') return { ok, why } end)()"), [false, "tellErrNoSend"]);
+  // Kampfbeginn schließt das Fenster
+  env.exec("ns.ShareWindow.openTell() Mock.fireCombatEvent(true)");
+  same("P170 Kampfbeginn schließt das Fenster", env.ev("ns.ShareWindow.isOpen()"), false);
+  env.exec("Mock.fireCombatEvent(false)");
+  // Menü an der Zielkarte und Slash-Befehl
+  env.exec(`ns.GoalBar.openMenu(${JSON.stringify(a.uid)})`);
+  same("P170 Zielmenü: 'Zum Weitersagen kopieren' ist da", env.ev("(function() local b = ns.GoalBar.ui.menu.items.tell return { b:IsShown(), ns.Hub.buttonText(b) } end)()"), [true, "Zum Weitersagen kopieren"]);
+  env.exec("ns.GoalBar.ui.menu.items.tell._scripts.OnClick(ns.GoalBar.ui.menu.items.tell)");
+  same("P170 Zielmenü: der Klick öffnet die Seite mit genau diesem Ziel", [env.ev("ns.ShareWindow.getMode()"), /Mein Ziel/.test(env.ev("ns.ShareWindow.ui.share:GetText()")), /Fertiges/.test(env.ev("ns.ShareWindow.ui.share:GetText()"))], ["tell", true, false]);
+  // Die ganze Liste: der dritte Reiter im Fenster "Ziele teilen" (erreichbar über den Knopf unter den Zielen) und /goalhub weitersagen
+  env.exec("ns.ShareWindow.hide() ns.ShareWindow.open('give')");
+  env.exec("ns.ShareWindow.ui.modeTell._scripts.OnClick(ns.ShareWindow.ui.modeTell) ns.ShareWindow.pickAll(true)");
+  env.exec("ns.ShareWindow.ui.make._scripts.OnClick(ns.ShareWindow.ui.make)");
+  same("P170 Reiter 'Zum Weitersagen': der Text enthält alle Ziele", [env.ev("ns.ShareWindow.getMode()"), /Fertiges/.test(env.ev("ns.ShareWindow.ui.share:GetText()")), /Mein Ziel/.test(env.ev("ns.ShareWindow.ui.share:GetText()"))], ["tell", true, true]);
+  env.exec("ns.ShareWindow.hide()");
+  env.slash("/goalhub weitersagen");
+  same("P170 /goalhub weitersagen öffnet die Seite", [env.ev("ns.ShareWindow.isOpen()"), env.ev("ns.ShareWindow.getMode()")], [true, "tell"]);
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.ShareWindow.render()`);
+    same(`P170 ${lang}: Weitersagen ohne fehlenden Text`, brokenTexts(env), []);
+    if (lang === "en") same("P170 en: der Hinweis steht auf Englisch", env.ev("ns.ShareWindow.ui.intro:GetText()"), "To paste into Discord or a chat. GoalHub sends nothing by itself.");
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de') ns.ShareWindow.hide()");
+  env.clean("P170 Weitersagen");
+}
+
+function ablaufP170_FehlerMelden(env) {
+  p170TellEnv(env);
+  // Eigene Fehler werden mitgeschrieben (höchstens 20, Wiederholungen zählen hoch)
+  env.exec(`ns.safe("test:a", function() error("Boom Waldläufer-Testrealm hat 123456 Kupfer") end)`);
+  env.exec(`ns.safe("test:a", function() error("Boom Waldläufer-Testrealm hat 123456 Kupfer") end)`);
+  same("P170 Fehlerprotokoll: derselbe Fehler zweimal hintereinander steht einmal da, mit Zähler 2", env.ev("(function() local l = ns.errorLog return { #l, l[1].n, l[1].label } end)()"), [1, 2, "test:a"]);
+  for (let i = 0; i < 25; i++) env.exec(`ns.safe("test:${i}", function() error("Fehler ${i}") end)`);
+  same("P170 Fehlerprotokoll: höchstens 20 Einträge, die neuesten bleiben", env.ev("(function() local l = ns.errorLog return { #l, l[#l].label } end)()"), [20, "test:24"]);
+  env.exec("ns.errorLog = {} ns.safe('test:b', function() error('Zweiter Fehler mit Waldläufer') end)");
+  // Zweiter Charakter mit Gilde
+  env.exec(`ns.db.chars["Twink-Testrealm"] = { name = "Twink", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = {}, bags = {}, bank = {}, mail = {} } Mock.guild = true`);
+  same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
+  const text = () => env.ev("ns.BugBox.state.text");
+  const t = text();
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.0/.test(t) && /Spielfassung: 1\.60\.1/.test(t) && /Sprache: de \(Spiel: deDE\)/.test(t) && /Aussehen: (book|warm|classic)/.test(t), t);
+  ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnose ==/.test(t) && /\d+ offen, \d+ fehlen/.test(t) && /== Letzte Fehler von GoalHub ==/.test(t) && /test:b/.test(t), t);
+  ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
+  ok("P170 Text: statt der Namen steht 'Charakter N'", /Charakter \d/.test(t), t);
+  ok("P170 Text: keine Adresse, kein Link", !/https?:|@|www\./.test(t), t);
+  // Freie Antworten
+  env.exec("ns.BugBox.ui.e1:SetText('Ziel anlegen mit Waldläufer') ns.BugBox.ui.e1._scripts.OnTextChanged(ns.BugBox.ui.e1, true)");
+  env.exec("ns.BugBox.ui.e2:SetText('Es kam ein Fehler') ns.BugBox.ui.e2._scripts.OnTextChanged(ns.BugBox.ui.e2, true)");
+  const t2 = text();
+  ok("P170 Antworten landen im Text, ein Name darin wird auch ersetzt", /Was ich tun wollte: Ziel anlegen mit Charakter \d/.test(t2) && /Was passiert ist: Es kam ein Fehler/.test(t2) && !/Waldläufer/.test(t2), t2);
+  same("P170 das Textfeld zeigt den ganzen Text", env.ev("ns.BugBox.ui.out:GetText() == ns.BugBox.state.text"), true);
+  env.exec("ns.BugBox.ui.out:SetText('verändert') ns.BugBox.ui.out._scripts.OnTextChanged(ns.BugBox.ui.out, true)");
+  same("P170 der Text ist nur zum Kopieren: eine Änderung wird zurückgesetzt", env.ev("ns.BugBox.ui.out:GetText() == ns.BugBox.state.text"), true);
+  same("P170 es wird nichts gesendet (kein Chat, kein Versand)", [p170Sent(env).length, env.ev("Mock.sentChat ~= nil")], [0, true]);
+  ok("P170 der Satz 'GoalHub kann nichts selbst verschicken' steht im Fenster", /kann nichts selbst verschicken/.test(env.ev("ns.BugBox.ui.intro:GetText()")));
+  // Menü und Slash
+  env.exec("ns.BugBox.hide() ns.Hub.show() ns.Hub.openMenu()");
+  same("P170 Menü '…': der Knopf 'Fehler melden'", env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.bug)"), "Fehler melden");
+  env.exec("ns.Hub.ui.settings.bug._scripts.OnClick(ns.Hub.ui.settings.bug)");
+  same("P170 Menü '…': der Klick öffnet das Fenster", env.ev("ns.BugBox.isOpen()"), true);
+  env.exec("ns.BugBox.hide()");
+  env.slash("/goalhub fehler");
+  same("P170 /goalhub fehler öffnet das Fenster", env.ev("ns.BugBox.isOpen()"), true);
+  // Kampf
+  env.exec("ns.BugBox.hide() Mock.setCombat(true)");
+  const reads = env.reads();
+  same("P170 im Kampf öffnet das Fenster nicht und liest nichts", [env.ev("ns.BugBox.open()"), env.reads()], [false, reads]);
+  env.exec("Mock.setCombat(false) ns.BugBox.open() Mock.fireCombatEvent(true)");
+  same("P170 Kampfbeginn schließt das Fenster", env.ev("ns.BugBox.isOpen()"), false);
+  env.exec("Mock.fireCombatEvent(false)");
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.BugBox.open()`);
+    same(`P170 ${lang}: Fehler melden ohne fehlenden Text`, brokenTexts(env), []);
+    if (lang === "en") ok("P170 en: englische Überschriften im Text", /== Latest GoalHub errors ==/.test(env.ev("ns.BugBox.state.text")) && /Character \d/.test(env.ev("ns.BugBox.state.text")), env.ev("ns.BugBox.state.text"));
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de') ns.BugBox.hide()");
+  // Die Fehler dieser Prüfung sind gewollt
+  env.exec("Mock.forgetErrors()");
+  env.clean("P170 Fehler melden");
 }
 
 const PLAN = [
@@ -19743,6 +19884,8 @@ const PLAN = [
   [ablaufP170_BesorgenLeer, BOTH], // 0.17.0 Materialübersicht: leerer Zustand
   [ablaufP170_Besorgen, BOTH], // 0.17.0 Materialübersicht: Bedarf, Rezepte, Ansichten, Reservierung, Einkaufsliste, Kampf, Vorratsfenster
   [ablaufP170_Sozial, BOTH], // 0.17.0 soziale Ziele: jede Unterart, fehlendes Ereignis, Datenschutz, Teilen, Assistent, Katalog
+  [ablaufP170_Weitersagen, BOTH], // 0.17.0 Weitersagen: lesbarer Text, Gildenchat nur auf Klick, Länge, Rückfrage, Kampf
+  [ablaufP170_FehlerMelden, BOTH], // 0.17.0 Fehler melden: Fehlerprotokoll, Text ohne Namen, Fenster, Kampf
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

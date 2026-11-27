@@ -301,10 +301,15 @@ local function buildMenu()
         ns.GearPlanner.open(uid) -- 0.14.0: das Ausrüstungsset im Planer ändern
       end
     end,
+    tell = function(uid)
+      if ns.ShareWindow then
+        ns.ShareWindow.openTell({ uid }) -- 0.17.0: Text zu diesem Ziel zum Weitersagen
+      end
+    end,
     remove = askRemove,
   }
   local entries = { { "favorite", "menuTipFavorite" }, { "note", "menuTipNote" }, { "target", "menuTipTarget" }, { "loot", "menuTipLoot" },
-    { "gearedit", "menuTipGearEdit" }, { "remove", "menuTipRemove" } }
+    { "gearedit", "menuTipGearEdit" }, { "tell", "menuTipTell" }, { "remove", "menuTipRemove" } }
   for index, entry in ipairs(entries) do
     local name, tipKey = entry[1], entry[2]
     local button = newButton(m.frame, Theme.book() and 182 or 194, 22, function()
@@ -345,6 +350,7 @@ function Bar.openMenu(uid)
   setButtonText(menu.items.remove, L.menuRemove)
   setButtonText(menu.items.loot, goal.mode == "loot" and L.menuLootOff or L.menuLootOn)
   setButtonText(menu.items.gearedit, L.menuGearEdit)
+  setButtonText(menu.items.tell, L.menuTellOne)
   Compat.callMethod(menu.items.target, "SetEnabled", targetEditable(goal, def))
   -- 0.9.0: "Beute mit ihrem Wert" gibt es nur beim Ziel "Gold farmen"; sonst rücken die Knöpfe zusammen
   local shown = 0

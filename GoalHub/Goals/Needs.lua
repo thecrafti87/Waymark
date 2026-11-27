@@ -384,6 +384,7 @@ end
 
 local function rowEntry(row, withGoals)
   local value = (row.lack > 0) and string.format(L.needLack, row.lack) or string.format(L.needMove, row.toMove)
+  value = value .. " · " .. row.way.short -- rechts: Menge und der Weg in einem Wort; der ganze Satz steht in der Unterzeile und im Tooltip
   local parts = {}
   if withGoals then
     parts[#parts + 1] = string.format(L.needFor, goalNames(row, false))

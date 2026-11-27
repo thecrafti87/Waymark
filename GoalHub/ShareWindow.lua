@@ -108,6 +108,11 @@ function Window.make()
   if type(title) ~= "string" or title == "" then
     title = L.shareDefaultTitle
   end
+  if state.mode == "tell" then
+    local told, toldCount = Share.tellText(uids)
+    say("tellMsgMade", toldCount)
+    return told, toldCount, 0
+  end
   local text, count, skipped = Share.exportText(uids, title)
   if skipped > 0 then
     say("shareMsgMadeSkip", count, skipped)
@@ -115,6 +120,70 @@ function Window.make()
     say("shareMsgMade", count)
   end
   return text, count, skipped
+end
+
+---------------------------------------------------------------------------
+-- Weitersagen (0.17.0)
+---------------------------------------------------------------------------
+
+-- Fragt vor dem Schreiben in den Gildenchat nach und zeigt die Zeile, die gesendet würde. Nichts geht ohne Klick auf "Schreiben".
+function Window.askGuild()
+  if inCombat() then
+    say("goalErrCombat")
+    return false
+  end
+  if Compat.inGuild() ~= true then
+    say("tellErrNoGuild")
+    return false
+  end
+  local line = Share.guildLine(ui.share:GetText())
+  if line == "" then
+    say("tellErrNoText")
+    return false
+  end
+  state.tellLine = line
+  ui.tellConfirmText:SetText(L.tellConfirmText)
+  ui.tellConfirmLine:SetText(line) -- Namen von Zielen: Nutzerinhalt
+  setButtonText(ui.tellConfirmSend, L.tellConfirmSend)
+  setButtonText(ui.tellConfirmBack, L.tellConfirmBack)
+  ui.tellConfirm:Show()
+  return true
+end
+
+-- Schreibt die Zeile aus der Rückfrage in den Gildenchat
+function Window.sendGuild()
+  local line = state.tellLine
+  state.tellLine = nil
+  if not line then
+    return false
+  end
+  local ok, err = Share.sendGuild(line)
+  if ok then
+    say("tellMsgSent")
+  else
+    say(err)
+  end
+  return ok
+end
+
+-- Öffnet die Seite "Zum Weitersagen" und erzeugt gleich den Text (uids: nur diese Ziele, nil: alle). Im Kampf öffnet es nicht.
+function Window.openTell(uids)
+  if not Window.open("tell") then
+    return false
+  end
+  state.mode, state.message, state.parsed, state.preview = "tell", nil, nil, nil
+  Window.pickAll(uids == nil)
+  for _, uid in ipairs(uids or {}) do
+    state.picked[uid] = true
+  end
+  local text = Window.make()
+  ui.share:SetText(text or "")
+  if text and text ~= "" then
+    Compat.callMethod(ui.share, "SetFocus")
+    Compat.callMethod(ui.share, "HighlightText")
+  end
+  Window.render()
+  return true
 end
 
 ---------------------------------------------------------------------------
@@ -207,13 +276,16 @@ render = function()
     return
   end
   local combat = inCombat()
-  local give = state.mode == "give"
+  local tell = state.mode == "tell" -- 0.17.0: "Zum Weitersagen": derselbe Aufbau wie Weitergeben, aber ein lesbarer Text
+  local give = state.mode ~= "take" -- Seiten mit der Auswahl der Ziele (Weitergeben und Weitersagen)
   ui.title:SetText(L.shareTitle)
-  ui.intro:SetText(L.shareIntro)
+  ui.intro:SetText(tell and L.tellIntro or L.shareIntro)
   setButtonText(ui.modeGive, L.shareModeGive)
   setButtonText(ui.modeTake, L.shareModeTake)
-  markSelected(ui.modeGive, give)
+  setButtonText(ui.modeTell, L.shareModeTell)
+  markSelected(ui.modeGive, state.mode == "give")
   markSelected(ui.modeTake, not give)
+  markSelected(ui.modeTell, tell)
   setButtonText(ui.close, L.shareClose)
   -- Seite "Weitergeben"
   local list = (give and not combat) and goalsList() or {}
@@ -243,15 +315,20 @@ render = function()
   setButtonText(ui.prev, L.glyphPrev)
   setButtonText(ui.next, L.glyphNext)
   ui.pageText:SetText((give and pages > 1) and string.format(L.wizPickPage, state.page, pages) or "")
-  ui.titleLabel:SetShown(give)
+  ui.titleLabel:SetShown(give and not tell)
   ui.titleLabel:SetText(L.shareTitleLabel)
-  ui.titleEdit:SetShown(give)
-  setButtonText(ui.make, L.shareMake)
+  ui.titleEdit:SetShown(give and not tell)
+  setButtonText(ui.make, tell and L.tellMake or L.shareMake)
   ui.make:SetShown(give)
   setEnabled(ui.make, not combat and #list > 0)
+  ui.make:ClearAllPoints()
+  ui.make:SetPoint("TOPLEFT", ui.frame, "TOPLEFT", PAD, ui.makeY + (tell and 34 or 0)) -- ohne das Feld für den Namen rückt der Knopf nach oben
+  ui.guild:SetShown(tell)
+  setButtonText(ui.guild, L.tellGuild)
+  setEnabled(ui.guild, (not combat) and tell and ui.share:GetText() ~= "" and Compat.inGuild() == true) -- nur in einer Gilde
   ui.outLabel:SetShown(give)
   ui.outLabel:SetText(L.shareOutLabel)
-  ui.outHint:SetText(give and L.shareOutHint or "")
+  ui.outHint:SetText(give and (tell and L.tellOutHint or L.shareOutHint) or "")
   -- Seite "Einlesen"
   ui.takeIntro:SetText(give and "" or L.shareTakeIntro)
   setButtonText(ui.previewButton, L.sharePreview)
@@ -331,20 +408,31 @@ local function build()
   pcall(ui.intro.SetMaxLines, ui.intro, 2)
 
   -- die zwei Seiten
-  ui.modeGive = newButton(frame, 200, 24, function()
+  ui.modeGive = newButton(frame, 170, 24, function()
     state.mode = "give"
     state.message, state.parsed, state.preview = nil, nil, nil
     ui.share:SetText("")
     render()
   end)
   ui.modeGive:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -72)
-  ui.modeTake = newButton(frame, 200, 24, function()
+  ui.modeTake = newButton(frame, 170, 24, function()
     state.mode = "take"
     state.message, state.parsed, state.preview = nil, nil, nil
     ui.share:SetText("")
     render()
   end)
   ui.modeTake:SetPoint("LEFT", ui.modeGive, "RIGHT", 6, 0)
+  -- 0.17.0: die dritte Seite "Zum Weitersagen"
+  ui.modeTell = newButton(frame, 170, 24, function()
+    state.mode = "tell"
+    state.message, state.parsed, state.preview = nil, nil, nil
+    ui.share:SetText("")
+    render()
+  end)
+  ui.modeTell:SetPoint("LEFT", ui.modeTake, "RIGHT", 6, 0)
+  attachTip(ui.modeTell, function()
+    return L.shareModeTellWhy
+  end)
   attachTip(ui.modeGive, function()
     return L.shareModeGiveWhy
   end)
@@ -429,10 +517,47 @@ local function build()
     end
     render()
   end, "primary")
-  ui.make:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, pagerY - 62)
+  ui.makeY = pagerY - 62
+  ui.make:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, ui.makeY)
   attachTip(ui.make, function()
-    return L.shareMakeWhy
+    return state.mode == "tell" and L.tellMakeWhy or L.shareMakeWhy
   end)
+  -- 0.17.0: eine Zeile in den Gildenchat, nur auf Klick, mit Rückfrage (zeigt die Zeile), nie im Kampf
+  ui.guild = newButton(frame, 220, 24, function()
+    Window.askGuild()
+    render()
+  end, "normal")
+  ui.guild:SetPoint("LEFT", ui.make, "RIGHT", 8, 0)
+  attachTip(ui.guild, function()
+    return L.tellGuildWhy
+  end)
+  ui.tellConfirm = CreateFrame("Frame", nil, frame)
+  ui.tellConfirm:SetSize(500, 170)
+  ui.tellConfirm:SetPoint("CENTER", frame, "CENTER", 0, 0)
+  pcall(ui.tellConfirm.SetFrameStrata, ui.tellConfirm, "FULLSCREEN_DIALOG")
+  ui.tellConfirm:EnableMouse(true)
+  Theme.window(ui.tellConfirm, { popup = true, alpha = 0.99 })
+  ui.tellConfirmText = makeText(ui.tellConfirm, "rowTitle")
+  ui.tellConfirmText:SetPoint("TOP", ui.tellConfirm, "TOP", 0, -14)
+  ui.tellConfirmText:SetWidth(468)
+  ui.tellConfirmLine = makeText(ui.tellConfirm, "line")
+  ui.tellConfirmLine:SetPoint("TOPLEFT", ui.tellConfirm, "TOPLEFT", 16, -40)
+  ui.tellConfirmLine:SetWidth(468)
+  ui.tellConfirmLine:SetHeight(76)
+  pcall(ui.tellConfirmLine.SetWordWrap, ui.tellConfirmLine, true)
+  pcall(ui.tellConfirmLine.SetMaxLines, ui.tellConfirmLine, 5)
+  ui.tellConfirmSend = newButton(ui.tellConfirm, 150, 24, function()
+    ui.tellConfirm:Hide()
+    Window.sendGuild()
+    render()
+  end, "primary")
+  ui.tellConfirmSend:SetPoint("BOTTOMRIGHT", ui.tellConfirm, "BOTTOMRIGHT", -14, 12)
+  ui.tellConfirmBack = newButton(ui.tellConfirm, 150, 24, function()
+    ui.tellConfirm:Hide()
+    state.tellLine = nil
+  end)
+  ui.tellConfirmBack:SetPoint("RIGHT", ui.tellConfirmSend, "LEFT", -8, 0)
+  ui.tellConfirm:Hide()
   ui.outLabel = makeText(frame, "label")
   ui.outLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -400)
   ui.outLabel:SetWidth(CONTENT_W)
@@ -527,6 +652,8 @@ local function build()
   ui.close:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 14)
 
   frame:SetScript("OnHide", function()
+    ui.tellConfirm:Hide()
+    state.tellLine = nil
     Compat.callMethod(ui.share, "ClearFocus")
     Compat.callMethod(ui.titleEdit, "ClearFocus")
     kit.hideTip()
@@ -546,7 +673,7 @@ function Window.open(mode)
   if not ui.frame then
     build()
   end
-  if mode == "give" or mode == "take" then
+  if mode == "give" or mode == "take" or mode == "tell" then
     state.mode = mode
   end
   if not ui.frame:IsShown() then
@@ -576,7 +703,7 @@ function Window.getMode()
 end
 
 function Window.setMode(mode)
-  if mode == "give" or mode == "take" then
+  if mode == "give" or mode == "take" or mode == "tell" then
     state.mode = mode
   end
 end
@@ -729,5 +856,179 @@ end)
 ns.addHook("combatStart", function()
   if LinkBox.isOpen() then
     box.frame:Hide()
+  end
+end)
+
+---------------------------------------------------------------------------
+-- Fehler melden (0.17.0)
+---------------------------------------------------------------------------
+
+-- Ein Fenster mit zwei freiwilligen Fragen und dem ganzen Text zum Kopieren (Version, Spielfassung, Sprache, Aussehen, Diagnose, letzte eigene Fehler;
+-- ohne Namen von Charakteren, Realms und Gilden, ohne Gold). GoalHub schickt nichts selbst: der Spieler kopiert den Text und schickt ihn weiter.
+-- Im Kampf öffnet es nicht und schließt sich bei Kampfbeginn.
+local BugBox = {}
+ns.BugBox = BugBox
+local bug = {}
+BugBox.ui = bug
+BugBox.state = { wanted = "", happened = "", block = nil, text = "" }
+
+local function bugRebuild()
+  local st = BugBox.state
+  st.text = ns.Diagnose.reportText(st.wanted, st.happened, st.block)
+  bug.out:SetText(st.text)
+end
+
+local function renderBug()
+  if not (bug.frame and bug.frame:IsShown()) then
+    return
+  end
+  bug.title:SetText(L.bugTitle)
+  bug.intro:SetText(L.bugIntro)
+  bug.l1:SetText(L.bugAskDoing)
+  bug.l2:SetText(L.bugAskHappened)
+  bug.outLabel:SetText(L.bugOutLabel)
+  bug.hint:SetText(L.bugHint)
+  setButtonText(bug.select, L.bugSelect)
+  setButtonText(bug.close, L.shareClose)
+end
+
+local function buildBug()
+  local frame, _, win = Theme.newWindow("GoalHubBugBox", UIParent, { head = true, title = true, close = true, alpha = 0.98, titleY = -12,
+    onClose = function()
+      bug.frame:Hide()
+    end })
+  bug.frame, bug.win, bug.title = frame, win, win.title
+  frame:SetSize(540, 560)
+  frame:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+  pcall(frame.SetFrameStrata, frame, "DIALOG")
+  frame:SetMovable(true)
+  frame:EnableMouse(true)
+  frame:RegisterForDrag("LeftButton")
+  frame:SetClampedToScreen(true)
+  frame:SetScript("OnDragStart", function(self)
+    self:StartMoving()
+  end)
+  frame:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+  end)
+  local W = 540 - 32
+  bug.intro = makeText(frame, "intro")
+  bug.intro:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -36)
+  bug.intro:SetWidth(W)
+  bug.intro:SetHeight(32)
+  pcall(bug.intro.SetWordWrap, bug.intro, true)
+  pcall(bug.intro.SetMaxLines, bug.intro, 2)
+  bug.l1 = makeText(frame, "label")
+  bug.l1:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -76)
+  bug.l1:SetWidth(W)
+  bug.e1 = newEdit(frame, W, 300, function(text, byUser)
+    if byUser then
+      BugBox.state.wanted = text
+      bugRebuild()
+    end
+  end)
+  bug.e1:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -96)
+  bug.l2 = makeText(frame, "label")
+  bug.l2:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -128)
+  bug.l2:SetWidth(W)
+  bug.e2 = newEdit(frame, W, 300, function(text, byUser)
+    if byUser then
+      BugBox.state.happened = text
+      bugRebuild()
+    end
+  end)
+  bug.e2:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -148)
+  bug.outLabel = makeText(frame, "label")
+  bug.outLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -184)
+  bug.outLabel:SetWidth(W)
+  bug.scroll = CreateFrame("ScrollFrame", nil, frame)
+  bug.scroll:SetSize(W, 270)
+  bug.scroll:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -204)
+  bug.out = newEdit(bug.scroll, W, 20000, function(text, byUser)
+    -- Der Text ist nur zum Kopieren da: ändert jemand ihn, kommt er wieder
+    if byUser and text ~= BugBox.state.text then
+      bug.out:SetText(BugBox.state.text)
+    end
+  end)
+  bug.out:SetHeight(270)
+  pcall(bug.out.SetMultiLine, bug.out, true)
+  pcall(bug.scroll.SetScrollChild, bug.scroll, bug.out)
+  pcall(bug.scroll.EnableMouseWheel, bug.scroll, true)
+  bug.scroll:SetScript("OnMouseWheel", function(self, delta)
+    local okGet, current = pcall(self.GetVerticalScroll, self)
+    if okGet and type(current) == "number" then
+      pcall(self.SetVerticalScroll, self, math.max(0, current - delta * 14))
+    end
+  end)
+  bug.hint = makeText(frame, "note")
+  bug.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -480)
+  bug.hint:SetWidth(W)
+  bug.hint:SetHeight(28)
+  pcall(bug.hint.SetWordWrap, bug.hint, true)
+  pcall(bug.hint.SetMaxLines, bug.hint, 2)
+  bug.select = newButton(frame, 180, 24, function()
+    Compat.callMethod(bug.out, "SetFocus")
+    Compat.callMethod(bug.out, "HighlightText")
+  end, "primary")
+  bug.select:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 16, 14)
+  attachTip(bug.select, function()
+    return L.bugSelectWhy
+  end)
+  bug.close = newButton(frame, 130, 24, function()
+    frame:Hide()
+  end)
+  bug.close:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 14)
+  frame:SetScript("OnHide", function()
+    Compat.callMethod(bug.e1, "ClearFocus")
+    Compat.callMethod(bug.e2, "ClearFocus")
+    Compat.callMethod(bug.out, "ClearFocus")
+    kit.hideTip()
+  end)
+  if type(UISpecialFrames) == "table" then
+    table.insert(UISpecialFrames, "GoalHubBugBox")
+  end
+  frame:Hide()
+end
+
+-- Öffnet das Fenster (im Kampf nicht). Die Diagnose läuft dabei einmal still; der Text steht gleich da.
+function BugBox.open()
+  if ns.inCombat() then
+    ns.print(L.restsInCombat)
+    return false
+  end
+  if not bug.frame then
+    buildBug()
+  end
+  local st = BugBox.state
+  st.wanted, st.happened = "", ""
+  st.block = ns.Diagnose.reportBlock()
+  bug.e1:SetText("")
+  bug.e2:SetText("")
+  bug.frame:Show()
+  bugRebuild()
+  renderBug()
+  return true
+end
+
+function BugBox.isOpen()
+  return bug.frame ~= nil and bug.frame:IsShown() == true
+end
+
+function BugBox.hide()
+  if bug.frame then
+    bug.frame:Hide()
+  end
+end
+
+ns.addHook("language", function()
+  if BugBox.isOpen() then
+    renderBug()
+    bugRebuild()
+  end
+end)
+
+ns.addHook("combatStart", function()
+  if BugBox.isOpen() then
+    bug.frame:Hide()
   end
 end)

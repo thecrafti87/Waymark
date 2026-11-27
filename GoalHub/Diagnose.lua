@@ -345,9 +345,11 @@ local STEPS = {
 ---------------------------------------------------------------------------
 
 -- Führt die Diagnose aus, speichert sie und zeigt eine Zusammenfassung. Im Kampf: nur ein Hinweis.
-function Diagnose.run()
+function Diagnose.run(quiet)
   if ns.inCombat() then
-    ns.print(L.diagInCombat)
+    if not quiet then
+      ns.print(L.diagInCombat)
+    end
     return nil
   end
   lines = {}
@@ -388,18 +390,164 @@ function Diagnose.run()
       lines = lines,
     }
   end
-  local text = string.format(L.diagSummary, counts.open, counts.missing)
-  if counts.secret > 0 then
-    text = text .. " " .. string.format(L.diagSecretNote, counts.secret)
-  end
-  if counts.unknown > 0 then
-    text = text .. " " .. string.format(L.diagUnknownNote, counts.unknown)
-  end
-  ns.print(text .. " " .. L.diagSaved)
-  if ns.Skin then
-    ns.safe("diagnose:atlas", ns.Skin.report) -- nennt die fehlenden Namen und das geltende Aussehen
+  Diagnose.counts = counts
+  if not quiet then
+    local text = string.format(L.diagSummary, counts.open, counts.missing)
+    if counts.secret > 0 then
+      text = text .. " " .. string.format(L.diagSecretNote, counts.secret)
+    end
+    if counts.unknown > 0 then
+      text = text .. " " .. string.format(L.diagUnknownNote, counts.unknown)
+    end
+    ns.print(text .. " " .. L.diagSaved)
+    if ns.Skin then
+      ns.safe("diagnose:atlas", ns.Skin.report) -- nennt die fehlenden Namen und das geltende Aussehen
+    end
   end
   local result = lines
   lines = nil
   return result
+end
+
+---------------------------------------------------------------------------
+-- Fehler melden (0.17.0): ein Text zum Kopieren. GoalHub schickt nichts selbst. Darin stehen Version, Spielfassung, Sprache, Aussehen, die Diagnose
+-- (nur was fehlt oder geheim ist) und die letzten eigenen Fehler (höchstens 20, keine fremden Addons). Namen von Charakteren, Realms und Gilden werden
+-- durch "Charakter 1", "Realm", "Gilde" ersetzt; Goldstände kommen gar nicht erst hinein. Es gibt keine Adresse und keinen Link im Addon.
+---------------------------------------------------------------------------
+
+local MAX_REPORT_LINES = 40
+local MAX_FREE = 400
+
+-- Ersetzt alle Vorkommen (ohne Mustersuche) von from durch to
+local function replaceAll(text, from, to)
+  if type(from) ~= "string" or from == "" then
+    return text
+  end
+  local out, position = {}, 1
+  while true do
+    local a, b = string.find(text, from, position, true)
+    if not a then
+      out[#out + 1] = string.sub(text, position)
+      break
+    end
+    out[#out + 1] = string.sub(text, position, a - 1)
+    out[#out + 1] = to
+    position = b + 1
+  end
+  return table.concat(out)
+end
+
+-- Die Namen, die nicht in den Bericht dürfen: je Charakter Name, Realm und "Name-Realm", dazu die Gilde (nur gelesen, nie gespeichert)
+local function nameReplacements()
+  local list = {}
+  local keys = {}
+  for key in pairs(ns.db and ns.db.chars or {}) do
+    keys[#keys + 1] = key
+  end
+  table.sort(keys)
+  for index, key in ipairs(keys) do
+    local rec = ns.db.chars[key]
+    local label = string.format(L.bugChar, index)
+    list[#list + 1] = { key, label }
+    if type(rec) == "table" then
+      if type(rec.name) == "string" and type(rec.realm) == "string" then
+        list[#list + 1] = { rec.name .. "-" .. rec.realm, label }
+      end
+      list[#list + 1] = { rec.name, label }
+      list[#list + 1] = { rec.realm, L.bugRealm }
+    end
+  end
+  if not ns.inCombat() then
+    local ok, guild = Compat.try("GetGuildInfo", "player")
+    guild = ok and Compat.str(guild) or nil
+    if guild and guild ~= "" then
+      list[#list + 1] = { guild, L.bugGuild }
+    end
+  end
+  table.sort(list, function(a, b)
+    return #tostring(a[1]) > #tostring(b[1]) -- das Längste zuerst ("Name-Realm" vor "Name")
+  end)
+  return list
+end
+
+-- Nimmt aus einem Text alle Namen heraus
+function Diagnose.scrub(text)
+  text = tostring(text or "")
+  for _, pair in ipairs(nameReplacements()) do
+    text = replaceAll(text, pair[1], pair[2])
+  end
+  -- Links aus dem Spiel (Gegenstände, Quests ...) und Farbcodes kürzen
+  text = string.gsub(text, "|c%x%x%x%x%x%x%x%x", "")
+  text = string.gsub(text, "|r", "")
+  text = string.gsub(text, "|H.-|h(.-)|h", "%1")
+  return text
+end
+
+-- Der Diagnose-Block: lässt die Diagnose still laufen und liefert eine Zählzeile und die Zeilen, die fehlen oder geheim sind. nil im Kampf.
+function Diagnose.reportBlock()
+  if ns.inCombat() then
+    return nil
+  end
+  local result = Diagnose.run(true)
+  if not result then
+    return nil
+  end
+  local counts = Diagnose.counts or {}
+  local out = { string.format(L.bugDiagCounts, counts.open or 0, counts.missing or 0, counts.secret or 0, counts.unknown or 0) }
+  for _, line in ipairs(result) do
+    if line.status ~= "open" and #out <= MAX_REPORT_LINES then
+      out[#out + 1] = line.id .. ": " .. line.status .. ((line.detail and line.detail ~= "") and (" " .. line.detail) or "")
+    end
+  end
+  return table.concat(out, "\n")
+end
+
+local function freeText(text)
+  text = tostring(text or "")
+  text = string.gsub(text, "%c+", " ")
+  text = string.gsub(text, "^%s+", "")
+  text = string.gsub(text, "%s+$", "")
+  if ns.textLength(text) > MAX_FREE then
+    text = ns.textCut(text, MAX_FREE)
+  end
+  return text ~= "" and text or L.bugNone
+end
+
+-- Der ganze Text: Kopf, die zwei freien Antworten, Diagnose, letzte Fehler. Alles geht durch scrub.
+function Diagnose.reportText(wanted, happened, block)
+  local game = Diagnose.build
+  if not game and not ns.inCombat() then
+    local ok, version, build = Compat.try("GetBuildInfo")
+    version = ok and Compat.str(version) or nil
+    game = version and (version .. " (" .. (Compat.str(build) or "?") .. ")") or nil
+  end
+  local look = ns.db and ns.db.settings and ns.db.settings.look or "book"
+  local parts = {
+    string.format(L.bugHeadVersion, ns.version),
+    string.format(L.bugHeadGame, game or "?"),
+    string.format(L.bugHeadLang, tostring(ns.lang), (not ns.inCombat() and Compat.locale()) or "?"),
+    string.format(L.bugHeadLook, tostring(look)),
+    "",
+    L.bugDoing .. " " .. freeText(wanted),
+    L.bugHappened .. " " .. freeText(happened),
+    "",
+    L.bugSecDiag,
+    block or L.bugNoDiag,
+    "",
+    L.bugSecErrors,
+  }
+  local log = ns.errorLog or {}
+  if #log == 0 then
+    parts[#parts + 1] = L.bugNoErrors
+  end
+  for _, entry in ipairs(log) do
+    local message = cut(entry.message or "")
+    message = string.gsub(message, "%c+", " ")
+    if (entry.n or 1) > 1 then
+      parts[#parts + 1] = string.format(L.bugErrorTimes, tostring(entry.label), message, entry.n)
+    else
+      parts[#parts + 1] = string.format(L.bugErrorLine, tostring(entry.label), message)
+    end
+  end
+  return Diagnose.scrub(table.concat(parts, "\n"))
 end

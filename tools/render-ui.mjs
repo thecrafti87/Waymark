@@ -1449,6 +1449,23 @@ const SCENES = [
       env.exec("ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
       env.advance(1);
       shot("Reiter Gold: oben nur die Zeile „Was sich heute lohnt“ mit dem Knopf zum Reiter Heute");
+      // 0.17.0: Besorgen als Materialübersicht: was die Ziele noch brauchen, wo es liegt, der beste Weg, die Summe
+      env.exec(`local rec = ns.db.chars[ns.charKey()]
+        ns.db.chars["Twink-Testrealm"] = { name = "Kräuterfee", realm = "Testrealm", faction = "Horde", level = 38, class = "DRUID", seen = { bags = time() - 3 * 86400, bank = time() - 3 * 86400 }, bags = {}, mail = {},
+          bank = { { id = 13463, count = 12, bag = 5, slot = 1 } } }
+        Mock.defineItem(7010, { name = "Mithrilbarren", quality = 1, sellPrice = 400, classID = 7 })
+        rec.bags[#rec.bags + 1] = { id = 7010, count = 4, bag = 0, slot = 5 }
+        ns.Goals.create({ id = "items", span = "long", param = 7010, target = 20 })
+        ns.Act.setEnabled("shopping", true) ns.Shopping.add(13444, 3, "Vorrat")
+        ns.Needs.invalidate() ns.Goals.invalidate() ns.Hub.showNeeds()`);
+      env.advance(1);
+      shot("Reiter Heute, Abschnitt „Besorgen“: je Gegenstand eine Zeile mit „Für: …“, „Liegt bei: …“, dem besten Weg und der Fehlmenge; unten die Summe");
+      env.exec("ns.Needs.view = 'goal' ns.Hub.showNeeds()");
+      env.advance(1);
+      shot("Besorgen „Nach Ziel“: eine Kopfzeile je Ziel, darunter die Gegenstände");
+      env.exec("ns.Needs.view = 'item' ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate() ns.Shopping.remove(13444) ns.Hub.showNeeds()");
+      env.advance(1);
+      shot("Besorgen leer: „Deine Ziele brauchen gerade nichts.“ mit dem Knopf zum Reiter Stand");
       return stages;
     },
   },
@@ -1576,6 +1593,7 @@ const SCENES = [
             tod[period + (w.days % 3 == 2 and 4 or 0)] = { s = secs, k = kills, v = coins + kills * 60 }
             local sp = { k = zone .. "|" .. sub, z = zone, u = sub, secs = secs, kills = kills, idle = idle, vis = 1 + (i % 2), items = kills, coins = coins, val = coins + kills * 60,
               probes = probes, withOthers = others, maxOthers = maxO, tapped = tapped, tod = tod, types = { Beast = math.floor(kills * 0.6), Humanoid = math.floor(kills * 0.4) } }
+            if sub ~= "Sumpf von Rotschlamm" then sp.map, sp.mx, sp.my, sp.mn = 1448, 0.35 + i * 0.07, 0.52, 6 end -- 0.17.0: Position für "Auf Karte zeigen" (der Sumpf hat keine: ausgegrauter Knopf)
             s.spots[i] = sp
             s.acc = s.acc + secs
             s.coins = s.coins + coins
@@ -1650,6 +1668,69 @@ const SCENES = [
       } else {
         warn("Minikarten-Knopf nicht gefunden");
       }
+      return stages;
+    },
+  },
+  {
+    id: "sozial",
+    title: "Gemeinsam spielen: soziale Ziele (0.17.0)",
+    intro: "Soziale Ziele mit Fortschritt im Reiter Stand (Gilde, Freunde, Handel, Gruppe), der Assistent mit der neuen Kachel „Gemeinsam spielen“ und die Auswahl der Unterart. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate() Mock.friends = 3 Mock.guild = false");
+      if (LOOK === "book") sampleCharacter(env);
+      env.advance(4);
+      env.exec(`ns.Goals.create({ id = "social", span = "long", param = "guild", target = 1 })
+        ns.Goals.create({ id = "social", span = "long", param = "friends", target = 5 })
+        ns.Goals.create({ id = "social", span = "long", param = "trades", target = 3 })
+        ns.Goals.create({ id = "social", span = "long", param = "groups", target = 3 })
+        ns.Goals.create({ id = "social", span = "long", param = "emotes", target = 10 })`);
+      env.exec(`Mock.fire("TRADE_ACCEPT_UPDATE", 1, 1) Mock.fire("TRADE_CLOSED") Mock.fire("GROUP_JOINED") Mock.fire("GROUP_JOINED")
+        for i = 1, 4 do Mock.fire("CHAT_MSG_TEXT_EMOTE", "Du winkst.", "Waldläufer") end
+        Mock.fire("FRIENDLIST_UPDATE")`);
+      env.advance(4);
+      const stages = [];
+      const shot = (title, only) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title }) });
+      env.exec("ns.Hub.show() ns.Hub.setTab('stock') for _, g in ipairs(ns.db.goals) do if g.id == 'social' then ns.Hub.showGoal(g.uid) end end ns.Hub.scrollTo(0)");
+      env.advance(1);
+      shot("Reiter Stand: soziale Ziele mit Fortschritt und dem nächsten Schritt (Gilde, Freunde, Handel, Gruppe, Emotes)", ["GoalHubHubFrame"]);
+      env.exec("ns.Hub.ui.frame:Hide() ns.GoalWizard.open()");
+      shot("Der Assistent mit der neuen Kachel „Gemeinsam spielen“", ["GoalHubGoalWizard"]);
+      env.exec(`local b = ${WZ}.ui.tileList[13] b._scripts.OnClick(b)`);
+      shot("Schritt 2: die Unterart wählen und den Zielwert setzen", ["GoalHubGoalWizard"]);
+      env.exec(`${WZ}.hide()`);
+      return stages;
+    },
+  },
+  {
+    id: "fehler",
+    title: "Fehler melden und Zum Weitersagen (0.17.0)",
+    intro: "Das Fenster „Fehler melden“ (zwei freiwillige Fragen, der ganze Text zum Kopieren ohne Namen) und die Seite „Zum Weitersagen“ im Fenster „Ziele teilen“ mit der Rückfrage vor dem Gildenchat. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleCharacter(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate() Mock.guild = true");
+      env.exec(`ns.db.chars["Twink-Testrealm"] = { name = "Kräuterfee", realm = "Testrealm", faction = "Horde", level = 38, class = "DRUID", seen = {}, bags = {}, bank = {}, mail = {} }
+        ns.safe("hub:click", function() error("attempt to index a nil value (field 'row')") end)
+        ns.safe("farm:probe", function() error("bad argument #1 to 'floor'") end)`);
+      const stages = [];
+      const shot = (title, only) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title }) });
+      env.exec("ns.BugBox.open()");
+      shot("Fehler melden: Version, Spielfassung, Sprache, Aussehen, Diagnose und die letzten Fehler; Namen sind ersetzt", ["GoalHubBugBox"]);
+      env.exec(`ns.BugBox.ui.e1:SetText("Ein Ziel hinzufügen") ns.BugBox.ui.e1._scripts.OnTextChanged(ns.BugBox.ui.e1, true)
+        ns.BugBox.ui.e2:SetText("Das Fenster blieb leer") ns.BugBox.ui.e2._scripts.OnTextChanged(ns.BugBox.ui.e2, true)`);
+      shot("Fehler melden mit zwei Antworten", ["GoalHubBugBox"]);
+      env.exec("ns.BugBox.hide()");
+      env.exec(`ns.Goals.create({ id = "counter", span = "long", text = "Kräuter für den Raid", target = 40 })
+        ns.Goals.create({ id = "gold", span = "long", target = 100000000 }) ns.Goals.create({ id = "level", span = "long", target = 45 })
+        for _, g in ipairs(ns.db.goals) do if g.id == "counter" then ns.Goals.adjustCount(g.uid, 28) end end ns.Goals.invalidate()`);
+      env.exec("ns.ShareWindow.openTell()");
+      shot("Zum Weitersagen: lesbarer Text mit Fortschritt, markiert zum Kopieren; Knopf „In den Gildenchat schreiben“", ["GoalHubShareWindow"]);
+      env.exec("ns.ShareWindow.ui.guild._scripts.OnClick(ns.ShareWindow.ui.guild)");
+      shot("Rückfrage vor dem Gildenchat: die Zeile, die gesendet würde", ["GoalHubShareWindow"]);
+      env.exec("ns.ShareWindow.hide()");
       return stages;
     },
   },

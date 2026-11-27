@@ -13,6 +13,10 @@ _G.GoalHub = ns
 
 ns.lastErrors = {}
 ns.errorCount = 0
+-- 0.17.0 (Fehler melden): die letzten eigenen Fehler der Reihe nach, höchstens MAX_ERROR_LOG (gleiche Fehler hintereinander zählen hoch).
+-- Nur Fehler aus GoalHubs eigenen Einstiegspunkten (ns.safe), nie von fremden Addons.
+ns.errorLog = {}
+local MAX_ERROR_LOG = 20
 
 local PREFIX = "|cff4fc3f7GoalHub|r: "
 
@@ -62,6 +66,16 @@ function ns.safe(label, fn, ...)
   local info = type(result) == "table" and result or { message = tostring(result), trace = "" }
   ns.lastErrors[label] = info
   ns.errorCount = ns.errorCount + 1
+  local log = ns.errorLog
+  local last = log[#log]
+  if last and last.label == label and last.message == info.message then
+    last.n, last.time = last.n + 1, info.time
+  else
+    log[#log + 1] = { label = label, message = info.message, time = info.time, n = 1 }
+    if #log > MAX_ERROR_LOG then
+      table.remove(log, 1)
+    end
+  end
   if not reported[label] then
     reported[label] = true
     -- Im Chat ohne interne Namen; das Label steht nur in ns.lastErrors und in der Diagnose
@@ -498,6 +512,8 @@ local function showHelp()
   ns.print(L.helpShare)
   ns.print(L.helpShowcase)
   ns.print(L.helpDiagnose)
+  ns.print(L.helpBug)
+  ns.print(L.helpTell)
   ns.print(L.helpAtlas)
   ns.print(L.helpHelp)
 end
@@ -508,6 +524,12 @@ function ns.handleSlash(message)
     ns.Hub.toggle()
   elseif word == "diagnose" then
     ns.Diagnose.run()
+  elseif word == "fehler" or word == "bug" then
+    -- 0.17.0: das Fenster "Fehler melden" (Text zum Kopieren; GoalHub schickt nichts selbst)
+    ns.BugBox.open()
+  elseif word == "weitersagen" or word == "tell" then
+    -- 0.17.0: ein lesbarer Text über die Ziele zum Einfügen in Discord oder einen Chat
+    ns.ShareWindow.openTell()
   elseif word == "atlas" then
     -- Zeigt, welche Spielgrafiken für das Aussehen Dunkel da sind und welches Aussehen gilt
     ns.Skin.report()
