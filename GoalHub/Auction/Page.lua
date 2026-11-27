@@ -2,7 +2,8 @@ local ADDON, ns = ...
 
 -- Reiter "Gold" im Hauptfenster (0.10.0). Oben ein fester Kopf (Stand der Preise, Knopf "Preise scannen", Fortschritt), darunter die gewohnte
 -- Liste des Hauptfensters. Seit 0.16.2 (ein Reiter, eine Frage): Deine Ausbeute, Deine Farmplätze, Gegnertypen, Beste Zeiten, Deine Sitzungen (die einzige Liste
--- der Sitzungen) und "Das kannst du farmen" (Markt). Die Zeilen sind Karten der Art "gold" (gezeichnet von Hub.lua mit Hilfe dieser Datei). Gerechnet wird nur aus den gespeicherten Daten
+-- der Sitzungen) und "Das kannst du farmen" (Markt). "Das hast du schon" ist als "Wertvolles" in den Reiter Schätze umgezogen (Treasures/Valuables.lua, alle Charaktere);
+-- hier steht der Verweis darauf. Die Zeilen sind Karten der Art "gold" (gezeichnet von Hub.lua mit Hilfe dieser Datei). Gerechnet wird nur aus den gespeicherten Daten
 -- (Preisspeicher, Taschen, Bank, Berufe, Farm-Sitzungen); im Kampf öffnet das Hauptfenster nicht. GoalHub kauft, bietet und verkauft nie.
 -- Jede Zahl sagt, woher sie kommt (Tooltip): Preisquelle, Alter, Abzug.
 -- 0.11.1: Alle Stückwerte kommen aus der einen Bewertung Prices.value (eigener Preis, graue Qualität Händlerpreis, sonst das Größere aus Marktpreis
@@ -27,7 +28,6 @@ Page.ui = ui
 
 local GENERIC_ICON = "Interface\\Icons\\INV_Misc_Bag_07" -- Annahme, im Spiel prüfen: diese Symbole gibt es
 local SESSION_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
-local MAX_HAVE = 30 -- so viele Zeilen zeigt "Das hast du schon" höchstens
 local MAX_FARM = 12
 local FEW = 5 -- bis so viele im Angebot: "nur N im Angebot"
 local MANY = 100 -- ab so vielen: "viel Angebot"
@@ -94,6 +94,29 @@ local function sourceLine(source, info)
   return line
 end
 
+Page.sourceLine = sourceLine
+
+-- Trend und Angebot eines Marktpreises als Klammer " (↑ steigt, nur 3 im Angebot)" (leer ohne Scan-Angaben); info: die vierte Angabe von Prices.value
+function Page.marketNote(info)
+  local scan = info and info.scan
+  if not scan then
+    return ""
+  end
+  local parts = {}
+  local trend = trendText(scan.trend or "unknown")
+  if trend then
+    parts[#parts + 1] = trend
+  end
+  local supply = supplyText(scan.qty)
+  if supply then
+    parts[#parts + 1] = supply
+  end
+  if #parts == 0 then
+    return ""
+  end
+  return " (" .. table.concat(parts, ", ") .. ")"
+end
+
 -- Die Teile einer Zeile nach "·" zusammenfügen; fehlende Teile (nil) entfallen
 local function join(parts)
   local out = {}
@@ -129,95 +152,6 @@ local function charKeys()
     return a < b
   end)
   return keys
-end
-
--- "Das hast du schon": Gegenstände (ungebunden) in Taschen und Bank aller bekannten Charaktere, die im Auktionshaus mehr bringen als beim Händler
-local function haveEntries()
-  local out, total = {}, 0
-  local minValue = ns.db and ns.db.settings.minValue or 10000
-  local items, order = {}, {}
-  for _, key in ipairs(charKeys()) do
-    local rec = ns.db.chars[key]
-    for _, container in ipairs({ "bags", "bank" }) do
-      for _, item in ipairs(rec[container] or {}) do
-        if type(item.id) == "number" and item.bound == false and not item.isQuestItem and not item.startsQuest then
-          local t = items[item.id]
-          if not t then
-            t = { count = 0, chars = {}, charOrder = {}, link = item.link }
-            items[item.id] = t
-            order[#order + 1] = item.id
-          end
-          local c = t.chars[key]
-          if not c then
-            c = { bags = 0, bank = 0 }
-            t.chars[key] = c
-            t.charOrder[#t.charOrder + 1] = key
-          end
-          local n = item.count or 1
-          t.count = t.count + n
-          c[container] = c[container] + n
-        end
-      end
-    end
-  end
-  for _, id in ipairs(order) do
-    local t = items[id]
-    local unit, source, _, vinfo = Prices.value(id)
-    local details = vinfo.details
-    -- 0.16.1: was ein Raid-Vorrat noch braucht (Supply.reserveMap), steht hier nicht; nur der Überschuss darüber
-    local count = t.count - (ns.Supply and ns.Supply.reserveOf(id) or 0)
-    -- Im Auktionshaus (oder nach deinem eigenen Preis) mehr wert als beim Händler: der Stückwert liegt über dem Händlerpreis
-    if count > 0 and details and unit and (source == "scan" or source == "auctionator" or source == "own") and unit > (vinfo.vendor or 0) then
-      local net = unit * count
-      local price = vinfo.market or unit -- je Stück vor dem Abzug (bei deinem eigenen Preis: der Preis selbst)
-      local info = vinfo.scan
-      if net >= minValue then
-        local places = {}
-        local me = ns.charKey()
-        for _, key in ipairs(t.charOrder) do
-          local c = t.chars[key]
-          local parts = {}
-          if c.bags > 0 then
-            parts[#parts + 1] = string.format(L.goldPlaceBags, c.bags)
-          end
-          if c.bank > 0 then
-            parts[#parts + 1] = string.format(L.goldPlaceBank, c.bank)
-          end
-          local text = table.concat(parts, ", ")
-          if key ~= me then
-            local rec = ns.db.chars[key]
-            text = string.format(L.goldPlaceChar, rec.name or key, text)
-          end
-          if #places < 3 then
-            places[#places + 1] = text
-          end
-        end
-        total = total + 1
-        local trend = info and info.trend or "unknown"
-        out[#out + 1] = {
-          kind = "gold", id = id, name = details.name, icon = details.texture or Compat.itemIcon(id), quality = details.quality, link = t.link or details.link,
-          net = net, canShow = true,
-          title = string.format(L.goldHaveTitle, details.name, count),
-          where = string.format(L.goldHaveWhere, table.concat(places, "; "), money(price)),
-          reason = join({ string.format(L.goldHaveReason, money(net)), trendText(trend), info and supplyText(info.qty) or nil }),
-          cardValue = money(net), -- Dunkel: der Erlös rechtsbündig in der Wertespalte, links Ort, Trend und Angebot
-          cardSub = join({ table.concat(places, "; "), trendText(trend), info and supplyText(info.qty) or nil }),
-          tip = { L.goldTipHave, sourceLine(source, vinfo) },
-        }
-      end
-    end
-  end
-  table.sort(out, function(a, b)
-    if a.net ~= b.net then
-      return a.net > b.net
-    end
-    return a.id < b.id
-  end)
-  local shown = {}
-  for i = 1, math.min(#out, MAX_HAVE) do
-    shown[i] = out[i]
-  end
-  return shown, total
 end
 
 -- Der beste Stand je Sammelberuf über alle bekannten Charaktere: Beruf -> { rank, char }
@@ -602,27 +536,14 @@ end
 function Page.collect(entries)
   local data = Page.cache
   if not (Scan.isRunning() and data) then
-    local have, haveTotal = haveEntries()
     local farm, anyGatherer = farmEntries()
-    data = { have = have, haveTotal = haveTotal, farm = farm, anyGatherer = anyGatherer }
+    data = { farm = farm, anyGatherer = anyGatherer }
     Page.cache = data
   end
   local priced = hasPrices()
   summaryEntries(entries) -- 0.16.0: zuerst die Auswertung der Farm-Sitzungen
-  local function noteAndRows(rows, emptyKey)
-    if #rows == 0 then
-      entries[#entries + 1] = { kind = "note", text = priced and L[emptyKey] or L.goldNoPrices }
-    end
-    for _, row in ipairs(rows) do
-      entries[#entries + 1] = row
-    end
-  end
-  entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.goldHeadHave, L.goldHeadHaveCaps), count = data.haveTotal }
-  Hub.explainNote(entries, L.goldHaveExplain) -- Dunkel: Erklärung im Tooltip des Balkens (?)
-  noteAndRows(data.have, "goldHaveEmpty")
-  if data.haveTotal > #data.have then
-    entries[#entries + 1] = { kind = "more", count = data.haveTotal - #data.have }
-  end
+  -- 0.16.2: was du schon hast und sich zu verkaufen lohnt, steht als "Wertvolles" im Reiter Schätze (für alle Charaktere); hier der Verweis
+  entries[#entries + 1] = Hub.pointer("treasures", "pointHaveTitle", "pointHaveWhere")
   entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadFarm, L.goldHeadFarmCaps), count = #data.farm }
   Hub.explainNote(entries, L.goldFarmExplain)
   if not data.anyGatherer then

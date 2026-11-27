@@ -12709,11 +12709,13 @@ function ablaufPB12_GoldSeite(env) {
   farmEnv(env);
   env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Hub.show() ns.Hub.setTab('gold')");
   env.advance(1);
-  const rows = () => env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.net then t[#t + 1] = { e.title, e.net, e.tip and table.concat(e.tip, ' ') or '' } end end return t end)()");
-  same("PB12 Das hast du schon: Seide 5 mal 85.500 (Auctionator 90.000 nach 5 Prozent Abzug)", rows().map((r) => [r[0], r[1]]), [["Seidenballen ×5", 427500]]);
+  // 0.16.2: "Das hast du schon" ist als "Wertvolles" im Reiter Schätze aufgegangen: dieselbe eine Bewertung, die Quelle steht im Tooltip der Zeile
+  env.exec("ns.Hub.setTab('treasures') ns.Hub.refresh()");
+  const rows = () => env.ev("(function() local t = {} for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 4001 then t[#t + 1] = { f.title, f.value, (f.sourceLine or '') .. ' ' .. (f.sellHint or '') } end end return t end)()");
+  same("PB12 Wertvolles: Seide 5 mal 85.500 (Auctionator 90.000 nach 5 Prozent Abzug)", rows().map((r) => [r[0], r[1]]), [["Seidenballen", 427500]]);
   ok("PB12 die Quelle steht im Tooltip (Auctionator)", /Preis: Auctionator/.test(rows()[0][2]), rows());
   env.exec("ns.Farm.setOwnPrice(4001, 100000) ns.Hub.refresh()");
-  same("PB12 mit eigenem Preis 100.000: genau so, ohne Abzug (5 mal 100.000)", rows().map((r) => [r[0], r[1]]), [["Seidenballen ×5", 500000]]);
+  same("PB12 mit eigenem Preis 100.000: genau so, ohne Abzug (5 mal 100.000)", rows().map((r) => [r[0], r[1]]), [["Seidenballen", 500000]]);
   ok("PB12 die Quelle ist dein eigener Preis", /dein eigener Preis/.test(rows()[0][2]), rows());
   env.clean("PB12");
 }
@@ -13116,7 +13118,9 @@ function ablaufG5_ReiterGold(env) {
   farmEnv(env);
   const T = "ns.GoldPage.ui";
   const entries = () => env.ev("(function() local t = {} for i, e in ipairs(ns.Hub.entries()) do t[#t + 1] = { e.kind, e.title or e.text or '', e.net or false, e.rate or false } end return t end)()");
-  const goldRows = () => entries().filter((e) => e[0] === "gold" && e[1] !== "Was sich heute lohnt"); // 0.16.1: die erste Zeile verweist nur auf den Reiter Heute
+  const goldRows = () => entries().filter((e) => e[0] === "gold" && e[1] !== "Was sich heute lohnt" && e[1] !== "Was du schon hast: jetzt unter Schätze"); // 0.16.1/0.16.2: Zeilen, die nur auf einen anderen Reiter verweisen
+  // 0.16.2: was früher "Das hast du schon" hieß, steht als "Wertvolles" im Reiter Schätze: Name, Wert (nach Abzug), Satz, wo der Verkauf lohnt
+  const valuables = () => env.ev("(function() local t = {} for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.key ~= 'junk' then t[#t + 1] = { f.title, f.value or false, f.sellHint or '', f.reason or '' } end end table.sort(t, function(a, b) return (a[2] or 0) > (b[2] or 0) end) return t end)()");
   env.exec("ns.Hub.show()");
   same("G5 fünf Reiter, der fünfte heißt 'Gold'", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabGold)"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Gold", true]);
   env.exec("ns.Hub.setTab('gold')");
@@ -13126,7 +13130,7 @@ function ablaufG5_ReiterGold(env) {
   same("G5 ohne Scan: Stand 'Noch kein Scan'", env.ev(`${T}.status:GetText()`), "Noch kein Scan");
   same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann GoalHub das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
   ok("G5 leere Zustände sagen, was zu tun ist (kein Preis)", entries().filter((e) => e[0] === "note").some((e) => /Noch keine Preise\. Scanne am Auktionshaus/.test(e[1])), entries());
-  same("G5 drei Abschnitte mit Überschriften (0.16.2: 'Aus deinen Farm-Sitzungen' steht bei den Farmplätzen) (0.16.0: vorn die Ausbeute, ohne Sitzung nur sie)", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Deine Ausbeute", "DEINE AUSBEUTE"), caps("Das hast du schon", "DAS HAST DU SCHON"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN")]);
+  same("G5 zwei Abschnitte mit Überschriften (0.16.2: 'Aus deinen Farm-Sitzungen' steht bei den Farmplätzen, 'Das hast du schon' ist 'Wertvolles' unter Schätze) (0.16.0: vorn die Ausbeute, ohne Sitzung nur sie)", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Deine Ausbeute", "DEINE AUSBEUTE"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN")]);
   // Zustand 2: Schnittstelle da, Auktionshaus zu, mit Auctionator
   ahInstall(env);
   env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Hub.refresh()");
@@ -13136,9 +13140,10 @@ function ablaufG5_ReiterGold(env) {
   env.exec("Mock.openAuction()");
   env.advance(1);
   ok("G5 offen: Satz 'Das Auktionshaus ist offen', Knopf an", /^Das Auktionshaus ist offen\./.test(env.ev(`${T}.note:GetText()`)) && env.ev(`${T}.scan:IsEnabled()`) === true);
-  // "Das hast du schon": Auctionator-Preise, Mindestwert, Erlös nach Abzug
+  // "Wertvolles" (früher "Das hast du schon"): Auctionator-Preise, Mindestwert, Erlös nach Abzug
+  env.exec("ns.Treasures.invalidate()"); // die Preise von Auctionator hat der Probelauf eben erst gesetzt
   let rows = goldRows();
-  ok("G5 Das hast du schon (Auctionator): Seidenballen ×5 mit Erlös nach Abzug 427500", rows.some((r) => r[1] === "Seidenballen ×5" && r[2] === 427500), rows);
+  ok("G5 Wertvolles (Auctionator): Seidenballen mit Erlös nach Abzug 427500 und dem Satz, dass sich der Auktionspreis lohnt", valuables().some((r) => r[0] === "Seidenballen" && r[1] === 427500 && /Im Auktionshaus lohnt es sich/.test(r[2]) && /nach Abzug/.test(r[2])), valuables());
   // Zustand 3: Scan fertig, frisch
   env.exec("Mock.ah.auto = true");
   env.exec("ns.Act.click(ns.Scan.start)()");
@@ -13149,17 +13154,20 @@ function ablaufG5_ReiterGold(env) {
   env.advance(1);
   ok("G5 frisch: 'Preise von heute, HH:MM'", /^Preise von heute, \d\d:\d\d$/.test(env.ev(`${T}.status:GetText()`)), env.ev(`${T}.status:GetText()`));
   rows = goldRows();
-  const have = rows.filter((r) => r[2] !== false);
-  same("G5 Das hast du schon: nach Erlös sortiert (Seide 427500, Bogen 190000); Eisenerz liegt unter dem Mindestwert", have.map((r) => [r[1], r[2]]), [["Seidenballen ×5", 427500], ["Wolfsjäger-Bogen ×1", 190000]]);
+  const have = valuables().filter((r) => r[0] === "Seidenballen" || r[0] === "Wolfsjäger-Bogen");
+  same("G5 Wertvolles: Seide 427500; Eisenerz liegt unter dem Mindestwert; der Bogen steht nicht hier, sondern unter 'Bessere Ausrüstung' (Stücke, die zum Anlegen taugen, bietet Wertvolles nicht zum Verkauf an)",
+    [have.map((r) => [r[0], r[1]]), valuables().some((r) => r[0] === "Eisenerz"), env.ev("(function() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'gearUpgrade' and f.title == 'Wolfsjäger-Bogen' then return true end end return false end)()")], [[["Seidenballen", 427500]], false, true]);
   const farmNames = rows.filter((r) => r[2] === false && r[3] === false && r[1] !== "Noch keine Farm-Sitzung").map((r) => r[1]);
   same("G5 Das kannst du farmen: Kräuterkunde 75 passt bis Wilddorn (70), nicht Beulengras (100); nach Preis", farmNames, ["Wilddorn", "Maguskönigskraut", "Erdwurzel", "Friedensblume", "Silberblatt"]);
-  same("G5 Das hast du schon: Zeile mit Zeigen-Knopf und Tooltip, Münzsymbole in der Zeile", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.canShow then return { e.canShow, string.find(e.reason, 'Erlös nach 5 % Abzug: ', 1, true) ~= nil } end end end)()"), [true, true]);
+  env.exec("ns.Hub.setTab('treasures') ns.Hub.refresh()");
+  same("G5 Wertvolles: Zeile mit Zeigen-Knopf, der Satz zum Verkauf steht in der Zeile", env.ev("(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'find' and r.entry.find.rule == 'valuables' and r.entry.find.title == 'Seidenballen' then return { r.show:IsShown() == (r.entry.find.canShow == true), ns.Hub.buttonText(r.show), string.find(r.reason:GetText(), 'Im Auktionshaus lohnt es sich', 1, true) ~= nil } end end end)()"), [true, "Zeigen", true]);
+  env.exec("ns.Hub.setTab('gold') ns.Hub.refresh()");
   // Alter
   env.exec("Mock.skipTime(3 * 86400) ns.Hub.refresh()");
   same("G5 drei Tage alt: 'neuer Scan lohnt sich'", env.ev(`${T}.status:GetText()`), "Preise sind 3 Tage alt – neuer Scan lohnt sich");
   env.exec("Mock.skipTime(6 * 86400) ns.Hub.refresh()");
   same("G5 neun Tage alt: zu alt", env.ev(`${T}.status:GetText()`), "Preise sind 9 Tage alt – zu alt, sie zählen nicht mehr. Scanne neu.");
-  ok("G5 zu alter Scan: die Liste fällt auf Auctionator zurück (Seide weiter da), Auctionator-Satz im Kopf", goldRows().some((r) => r[1] === "Seidenballen ×5") && /Bis dahin gelten die Preise aus Auctionator/.test(env.ev(`${T}.note:GetText()`)), env.ev(`${T}.note:GetText()`));
+  ok("G5 zu alter Scan: die Liste fällt auf Auctionator zurück (Seide weiter da), Auctionator-Satz im Kopf", valuables().some((r) => r[0] === "Seidenballen") && /Bis dahin gelten die Preise aus Auctionator/.test(env.ev(`${T}.note:GetText()`)), env.ev(`${T}.note:GetText()`));
   // Ohne Berufe
   env.exec("ns.Prices.commit({ [2447] = 300 }, { [2447] = 3 }, time(), 1) ns.db.chars[ns.charKey()].professions = {} ns.Hub.refresh()");
   ok("G5 ohne Berufe: der Satz nennt den nächsten Schritt", entries().some((e) => e[0] === "note" && /^Du hast noch keinen Sammelberuf/.test(e[1])), entries());
@@ -13179,8 +13187,9 @@ function ablaufG5_ReiterGold(env) {
   ok("G5 Deine Sitzungen: die Zeile 'Feralas Kräuter' steht in der Liste", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.sessionId and e.title == 'Feralas Kräuter' then return true end end return false end)()") === true);
   ok("G5 der Tooltip der Plätze nennt in einem Satz, was die Rechnung vom Gesamtwert unterscheidet", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.tip and e.title == '1. Gnomeregan' then return table.concat(e.tip, ' | ') end end end)()").includes("Was du beim Händler verkauft hast, zählt hier nicht extra"));
   // Tooltip der Zeilen
-  env.exec("for i, e in ipairs(ns.Hub.entries()) do if e.net then ns.Hub.scrollTo(i - 1) break end end");
-  env.exec("Mock.clearTip() local w = (function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'gold' and r.entry.net then return r end end end)() w._scripts.OnEnter(w)");
+  env.exec("ns.Hub.setTab('treasures') for i, e in ipairs(ns.Hub.entries()) do if e.kind == 'find' and e.find.rule == 'valuables' then ns.Hub.scrollTo(i - 1) break end end");
+  env.exec("Mock.clearTip() local w = (function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'find' and r.entry.find.rule == 'valuables' then return r end end end)() w._scripts.OnEnter(w)");
+  env.exec("ns.Hub.setTab('gold') ns.Hub.refresh()");
   ok("G5 Tooltips nennen die Herkunft (Quelle, Alter, Abzug)", env.ev("Mock.tipCalls()").some((c) => /Preis: |Abzug|Scan|Auctionator/.test(c)), env.ev("Mock.tipCalls()"));
   // Aussehen: im Buch passen fünf Symbolknöpfe vor den Titel
   const tabs = env.ev("(function() local t = {} for _, b in ipairs({ ns.Hub.ui.tabToday, ns.Hub.ui.tabStock, ns.Hub.ui.tabTreasures, ns.Hub.ui.tabFarm, ns.Hub.ui.tabGold }) do t[#t + 1] = b:IsShown() end return t end)()");
@@ -17874,7 +17883,7 @@ function ablaufP160_Auswertung(env) {
   const list = entries();
   const heads = list.filter((e) => e[0] === "heading").map((e) => e[1]);
   const idx = (re) => heads.findIndex((t) => re.test(t));
-  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Gegnertypen, Beste Zeiten, Sitzungen, dann das Bisherige", idx(/Ausbeute/i) === 0 && idx(/Farmplätze/i) === 1 && idx(/Gegnertypen/i) === 2 && idx(/Beste Zeiten/i) === 3 && idx(/Deine Sitzungen/i) === 4 && idx(/Das hast du schon/i) === 5 && idx(/Das kannst du farmen/i) === 6 && idx(/Aus deinen Farm-Sitzungen/i) === -1, heads);
+  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Gegnertypen, Beste Zeiten, Sitzungen, Das kannst du farmen (Das hast du schon ist 'Wertvolles' unter Schätze)", idx(/Ausbeute/i) === 0 && idx(/Farmplätze/i) === 1 && idx(/Gegnertypen/i) === 2 && idx(/Beste Zeiten/i) === 3 && idx(/Deine Sitzungen/i) === 4 && idx(/Das hast du schon/i) === -1 && idx(/Das kannst du farmen/i) === 5 && idx(/Aus deinen Farm-Sitzungen/i) === -1, heads);
   const bars = list.filter((e) => e[2] !== false).map((e) => Math.round(e[2] * 100) / 100);
   same("P160 Balken im Vergleich zum Besten: drei Plätze (1, 0,67, 0,08), dazu der Vormittag bei den Zeiten", bars, [1, 0.67, 0.08, 1]);
   ok("P160 die Zeile des besten Platzes trägt Rang und Namen", list.some((e) => e[1] === "1. Brachland · Eisenbogen"));
@@ -18465,13 +18474,13 @@ function ablaufP161_Reserve(env) {
   // Andere Charaktere decken den Bedarf mit
   env.exec(`ns.db.chars["Twink-Testrealm"].bags = { { id = 13446, count = 2, bag = 0, slot = 1, bound = false } } ns.Treasures.invalidate()`);
   same("P161 Reserve: was der Twink schon hält, zählt vom Bedarf ab (Heiltrank 5 - 2 = 3 hier, Überschuss 5)", [reserve(13446), valuables().find((v) => v[0] === 13446)[1]], [3, 5 * 95000]);
-  // Gold: "Das hast du schon"
-  const have = () => env.ev(`(function() local t = {} for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.id and e.net then t[#t + 1] = { e.id, e.title } end end table.sort(t, function(a, b) return a[1] < b[1] end) return t end)()`);
-  env.exec("ns.GoldPage.cache = nil ns.Prices.clear()");
-  env.exec("Mock.enableAuctionator({ [13446] = 100000, [13463] = 100000, [13457] = 100000, [13447] = 100000 }) ns.GoldPage.cache = nil");
+  // 0.16.2: Wertvolles (früher in Gold "Das hast du schon") bietet nur den Überschuss an, über alle Charaktere: Heiltrank 10 - 5 = 5 (8 hier + 2 beim Twink), Traumblatt 2, freier Trank 2
+  const have = () => env.ev(`(function() local t = {} for _, f in ipairs(ns.Treasures.find()) do if f.rule == "valuables" and f.key ~= "junk" then t[#t + 1] = { f.itemID, f.title, tonumber(string.match(f.reason, "(%d+) Stück")) , f.valueAll } end end table.sort(t, function(a, b) return a[1] < b[1] end) return t end)()`);
+  env.exec("Mock.enableAuctionator({ [13446] = 100000, [13463] = 100000, [13457] = 100000, [13447] = 100000 }) ns.Treasures.invalidate()");
   const haveList = have();
-  same("P161 Das hast du schon: ohne die Dinge des Vorrats, nur Überschuss: Heiltrank 10 - 5 = 5 (8 hier + 2 beim Twink), Traumblatt 2, freier Trank 2", haveList.map((h) => h[0]), [13446, 13447, 13463]);
-  same("P161 Das hast du schon: die Zahl im Titel ist der Überschuss", haveList.map((h) => h[1]), ["Erheblicher Heiltrank ×5", "Freier Trank ×2", "Traumblatt ×2"]);
+  same("P161 Wertvolles bei allen Charakteren: ohne die Dinge des Vorrats, nur Überschuss: Heiltrank 10 - 5 = 5 (8 hier + 2 beim Twink), Traumblatt 2, freier Trank 2", haveList.map((h) => h[0]), [13446, 13447, 13463]);
+  same("P161 Wertvolles: der Gesamtwert (alle Charaktere) ist der Überschuss mal 95.000", haveList.map((h) => [h[1], h[3]]), [["Erheblicher Heiltrank", 5 * 95000], ["Freier Trank", 2 * 95000], ["Traumblatt", 2 * 95000]]);
+  same("P161 Wertvolles: die Zahl im Satz ist der Überschuss (hier: Heiltrank 5, Traumblatt 2)", [haveList[0][2], haveList[2][2]], [5, 2]);
   // Tooltip: die vorhandene Ziel-Zeile
   env.exec("ns.Goals.invalidate()");
   const line = (id) => env.ev(`Mock.hoverItem(${id})`).filter((t) => /Für deinen Vorrat|For your supply|gebraucht für|needed for/.test(t));
@@ -18790,6 +18799,125 @@ function ablaufP160_Spiegel(env) {
   env.clean("P160 Spiegel");
 }
 
+// ---------------------------------------------------------------------------
+// 0.16.2 Ein Reiter, eine Frage: jeder Abschnitt steht an genau einem Ort im Hub (Abnahme-Test)
+// Listet alle Abschnittsüberschriften je Reiter und prüft, dass keine Überschrift und keine der Datenquellen (Sitzungsliste, Verkaufbares, Erinnerung,
+// Gegnertypen, Einkaufsliste, Gestern offen, Rolle) in zwei Reitern vorkommt.
+// ---------------------------------------------------------------------------
+
+function ablaufP162_EinReiterEineFrage(env) {
+  farmEnv(env);
+  const TABS = ["today", "stock", "treasures", "farm", "gold"];
+  // Die Welt: ein Ziel von gestern, eine Einkaufsliste, Erinnerungen (eine im Plan, eine für einen anderen Charakter), Wertvolles bei zwei Charakteren,
+  // gespeicherte Sitzungen mit Gegnertypen, eine laufende Sitzung mit Beute
+  setTime(env, localEpoch(2026, 11, 19, 12));
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  make(env, { id: "counter", span: "today", text: "Gestern A", target: 5 });
+  setTime(env, localEpoch(2026, 11, 20, 7));
+  env.exec("ns.Goals.rollover()");
+  same("P162 Welt: ein Ziel von gestern ist offen", env.ev("#ns.Goals.carryOver()"), 1);
+  env.exec(`Mock.defineItem(6003, { name = "Mithrilbarren", quality = 1, sellPrice = 500, stack = 20, classID = 7 }) ns.Shopping.add(6003, 4, "Test")`);
+  env.exec(`ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = time() + 2 * 86400, hasItems = true, money = 0 } }
+    ns.db.chars["Twink-Testrealm"] = { name = "Twink", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = {}, bags = { { id = 4001, count = 3, bag = 0, slot = 1, bound = false } }, bank = {}, mail = {},
+      mailExpiry = { { expiresAt = time() + 3600, hasItems = true, money = 0 } } }
+    ns.Reminders.invalidate()`);
+  env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Prices.clear() ns.Treasures.invalidate()");
+  env.exec(sampleSessions);
+  env.exec(`local s = ns.db.chars[ns.charKey()].farm.sessions[1] s.types = { Beast = { n = 12, coins = 600, rest = 0, items = { [9001] = 12 }, names = { Wolf = 12 } } }`);
+  env.exec("ns.Farm.recalc() ns.Farm.start()");
+  farmLoot(env, 9001, 2);
+  env.exec("ns.Hub.show()");
+
+  const info = (tab) => {
+    env.exec(`ns.Hub.setTab(${JSON.stringify(tab)}) ns.Hub.refresh()`);
+    env.advance(1);
+    return env.ev(`(function() local heads, kinds, pointers, vals, sessions, nets, planSell, remindKeys, planKeys = {}, {}, {}, 0, 0, 0, 0, {}, {}
+      for _, e in ipairs(ns.Hub.entries()) do
+        kinds[e.kind] = (kinds[e.kind] or 0) + 1
+        if e.kind == "heading" then heads[#heads + 1] = e.text end
+        if e.kind == "gold" and e.pointer then pointers[#pointers + 1] = e.pointer end
+        if e.kind == "find" and e.find.rule == "valuables" then vals = vals + 1 end
+        if e.sessionId then sessions = sessions + 1 end
+        if e.kind == "gold" and e.net then nets = nets + 1 end
+        if e.kind == "plan" and e.candidate.key == "treasure:sell" then planSell = planSell + 1 end
+        if e.kind == "remind" then remindKeys[#remindKeys + 1] = "reminder:" .. e.item.key end
+        if e.kind == "plan" then planKeys[#planKeys + 1] = e.candidate.key end
+      end
+      return { heads = heads, kinds = kinds, pointers = pointers, vals = vals, sessions = sessions, nets = nets, planSell = planSell, remindKeys = remindKeys, planKeys = planKeys }
+    end)()`);
+  };
+  const data = {};
+  for (const tab of TABS) data[tab] = info(tab);
+  const norm = (list) => list.map((t) => t.toLowerCase());
+  const heads = Object.fromEntries(TABS.map((tab) => [tab, norm(data[tab].heads)]));
+  const kinds = (tab, kind) => data[tab].kinds[kind] || 0;
+  const where = (kind) => TABS.filter((tab) => kinds(tab, kind) > 0);
+
+  // 1. Alle Überschriften je Reiter, keine Überschrift in zwei Reitern (und keine doppelt im selben)
+  const all = TABS.flatMap((tab) => heads[tab].map((h) => [h, tab]));
+  const seenAt = {};
+  for (const [h, tab] of all) (seenAt[h] ||= []).push(tab);
+  same("P162 keine Abschnittsüberschrift steht an zwei Orten im Hub", Object.entries(seenAt).filter(([, tabs]) => tabs.length > 1), []);
+  // 2. Die Zielstruktur: jeder Abschnitt in seinem Reiter
+  const EXPECT = {
+    today: ["gestern offen", "was farme ich heute?", "nicht vergessen", "besorgen"],
+    stock: ["deine ziele", "deine charaktere"],
+    farm: ["beute"],
+    gold: ["deine ausbeute", "deine farmplätze", "gegnertypen", "beste zeiten", "deine sitzungen", "das kannst du farmen"],
+  };
+  for (const [tab, names] of Object.entries(EXPECT)) {
+    ok(`P162 Reiter ${tab}: die Abschnitte der Zielstruktur stehen da, in dieser Reihenfolge`, (() => { let at = -1; return names.every((n) => { const i = heads[tab].findIndex((h, k) => k > at && h === n); at = i; return i >= 0; }); })(), heads[tab]);
+  }
+  same("P162 Reiter Gold in genau der Reihenfolge der Zielstruktur (ohne 'Das hast du schon' und 'Aus deinen Farm-Sitzungen')", heads.gold, EXPECT.gold);
+  const FORBIDDEN = ["so wird die zeit geschätzt", "frühere sitzungen", "aus deinen farm-sitzungen", "das hast du schon", "einkaufsliste"];
+  same("P162 die alten Überschriften gibt es nirgends mehr", all.filter(([h]) => FORBIDDEN.includes(h)), []);
+  // 3. Datenquellen: je Quelle genau ein Reiter
+  same("P162 Sitzungsliste: nur in Gold (und nie als 'fsession')", [TABS.filter((t) => data[t].sessions > 0), where("fsession")], [["gold"], []]);
+  same("P162 Verkaufbares: die Funde der Regel Wertvolles nur in Schätze, keine 'Das hast du schon'-Karten in Gold", [TABS.filter((t) => data[t].vals > 0), TABS.filter((t) => data[t].nets > 0)], [["treasures"], []]);
+  same("P162 Erinnerung: die Zeilen 'Nicht vergessen' nur in Heute", where("remind"), ["today"]);
+  same("P162 Erinnerung: was im Plan steht, steht nicht noch einmal unter 'Nicht vergessen'", data.today.remindKeys.filter((k) => data.today.planKeys.includes(k)), []);
+  ok("P162 Erinnerung: die Erinnerung des aktuellen Charakters steht im Plan, die des anderen unter 'Nicht vergessen'", data.today.planKeys.some((k) => /^reminder:/.test(k)) && data.today.remindKeys.length === 1, [data.today.planKeys, data.today.remindKeys]);
+  same("P162 Gegnertypen: nur in Gold", where("ctype"), ["gold"]);
+  same("P162 Einkaufsliste: nur in Heute", where("shop"), ["today"]);
+  same("P162 Gestern offen: nur in Heute", [where("carry"), where("carryall")], [["today"], []]);
+  same("P162 Rolle der Bewertung: nur bei 'Deine Charaktere' im Reiter Stand", where("role"), ["stock"]);
+  same("P162 Rolle: die Einstellungen haben keine Rollenknöpfe, nur den Verweis", env.ev("{ ns.Hub.ui.settings.roles == nil, ns.Hub.ui.settings.roleGo ~= nil }"), [true, true]);
+  same("P162 der Planer-Eintrag 'Verkaufen' steht genau einmal (im Reiter Heute), nicht für andere Charaktere", data.today.planSell, 1);
+  ok("P162 Wertvolles zeigt auch, was der andere Charakter hat (ein Fund 'bei anderen')", env.ev("(function() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 4001 and f.placesText and string.find(f.placesText, 'Twink', 1, true) then return true end end return false end)()") === true);
+  // 4. Verweise: jeder hat einen Knopf, der dorthin führt
+  const pointers = TABS.flatMap((tab) => data[tab].pointers.map((target) => [tab, target]));
+  ok("P162 Verweise: Stand -> Heute (Gestern offen), Schätze -> Heute (Besorgen), Farmen -> Gold, Gold -> Schätze (Wertvolles)", [["stock", "today"], ["treasures", "today"], ["farm", "gold"], ["gold", "treasures"]].every((p) => pointers.some((q) => q[0] === p[0] && q[1] === p[1])), pointers);
+  for (const [tab, target] of pointers) {
+    env.exec(`ns.Hub.setTab(${JSON.stringify(tab)}) ns.Hub.refresh()`);
+    env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.pointer == ${JSON.stringify(target)} then r.show._scripts.OnClick(r.show) return end end for i, e in ipairs(ns.Hub.entries()) do if e.pointer == ${JSON.stringify(target)} then ns.Hub.scrollTo(i - 1) end end for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.pointer == ${JSON.stringify(target)} then r.show._scripts.OnClick(r.show) return end end end)()`);
+    same(`P162 Verweis ${tab} -> ${target}: der Knopf führt dorthin`, env.ev("ns.Hub.currentTab()"), target);
+  }
+  // 4b. Wertvolles bei einem anderen Charakter: nur zum Ansehen (nicht im Plan, nicht im Ziel Gold, ohne Zeigen), mit Fundort
+  const sellTitle = () => env.ev("(function() local p = ns.Planner.plan() for _, list in ipairs({ p.quick, p.items, p.rest }) do for _, c in ipairs(list) do if c.key == 'treasure:sell' then return c.title end end end return false end)()");
+  const before = sellTitle();
+  env.exec(`Mock.defineItem(6101, { name = "Mondseide", quality = 2, sellPrice = 30000, classID = 7 }) ns.db.chars["Twink-Testrealm"].bank = { { id = 6101, count = 2, bag = 5, slot = 1, bound = false } } ns.Treasures.invalidate() ns.Planner.invalidate()`);
+  same("P162 Wertvolles bei einem anderen Charakter: Fund 'sellother' ohne Wert für jetzt, mit Gesamtwert, ohne Zeigen, mit Fundort (Charakter, Bank)",
+    env.ev("(function() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 6101 then return { f.action, f.value or false, f.valueAll, f.canShow, f.placesText or false } end end end)()"),
+    ["sellother", false, 60000, false, "Twink: Bank 2"]);
+  same("P162 der Planer-Eintrag 'Verkaufen' ändert sich dadurch nicht (er zählt nur, was der aktuelle Charakter jetzt verkaufen kann)", sellTitle(), before);
+  same("P162 die Summe des Ziels Gold (Schritt 'Verkaufen') zählt es auch nicht", env.ev("(function() local t = 0 for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and type(f.value) == 'number' then t = t + f.value end end return t end)()") === env.ev("(function() local t = 0 for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.action == 'sell' then t = t + f.value end end return t end)()"), true);
+  env.exec("ns.Hub.setTab('treasures') ns.Hub.refresh()");
+  same("P162 in Schätze steht die Zeile; 'Zeigen' fehlt (liegt nicht in deinen Taschen), der Satz zum Verkauf steht da", env.ev("(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == 'find' and e.find.itemID == 6101 then ns.Hub.scrollTo(i - 1) for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry == e then return { r.show:IsShown(), string.find(r.reason:GetText(), 'Beim Händler verkaufen', 1, true) ~= nil, r.where:GetText() } end end end end end)()"), [false, true, "Twink: Bank 2"]);
+
+  // 5. Jeder Reiter sagt seine Frage im ersten Satz (de und en), und kein Text fehlt
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}')`);
+    const intros = env.ev("{ ns.L.todayIntro, ns.L.stockIntro, ns.L.treasuresIntro, ns.L.farmIntro, ns.L.goldIntro }");
+    ok(`P162 ${lang}: jede Einleitung beginnt mit der Frage des Reiters`, intros.every((t) => /^[^.?!]{3,80}\?/.test(t)), intros);
+    for (const tab of TABS) {
+      env.exec(`ns.Hub.setTab(${JSON.stringify(tab)}) ns.Hub.refresh()`);
+      same(`P162 ${lang}: Reiter ${tab} ohne fehlenden Text`, brokenTexts(env), []);
+    }
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.clean("P162 Ein Reiter, eine Frage");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -19084,6 +19212,7 @@ const PLAN = [
   [ablaufP161_Reserve, BOTH], // 0.16.1 was ein Vorrat braucht, wird nicht zum Verkauf angeboten; Tooltip
   [ablaufP161_Heute, BOTH], // 0.16.1 Was farme ich heute?: Vorschläge, Plan, Reiter Heute und Gold
   [ablaufP161_Teilen, BOTH], // 0.16.1 Teilen (GH1:supply), Grenzen, Katalog
+  [ablaufP162_EinReiterEineFrage, BOTH], // 0.16.2 Abnahme: jeder Abschnitt steht an genau einem Ort im Hub
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

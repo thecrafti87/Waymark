@@ -7,6 +7,13 @@ local ADDON, ns = ...
 -- 0.11.1: Zutaten, die die Regel "Material" zum Behalten meldet (ctx.shared.keep), werden nicht zugleich zum Verkauf angeboten.
 -- 0.16.1: Gegenstände und Zutaten, die ein Raid-Vorrat noch braucht (Supply.reserveMap), werden nur als Überschuss angeboten.
 -- Die Plunder-Summe zählt nur, was in den Taschen liegt: Bank und Post kann man nicht an einem Händler verkaufen.
+-- 0.16.2 (ein Reiter, eine Frage): "Wertvolles" ist die einzige Liste dessen, was sich zu verkaufen lohnt, und gilt für ALLE Charaktere (die Liste "Das hast du schon" im
+-- Reiter Gold ist hier aufgegangen). Je Gegenstand ein Fund:
+--   - Hält der aktuelle Charakter genug (Mindestwert), ist es wie bisher ein Fund mit action = "sell" und value = Wert dieses Charakters (das ist, was der Planer als
+--     "Verkaufen" und das Ziel "Gold" als Schritt zählt; der Planer-Eintrag bleibt genau einer).
+--   - Sonst, wenn es zusammen bei allen Charakteren genug ist, ein Fund mit action = "sellother" (nur zum Ansehen: nicht im Plan, kein Schritt, kein Toast),
+--     value = nil, valueAll = Wert aller.
+-- Zusätze zum Anzeigen: placesText (wer hat wie viel wo: Taschen, Bank, Post), sellHint (ein Satz: wo sich der Verkauf lohnt, mit Händler- und Auktionspreis je Stück).
 
 local Compat = ns.Compat
 local L = ns.L
@@ -14,6 +21,69 @@ local Treasures = ns.Treasures
 
 local RULE = "valuables"
 local QUEST_CLASS = Compat.num(Compat.resolve("Enum.ItemClass.Questitem")) or 12
+local MAX_PLACES = 3 -- so viele Charaktere nennt die Zeile, der Rest steht als "+N weitere"
+
+-- "Taschen 5, Bank 2, Post 1" für einen Charakter
+local function placeParts(place)
+  local parts = {}
+  if place.bags > 0 then
+    parts[#parts + 1] = string.format(L.goldPlaceBags, place.bags)
+  end
+  if place.bank > 0 then
+    parts[#parts + 1] = string.format(L.goldPlaceBank, place.bank)
+  end
+  if place.mail > 0 then
+    parts[#parts + 1] = string.format(L.goldPlaceMail, place.mail)
+  end
+  return table.concat(parts, ", ")
+end
+
+-- Wer hat wie viel wo: der aktuelle Charakter zuerst ohne Namen, andere mit Namen. nil, wenn nur der aktuelle Charakter den Gegenstand hat
+-- (dann gilt der bisherige Satz "Rucksack, Platz 5").
+local function placesText(group, ctx)
+  local others = 0
+  for _, key in ipairs(group.placeOrder) do
+    if key ~= ctx.myKey then
+      others = others + 1
+    end
+  end
+  if others == 0 then
+    return nil
+  end
+  local out, shown = {}, 0
+  for _, key in ipairs(group.placeOrder) do
+    if shown < MAX_PLACES then
+      local text = placeParts(group.places[key])
+      if key ~= ctx.myKey then
+        local rec = ctx.chars[key]
+        text = string.format(L.goldPlaceChar, (rec and rec.name) or key, text)
+      end
+      out[#out + 1] = text
+      shown = shown + 1
+    end
+  end
+  local text = table.concat(out, "; ")
+  if #group.placeOrder > shown then
+    text = text .. " " .. string.format(L.valPlacesMore, #group.placeOrder - shown)
+  end
+  return text
+end
+
+-- Ein Satz: wo lohnt sich der Verkauf? (unit = Wert je Stück nach Abzug, info = die vierte Angabe von Prices.value)
+local function sellHint(unit, source, info)
+  local vendor = info and info.vendor or 0
+  local money = ns.formatMoney
+  if source == "scan" or source == "auctionator" then
+    local note = ns.GoldPage and ns.GoldPage.marketNote and ns.GoldPage.marketNote(info) or ""
+    if vendor > 0 then
+      return string.format(L.valSellAuction, money(unit), note, money(vendor))
+    end
+    return string.format(L.valSellAuctionOnly, money(unit), note)
+  elseif source == "own" then
+    return string.format(L.valSellOwn, money(unit), money(vendor))
+  end
+  return string.format(L.valSellVendor, money(unit))
+end
 
 local function run(ctx)
   local me = ctx.me
@@ -24,50 +94,74 @@ local function run(ctx)
   local groups, order = {}, {}
   local junk = { total = 0, count = 0 }
   local auctionFailed = false
-  ctx.eachItem(me, function(item, where)
-    -- Annahme, im Spiel prüfen: Post-Anhänge sind handelbar, also nicht seelengebunden (bound ist dort unbekannt)
-    -- Nur sicher Ungebundenes (bound == false); bei Post-Anhängen ist bound unbekannt (nil), sie sind aber handelbar
-    local unbound = item.bound == false or (where.container == "mail" and item.bound ~= true)
-    if not unbound or item.startsQuest or item.isQuestItem or ctx.shared.upgrades[item.id] or ctx.shared.keep[item.id] then
-      return
-    end
-    local details = Compat.itemDetails(item.id)
-    if not details or details.classID == QUEST_CLASS then
-      return
-    end
-    local count = item.count or 1
-    if details.quality == 0 then
-      if where.container ~= "bags" then
+  -- 0.16.2: erst der aktuelle Charakter, dann die anderen (nach Name); die Plunder-Summe zählt nur die Taschen des aktuellen Charakters
+  local function scan(char, isMe)
+    ctx.eachItem(char, function(item, where)
+      -- Annahme, im Spiel prüfen: Post-Anhänge sind handelbar, also nicht seelengebunden (bound ist dort unbekannt)
+      -- Nur sicher Ungebundenes (bound == false); bei Post-Anhängen ist bound unbekannt (nil), sie sind aber handelbar
+      local unbound = item.bound == false or (where.container == "mail" and item.bound ~= true)
+      if not unbound or item.startsQuest or item.isQuestItem or ctx.shared.upgrades[item.id] or ctx.shared.keep[item.id] then
         return
       end
-      local value = (details.sellPrice or 0) * count
-      if value > 0 then
-        junk.total = junk.total + value
-        junk.count = junk.count + count
-        junk.first = junk.first or { item = item, where = where }
+      local details = Compat.itemDetails(item.id)
+      if not details or details.classID == QUEST_CLASS then
+        return
       end
-      return
-    end
-    local group = groups[item.id]
-    if not group then
-      group = { details = details, count = 0, items = 0, first = { item = item, where = where } }
-      groups[item.id] = group
-      order[#order + 1] = item.id
-    end
-    group.count = group.count + count
-    group.items = group.items + 1
-  end)
+      local count = item.count or 1
+      if details.quality == 0 then
+        if isMe and where.container == "bags" then
+          local value = (details.sellPrice or 0) * count
+          if value > 0 then
+            junk.total = junk.total + value
+            junk.count = junk.count + count
+            junk.first = junk.first or { item = item, where = where }
+          end
+        end
+        return
+      end
+      local group = groups[item.id]
+      if not group then
+        group = { details = details, count = 0, items = 0, all = 0, places = {}, placeOrder = {} }
+        groups[item.id] = group
+        order[#order + 1] = item.id
+      end
+      if isMe then
+        group.count = group.count + count
+        group.items = group.items + 1
+        group.first = group.first or { item = item, where = where }
+      else
+        group.firstOther = group.firstOther or { item = item, where = where }
+      end
+      group.all = group.all + count
+      local key = where.char
+      local place = group.places[key]
+      if not place then
+        place = { bags = 0, bank = 0, mail = 0 }
+        group.places[key] = place
+        group.placeOrder[#group.placeOrder + 1] = key
+      end
+      place[where.container] = (place[where.container] or 0) + count
+    end)
+  end
+  scan(me, true)
+  for _, other in ipairs(ctx.others) do
+    scan(other.rec, false)
+  end
 
   local finds = {}
   for _, id in ipairs(order) do
     local group = groups[id]
-    -- 0.16.1: was ein Raid-Vorrat noch braucht, wird nicht angeboten; nur der Überschuss darüber
-    group.count = group.count - (ctx.shared.reserveFor and ctx.shared.reserveFor(id) or 0)
-    if group.count <= 0 then
-      group.count = 0
+    -- 0.16.1: was ein Raid-Vorrat noch braucht, wird nicht angeboten; nur der Überschuss darüber (hier für den aktuellen Charakter, bei allen für das Konto)
+    local here = group.count - (ctx.shared.reserveFor and ctx.shared.reserveFor(id) or 0)
+    if here < 0 then
+      here = 0
+    end
+    local all = group.all - (ns.Supply and ns.Supply.reserveOf(id) or 0)
+    if all < 0 then
+      all = 0
     end
     -- 0.11.1-f: die eine Bewertung (Prices.value, mit Abzug des Auktionshauses), nicht mehr die ältere Preisfolge ohne Gebühr
-    local price, source = ns.Prices.value(id)
+    local price, source, _, info = ns.Prices.value(id)
     price = price or 0 -- Daten noch nicht da: diesmal kein Fund
     local auction = source == "scan" or source == "auctionator"
     if not auction and source ~= "own" then
@@ -76,17 +170,26 @@ local function run(ctx)
         auctionFailed = true
       end
     end
-    local total = price * group.count
-    if group.count > 0 and total >= minValue and total > 0 then
+    local totalHere, totalAll = price * here, price * all
+    local sellHere = here > 0 and totalHere >= minValue and totalHere > 0
+    local elsewhere = (not sellHere) and all > 0 and totalAll >= minValue and totalAll > 0
+    if sellHere or elsewhere then
+      local count, total = sellHere and here or all, sellHere and totalHere or totalAll
       local key = auction and "valReasonAuction" or (source == "own" and "valReasonOwn" or "valReasonVendor")
       local score = 30 + math.min(30, math.floor(total / minValue * 5))
-      finds[#finds + 1] = Treasures.newFind(RULE, id, group.first.item.link, group.first.where, {
+      local anchor = group.first or group.firstOther
+      finds[#finds + 1] = Treasures.newFind(RULE, id, anchor.item.link, anchor.where, {
         title = group.details.name,
-        tooltipLink = group.first.item.link, -- derselbe Gegenstand, auch bei mehreren Stapeln
-        value = total,
-        action = "sell",
+        tooltipLink = anchor.item.link, -- derselbe Gegenstand, auch bei mehreren Stapeln
+        value = sellHere and total or nil, -- nur, was der aktuelle Charakter jetzt verkaufen kann (Planer, Ziel "Gold")
+        valueAll = totalAll, -- 0.16.2: bei allen Charakteren zusammen
+        action = sellHere and "sell" or "sellother",
         score = score,
-        reason = string.format(L[key], ns.formatMoney(total), group.count),
+        reason = string.format(L[key], ns.formatMoney(total), count),
+        placesText = placesText(group, ctx),
+        sellHint = sellHint(price, source, info),
+        sourceLine = ns.GoldPage and ns.GoldPage.sourceLine and ns.GoldPage.sourceLine(source, info) or nil, -- woher der Preis kommt (Tooltip)
+        subLines = 3, -- Dunkel: die Karte hat drei Zeilen (Fundort, Wert, wo sich der Verkauf lohnt)
       })
     end
   end

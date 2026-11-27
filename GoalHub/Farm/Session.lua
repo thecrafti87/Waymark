@@ -3167,6 +3167,9 @@ function Farm.setOwnPrice(id, copper)
     prices()[id] = nil
   end
   Farm.changed()
+  if ns.Treasures then
+    ns.Treasures.invalidate() -- 0.16.2: "Wertvolles" (Reiter Schätze) rechnet mit demselben Preis
+  end
 end
 
 function Farm.ownPrice(id)
@@ -3187,6 +3190,9 @@ function Farm.clearOwnPrices()
     ns.db.farmPrices = {}
   end
   Farm.changed()
+  if ns.Treasures then
+    ns.Treasures.invalidate()
+  end
 end
 
 -- Eine Zahl mit Komma oder Punkt als Gold lesen (0.11.1). Liefert Kupfer (ganze Zahl) oder nil.

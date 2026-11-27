@@ -576,7 +576,12 @@ local function collect()
       end
     end
     for i = 1, math.min(#finds, MAX_SHOWN) do
-      entries[#entries + 1] = { kind = "find", find = finds[i] }
+      local find = finds[i]
+      local entry = { kind = "find", find = find, subLines = find.subLines }
+      if find.sellHint and not Theme.book() then
+        entry.height = ROW_HEIGHT + 12 -- 0.16.2: drei Zeilen Text (Klassisch und Modern warm)
+      end
+      entries[#entries + 1] = entry
     end
     if #finds > MAX_SHOWN then
       entries[#entries + 1] = { kind = "more", count = #finds - MAX_SHOWN }
@@ -834,8 +839,16 @@ local function fillFindRow(row, find)
     row.icon:SetTexture(nil)
   end
   row.title:SetText(find.title or "")
-  row.where:SetText(Hub.whereText(find.where))
-  row.reason:SetText(find.reason or "")
+  -- 0.16.2 "Wertvolles" (alle Charaktere): placesText sagt, wer wie viel wo hat (sonst der Platz in den Taschen), sellHint, wo sich der Verkauf lohnt
+  row.where:SetText(find.placesText or Hub.whereText(find.where))
+  row.reason:SetText(find.sellHint and ((find.reason or "") .. " " .. find.sellHint) or (find.reason or ""))
+  if find.sellHint and not Theme.book() then
+    row.title:SetWidth(300)
+    row.where:SetWidth(300)
+    row.reason:SetWidth(300)
+    row.reason:SetHeight(34)
+    pcall(row.reason.SetMaxLines, row.reason, 3)
+  end
   row.show:SetShown(find.canShow == true and (find.searchText or find.title) ~= nil)
   setButtonText(row.show, L.btnShow)
   if find.action == "shopping" then
@@ -1747,10 +1760,19 @@ local function rowTooltip(row)
       lines[#lines + 1] = L[rule.titleKey] .. ": " .. L[rule.explainKey]
     end
     lines[#lines + 1] = find.reason or ""
+    if find.sellHint then
+      lines[#lines + 1] = find.sellHint -- 0.16.2: wo sich der Verkauf lohnt
+    end
+    if find.sourceLine then
+      lines[#lines + 1] = find.sourceLine -- 0.16.2: woher der Preis kommt (Scan mit Alter, Auctionator, dein Preis, Händler)
+    end
     if find.hint then
       lines[#lines + 1] = find.hint -- 0.12.1: bei sicheren "Kann weg"-Funden der Hinweis auf mögliche Folgequests
     end
-    lines[#lines + 1] = Hub.whereText(find.where)
+    lines[#lines + 1] = find.placesText or Hub.whereText(find.where)
+    if find.action == "sellother" then
+      lines[#lines + 1] = L.valTipOther -- 0.16.2: dieser Fund liegt nicht bei dir: erst mit dem Charakter einloggen
+    end
     return lines, find.tooltipLink
   elseif entry.kind == "goal" then
     local e = entry.entry
