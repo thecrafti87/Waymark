@@ -629,6 +629,7 @@ local function spotEntries(entries)
         Hub.refresh()
       end,
       actionText = Page.allSpots and L.goldBtnLess or L.goldBtnAll,
+      actionTip = L.goldTipAll,
     }
   end
 end
@@ -713,8 +714,9 @@ local function summaryEntries(entries)
   end
   if dashEntries(entries) then
     spotEntries(entries)
-    sessionListEntries(entries)
+    ns.FarmPage.typeEntries(entries) -- 0.16.2: die Gegnertypen sind aus dem Reiter Farmen hierher umgezogen
     timeEntries(entries)
+    sessionListEntries(entries)
   end
 end
 

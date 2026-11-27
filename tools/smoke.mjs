@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, scope: "this", tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.16.1");
+  same("Version", env.ev("ns.version"), "0.16.2");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.16\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.16\.2 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -3464,14 +3464,17 @@ function ablaufP6_Lernen(env) {
   const learned = env.ev("ns.Timing.learned()");
   ok("P6: learned liefert Art, Durchschnitt und Messungen", learned.some((x) => x.kind === "quest" && x.n === 3) && learned.some((x) => x.kind === "level" && x.n === 1), learned);
   env.openWin("today");
-  const lines = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' then t[#t+1] = e.text end end return t end)()");
-  ok("P6: das Fenster zeigt 'So schätze ich die Zeit' mit den gelernten Werten, Einzahl und Mehrzahl", lines.some((t) => /^Quest: bei dir im Schnitt etwa 21 Minuten, 3 Messungen$/.test(t)) && lines.some((t) => /^Leveln: bei dir im Schnitt etwa 30 Minuten, 1 Messung$/.test(t)), lines);
+  // 0.16.2: "So wird die Zeit geschätzt" ist keine eigene Liste mehr, sondern steht im Tooltip der Zeitknöpfe (Hub.budgetTip)
+  const lines = env.ev("ns.Hub.budgetTip()");
+  ok("P6: der Tooltip der Zeitknöpfe sagt wofür und zeigt 'So wird die Zeit geschätzt' mit den gelernten Werten, Einzahl und Mehrzahl",
+    lines[0] === "So viel Zeit hast du heute. Der Plan füllt genau diese Zeit." && lines[1] === "So wird die Zeit geschätzt:" && lines.some((t) => /^Quest: bei dir im Schnitt etwa 21 Minuten, 3 Messungen$/.test(t)) && lines.some((t) => /^Leveln: bei dir im Schnitt etwa 30 Minuten, 1 Messung$/.test(t)), lines);
+  ok("P6: die Liste im Reiter Heute hat keinen eigenen Abschnitt 'So wird die Zeit geschätzt' mehr", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'heading' and e.text:find('geschätzt') then return false end end return true end)()") === true);
   env.exec("ns.setLanguage('en')");
-  ok("P6: und auf Englisch", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text == 'Leveling: on average about 30 minutes for you, 1 measurement' then return true end end return false end)()") === true);
+  ok("P6: und auf Englisch", env.ev("ns.Hub.budgetTip()").some((t) => t === "Leveling: on average about 30 minutes for you, 1 measurement"), env.ev("ns.Hub.budgetTip()"));
   const fresh = new Env(env.variant);
   planEnv(fresh);
   fresh.openWin("today");
-  ok("P6: ohne Messungen sagt das Fenster, dass es mit eigenen Schätzwerten rechnet", fresh.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text:find('Noch keine Messungen') then return true end end return false end)()") === true);
+  ok("P6: ohne Messungen sagt der Tooltip, dass es mit eigenen Schätzwerten rechnet", fresh.ev("ns.Hub.budgetTip()").some((t) => /Noch keine Messungen/.test(t)), fresh.ev("ns.Hub.budgetTip()"));
   env.clean("P6");
   fresh.clean("P6 frisch");
 }
@@ -4258,8 +4261,11 @@ function ablaufH2_Einkauf(env) {
   env.advance(1);
   ({ finds } = findAll(env));
   same("H2: auf der Liste steht er nicht noch einmal als Fund", byRule(finds, "materials").filter((f) => f.action === "shopping").length, 0);
+  // 0.16.2: die Einkaufsliste steht im Reiter Heute (Abschnitt 'Besorgen'); im Reiter Schätze steht nur noch der Verweis darauf
+  same("H2: Schätze zeigt statt der Liste einen Verweis auf den Reiter Heute (ein Abschnitt, eine Stelle)", env.ev("(function() local n, shop = 0, 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.pointer == 'today' then n = n + 1 end if e.kind == 'shop' then shop = shop + 1 end end return { n, shop } end)()"), [1, 0]);
+  env.exec("ns.Hub.setTab('today')");
   const shopRow = focus(env, "e.kind == 'shop'");
-  ok("H2: Schätze zeigt unten die Einkaufsliste mit Menge", shopRow > 0 && env.ev(`ns.Hub.ui.rows[${shopRow}].title:GetText()`) === "Mithrilbarren ×4", shopRow);
+  ok("H2: Heute zeigt unten bei 'Besorgen' die Einkaufsliste mit Menge", shopRow > 0 && env.ev(`ns.Hub.ui.rows[${shopRow}].title:GetText()`) === "Mithrilbarren ×4", shopRow);
   same("H2: Abschnitt mit Überschrift und Erklärung", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'heading' and e.text == (ns.Theme.warm() and ns.L.shopHeadingCaps or ns.L.shopHeading) then n = n + 1 end end return n end)()"), 1);
 
   // Menge sinkt mit dem Bestand
@@ -4632,8 +4638,11 @@ function ablaufH7_Schalter(env) {
     env.advance(1);
     env.exec("Mock.closeTradeSkill()");
     env.advance(1);
-    env.openWin();
-    return [byRule(findAll(env).finds, "materials").filter((f) => f.action === "shopping").length, env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'shop' or (e.kind == 'heading' and e.text == ns.L.shopHeading) then return true end end return false end)()")];
+    env.openWin("today");
+    const today = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'shop' or (e.kind == 'heading' and e.text == ns.L.shopHeading) then return true end end return false end)()");
+    env.exec("ns.Hub.setTab('treasures')");
+    const pointer = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.pointer == 'today' then return true end end return false end)()");
+    return [byRule(findAll(env).finds, "materials").filter((f) => f.action === "shopping").length, today || pointer];
   })(), [0, false]);
   set("shopping", true);
   env.advance(1);
@@ -5666,15 +5675,21 @@ function ablaufW5c_KurzberichtKampfAus(env) {
 function ablaufW6_Wegklicken(env) {
   env.boot();
   env.advance(2);
+  const zweit = (offset) => `ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = {}, mailExpiry = { { expiresAt = time() + ${offset}, hasItems = true, money = 0 } } } ns.Reminders.invalidate()`;
   env.exec(`ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = time() + 2 * 86400, hasItems = true, money = 0 } } ns.Reminders.invalidate()`);
   env.openWin("today");
+  same("W6: 0.16.2: die Erinnerung des aktuellen Charakters steht im Plan (mit Minuten), nicht noch einmal unter 'Nicht vergessen'",
+    [env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'remind' then return true end end return false end)()"), env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'plan' and e.candidate.source == 'reminder' then return true end end return false end)()")], [false, true]);
+  env.exec(`ns.db.chars[ns.charKey()].mailExpiry = {} ns.Reminders.invalidate()`);
+  env.exec(zweit("2 * 86400"));
+  env.exec("ns.Hub.setTab('today') ns.Hub.refresh()");
   const row = focus(env, "e.kind == 'remind'");
-  ok("W6: die Erinnerung steht im Block 'Nicht vergessen' mit 'Erledigt'", row > 0 && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].hide)`) === "Erledigt", row);
+  ok("W6: die Erinnerung eines anderen Charakters steht im Block 'Nicht vergessen' mit 'Erledigt'", row > 0 && env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].hide)`) === "Erledigt", row);
   env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide)`);
   same("W6: weggeklickt: weg, gemerkt", [textsOf(env).filter((t) => /^Post bei/.test(t)).length, env.ev("next(ns.db.dismissed) ~= nil")], [0, true]);
   env.advance(2);
   same("W6: bleibt auch nach neuer Auswertung weg", textsOf(env).filter((t) => /^Post bei/.test(t)).length, 0);
-  env.exec(`ns.db.chars[ns.charKey()].mailExpiry = { { expiresAt = time() + 2 * 86400 + 86400 * 0.6, hasItems = true, money = 0 } } ns.Reminders.invalidate()`);
+  env.exec(zweit("2 * 86400 + 86400 * 0.6"));
   same("W6: ein anderes Fälligkeitsdatum (neuer Brief) erscheint wieder", textsOf(env).filter((t) => /^Post bei/.test(t)).length, 1);
   env.clean("W6 Wegklicken");
 }
@@ -5789,9 +5804,14 @@ function ablaufW8b_Rollenwahl(env) {
   env.exec(`local r = ns.Hub.ui.rows[${row2}] r.hide._scripts.OnClick(r.hide)`);
   same("W8b: 'Ändern' wechselt reihum zur nächsten Rolle", env.ev("ns.db.chars[ns.charKey()].role"), "protection");
   env.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
-  same("W8b: im Einstellungs-Feld: drei Rollen des Paladins, die gewählte hervorgehoben", [env.ev("ns.Hub.ui.settings.roles[1]:IsShown() and ns.Hub.ui.settings.roles[3]:IsShown() and not ns.Hub.ui.settings.roles[4]:IsShown()"), env.ev("ns.Hub.isSelected(ns.Hub.ui.settings.roles[2])"), env.ev("ns.Hub.isSelected(ns.Hub.ui.settings.roles[1])")], [true, true, false]);
-  env.exec("local b = ns.Hub.ui.settings.roles[3] b._scripts.OnClick(b)");
-  same("W8b: Wahl im Einstellungs-Feld", env.ev("ns.db.chars[ns.charKey()].role"), "damage");
+  // 0.16.2: die Rolle der Bewertung stellst du nur noch bei "Deine Charaktere" (Reiter Stand) ein; die Einstellungen verweisen mit einem Knopf dorthin
+  same("W8b: im Einstellungs-Feld gibt es keine Rollenknöpfe mehr, sondern einen Verweis mit Knopf auf den Reiter Stand", [env.ev("ns.Hub.ui.settings.roles == nil"), env.ev("ns.Hub.ui.settings.roleGo:IsShown()"), env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.roleGo)"), env.ev("ns.Hub.ui.settings.roleLabel:GetText()")],
+    [true, true, "Zum Reiter Stand", "Die Rolle, für die deine Ausrüstung bewertet wird, stellst du bei „Deine Charaktere“ im Reiter Stand ein."]);
+  env.exec("ns.Hub.setTab('today') local b = ns.Hub.ui.settings.roleGo b._scripts.OnClick(b)");
+  same("W8b: der Knopf führt zum Reiter Stand und schließt die Einstellungen", [env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.menu:IsShown()")], ["stock", false]);
+  const row3 = focus(env, "e.kind == 'role' and e.key == ns.charKey()");
+  env.exec(`local r = ns.Hub.ui.rows[${row3}] r.hide._scripts.OnClick(r.hide)`);
+  same("W8b: die nächste Rolle wählt man dort mit 'Ändern'", env.ev("ns.db.chars[ns.charKey()].role"), "damage");
   env.clean("W8b Rollenwahl");
 }
 
@@ -7919,7 +7939,7 @@ function ablaufB2a_Leiste(env) {
   const counter = make(env, { id: "counter", span: "today", text: "Kräuter sammeln", target: 10 }).goal;
   barRefresh(env);
   rows = barRows(env);
-  same("B2 1 Ziel: Abschnitt 'Heute' und das Ziel mit Zahl rechts", rows.map((r) => [r.title, r.value]), [[caps("Heute", "HEUTE"), WARM ? "0/1" : ""], ["Kräuter sammeln", "0 / 10"]]);
+  same("B2 1 Ziel: Abschnitt 'Heute' und das Ziel mit Zahl rechts", rows.map((r) => [r.title, r.value]), [[caps("Für heute", "FÜR HEUTE"), WARM ? "0/1" : ""], ["Kräuter sammeln", "0 / 10"]]);
   same("B2 1 Ziel: der Balken ist offen gelb, ganz kurz (1 Punkt), das Ziel trägt die Zähler-Knöpfe", [rows[1].barColor, rows[1].barW, rows[1].a, rows[1].b, rows[1].btnAText, rows[1].btnBText], [barColorOf(env, false), 1, true, true, "-", "+"]);
   // Zähler
   const rowIdx = () => barRowOf(env, "Kräuter sammeln").i;
@@ -7954,7 +7974,7 @@ function ablaufB2a_Leiste(env) {
   barRefresh(env);
   const framesBefore = env.ev("#Mock.frames");
   rows = barRows(env);
-  same("B2 12 Ziele: zwei Abschnitte, zwölf Zeilen", [rows.filter((r) => /^(Heute|Langfristig|HEUTE|LANGFRISTIG)$/.test(r.title)).length, rows.filter((r) => /^(Heute|Lang) \d$/.test(r.title)).length], [2, 12]);
+  same("B2 12 Ziele: zwei Abschnitte, zwölf Zeilen", [rows.filter((r) => /^(Für heute|Langfristig|FÜR HEUTE|LANGFRISTIG)$/.test(r.title)).length, rows.filter((r) => /^(Heute|Lang) \d$/.test(r.title)).length], [2, 12]);
   ok("B2 12 Ziele: die Leiste wächst mit (Höhe über 400)", env.ev(`${BAR}.ui.frame._h`) > 400, env.ev(`${BAR}.ui.frame._h`));
   barRefresh(env);
   same("B2 neu zeichnen erzeugt keine neuen Rahmen (wiederverwendete Zeilen)", env.ev("#Mock.frames"), framesBefore);
@@ -8066,10 +8086,10 @@ function ablaufB2c_GesternOffen(env) {
   barRefresh(env);
   let rows = barRows(env);
   same("B2 Gestern offen: eigener Abschnitt ganz oben, je Ziel zwei Knöpfe, dazu 'Alle wieder aufnehmen'", [rows[0].title, rows[1].title, rows[1].btnAText, rows[1].btnBText, rows[2].title, rows.some((r) => r.btnAText === "Alle wieder aufnehmen")], [caps("Gestern offen", "GESTERN OFFEN"), "Gestern A", "Wieder aufnehmen", "Weg damit", "Gestern B", true]);
-  same("B2 'Langfristig' bleibt, 'Heute' gibt es nicht mehr", [rows.some((r) => r.title === caps("Langfristig", "LANGFRISTIG")), rows.some((r) => r.title === caps("Heute", "HEUTE"))], [true, false]);
+  same("B2 'Langfristig' bleibt, 'Für heute' gibt es nicht mehr", [rows.some((r) => r.title === caps("Langfristig", "LANGFRISTIG")), rows.some((r) => r.title === caps("Für heute", "FÜR HEUTE"))], [true, false]);
   barClick(env, rows[1].i, "btnA");
   rows = barRows(env);
-  same("B2 'Wieder aufnehmen': ein neues Heute-Ziel mit demselben Zielwert, aus 'Gestern offen' weg", [env.ev("#ns.Goals.carryOver()"), rows.map((r) => r.title).slice(0, 4), env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.text == 'Gestern A' then return { g.span, g.target, g.day == ns.dayKey(), g.count } end end end)()")], [1, [caps("Gestern offen", "GESTERN OFFEN"), "Gestern B", caps("Heute", "HEUTE"), "Gestern A"], ["today", 5, true, 0]]);
+  same("B2 'Wieder aufnehmen': ein neues Heute-Ziel mit demselben Zielwert, aus 'Gestern offen' weg", [env.ev("#ns.Goals.carryOver()"), rows.map((r) => r.title).slice(0, 4), env.ev("(function() for _, g in ipairs(ns.db.goals) do if g.text == 'Gestern A' then return { g.span, g.target, g.day == ns.dayKey(), g.count } end end end)()")], [1, [caps("Gestern offen", "GESTERN OFFEN"), "Gestern B", caps("Für heute", "FÜR HEUTE"), "Gestern A"], ["today", 5, true, 0]]);
   barClick(env, barRowOf(env, "Gestern B").i, "btnB");
   // 0.11.1: in allen drei Aussehen fragt "Weg damit" kurz nach; erst "Ja, weglegen" wirft das Ziel weg
   same("B2 'Weg damit' fragt erst nach, das Ziel steht noch da", [env.ev("#ns.Goals.carryOver()"), env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("ns.GoalBar.ui.dialog.text:GetText()")], [1, true, "Ziel weglegen? Es steht dann nicht mehr unter „Gestern offen“."]);
@@ -8088,9 +8108,12 @@ function ablaufB2c_GesternOffen(env) {
   env.exec("ns.Goals.rollover()");
   const n = env.ev("#ns.Goals.carryOver()");
   barRefresh(env);
+  // 0.16.2: 'Gestern offen' steht im Reiter Heute; im Reiter Stand steht, solange etwas offen ist, nur der Verweis darauf
   env.openWin("stock");
+  same("B4 Reiter Stand: statt des Abschnitts ein Verweis mit Knopf auf den Reiter Heute, keine Karten", env.ev("(function() local n, c = 0, 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.pointer == 'today' then n = n + 1 end if e.kind == 'carry' or e.kind == 'carryall' then c = c + 1 end end return { n, c } end)()"), [1, 0]);
+  env.exec("ns.Hub.setTab('today')");
   const carryRows = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'carry' or e.kind == 'carryall' then t[#t + 1] = e.kind end end return t end)()");
-  ok("B4 Reiter Stand: Abschnitt 'Gestern offen' wie in der Leiste (Karten, 'Alle wieder aufnehmen' bei mehreren)", n >= 1 && carryRows.filter((k) => k === "carry").length === n && (n > 1) === carryRows.includes("carryall"), [n, carryRows]);
+  ok("B4 Reiter Heute: Abschnitt 'Gestern offen' wie in der Leiste (Karten, 'Alle wieder aufnehmen' bei mehreren)", n >= 1 && carryRows.filter((k) => k === "carry").length === n && (n > 1) === carryRows.includes("carryall"), [n, carryRows]);
   const row = focus(env, "e.kind == 'carry'");
   same("B4 Karten in 'Gestern offen': Knöpfe 'Wieder aufnehmen' und 'Weg damit'", [env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].show)`), env.ev(`ns.Hub.buttonText(ns.Hub.ui.rows[${row}].hide)`), env.ev(`ns.Hub.ui.rows[${row}].where:GetText()`)], ["Wieder aufnehmen", "Weg damit", "Gestern offen"]);
   env.exec(`local r = ns.Hub.ui.rows[${row}] r.hide._scripts.OnClick(r.hide)`);
@@ -8245,7 +8268,7 @@ function ablaufB3_Meldungen(env) {
 // B3: Hinweis beim Einloggen, wenn Ziele von gestern offen sind
 function ablaufB3b_LoginHinweis(env) {
   const carry = (n) => `GoalHubDB = { schema = 1, carryOver = { ${Array.from({ length: n }, (_, i) => `{ id = "counter", uid = "g1-${i}", char = "Waldläufer-Testrealm", span = "today", day = "2020-01-01", text = "Alt ${i}", target = 3, count = 0, created = 1 }`).join(", ")} } }`;
-  for (const [n, pattern] of [[2, /2 Ziele von gestern sind noch offen\. Mit \/goalhub findest du sie im Reiter Stand\./], [1, /1 Ziel von gestern ist noch offen\. Mit \/goalhub findest du es im Reiter Stand\./]]) {
+  for (const [n, pattern] of [[2, /2 Ziele von gestern sind noch offen\. Mit \/goalhub findest du sie im Reiter Heute\./], [1, /1 Ziel von gestern ist noch offen\. Mit \/goalhub findest du es im Reiter Heute\./]]) {
     const e = new Env(env.variant);
     e.boot({ before: carry(n) });
     e.advance(8);
@@ -8733,7 +8756,7 @@ function ablaufC5_LeisteDetails(env) {
   let rows = barRows(env);
   same("C5 schmale Leiste: 'Gestern offen' als Zahl-Zeile", rows.map((r) => r.title)[0], "Gestern 1");
   barClick(env, rows[0].i);
-  same("C5 ein Klick auf die Zahl-Zeile zeigt 'Gestern offen' im Fenster (Reiter Stand)", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.introText() == ns.L.stockIntro")], [true, true]);
+  same("C5 ein Klick auf die Zahl-Zeile zeigt 'Gestern offen' im Fenster (Reiter Heute, seit 0.16.2)", [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.introText() == ns.L.todayIntro")], [true, true]);
   env.exec("ns.Hub.ui.frame:Hide()");
   // leerer Zustand schmal
   env.exec("ns.Goals.dismissCarry(ns.Goals.carryOver()[1].uid) ns.db.goals = {} ns.Goals.invalidate()");
@@ -8759,8 +8782,8 @@ function ablaufC5_LeisteDetails(env) {
   same("C5 'Wieder aufnehmen' im Kampf: die Leiste nennt den Grund, das Ziel bleibt in 'Gestern offen'", [/Im Kampf geht das nicht/.test(env.chat()), env.ev("#ns.Goals.carryOver()")], [true, 1]);
   env.exec("Mock.setCombat(false)");
   env.advance(2);
-  // im Hauptfenster ebenso
-  env.openWin("stock");
+  // im Hauptfenster ebenso (0.16.2: 'Gestern offen' steht im Reiter Heute)
+  env.openWin("today");
   const row = focus(env, "e.kind == 'carry'");
   env.exec("Mock.setCombat(true)");
   env.clearChat();
@@ -9050,7 +9073,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.16.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.16.2", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9216,7 +9239,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.16.1", env.ev("ns.version"), "0.16.1");
+  same("E1 Version 0.16.2", env.ev("ns.version"), "0.16.2");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9711,7 +9734,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.16.1", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.16.2", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -9730,11 +9753,11 @@ function ablaufD101_Design(env) {
   }
   fresh.exec("ns.setLanguage('en')");
   fresh.exec("ns.Hub.setTab('today')");
-  ok("D101 englisch: kurze Zeile, Knopf und Tooltip auf Englisch", fresh.ev("ns.Hub.introShort()") === "Your evening, arranged into steps that fit." && fresh.ev("ns.L.introOk") === "Got it" && /evening/.test(helpText(fresh, "pageHelp")), helpText(fresh, "pageHelp"));
+  ok("D101 englisch: kurze Zeile, Knopf und Tooltip auf Englisch", fresh.ev("ns.Hub.introShort()") === "What do I do now? Your evening in fitting steps." && fresh.ev("ns.L.introOk") === "Got it" && /evening/.test(helpText(fresh, "pageHelp")), helpText(fresh, "pageHelp"));
   fresh.clean("D101 Einleitung");
 
   // 5. Erklärsatz unter einem Abschnittsbalken ist der Tooltip des Balkens (kleines Fragezeichen im Balken)
-  e.exec("ns.Hub.setTab('treasures') ns.Act.setEnabled('shopping', true) ns.Hub.refresh()");
+  e.exec("ns.Hub.setTab('today') ns.Act.setEnabled('shopping', true) ns.Hub.refresh()"); // 0.16.2: die Einkaufsliste (mit Erklärung im Balken) steht im Reiter Heute
   e.advance(1);
   e.exec("ns.Hub.scrollTo(1000)");
   const bar = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "heading" and r.section and r.section.help and r.section.help:IsShown() then GameTooltip._added = nil r.section.help._scripts.OnEnter(r.section.help) return { r.entry.help, table.concat(GameTooltip._added or {}, "|") } end end return nil end)()`);
@@ -9881,6 +9904,7 @@ function ablaufD102_Feinschliff(env) {
   for (const tab of ["today", "stock", "treasures", "farm", "gold"]) {
     for (const r of rowsOf(tab)) {
       if (r[0] === "budget") continue; // die drei Zeitknöpfe sind eine Auswahl (30 Minuten, 60 Minuten, 2 Stunden), keine Aktionen
+      if (r[0] === "addgoal") continue; // die Werkzeugzeile unter den Zielen: drei gleichwertige Knöpfe (Ziel hinzufügen, Fertige Ziele, Ziele teilen), keine Karte
       seen[r[0]] = (seen[r[0]] || 0) + 1;
       if (r[1] > 1) tooMany.push([tab, r[0], r[1]]);
       for (const k of r[3]) seen["sym:" + k] = (seen["sym:" + k] || 0) + 1;
@@ -9889,7 +9913,7 @@ function ablaufD102_Feinschliff(env) {
   same("D102 alle Listen des Buchs (Heute, Stand, Schätze, Farmen, Gold): höchstens ein Text-Knopf je Zeile", tooMany, []);
   ok("D102 die Prüfung hat Ziele, Gestern offen und frühere Sitzungen gesehen", seen.goal > 0 && seen.carry > 0 && seen.fsession > 0, seen);
   ok("D102 gesehene Symbole: Stern, Pfeile, Kreuz (Ziele, Gestern offen) und Stift (Sitzung umbenennen)", seen["sym:star"] > 0 && seen["sym:up"] > 0 && seen["sym:down"] > 0 && seen["sym:cross"] > 0 && seen["sym:edit"] > 0, seen);
-  e.exec("ns.Hub.setTab('stock') ns.Hub.scrollTo(0)");
+  e.exec("ns.Hub.setTab('today') ns.Hub.scrollTo(0)");
   e.advance(1);
   const carry = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "carry" then return { ns.Hub.buttonText(r.show), r.show.goalhubSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.goalhubSymbolKind or false, r.show._w > 60 } end end end)()`);
   same("D102 Gestern offen: 'Wieder aufnehmen' bleibt der Text-Knopf, 'Weg damit' ist ein Kreuz-Symbolknopf", carry, ["Wieder aufnehmen", false, "Weg damit", "cross", true]);
@@ -10196,7 +10220,7 @@ function ablaufB4_LeisteBuch(env) {
   e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Kräuter", target = 10 }) ns.Goals.create({ id = "check", span = "long", text = "Post leeren" }) ns.Goals.invalidate() ns.GoalBar.applySettings() ns.GoalBar.refresh()`);
   same("B4 Leiste im Aussehen Dunkel: dunkle Fläche mit Metallrahmen (wie alle Fenster), Deckkraft mindestens 0,85", [e.ev("ns.GoalBar.ui.win.bg._gradient ~= nil and ns.GoalBar.ui.win.art == nil"), e.ev("ns.GoalBar.ui.win.paper"), e.ev("ns.GoalBar.ui.win.metal ~= nil"), e.ev("ns.GoalBar.ui.win.alpha >= 0.85")], [true, true, true, true]);
   const heads = e.ev(`(function() local out = {} for _, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.section and row.section:IsShown() then out[#out + 1] = { row.title:GetText(), row.section.label:GetText() } end end return out end)()`);
-  same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["HEUTE", "HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
+  same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["FÜR HEUTE", "FÜR HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
   same("B4 Leiste: Breite wie bisher (260), Symbole mit schlichtem Rand (kein Atlas-Rahmen)", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.goalhubBookRim"), e.ev("ns.GoalBar.ui.rows[2].icon.goalhubBorder._atlas")], [260, true, null]);
   e.clean("B4");
 }
@@ -11600,7 +11624,7 @@ function ablaufF5_Reiter(env) {
   env.exec("ns.Hub.show() ns.Hub.setTab('farm')");
   env.advance(1);
   same("F5 der vierte Reiter heißt Farmen", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabFarm)"), env.ev("ns.Hub.ui.tabFarm:IsEnabled()")], ["Farmen", false]);
-  ok("F5 die Einleitung sagt, wofür der Reiter da ist", /wie viel Gold dir eine Farm-Runde bringt/.test(env.ev("ns.Hub.ui.intro:GetText()")));
+  ok("F5 die Einleitung sagt, wofür der Reiter da ist", /Was bringt diese Runde\?.*Gold pro Stunde/.test(env.ev("ns.Hub.ui.intro:GetText()")));
   same("F5 leerer Zustand: großer Knopf 'Sitzung starten' mit einem Satz, was dann passiert", [env.ev("ns.FarmPage.ui.start:IsShown()"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.start)"), /Münzen, Verkäufe beim Händler/.test(env.ev("ns.FarmPage.ui.startWhy:GetText()"))], [true, "Sitzung starten", true]);
   same("F5 leer: die Zusammenfassung ist nicht zu sehen", env.ev("ns.FarmPage.ui.summary:IsShown()"), false);
   ok("F5 leer: 'Frühere Sitzungen' sagt, was zu tun ist", /Noch keine beendete Sitzung/.test(env.ev("(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'note' and string.find(r.reason:GetText() or '', 'Noch keine') then return r.reason:GetText() end end return '' end)()")));
@@ -13079,7 +13103,7 @@ function ablaufG5_ReiterGold(env) {
   same("G5 fünf Reiter, der fünfte heißt 'Gold'", [env.ev("ns.Hub.buttonText(ns.Hub.ui.tabGold)"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Gold", true]);
   env.exec("ns.Hub.setTab('gold')");
   env.advance(1);
-  same("G5 Reiter Gold: Einleitung, aktueller Reiter, Titel der Seite", [env.ev("ns.Hub.ui.intro:GetText()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Hier siehst du, was dir das Farmen bringt: deine Ausbeute, die besten Farmplätze, Sitzungen und Tageszeiten. Darunter steht, was im Auktionshaus gerade Geld bringt; scanne dafür die Preise am Auktionshaus.", "gold", false]);
+  same("G5 Reiter Gold: Einleitung, aktueller Reiter, Titel der Seite", [env.ev("ns.Hub.ui.intro:GetText()"), env.ev("ns.Hub.currentTab()"), env.ev("ns.Hub.ui.tabGold:IsEnabled()")], ["Was hat das Farmen gebracht, und was lohnt sich am Markt? Hier siehst du deine Ausbeute, die besten Plätze, Gegnertypen, Zeiten und Sitzungen. Darunter steht, was im Auktionshaus Geld bringt; scanne dafür die Preise dort.", "gold", false]);
   // Zustand 1: kein Scan, keine Schnittstelle zum Auktionshaus (Fassung ohne C_AuctionHouse)
   same("G5 ohne Scan: Stand 'Noch kein Scan'", env.ev(`${T}.status:GetText()`), "Noch kein Scan");
   same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann GoalHub das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
@@ -13156,7 +13180,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.16.1", "0.16.1"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.16.2", "0.16.2"]);
   env.clean("G6");
 }
 
@@ -13822,16 +13846,20 @@ function ablaufP122_Gegnertypen(env) {
     if (coins) farmMoney(env, coins);
     env.exec("Mock.closeLoot()");
   };
-  const entries = () => env.ev(`(function() local out = {} for _, e in ipairs(ns.FarmPage.collect({})) do out[#out + 1] = { e.kind, e.text or false, e.ctype and e.ctype.key or false, e.rank or false } end return out end)()`);
+  const entries = () => env.ev(`(function() local out = {} for _, e in ipairs((function() local t = {} ns.FarmPage.typeEntries(t) return t end)()) do out[#out + 1] = { e.kind, e.text or false, e.ctype and e.ctype.key or false, e.rank or false } end return out end)()`);
   const ofKind = (kind) => entries().filter((e) => e[0] === kind);
   const headings = () => ofKind("heading").map((e) => e[1]);
   const namesOf = (type) => env.ev(`(function() local t = ns.Farm.current().types["${type}"] local n = 0 for _ in pairs(t.names) do n = n + 1 end return n end)()`);
 
   // --- Ohne Sitzung und ohne Daten ---
   same("P3 noch keine Daten: die Rangliste ist leer", rank(), []);
-  same("P3 ganz ohne Sitzung gibt es den Abschnitt noch nicht (der leere Zustand der Seite bleibt kurz)", headings().some((t) => /Gegnertypen/i.test(t)), false);
+  // 0.16.2: die Gegnertypen stehen im Reiter Gold (zwischen Farmplätzen und Beste Zeiten), im Reiter Farmen nur noch ein Verweis darauf
+  env.exec("ns.Hub.show()");
+  const goldHeads = () => env.ev(`(function() ns.Hub.setTab('gold') ns.Hub.scrollTo(0) local out = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'heading' then out[#out + 1] = e.text end end return out end)()`);
+  same("P3 ganz ohne Sitzung gibt es den Abschnitt noch nicht (der leere Zustand der Seite bleibt kurz)", goldHeads().some((t) => /Gegnertypen/i.test(t)), false);
   env.exec("ns.Farm.start()");
-  ok("P3 der Abschnitt 'Gegnertypen' steht zwischen Beute und Frühere Sitzungen", (() => { const h = headings(); const i = h.findIndex((t) => /Gegnertypen/i.test(t)); return i >= 0 && /Frühere/i.test(h[i + 1] || ""); })(), headings());
+  ok("P3 der Abschnitt 'Gegnertypen' steht im Reiter Gold zwischen Farmplätzen und Beste Zeiten", (() => { const h = goldHeads(); const i = h.findIndex((t) => /Gegnertypen/i.test(t)); return i >= 1 && /Farmplätze/i.test(h[i - 1] || "") && /Beste Zeiten/i.test(h[i + 1] || ""); })(), goldHeads());
+  same("P3 im Reiter Farmen steht an seiner Stelle ein Verweis mit Knopf auf den Reiter Gold, kein Abschnitt", env.ev("(function() ns.Hub.setTab('farm') local n, h, c = 0, 0, 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.pointer == 'gold' then n = n + 1 end if e.kind == 'ctype' then c = c + 1 end if e.kind == 'heading' and string.find(e.text, 'egnertyp') then h = h + 1 end end return { n, h, c } end)()"), [1, 0, 0]);
   ok("P3 leerer Zustand nennt den nächsten Schritt (Sitzung starten, Gegner plündern)", ofKind("note").some((e) => /Farm-Sitzung/.test(e[1]) && /plündere/.test(e[1])), ofKind("note"));
   ok("P3 die Erklärzeile sagt, wofür die Liste ist und dass Gold pro Stunde geschätzt ist", ofKind("note").some((e) => /Gold pro Stunde/.test(e[1]) && /geschätzt/.test(e[1])), ofKind("note"));
   env.exec("ns.Farm.stop()");
@@ -13956,12 +13984,12 @@ function ablaufP122_Gegnertypen(env) {
   // --- Oberfläche ---
   env.exec(`ns.Farm.start() Mock.units.target = { guid = "${guid(200)}", ctype = "Beast", name = "Wolf" } Mock.openLoot({ "${guid(200)}" }) Mock.closeLoot()`);
   env.exec("ns.Hub.show()");
-  const uiRows = () => env.ev(`(function() ns.Hub.setTab('farm') ns.Hub.scrollTo(0) local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "ctype" then out[#out + 1] = { r.title:GetText(), r.where:GetText() } end end return out end)()`);
+  const uiRows = () => env.ev(`(function() ns.Hub.setTab('gold') for i, e in ipairs(ns.Hub.entries()) do if e.kind == "ctype" then ns.Hub.scrollTo(i - 1) break end end local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "ctype" then out[#out + 1] = { r.title:GetText(), r.where:GetText() } end end return out end)()`);
   env.advance(1);
   same("P3 Zeile in der Oberfläche: Typ und 'zu wenig Daten' mit der Zahl der Plünderungen", uiRows(), [["Beast", "Zu wenig Daten · 1 geplündert – ab 10 gibt es eine Zahl"]]);
   env.exec("ns.setLanguage('en') ns.Hub.refresh()");
   same("P3 dieselbe Zeile auf Englisch", uiRows(), [["Beast", "Too little data · 1 looted – a number from 10 on"]]);
-  ok("P3 Tooltip nennt die Grundlage und dass es geschätzt ist", env.ev(`(function() for _, e in ipairs(ns.FarmPage.collect({})) do if e.kind == "ctype" then return table.concat(ns.FarmPage.tooltip(e), " | ") end end end)()`).includes("Estimated from 1 looted enemies and finds"));
+  ok("P3 Tooltip nennt die Grundlage und dass es geschätzt ist", env.ev(`(function() for _, e in ipairs((function() local t = {} ns.FarmPage.typeEntries(t) return t end)()) do if e.kind == "ctype" then return table.concat(ns.FarmPage.tooltip(e), " | ") end end end)()`).includes("Estimated from 1 looted enemies and finds"));
   env.exec("ns.setLanguage('de')");
   env.exec("ns.Farm.stop()");
   env.clean("P3 Gegnertypen");
@@ -14063,8 +14091,8 @@ function ablaufP122b_NachGutachten(env) {
   const rank = () => env.ev(`(function() local out = {} for _, r in ipairs(ns.Farm.creatureRanking()) do out[#out + 1] = { r.key, r.n, r.value, r.seconds, r.perHour or false, r.enough, r.special or false, r.pct } end return out end)()`);
   same("P3b mehrere Sitzungen: Tiere 22 Leichen, Wert 5200, Zeit 1800 + 30 + 1800 s; 'nicht erkennbar' 10 Leichen, 6000, 1800 s und trotz mehr Gold am Ende; Sitzung ohne Typen und andere Sprache zählen nicht; 85 % der Beute zugeordnet",
     rank(), [["Beast", 22, 5200, 3630, 5157, true, false, 85], ["~unknown", 10, 6000, 1800, 12000, true, true, 85]]);
-  same("P3b die Sondergruppe hat keine Rangnummer, die Tiere Rang 1", env.ev(`(function() local out = {} for _, e in ipairs(ns.FarmPage.collect({})) do if e.kind == "ctype" then out[#out + 1] = e.rank or false end end return out end)()`), [1, false]);
-  ok("P3b der Tooltip nennt den zugeordneten Anteil", env.ev(`(function() for _, e in ipairs(ns.FarmPage.collect({})) do if e.kind == "ctype" and e.ctype.key == "Beast" then return table.concat(ns.FarmPage.tooltip(e), " | ") end end end)()`).includes("85 % der Beute zugeordnet"));
+  same("P3b die Sondergruppe hat keine Rangnummer, die Tiere Rang 1", env.ev(`(function() local out = {} for _, e in ipairs((function() local t = {} ns.FarmPage.typeEntries(t) return t end)()) do if e.kind == "ctype" then out[#out + 1] = e.rank or false end end return out end)()`), [1, false]);
+  ok("P3b der Tooltip nennt den zugeordneten Anteil", env.ev(`(function() for _, e in ipairs((function() local t = {} ns.FarmPage.typeEntries(t) return t end)()) do if e.kind == "ctype" and e.ctype.key == "Beast" then return table.concat(ns.FarmPage.tooltip(e), " | ") end end end)()`).includes("85 % der Beute zugeordnet"));
   same("P3b häufigste Namen zuerst (Wolf 8, Eber 4)", env.ev(`(function() local r = ns.Farm.creatureRanking()[1] return { r.names[1].name, r.names[1].n, r.names[2].name, r.names[2].n } end)()`), ["Wolf", 8, "Eber", 4]);
   env.exec("ns.Farm.ignore(9001)");
   same("P3b 'Nicht mitzählen' ändert die Rangliste sofort (Tiere nur noch 1000 Münzen)", rank().map((r) => [r[0], r[2]]), [["Beast", 1000], ["~unknown", 6000]]);
@@ -17162,7 +17190,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.16.1", env.ev("ns.version"), "0.16.1");
+  same("P151: Version 0.16.2", env.ev("ns.version"), "0.16.2");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do k[#k + 1] = s.key end return k end)()"), SHOW_KEYS);
@@ -17822,7 +17850,7 @@ function ablaufP160_Auswertung(env) {
   const list = entries();
   const heads = list.filter((e) => e[0] === "heading").map((e) => e[1]);
   const idx = (re) => heads.findIndex((t) => re.test(t));
-  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Sitzungen, Beste Zeiten, dann das Bisherige", idx(/Ausbeute/i) === 0 && idx(/Farmplätze/i) === 1 && idx(/Deine Sitzungen/i) === 2 && idx(/Beste Zeiten/i) === 3 && idx(/Das hast du schon/i) === 4 && idx(/Aus deinen Farm-Sitzungen/i) === 6, heads);
+  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Gegnertypen, Beste Zeiten, Sitzungen, dann das Bisherige", idx(/Ausbeute/i) === 0 && idx(/Farmplätze/i) === 1 && idx(/Gegnertypen/i) === 2 && idx(/Beste Zeiten/i) === 3 && idx(/Deine Sitzungen/i) === 4 && idx(/Das hast du schon/i) === 5 && idx(/Das kannst du farmen/i) === 6 && idx(/Aus deinen Farm-Sitzungen/i) === 7, heads);
   const bars = list.filter((e) => e[2] !== false).map((e) => Math.round(e[2] * 100) / 100);
   same("P160 Balken im Vergleich zum Besten: drei Plätze (1, 0,67, 0,08), dazu der Vormittag bei den Zeiten", bars, [1, 0.67, 0.08, 1]);
   ok("P160 die Zeile des besten Platzes trägt Rang und Namen", list.some((e) => e[1] === "1. Brachland · Eisenbogen"));
@@ -18461,6 +18489,15 @@ function ablaufP161_Nachbesserung(env) {
   same("P161 Entwurf: ein anderer Vorrat bei zurückgestelltem Entwurf: der Entwurf kommt zurück, die Rückfrage kommt, geladen wird nichts", env.ev(`(function() local ok = ${W}.open(${JSON.stringify(uid2)}) return { ok, ${W}.state.items[13457], ${W}.ui.confirm:IsShown(), ${W}.ui.confirmText:GetText() } end)()`), [false, 9, true, "Ungespeicherte Änderungen an „Erster“ verwerfen?"]);
   env.exec(`${W}.ui.confirmDiscard._scripts.OnClick(${W}.ui.confirmDiscard)`);
   same("P161 Entwurf: 'Verwerfen' lädt den angefragten Vorrat", [env.ev(`${W}.state.name`), env.ev(`${W}.ui.confirm:IsShown()`)], ["Zweiter", false]);
+  env.exec(`${W}.hide()`);
+  // 0.16.1 Rest: Rückfrage, Schließen, neu öffnen: keine Rückfrage sichtbar (auch nicht nach Kampfbeginn)
+  env.exec(`${W}.open(${JSON.stringify(env.ev("ns.Supply.listFor(ns.charKey())[1].uid"))}) ${W}.setQty(13457, 9) ${W}.ask(function() end)`);
+  same("P161 Rückfrage: sie steht, solange das Fenster offen ist", env.ev(`${W}.ui.confirm:IsShown()`), true);
+  env.exec(`${W}.hide() ${W}.open()`);
+  same("P161 Rückfrage: Schließen und neu öffnen: keine Rückfrage sichtbar, keine Aktion offen", env.ev(`{ ${W}.ui.confirm:IsShown(), ${W}.state.confirmAction == nil }`), [false, true]);
+  env.exec(`${W}.setQty(13457, 9) ${W}.ask(function() end) Mock.setCombat(true)`);
+  env.exec("Mock.setCombat(false)");
+  same("P161 Rückfrage: bei Kampfbeginn geschlossen und verworfen", env.ev(`{ ${W}.ui.confirm:IsShown(), ${W}.state.confirmAction == nil }`), [false, true]);
   env.exec(`${W}.hide()`);
   // Plätze: neue Plätze starten mit corpseItems = 0, nur Kräuterbeute ändert die Gegner-Werte nicht
   env.exec("Mock.zone = 'Tanaris' Mock.subzone = 'Kraut' ns.Farm.start() Mock.defineItem(9001, { name = 'Wolfsfell', quality = 1, sellPrice = 200 })");

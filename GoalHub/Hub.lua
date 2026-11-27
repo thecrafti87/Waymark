@@ -410,6 +410,38 @@ end
 
 Hub.explainNote = explainNote
 
+-- 0.16.2: Ein Abschnitt ist in einen anderen Reiter umgezogen. An seinem alten Platz steht eine Karte mit einem Satz und einem Knopf, der dorthin führt.
+-- tab: "today" | "stock" | "treasures" | "farm" | "gold"; titleKey und whereKey sind Schlüssel in Locale.lua (whereKey darf ein Muster mit einer Zahl sein: count).
+local POINTER_ICON = "Interface\\Icons\\INV_Misc_Note_01" -- Annahme, im Spiel prüfen: dieses Symbol gibt es
+
+function Hub.pointer(tab, titleKey, whereKey, count)
+  local title = L[titleKey]
+  local where = count and string.format(L[whereKey], count) or L[whereKey]
+  local tabName = L[({ today = "tabToday", stock = "tabStock", treasures = "tabTreasures", farm = "tabFarm", gold = "tabGold" })[tab] or "tabToday"]
+  return {
+    kind = "gold", icon = POINTER_ICON, pointer = tab, title = title, where = where, reason = "", cardSub = where,
+    action = function()
+      Hub.setTab(tab)
+    end,
+    actionText = string.format(L.pointerGo, tabName), actionTip = string.format(L.pointerGoTip, tabName), tip = { where },
+  }
+end
+
+-- Der Tooltip der drei Zeitknöpfe (0.16.2): wofür das Zeitbudget ist und, darunter, wie GoalHub die Minuten schätzt (früher eine eigene Liste
+-- "So wird die Zeit geschätzt"): zuerst deine gemessenen Durchschnitte, sonst die eingebauten Werte
+function Hub.budgetTip()
+  local lines = { L.budgetTip, L.planTimeHeading .. ":" }
+  local learned = Timing.learned()
+  if #learned == 0 then
+    lines[#lines + 1] = L.learnedNone
+  end
+  for _, item in ipairs(learned) do
+    lines[#lines + 1] = (item.n == 1) and string.format(L.learnedLineOne, L[KIND_KEYS[item.kind]], Planner.minutesText(item.avg))
+      or string.format(L.learnedLine, L[KIND_KEYS[item.kind]], Planner.minutesText(item.avg), item.n)
+  end
+  return lines
+end
+
 -- Baut die Liste der Zeilen und die Hinweise unter der Liste
 local function collect()
   local entries, hints = {}, {}
@@ -422,14 +454,42 @@ local function collect()
     if active then
       entries[#entries + 1] = { kind = "active", active = active }
     end
+    -- 0.16.2: "Gestern offen" steht hier (früher im Reiter Stand): abgelaufene, offene Heute-Ziele mit "Wieder aufnehmen" und "Weg damit"
+    local carry = Goals.carryEntries()
+    if #carry > 0 then
+      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.carryHeading, L.carryHeadingCaps) }
+      explainNote(entries, L.carryExplain)
+      for _, item in ipairs(carry) do
+        entries[#entries + 1] = { kind = "carry", item = item }
+      end
+      if #carry > 1 then
+        entries[#entries + 1] = { kind = "carryall" }
+      end
+    end
     -- 0.16.1: "Was farme ich heute?" nach "Jetzt dran" (höchstens drei Vorschläge, siehe Auction/Today.lua)
     if ns.FarmToday then
       ns.FarmToday.collect(entries)
     end
-    -- "Nicht vergessen": Erinnerungen, dringende zuerst
-    local reminders = ns.Reminders.list()
+    -- "Nicht vergessen" (0.16.2): nur, was nicht schon im Plan darunter steht (also Erinnerungen für andere Charaktere und solche ohne Minuten);
+    -- dringende zuerst. Was der Plan trägt, steht dort mit seinen Minuten.
+    local planned = {}
+    for _, list in ipairs({ plan.quick, plan.items, plan.rest }) do
+      for _, candidate in ipairs(list) do
+        planned[candidate.key] = true
+      end
+    end
+    if active and active.key then
+      planned[active.key] = true
+    end
+    local reminders = {}
+    for _, item in ipairs(ns.Reminders.list()) do
+      if not (item.forMe and planned["reminder:" .. tostring(item.key)]) then
+        reminders[#reminders + 1] = item
+      end
+    end
     if #reminders > 0 then
       entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.remindHeading, L.remindHeadingCaps) }
+      explainNote(entries, L.remindExplain)
       for _, item in ipairs(reminders) do
         entries[#entries + 1] = { kind = "remind", item = item }
       end
@@ -467,15 +527,18 @@ local function collect()
         end
       end
     end
-    -- Woher die Minuten kommen
-    entries[#entries + 1] = { kind = "heading", tone = "blue", text = headingText(L.planTimeHeading, L.planTimeHeadingCaps) }
-    local learned = Timing.learned()
-    if #learned == 0 then
-      entries[#entries + 1] = { kind = "note", text = L.learnedNone }
-    end
-    for _, item in ipairs(learned) do
-      entries[#entries + 1] = { kind = "note", text = (item.n == 1) and string.format(L.learnedLineOne, L[KIND_KEYS[item.kind]], Planner.minutesText(item.avg))
-        or string.format(L.learnedLine, L[KIND_KEYS[item.kind]], Planner.minutesText(item.avg), item.n) }
+    -- 0.16.2: "So wird die Zeit geschätzt" ist keine eigene Liste mehr: es steht im Tooltip der Zeitknöpfe (Hub.budgetTip)
+    -- "Besorgen" (0.16.2, früher "Einkaufsliste" im Reiter Schätze): was du beim Händler kaufen willst (nur wenn die Hilfe an ist)
+    if ns.Act.enabled("shopping") then
+      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.shopHeading, L.shopHeadingCaps) }
+      explainNote(entries, L.shopExplain)
+      local list = ns.Shopping.list()
+      if #list == 0 then
+        entries[#entries + 1] = { kind = "note", text = L.shopEmpty }
+      end
+      for _, item in ipairs(list) do
+        entries[#entries + 1] = { kind = "shop", item = item }
+      end
     end
   elseif state.tab == "treasures" then
     local allFinds, states = Treasures.find()
@@ -550,17 +613,9 @@ local function collect()
         end
       end
     end
-    -- Unten: die Einkaufsliste (nur wenn die Hilfe an ist)
+    -- Unten: die Einkaufsliste steht seit 0.16.2 im Reiter Heute (als "Besorgen"); hier der Verweis darauf (nur wenn die Hilfe an ist)
     if ns.Act.enabled("shopping") then
-      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.shopHeading, L.shopHeadingCaps) }
-      explainNote(entries, L.shopExplain)
-      local list = ns.Shopping.list()
-      if #list == 0 then
-        entries[#entries + 1] = { kind = "note", text = L.shopEmpty }
-      end
-      for _, item in ipairs(list) do
-        entries[#entries + 1] = { kind = "shop", item = item }
-      end
+      entries[#entries + 1] = Hub.pointer("today", "pointShopTitle", "pointShopWhere")
     end
     -- Gleiche Hinweise mehrerer Regeln stehen nur einmal da, mit allen betroffenen Regeln davor
     local byText, order = {}, {}
@@ -597,17 +652,10 @@ local function collect()
     if state.seedNote then
       entries[#entries + 1] = { kind = "note", text = L.goalSeedNote }
     end
-    -- Gestern offen: abgelaufene, offene Heute-Ziele mit "Wieder aufnehmen" und "Weg damit"
+    -- 0.16.2: "Gestern offen" steht im Reiter Heute; hier, solange etwas offen ist, der Verweis darauf (die Zielleiste zeigt es weiter)
     local carry = Goals.carryEntries()
     if #carry > 0 then
-      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.carryHeading, L.carryHeadingCaps) }
-      explainNote(entries, L.carryExplain)
-      for _, item in ipairs(carry) do
-        entries[#entries + 1] = { kind = "carry", item = item }
-      end
-      if #carry > 1 then
-        entries[#entries + 1] = { kind = "carryall" }
-      end
+      entries[#entries + 1] = Hub.pointer("today", "pointCarryTitle", "pointCarryWhere", #carry)
     end
     entries[#entries + 1] = { kind = "heading", tone = "green", text = headingText(L.goalsHeading, L.goalsHeadingCaps) }
     local list = Goals.list()
@@ -2049,7 +2097,7 @@ local function buildRow(index)
     elseif row.hideMode == "gold" then
       return L.goldTipShow
     elseif row.hideMode == "goldgo" then
-      return L.goldTipGo
+      return (row.entry and row.entry.actionTip) or L.goldTipGo
     elseif row.hideMode == "carry" then
       return L.tipResume
     elseif row.hideMode == "goal" then
@@ -2059,7 +2107,7 @@ local function buildRow(index)
     elseif row.hideMode == "active" then
       return L.tipDone
     elseif row.hideMode == "budget" then
-      return L.budgetTip
+      return Hub.budgetTip()
     elseif row.hideMode == "addgoal" then
       return L.tipHubLib
     end
@@ -2074,7 +2122,7 @@ local function buildRow(index)
     if row.hideMode == "fsession" then
       return L.farmTipRename
     elseif row.hideMode == "budget" then
-      return L.budgetTip
+      return Hub.budgetTip()
     elseif row.hideMode == "addgoal" then
       return L.shareIntro -- 0.15.0: "Ziele teilen" sagt, wofür es ist
     end
@@ -2102,7 +2150,7 @@ local function buildRow(index)
     elseif row.hideMode == "active" then
       return (row.entry and row.entry.active and row.entry.active.goneAt) and L.tipNoRunning or L.tipCancelRun
     elseif row.hideMode == "budget" then
-      return L.budgetTip
+      return Hub.budgetTip()
     elseif row.hideMode == "shop" then
       return L.tipShopRemove
     elseif row.hideMode == "remind" then
@@ -2720,7 +2768,6 @@ local REMINDERS = {
   { "loginSummary", "remLogin", "remLoginWhy" },
 }
 
-local MAX_ROLE_BUTTONS = 4
 
 local function toggleReminder(name)
   ns.Reminders.setEnabled(name, not ns.Reminders.enabled(name))
@@ -2793,7 +2840,7 @@ function Hub.refreshMenu()
     markSelected(set.look[entry[1]], (settings().look or "book") == entry[1])
   end
   set.minValueLabel:SetText(L.setMinValue)
-  set.roleLabel:SetText(L.setRole)
+  set.roleLabel:SetText(L.setRoleMoved)
   local langButtons, lookButtons, valueButtons = {}, {}, {}
   for _, entry in ipairs(LANGUAGES) do
     setButtonText(set.lang[entry[1]], L[entry[2]])
@@ -2826,24 +2873,8 @@ function Hub.refreshMenu()
   setChecked(set.effects, Skin.effectsOn())
   set.whys.effects:SetText(L.setEffectsWhy)
   setButtonText(set.goalsButton, L.gsOpen)
-  -- Die Rollen des aktuellen Charakters
-  local rec = ns.db and ns.db.chars[ns.charKey() or ""]
-  local roles = rec and ns.Weights.rolesOf(rec.class) or {}
-  local current = ns.Weights.roleOf(rec)
-  local roleButtons = {}
-  for i = 1, MAX_ROLE_BUTTONS do
-    local button = set.roles[i]
-    local role = roles[i]
-    if role then
-      setButtonText(button, L[role.nameKey])
-      markSelected(button, role == current)
-      button:Show()
-      roleButtons[#roleButtons + 1] = button
-    else
-      button:Hide()
-    end
-  end
-  Theme.fitRow(roleButtons, 56, COLUMN_WIDTH - 12)
+  -- 0.16.2: die Rolle der Bewertung stellst du nur noch bei "Deine Charaktere" im Reiter Stand ein; hier steht der Verweis dorthin
+  setButtonText(set.roleGo, string.format(L.pointerGo, L.tabStock))
   set.labels.drops:SetText(L.setDrops)
   setChecked(set.drops, settings().dropInfo ~= false)
   -- Ist Questie nicht da, sagt der Satz, was man dafür braucht (AtlasLoot ergänzt nur die Dropchancen)
@@ -2873,7 +2904,7 @@ local function buildMenu()
   panel:EnableMouse(true)
   -- 0.12.1: Kopfleiste mit Titel und Schließen-Knopf (wie bei den anderen Fenstern); der Inhalt beginnt darunter
   local win = Theme.window(panel, { popup = true, alpha = 0.97, head = true, title = true, close = true })
-  local set = { lang = {}, look = {}, minValue = {}, acts = {}, whys = {}, labels = {}, rem = {}, roles = {}, title = win.title, close = win.close }
+  local set = { lang = {}, look = {}, minValue = {}, acts = {}, whys = {}, labels = {}, rem = {}, title = win.title, close = win.close }
   ui.settings = set
   local top = -8 - 26 -- Kopfhöhe des Fensters (Theme HEAD = 26)
   local x, y = 12, top
@@ -3026,23 +3057,17 @@ local function buildMenu()
   -- Bewertung: unter den Hilfen in Spalte 2
   y = y - 6
   set.ratingHeading = heading()
-  set.roleLabel = label()
-  for i = 1, MAX_ROLE_BUTTONS do
-    local button = newButton(panel, 84, 22, function()
-      local rec = ns.db and ns.db.chars[ns.charKey() or ""]
-      local role = rec and ns.Weights.rolesOf(rec.class)[i]
-      if role then
-        Hub.setRole(ns.charKey(), role.id)
-        Hub.refreshMenu()
-      end
-    end)
-    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x + (i - 1) * 88, y)
-    attachTip(button, function()
-      return L.tipRoleChange
-    end)
-    set.roles[i] = button
-  end
-  y = y - 26
+  set.roleLabel = makeText(panel, "note")
+  set.roleLabel:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y)
+  set.roleLabel:SetWidth(COLUMN_WIDTH - 12)
+  set.roleLabel:SetHeight(28)
+  pcall(set.roleLabel.SetWordWrap, set.roleLabel, true)
+  pcall(set.roleLabel.SetMaxLines, set.roleLabel, 2)
+  y = y - 30
+  set.roleGo = wide(function()
+    ui.menu:Hide()
+    Hub.setTab("stock")
+  end, "setRoleGoTip")
   set.pawn = checkRow("pawn", togglePawn, nil, true)
   set.goalsButton = wide(function()
     ui.menu:Hide()

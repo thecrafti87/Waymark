@@ -1331,16 +1331,17 @@ const SCENES = [
       env.exec(`local s = ns.Farm.current() ns.Farm.tip = { sid = s.id, key = "worse", text = string.format(ns.L.farmTipWorse, ns.Farm.shortMoney(42000), ns.Farm.shortMoney(81000)), at = time() } ns.Farm.changed()`);
       env.advance(1);
       stages.push({ title: "Reiter Farmen: mit einem Live-Tipp („Hier läuft es schlechter als dein Schnitt“, eine Zeile unter den Knöpfen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Tipp" }) });
-      env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), "gegnertypen", 1, true) then return i - 1 end end return 0 end)())`);
-      env.advance(1);
-      stages.push({ title: "Reiter Farmen: Abschnitt „Gegnertypen“ (Rangliste Gold pro Stunde, 0.12.2)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Gegnertypen" }) });
-      env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "ctype" then return i - 1 end end return 0 end)())`);
-      env.advance(1);
-      stages.push({ title: "Reiter Farmen: die Rangliste der Gegnertypen weiter unten (die unteren haben zu wenig Daten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Gegnertypen Liste" }) });
       env.exec("ns.Hub.scrollTo(1000)");
       env.advance(1);
-      stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (Frühere Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen früher" }) });
-      env.exec("ns.Hub.scrollTo(0)");
+      stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (die Beute, darunter der Verweis auf den Reiter Gold: Gegnertypen und Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen unten" }) });
+      // 0.16.2: Die Gegnertypen stehen im Reiter Gold (zwischen Farmplätzen und Beste Zeiten)
+      env.exec(`ns.Hub.setTab('gold') ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), "gegnertypen", 1, true) then return i - 1 end end return 0 end)())`);
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: Abschnitt „Gegnertypen“ (Rangliste Gold pro Stunde, 0.12.2; seit 0.16.2 hier)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Gegnertypen" }) });
+      env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "ctype" then return i - 1 end end return 0 end)())`);
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: die Rangliste der Gegnertypen weiter unten (die unteren haben zu wenig Daten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Gegnertypen Liste" }) });
+      env.exec("ns.Hub.setTab('farm') ns.Hub.scrollTo(0)");
       stages.push({ title: "Fenster „Farm-Sitzung“ (mit Live-Tipp unter den Knöpfen)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubFarmFrame"], title: "Farm klein", padding: 30 }) });
       // Rechtsklick-Menü der Beute und Einstellungen
       env.exec("Mock.cursor = { 800, 450 } ns.FarmPage.openMenu(ns.Farm.stats(ns.Farm.current()).items[1])");

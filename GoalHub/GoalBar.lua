@@ -931,7 +931,7 @@ local function buildLines(narrow)
     return string.format("%d/%d", done, #listOfGoals)
   end
   if #today > 0 then
-    lines[#lines + 1] = { kind = "head", tone = "green", text = warm and L.spanTodayCaps or L.spanToday, count = warm and doneCount(today) or nil, tip = L.spanTodayWhy }
+    lines[#lines + 1] = { kind = "head", tone = "green", text = warm and L.barTodayHeadCaps or L.barTodayHead, count = warm and doneCount(today) or nil, tip = L.spanTodayWhy }
     add(today)
   end
   if #long > 0 then
@@ -1030,13 +1030,13 @@ function Bar.render()
       row:Show()
       y = y + height + 4
     end
-    local function openStock()
+    local function openToday()
       Hub.show()
-      Hub.setTab("stock")
+      Hub.setTab("today")
     end
     if carryCount > 0 then
       -- "Gestern offen" als Zahl-Zeile: ein Klick zeigt die Ziele im Fenster
-      plainRow(string.format(L.barNarrowCarry, carryCount), { L.carryHeading, L.carryExplain }, openStock, 16)
+      plainRow(string.format(L.barNarrowCarry, carryCount), { L.carryHeading, L.carryExplain }, openToday, 16)
     end
     for _, line in ipairs(lines) do
       if line.kind == "xpnarrow" then

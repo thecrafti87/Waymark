@@ -388,6 +388,7 @@ function Today.goldLink()
       Hub.setTab("today")
     end,
     actionText = L.todayBtnToToday,
+    actionTip = string.format(L.pointerGoTip, L.tabToday),
     tip = { L.todayLinkTitle, L.todayLinkWhere },
   }
 end

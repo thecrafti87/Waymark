@@ -122,23 +122,10 @@ function Page.collect(entries)
       entries[#entries + 1] = { kind = "loot", other = stats.other }
     end
   end
-  -- Gegnertypen (0.12.2): welcher Typ aus deinen Sitzungen am meisten Gold pro Stunde gebracht hat (über alle gespeicherten Sitzungen)
-  -- Ganz ohne Sitzung und ohne Daten fehlt der Abschnitt (der leere Zustand der Seite bleibt kurz); sobald eine Sitzung gezeigt wird, steht er da
-  local ranking = Farm.creatureRanking()
-  if viewing or #ranking > 0 then
-    entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.farmTypeHeading, L.farmTypeHeadingCaps), count = #ranking }
-    entries[#entries + 1] = { kind = "note", text = L.farmTypeExplain }
-    if #ranking == 0 then
-      entries[#entries + 1] = { kind = "note", text = L.farmTypeEmpty }
-    end
-    local rank = 0
-    for _, row in ipairs(ranking) do
-      local counted = row.enough and row.perHour ~= nil and not row.special -- die Sondergruppen haben keine Rangnummer
-      if counted then
-        rank = rank + 1
-      end
-      entries[#entries + 1] = { kind = "ctype", ctype = row, rank = counted and rank or nil }
-    end
+  -- 0.16.2: die Gegnertypen stehen im Reiter Gold (dort steht alles, was über mehrere Sitzungen geht); hier der Verweis darauf
+  -- Ganz ohne Sitzung und ohne Daten fehlt er (der leere Zustand der Seite bleibt kurz); sobald eine Sitzung gezeigt wird, steht er da
+  if viewing or #Farm.creatureRanking() > 0 then
+    entries[#entries + 1] = Hub.pointer("gold", "pointTypesTitle", "pointTypesWhere")
   end
   -- Frühere Sitzungen
   local past = {}
@@ -156,6 +143,25 @@ function Page.collect(entries)
     entries[#entries + 1] = { kind = "fsession", session = s }
   end
   return entries
+end
+
+-- Gegnertypen (0.12.2, seit 0.16.2 im Reiter Gold, Auction/Page.lua ruft das auf): welcher Typ aus deinen Sitzungen am meisten Gold pro Stunde gebracht hat
+-- (über alle gespeicherten Sitzungen, zu den Preisen der Beuteliste)
+function Page.typeEntries(entries)
+  local ranking = Farm.creatureRanking()
+  entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.farmTypeHeading, L.farmTypeHeadingCaps), count = #ranking }
+  entries[#entries + 1] = { kind = "note", text = L.farmTypeExplain }
+  if #ranking == 0 then
+    entries[#entries + 1] = { kind = "note", text = L.farmTypeEmpty }
+  end
+  local rank = 0
+  for _, row in ipairs(ranking) do
+    local counted = row.enough and row.perHour ~= nil and not row.special -- die Sondergruppen haben keine Rangnummer
+    if counted then
+      rank = rank + 1
+    end
+    entries[#entries + 1] = { kind = "ctype", ctype = row, rank = counted and rank or nil }
+  end
 end
 
 ---------------------------------------------------------------------------
