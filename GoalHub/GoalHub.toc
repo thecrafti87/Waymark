@@ -10,6 +10,7 @@
 
 Locale.lua
 Locale\frFR.lua
+Locale\esES.lua
 Compat.lua
 Theme.lua
 Skin.lua
