@@ -283,7 +283,7 @@ function Share.guildLine(text)
   text = tostring(text or "")
   text = string.gsub(text, "|", "/") -- ein senkrechter Strich ist im Chat ein Steuerzeichen
   text = string.gsub(text, "\r", "")
-  text = string.gsub(text, "\n+", " | ")
+  text = string.gsub(text, "\n+", " · ") -- kein senkrechter Strich: ein einzelner ist im Chat ein Steuerzeichen
   text = string.gsub(text, "%c", " ")
   text = string.gsub(text, "^%s+", "")
   text = string.gsub(text, "%s+$", "")

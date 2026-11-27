@@ -1909,6 +1909,15 @@ local function askDropCarry(uid)
 end
 Hub.askDropCarry = askDropCarry
 
+-- 0.17.0: ein eigener Kartenpunkt des Spielers soll ersetzt werden: erst fragen (Waypoint.set); fn setzt den neuen Punkt
+function Hub.askWaypoint(fn)
+  state.confirmMode = "waypoint"
+  state.confirmWaypoint = fn
+  ui.confirmText:SetText(L.wpReplaceAsk)
+  setButtonText(ui.confirmYes, L.wpReplaceYes)
+  ui.confirm:Show()
+end
+
 local function askForget(key)
   if key == ns.charKey() then
     return -- den aktuellen Charakter kann man nicht vergessen
@@ -2536,6 +2545,8 @@ function Hub.applyTexts()
     yesText = L.btnCarryDropYes
   elseif state.confirmMode == "switch" then
     yesText = L.btnSwitchYes
+  elseif state.confirmMode == "waypoint" then
+    yesText = L.wpReplaceYes
   end
   setButtonText(ui.confirmYes, yesText)
   setButtonText(ui.confirmNo, L.btnCancel)
@@ -3436,6 +3447,14 @@ local function buildConfirm()
       Hub.refresh()
       return
     end
+    if state.confirmMode == "waypoint" then
+      local fn = state.confirmWaypoint
+      state.confirmWaypoint = nil
+      if fn then
+        ns.safe("hub:waypoint", fn)
+      end
+      return
+    end
     if state.confirmMode == "carry" then
       local uid = state.confirmCarry
       state.confirmCarry = nil
@@ -3466,6 +3485,7 @@ local function buildConfirm()
     state.confirmCarry = nil
     state.confirmGoal = nil
     state.confirmStart = nil
+    state.confirmWaypoint = nil
     ui.confirm:Hide()
   end)
   ui.confirmNo:SetPoint("BOTTOMRIGHT", ui.confirm, "BOTTOMRIGHT", -20, 14)

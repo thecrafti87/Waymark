@@ -96,7 +96,7 @@ end
 ---------------------------------------------------------------------------
 
 -- Erhöht einen Zähler des aktuellen Charakters. Nur Zahlen; geschützt gegen Überlauf.
-local function bump(counter)
+local function bump(counter, n)
   if ns.dbReadOnly then
     return
   end
@@ -105,7 +105,7 @@ local function bump(counter)
   if not s then
     return
   end
-  s[counter] = math.min((tonumber(s[counter]) or 0) + 1, Social.MAX_COUNT)
+  s[counter] = math.min((tonumber(s[counter]) or 0) + (n or 1), Social.MAX_COUNT)
   Goals.invalidate()
 end
 Social.bump = bump
@@ -126,14 +126,33 @@ function handlers.TRADE_ACCEPT_UPDATE(player, target)
   tradeBoth = Compat.flag(player) == true and Compat.flag(target) == true
 end
 
+-- Ein Handel zählt einmal, auch wenn beide Signale kommen (TRADE_CLOSED nach Zustimmung und die Systemmeldung "Handel abgeschlossen"): innerhalb von
+-- 5 Sekunden gilt das zweite Signal als dasselbe.
+local lastTrade
+local function countTrade()
+  local at = type(GetTime) == "function" and GetTime() or nil
+  if at and lastTrade and at - lastTrade < 5 then
+    return
+  end
+  lastTrade = at
+  bump("trades")
+end
+
 function handlers.TRADE_CLOSED()
   -- Annahme, im Spiel prüfen: wurde der Handel nach beidseitiger Zustimmung geschlossen, ist er abgeschlossen (ein Abbruch davor setzt tradeBoth zurück)
   local done = tradeBoth
   tradeBoth = false
   if done then
-    later(function()
-      bump("trades")
-    end)
+    later(countTrade)
+  end
+end
+
+-- Zweites Signal für den Handel. Annahme, im Spiel prüfen: UI_INFO_MESSAGE(art, text) meldet den Text von ERR_TRADE_COMPLETE, wenn ein Handel gelingt.
+function handlers.UI_INFO_MESSAGE(_, message)
+  message = Compat.str(message)
+  local wanted = Compat.globalString("ERR_TRADE_COMPLETE")
+  if message and wanted and message == wanted then
+    later(countTrade)
   end
 end
 
@@ -162,18 +181,43 @@ end
 
 -- CHAT_MSG_TEXT_EMOTE(text, sender, ...): zählt, wenn der Absender der eigene Charakter ist. Annahme, im Spiel prüfen: das Spiel meldet auch die eigenen Emotes
 -- mit dem eigenen Namen als Absender (bei anderen Realms mit "-Realm" dahinter). Der Name wird nur verglichen, nie gespeichert.
+-- Der eigene Name wird nur außerhalb des Kampfes gelesen und nur im Speicher gemerkt; im Kampf vergleicht GoalHub damit, ohne etwas zu lesen.
+-- Fremde Emotes werden gar nicht erst vorgemerkt; eigene im Kampf nur als Zähler, der nach dem Kampf einmal eingerechnet wird.
+local ownName
+local pendingEmotes = 0
+
+local function readOwnName()
+  if ownName or ns.inCombat() then
+    return
+  end
+  local ok, mine = Compat.try("UnitName", "player")
+  mine = ok and Compat.str(mine) or nil
+  if mine and mine ~= "" then
+    ownName = mine
+  end
+end
+
+local function flushEmotes()
+  local n = pendingEmotes
+  pendingEmotes = 0
+  if n > 0 then
+    bump("emotes", n)
+  end
+end
+
 function handlers.CHAT_MSG_TEXT_EMOTE(_, sender)
   sender = Compat.str(sender)
   if not sender or sender == "" then
     return
   end
-  later(function()
-    local ok, mine = Compat.try("UnitName", "player")
-    mine = ok and Compat.str(mine) or nil
-    local name = string.match(sender, "^([^%-]+)")
-    if mine and name and name == mine then
-      bump("emotes")
-    end
+  readOwnName()
+  local name = string.match(sender, "^([^%-]+)")
+  if not ownName or not name or name ~= ownName then
+    return
+  end
+  pendingEmotes = pendingEmotes + 1
+  ns.afterCombat(function()
+    ns.safe("social:count", flushEmotes)
   end)
 end
 
@@ -239,6 +283,7 @@ ns.addHook("enterWorld", function(start)
   if not start then
     return -- ein Ladebildschirm liest nichts (nur das Einloggen und Neuladen)
   end
+  ns.safe("social:name", readOwnName)
   ns.schedule("socialRefresh", 3, function()
     ns.safe("social:refresh", Social.refresh)
   end)
@@ -297,6 +342,11 @@ local function evaluate(goal, ctx)
     end
     current = s.friends
   end
+  -- Zählt es im Spiel nicht (das Ereignis kommt nie an), hilft der Haken von Hand: er gilt immer zusätzlich
+  local ticked = type(goal.ticks) == "table" and goal.ticks.social == true
+  if ticked and current < target then
+    return { title = title, progress = 1, done = true, steps = {}, summary = L.socManualDone }
+  end
   local result = {
     title = title, progress = clamp01(current / target), done = current >= target, steps = {},
     summary = (kind.key == "guild") and (current >= 1 and L.socGuildYes or L.socGuildNo) or string.format(L.socSummary, current, target),
@@ -307,8 +357,8 @@ local function evaluate(goal, ctx)
   end
   if not result.done then
     result.steps[1] = {
-      key = "social", kind = "other", done = false, benefit = 25,
-      title = string.format(L[kind.stepKey], target - current), hint = L[kind.hintKey],
+      key = "social", kind = "other", done = false, benefit = 25, manual = true,
+      title = string.format(L[kind.stepKey], target - current), hint = L[kind.hintKey] .. " " .. L.socTickHint,
     }
   end
   return result

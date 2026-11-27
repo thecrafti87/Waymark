@@ -47,7 +47,7 @@ end
 ---------------------------------------------------------------------------
 
 -- Wie viel von jedem Gegenstand die Ziele noch brauchen: { [Nummer] = Stück }. Vorräte (Menge und Zutaten für Fehlendes, Supply.reserveMap) plus die
--- Sammelmenge der Gegenstands-Ziele (bei "heute": Startwert und Ziel). Alles aus gespeicherten Daten, nichts wird live gelesen.
+-- Was offene Gegenstands-Ziele schon an Bestand halten (höchstens der Zielwert, bei "heute" nur der Zuwachs). Alles aus gespeicherten Daten, nichts wird live gelesen.
 function Needs.reserveMap()
   if reserveMemo then
     return reserveMemo
@@ -56,12 +56,24 @@ function Needs.reserveMap()
   for id, n in pairs(Supply.reserveMap()) do
     map[id] = n
   end
+  -- Gegenstands-Ziele: nur offene. Reserviert wird, was der Charakter des Ziels schon dafür hält (höchstens der Zielwert); bei Heute-Zielen nur der
+  -- Zuwachs seit dem Anlegen, nie der Startbestand. Erledigte Ziele geben frei. Aus gespeicherten Daten (kein Goals.list: das darf hier nicht rechnen).
   local hold = {}
   for _, goal in ipairs(ns.db and ns.db.goals or {}) do
     if type(goal) == "table" and goal.id == "items" and type(goal.param) == "number" and type(goal.target) == "number" then
-      local want = goal.target + ((goal.span == "today" and type(goal.base) == "number") and goal.base or 0)
-      if want > (hold[goal.param] or 0) then
-        hold[goal.param] = want
+      local rec = ns.db.chars and ns.db.chars[goal.char]
+      if type(rec) == "table" then
+        local have = Goals.countItem(rec, goal.param)
+        local progress = have
+        if goal.span == "today" then
+          progress = Goals.gain(goal, have)
+        end
+        if progress < goal.target then -- offen
+          local want = math.min(progress, goal.target)
+          if want > (hold[goal.param] or 0) then
+            hold[goal.param] = want
+          end
+        end
       end
     end
   end
@@ -382,18 +394,31 @@ local function goalNames(row, full)
   return text
 end
 
+-- Kürzt einen Text auf höchstens max Zeichen an einer Wortgrenze (mit "…"), nie mitten im Wort
+local function cutWords(text, max)
+  if ns.textLength(text) <= max then
+    return text
+  end
+  local cut = ns.textCut(text, max)
+  local space = string.find(cut, " [^ ]*$")
+  if space and space > 1 then
+    cut = string.sub(cut, 1, space - 1)
+  end
+  return cut .. "…"
+end
+
 local function rowEntry(row, withGoals)
   local value = (row.lack > 0) and string.format(L.needLack, row.lack) or string.format(L.needMove, row.toMove)
   value = value .. " · " .. row.way.short -- rechts: Menge und der Weg in einem Wort; der ganze Satz steht in der Unterzeile und im Tooltip
+  -- Unterzeile: zuerst wo es liegt, dann wofür; der Weg steht rechts und im Tooltip (so bricht nichts mitten im Wort ab)
   local parts = {}
-  if withGoals then
-    parts[#parts + 1] = string.format(L.needFor, goalNames(row, false))
-  end
   local at = placesText(row.places, ns.charKey())
   if at ~= "" then
-    parts[#parts + 1] = string.format(L.needAt, at)
+    parts[#parts + 1] = cutWords(string.format(L.needAt, at), 70)
   end
-  parts[#parts + 1] = row.way.text
+  if withGoals then
+    parts[#parts + 1] = cutWords(string.format(L.needFor, goalNames(row, false)), 60)
+  end
   local sub = table.concat(parts, " · ")
   local name = row.name
   local tip = { name }

@@ -2076,7 +2076,7 @@ local de = {
   wpTip = "Setzt den Kartenpunkt des Spiels auf diesen Ort. GoalHub merkt sich, welcher Punkt von ihm stammt, und entfernt nur diesen. Ein Punkt, den du selbst gesetzt hast, wird dabei ersetzt.",
   wpTipClear = "Entfernt den Kartenpunkt, den GoalHub gesetzt hat. Ein Punkt, den du selbst gesetzt hast, bleibt.",
   wpNoApi = "Diese Spielfassung kann keinen Kartenpunkt setzen.",
-  wpNoPlace = "Für diesen Platz ist noch kein Ort gespeichert – beim nächsten Besuch merkt GoalHub ihn sich.",
+  wpNoPlace = "Für diesen Platz ist noch kein Ort gespeichert – beim nächsten Farmen dort merkt GoalHub ihn sich.",
   wpNoQuest = "Das Spiel nennt für diese Quest gerade keinen Ort. Sie muss in deinem Quest-Log stehen.",
   wpSet = "Kartenpunkt gesetzt: %s.",
   wpCleared = "Kartenpunkt entfernt.",
@@ -2109,7 +2109,7 @@ local de = {
   needNowhere = "Davon liegt noch nichts bei deinen Charakteren.",
   needTipCount = "Gebraucht: %d · Vorhanden (alle Charaktere): %d · Es fehlen: %d.",
   needTipMove = "%d davon liegen bei anderen Charakteren: schick sie dir per Post.",
-  needTipBasis = "Mengen verschiedener Vorräte werden zusammengezählt. Der Bestand ist das, was GoalHub zuletzt bei jedem Charakter gesehen hat.",
+  needTipBasis = "Mengen von Vorräten und Sammelzielen für denselben Gegenstand werden zusammengezählt. Der Bestand ist das, was GoalHub zuletzt bei jedem Charakter gesehen hat.",
   needBtnUnlist = "Von der Liste nehmen",
   needTipUnlist = "Nimmt den Gegenstand von deiner Einkaufsliste. Das Ziel braucht ihn trotzdem weiter.",
   needEmptyTitle = "Deine Ziele brauchen gerade nichts.",
@@ -2130,7 +2130,7 @@ local de = {
 
   -- 0.17.0 Gemeinsam spielen (soziale Ziele)
   goalSocialTitle = "Gemeinsam spielen",
-  goalSocialExplain = "Ziele für Spiele mit anderen: Gilde, Freunde, Gruppe, Handel, Emotes. GoalHub zählt ab dem Moment, in dem du das Ziel anlegst. Er merkt sich dabei nur Zahlen, nie die Namen anderer Spieler.",
+  goalSocialExplain = "Ziele für Spiele mit anderen: Gilde, Freunde, Gruppe, Handel, Emotes. Handel, Gruppe, Bosse und Emotes zählt GoalHub ab dem Anlegen, Freunde und Gilde nach dem Stand von jetzt. Er merkt sich nur Zahlen, nie die Namen anderer Spieler.",
   catSocial = "Gemeinsam spielen",
   catSocialWhy = "Gilde, Freunde, Gruppe und Handel: Ziele für Spiele mit anderen.",
   wizLblSocial = "Was willst du gemeinsam machen?",
@@ -2213,7 +2213,7 @@ local de = {
   bugAskDoing = "Was wolltest du tun? (freiwillig)",
   bugAskHappened = "Was ist passiert? (freiwillig)",
   bugOutLabel = "Der Text zum Kopieren",
-  bugHint = "Darin stehen keine Namen von Charakteren, Realms oder Gilden und kein Gold. Sie werden durch „Charakter 1“ und Ähnliches ersetzt.",
+  bugHint = "Namen deiner Charaktere, deines Realms und deiner Gilde werden ersetzt (durch „Charakter 1“ und Ähnliches). Lies den Text vor dem Senden kurz durch.",
   bugSelect = "Text markieren",
   bugSelectWhy = "Markiert den ganzen Text, damit du ihn mit Strg+C kopieren kannst.",
   bugHeadVersion = "GoalHub %s",
@@ -2233,6 +2233,11 @@ local de = {
   bugChar = "Charakter %d",
   bugRealm = "Realm",
   bugGuild = "Gilde",
+
+  -- 0.17.0 nach dem Gutachten
+  socTickHint = "Zählt nicht? Von Hand abhaken: klick auf den Schritt.",
+  wpReplaceAsk = "Du hast schon einen Kartenpunkt gesetzt. Durch diesen ersetzen?",
+  wpReplaceYes = "Ersetzen",
 }
 
 local en = {
@@ -4306,7 +4311,7 @@ local en = {
   wpTip = "Sets the game's map point to this place. GoalHub remembers which point is its own and removes only that one. A point you set yourself is replaced.",
   wpTipClear = "Removes the map point GoalHub set. A point you set yourself stays.",
   wpNoApi = "This game version cannot set a map point.",
-  wpNoPlace = "No location is saved for this spot yet. GoalHub remembers it on your next visit.",
+  wpNoPlace = "No location is saved for this spot yet. GoalHub remembers it the next time you farm there.",
   wpNoQuest = "The game does not name a place for this quest right now. It has to be in your quest log.",
   wpSet = "Map point set: %s.",
   wpCleared = "Map point removed.",
@@ -4339,7 +4344,7 @@ local en = {
   needNowhere = "None of it is with your characters yet.",
   needTipCount = "Needed: %d · Owned (all characters): %d · Missing: %d.",
   needTipMove = "%d of it is with other characters: send it to yourself by mail.",
-  needTipBasis = "Amounts of different supplies are added up. Stock is what GoalHub last saw on each character.",
+  needTipBasis = "Amounts of supplies and collecting goals for the same item are added up. Stock is what GoalHub last saw on each character.",
   needBtnUnlist = "Take off the list",
   needTipUnlist = "Takes the item off your shopping list. The goal still needs it.",
   needEmptyTitle = "Your goals do not need anything right now.",
@@ -4360,7 +4365,7 @@ local en = {
 
   -- 0.17.0 Gemeinsam spielen (soziale Ziele)
   goalSocialTitle = "Playing together",
-  goalSocialExplain = "Goals for playing with others: guild, friends, group, trades, emotes. GoalHub counts from the moment you create the goal. It only remembers numbers, never the names of other players.",
+  goalSocialExplain = "Goals for playing with others: guild, friends, group, trades, emotes. GoalHub counts trades, groups, bosses and emotes from the moment you create the goal, friends and guild by the current state. It only remembers numbers, never the names of other players.",
   catSocial = "Playing together",
   catSocialWhy = "Guild, friends, group and trades: goals for playing with others.",
   wizLblSocial = "What do you want to do together?",
@@ -4443,7 +4448,7 @@ local en = {
   bugAskDoing = "What did you want to do? (optional)",
   bugAskHappened = "What happened? (optional)",
   bugOutLabel = "The text to copy",
-  bugHint = "It contains no names of characters, realms or guilds and no gold. They are replaced by \"Character 1\" and the like.",
+  bugHint = "Names of your characters, your realm and your guild are replaced (by \"Character 1\" and the like). Please read the text through briefly before sending it.",
   bugSelect = "Select text",
   bugSelectWhy = "Selects the whole text so you can copy it with Ctrl+C.",
   bugHeadVersion = "GoalHub %s",
@@ -4463,6 +4468,11 @@ local en = {
   bugChar = "Character %d",
   bugRealm = "Realm",
   bugGuild = "Guild",
+
+  -- 0.17.0 nach dem Gutachten
+  socTickHint = "Not counting? Tick it off by hand: click the step.",
+  wpReplaceAsk = "You already set a map point. Replace it with this one?",
+  wpReplaceYes = "Replace",
 }
 
 ns.texts = { de = de, en = en }

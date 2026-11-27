@@ -23,10 +23,14 @@ local EPS = 0.004 -- so nah müssen Karte und Ort des Spiels beieinander liegen,
 -- Der Punkt, den GoalHub gesetzt hat: { map, x, y, ref = { kind, id } }. Im Speicher und (wenn die Daten beschreibbar sind) in den gespeicherten Daten,
 -- damit er auch nach einem Neuladen noch "der eigene" ist. Es sind nur Zahlen und ein Schlüssel, keine Namen.
 local mem
+local forgotten = false -- nach dem Entfernen gilt der Punkt in den gespeicherten Daten nicht mehr (auch wenn sie schreibgeschützt sind und ihn nicht löschen lassen)
 
 local function ownPoint()
   if mem then
     return mem
+  end
+  if forgotten then
+    return nil
   end
   local saved = ns.db and ns.db.waypoint
   if type(saved) == "table" and type(saved.map) == "number" and type(saved.x) == "number" and type(saved.y) == "number" then
@@ -37,6 +41,7 @@ end
 
 local function remember(point)
   mem = point
+  forgotten = point == nil
   if ns.db and not ns.dbReadOnly then
     ns.db.waypoint = point
   end
@@ -71,9 +76,19 @@ function Waypoint.isOwn(ref)
 end
 
 -- Setzt den Punkt. Liefert true, sonst false und den Schlüssel des Grundes in Locale.lua.
-function Waypoint.set(map, x, y, label, ref)
+function Waypoint.set(map, x, y, label, ref, confirmed)
   if ns.inCombat() then
     return false, "wpCombat"
+  end
+  -- Liegt ein Punkt auf der Karte, den GoalHub nicht gesetzt hat (der Spieler selbst), ersetzt GoalHub ihn nicht still: erst fragen
+  if not confirmed and ns.Hub and ns.Hub.askWaypoint and canVerify() and Compat.getUserWaypoint() ~= nil and not Waypoint.current() then
+    ns.Hub.askWaypoint(function()
+      Waypoint.set(map, x, y, label, ref, true)
+      if ns.Hub.refresh then
+        ns.Hub.refresh()
+      end
+    end)
+    return false, "ask"
   end
   local ok, why = Compat.setUserWaypoint(map, x, y)
   if not ok then
@@ -119,7 +134,7 @@ function Waypoint.clear(quiet)
 end
 
 local function report(ok, key)
-  if not ok and key then
+  if not ok and key and key ~= "ask" then
     ns.print(L[key])
   end
   return ok

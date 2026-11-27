@@ -19240,7 +19240,7 @@ function ablaufP170_Besorgen(env) {
   const row = e.find((x) => x[1] === 7001);
   ok("P170 Heute: eine Zeile je Gegenstand in 'Besorgen'", row !== undefined && row[0] === "gold", e);
   const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, en.where, table.concat(en.tip, ' | ') } end end end)()");
-  ok("P170 Zeile: 'Für: ...', 'Liegt bei: ... Twink ...' und Weg stehen darin", /Für: /.test(info[0]) && /Twink/.test(info[0]) && /Auktionshaus/.test(info[0]), info);
+  ok("P170 Zeile: 'Für: ...', 'Liegt bei: ... Twink ...' und Weg stehen darin", /Für: /.test(info[0]) && /Twink/.test(info[0]) && /Auktionshaus/.test(info[2]), info);
   ok("P170 Zeile: Datenalter des anderen Charakters (vor 3 Tagen)", /vor 3 Tagen/.test(info[0]), info[0]);
   same("P170 Zeile rechts: Fehlmenge und der Weg in einem Wort", info[1], "3 fehlen · Auktionshaus");
   ok("P170 Tooltip nennt gebraucht, vorhanden und fehlt sowie das Verschieben per Post", /Gebraucht: 20/.test(info[2]) && /per Post/.test(info[2]), info[2]);
@@ -19271,8 +19271,9 @@ function ablaufP170_Besorgen(env) {
   same("P170 Umschalter: zurück nach Gegenstand", env.ev("ns.Needs.view"), "item");
 
   // Reservierung: gemeinsam für Wertvolles
-  same("P170 Reservierung: Needs.reserved(7001) = Vorrat 10 + Sammelziel 20", env.ev("ns.Needs.reserved(7001)"), 30);
+  same("P170 Reservierung: Needs.reserved(7001) = Vorrat 10 + was das offene Sammelziel schon hält (5)", env.ev("ns.Needs.reserved(7001)"), 15);
   const valuables = () => env.ev("(function() ns.Treasures.invalidate() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 7001 then return true end end return false end)()");
+  env.exec("ns.db.chars['Twink-Testrealm'].bank = {} ns.Needs.invalidate()"); // sonst deckt der Bestand des Twinks die Reserve schon
   same("P170 Wertvolles bietet nichts an, was die Ziele brauchen", valuables(), false);
   env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate() ns.Treasures.invalidate()");
   same("P170 ohne die Ziele ist es wieder verkäuflich (die Reservierung war der Grund)", valuables(), true);
@@ -19322,7 +19323,7 @@ function p170SocEnv(env) {
   barOff(env);
   env.exec("ns.db.goals = {} ns.Goals.invalidate()");
 }
-const p170Trade = (env, p, t) => { env.fire("TRADE_SHOW"); env.fire("TRADE_ACCEPT_UPDATE", p, t); env.fire("TRADE_CLOSED"); };
+const p170Trade = (env, p, t) => { env.advance(6); env.fire("TRADE_SHOW"); env.fire("TRADE_ACCEPT_UPDATE", p, t); env.fire("TRADE_CLOSED"); };
 
 function ablaufP170_Sozial(env) {
   const modern = env.variant === "modern";
@@ -19581,6 +19582,125 @@ function ablaufP170_FehlerMelden(env) {
   // Die Fehler dieser Prüfung sind gewollt
   env.exec("Mock.forgetErrors()");
   env.clean("P170 Fehler melden");
+}
+
+// ---------------------------------------------------------------------------
+// 0.17.0 nach dem Gutachten (H1, M1, M2, M3, N1, N3, N6, N7)
+// ---------------------------------------------------------------------------
+
+function ablaufP170_Gutachten(env) {
+  p170NeedsEnv(env);
+  // H1: kein einzelner senkrechter Strich in der Chatzeile (das Spiel lehnt sie sonst ab)
+  const line = env.ev("ns.Share.guildLine('Ziel a|b\\nZiel c')");
+  same("P170 H1: Zeilenumbrüche werden ' · ', der senkrechte Strich '/'; nirgends ein '|'", [line, line.includes("|")], ["Ziel a/b · Ziel c", false]);
+  same("P170 H1: der Mock lehnt ein einzelnes '|' ab (Prüfung der Prüfung)", env.ev("(function() local ok = pcall(SendChatMessage, 'a|b', 'GUILD') local ok2 = pcall(SendChatMessage, 'a||b', 'GUILD') return { ok, ok2 } end)()"), [false, true]);
+  env.exec("Mock.guild = true Mock.sentChat = {}");
+  same("P170 H1: die gesendete Zeile kommt an und enthält kein '|'", [env.ev("(function() local ok = ns.Share.sendGuild(ns.Share.guildLine('Ziel a|b\\nZiel c')) return ok end)()"), env.ev("Mock.sentChat[1][1]").includes("|")], [true, false]);
+
+  // M1: Reservierung nur für offene Ziele, bei Heute-Zielen nur der Zuwachs, bei anderen Charakteren nur deren Bestand
+  env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate()");
+  const g1 = make(env, { id: "items", span: "long", param: 7001, target: 20 }).goal;
+  same("P170 M1: ein offenes Sammelziel reserviert, was schon da ist (5 von 20)", env.ev("ns.Needs.reserved(7001)"), 5);
+  env.exec(`ns.db.chars[ns.charKey()].bags[1].count = 25 ns.Goals.invalidate() ns.Needs.invalidate()`);
+  same("P170 M1: ist das Ziel erledigt (25 von 20), gibt es alles frei", env.ev("ns.Needs.reserved(7001)"), 0);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate()");
+  env.exec("ns.db.chars[ns.charKey()].bags[#ns.db.chars[ns.charKey()].bags + 1] = { id = 7002, count = 100, bag = 0, slot = 2, bound = false } ns.Goals.invalidate()");
+  make(env, { id: "items", span: "today", param: 7002, target: 50 });
+  same("P170 M1: ein Heute-Ziel mit 100 im Bestand reserviert nichts (der Startbestand zählt nie)", env.ev("ns.Needs.reserved(7002)"), 0);
+  env.exec("ns.db.chars[ns.charKey()].bags[2].count = 110 ns.Goals.invalidate() ns.Needs.invalidate()");
+  same("P170 M1: nach 10 neuen Stück reserviert es genau den Zuwachs (10)", env.ev("ns.Needs.reserved(7002)"), 10);
+  env.exec("ns.db.chars[ns.charKey()].bags[2].count = 160 ns.Goals.invalidate() ns.Needs.invalidate()");
+  same("P170 M1: ist der Zuwachs erreicht (60 von 50), gibt es frei", env.ev("ns.Needs.reserved(7002)"), 0);
+  env.exec(`ns.db.goals = {} table.insert(ns.db.goals, { id = "items", uid = "fremd1", char = "Twink-Testrealm", span = "long", param = 7001, target = 20, created = 1 }) ns.Goals.invalidate() ns.Needs.invalidate()`);
+  same("P170 M1: das Ziel eines anderen Charakters reserviert nur, was bei jenem liegt (12 in der Bank)", env.ev("ns.Needs.reserved(7001)"), 12);
+
+  // N1: Namen nur als ganze Wörter ersetzen
+  same("P170 N1: nur ganze Wörter werden ersetzt, nicht mitten im Wort", env.ev("ns.Diagnose.scrub('Waldläufer sagt Waldläufers xWaldläufer')"), "Charakter 2 sagt Waldläufers xWaldläufer");
+
+  // N6: bei schreibgeschützten Daten kommt ein entfernter Punkt nicht zurück
+  if (env.variant === "modern") {
+    env.exec("ns.Waypoint.set(1413, 0.4, 0.6, 'x', { kind = 'quest', id = 1 }) ns.dbReadOnly = true");
+    env.exec("ns.Waypoint.clear(true) Mock.userSetWaypoint(1413, 0.4, 0.6)");
+    same("P170 N6: schreibgeschützt: nach dem Entfernen gilt der alte Punkt nicht wieder als eigener", env.ev("ns.Waypoint.current() == nil"), true);
+    env.exec("ns.dbReadOnly = nil");
+  }
+  env.clean("P170 Gutachten Reserve");
+}
+
+function ablaufP170_GutachtenKannWeg(env) {
+  kannWegBoot(env);
+  const names = () => kannWeg(env).map((f) => f.title);
+  ok("P170 M1: ohne Ziel steht der Unbekannte Schlüssel bei 'Kann weg'", names().includes("Unbekannter Schlüssel"), names());
+  const g = make(env, { id: "items", span: "long", param: 9104, target: 50 }).goal;
+  env.exec("ns.Treasures.invalidate()");
+  ok("P170 M1: ein offenes Sammelziel auf denselben Gegenstand nimmt ihn aus 'Kann weg' aus", g !== null && !names().includes("Unbekannter Schlüssel"), names());
+  env.exec(`ns.Goals.update(${JSON.stringify(g.uid)}, { target = 1 }) ns.Treasures.invalidate()`);
+  ok("P170 M1: ist das Ziel erledigt, erscheint er wieder", names().includes("Unbekannter Schlüssel"), names());
+  env.clean("P170 Gutachten Kann weg");
+}
+
+function ablaufP170_GutachtenSozial(env) {
+  if (env.variant !== "modern") return;
+  p170SocEnv(env);
+  const trades = make(env, { id: "social", span: "long", param: "trades", target: 3 }).goal;
+  const step = env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == '${trades.uid}' then local s = e.result.steps[1] return { s.manual == true, s.hint } end end end)()`);
+  same("P170 M2: auch ein zählbares soziales Ziel hat einen Schritt zum Abhaken von Hand, mit dem Satz dazu", [step[0], /Zählt nicht\? Von Hand abhaken/.test(step[1])], [true, true]);
+  env.exec(`ns.Goals.tickStep('${trades.uid}', 'social', true)`);
+  same("P170 M2: der Haken von Hand erreicht das Ziel, auch ohne Zähler", p170Soc(env, trades.uid)[2], true);
+  env.exec(`ns.Goals.tickStep('${trades.uid}', 'social', false)`);
+  // zweites Signal beim Handel, ohne doppelt zu zählen
+  p170Trade(env, 1, 1);
+  env.fire("UI_INFO_MESSAGE", 1, "Handel abgeschlossen.");
+  same("P170 M2: TRADE_CLOSED und die Systemmeldung kurz hintereinander zählen einmal", p170Counter(env, "trades"), 1);
+  env.advance(6);
+  env.fire("UI_INFO_MESSAGE", 1, "Handel abgeschlossen.");
+  same("P170 M2: die Systemmeldung allein zählt als Handel", p170Counter(env, "trades"), 2);
+  env.fire("UI_INFO_MESSAGE", 1, "Etwas ganz anderes.");
+  same("P170 M2: eine andere Systemmeldung zählt nicht", p170Counter(env, "trades"), 2);
+
+  // N3: Emotes im Kampf: nur ein Zähler, fremde gar nicht, nichts gelesen
+  const emotes = make(env, { id: "social", span: "long", param: "emotes", target: 10 }).goal;
+  env.fire("CHAT_MSG_TEXT_EMOTE", "Du winkst.", "Waldläufer"); // außerhalb des Kampfes: der eigene Name wird gemerkt
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  for (let i = 0; i < 3; i++) env.fire("CHAT_MSG_TEXT_EMOTE", "Du jubelst.", "Waldläufer");
+  for (let i = 0; i < 2; i++) env.fire("CHAT_MSG_TEXT_EMOTE", "Fremder tanzt.", "Fremder");
+  same("P170 N3: im Kampf wird nichts gelesen und noch nichts gezählt", [env.reads(), p170Counter(env, "emotes")], [reads, 1]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("P170 N3: nach dem Kampf sind die drei eigenen Emotes eingerechnet, die fremden nicht", p170Soc(env, emotes.uid)[0], 4);
+  env.clean("P170 Gutachten Sozial");
+}
+
+function ablaufP170_GutachtenKarte(env) {
+  if (env.variant !== "modern") return;
+  p170Setup(env);
+  env.exec("Mock.userSetWaypoint(1413, 0.1, 0.9)");
+  p170StepButton(env);
+  p170ClickStep(env);
+  same("P170 M3: liegt ein fremder Kartenpunkt, wird er nicht still ersetzt: erst die Rückfrage", [p170Wp(env), env.ev("ns.Hub.ui.confirm:IsShown()"), env.ev("ns.Hub.ui.confirmText:GetText()")], [{ map: 1413, x: 0.1, y: 0.9 }, true, "Du hast schon einen Kartenpunkt gesetzt. Durch diesen ersetzen?"]);
+  env.exec("ns.Hub.ui.confirmNo._scripts.OnClick(ns.Hub.ui.confirmNo)");
+  same("P170 M3: 'Abbrechen' lässt den Punkt des Spielers", [p170Wp(env), env.ev("ns.Hub.ui.confirm:IsShown()")], [{ map: 1413, x: 0.1, y: 0.9 }, false]);
+  p170ClickStep(env);
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("P170 M3: nach 'Ersetzen' liegt der Punkt der Quest da", p170Wp(env), { map: 1413, x: 0.4, y: 0.6 });
+  p170ClickStep(env); // der eigene Punkt: kein Rückfragen, der zweite Klick entfernt
+  same("P170 M3: ein eigener Punkt braucht keine Rückfrage", [p170Wp(env), env.ev("ns.Hub.ui.confirm:IsShown()")], [false, false]);
+  p170ClickStep(env);
+  same("P170 M3: ohne vorhandenen Punkt setzt der Klick sofort", [p170Wp(env) !== false, env.ev("ns.Hub.ui.confirm:IsShown()")], [true, false]);
+  env.clean("P170 Gutachten Karte");
+}
+
+function ablaufP170_GutachtenZeile(env) {
+  p170NeedsEnv(env);
+  env.exec("Mock.enableAuctionator({ [7001] = 12000 }) ns.Prices.clear()");
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  p170NeedEntries(env);
+  const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, table.concat(en.tip, ' | ') } end end end)()");
+  ok("P170 N7: die Unterzeile nennt zuerst 'Liegt bei', dann 'Für'; der lange Weg-Satz steht nur im Tooltip", info[0].indexOf("Liegt bei") >= 0 && info[0].indexOf("Liegt bei") < info[0].indexOf("Für:") && !/Auktionshaus:/.test(info[0]) && /Auktionshaus:/.test(info[1]), info);
+  ok("P170 N8: der Tooltip sagt, dass Vorrat und Sammelziel zusammengezählt werden", /Vorräten und Sammelzielen/.test(info[1]), info[1]);
+  same("P170 N5: der Satz zum fehlenden Ort sagt 'beim nächsten Farmen'", /beim nächsten Farmen/.test(env.ev("ns.L.wpNoPlace")), true);
+  env.clean("P170 Gutachten Zeile");
 }
 
 const PLAN = [
@@ -19886,6 +20006,11 @@ const PLAN = [
   [ablaufP170_Sozial, BOTH], // 0.17.0 soziale Ziele: jede Unterart, fehlendes Ereignis, Datenschutz, Teilen, Assistent, Katalog
   [ablaufP170_Weitersagen, BOTH], // 0.17.0 Weitersagen: lesbarer Text, Gildenchat nur auf Klick, Länge, Rückfrage, Kampf
   [ablaufP170_FehlerMelden, BOTH], // 0.17.0 Fehler melden: Fehlerprotokoll, Text ohne Namen, Fenster, Kampf
+  [ablaufP170_Gutachten, BOTH], // 0.17.0 nach dem Gutachten: Chatzeile, Reservierung, Namen, schreibgeschützter Speicher
+  [ablaufP170_GutachtenKannWeg, BOTH], // 0.17.0 nach dem Gutachten: Kann weg mit Reservierung
+  [ablaufP170_GutachtenSozial, BOTH], // 0.17.0 nach dem Gutachten: Haken von Hand, zweites Handelssignal, Emotes im Kampf
+  [ablaufP170_GutachtenKarte, BOTH], // 0.17.0 nach dem Gutachten: Rückfrage vor dem Ersetzen eines fremden Kartenpunkts
+  [ablaufP170_GutachtenZeile, BOTH], // 0.17.0 nach dem Gutachten: Unterzeile von Besorgen, Texte
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

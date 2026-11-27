@@ -430,8 +430,17 @@ local function replaceAll(text, from, to)
       out[#out + 1] = string.sub(text, position)
       break
     end
-    out[#out + 1] = string.sub(text, position, a - 1)
-    out[#out + 1] = to
+    -- nur ganze Wörter: davor und danach darf kein Buchstabe, keine Ziffer und kein Umlaut stehen
+    local function wordChar(c)
+      return c ~= "" and (string.find(c, "[%w_]") ~= nil or string.byte(c) >= 128)
+    end
+    local before, after = a > 1 and string.sub(text, a - 1, a - 1) or "", string.sub(text, b + 1, b + 1)
+    if wordChar(before) or wordChar(after) then
+      out[#out + 1] = string.sub(text, position, b)
+    else
+      out[#out + 1] = string.sub(text, position, a - 1)
+      out[#out + 1] = to
+    end
     position = b + 1
   end
   return table.concat(out)

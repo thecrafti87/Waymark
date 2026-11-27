@@ -1152,7 +1152,7 @@ M.defaultEvents = {
   "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", -- 0.16.0 (Farmplätze)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
   "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", -- 0.15.1 (Vorführmodus)
-  "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE", -- 0.17.0 (soziale Ziele; in "alt" gibt es sie nicht)
+  "UI_INFO_MESSAGE", "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE", -- 0.17.0 (soziale Ziele; in "alt" gibt es sie nicht)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
 }
 
@@ -2820,9 +2820,10 @@ local function installSocialApi(variant, opts)
   function IsInGuild() read() return M.guild end
   function IsInGroup() read() return M.inGroup end
   -- 0.17.0 (Weitersagen): SendChatMessage schreibt in M.sentChat ({ text, Kanal }); opts.noChat lässt die Funktion fehlen; GetGuildInfo nennt M.guildName
+  ERR_TRADE_COMPLETE = "Handel abgeschlossen."
   M.sentChat, M.guildName = {}, "Die Testgilde"
   if not opts.noChat then
-    function SendChatMessage(text, channel) read() M.sentChat[#M.sentChat + 1] = { text, channel } end
+    function SendChatMessage(text, channel) read() if string.find((string.gsub(text, "||", "")), "|", 1, true) then error("SendChatMessage: ungueltiges Steuerzeichen |", 2) end M.sentChat[#M.sentChat + 1] = { text, channel } end
   end
   function GetGuildInfo(unit) read() if M.guild then return M.guildName, "Mitglied", 1 end return nil end
   if variant == "modern" and not opts.noFriends then
@@ -2960,7 +2961,7 @@ function M.setup(variant, opts)
     M.knownEvents.TRADE_SKILL_LIST_UPDATE = nil
     M.knownEvents.PLAYER_INTERACTION_MANAGER_FRAME_SHOW = nil
     M.knownEvents.PLAYER_INTERACTION_MANAGER_FRAME_HIDE = nil
-    for _, e in ipairs({ "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE" }) do M.knownEvents[e] = nil end
+    for _, e in ipairs({ "UI_INFO_MESSAGE", "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE" }) do M.knownEvents[e] = nil end
     if opts.profApi == "professions" then installProfessionsList() end
   end
 end
