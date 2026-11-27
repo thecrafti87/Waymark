@@ -543,15 +543,26 @@ local function collect()
     end
     -- 0.16.2: "So wird die Zeit geschätzt" ist keine eigene Liste mehr: es steht im Tooltip der Zeitknöpfe (Hub.budgetTip)
     -- "Besorgen" (0.16.2, früher "Einkaufsliste" im Reiter Schätze): was du beim Händler kaufen willst (nur wenn die Hilfe an ist)
-    if ns.Act.enabled("shopping") then
-      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.shopHeading, L.shopHeadingCaps) }
+    -- 0.17.0: der Abschnitt wird zur Materialübersicht: was deine Ziele noch brauchen und wo es schon liegt (Needs.entries), darunter die Einkaufsliste
+    -- für den Händler (nur wenn die Hilfe an ist). Was auf der Liste steht und zugleich ein Ziel braucht, steht oben mit dem Ziel, nicht noch einmal unten.
+    do
+      local head = { kind = "heading", tone = "ochre", text = headingText(L.shopHeading, L.shopHeadingCaps), needsHead = true }
+      entries[#entries + 1] = head
       explainNote(entries, L.shopExplain)
-      local list = ns.Shopping.list()
-      if #list == 0 then
-        entries[#entries + 1] = { kind = "note", text = L.shopEmpty }
-      end
-      for _, item in ipairs(list) do
-        entries[#entries + 1] = { kind = "shop", item = item }
+      local needCount = ns.Needs and ns.Needs.entries(entries) or 0
+      head.count = needCount > 0 and needCount or nil
+      if ns.Act.enabled("shopping") then
+        local list = ns.Shopping.list()
+        local shown = 0
+        for _, item in ipairs(list) do
+          if not (ns.Needs and ns.Needs.covers(item.id)) then
+            entries[#entries + 1] = { kind = "shop", item = item }
+            shown = shown + 1
+          end
+        end
+        if shown == 0 and needCount == 0 then
+          entries[#entries + 1] = { kind = "note", text = L.shopEmpty }
+        end
       end
     end
   elseif state.tab == "treasures" then
@@ -3342,6 +3353,22 @@ function Hub.openMenu()
   fitToScreen(ui.menu)
   ui.menu:Show()
   Hub.refreshMenu()
+end
+
+-- 0.17.0: öffnet Heute und scrollt zum Abschnitt "Besorgen" (die Materialübersicht). Im Kampf öffnet nichts.
+function Hub.showNeeds()
+  Hub.openTab("today")
+  if not (ui.frame and ui.frame:IsShown()) then
+    return false
+  end
+  Hub.refresh()
+  for index, entry in ipairs(Hub.entries()) do
+    if entry.needsHead then
+      Hub.scrollTo(index - 1)
+      return true
+    end
+  end
+  return false
 end
 
 -- Schließt beide Menüfelder ("…" und "Meine Ziele"), das Hauptfenster bleibt

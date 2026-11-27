@@ -840,7 +840,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -17214,7 +17214,7 @@ function ablaufP150_Gutachten(env) {
 // 0.15.1 Vorführmodus: alle Fenster nacheinander, mit Bildschirmfoto
 // ---------------------------------------------------------------------------
 
-const SHOW_KEYS = ["hub_today", "hub_treasures", "hub_stock", "hub_farm", "hub_gold", "bar", "wizard", "library", "library_fit", "planner", "share_give", "share_take", "link", "tiny", "menu", "goal_menu"];
+const SHOW_KEYS = ["hub_today", "hub_treasures", "hub_stock", "hub_farm", "hub_gold", "bar", "wizard", "library", "library_fit", "planner", "share_give", "share_take", "link", "tiny", "menu", "goal_menu", "hub_needs"];
 // Was das Vorführen nie verändern darf (nur ansehen): Ziele, Einstellungen, Verlauf, Merker
 // (die Zeitmessung "eta" der Ziele und leere Merkfelder je Charakter schreibt das Spiel ohnehin fort, auch ohne Vorführen: sie bleiben außen vor)
 const showSnap = (env) => env.ev(`(function() local out = {} for _, k in ipairs({ "goals", "settings", "history", "carryOver", "skipped", "activeByChar", "dismissed", "shopping", "farmPrices", "farmIgnored" }) do out[k] = ns.db[k] end
@@ -17313,6 +17313,7 @@ function ablaufP151_Vorfuehren(env) {
     tiny: "ns.FarmTiny.ui.frame:IsShown() and not ns.LinkBox.isOpen()",
     menu: "ns.Hub.ui.menu:IsShown() and ns.Hub.ui.frame:IsShown() and not ns.Hub.ui.goalMenu:IsShown()",
     goal_menu: "ns.Hub.ui.goalMenu:IsShown() and ns.Hub.ui.frame:IsShown() and not ns.Hub.ui.menu:IsShown()",
+    hub_needs: "ns.Hub.currentTab() == 'today' and ns.Hub.ui.frame:IsShown()", // 0.17.0: Heute, Abschnitt Besorgen
   };
   for (let i = 0; i < N; i++) {
     const key = SHOW_KEYS[i];
@@ -17411,10 +17412,10 @@ function ablaufP151_Grenzen(env) {
   showBoot(env, { language: "en", farm: false, boot: { opts: { noScreenshot: true } } });
   same("P151 Grenzen: ohne Screenshot() gibt es die Funktion nicht", env.ev("C.has('Screenshot')"), false);
   env.slash("/goalhub showcase");
-  ok("P151 Grenzen: Englisch: Start und Hinweis", env.chat().includes("GoalHub now shows 15 windows in turn") && env.chat().includes("did not take the screenshot by itself"), env.chat());
+  ok("P151 Grenzen: Englisch: Start und Hinweis", env.chat().includes("GoalHub now shows 16 windows in turn") && env.chat().includes("did not take the screenshot by itself"), env.chat());
   env.advance(1.3);
   same("P151 Grenzen: ohne Screenshot() sofort 'von Hand' (englisch)", [showBarText(env), env.ev("Mock.screenshotCalls")],
-    ["Step 1 of 15: Main window: Today – press the Print Screen key now", 0]);
+    ["Step 1 of 16: Main window: Today – press the Print Screen key now", 0]);
   // Kampfbeginn mitten im Warten: sofort abbrechen, alles zu
   env.exec("Mock.setCombat(true)");
   same("P151 Kampf: Abbruch sofort, alles geschlossen", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, bar: true }]);
@@ -17442,7 +17443,7 @@ function ablaufP151_Grenzen(env) {
   env.exec("Screenshot = function() error('geschützt') end");
   env.slash("/goalhub showcase");
   env.advance(1.3);
-  same("P151 Fehler: Screenshot() wirft: von Hand, kein Fehler nach außen", [showBarText(env).startsWith("Step 1 of 15"), showBool(env, "ns.Showcase.ui.next:IsShown()")], [true, true]);
+  same("P151 Fehler: Screenshot() wirft: von Hand, kein Fehler nach außen", [showBarText(env).startsWith("Step 1 of 16"), showBool(env, "ns.Showcase.ui.next:IsShown()")], [true, true]);
   env.exec("ns.Showcase.abort('user')");
   env.advance(5);
   // Das Spiel meldet einen Fehler: von Hand
@@ -19189,6 +19190,126 @@ function ablaufP170_KarteFarmplatz(env) {
   env.clean("P170 Farmplatz");
 }
 
+// ---------------------------------------------------------------------------
+// 0.17.0 Baustein 2: Materialübersicht (Heute: Besorgen)
+// ---------------------------------------------------------------------------
+
+function p170NeedsEnv(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()
+    Mock.defineItem(7001, { name = "Mithrilbarren", quality = 1, sellPrice = 30000, stack = 20, classID = 7 })
+    Mock.defineItem(7002, { name = "Grosser Heiltrank", quality = 1, sellPrice = 100, stack = 20, classID = 0 })
+    Mock.defineItem(7003, { name = "Kraeuterbluete", quality = 1, sellPrice = 100, stack = 20, classID = 7 })
+    local me = ns.db.chars[ns.charKey()]
+    me.bags = { { id = 7001, count = 5, bag = 0, slot = 1, bound = false } }
+    ns.db.chars["Twink-Testrealm"] = { name = "Twink", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = { bags = time() - 3 * 86400, bank = time() - 3 * 86400 },
+      bags = {}, bank = { { id = 7001, count = 12, bag = 5, slot = 1, bound = false } }, mail = {} }
+    ns.Goals.invalidate()`);
+}
+const p170Needs = (env) => env.ev("(function() local d = ns.Needs.collect() local t = {} for _, r in ipairs(d.rows) do local g = {} for _, goal in ipairs(r.goals) do g[#g + 1] = goal.title end t[#t + 1] = { id = r.id, need = r.need, have = r.have, lack = r.lack, toMove = r.toMove, way = r.way.key, goals = #r.goals, onShop = r.onShop } end return { rows = t, total = d.total or false, noPrice = d.noPrice } end)()");
+const p170NeedEntries = (env) => {
+  env.exec("ns.Hub.show() ns.Hub.setTab('today') ns.Hub.refresh()");
+  return env.ev("(function() local t = {} for i, e in ipairs(ns.Hub.entries()) do t[#t + 1] = { e.kind, e.needItem or false, e.needGoal or false, e.needView or false, e.needEmpty or false, e.needsHead or false, e.title or e.text or false } end return t end)()");
+};
+
+function ablaufP170_BesorgenLeer(env) {
+  p170NeedsEnv(env);
+  env.exec("ns.db.chars['Twink-Testrealm'] = nil ns.Goals.invalidate() ns.Needs.invalidate()");
+  same("P170 Besorgen: ohne Ziele mit Material gibt es keinen Bedarf", env.ev("#ns.Needs.collect().rows"), 0);
+  const e = p170NeedEntries(env);
+  const empty = e.filter((x) => x[4]);
+  same("P170 Besorgen leer: eine Karte 'Deine Ziele brauchen gerade nichts.' mit dem nächsten Schritt", [empty.length, empty[0] && empty[0][6]], [1, "Deine Ziele brauchen gerade nichts."]);
+  ok("P170 Besorgen leer: der Hinweis nennt den Reiter Stand", /Reiter Stand/.test(env.ev("ns.L.needEmptyHint")));
+  env.exec("(function() for i, en in ipairs(ns.Hub.entries()) do if en.needEmpty then en.action() end end end)()");
+  same("P170 Besorgen leer: der Knopf führt in den Reiter Stand", env.ev("ns.Hub.currentTab()"), "stock");
+  env.clean("P170 Besorgen leer");
+}
+
+function ablaufP170_Besorgen(env) {
+  p170NeedsEnv(env);
+  env.exec("Mock.enableAuctionator({ [7001] = 12000, [7003] = 500 }) ns.Prices.clear()");
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  const one = p170Needs(env);
+  same("P170 Bedarf: ein Gegenstands-Ziel braucht 20, ihr habt 17 (5 hier, 12 beim Twink), es fehlen 3 und 12 liegen woanders",
+    [one.rows[0].need, one.rows[0].have, one.rows[0].lack, one.rows[0].toMove], [20, 17, 3, 12]);
+  same("P170 Bedarf: bester Weg bei Preis aus dem Auktionshaus", one.rows[0].way, "auction");
+  same("P170 Summe: 'Alles kaufen' = 3 mal 12000", one.total, 36000);
+  const e = p170NeedEntries(env);
+  const row = e.find((x) => x[1] === 7001);
+  ok("P170 Heute: eine Zeile je Gegenstand in 'Besorgen'", row !== undefined && row[0] === "gold", e);
+  const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, en.where, table.concat(en.tip, ' | ') } end end end)()");
+  ok("P170 Zeile: 'Für: ...', 'Liegt bei: ... Twink ...' und Weg stehen darin", /Für: /.test(info[0]) && /Twink/.test(info[0]) && /Auktionshaus/.test(info[0]), info);
+  ok("P170 Zeile: Datenalter des anderen Charakters (vor 3 Tagen)", /vor 3 Tagen/.test(info[0]), info[0]);
+  same("P170 Zeile rechts: Fehlmenge", info[1], "3 fehlen");
+  ok("P170 Tooltip nennt gebraucht, vorhanden und fehlt sowie das Verschieben per Post", /Gebraucht: 20/.test(info[2]) && /per Post/.test(info[2]), info[2]);
+  ok("P170 Summenzeile unten", e.some((x) => x[0] === "note" && /Alles im Auktionshaus kaufen kostet etwa/.test(String(x[6]))), e.filter((x) => x[0] === "note"));
+  same("P170 die Überschrift Besorgen trägt die Zahl und den Anker", e.filter((x) => x[5]).length, 1);
+
+  // Mehrere Ziele brauchen dasselbe: der Vorrat zählt dazu
+  const sv = env.ev("(function() local g, err = ns.Supply.save(nil, 'Onyxia', nil, { [7001] = 10, [7002] = 5 }) return g and g.uid or err end)()");
+  ok("P170 Vorrat angelegt", typeof sv === "string" && sv.length > 0, sv);
+  const two = p170Needs(env);
+  const r7001 = two.rows.find((r) => r.id === 7001);
+  same("P170 zwei Ziele brauchen Mithril: Vorrat 10 plus Sammelziel 20 = 30, beide Ziele stehen bei der Zeile", [r7001.need, r7001.goals], [30, 2]);
+  // Rezept bekannt: Zutaten kommen als eigene Zeilen
+  env.exec("ns.db.recipes = { [7002] = { by = 'Alchemie', makes = 1, reagents = { [7003] = 2 } } } ns.Goals.invalidate()");
+  const three = p170Needs(env);
+  const heal = three.rows.find((r) => r.id === 7002);
+  const herb = three.rows.find((r) => r.id === 7003);
+  same("P170 Rezept bekannt: der Trank wird hergestellt, seine Zutat steht als eigene Zeile (5 Tränke mal 2)", [heal.way, herb.need, herb.lack], ["craft", 10, 10]);
+  ok("P170 Summe zählt die Zutat, nicht den Trank (nie doppelt)", three.total === 13 * 12000 + 10 * 500, three.total);
+  env.exec("ns.db.recipes = {} ns.Goals.invalidate()");
+  same("P170 Rezept unbekannt: der Trank bleibt eine Zeile, keine Zutatenzeile", p170Needs(env).rows.some((r) => r.id === 7003), false);
+
+  // Ansicht nach Ziel
+  env.exec("ns.Needs.view = 'goal'");
+  const byGoal = p170NeedEntries(env);
+  same("P170 Nach Ziel: eine Kopfzeile je Ziel (2), die Gegenstände darunter", [byGoal.filter((x) => x[2]).length, byGoal.filter((x) => x[1] !== false).length >= 3], [2, true]);
+  env.exec("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needView then en.action() end end end)()");
+  same("P170 Umschalter: zurück nach Gegenstand", env.ev("ns.Needs.view"), "item");
+
+  // Reservierung: gemeinsam für Wertvolles
+  same("P170 Reservierung: Needs.reserved(7001) = Vorrat 10 + Sammelziel 20", env.ev("ns.Needs.reserved(7001)"), 30);
+  const valuables = () => env.ev("(function() ns.Treasures.invalidate() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 7001 then return true end end return false end)()");
+  same("P170 Wertvolles bietet nichts an, was die Ziele brauchen", valuables(), false);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate() ns.Treasures.invalidate()");
+  same("P170 ohne die Ziele ist es wieder verkäuflich (die Reservierung war der Grund)", valuables(), true);
+
+  // Einkaufsliste: gedeckter Eintrag steht oben, mit "Von der Liste nehmen"
+  make(env, { id: "items", span: "long", param: 7003, target: 10 });
+  env.exec("ns.Act.setEnabled('shopping', true) ns.Shopping.add(7003, 10, 'Test') ns.Shopping.add(7002, 2, 'Nur Liste')");
+  const shop = p170NeedEntries(env);
+  same("P170 Einkaufsliste: ein Eintrag mit Ziel steht oben (Weg Händler), nicht noch einmal als Händlerzeile", [shop.filter((x) => x[0] === "shop").length, p170Needs(env).rows.find((r) => r.id === 7003).way], [1, "vendor"]);
+  env.exec("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7003 and en.action then en.action() end end end)()");
+  same("P170 'Von der Liste nehmen' entfernt nur den Eintrag", env.ev("ns.Shopping.get(7003) == nil and ns.Shopping.get(7002) ~= nil"), true);
+
+  // Vorführmodus: die Station 'Besorgen' zeigt Heute und scrollt zum Abschnitt
+  env.exec("ns.Hub.setTab('stock')");
+  same("P170 Vorführmodus: die Station hub_needs öffnet Heute und findet den Abschnitt Besorgen", [env.ev("(function() for _, st in ipairs(ns.Showcase.stations) do if st.key == 'hub_needs' then st.open() return ns.Hub.currentTab() end end end)()"), env.ev("ns.Hub.showNeeds()")], ["today", true]);
+
+  // Kampf: nichts wird neu gerechnet oder gelesen
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec("ns.Needs.collect() ns.Needs.entries({})");
+  same("P170 im Kampf liest die Materialübersicht nichts", env.reads(), reads);
+  env.exec("Mock.setCombat(false)");
+
+  // Vorratsfenster: Knopf führt nach Besorgen
+  env.exec("ns.Supply.save(nil, 'Onyxia 2', nil, { [7001] = 3 }) ns.SupplyWindow.open()");
+  same("P170 Vorratsfenster: der Knopf 'Alles in Besorgen ansehen' ist da", env.ev("ns.SupplyWindow.ui.needs ~= nil and ns.SupplyWindow.ui.needs:IsShown()"), true);
+  env.exec("ns.SupplyWindow.ui.needs._scripts.OnClick(ns.SupplyWindow.ui.needs)");
+  same("P170 Vorratsfenster: Klick zeigt Heute und schließt das Fenster", [env.ev("ns.Hub.currentTab()"), env.ev("ns.SupplyWindow.ui.frame:IsShown()")], ["today", false]);
+
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.Hub.setTab('today') ns.Hub.refresh()`);
+    same(`P170 ${lang}: Besorgen ohne fehlenden Text`, brokenTexts(env), []);
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.clean("P170 Besorgen");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -19487,6 +19608,8 @@ const PLAN = [
   [ablaufP170_KarteQuest, BOTH], // 0.17.0 Auf der Karte zeigen: Quest-Schritt, eigener und fremder Punkt, Kampf, erledigt
   [ablaufP170_KarteOhneSchnittstelle, ["modern"]], // 0.17.0 ohne C_Map
   [ablaufP170_KarteFarmplatz, BOTH], // 0.17.0 Position der Farmplätze, Knopf in Gold
+  [ablaufP170_BesorgenLeer, BOTH], // 0.17.0 Materialübersicht: leerer Zustand
+  [ablaufP170_Besorgen, BOTH], // 0.17.0 Materialübersicht: Bedarf, Rezepte, Ansichten, Reservierung, Einkaufsliste, Kampf, Vorratsfenster
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

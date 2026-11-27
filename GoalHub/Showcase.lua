@@ -276,6 +276,17 @@ local STATIONS = {
       return Hub.ui.goalMenu ~= nil and Hub.ui.goalMenu:IsShown() == true
     end,
   },
+  (function() -- ganz am Ende: so verschieben sich die Nummern der anderen Stationen nicht
+    -- 0.17.0: "Besorgen" (die Materialübersicht) ist ein Abschnitt in Heute; der Rundgang zeigt ihn mit einer eigenen Station
+    local station = hubTab("hub_needs", "today", "tabToday")
+    station.title = function()
+      return L.showStNeeds
+    end
+    station.open = function()
+      Hub.showNeeds()
+    end
+    return station
+  end)(),
 }
 Showcase.stations = STATIONS
 

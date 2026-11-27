@@ -163,7 +163,7 @@ local function run(ctx)
     if here < 0 then
       here = 0
     end
-    local all = group.all - (ns.Supply and ns.Supply.reserveOf(id) or 0)
+    local all = group.all - (ns.Needs and ns.Needs.reserved(id) or 0)
     if all < 0 then
       all = 0
     end

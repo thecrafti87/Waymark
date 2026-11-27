@@ -167,14 +167,14 @@ local function buildContext()
   -- eigene Charaktere den Bedarf nicht schon decken. "Wertvolles" bietet nur den Überschuss darüber an; "Kann weg" meldet einen Gegenstand gar nicht,
   -- solange der Vorrat ihn noch braucht (dort geht es um Quest-Gegenstände, nicht um Mengen).
   function ctx.shared.reserveFor(id)
-    if not ns.Supply then
+    if not ns.Needs then
       return 0
     end
     local recs = {}
     for _, other in ipairs(ctx.others) do
       recs[#recs + 1] = other.rec
     end
-    return ns.Supply.reserveHere(id, recs)
+    return ns.Needs.reservedHere(id, recs) -- 0.17.0: eine gemeinsame Reservierung (Vorräte und Gegenstands-Ziele)
   end
   -- Ruft fn(item, where) für Taschen, Bank und Post eines Charakters auf
   function ctx.eachItem(char, fn)

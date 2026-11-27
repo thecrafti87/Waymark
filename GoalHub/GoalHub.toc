@@ -46,6 +46,7 @@ Goals\Raid.lua
 Goals\Free.lua
 Goals\GearSet.lua
 Goals\Supply.lua
+Goals\Needs.lua
 Goals\Guide.lua
 Goals\Share.lua
 Farm\Session.lua
