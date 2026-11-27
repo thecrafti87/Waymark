@@ -5,6 +5,7 @@ local ADDON, ns = ...
 -- Graue Gegenstände werden zu einem einzigen Fund "Plunder verkaufen" gebündelt.
 -- Angelegte Gegenstände (stehen nicht in Taschen) und Gegenstände, die "Bessere Ausrüstung" meldet, fehlen hier.
 -- 0.11.1: Zutaten, die die Regel "Material" zum Behalten meldet (ctx.shared.keep), werden nicht zugleich zum Verkauf angeboten.
+-- 0.16.1: Gegenstände und Zutaten, die ein Raid-Vorrat noch braucht (Supply.reserveMap), werden nur als Überschuss angeboten.
 -- Die Plunder-Summe zählt nur, was in den Taschen liegt: Bank und Post kann man nicht an einem Händler verkaufen.
 
 local Compat = ns.Compat
@@ -60,6 +61,11 @@ local function run(ctx)
   local finds = {}
   for _, id in ipairs(order) do
     local group = groups[id]
+    -- 0.16.1: was ein Raid-Vorrat noch braucht, wird nicht angeboten; nur der Überschuss darüber
+    group.count = group.count - (ctx.shared.reserveFor and ctx.shared.reserveFor(id) or 0)
+    if group.count <= 0 then
+      group.count = 0
+    end
     -- 0.11.1-f: die eine Bewertung (Prices.value, mit Abzug des Auktionshauses), nicht mehr die ältere Preisfolge ohne Gebühr
     local price, source = ns.Prices.value(id)
     price = price or 0 -- Daten noch nicht da: diesmal kein Fund
@@ -71,7 +77,7 @@ local function run(ctx)
       end
     end
     local total = price * group.count
-    if total >= minValue and total > 0 then
+    if group.count > 0 and total >= minValue and total > 0 then
       local key = auction and "valReasonAuction" or (source == "own" and "valReasonOwn" or "valReasonVendor")
       local score = 30 + math.min(30, math.floor(total / minValue * 5))
       finds[#finds + 1] = Treasures.newFind(RULE, id, group.first.item.link, group.first.where, {

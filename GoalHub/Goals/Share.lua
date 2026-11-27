@@ -6,6 +6,7 @@ local ADDON, ns = ...
 --   GH1:lib:<Schlüssel>                         ein Ziel aus der Zielbibliothek (kurz: nur der Schlüssel des Eintrags)
 --   GH1:<art>:<zeitraum>:<param>:<ziel>:<modus>:<text>   ein freies Ziel mit seinen Werten (art = Art des Ziels, zeitraum long oder today)
 --   GH1:set:<Name>:<Platz>=<Nummer>,...         ein Ausrüstungsset (das Format aus 0.14.0, bleibt gültig)
+--   GH1:supply:<Name>:<Ereignis>:<Nummer>=<Menge>,...   ein Raid-Vorrat (0.16.1; höchstens 40 Dinge, Menge 1 bis 999, Ereignis leer oder ein bekannter Schlüssel)
 -- Texte in den Feldern sind mit %XX kodiert (Doppelpunkt, Komma, Gleichheitszeichen, Prozent, senkrechter Strich, Steuerzeichen).
 --
 -- Sicherheit: Der Text wird nur zerlegt (Muster, Zahlen, Zeichenketten), nie als Code ausgeführt (kein load, kein loadstring). Länge
@@ -18,6 +19,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Goals = ns.Goals
 local GearSet = ns.GearSet
+local Supply = ns.Supply
 local Gear = ns.Gear
 local Compat = ns.Compat
 
@@ -95,7 +97,7 @@ function Share.shareable()
   for _, goal in ipairs(ns.db and ns.db.goals or {}) do
     if type(goal) == "table" and type(goal.id) == "string" and (goal.char == key or goal.char == "*") then
       local def = Goals.defs[goal.id]
-      local sharable = goal.id == "gearset" or goal.id == "guide" or ARTS[goal.id] ~= nil
+      local sharable = goal.id == "gearset" or goal.id == "supply" or goal.id == "guide" or ARTS[goal.id] ~= nil
       if def and sharable then
         local label = titles[goal] or goal.text or goal.param or L[def.titleKey]
         out[#out + 1] = { goal = goal, uid = goal.uid, label = tostring(label) }
@@ -123,6 +125,13 @@ local function lineFor(goal, ctx)
       return nil
     end
     return GearSet.exportText(goal.param, goal.slots)
+  end
+  if goal.id == "supply" then
+    -- ein Vorrat geht immer mit seinen Dingen, nie über den kurzen Schlüssel des Katalogs (er kann geändert sein)
+    if type(goal.items) ~= "table" then
+      return nil
+    end
+    return table.concat(Supply.exportLines(goal.param, goal.event, goal.items, MAX_LINE), "\n")
   end
   local libKey = ns.Library and ns.Library.keyForGoal and ns.Library.keyForGoal(goal, ctx) or nil
   if libKey then
@@ -173,12 +182,22 @@ function Share.exportText(uids, title)
   for _, item in ipairs(Share.shareable()) do
     if wanted == nil or wanted[item.uid] then
       local line = lineFor(item.goal, ctx)
-      -- Der Text hält die Grenzen des Einlesens ein: keine Zeile über MAX_LINE, nicht mehr als MAX_TEXT Zeichen, nicht mehr als MAX_GOALS Ziele
-      local size = line and (#line + 1) or 0 -- in Bytes, wie der Parser die Zeilenlänge misst
-      if line and size <= MAX_LINE and total + size <= Share.MAX_TEXT and count < Share.MAX_GOALS then
-        lines[#lines + 1] = line
+      -- Der Text hält die Grenzen des Einlesens ein: keine Zeile über MAX_LINE, nicht mehr als MAX_TEXT Zeichen, nicht mehr als MAX_GOALS Ziele.
+      -- Ein langer Vorrat besteht aus mehreren Zeilen (Supply.exportLines); passt nicht alles, wird er ganz weggelassen und als "nicht geteilt" gezählt.
+      local pieces, size, fits = {}, 0, line ~= nil
+      for piece in string.gmatch(line or "", "[^\n]+") do
+        pieces[#pieces + 1] = piece
+        size = size + #piece + 1 -- in Bytes, wie der Parser die Zeilenlänge misst
+        if #piece + 1 > MAX_LINE then
+          fits = false
+        end
+      end
+      if fits and #pieces > 0 and total + size <= Share.MAX_TEXT and count + #pieces <= Share.MAX_GOALS then
+        for _, piece in ipairs(pieces) do
+          lines[#lines + 1] = piece
+        end
         total = total + size
-        count = count + 1
+        count = count + #pieces
       else
         skipped = skipped + 1
       end
@@ -324,6 +343,11 @@ function Share.parse(text)
           if string.match(key, "^[%w_]+$") and #key <= 40 then
             item = { kind = "lib", key = key, label = key }
           end
+        elseif art == "supply" then
+          local parsed = Supply.parseExport(line)
+          if parsed and parsed.name and next(parsed.items) ~= nil then
+            item = { kind = "supply", name = parsed.name, event = parsed.event, items = parsed.items, label = parsed.name }
+          end
         elseif art == "set" then
           local parsed = GearSet.parseExport(line)
           if parsed and parsed.name and next(parsed.slots) ~= nil then
@@ -434,6 +458,26 @@ local function check(item, ctx)
       return "exists"
     end
     return "unknown", err
+  elseif item.kind == "supply" then
+    local name, err = GearSet.cleanName(item.name)
+    if not name then
+      return "unknown", err
+    end
+    if Supply.count(Supply.cleanItems(item.items)) == 0 then
+      return "unknown", "supErrEmpty"
+    end
+    for _, other in ipairs(Supply.listFor(ctx.myKey)) do
+      if other.param == name then
+        return "exists"
+      end
+    end
+    if #Supply.listFor(ctx.myKey) >= Supply.MAX_SUPPLIES then
+      return "unknown", "supErrMany"
+    end
+    if not Goals.offer("supply", "long", ctx) then
+      return "unknown", "goalErrKind"
+    end
+    return "new"
   elseif item.kind == "set" then
     local name, err = GearSet.cleanName(item.name)
     if not name then
@@ -462,6 +506,8 @@ local function itemSignature(item)
     return "lib:" .. item.key
   elseif item.kind == "set" then
     return "set:" .. item.name
+  elseif item.kind == "supply" then
+    return "supply:" .. item.name
   end
   local f = item.fields
   return table.concat({ "goal", f.id, f.span, tostring(f.param), tostring(f.target), tostring(f.mode), tostring(f.text) }, "|")
@@ -480,12 +526,21 @@ function Share.preview(parsed)
   local ctx = Goals.buildContext()
   local out = { rows = {}, new = 0, exists = 0, unknown = parsed.unknown or 0 }
   local seenNew = {}
+  local newSupplies = 0
   for _, item in ipairs(parsed.items) do
     local status, why = "unknown", "goalErrKind"
     if ctx.me and ctx.myKey then
       status, why = check(item, ctx)
     else
       why = "reasonGoalNoData"
+    end
+    -- Vorräte: höchstens 10 je Charakter, die neuen aus diesem Text zählen mit
+    if status == "new" and item.kind == "supply" then
+      if #Supply.listFor(ctx.myKey) + newSupplies >= Supply.MAX_SUPPLIES then
+        status, why = "unknown", "supErrMany"
+      else
+        newSupplies = newSupplies + 1
+      end
     end
     -- Dieselbe Zeile zweimal im Text: das zweite Mal ist es "schon vorhanden" (angelegt wird es nur einmal)
     if status == "new" then
@@ -535,6 +590,8 @@ function Share.apply(parsed)
         local fields = resolveFields(item, ctx)
         fields.char = (Goals.defs[fields.id] and Goals.defs[fields.id].scope == "account") and "*" or ctx.myKey
         goal = Goals.create(fields)
+      elseif item.kind == "supply" then
+        goal = Supply.save(nil, item.name, item.event, item.items)
       elseif item.kind == "set" then
         goal = GearSet.save(nil, item.name, usableSlots(item.slots))
       end

@@ -236,6 +236,10 @@ add({ key = "raid_resist", cat = "raid", title = "libRaidResist", why = "libRaid
   { key = "find", check = { "manual" }, text = "libRaidResistFind", kind = "other" },
   { key = "get", check = { "manual" }, text = "libRaidResistGet", kind = "buy" },
 } })
+-- Raid-Vorrat (0.16.1): legt ein Ziel "supply" mit den Vorschlägen des Ereignisses für diese Rolle an (Goals/Supply.lua); danach lässt es sich im Fenster Raid-Vorrat ändern
+add({ key = "supply_onyxia_tank", cat = "raid", titleFmt = "libSupplyTank", argKey = "calOnyxia", why = "libSupplyWhy", goal = { id = "supply", event = "onyxia", role = "tank" } })
+add({ key = "supply_onyxia_healer", cat = "raid", titleFmt = "libSupplyHealer", argKey = "calOnyxia", why = "libSupplyWhy", goal = { id = "supply", event = "onyxia", role = "healer" } })
+add({ key = "supply_onyxia_dps", cat = "raid", titleFmt = "libSupplyDps", argKey = "calOnyxia", why = "libSupplyWhy", goal = { id = "supply", event = "onyxia", role = "dps" } })
 add({ key = "stock_titans", cat = "raid", titleFmt = "libStockTitle", argKey = "libStockTitans", why = "libStockWhy",
   goal = { id = "items", param = 13510, target = 3, span = "long" } })
 add({ key = "stock_wisdom", cat = "raid", titleFmt = "libStockTitle", argKey = "libStockWisdom", why = "libStockWhy",
@@ -501,7 +505,12 @@ local function wantedGoal(entry)
     return { id = "guide", span = "long", param = entry.key }
   end
   local goal = entry.goal
-  return { id = goal.id, span = goal.span or "long", param = goal.param, target = goal.target, mode = goal.mode }
+  local param, lib = goal.param, nil
+  if goal.id == "supply" then
+    param = Library.titleOf(entry) -- der Name des Vorrats ist der Titel des Eintrags (in der Sprache von jetzt)
+    lib = entry.key -- erkannt wird er am Schlüssel, nicht am Namen (nach einem Sprachwechsel entsteht so kein Doppel)
+  end
+  return { id = goal.id, span = goal.span or "long", param = param, target = goal.target, mode = goal.mode, event = goal.event, role = goal.role, lib = lib }
 end
 
 ---------------------------------------------------------------------------
@@ -569,7 +578,7 @@ function Library.state(key, ctx)
   local want = wantedGoal(entry)
   local today = ns.dayKey()
   for _, goal in ipairs(ns.db and ns.db.goals or {}) do
-    if type(goal) == "table" and goal.id == want.id and goal.char == ctx.myKey and goal.param == want.param
+    if type(goal) == "table" and goal.id == want.id and goal.char == ctx.myKey and (goal.param == want.param or (want.lib ~= nil and goal.lib == want.lib))
       and goal.span == want.span and (want.target == nil or goal.target == want.target)
       and (goal.span ~= "today" or goal.day == today) then
       local done = goal.doneAt ~= nil

@@ -78,6 +78,16 @@ local function buildGoalIndex()
             add(step.itemID, { char = entry.char, charName = entry.charName, result = result, setName = goal.param, gearSlot = step.gearSlot })
           end
         end
+      elseif goal.id == "supply" then
+        -- 0.16.1: jedes Ding des Vorrats, das noch fehlt, und die Zutaten dafür (Schritt.reagents), mit der Menge, die noch fehlt
+        for _, step in ipairs(result.steps or {}) do
+          if step.itemID and not step.done and not step.info then
+            add(step.itemID, { char = entry.char, charName = entry.charName, result = result, supplyName = goal.param, supplyLack = step.lack or 0 })
+            for rid, need in pairs(step.reagentNeeds or {}) do
+              add(rid, { char = entry.char, charName = entry.charName, result = result, supplyName = goal.param, supplyLack = (step.reagents or {})[rid] or 0, supplyNeed = need })
+            end
+          end
+        end
       elseif goal.id == "guide" then
         local def = ns.Library and ns.Library.byKey[goal.param]
         for _, stepDef in ipairs(def and def.steps or {}) do
@@ -114,6 +124,12 @@ local function goalNeedsLine(id)
       if entry.setName then
         return string.format(L.tipGearSet, entry.setName, ns.Gear.slotName(entry.gearSlot))
       end
+      if entry.supplyName then
+        if (entry.supplyLack or 0) <= 0 and entry.supplyNeed then
+          return string.format(L.tipSupplyNeed, entry.supplyName, entry.supplyNeed) -- die Zutat ist da, aber der Vorrat braucht sie
+        end
+        return string.format(L.tipSupply, entry.supplyName, entry.supplyLack or 0)
+      end
       return string.format(L.tipGoalNeeds, entry.result.title or "")
     end
   end
@@ -121,6 +137,12 @@ local function goalNeedsLine(id)
     if entry.char ~= "*" then
       if entry.setName then
         return string.format(L.tipGearSetChar, entry.setName, entry.charName or entry.char or "?", ns.Gear.slotName(entry.gearSlot))
+      end
+      if entry.supplyName then
+        if (entry.supplyLack or 0) <= 0 and entry.supplyNeed then
+          return string.format(L.tipSupplyNeedChar, entry.supplyName, entry.charName or entry.char or "?", entry.supplyNeed)
+        end
+        return string.format(L.tipSupplyChar, entry.supplyName, entry.charName or entry.char or "?", entry.supplyLack or 0)
       end
       return string.format(L.tipGoalNeedsChar, entry.charName or entry.char or "?", entry.result.title or "")
     end

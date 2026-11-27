@@ -162,6 +162,19 @@ local function buildContext()
     end
     return true
   end
+  -- 0.16.1: wie viel von einem Gegenstand ein Raid-Vorrat noch braucht (Menge und Zutaten für Fehlendes), soweit es der aktuelle Charakter hält und andere
+  -- eigene Charaktere den Bedarf nicht schon decken. "Wertvolles" bietet nur den Überschuss darüber an; "Kann weg" meldet einen Gegenstand gar nicht,
+  -- solange der Vorrat ihn noch braucht (dort geht es um Quest-Gegenstände, nicht um Mengen).
+  function ctx.shared.reserveFor(id)
+    if not ns.Supply then
+      return 0
+    end
+    local recs = {}
+    for _, other in ipairs(ctx.others) do
+      recs[#recs + 1] = other.rec
+    end
+    return ns.Supply.reserveHere(id, recs)
+  end
   -- Ruft fn(item, where) für Taschen, Bank und Post eines Charakters auf
   function ctx.eachItem(char, fn)
     if type(char) ~= "table" then

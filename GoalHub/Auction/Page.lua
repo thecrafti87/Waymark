@@ -167,9 +167,11 @@ local function haveEntries()
     local t = items[id]
     local unit, source, _, vinfo = Prices.value(id)
     local details = vinfo.details
+    -- 0.16.1: was ein Raid-Vorrat noch braucht (Supply.reserveMap), steht hier nicht; nur der Überschuss darüber
+    local count = t.count - (ns.Supply and ns.Supply.reserveOf(id) or 0)
     -- Im Auktionshaus (oder nach deinem eigenen Preis) mehr wert als beim Händler: der Stückwert liegt über dem Händlerpreis
-    if details and unit and (source == "scan" or source == "auctionator" or source == "own") and unit > (vinfo.vendor or 0) then
-      local net = unit * t.count
+    if count > 0 and details and unit and (source == "scan" or source == "auctionator" or source == "own") and unit > (vinfo.vendor or 0) then
+      local net = unit * count
       local price = vinfo.market or unit -- je Stück vor dem Abzug (bei deinem eigenen Preis: der Preis selbst)
       local info = vinfo.scan
       if net >= minValue then
@@ -198,7 +200,7 @@ local function haveEntries()
         out[#out + 1] = {
           kind = "gold", id = id, name = details.name, icon = details.texture or Compat.itemIcon(id), quality = details.quality, link = t.link or details.link,
           net = net, canShow = true,
-          title = string.format(L.goldHaveTitle, details.name, t.count),
+          title = string.format(L.goldHaveTitle, details.name, count),
           where = string.format(L.goldHaveWhere, table.concat(places, "; "), money(price)),
           reason = join({ string.format(L.goldHaveReason, money(net)), trendText(trend), info and supplyText(info.qty) or nil }),
           cardValue = money(net), -- Dunkel: der Erlös rechtsbündig in der Wertespalte, links Ort, Trend und Angebot
@@ -255,7 +257,7 @@ local function farmEntries()
         end
         out[#out + 1] = {
           kind = "gold", id = material.id, name = details.name, icon = details.texture or Compat.itemIcon(material.id), quality = details.quality,
-          link = details.link, price = price,
+          link = details.link, price = price, trend = info and info.trend or "unknown",
           title = details.name,
           where = where,
           reason = join({ trendText(info and info.trend or "unknown"), info and supplyText(info.qty) or nil }),
@@ -493,7 +495,14 @@ local function dashEntries(entries)
       entries[#entries + 1] = { kind = "gold", icon = SESSION_ICON, title = title, where = L.goldDashNone, reason = "", cardSub = L.goldDashNone, tip = { title, L.goldDashNone } }
     else
       local where = string.format(L.goldDashWhere, money(sum.gold), Farm.durationText(sum.seconds))
-      local counts = sum.killsKnown and string.format(L.goldDashCounts, sum.kills, sum.items) or string.format(L.goldDashCountsNoKills, sum.items)
+      local counts
+      if not sum.killsKnown then
+        counts = string.format(L.goldDashCountsNoKills, sum.items)
+      elseif sum.killsMissing then
+        counts = string.format(L.goldDashCountsPartial, sum.kills, sum.items) -- 0.16.1: ältere Sitzungen kennen keine Gegnerzahl
+      else
+        counts = string.format(L.goldDashCounts, sum.kills, sum.items)
+      end
       entries[#entries + 1] = {
         kind = "gold", icon = SESSION_ICON, title = title, where = where, reason = counts,
         cardValue = sum.perHour and rateText(sum.perHour) or nil, cardSub = join({ where, counts }), tip = { title, where, counts },
@@ -524,7 +533,13 @@ end
 
 local function spotTip(r)
   local Farm = ns.Farm
-  local lines = { r.name, string.format(L.goldTipSpotBasis, Farm.durationText(r.seconds), r.visits, r.kills, r.items) }
+  local lines
+  if r.legacy or r.killsDoubt then
+    -- 0.16.1: ältere Sitzungen und zweifelhafte Zahlen: keine Gegnerzahl, sondern "unbekannt"
+    lines = { r.name, string.format(L.goldTipSpotBasisNoKills, Farm.durationText(r.seconds), r.visits, r.items) }
+  else
+    lines = { r.name, string.format(L.goldTipSpotBasis, Farm.durationText(r.seconds), r.visits, r.kills, r.items) }
+  end
   if r.comp then
     lines[#lines + 1] = string.format(L.goldTipSpotComp, r.withOthers, r.probes, r.maxOthers)
   else
@@ -692,6 +707,10 @@ end
 -- Die Seite zeigt zuerst die Auswertung der Farm-Sitzungen (nur, wenn es welche gibt: sonst steht dort der Weg zum Reiter Farmen), danach das
 -- Bisherige (Das hast du schon, Das kannst du farmen, Aus deinen Farm-Sitzungen).
 local function summaryEntries(entries)
+  -- 0.16.1: "Was farme ich heute?" steht im Reiter Heute; hier nur der Verweis darauf
+  if ns.FarmToday then
+    entries[#entries + 1] = ns.FarmToday.goldLink()
+  end
   if dashEntries(entries) then
     spotEntries(entries)
     sessionListEntries(entries)

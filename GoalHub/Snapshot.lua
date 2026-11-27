@@ -45,6 +45,8 @@ end
 local DEBOUNCE_SECONDS = 0.5
 local MAX_RECIPES = 600
 local MAX_KEPT_RECIPES = 150
+local MAX_BOOK = 1500 -- 0.16.1: gemerkte Rezepte (herstellbare Gegenstände) im ganzen Konto
+local MAX_BOOK_REAGENTS = 12 -- Zutaten je gemerktem Rezept
 local MAX_MAIL = 100
 
 local function now()
@@ -771,6 +773,212 @@ function readers.recipes(rec)
   return true
 end
 
+-- Rezeptbuch (0.16.1): was das eigene Berufsfenster über herstellbare Gegenstände weiß, kontoweit gemerkt in GoalHubDB.recipes[Gegenstand] =
+-- { by = Nummer des Berufs oder nil, makes = Stück je Herstellung, reagents = { [Zutat] = Menge } }. Der Raid-Vorrat (Goals/Supply.lua) rechnet damit aus,
+-- was Herstellen braucht. Es gibt keine fremden Rezeptdaten: gelesen wird nur, was der Spieler selbst im Fenster geöffnet hat (nie ein verlinktes oder
+-- Gilden-Fenster, nie im Kampf). Höchstens 1500 Rezepte; ist das Buch voll, ändern sich nur schon bekannte Einträge.
+-- Annahme, im Spiel prüfen: neue Schnittstelle: C_TradeSkillUI.GetRecipeSchematic(id, false) liefert outputItemID und quantityMin; alte: GetTradeSkillItemLink(i)
+-- (Link des Ergebnisses) und GetTradeSkillNumMade(i) (kleinste und größte Menge); C_TradeSkillUI.GetBaseProfessionInfo().professionID ist die Berufsnummer.
+local function professionId()
+  local ok, info = Compat.try("C_TradeSkillUI.GetBaseProfessionInfo")
+  if ok and type(info) == "table" and not Compat.isSecret(info) then
+    return Compat.num(info.professionID)
+  end
+  return nil
+end
+
+-- Ein Rezept des Rezeptbuchs aus der neuen Schnittstelle: { id (Ergebnis), makes, reagents } oder nil (nicht gelernt, kein Gegenstand, unlesbar,
+-- mehr als 12 Zutaten)
+local function bookEntryModern(recipeID)
+  local okInfo, info = Compat.try("C_TradeSkillUI.GetRecipeInfo", recipeID)
+  if not (recipeID and okInfo and type(info) == "table" and not Compat.isSecret(info) and info.learned ~= false) then
+    return nil
+  end
+  local okSchema, schematic = Compat.try("C_TradeSkillUI.GetRecipeSchematic", recipeID, false)
+  if not (okSchema and type(schematic) == "table" and not Compat.isSecret(schematic) and type(schematic.reagentSlotSchematics) == "table") then
+    return nil
+  end
+  local result = Compat.num(schematic.outputItemID)
+  if not result then
+    return nil
+  end
+  local makes = Compat.num(schematic.quantityMin) or 1
+  local reagents, count = {}, 0
+  for _, slotInfo in ipairs(schematic.reagentSlotSchematics) do
+    local reagentType = type(slotInfo) == "table" and Compat.num(slotInfo.reagentType) or nil
+    if type(slotInfo) == "table" and (reagentType == nil or reagentType == 1) then
+      local first = type(slotInfo.reagents) == "table" and slotInfo.reagents[1] or nil
+      local itemID = type(first) == "table" and Compat.num(first.itemID) or nil
+      local needed = Compat.num(slotInfo.quantityRequired)
+      if not (itemID and needed and needed >= 1) then
+        return nil -- unlesbare Zutat: das Rezept würde falsch rechnen
+      end
+      if not reagents[itemID] then
+        count = count + 1
+      end
+      reagents[itemID] = (reagents[itemID] or 0) + needed
+    end
+  end
+  if count < 1 or count > MAX_BOOK_REAGENTS then
+    return nil
+  end
+  return { id = result, makes = math.max(1, math.floor(makes)), reagents = reagents }
+end
+
+-- Dasselbe aus der alten Schnittstelle (Zeile i der Liste)
+local function bookEntryAlt(i)
+  local info = Compat.pack(Compat.try("GetTradeSkillInfo", i))
+  if not (info[1] and DIFFICULTY_ALT[Compat.str(info[3]) or ""]) then
+    return nil -- Kopfzeile
+  end
+  local okLink, link = Compat.try("GetTradeSkillItemLink", i)
+  local result = okLink and Compat.idFromLink(link) or nil
+  local okMade, minMade = Compat.try("GetTradeSkillNumMade", i)
+  local makes = okMade and Compat.num(minMade) or 1
+  local okNum, reagentCount = Compat.try("GetTradeSkillNumReagents", i)
+  reagentCount = okNum and Compat.num(reagentCount) or nil
+  if not (result and reagentCount and reagentCount >= 1 and reagentCount <= MAX_BOOK_REAGENTS) then
+    return nil
+  end
+  local reagents = {}
+  for j = 1, reagentCount do
+    local okInfo, _, _, needed = Compat.try("GetTradeSkillReagentInfo", i, j)
+    local okReagent, reagentLink = Compat.try("GetTradeSkillReagentItemLink", i, j)
+    local itemID = okReagent and Compat.idFromLink(reagentLink) or nil
+    needed = okInfo and Compat.num(needed) or nil
+    if not (itemID and needed and needed >= 1) then
+      return nil
+    end
+    reagents[itemID] = (reagents[itemID] or 0) + needed
+  end
+  return { id = result, makes = math.max(1, math.floor(makes or 1)), reagents = reagents }
+end
+
+local function sameBookEntry(old, entry)
+  if type(old) ~= "table" or old.makes ~= entry.makes or type(old.reagents) ~= "table" then
+    return false
+  end
+  local n = 0
+  for id, count in pairs(entry.reagents) do
+    if old.reagents[id] ~= count then
+      return false
+    end
+    n = n + 1
+  end
+  for _ in pairs(old.reagents) do
+    n = n - 1
+  end
+  return n == 0
+end
+
+local BOOK_STEP = 50 -- Rezepte je Schritt: das Lesen verteilt sich über mehrere Schritte (nie ein langer Block)
+local bookGen = 0
+
+-- Trägt die gelesenen Rezepte ein. Nur ein echter Unterschied zum gespeicherten Eintrag zählt als Änderung; ist das Buch voll, ändern sich nur bekannte Einträge.
+local function bookMerge(collected, by)
+  if type(ns.db.recipes) ~= "table" then
+    ns.db.recipes = {}
+  end
+  local book = ns.db.recipes
+  local size = 0
+  for _ in pairs(book) do
+    size = size + 1
+  end
+  local changed = false
+  for id, entry in pairs(collected) do
+    local old = book[id]
+    if old ~= nil or size < MAX_BOOK then
+      if not sameBookEntry(old, entry) then
+        if old == nil then
+          size = size + 1
+        end
+        book[id] = { by = by, makes = entry.makes, reagents = entry.reagents }
+        changed = true
+      end
+    end
+  end
+  return changed
+end
+
+-- Liest das Rezeptbuch aus dem offenen eigenen Berufsfenster, in Schritten von 50 Rezepten. Ein neuer Aufruf ersetzt einen laufenden Durchgang; bei
+-- Kampfbeginn bricht er ab und wird nach dem Kampf neu angefordert. Kommt dasselbe Ergebnis mehrfach vor (mehrere Ränge), gilt das mit der größten Menge.
+function readers.recipeBook(rec)
+  if tradeSkillForeign() or not ns.db or not professionName() then
+    return false
+  end
+  local mode, ids, total
+  if Compat.has("C_TradeSkillUI.GetAllRecipeIDs") and Compat.has("C_TradeSkillUI.GetRecipeInfo") and Compat.has("C_TradeSkillUI.GetRecipeSchematic") then
+    local ok, list = Compat.try("C_TradeSkillUI.GetAllRecipeIDs")
+    if ok and type(list) == "table" and not Compat.isSecret(list) and #list > 0 then
+      mode, ids, total = "modern", list, #list
+    end
+  end
+  if not mode and Compat.has("GetNumTradeSkills") and Compat.has("GetTradeSkillInfo") and Compat.has("GetTradeSkillItemLink") then
+    local ok, count = Compat.try("GetNumTradeSkills")
+    count = ok and Compat.num(count) or nil
+    if count and count > 0 then
+      mode, total = "alt", count
+    end
+  end
+  if not mode then
+    return false -- ein leeres Ergebnis (Fenster schon zu) überschreibt nichts
+  end
+  total = math.min(total, MAX_RECIPES)
+  bookGen = bookGen + 1
+  local gen = bookGen
+  local collected, pos, by = {}, 1, professionId()
+  local startName = professionName()
+  local step
+  step = function()
+    if gen ~= bookGen then
+      return
+    end
+    if ns.inCombat() then
+      ns.afterCombat(function()
+        Snapshot.request("recipeBook")
+      end)
+      return
+    end
+    local nowName = professionName()
+    if tradeSkillForeign() or not nowName then
+      return -- das Fenster ist zu oder gehört nicht mehr uns
+    end
+    if nowName ~= startName then
+      Snapshot.request("recipeBook") -- der Beruf hat gewechselt: ein neuer Durchgang
+      return
+    end
+    local last = math.min(pos + BOOK_STEP - 1, total)
+    for i = pos, last do
+      local entry
+      if mode == "modern" then
+        entry = bookEntryModern(Compat.num(ids[i]))
+      else
+        entry = bookEntryAlt(i)
+      end
+      if entry then
+        local old = collected[entry.id]
+        if not old or entry.makes > old.makes then
+          collected[entry.id] = entry
+        end
+      end
+    end
+    pos = last + 1
+    if pos > total then
+      if bookMerge(collected, by) and ns.Treasures then
+        ns.Treasures.invalidate()
+      end
+    else
+      -- eigener Zeitgeber je Durchgang (ns.schedule würde einen Auftrag gleichen Namens verwerfen und den Durchgang hängen lassen); die gen-Prüfung
+      -- in step lässt einen überholten Durchgang auslaufen
+      ns.after(0.2, function()
+        ns.safe("snapshot:recipeBookStep", step)
+      end)
+    end
+  end
+  step()
+  return false
+end
+
 -- Altlasten: Rezepte, die früher ohne Berufsnamen unter "?" gemerkt wurden, fliegen raus
 ns.addHook("init", function()
   for _, rec in pairs(ns.db.chars) do
@@ -785,7 +993,7 @@ end)
 ---------------------------------------------------------------------------
 
 local loginRead = false
-local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "quests", "questItems", "recipes", "cooldowns" }
+local ORDER = { "basics", "equipped", "bags", "bank", "mail", "professions", "reputations", "quests", "questItems", "recipes", "recipeBook", "cooldowns" }
 local dirty = {}
 
 -- Liest alles, was vorgemerkt ist. Im Kampf wird auf Kampfende gewartet.
@@ -955,11 +1163,11 @@ end
 
 function handlers.TRADE_SKILL_SHOW()
   recipeRetries = 0
-  Snapshot.request("professions", "recipes", "cooldowns")
+  Snapshot.request("professions", "recipes", "recipeBook", "cooldowns")
 end
 
 function handlers.TRADE_SKILL_LIST_UPDATE()
-  Snapshot.request("recipes", "cooldowns")
+  Snapshot.request("recipes", "recipeBook", "cooldowns")
 end
 
 -- Annahme, im Spiel prüfen: Bank und Briefkasten melden sich vielleicht über diese neuere Schnittstelle

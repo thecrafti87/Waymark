@@ -96,7 +96,8 @@ local function run(ctx)
   local finds, done = {}, {}
   for _, item in ipairs(me.bags or {}) do
     local id = item.id
-    if id and not done[id] and not item.startsQuest and inLogItems[id] == nil then
+    -- 0.16.1: was ein Raid-Vorrat noch braucht, meldet "Kann weg" nie
+    if id and not done[id] and not item.startsQuest and inLogItems[id] == nil and not (ctx.shared.reserveFor and ctx.shared.reserveFor(id) > 0) then
       local details = Compat.itemDetails(id)
       -- Ohne Namen (das Spiel hat den Gegenstand noch nicht geliefert) diesmal überspringen: kein Fund ohne Namen
       -- (gleiche Bedingung wie beim Lesen in Snapshot.lua: Quest-Kennzeichen oder Gegenstandsklasse Quest)

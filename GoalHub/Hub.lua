@@ -422,6 +422,10 @@ local function collect()
     if active then
       entries[#entries + 1] = { kind = "active", active = active }
     end
+    -- 0.16.1: "Was farme ich heute?" nach "Jetzt dran" (höchstens drei Vorschläge, siehe Auction/Today.lua)
+    if ns.FarmToday then
+      ns.FarmToday.collect(entries)
+    end
     -- "Nicht vergessen": Erinnerungen, dringende zuerst
     local reminders = ns.Reminders.list()
     if #reminders > 0 then
@@ -661,6 +665,10 @@ local function collect()
             else
               entries[#entries + 1] = { kind = "note", text = string.format(L.gearEditWith, e.charName or "?") } -- ändern geht nur mit dem Charakter des Sets
             end
+          end
+          -- 0.16.1: bei einem Raid-Vorrat ein Knopf, der das Fenster Raid-Vorrat mit diesem Vorrat öffnet
+          if e.goal.id == "supply" and e.char == ns.charKey() then
+            entries[#entries + 1] = { kind = "gearedit", uid = e.uid, supply = true }
           end
           local nextSeen, nextGroup, later = false, nil, 0
           for _, step in ipairs(e.result.steps) do
@@ -1117,12 +1125,12 @@ local function fillCarryAllRow(row)
 end
 
 -- 0.14.0: "Set bearbeiten" unter einem aufgeklappten Ausrüstungsset
-local function fillGearEditRow(row)
+local function fillGearEditRow(row, entry)
   row.title:SetText("")
   row.where:SetText("")
   row.reason:SetText("")
   row.hide:SetWidth(170)
-  setButtonText(row.hide, L.btnGearEdit)
+  setButtonText(row.hide, (entry and entry.supply) and L.btnSupplyEdit or L.btnGearEdit)
   row.hide:Show()
   row.hideMode = "gearedit"
 end
@@ -1513,10 +1521,12 @@ local function bookLayout(row, entry)
   row.sub:ClearAllPoints()
   row.sub:SetWidth(free)
   if hasTitle then
+    -- 0.16.1: entry.subLines (2 oder 3): der Satz "warum" bricht um und wird nie abgeschnitten ("Was farme ich heute?")
+    local lines = entry.subLines or 1
     row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x, -BOOK_SUB_Y)
-    row.sub:SetHeight(12)
-    pcall(row.sub.SetWordWrap, row.sub, false)
-    pcall(row.sub.SetMaxLines, row.sub, 1)
+    row.sub:SetHeight(12 * lines)
+    pcall(row.sub.SetWordWrap, row.sub, lines > 1)
+    pcall(row.sub.SetMaxLines, row.sub, lines)
     Theme.setFont(row.sub, "note")
     Theme.textColor(row.sub, row.subRole or "detail")
   else
@@ -1551,7 +1561,7 @@ local function bookLayout(row, entry)
     row.barObj:SetProgress(row.barObj.goalhubProgress or 0, row.barObj.goalhubDone)
   end
   row.rule:SetShown(true)
-  return BOOK_CARD_H
+  return BOOK_CARD_H + 12 * ((hasTitle and entry.subLines or 1) - 1)
 end
 
 -- Dunkel: ein Schritt eines Ziels als kompakte Zeile (22 hoch, mit Hinweis 44): Symbol 18, Titel, die Zeit rechts als Wert
@@ -1628,7 +1638,7 @@ local function fillRow(row, entry)
   elseif entry.kind == "carryall" then
     fillCarryAllRow(row)
   elseif entry.kind == "gearedit" then
-    fillGearEditRow(row)
+    fillGearEditRow(row, entry)
   elseif entry.kind == "wowlink" then
     fillWowLinkRow(row, entry)
   elseif entry.kind == "addgoal" then
@@ -1972,7 +1982,11 @@ local function buildRow(index)
       Goals.resumeAll()
       Hub.refreshGoals()
     elseif row.hideMode == "gearedit" then
-      if ns.GearPlanner then
+      if entry.supply then
+        if ns.SupplyWindow then
+          ns.SupplyWindow.open(entry.uid)
+        end
+      elseif ns.GearPlanner then
         ns.GearPlanner.open(entry.uid)
       end
     elseif row.hideMode == "wowlink" then
@@ -2082,7 +2096,7 @@ local function buildRow(index)
     elseif row.hideMode == "carryall" then
       return L.tipResumeAll
     elseif row.hideMode == "gearedit" then
-      return L.tipGearEdit
+      return (row.entry and row.entry.supply) and L.tipSupplyEdit or L.tipGearEdit
     elseif row.hideMode == "plan" then
       return L.tipSkip
     elseif row.hideMode == "active" then
@@ -2208,10 +2222,15 @@ local function entryHeight(entry)
     height = (stepSubText(entry) ~= nil) and ROW_HEIGHT or STEP_HEIGHT
   else
     height = KIND_HEIGHT[kind] or ROW_HEIGHT
+    if entry.subLines and Theme.book() and PLATE_KINDS[kind] then
+      height = BOOK_CARD_H + 12 * (entry.subLines - 1) -- 0.16.1: mehrzeilige Karte (bookLayout), damit die Höhe schon vor dem Zeichnen stimmt
+    end
   end
   entry.height = height
   return height
 end
+
+Hub.entryHeight = entryHeight
 
 -- So viel Höhe hat die Liste. Im Aussehen Dunkel richtet sich der Anfang nach der Länge des Einleitungssatzes (state.listTop), das Ende bleibt.
 local function availHeight()

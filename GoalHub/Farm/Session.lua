@@ -388,7 +388,7 @@ local function spotIndex(s, key, zone, sub)
     end
   end
   local function new(k, z, u)
-    s.spots[#s.spots + 1] = { k = k, z = z, u = u, secs = 0, kills = 0, idle = 0, vis = 0, items = 0, coins = 0, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0 }
+    s.spots[#s.spots + 1] = { k = k, z = z, u = u, secs = 0, kills = 0, idle = 0, vis = 0, items = 0, corpseItems = 0, coins = 0, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0 }
     return #s.spots
   end
   if #s.spots < MAX_SPOTS - 1 then
@@ -953,6 +953,11 @@ function Farm.addLoot(id, count, link, session, ctype)
     end
     entry.spots[spotNo] = (entry.spots[spotNo] or 0) + count
     spot.items = (spot.items or 0) + count
+    -- 0.16.1: für die Gegnerzahl-Prüfung (killsDoubt) zählt nur Beute aus Leichen; Kräuter, Erz und Truhen (Typ ~object) nicht.
+    -- "Beutestücke" in der Anzeige zählt weiter alles. Annahme, im Spiel prüfen: der Marker ~object erkennt Beute von Objekten.
+    if ctype ~= TYPE_OBJECT then
+      spot.corpseItems = (spot.corpseItems or 0) + count
+    end
   end
   bookItem(s, ctype, id, count)
   Farm.changed()
@@ -2521,7 +2526,7 @@ function Farm.sessionSpots(s, at)
       end
       out[#out + 1] = {
         key = spot.k, name = Farm.spotName(spot), seconds = secs, value = value, kills = tonumber(spot.kills) or 0, haveKills = true,
-        items = tonumber(spot.items) or 0, idle = math.min(tonumber(spot.idle) or 0, secs), visits = tonumber(spot.vis) or 0, probes = tonumber(spot.probes) or 0,
+        items = tonumber(spot.items) or 0, corpseItems = tonumber(spot.corpseItems) or tonumber(spot.items) or 0, idle = math.min(tonumber(spot.idle) or 0, secs), visits = tonumber(spot.vis) or 0, probes = tonumber(spot.probes) or 0,
         withOthers = tonumber(spot.withOthers) or 0, maxOthers = tonumber(spot.maxOthers) or 0, tapped = tonumber(spot.tapped) or 0,
         tod = tod, types = type(spot.types) == "table" and spot.types or nil, other = spot.k == OTHER_SPOT,
       }
@@ -2585,7 +2590,7 @@ function Farm.spotRanking(at)
       local row = byKey[r.key]
       if not row then
         row = {
-          key = r.key, name = r.name, seconds = 0, value = 0, kills = 0, killSeconds = 0, items = 0, idle = 0, visits = 0, probes = 0, withOthers = 0, maxOthers = 0,
+          key = r.key, name = r.name, seconds = 0, value = 0, kills = 0, killSeconds = 0, items = 0, corpseItems = 0, idle = 0, visits = 0, probes = 0, withOthers = 0, maxOthers = 0,
           tapped = 0, tod = {}, types = {}, sessions = 0, other = r.other == true, legacy = r.legacy == true,
         }
         byKey[r.key] = row
@@ -2596,6 +2601,7 @@ function Farm.spotRanking(at)
       row.value = row.value + r.value
       row.visits = row.visits + r.visits
       row.items = row.items + r.items
+      row.corpseItems = row.corpseItems + (r.corpseItems or r.items)
       if r.haveKills then
         row.kills = row.kills + r.kills
         row.killSeconds = row.killSeconds + r.seconds
@@ -2632,7 +2638,7 @@ function Farm.spotRanking(at)
     row.idleShare = (row.killSeconds > 0 and row.kills >= 5) and math.min(1, row.idle / row.killSeconds) or nil
     -- Leichen aus dem Kampf fehlen (openLoot liest dort nichts). Liegen deutlich mehr Beutestücke als Leichen am Platz (mehr als 3 je Leiche),
     -- ist die Zahl der Gegner wohl zu klein: dann gilt sie als unbekannt. Annahme, im Spiel prüfen: normale Leichen bringen höchstens 3 Beutestücke.
-    row.killsDoubt = row.kills > 0 and row.items > row.kills * 3 or false
+    row.killsDoubt = row.kills > 0 and row.corpseItems > row.kills * 3 or false
     if row.killsDoubt then
       row.killsPerHour, row.idleShare, row.perKill = nil, nil, nil
     end
@@ -2675,7 +2681,8 @@ function Farm.spotRanking(at)
 end
 
 -- Die vier Tagesabschnitte (Nacht, Vormittag, Nachmittag, Abend) aus den Plätzen aller Sitzungen: Liste { period, seconds, value, kills, perHour, enough,
--- weekday = { seconds, value, perHour }, weekend = { ... } }. Der Wert ist der Wert beim Aufheben (Preise von damals, ohne spätere Verkäufe).
+-- weekday = { seconds, value, perHour }, weekend = { ... } }. Der Wert je Abschnitt wird anteilig aus dem heutigen Platzwert gerechnet (nach Zeit verteilt,
+-- siehe Farm.sessionSpots): Ignorierliste, eigene Preise und "Preise neu berechnen" wirken also auch hier.
 function Farm.timeSlots(at)
   local sums = {}
   for slot = 1, 8 do
@@ -2733,7 +2740,7 @@ function Farm.periodTotals(at)
   at = at or now()
   local day = ns.dayKey(at)
   local function blank()
-    return { gold = 0, seconds = 0, kills = 0, items = 0, sessions = 0, killsKnown = false }
+    return { gold = 0, seconds = 0, kills = 0, items = 0, sessions = 0, killsKnown = false, killsMissing = false }
   end
   local out = { today = blank(), week = blank(), all = blank() }
   for _, s in ipairs(Farm.list()) do
@@ -2741,6 +2748,9 @@ function Farm.periodTotals(at)
     local kills, killsKnown = Farm.sessionKills(s)
     local function add(sum)
       sum.killsKnown = sum.killsKnown or killsKnown
+      if not killsKnown then
+        sum.killsMissing = true -- 0.16.1: eine Sitzung ohne Gegnerzahl (vor 0.12.2) ist dabei
+      end
       sum.gold = sum.gold + st.total
       sum.seconds = sum.seconds + st.seconds
       sum.kills = sum.kills + kills
