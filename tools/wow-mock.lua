@@ -1348,7 +1348,8 @@ function M.installAuctionHouse(opts)
       rep.infoReads = rep.infoReads + 1
       if rep.growAt and rep.infoReads == rep.growAt then rep.rows[#rep.rows + 1] = { 99999, 1, 100 } end
       if rep.mode == "garbage" then return { i }, "x", true end
-      local r = rep.rows[i]
+      -- Die Zählung des Spiels beginnt bei 0 (Warcraft Wiki: 0 bis GetNumReplicateItems() - 1); außerhalb gibt es nichts
+      local r = (type(i) == "number" and i >= 0 and i < #rep.rows) and rep.rows[i + 1] or nil
       if not r then return nil end
       if r[5] then
         return "Name" .. r[1], 100000 + r[1], "x", 1, true, 1, 0, 0, 0, r[3], 0, false, "", "", "", 0, r[1], true -- Stückzahl als Text: unbrauchbare Zeile
