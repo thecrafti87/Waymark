@@ -383,7 +383,7 @@ end
 -- Die Zeile im Reiter Gold: dort steht nur der Verweis auf den Reiter Heute
 function Today.goldLink()
   return {
-    kind = "gold", icon = MARKET_ICON, today = true, which = "link", title = L.todayLinkTitle, where = L.todayLinkWhere, reason = "", cardSub = L.todayLinkWhere,
+    kind = "gold", icon = MARKET_ICON, today = true, pointer = "today", which = "link", title = L.todayLinkTitle, where = L.todayLinkWhere, reason = "", cardSub = L.todayLinkWhere,
     action = function()
       Hub.setTab("today")
     end,

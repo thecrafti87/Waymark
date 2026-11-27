@@ -17,7 +17,7 @@ local kit = Hub.kit
 local makeText, newButton, newCheck, setChecked = kit.makeText, kit.newButton, kit.newCheck, kit.setChecked
 local setButtonText, markSelected, attachTip = kit.setButtonText, kit.markSelected, kit.attachTip
 
-local Page = { state = { viewId = nil } }
+local Page = { state = { viewId = nil, scope = "this" } }
 ns.FarmPage = Page
 
 local ui = {}
@@ -54,7 +54,7 @@ function Page.viewed()
 end
 
 local function scope()
-  return set().scope == "all" and "all" or "this"
+  return Page.state.scope == "all" and "all" or "this" -- nur Seitenzustand (0.16.2): wird nie gespeichert
 end
 
 -- Zahlen, Beschriftung und Sitzung für Kopf und Liste. Liefert stats, label, session (die Sitzung ist bei "Alle zusammen" nur Beispiel).
@@ -126,7 +126,7 @@ function Page.collect(entries)
   -- 0.16.2: Gegnertypen, frühere Sitzungen und die Auswertung (Ausbeute, Plätze, Zeiten) stehen im Reiter Gold, wo alles liegt, was über mehrere Sitzungen geht;
   -- hier der Verweis darauf. Ganz ohne Sitzung und ohne gespeicherte Sitzung fehlt er (der nächste Schritt ist dort der Startknopf).
   if viewing or #Farm.list() > 0 then
-    entries[#entries + 1] = Hub.pointer("gold", "pointFarmTitle", "pointFarmWhere")
+    Hub.moved(entries, { Hub.pointer("gold", "pointFarmTitle", "pointFarmWhere") })
   end
   return entries
 end
@@ -704,7 +704,7 @@ end
 ---------------------------------------------------------------------------
 
 local function startSession()
-  set().scope = "this" -- eine neue Sitzung zeigt sich selbst, nicht "Alle Sitzungen zusammen"
+  Page.state.scope = "this" -- eine neue Sitzung zeigt sich selbst, nicht "Alle Sitzungen zusammen"
   local s, err = Farm.start()
   if not s then
     ns.print(L[err] or L.farmErrNoData)
@@ -739,7 +739,7 @@ end
 -- sonst führt der Knopf zurück zu Gold, woher man kam.
 function Page.back()
   Page.state.viewId = nil
-  set().scope = "this"
+  Page.state.scope = "this"
   if Farm.current() == nil then
     Hub.setTab("gold")
   else
@@ -1072,7 +1072,7 @@ function Page.layout(top)
   place(ui.rename, rowW - 204, y)
   y = y + 26
   -- Live-Tipp (0.16.0): eine Zeile, solange er gilt; er kommt nur aus der laufenden Sitzung
-  local tip = (session and isCurrent and session.state == "running") and Farm.activeTip() or nil
+  local tip = (session and isCurrent and not all and session.state == "running") and Farm.activeTip() or nil
   if tip then
     ui.tipLine:SetText(string.format(L.farmTipLine, tip))
     local tipH = textHeight(ui.tipLine, 14, 30)
@@ -1086,10 +1086,10 @@ function Page.layout(top)
   end
   -- Hinweise: Ausgaben (zählen nicht mit), nicht lesbare Meldungen, Pause nach dem Ausloggen
   local notes = {}
-  if session and isCurrent and session.state == "running" and Farm.lootBlocked() then
+  if session and isCurrent and not all and session.state == "running" and Farm.lootBlocked() then
     notes[#notes + 1] = L.farmLootBlocked -- 0.9.1: sonst wundert sich der Spieler, warum nichts zählt
   end
-  if session and session.pausedBy == "logout" and isCurrent then
+  if session and session.pausedBy == "logout" and isCurrent and not all then
     notes[#notes + 1] = L.farmPausedLogout
   end
   if stats.spent > 0 then

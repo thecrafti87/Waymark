@@ -442,6 +442,19 @@ function Hub.budgetTip()
   return lines
 end
 
+-- 0.16.2: Verweise auf umgezogene Abschnitte stehen am Ende des Reiters in einem eigenen kleinen Abschnitt "Umgezogen" (nie unter der Überschrift
+-- eines fremden Abschnitts und nie über dem eigentlichen Inhalt). pointers: Liste von Hub.pointer-Karten; ohne Karten entsteht nichts.
+function Hub.moved(entries, pointers)
+  if #pointers == 0 then
+    return
+  end
+  entries[#entries + 1] = { kind = "heading", tone = "dark", text = headingText(L.movedHeading, L.movedHeadingCaps) }
+  explainNote(entries, L.movedNote)
+  for _, card in ipairs(pointers) do
+    entries[#entries + 1] = card
+  end
+end
+
 -- Baut die Liste der Zeilen und die Hinweise unter der Liste
 local function collect()
   local entries, hints = {}, {}
@@ -483,7 +496,8 @@ local function collect()
     end
     local reminders = {}
     for _, item in ipairs(ns.Reminders.list()) do
-      if not (item.forMe and planned["reminder:" .. tostring(item.key)]) then
+      local candidateKey = "reminder:" .. tostring(item.key)
+      if not (item.forMe and (planned[candidateKey] or Planner.skippedToday(candidateKey))) then
         reminders[#reminders + 1] = item
       end
     end
@@ -620,7 +634,7 @@ local function collect()
     end
     -- Unten: die Einkaufsliste steht seit 0.16.2 im Reiter Heute (als "Besorgen"); hier der Verweis darauf (nur wenn die Hilfe an ist)
     if ns.Act.enabled("shopping") then
-      entries[#entries + 1] = Hub.pointer("today", "pointShopTitle", "pointShopWhere")
+      Hub.moved(entries, { Hub.pointer("today", "pointShopTitle", "pointShopWhere") })
     end
     -- Gleiche Hinweise mehrerer Regeln stehen nur einmal da, mit allen betroffenen Regeln davor
     local byText, order = {}, {}
@@ -659,9 +673,6 @@ local function collect()
     end
     -- 0.16.2: "Gestern offen" steht im Reiter Heute; hier, solange etwas offen ist, der Verweis darauf (die Zielleiste zeigt es weiter)
     local carry = Goals.carryEntries()
-    if #carry > 0 then
-      entries[#entries + 1] = Hub.pointer("today", "pointCarryTitle", "pointCarryWhere", #carry)
-    end
     entries[#entries + 1] = { kind = "heading", tone = "green", text = headingText(L.goalsHeading, L.goalsHeadingCaps) }
     local list = Goals.list()
     local goalSettings = Hub.goalSettings()
@@ -771,6 +782,9 @@ local function collect()
       if cooldownLine then
         entries[#entries + 1] = { kind = "note", text = cooldownLine }
       end
+    end
+    if #carry > 0 then
+      Hub.moved(entries, { Hub.pointer("today", "pointCarryTitle", "pointCarryWhere", #carry) })
     end
   end
   return entries, hints
@@ -1337,7 +1351,8 @@ end
 local function fillBudgetRow(row)
   placeButtons(row, "budget")
   local budget = Planner.budget()
-  row.title:SetText("")
+  row.title:SetText(L.budgetLabel) -- 0.16.2: das "(?)" ist sichtbar; der Tooltip der Zeile erklärt Zeitbudget und Schätzung
+  row.title:SetWidth(200)
   row.where:SetText("")
   row.reason:SetText("")
   setButtonText(row.show, L.budget30)
@@ -1796,6 +1811,8 @@ local function rowTooltip(row)
     return ns.FarmPage.tooltip(entry)
   elseif entry.kind == "gold" then
     return ns.GoldPage.tooltip(entry)
+  elseif entry.kind == "budget" then
+    return Hub.budgetTip()
   elseif entry.kind == "carry" then
     return { entry.item.title or "", L.carryExplain }
   elseif entry.kind == "plan" or entry.kind == "restitem" then
@@ -2646,6 +2663,9 @@ ns.Reminders.addListener(Hub.scheduleRefresh)
 Planner.addListener(Hub.scheduleRefresh)
 
 function Hub.setTab(name)
+  if state.tab == "farm" and name ~= "farm" and ns.FarmPage then
+    ns.FarmPage.state.scope, ns.FarmPage.state.viewId = "this", nil -- 0.16.2: Gesamtansicht und geöffnete Sitzung gelten nur, solange der Reiter offen ist
+  end
   state.tab = name
   state.offset = 0
   if ui.tabTreasures then

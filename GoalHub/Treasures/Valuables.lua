@@ -100,7 +100,12 @@ local function run(ctx)
       -- Annahme, im Spiel prüfen: Post-Anhänge sind handelbar, also nicht seelengebunden (bound ist dort unbekannt)
       -- Nur sicher Ungebundenes (bound == false); bei Post-Anhängen ist bound unbekannt (nil), sie sind aber handelbar
       local unbound = item.bound == false or (where.container == "mail" and item.bound ~= true)
-      if not unbound or item.startsQuest or item.isQuestItem or ctx.shared.upgrades[item.id] or ctx.shared.keep[item.id] then
+      if not unbound or item.startsQuest or item.isQuestItem or ctx.shared.keep[item.id] then
+        return
+      end
+      -- 0.16.2 (Gutachten): nur ein wirklich gemeldeter, nicht ausgeblendeter Aufwertungsfund schließt das Stück aus, und nur bei dem Charakter, der den Fund hat
+      -- (nicht jeder Kandidat, den die Regel prüft, und nicht dieselbe Nummer bei anderen Charakteren)
+      if ctx.shared.upgradeFinds[item.id] == where.char and not (ctx.ignored and ctx.ignored["gearUpgrade:" .. tostring(item.id)]) then
         return
       end
       local details = Compat.itemDetails(item.id)
@@ -143,6 +148,8 @@ local function run(ctx)
       place[where.container] = (place[where.container] or 0) + count
     end)
   end
+  -- Rechenaufwand (0.16.2): alle Charaktere mal alle Gegenstände. Faul (nur wenn die Fundliste neu gerechnet wird, danach gemerkt bis invalidate()); Gegenstandsdaten,
+  -- die das Spiel noch nicht geliefert hat (Compat.itemDetails = nil), werden übersprungen und kommen bei der nächsten Auswertung dazu. Im Spiel mit vielen Twinks prüfen.
   scan(me, true)
   for _, other in ipairs(ctx.others) do
     scan(other.rec, false)
@@ -184,6 +191,10 @@ local function run(ctx)
         value = sellHere and total or nil, -- nur, was der aktuelle Charakter jetzt verkaufen kann (Planer, Ziel "Gold")
         valueAll = totalAll, -- 0.16.2: bei allen Charakteren zusammen
         action = sellHere and "sell" or "sellother",
+        -- 0.16.2: ein Fund nur bei anderen Charakteren hat einen eigenen Schlüssel zum Ausblenden (sonst versteckte er den Fund des aktuellen Charakters mit)
+        -- und nennt sie als Besitzer: die Engine hängt dann das Alter ihres gespeicherten Standes an ("Stand: vor N Tagen", ab 14 Tagen "bitte prüfen")
+        key = (not sellHere) and (tostring(id) .. ":other") or nil,
+        owner = (not sellHere) and group.firstOther and group.firstOther.where.char or nil,
         score = score,
         reason = string.format(L[key], ns.formatMoney(total), count),
         placesText = placesText(group, ctx),

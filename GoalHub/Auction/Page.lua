@@ -350,8 +350,16 @@ local function spotEntries(entries)
   local rows = Farm.spotRanking()
   entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadSpots, L.goldHeadSpotsCaps), count = #rows }
   Hub.explainNote(entries, L.goldSpotsExplain)
+  local without = Farm.sessionsWithoutPlace()
+  local function oldNote()
+    -- 0.16.2: sehr alte Sitzungen ohne Ortsdaten haben keinen Platz; eine kleine Zeile sagt es (sie stehen in Deine Sitzungen und zählen in der Ausbeute)
+    if without > 0 then
+      entries[#entries + 1] = { kind = "note", text = string.format(L.goldSpotsOldNone, without) }
+    end
+  end
   if #rows == 0 then
     entries[#entries + 1] = { kind = "note", text = L.goldSpotsEmpty }
+    oldNote()
     return
   end
   local best = 0
@@ -408,6 +416,7 @@ local function spotEntries(entries)
       actionTip = L.goldTipAll,
     }
   end
+  oldNote()
 end
 
 -- Deine Sitzungen: die neuesten zuerst, ein Klick öffnet sie im Reiter Farmen
@@ -496,10 +505,6 @@ end
 -- Die Seite zeigt zuerst die Auswertung der Farm-Sitzungen (nur, wenn es welche gibt: sonst steht dort der Weg zum Reiter Farmen), danach den Markt
 -- (Das kannst du farmen).
 local function summaryEntries(entries)
-  -- 0.16.1: "Was farme ich heute?" steht im Reiter Heute; hier nur der Verweis darauf
-  if ns.FarmToday then
-    entries[#entries + 1] = ns.FarmToday.goldLink()
-  end
   if dashEntries(entries) then
     spotEntries(entries)
     ns.FarmPage.typeEntries(entries) -- 0.16.2: die Gegnertypen sind aus dem Reiter Farmen hierher umgezogen
@@ -513,7 +518,9 @@ function Page.openAll()
   if ns.FarmPage then
     ns.FarmPage.state.viewId = nil
   end
-  ns.Farm.settings().scope = "all"
+  if ns.FarmPage then
+    ns.FarmPage.state.scope = "all"
+  end
   Hub.setTab("farm")
 end
 
@@ -525,7 +532,9 @@ function Page.openSession(id)
   if ns.FarmPage then
     ns.FarmPage.state.viewId = id
   end
-  ns.Farm.settings().scope = "this"
+  if ns.FarmPage then
+    ns.FarmPage.state.scope = "this"
+  end
   Hub.setTab("farm")
 end
 
@@ -543,7 +552,6 @@ function Page.collect(entries)
   local priced = hasPrices()
   summaryEntries(entries) -- 0.16.0: zuerst die Auswertung der Farm-Sitzungen
   -- 0.16.2: was du schon hast und sich zu verkaufen lohnt, steht als "Wertvolles" im Reiter Schätze (für alle Charaktere); hier der Verweis
-  entries[#entries + 1] = Hub.pointer("treasures", "pointHaveTitle", "pointHaveWhere")
   entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadFarm, L.goldHeadFarmCaps), count = #data.farm }
   Hub.explainNote(entries, L.goldFarmExplain)
   if not data.anyGatherer then
@@ -557,6 +565,13 @@ function Page.collect(entries)
   for _, row in ipairs(data.farm) do
     entries[#entries + 1] = row
   end
+  -- Ganz unten (0.16.2, Gutachten G1): die Verweise auf "Was farme ich heute?" (Heute) und auf "Das hast du schon" (jetzt Wertvolles unter Schätze)
+  local cards = {}
+  if ns.FarmToday then
+    cards[#cards + 1] = ns.FarmToday.goldLink()
+  end
+  cards[#cards + 1] = Hub.pointer("treasures", "pointHaveTitle", "pointHaveWhere")
+  Hub.moved(entries, cards)
   return entries
 end
 

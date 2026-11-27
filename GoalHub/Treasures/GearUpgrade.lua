@@ -338,6 +338,7 @@ local function run(ctx)
     end
     if chosen then
       taken[candidate.owner .. ":" .. chosen.slot] = true
+      ctx.shared.upgradeFinds[candidate.item.id] = candidate.where.char -- 0.16.2: dieses Stück (bei diesem Charakter) ist ein gemeldeter Fund
       if candidate.owner == "me" then
         ctx.shared.upgradeReported[candidate.item.id] = true -- 0.14.0: wirklich für mich gemeldet (die Regel "gearSet" überspringt nur das)
       end
