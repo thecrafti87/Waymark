@@ -4,6 +4,15 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.17.2 – 27.11.2026 – Schnellerer Auktionshaus-Scan
+
+- Schnell-Scan im Auktionshaus: GoalHub holt alle Angebote in einem Zug, in wenigen Sekunden statt Minuten. Das Spiel erlaubt das nur alle 15 Minuten. Dazwischen, oder wenn es in dieser Spielfassung nicht geht, scannt GoalHub wie bisher Seite für Seite. Am Knopf steht vorher, welcher Weg gilt. Abschaltbar in den Einstellungen („Schnell-Scan benutzen, wenn möglich“).
+- Der Scan Seite für Seite ist schneller: GoalHub prüft zehnmal je Sekunde, ob das Spiel die nächste Anfrage erlaubt, und baut die Anzeige nicht mehr nach jeder Seite neu.
+- Nach jedem Scan steht im Chat, wie lange er brauchte und wie viel davon Warten war.
+- Preis im Schnell-Scan: einzelne Lockangebote weit unter dem Markt werden gedämpft. Es gilt der billigste Preis, hinter dem mindestens 3 Prozent der Menge stehen.
+- Preistrends werden nur aus Scans desselben Wegs gebildet. Nach dem ersten Schnell-Scan gibt es deshalb erst ab dem zweiten Tag wieder einen Trend.
+- Nur außerhalb des Spiels geprüft (91.246 Prüfpunkte, 0 Fehler). Ob der Schnell-Scan in Forever funktioniert, zeigt erst das Spiel. Wenn nicht, bleibt alles wie vorher, nur der Seiten-Scan ist schneller.
+
 ## 0.17.1 – 27.11.2026 – Vier weitere Sprachen
 
 - Vier neue Sprachen: Französisch, Spanisch, Russisch und Portugiesisch (Brasilien). Jede hat 2.151 Texte, alle vollständig.
