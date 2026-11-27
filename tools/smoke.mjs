@@ -840,7 +840,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -7517,8 +7517,8 @@ function ablaufB1a_AblaufKategorien(env) {
   const w = wiz(env);
   w.open();
   same("B1 der Ablauf öffnet auf Schritt 1: 'Was willst du erreichen?'", [w.shown(), w.step(), w.stepText(), w.heading()], [true, 1, "Schritt 1 von 3", "Was willst du erreichen?"]);
-  same("B1 zwölf Kacheln mit Namen und je einem Satz 'wofür' (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = { tile.name:GetText(), #tile.why:GetText() > 15 } end return t end)()`).map((x) => x[0]),
-    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat"]);
+  same("B1 dreizehn Kacheln mit Namen und je einem Satz 'wofür' (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat, 0.17.0: Gemeinsam spielen)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = { tile.name:GetText(), #tile.why:GetText() > 15 } end return t end)()`).map((x) => x[0]),
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat", "Gemeinsam spielen"]);
   ok("B1 jede angebotene Kachel erklärt sich mit einem Satz", env.ev(`(function() for i, tile in ipairs(${WZ}.ui.tileList) do if tile:IsEnabled() and #tile.why:GetText() < 15 then return false end end return true end)()`) === true);
   same("B1 Vorlagen stehen oben in Schritt 1", [env.ev(`ns.Hub.buttonText(${WZ}.ui.farm)`), env.ev(`ns.Hub.buttonText(${WZ}.ui.raid)`)], ["Farmabend", "Raidvorbereitung"]);
 
@@ -13364,7 +13364,7 @@ function ablaufD103_Nachpruefung(env) {
     return { dx(${W}.steps), dx(${W}.heading), dx(${W}.content), dx(${W}.cancel), f.x + f.w - (Mock.rectOf(${W}.next).x + Mock.rectOf(${W}.next).w) } end)()`), [12, 12, 12, 12, 12]);
   same("D103 Neues Ziel: Inhalt und Zierlinie so breit wie das Fenster abzüglich 2 x 12", e.ev(`{ ${W}.content._w, ${W}.divider._w, ${W}.frame._w - 24 }`), [476, 476, 476]);
   const tiles = e.ev(`{ ${W}.tileList[1].icon._w, #${W}.tileList }`);
-  same("D103 Neues Ziel: Kacheln mit Symbol in Kartengröße (36), zwölf Kacheln (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat)", tiles, [36, 12]);
+  same("D103 Neues Ziel: Kacheln mit Symbol in Kartengröße (36), dreizehn Kacheln (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat, 0.17.0: Gemeinsam spielen)", tiles, [36, 13]);
   e.exec(`local t = ${W}.tileList[1] ns.Theme.markSelected(t, true)`);
   const gold = e.ev("ns.Theme.c('goldEdge')");
   same("D103 Neues Ziel: gewählte Kachel hat den feinen Goldrand", e.ev(`${W}.tileList[1].goalhubEdges.top._color`).slice(0, 3), gold.slice(0, 3));
@@ -14800,9 +14800,9 @@ function ablaufL1a_Katalog(env) {
     return { count = #ns.Library.list, problems = problems, cats = #ns.Library.categories }
   end)()`);
   same("L1 Katalog: keine Mängel in Texten, Schlüsseln, Kategorien, Prüfungen und Ziel-Arten", report.problems, []);
-  same("L1 Katalog: 69 feste Einträge in neun Kategorien (0.15.0: vorher 25; 0.16.1: drei Raid-Vorräte dazu)", [report.count, report.cats], [69, 9]);
+  same("L1 Katalog: 77 feste Einträge in zehn Kategorien (0.15.0: vorher 25; 0.16.1: drei Raid-Vorräte dazu; 0.17.0: acht soziale Ziele)", [report.count, report.cats], [77, 10]);
   same("L1 Katalog: Kategorien in der Reihenfolge des Ablaufs", env.ev("(function() local t = {} for i, c in ipairs(ns.Library.categories) do t[i] = c.key end return t end)()"),
-    ["basics", "mounts", "professions", "keys", "access", "reputation", "pvp", "weapons", "raid"]);
+    ["basics", "mounts", "professions", "keys", "access", "reputation", "pvp", "weapons", "raid", "social"]);
   same("L1 Katalog: die Nummern der Schlüssel und Waffen aus dem Auftrag", env.ev(`(function() local t = {} for _, k in ipairs({ "key_brd", "key_scholo", "key_strat", "key_dm", "key_ubrs", "key_zf", "key_mara", "key_gnomer", "key_sm", "wpn_thunderfury", "wpn_sulfuras", "wpn_benediction", "wpn_rhokdelar", "wpn_quelserrar" }) do t[#t + 1] = ns.Library.byKey[k].steps[1].check[2] end return t end)()`),
     [11000, 13704, 12382, 18249, 12344, 9240, 17191, 6893, 7146, 19019, 17182, 18608, 18713, 18348]);
   same("L1 Katalog: Gold in Kupfer (100 und 1.000 Gold), Onyxia nach Seite, Ehre heute", env.ev(`{ ns.Library.byKey.gold100.goal.target, ns.Library.byKey.gold1000.goal.target, ns.Library.byKey.acc_onyxia_horde.goal.param, ns.Library.byKey.acc_onyxia_alliance.goal.param, ns.Library.byKey.pvp_wins3.goal.span, ns.Library.byKey.pvp_wins3.goal.target }`),
@@ -15010,8 +15010,8 @@ function ablaufL1c_Auswahl(env) {
   wizardWorld(env);
   const w = wiz(env);
   w.open();
-  same("L1 Assistent: weiterhin dieselben Kacheln wie vorher (dazu seit 0.14.0 das Ausrüstungsset, seit 0.16.1 der Raid-Vorrat)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = tile.name:GetText() end return t end)()`),
-    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat"]);
+  same("L1 Assistent: weiterhin dieselben Kacheln wie vorher (dazu seit 0.14.0 das Ausrüstungsset, seit 0.16.1 der Raid-Vorrat, seit 0.17.0 Gemeinsam spielen)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = tile.name:GetText() end return t end)()`),
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat", "Gemeinsam spielen"]);
   same("L1 Assistent: keine Kategorie 'library' im Angebot, die Art ist aber registriert", env.ev(`{ ${WZ}.state.avail.library == nil, ns.Goals.defs.guide.category }`), [true, "library"]);
   w.cancel();
 
@@ -15068,7 +15068,7 @@ function ablaufL2a_Seite(env) {
   same("L2 Schritt 1: oben der Knopf 'Fertige Ziele ansehen' mit dem Satz dazu, darunter die Überschrift der eigenen Ziele, die Vorlagen bleiben", entry1,
     [true, "Fertige Ziele ansehen", true, "Such dir ein fertiges Ziel aus, zum Beispiel einen Dungeon-Schlüssel, ein Reittier oder Ruf bei einer Fraktion. GoalHub kennt die Schritte dorthin.",
       "Oder ein eigenes Ziel zusammenstellen", 500, false, "Farmabend", "Raidvorbereitung"]);
-  ok("L2 Schritt 1: der Knopf steht über den Kacheln, die Kacheln sind weiter da (zwölf)", env.ev(`(function() local u = ${LW}.ui return #u.tileList == 12 and u.tiles:IsShown() and u.libBlock:IsShown() and u.libOpen:GetParent() == u.libBlock end)()`) === true);
+  ok("L2 Schritt 1: der Knopf steht über den Kacheln, die Kacheln sind weiter da (dreizehn)", env.ev(`(function() local u = ${LW}.ui return #u.tileList == 13 and u.tiles:IsShown() and u.libBlock:IsShown() and u.libOpen:GetParent() == u.libBlock end)()`) === true);
   w.click("libOpen");
   same("L2 Klick: die Bibliotheksseite ist offen, breiter, ohne Schrittanzeige, 'Zurück' da, 'Weiter' weg",
     env.ev(`(function() local u = ${LW}.ui return { ${LW}.state.step, u.lib.frame:IsShown(), u.libBlock:IsShown(), u.tiles:IsShown(), u.frame:GetWidth(), u.heading:GetText(), u.stepText:GetText(), u.back:IsShown(), u.next:IsShown(), u.cancel:IsShown() } end)()`),
@@ -19310,6 +19310,138 @@ function ablaufP170_Besorgen(env) {
   env.clean("P170 Besorgen");
 }
 
+// ---------------------------------------------------------------------------
+// 0.17.0 Baustein 3: soziale Ziele (Gemeinsam spielen)
+// ---------------------------------------------------------------------------
+
+const p170Soc = (env, uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == ${JSON.stringify(uid)} then return { e.result.current or false, e.result.target or false, e.result.done == true, e.result.unavailable or false, #e.result.steps > 0 and (e.result.steps[1].manual == true) or false } end end end)()`);
+const p170Counter = (env, name) => env.ev(`(function() local s = ns.db.chars[ns.charKey()].social return s and s.${name} or 0 end)()`);
+function p170SocEnv(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+}
+const p170Trade = (env, p, t) => { env.fire("TRADE_SHOW"); env.fire("TRADE_ACCEPT_UPDATE", p, t); env.fire("TRADE_CLOSED"); };
+
+function ablaufP170_Sozial(env) {
+  const modern = env.variant === "modern";
+  p170SocEnv(env);
+  if (!modern) {
+    // Alte Fassung: die Ereignisse und die Freundesliste gibt es nicht: GoalHub kann sie nicht zählen, der Spieler hakt von Hand ab
+    for (const kind of ["trades", "groups", "bosses", "emotes", "friends"]) {
+      same(`P170 alt: ${kind} lässt sich nicht zählen`, env.ev(`ns.Social.canCount(${JSON.stringify(kind)})`), false);
+    }
+    const g = make(env, { id: "social", span: "long", param: "trades", target: 2 }).goal;
+    same("P170 alt: das Ziel steht da, mit einem Schritt von Hand und dem Satz 'kann GoalHub hier nicht zählen'", [p170Soc(env, g.uid)[4], env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == '${g.uid}' then return e.result.summary end end end)()`)], [true, "GoalHub kann das hier nicht zählen."]);
+    same("P170 alt: Abhaken von Hand gelingt", env.ev(`(function() local ok = ns.Goals.tickStep('${g.uid}', 'social', true) return ok end)()`), true);
+    same("P170 alt: danach ist das Ziel erledigt", p170Soc(env, g.uid)[2], true);
+    env.clean("P170 Sozial alt");
+    return;
+  }
+  for (const kind of ["guild", "friends", "trades", "groups", "bosses", "emotes"]) same(`P170 ${kind} lässt sich zählen (Ereignisse und Funktionen da)`, env.ev(`ns.Social.canCount(${JSON.stringify(kind)})`), true);
+
+  // Handel: erst nach beidseitiger Zustimmung; vorher Gezähltes zählt nicht
+  p170Trade(env, 1, 1);
+  p170Trade(env, 1, 1);
+  const trades = make(env, { id: "social", span: "long", param: "trades", target: 2 }).goal;
+  same("P170 Handel: was vor dem Anlegen war, zählt nicht (Startwert 2)", p170Soc(env, trades.uid).slice(0, 3), [0, 2, false]);
+  p170Trade(env, 1, 0);
+  same("P170 Handel: ein Abbruch (nur einer hat zugestimmt) zählt nicht", p170Soc(env, trades.uid)[0], 0);
+  p170Trade(env, 1, 1);
+  same("P170 Handel: beidseitig angenommen und geschlossen zählt", p170Soc(env, trades.uid)[0], 1);
+  p170Trade(env, 1, 1);
+  same("P170 Handel: beim zweiten ist das Ziel erreicht", p170Soc(env, trades.uid).slice(0, 3), [2, 2, true]);
+
+  // Gruppe, im Kampf erst nach dem Kampf
+  const groups = make(env, { id: "social", span: "long", param: "groups", target: 3 }).goal;
+  env.fire("GROUP_JOINED");
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.fire("GROUP_JOINED");
+  same("P170 Gruppe: im Kampf wird nichts gelesen und nichts gezählt", [env.reads(), p170Counter(env, "groups")], [reads, 1]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("P170 Gruppe: nach dem Kampf ist das Ereignis eingerechnet", p170Soc(env, groups.uid)[0], 2);
+
+  // Dungeon-Bosse nur in einer Gruppe im Dungeon und nur bei Sieg
+  const bosses = make(env, { id: "social", span: "long", param: "bosses", target: 5 }).goal;
+  env.exec("Mock.inInstance = true Mock.instanceType = 'party' Mock.inGroup = false");
+  env.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 1);
+  same("P170 Bosse: ohne Gruppe zählt nichts", p170Counter(env, "bosses"), 0);
+  env.exec("Mock.inGroup = true");
+  env.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 0);
+  same("P170 Bosse: eine Niederlage zählt nicht", p170Counter(env, "bosses"), 0);
+  env.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 1);
+  same("P170 Bosse: ein Sieg im Dungeon mit Gruppe zählt", p170Soc(env, bosses.uid)[0], 1);
+  env.exec("Mock.instanceType = 'raid'");
+  env.fire("ENCOUNTER_END", 2, "Boss", 1, 10, 1);
+  same("P170 Bosse: ein Schlachtzug zählt nicht (nur Dungeons)", p170Counter(env, "bosses"), 1);
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none'");
+
+  // Emotes: nur die eigenen; nie ein Name gespeichert
+  const emotes = make(env, { id: "social", span: "long", param: "emotes", target: 3 }).goal;
+  env.fire("CHAT_MSG_TEXT_EMOTE", "Fremder winkt dir zu.", "Fremder");
+  same("P170 Emote eines anderen zählt nicht", p170Counter(env, "emotes"), 0);
+  env.fire("CHAT_MSG_TEXT_EMOTE", "Du winkst.", "Waldläufer");
+  env.fire("CHAT_MSG_TEXT_EMOTE", "Du jubelst.", "Waldläufer-Testrealm");
+  same("P170 eigene Emotes zählen (auch mit Realm hinter dem Namen)", p170Soc(env, emotes.uid)[0], 2);
+  env.exec("Mock.secretEmote = Mock.secret()");
+  env.exec("Mock.fire('CHAT_MSG_TEXT_EMOTE', 'x', Mock.secretEmote)");
+  same("P170 ein geheimer Absender wird übergangen", p170Counter(env, "emotes"), 2);
+  ok("P170 Datenschutz: der Name des anderen Spielers steht nirgends in den gespeicherten Daten", !JSON.stringify(env.ev("ns.db")).includes("Fremder"));
+  same("P170 gespeichert sind nur Zahlen und Wahrheitswerte", env.ev("(function() local bad = 0 for k, v in pairs(ns.db.chars[ns.charKey()].social) do if type(v) ~= 'number' and type(v) ~= 'boolean' then bad = bad + 1 end end return bad end)()"), 0);
+
+  // Freunde und Gilde: absolute Werte
+  const friends = make(env, { id: "social", span: "long", param: "friends", target: 5 }).goal;
+  same("P170 Freunde: die leere Liste ist gelesen (0 von 5)", p170Soc(env, friends.uid).slice(0, 3), [0, 5, false]);
+  env.exec("Mock.friends = 4");
+  env.fire("FRIENDLIST_UPDATE");
+  env.advance(3);
+  same("P170 Freunde: 4 von 5", p170Soc(env, friends.uid).slice(0, 3), [4, 5, false]);
+  env.exec("Mock.friends = 6");
+  env.fire("FRIENDLIST_UPDATE");
+  env.advance(3);
+  same("P170 Freunde: 6 sind erreicht", p170Soc(env, friends.uid)[2], true);
+  const guild = make(env, { id: "social", span: "long", param: "guild", target: 1 }).goal;
+  env.exec("Mock.guild = false");
+  env.fire("PLAYER_GUILD_UPDATE");
+  env.advance(3);
+  same("P170 Gilde: keine Gilde: offen", p170Soc(env, guild.uid)[2], false);
+  env.exec("Mock.guild = true");
+  env.fire("PLAYER_GUILD_UPDATE");
+  env.advance(3);
+  same("P170 Gilde: beigetreten: erreicht", p170Soc(env, guild.uid)[2], true);
+  same("P170 Gilde: ein anderer Zielwert als 1 wird abgelehnt", make(env, { id: "social", span: "long", param: "guild", target: 3 }).err, "goalErrMax");
+  same("P170 unbekannte Unterart wird abgelehnt", make(env, { id: "social", span: "long", param: "angeln", target: 3 }).err, "goalErrParam");
+  same("P170 Heute-Ziele gibt es für diese Art nicht", make(env, { id: "social", span: "today", param: "trades", target: 3 }).err, "goalErrSpan");
+
+  // Teilen: Rundlauf
+  const text = env.ev("(function() local t = ns.Share.exportText() return t end)()");
+  ok("P170 Teilen: freie Ziele gehen als 'GH1:social:long:<Art>:<Zahl>', Katalog-Ziele als 'GH1:lib:<Schlüssel>'", /GH1:social:long:trades:2::/.test(text) && /GH1:lib:soc_guild/.test(text), text);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  const parsed = env.ev(`(function() local p = ns.Share.parse(${JSON.stringify(text)}) local pv = ns.Share.preview(p) return { pv.new, pv.unknown } end)()`);
+  same("P170 Teilen: alle sechs Ziele werden als neu erkannt, keins unbekannt", parsed, [6, 0]);
+  env.exec(`(function() local p = ns.Share.parse(${JSON.stringify(text)}) ns.Share.apply(p) end)()`);
+  same("P170 Teilen: eingelesen sind es wieder sechs soziale Ziele", env.ev("(function() local n = 0 for _, g in ipairs(ns.db.goals) do if g.id == 'social' then n = n + 1 end end return n end)()"), 6);
+  same("P170 Teilen: ein erfundener Name der Unterart wird beim Einlesen übergangen", env.ev(`(function() local p = ns.Share.parse("GH1:social:long:hacken:3::") local pv = ns.Share.preview(p) return pv.unknown end)()`), 1);
+
+  // Assistent und Katalog
+  env.exec("ns.GoalWizard.open()");
+  same("P170 Assistent: die Kachel 'Gemeinsam spielen' gibt es, mit einem Satz wofür", env.ev("(function() for _, t in ipairs(ns.GoalWizard.ui.tileList) do if t.name:GetText() == 'Gemeinsam spielen' then return #t.why:GetText() > 15 end end return false end)()"), true);
+  env.exec("ns.GoalWizard.hide()");
+  const cat = env.ev("(function() local n = 0 for _, e in ipairs(ns.Library.list) do if e.cat == 'social' then n = n + 1 end end return n end)()");
+  same("P170 Katalog: acht Einträge in der Kategorie 'Gemeinsam spielen'", cat, 8);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  same("P170 Katalog: ein Eintrag legt das Ziel an", env.ev("(function() local g = ns.Library.add('soc_trade3') return g and g.id .. ':' .. g.param .. ':' .. g.target or false end)()"), "social:trades:3");
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.Hub.show() ns.Hub.setTab('stock') ns.Hub.refresh()`);
+    same(`P170 ${lang}: Stand mit sozialem Ziel ohne fehlenden Text`, brokenTexts(env), []);
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.clean("P170 Sozial");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -19610,6 +19742,7 @@ const PLAN = [
   [ablaufP170_KarteFarmplatz, BOTH], // 0.17.0 Position der Farmplätze, Knopf in Gold
   [ablaufP170_BesorgenLeer, BOTH], // 0.17.0 Materialübersicht: leerer Zustand
   [ablaufP170_Besorgen, BOTH], // 0.17.0 Materialübersicht: Bedarf, Rezepte, Ansichten, Reservierung, Einkaufsliste, Kampf, Vorratsfenster
+  [ablaufP170_Sozial, BOTH], // 0.17.0 soziale Ziele: jede Unterart, fehlendes Ereignis, Datenschutz, Teilen, Assistent, Katalog
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

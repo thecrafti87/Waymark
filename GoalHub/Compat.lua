@@ -707,6 +707,33 @@ function Compat.trackQuest(questID)
   return nil
 end
 
+-- Gilde, Gruppe, Freunde (0.17.0, soziale Ziele). Annahme, im Spiel prüfen: IsInGuild, IsInGroup und C_FriendList.GetNumFriends gibt es und liefern
+-- Wahrheitswert beziehungsweise Zahl. Geheime oder fehlende Werte ergeben nil. Nie im Kampf aufrufen.
+function Compat.inGuild()
+  local ok, value = try("IsInGuild")
+  if not ok then
+    return nil
+  end
+  return flag(value)
+end
+
+function Compat.inGroup()
+  local ok, value = try("IsInGroup")
+  if not ok then
+    return nil
+  end
+  return flag(value)
+end
+
+function Compat.friendCount()
+  local ok, value = try("C_FriendList.GetNumFriends")
+  value = ok and num(value) or nil
+  if not value or value < 0 then
+    return nil
+  end
+  return math.floor(value)
+end
+
 -- Kartenpunkt (0.17.0, Auf der Karte zeigen). Alles Annahme, im Spiel prüfen: Forever hat dieselben Funktionen wie Retail
 -- (C_Map.SetUserWaypoint, C_Map.GetUserWaypoint, C_Map.ClearUserWaypoint, C_Map.CanSetUserWaypointOnMap, UiMapPoint.CreateFromCoordinates,
 -- C_SuperTrack.SetSuperTrackedUserWaypoint, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_QuestLog.GetNextWaypoint).

@@ -37,7 +37,7 @@ local MAX_DIGITS = 12
 -- "guide" (Bibliothek), "goldfarm" (gilt nur heute und für diese Sitzung), "altlevel" (gehört zu einem Charakter dieses Kontos).
 local ARTS = {
   gold = {}, level = {}, profession = { skill = true }, reputation = { numeric = true }, items = { numeric = true }, quest = { numeric = true },
-  questchain = {}, spell = { numeric = true }, honor = {}, raid = {}, raidready = {}, counter = {}, check = {},
+  questchain = {}, spell = { numeric = true }, honor = {}, raid = {}, raidready = {}, counter = {}, check = {}, social = {},
 }
 Share.ARTS = ARTS
 

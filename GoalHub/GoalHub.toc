@@ -42,6 +42,7 @@ Goals\QuestChain.lua
 Goals\Quest.lua
 Goals\Spell.lua
 Goals\Honor.lua
+Goals\Social.lua
 Goals\Raid.lua
 Goals\Free.lua
 Goals\GearSet.lua

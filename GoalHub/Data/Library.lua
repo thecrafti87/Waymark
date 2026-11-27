@@ -45,6 +45,7 @@ Library.categories = {
   { key = "pvp", title = "libCatPvp", why = "libCatPvpWhy" },
   { key = "weapons", title = "libCatWeapons", why = "libCatWeaponsWhy" },
   { key = "raid", title = "libCatRaid", why = "libCatRaidWhy" },
+  { key = "social", title = "libCatSocial", why = "libCatSocialWhy" }, -- 0.17.0: ganz am Ende, damit sich die Nummern der Gruppen davor nicht verschieben
 }
 Library.catIndex = {}
 for index, category in ipairs(Library.categories) do
@@ -103,6 +104,24 @@ add({ key = "basic_dungeon", cat = "basics", title = "libBasicDungeon", why = "l
   { key = "group", check = { "manual" }, text = "libBasicDungeonGroup", kind = "dungeon" },
   { key = "clear", check = { "manual" }, text = "libBasicDungeonDo", kind = "dungeon" },
 } })
+
+-- Gemeinsam spielen (0.17.0): soziale Ziele, gezählt ab dem Anlegen (Goals/Social.lua)
+add({ key = "soc_guild", cat = "social", title = "libSocGuild", why = "libSocGuildWhy",
+  goal = { id = "social", param = "guild", target = 1, span = "long" } })
+add({ key = "soc_friends5", cat = "social", titleFmt = "libSocFriendsT", argText = "5", why = "libSocFriendsWhy",
+  goal = { id = "social", param = "friends", target = 5, span = "long" } })
+add({ key = "soc_friends10", cat = "social", titleFmt = "libSocFriendsT", argText = "10", why = "libSocFriendsWhy",
+  goal = { id = "social", param = "friends", target = 10, span = "long" } })
+add({ key = "soc_trade3", cat = "social", titleFmt = "libSocTradesT", argText = "3", why = "libSocTradesWhy",
+  goal = { id = "social", param = "trades", target = 3, span = "long" } })
+add({ key = "soc_trade10", cat = "social", titleFmt = "libSocTradesT", argText = "10", why = "libSocTradesWhy",
+  goal = { id = "social", param = "trades", target = 10, span = "long" } })
+add({ key = "soc_group3", cat = "social", title = "libSocGroup", why = "libSocGroupWhy",
+  goal = { id = "social", param = "groups", target = 3, span = "long" } })
+add({ key = "soc_boss5", cat = "social", title = "libSocBoss", why = "libSocBossWhy",
+  goal = { id = "social", param = "bosses", target = 5, span = "long" } })
+add({ key = "soc_emote10", cat = "social", title = "libSocEmote", why = "libSocEmoteWhy",
+  goal = { id = "social", param = "emotes", target = 10, span = "long" } })
 
 -- Reittiere
 add({ key = "mount40", cat = "mounts", title = "libMount40", why = "libMount40Why", ordered = true, steps = {

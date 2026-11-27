@@ -1152,6 +1152,7 @@ M.defaultEvents = {
   "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", -- 0.16.0 (Farmplätze)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
   "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", -- 0.15.1 (Vorführmodus)
+  "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE", -- 0.17.0 (soziale Ziele; in "alt" gibt es sie nicht)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
 }
 
@@ -2812,6 +2813,17 @@ local function installMap(opts)
   end
 end
 
+-- 0.17.0 (soziale Ziele): Gilde, Gruppe, Freunde. M.guild, M.inGroup (Wahrheitswerte), M.friends (Zahl). In "alt" gibt es die Freundesliste (C_FriendList)
+-- und die neuen Ereignisse nicht; opts.noFriends lässt sie auch in "modern" fehlen.
+local function installSocialApi(variant, opts)
+  M.guild, M.inGroup, M.friends = false, false, 0
+  function IsInGuild() read() return M.guild end
+  function IsInGroup() read() return M.inGroup end
+  if variant == "modern" and not opts.noFriends then
+    C_FriendList = { GetNumFriends = function() read() return M.friends end }
+  end
+end
+
 function M.setup(variant, opts)
   opts = opts or {}
   M.variant, M.opts = variant, opts
@@ -2888,6 +2900,7 @@ function M.setup(variant, opts)
   M.installMerchantAndMail(opts)
   installIssecret()
   installFarm()
+  installSocialApi(variant, opts)
   C_Timer = { After = function(seconds, fn)
     if M.clickDepth > 0 then
       -- Ein im Klick vorgemerkter Zeitgeber gilt weiter als vom Klick ausgelöst
@@ -2941,6 +2954,7 @@ function M.setup(variant, opts)
     M.knownEvents.TRADE_SKILL_LIST_UPDATE = nil
     M.knownEvents.PLAYER_INTERACTION_MANAGER_FRAME_SHOW = nil
     M.knownEvents.PLAYER_INTERACTION_MANAGER_FRAME_HIDE = nil
+    for _, e in ipairs({ "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE" }) do M.knownEvents[e] = nil end
     if opts.profApi == "professions" then installProfessionsList() end
   end
 end
