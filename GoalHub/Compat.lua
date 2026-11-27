@@ -1134,6 +1134,19 @@ function Compat.auctionPrice(id)
   return nil, "none"
 end
 
+-- 0.17.2: eine Uhr in Millisekunden für Zeitbudgets (debugprofilestop, öffentliche Funktion des Spiels), damit lange Arbeiten in Scheiben laufen
+-- und das Spiel nicht ruckelt. Liefert eine Funktion oder nil (dann gilt nur die Zeilenzahl je Scheibe). Ein unlesbarer Wert zählt als 0.
+function Compat.profileClock()
+  local fn = resolve("debugprofilestop")
+  if type(fn) ~= "function" then
+    return nil
+  end
+  return function()
+    local ok, value = pcall(fn)
+    return ok and num(value) or 0
+  end
+end
+
 -- Das Auktionshaus (0.10.0): nur lesen und Anfragen schicken, nie kaufen, bieten oder verkaufen. Jeder Aufruf geschützt.
 -- Annahme, in Forever prüfen: C_AuctionHouse hat SendBrowseQuery, RequestMoreBrowseResults, HasFullBrowseResults, GetBrowseResults und
 -- IsThrottledMessageSystemReady wie in Retail (Warcraft Wiki: API C_AuctionHouse).

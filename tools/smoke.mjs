@@ -13284,6 +13284,139 @@ function ablaufG9c_AbzugUndFenster(env) {
   env.clean("G9c");
 }
 
+/// G10 (0.17.2, Teil 2): der Seiten-Scan ist schneller und sagt, wo die Zeit bleibt: Takt 0,1 s bei geschlossener Drossel (Pausen weiter 1 s),
+// Fortschritt gedrosselt, Hörer nicht je Seite, doppeltes Ereignis, Messung, Zeitbudget beim Speichern
+function ablaufG10_SeitenScanTempo(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  ahInstall(env, 1190, 500);
+  env.exec("Mock.openAuction()");
+  env.advance(4);
+  env.exec("local orig = C_AuctionHouse.IsThrottledMessageSystemReady Mock.throttleCalls = 0 C_AuctionHouse.IsThrottledMessageSystemReady = function() Mock.throttleCalls = Mock.throttleCalls + 1 return orig() end");
+  // 1) Takt: ist die Drossel zu, sieht GoalHub alle 0,1 Sekunden nach (früher einmal je Sekunde)
+  env.exec("Mock.ah.auto = false Mock.ah.throttled = true");
+  ahClick(env);
+  env.advance(1);
+  const calls = env.ev("Mock.throttleCalls");
+  ok("G10 Drossel zu: in einer Sekunde etwa zehnmal nachgesehen (nicht nur einmal)", calls >= 8 && calls <= 12, calls);
+  same("G10 es ging noch keine Anfrage raus", env.ev("Mock.ah.queries"), 0);
+  // ohne das Ereignis THROTTLED_SYSTEM_READY: die Anfrage geht binnen 0,3 Sekunden raus, sobald die Drossel frei ist
+  env.exec("Mock.ah.throttled = false");
+  env.advance(0.3);
+  same("G10 Drossel frei, kein Ereignis: die Anfrage geht binnen 0,3 s raus (früher bis zu 1 s Wartezeit)", env.ev("Mock.ah.queries"), 1);
+  env.exec("ns.Scan.cancel()");
+  // 2) Pausen bleiben bei einer Sekunde (Verkaufen-Reiter)
+  env.exec("Mock.origGameShown = ns.Act.gameShown Mock.sellChecks = 0 ns.Act.gameShown = function(path) if path == 'AuctionHouseFrame.ItemSellFrame' then Mock.sellChecks = Mock.sellChecks + 1 end return Mock.origGameShown(path) end");
+  env.exec("Mock.ahSell(true)");
+  ahClick(env);
+  env.advance(3);
+  const sellChecks = env.ev("Mock.sellChecks");
+  ok("G10 Pause im Verkaufen-Reiter: etwa einmal je Sekunde nachgesehen (nicht alle 0,1 s)", sellChecks >= 3 && sellChecks <= 6, sellChecks);
+  env.exec("ns.Scan.cancel() Mock.ahSell(false) ns.Act.gameShown = Mock.origGameShown");
+  env.clean("G10 Takt");
+}
+
+function ablaufG10b_SeitenScanFortschritt(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  ahInstall(env, 9996, 50); // 10.000 Zeilen, 200 Seiten
+  env.exec("Mock.openAuction()");
+  env.advance(4);
+  env.exec("Mock.ah.auto = true Mock.listenerCalls = 0 ns.Scan.addListener(function() Mock.listenerCalls = Mock.listenerCalls + 1 end)");
+  env.exec("Mock.statusSets = 0 local f = ns.Scan.dock.status local orig = f.SetText f.SetText = function(self, ...) Mock.statusSets = Mock.statusSets + 1 return orig(self, ...) end");
+  env.exec("Mock.listenerCalls = 0 Mock.statusSets = 0");
+  ahClick(env);
+  same("G10 Start meldet sofort (Zustandsänderung)", env.ev("Mock.listenerCalls"), 1);
+  env.advance(60);
+  same("G10 200 Seiten gelesen und fertig", [scanState(env).phase, env.ev("ns.Scan.state.pages"), env.ev("Mock.ah.queries + Mock.ah.mores")], ["done", 200, 200]);
+  const listeners = env.ev("Mock.listenerCalls");
+  const sets = env.ev("Mock.statusSets");
+  // 200 Seiten in etwa 40 Sekunden: die Hörer alle 2 Sekunden (und Start, Ende), das Feld alle 0,5 Sekunden; früher bei jeder Seite
+  ok("G10 die Hörer bekommen nicht jede Seite (höchstens etwa alle 2 s, dazu Start und Ende)", listeners >= 3 && listeners <= 30, listeners);
+  ok("G10 das Feld zeichnet höchstens etwa alle 0,5 s neu (nicht 200 mal)", sets >= 10 && sets <= 110, sets);
+  same("G10 am Ende steht der fertige Stand im Feld (nicht ein alter Fortschritt)", env.ev("ns.Scan.dock.status:GetText()").startsWith("Letzter Scan"), true);
+  // eine Zustandsänderung (Pause im Verkaufen-Reiter) meldet sofort, auch mitten im Takt
+  env.exec("Mock.ah.shown = 0 Mock.ah.queries = 0 Mock.ah.mores = 0 Mock.ah.auto = false");
+  ahClick(env);
+  env.exec("Mock.ahRespond()");
+  env.exec("Mock.listenerCalls = 0 Mock.ahSell(true)");
+  env.advance(1.2);
+  same("G10 Pause im Verkaufen-Reiter: die Hörer wissen es sofort (einmal)", [env.ev("Mock.listenerCalls"), scanState(env).paused], [1, "sell"]);
+  env.exec("ns.Scan.cancel() Mock.ahSell(false)");
+  env.clean("G10 Fortschritt");
+}
+
+function ablaufG10c_DoppeltesEreignisUndMessung(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  ahInstall(env, 1190, 500);
+  env.exec("Mock.openAuction()");
+  env.advance(4);
+  env.exec("Mock.ah.auto = false");
+  env.clearChat();
+  ahClick(env);
+  env.exec("Mock.ah.throttled = true");
+  env.exec("Mock.ahRespond()"); // Seite 1: UPDATED; die Drossel ist zu, also geht keine neue Anfrage raus
+  same("G10 Seite 1 gelesen, danach wartet der Scan auf die Drossel", [env.ev("ns.Scan.state.processed"), env.ev("ns.Scan.state.awaiting")], [500, false]);
+  env.exec("Mock.browseReads = 0");
+  env.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED");
+  env.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED");
+  same("G10 ein zweites Ereignis zur selben Seite tut nichts (nichts gelesen, nichts gezählt)", [env.ev("Mock.browseReads"), env.ev("ns.Scan.state.pages"), env.ev("ns.Scan.state.empty")], [0, 1, 0]);
+  // Wartezeit auf die Drossel: 2 Sekunden
+  env.advance(2);
+  env.exec("Mock.ah.throttled = false");
+  env.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY");
+  env.advance(0.3);
+  same("G10 Drossel frei: die zweite Anfrage ist raus", env.ev("Mock.ah.mores"), 1);
+  // Wartezeit auf die Antwort: 3 Sekunden
+  env.advance(3);
+  env.exec("Mock.ahRespond()");
+  env.advance(0.3);
+  env.exec("Mock.ahRespond()"); // Seite 3, fertig
+  same("G10 fertig", [scanState(env).phase, scanState(env).count], ["done", 1190]);
+  const stats = env.ev("{ ns.Scan.state.stats.requests, ns.Scan.state.stats.throttleWait, ns.Scan.state.stats.answerWait }");
+  same("G10 Messung: drei Anfragen", stats[0], 3);
+  ok("G10 Messung: Warten auf die Drossel etwa 2 s", stats[1] >= 1.9 && stats[1] <= 2.6, stats);
+  ok("G10 Messung: Warten auf Antworten etwa 3 s", stats[2] >= 3 && stats[2] <= 3.6, stats);
+  const chat = env.chat();
+  ok("G10 Zeile nach dem Scan: Seiten, Gegenstände, Dauer, Warten auf Drossel und Antworten", /Seite für Seite: 3 Seiten, 1\.190 Gegenstände in \d+ s gelesen\. Warten auf die Drossel des Spiels: [23] s, auf Antworten: [34] s\./.test(chat), chat);
+  const last = env.ev("ns.db.auction.lastScan");
+  same("G10 die Messung steht in den gespeicherten Daten", [last.done, last.way, last.pages, last.requests], [true, "pages", 3, 3]);
+  env.exec("ns.Diagnose.run()");
+  const line = env.ev("ns.db.diagnose.lines").find((l) => l.id === "auction:lastscan");
+  ok("G10 der Diagnose-Bericht enthält die Messung", line && /done way=pages items=1190 pages=3 requests=3/.test(line.detail) && /throttleWait=/.test(line.detail), line);
+  // ein abgebrochener Scan hält seine Messung auch fest, speichert aber keine Preise
+  env.exec("Mock.ah.shown = 0 Mock.ah.queries = 0 Mock.ah.mores = 0 Mock.ah.throttled = false");
+  ahClick(env);
+  env.exec("ns.Scan.cancel()");
+  same("G10 Abbruch: Messung als nicht fertig vermerkt", [env.ev("ns.db.auction.lastScan.done"), env.ev("ns.db.auction.lastScan.reason")], [false, "cancel"]);
+  env.clean("G10 Messung");
+}
+
+function ablaufG10d_SpeichernMitZeitbudget(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const items = () => env.ev("(function() local n = 0 for _ in pairs(ns.db.auction.markets[ns.Prices.marketKey()].items) do n = n + 1 end return n end)()");
+  // ohne Uhr-Fortschritt greift nur die Zeilenzahl: 2000 je Scheibe
+  env.exec("local p, q = {}, {} for i = 1, 5000 do p[i] = 100 q[i] = 1 end ns.Prices.commit(p, q, time(), 3)");
+  same("G10 ohne Zeitverbrauch: die erste Scheibe hat 2000 Gegenstände", items(), 2000);
+  env.advance(1);
+  same("G10 danach alle 5000", [items(), env.ev("ns.Prices.hasFreshScan()")], [5000, true]);
+  // mit Zeitverbrauch (5 ms je Uhr-Ablesung, Budget 8 ms): die Scheiben sind kleiner, am Ende ist trotzdem alles da
+  env.exec("ns.Prices.clear() Mock.profileStep = 5");
+  env.exec("local p, q = {}, {} for i = 1, 5000 do p[i] = 100 q[i] = 1 end ns.Prices.commit(p, q, time(), 3)");
+  same("G10 Zeitbudget: die erste Scheibe bricht nach 200 Gegenständen ab (statt 2000)", items(), 200);
+  same("G10 der Stand ist noch nicht gesetzt (erst nach der letzten Scheibe)", env.ev("ns.Prices.hasFreshScan()"), false);
+  env.advance(10);
+  same("G10 nach einigen Bildern ist alles geschrieben und der Stand gesetzt", [items(), env.ev("ns.Prices.hasFreshScan()")], [5000, true]);
+  env.exec("Mock.profileStep = 0");
+  env.clean("G10 Speichern");
+}
+
 // G5: Reiter Gold in allen Zuständen
 function ablaufG5_ReiterGold(env) {
   farmEnv(env);
@@ -20338,6 +20471,10 @@ const PLAN = [
   [ablaufG9a_FremdeSucheUndGrenzen, BOTH],
   [ablaufG9b_FeldUndSpeicher, BOTH],
   [ablaufG9c_AbzugUndFenster, BOTH],
+  [ablaufG10_SeitenScanTempo, BOTH],
+  [ablaufG10b_SeitenScanFortschritt, BOTH],
+  [ablaufG10c_DoppeltesEreignisUndMessung, BOTH],
+  [ablaufG10d_SpeichernMitZeitbudget, BOTH],
   // 0.11.1-f
   [ablaufPF1_RueckkaufHerkunft, BOTH],
   [ablaufPF2_ZielPendeln, BOTH],

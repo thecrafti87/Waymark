@@ -381,9 +381,16 @@ local function trimToLimit(m)
   end
 end
 
+-- 0.17.2: zusätzlich ein Zeitbudget je Scheibe (COMMIT_BUDGET_MS, gemessen alle 100 Gegenstände mit debugprofilestop): Decodieren und Codieren
+-- kostet je Gegenstand Zeit, 2000 am Stück können ein Bild lang hängen. Ohne die Uhr gilt nur die Zahl COMMIT_SLICE.
+local COMMIT_BUDGET_MS = 8
+
 local function commitStep(j)
   local last = math.min(#j.ids, j.at + COMMIT_SLICE - 1)
-  for i = j.at, last do
+  local profile = Compat.profileClock()
+  local started = profile and profile() or 0
+  local i = j.at
+  while i <= last do
     local id = j.ids[i]
     local p = j.price[id]
     local _, _, _, hist = decode(j.m.items[id])
@@ -398,8 +405,12 @@ local function commitStep(j)
       table.remove(hist, 1)
     end
     j.m.items[id] = encode(p, j.qty[id] or 0, j.stamp, hist)
+    i = i + 1
+    if profile and (i - j.at) % 100 == 0 and i <= last and profile() - started > COMMIT_BUDGET_MS then
+      break -- das Budget dieses Bildes ist aufgebraucht: der Rest kommt in der nächsten Scheibe
+    end
   end
-  j.at = last + 1
+  j.at = i
 end
 
 local function commitFinish(j)

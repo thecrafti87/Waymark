@@ -11,7 +11,11 @@ local ADDON, ns = ...
 -- GRENZE: Ein einzelnes Lockangebot (ein Stück weit unter dem Markt) innerhalb einer Variante erkennt der Scan nicht: der Mindestpreis einer
 -- Variante ist der niedrigste Preis, den das Spiel dort meldet. Der Hilfetext des Knopfes sagt das auch.
 -- Nur solange der eigene Scan auf eine Antwort wartet, reagiert GoalHub auf die Ergebnis-Ereignisse (der Spieler kann nebenher selbst suchen).
--- Drossel: jede Anfrage nur, wenn IsThrottledMessageSystemReady wahr ist (sonst warten, höchstens ein Versuch je Sekunde); Zeitlimit je Seite 20 s.
+-- Drossel: jede Anfrage nur, wenn IsThrottledMessageSystemReady wahr ist (sonst warten; 0.17.2: alle 0,1 Sekunden nachsehen, das Ereignis
+-- AUCTION_HOUSE_THROTTLED_SYSTEM_READY löst sofort aus); Zeitlimit je Seite 20 s. Pausen (Kampf, Verkaufen-Reiter) sehen weiter einmal je Sekunde nach.
+-- 0.17.2: das Feld zeigt den Fortschritt höchstens alle 0,5 s, die Hörer höchstens alle 2 s (Start, Ende, Abbruch und Pause melden sofort); jeder
+-- Scan misst Dauer, Seiten, Anfragen und das Warten auf Drossel und Antworten (Chat-Zeile, Diagnose-Bericht).
+-- Die Suchanfrage bleibt leer (ohne Sortierung und Filter): ob eine Sortierung die Seitenzahl senkt, ohne Daten zu verlieren, ist nicht belegt.
 -- Pause, solange das Verkaufsfenster des Auktionshauses sichtbar ist (dort stören eigene Anfragen die Oberfläche des Spiels).
 -- Sucht der Spieler währenddessen selbst, ersetzt das Spiel die Liste: GoalHub hängt sich per hooksecurefunc an SendBrowseQuery;
 -- ein Aufruf, den nicht der eigene Scan macht (Merker Scan.ownCall), bricht den Scan ab ("foreign"). 0.11.1: SendSearchQuery und
@@ -35,7 +39,11 @@ local Scan = { listeners = {}, eventStatus = {}, open = false, state = { phase =
 ns.Scan = Scan
 
 local PAGE_TIMEOUT = 20 -- Sekunden, die eine Anfrage auf Antwort wartet
-local RETRY_GAP = 1 -- Sekunden zwischen zwei Versuchen (Drossel, Pause)
+local THROTTLE_GAP = 0.1 -- 0.17.2: Sekunden zwischen zwei Versuchen, solange die Drossel des Spiels noch zu ist (das Ereignis THROTTLED_SYSTEM_READY löst sofort aus, das hier ist nur die Sicherung)
+local POLL_GAP = 1 -- Sekunden, nach denen auf eine Antwort gewartet und das Zeitlimit geprüft wird
+local PAUSE_GAP = 1 -- Sekunden zwischen zwei Nachsehen, solange der Scan im Kampf oder im Verkaufen-Reiter pausiert
+local UI_GAP = 0.5 -- 0.17.2: das Feld zeigt den Fortschritt höchstens alle 0,5 Sekunden neu (nicht bei jeder Seite)
+local LISTENER_GAP = 2 -- 0.17.2: die Hörer (Reiter Gold) bekommen den Fortschritt höchstens alle 2 Sekunden; Start, Ende, Abbruch und Pause melden sofort
 local MAX_EMPTY = 3 -- so viele Antworten in Folge ohne neue Zeilen, dann Abbruch
 local MAX_SECONDS = 600 -- Gesamtgrenze: 10 Minuten
 local MAX_PAGES = 500 -- Gesamtgrenze: Seiten (Antworten)
@@ -64,10 +72,53 @@ end
 
 local refreshDock
 
-local function changed()
-  refreshDock()
+local lastUi, lastListeners -- 0.17.2: wann das Feld und die Hörer zuletzt den Fortschritt bekamen (GetTime)
+
+local function runListeners()
   for _, fn in ipairs(Scan.listeners) do
     ns.safe("scan:listener", fn)
+  end
+end
+
+local function clock()
+  return (type(GetTime) == "function") and GetTime() or 0
+end
+
+-- Eine Zustandsänderung (Start, Ende, Abbruch, Pause, Auktionshaus auf oder zu): Feld und alle Hörer sofort
+local function changed()
+  lastUi, lastListeners = clock(), clock()
+  refreshDock()
+  runListeners()
+end
+
+-- 0.17.2: der Fortschritt zwischen zwei Zustandsänderungen. Das Feld wird höchstens alle UI_GAP Sekunden neu gezeichnet, die Hörer (der Reiter
+-- Gold baut dabei seine Liste neu) höchstens alle LISTENER_GAP Sekunden; ein Rest wird nachgeholt (ein Zeitgeber), damit die letzte Zahl nicht fehlt.
+local function progress()
+  if not Scan.isRunning() then
+    return
+  end
+  local t = clock()
+  local first = not Scan.state.shown -- die erste Zahl ("warte auf das Auktionshaus" wird zu "N gelesen") erscheint sofort
+  Scan.state.shown = true
+  if lastUi and t - lastUi < UI_GAP and not first then
+    ns.schedule("auctionScanUi", UI_GAP - (t - lastUi) + 0.01, function()
+      if Scan.isRunning() then
+        local at = clock()
+        lastUi = at
+        refreshDock()
+        if not lastListeners or at - lastListeners >= LISTENER_GAP then
+          lastListeners = at
+          runListeners()
+        end
+      end
+    end)
+    return
+  end
+  lastUi = t
+  refreshDock()
+  if not lastListeners or t - lastListeners >= LISTENER_GAP then
+    lastListeners = t
+    runListeners()
   end
 end
 
@@ -130,6 +181,51 @@ local FAIL_KEYS = {
   foreign = "goldFailForeign", nomore = "goldFailNoMore", limit = "goldFailLimit", notimer = "goldFailNoTimer",
 }
 
+-- 0.17.2: Messung. Wo bleibt die Zeit? Je Scan zählt GoalHub mit: Dauer, Seiten, Anfragen, Warten auf die Drossel des Spiels, Warten auf
+-- Antworten. Das Ergebnis steht als Zeile im Chat, im Diagnose-Bericht (Scan.lastLine) und in GoalHubDB.auction.lastScan (überlebt /reload).
+local function tenth(x)
+  return math.floor((tonumber(x) or 0) * 10 + 0.5) / 10
+end
+
+-- "14 s" oder "2 Min. 10 s"
+local function durationText(seconds)
+  seconds = math.max(0, math.floor((tonumber(seconds) or 0) + 0.5))
+  if seconds < 60 then
+    return string.format(L.goldDurSec, seconds)
+  end
+  return string.format(L.goldDurMinSec, math.floor(seconds / 60), seconds % 60)
+end
+
+-- Hält die Messung des gerade beendeten oder abgebrochenen Scans fest (nur Zahlen, klein)
+function Scan.recordLast(done)
+  local st = Scan.state
+  local db = ns.db
+  if type(db) ~= "table" then
+    return
+  end
+  if type(db.auction) ~= "table" then
+    db.auction = {}
+  end
+  local s = st.stats or {}
+  db.auction.lastScan = {
+    at = now(), done = done and true or false, reason = st.reason, way = st.mode or "pages", fell = st.fellBack,
+    seconds = tenth(clock() - (s.t0 or clock())), items = st.count or st.distinct or 0, pages = st.pages or 0, requests = s.requests or 0,
+    throttle = tenth(s.throttleWait), answer = tenth(s.answerWait),
+  }
+end
+
+-- Die Messung als eine Zeile für den Diagnose-Bericht (Zahlen, nicht übersetzt) oder nil
+function Scan.lastLine()
+  local db = ns.db
+  local last = type(db) == "table" and type(db.auction) == "table" and db.auction.lastScan or nil
+  if type(last) ~= "table" then
+    return nil
+  end
+  return string.format("%s way=%s items=%s pages=%s requests=%s seconds=%s throttleWait=%s answerWait=%s%s%s", last.done and "done" or ("failed:" .. tostring(last.reason)),
+    tostring(last.way), tostring(last.items), tostring(last.pages), tostring(last.requests), tostring(last.seconds), tostring(last.throttle),
+    tostring(last.answer), last.fell and (" fellBackFrom=" .. tostring(last.fell)) or "", last.read and (" readSeconds=" .. tostring(last.read)) or "")
+end
+
 -- Bricht ab. Das Gelesene wird nicht gespeichert; der Versuch bleibt vermerkt.
 function Scan.abort(reason)
   local st = Scan.state
@@ -139,6 +235,7 @@ function Scan.abort(reason)
   st.phase = "failed"
   st.reason = reason
   Prices.recordTry(st.distinct or 0, now(), reason)
+  Scan.recordLast(false)
   st.price, st.qty, st.top, st.topKey, st.vprice, st.vqty = nil, nil, nil, nil, nil, nil
   ns.print(L[FAIL_KEYS[reason] or "goldFailError"])
   changed()
@@ -177,7 +274,11 @@ local function finish()
   end)
   st.phase, st.count, st.seconds = "done", count, seconds
   st.price, st.qty, st.top, st.topKey, st.vprice, st.vqty = nil, nil, nil, nil, nil, nil
+  Scan.recordLast(true)
   ns.print(string.format(L.goldScanDone, ns.formatNumber(count), seconds))
+  local s = st.stats
+  ns.print(string.format(L.goldStatsPages, ns.formatNumber(st.pages or 0), ns.formatNumber(count), durationText(clock() - s.t0),
+    durationText(s.throttleWait), durationText(s.answerWait)))
   changed()
 end
 
@@ -197,15 +298,26 @@ local function send()
     return
   end
   st.awaiting = true
-  st.deadline = GetTime() + PAGE_TIMEOUT
-  schedule(RETRY_GAP)
+  st.sentAt = GetTime()
+  st.deadline = st.sentAt + PAGE_TIMEOUT
+  local stats = st.stats
+  stats.requests = stats.requests + 1
+  if st.wantSince then
+    stats.throttleWait = stats.throttleWait + (st.sentAt - st.wantSince) -- so lange hat die Drossel des Spiels die Anfrage aufgehalten
+    st.wantSince = nil
+  end
+  schedule(POLL_GAP)
 end
 
 -- Verarbeitet die Ergebnisse, die dazugekommen sind
 local function onResults()
   local st = Scan.state
   if st.phase ~= "running" or not st.awaiting then
-    return -- nur, solange der eigene Scan wartet
+    return -- nur, solange der eigene Scan wartet (ein zweites Ereignis zur selben Seite tut nichts mehr)
+  end
+  if st.sentAt then
+    st.stats.answerWait = st.stats.answerWait + (GetTime() - st.sentAt) -- die Antwort ist da; was danach im Kampf wartet, zählt nicht mit
+    st.sentAt = nil
   end
   if ns.inCombat() then
     st.missed = true -- im Kampf wird nichts gelesen; nach dem Kampf geholt
@@ -269,11 +381,11 @@ local function onResults()
     Scan.abort("limit")
     return
   end
-  changed()
+  progress()
   Scan.tick()
 end
 
--- Der Takt (einmal je Sekunde, solange ein Scan läuft): Pausen, Drossel, Zeitlimit, nächste Anfrage
+-- Der Takt (Pausen, Drossel, Zeitlimit, nächste Anfrage; mit Pausen und beim Warten höchstens einmal je Sekunde, bei geschlossener Drossel alle 0,1 s)
 function Scan.tick()
   local st = Scan.state
   if st.phase ~= "running" then
@@ -298,7 +410,7 @@ function Scan.tick()
       st.paused = pause
       changed()
     end
-    schedule(RETRY_GAP)
+    schedule(PAUSE_GAP)
     return
   end
   if st.paused then
@@ -314,11 +426,12 @@ function Scan.tick()
       Scan.abort("timeout")
       return
     end
-    schedule(RETRY_GAP)
+    schedule(POLL_GAP)
     return
   end
   if not Compat.ah.throttleReady() then
-    schedule(RETRY_GAP) -- die Drossel des Spiels: auf AUCTION_HOUSE_THROTTLED_SYSTEM_READY oder den nächsten Takt warten
+    st.wantSince = st.wantSince or GetTime()
+    schedule(THROTTLE_GAP) -- die Drossel des Spiels: auf AUCTION_HOUSE_THROTTLED_SYSTEM_READY oder den nächsten Takt (0,1 s) warten
     return
   end
   send()
@@ -338,8 +451,10 @@ function Scan.start()
   Scan.hookSearches()
   Scan.state = {
     phase = "running", step = "query", processed = 0, distinct = 0, price = {}, qty = {}, top = {}, topKey = {}, vprice = {}, vqty = {}, startedAt = now(),
-    clock = (type(GetTime) == "function") and GetTime() or nil, pages = 0, empty = 0,
+    clock = (type(GetTime) == "function") and GetTime() or nil, pages = 0, empty = 0, mode = "pages",
+    stats = { requests = 0, throttleWait = 0, answerWait = 0, t0 = clock() },
   }
+  lastUi, lastListeners = nil, nil
   changed()
   Scan.tick()
   return true
@@ -702,3 +817,11 @@ function refreshDock()
 end
 
 ns.addHook("language", refreshDock)
+
+-- 0.17.2: der Preisspeicher schreibt in Scheiben; erst nach der letzten Scheibe steht der neue Stand fest. Dann zeigt das Feld "Letzter Scan: …"
+-- (ohne das stünde bei einem großen Scan noch der alte Stand da, bis irgendetwas das Feld neu zeichnet).
+Prices.addListener(function()
+  if not Scan.isRunning() then
+    refreshDock()
+  end
+end)

@@ -2856,6 +2856,8 @@ function M.setup(variant, opts)
     M.chat[#M.chat + 1] = table.concat(parts, " ")
   end
   function GetTime() return 7654321 + M.clockMs / 1000 end
+  -- 0.17.2: debugprofilestop (Millisekunden). Standard: die Uhr steht (Zeitbudgets greifen nicht); Mock.profileStep = n lässt jeden Aufruf n ms vergehen.
+  function debugprofilestop() M.profileMs = (M.profileMs or 0) + (M.profileStep or 0) return M.profileMs end
   function time() return M.epoch + floor(M.clockMs / 1000) end
   CreateFrame = createFrame
   SlashCmdList = {}

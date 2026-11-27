@@ -220,6 +220,11 @@ local function stepAuction()
   for _, event in ipairs(ns.Scan and ns.Scan.events or {}) do
     add("auction:event:" .. event, events[event] and "open" or "missing", events[event] and "registered" or "unknown event")
   end
+  -- 0.17.2: die Messung des letzten Scans (Weg, Dauer, Seiten, Anfragen, Warten auf Drossel und Antworten): wo die Zeit geblieben ist
+  local last = ns.Scan and ns.Scan.lastLine and ns.Scan.lastLine() or nil
+  if last then
+    add("auction:lastscan", "open", last)
+  end
 end
 
 -- Die Brücke zu RestedXP: nur lesen. Hält fest, welcher Weg geklappt hat.
