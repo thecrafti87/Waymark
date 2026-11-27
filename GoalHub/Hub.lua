@@ -2882,6 +2882,19 @@ local function toggleDrops()
   Hub.refreshMenu()
 end
 
+-- 0.17.2: Schnell-Scan im Auktionshaus (alle Preise in einem Zug) an oder aus. Wieder an: ein neuer Versuch, auch wenn er in dieser Spielfassung einmal nicht ging.
+local function toggleFastScan()
+  settings().fastScan = not (settings().fastScan ~= false)
+  if settings().fastScan and ns.Scan then
+    ns.Scan.resetFastMemory()
+  end
+  if ns.Scan and ns.Scan.refreshDock then
+    ns.Scan.refreshDock()
+  end
+  Hub.refreshMenu()
+  Hub.refresh()
+end
+
 local COLUMN_WIDTH = 420
 local FRAME_MARGIN = 2 * 16 -- der Metallrahmen sitzt außen um das Fenster: je 16 links und rechts bzw. oben und unten
 
@@ -2979,6 +2992,8 @@ function Hub.refreshMenu()
   -- Ist Questie nicht da, sagt der Satz, was man dafür braucht (AtlasLoot ergänzt nur die Dropchancen)
   local hasDrops = ns.Bridges.questieStatus() ~= "absent"
   set.whys.drops:SetText(hasDrops and L.setDropsWhy or L.setDropsWhyNone)
+  set.labels.fastScan:SetText(L.setFastScan)
+  setChecked(set.fastScan, settings().fastScan ~= false)
   set.labels.pawn:SetText(L.setPawn)
   setChecked(set.pawn, settings().usePawn == true)
   set.whys.pawn:SetText(L.setPawnWhy)
@@ -3193,10 +3208,12 @@ local function buildMenu()
   end
   -- Dropchancen und Fundorte (0.12.3): eine Zeile im Tooltip, wenn AtlasLoot oder Questie da ist
   set.drops = checkRow("drops", toggleDrops, "setDropsTip", true)
+  -- Schnell-Scan (0.17.2): alle Preise des Auktionshauses in einem Zug holen, wenn das Spiel es erlaubt
+  -- (eine Zeile mit dem Satz "wofür" im Tooltip wie bei "Minikarte": das Fenster darf nicht höher werden, es muss in 768 Punkte passen)
+  set.fastScan = checkRow("fastScan", toggleFastScan, "setFastScanWhy", false)
   -- Schätze (0.8.1): der Abschnitt "Kann weg" an oder aus, mit Satz "wofür"
   set.obsolete = checkRow("obsolete", toggleObsolete, "setObsoleteTip", true)
-  -- Darstellung (0.8.0): Effekte an oder aus, mit Satz "wofür"
-  y = y - 6
+  -- Darstellung (0.8.0): Effekte an oder aus, mit Satz "wofür" (0.17.2: ohne den früheren Abstand davor, der Platz ging an die Zeile "Schnell-Scan")
   set.effects = checkRow("effects", toggleEffects, "setEffectsTip", true)
   -- Bewertung: unter den Hilfen in Spalte 2
   y = y - 6

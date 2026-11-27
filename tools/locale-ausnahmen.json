@@ -11,7 +11,8 @@
     "goalGuideTitle",
     "guideFactionN",
     "todayDurM",
-    "todayDurHM"
+    "todayDurHM",
+    "goldDurMinSec"
   ],
   "es": [
     "setGeneral",
@@ -20,13 +21,15 @@
     "catHonor",
     "etaMinutes",
     "todayDurM",
-    "todayDurHM"
+    "todayDurHM",
+    "goldDurMinSec"
   ],
   "ru": [],
   "pt": [
     "itemN",
     "etaMinutes",
     "todayDurM",
-    "todayDurHM"
+    "todayDurHM",
+    "goldDurMinSec"
   ]
 }

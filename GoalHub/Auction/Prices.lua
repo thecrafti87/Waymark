@@ -10,6 +10,9 @@ local ADDON, ns = ...
 -- Markt in der Datei (die frühere Zahlenliste brauchte gut das Dreifache, im Speicher wegen der Tabelle je Gegenstand noch mehr).
 -- Die Fassung 0.10.0 (Commit b1b3d1f) speicherte eine Zahlenliste { Preis, Menge, Zeitpunkt, Tag, Preis, ... }; decode liest sie noch und
 -- Prices.maintain wandelt sie beim Einloggen um. Märkte ohne Scan seit 30 Tagen löscht Prices.maintain ebenfalls.
+-- 0.17.2: Jeder Verlaufseintrag merkt den Weg des Scans, aus dem er stammt: "p" = Seiten-Scan (Vorgabe, auch alle älteren Einträge ohne Merkmal),
+-- "f" = Schnell-Scan (im Text als Buchstabe hinter dem Preis, "Tag:Preisf"). Die beiden Wege messen nicht ganz dasselbe (der Schnell-Scan führt
+-- Varianten zusammen und dämpft Lockangebote anders); Trends werden deshalb nur aus Einträgen DESSELBEN Wegs wie der neueste gebildet (sameWay).
 -- Der Verlauf hat höchstens einen Eintrag je Tag (Tageswechsel 6 Uhr, ns.dayKey) und höchstens 14 Tage. Höchstens 20.000 Gegenstände; darüber
 -- fallen die mit der ältesten Sichtung zuerst heraus.
 -- Markt = Realm und Fraktion. Annahme, in Forever prüfen: ein Auktionshaus gehört zu Realm und Fraktion (ein neutrales Auktionshaus
@@ -127,7 +130,7 @@ local function decode(e)
     local hist = {}
     for i = 4, #e - 1, 2 do
       if type(e[i]) == "number" and type(e[i + 1]) == "number" then
-        hist[#hist + 1] = { e[i] - DAY_BASE, e[i + 1] }
+        hist[#hist + 1] = { e[i] - DAY_BASE, e[i + 1], "p" }
       end
     end
     return e[1], e[2] or 0, e[3] or 0, hist
@@ -142,8 +145,8 @@ local function decode(e)
     return nil
   end
   local hist = {}
-  for day, price in string.gmatch(tail or "", "(%-?%d+):(%-?%d+%.?%d*)") do
-    hist[#hist + 1] = { tonumber(day), tonumber(price) }
+  for day, price, way in string.gmatch(tail or "", "(%-?%d+):(%-?%d+%.?%d*)(%a?)") do
+    hist[#hist + 1] = { tonumber(day), tonumber(price), way == "f" and "f" or "p" }
   end
   return p, tonumber(q) or 0, tonumber(t) or 0, hist
 end
@@ -151,7 +154,7 @@ end
 local function encode(price, qty, stamp, hist)
   local parts = {}
   for i = 1, #hist do
-    parts[i] = num0(hist[i][1]) .. ":" .. num0(hist[i][2])
+    parts[i] = num0(hist[i][1]) .. ":" .. num0(hist[i][2]) .. (hist[i][3] == "f" and "f" or "")
   end
   return num0(price) .. ";" .. num0(qty) .. ";" .. num0(stamp) .. "|" .. table.concat(parts, ",")
 end
@@ -162,8 +165,24 @@ Prices.decode, Prices.encode = decode, encode
 -- Lesen
 ---------------------------------------------------------------------------
 
+-- Nur die Einträge desselben Wegs wie der neueste (0.17.2). Wechseln die Wege sich ab, gibt es nur wenige davon: dann kein Trend statt eines falschen.
+local function sameWay(hist)
+  local newest = hist[#hist]
+  if not newest then
+    return hist
+  end
+  local way, out = newest[3] or "p", {}
+  for i = 1, #hist do
+    if (hist[i][3] or "p") == way then
+      out[#out + 1] = hist[i]
+    end
+  end
+  return out
+end
+
 -- Verlauf -> "up", "down", "stable" oder "unknown": der heutige Preis gegen das Mittel der früheren Tage (Schwelle 10 %)
 local function trendOf(hist)
+  hist = sameWay(hist)
   local n = #hist
   if n < 2 then
     return "unknown"
@@ -215,14 +234,18 @@ function Prices.scanCount(id)
   if not price then
     return 0
   end
-  return #hist
+  return #sameWay(hist)
 end
 
 -- Das Mittel der früheren Scan-Tage (ohne den neuesten) eines Gegenstands in Kupfer, oder nil bei weniger als zwei Tagen (0.16.1)
 function Prices.earlierMean(id)
   local m = market(false)
   local price, _, _, hist = decode(m and m.items[id])
-  if not price or #hist < 2 then
+  if not price then
+    return nil
+  end
+  hist = sameWay(hist)
+  if #hist < 2 then
     return nil
   end
   local sum = 0
@@ -381,25 +404,36 @@ local function trimToLimit(m)
   end
 end
 
+-- 0.17.2: zusätzlich ein Zeitbudget je Scheibe (COMMIT_BUDGET_MS, gemessen alle 100 Gegenstände mit debugprofilestop): Decodieren und Codieren
+-- kostet je Gegenstand Zeit, 2000 am Stück können ein Bild lang hängen. Ohne die Uhr gilt nur die Zahl COMMIT_SLICE.
+local COMMIT_BUDGET_MS = 8
+
 local function commitStep(j)
   local last = math.min(#j.ids, j.at + COMMIT_SLICE - 1)
-  for i = j.at, last do
+  local profile = Compat.profileClock()
+  local started = profile and profile() or 0
+  local i = j.at
+  while i <= last do
     local id = j.ids[i]
     local p = j.price[id]
     local _, _, _, hist = decode(j.m.items[id])
     hist = hist or {}
     local tail = hist[#hist]
     if tail and tail[1] == j.day - DAY_BASE then
-      tail[2] = p -- derselbe Tag: der letzte Stand ersetzt den Eintrag
+      tail[2], tail[3] = p, j.way -- derselbe Tag: der letzte Stand ersetzt den Eintrag (samt Weg)
     else
-      hist[#hist + 1] = { j.day - DAY_BASE, p }
+      hist[#hist + 1] = { j.day - DAY_BASE, p, j.way }
     end
     while #hist > MAX_DAYS do
       table.remove(hist, 1)
     end
     j.m.items[id] = encode(p, j.qty[id] or 0, j.stamp, hist)
+    i = i + 1
+    if profile and (i - j.at) % 100 == 0 and i <= last and profile() - started > COMMIT_BUDGET_MS then
+      break -- das Budget dieses Bildes ist aufgebraucht: der Rest kommt in der nächsten Scheibe
+    end
   end
-  j.at = last + 1
+  j.at = i
 end
 
 local function commitFinish(j)
@@ -437,7 +471,8 @@ function Prices.flush()
   end
 end
 
-function Prices.commit(price, qty, stamp, seconds, done)
+-- way: "f" = Schnell-Scan, sonst Seiten-Scan (0.17.2, siehe sameWay)
+function Prices.commit(price, qty, stamp, seconds, done, way)
   Prices.flush()
   local m = market(true)
   if not m then
@@ -448,7 +483,7 @@ function Prices.commit(price, qty, stamp, seconds, done)
   for id in pairs(price) do
     ids[#ids + 1] = id
   end
-  local j = { m = m, ids = ids, at = 1, price = price, qty = qty, stamp = stamp, day = Prices.dayNumber(stamp), seconds = seconds, count = #ids, done = done }
+  local j = { m = m, ids = ids, at = 1, price = price, qty = qty, stamp = stamp, day = Prices.dayNumber(stamp), seconds = seconds, count = #ids, done = done, way = way == "f" and "f" or "p" }
   job = j
   commitStep(j)
   if j.at > #j.ids then

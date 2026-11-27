@@ -690,11 +690,15 @@ function Page.build(page)
   end)
   ui.scan = newButton(h, 160, 24, scanClick, "primary")
   attachTip(ui.scan, function()
-    local base = Scan.isRunning() and L.goldTipCancel or L.goldTipScan
-    if Theme.book() and ui.note and not ui.note:IsShown() then
-      return { base, Page.noteText() } -- 0.10.1: der Satz darunter steht im Aussehen Dunkel nur im Tooltip (außer im leeren Zustand)
+    if Scan.isRunning() then
+      return L.goldTipCancel
     end
-    return base
+    -- 0.17.2: dazu der Satz, welcher Weg beim Klick gilt (Schnell-Scan oder Seite für Seite)
+    local way = string.format(L.goldWayLine, Scan.wayText())
+    if Theme.book() and ui.note and not ui.note:IsShown() then
+      return { L.goldTipScan, Page.noteText(true), way } -- 0.10.1: der Satz darunter steht im Aussehen Dunkel nur im Tooltip (außer im leeren Zustand)
+    end
+    return { L.goldTipScan, way }
   end)
   ui.note = makeText(h, "note")
   ui.note:SetWidth(layout.rowW)
@@ -740,8 +744,8 @@ function Page.statusTip()
   return lines
 end
 
--- Der Satz unter dem Stand: was gerade läuft oder was zu tun ist
-function Page.noteText()
+-- Der Satz unter dem Stand: was gerade läuft oder was zu tun ist. noWay: ohne den Satz, welcher Weg gilt (der Tooltip hängt ihn selbst an).
+function Page.noteText(noWay)
   local st = Scan.state
   local parts = {}
   local progress = Scan.progressText()
@@ -753,6 +757,9 @@ function Page.noteText()
     parts[1] = L.goldNoApi
   elseif Scan.open then
     parts[1] = L.goldReady
+    if not noWay then
+      parts[2] = string.format(L.goldWayLine, Scan.wayText()) -- 0.17.2: Schnell-Scan oder Seite für Seite, vorher gesagt
+    end
   else
     parts[1] = L.goldNeedAH
   end

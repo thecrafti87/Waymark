@@ -1154,6 +1154,7 @@ M.defaultEvents = {
   "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", -- 0.15.1 (Vorführmodus)
   "UI_INFO_MESSAGE", "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE", -- 0.17.0 (soziale Ziele; in "alt" gibt es sie nicht)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
+  "REPLICATE_ITEM_LIST_UPDATE", -- 0.17.2 (Schnell-Scan über den Komplettabzug)
 }
 
 function M.link(id)
@@ -1311,8 +1312,53 @@ function M.installAuctionHouse(opts)
     SearchForFavorites = function() ah.favorites = (ah.favorites or 0) + 1 end,
     SendSearchQuery = function() ah.itemSearches = (ah.itemSearches or 0) + 1 end,
   }
-  for _, event in ipairs({ "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" }) do
+  for _, event in ipairs({ "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "REPLICATE_ITEM_LIST_UPDATE" }) do
     M.knownEvents[event] = true
+  end
+  -- 0.17.2: der Komplettabzug (nur mit opts.replicate = { rows = { { itemID, Stückzahl, Sofortkauf (Kupfer, für den ganzen Stapel) [, true = geheime Werte [, true = unbrauchbare Stückzahl]] }, ... }, ... }).
+  -- mode: "works" (Antwort nach delay Sekunden, Vorgabe 0,5), "instant" (das Ereignis kommt schon im Aufruf), "silent" (nie eine Antwort), "empty" (Ereignis, aber 0 Zeilen),
+  -- "garbage" (Zeilen ohne Sinn), "error" (der Aufruf wirft einen Fehler). lock = Sekunden Sperrzeit: ein Aufruf davor bekommt keine Antwort.
+  -- growAt = n: bei der n-ten Zeilenabfrage kommt eine Zeile dazu (die Liste ändert sich beim Lesen).
+  if opts.replicate then
+    local rep = { rows = opts.replicate.rows or {}, mode = opts.replicate.mode or "works", delay = opts.replicate.delay or 0.5, lock = opts.replicate.lock or 0,
+      growAt = opts.replicate.growAt, calls = 0, infoReads = 0, ready = false, lastAt = nil }
+    ah.rep = rep
+    C_AuctionHouse.ReplicateItems = function()
+      if W.inCombat then violation("Auktionshaus-Anfrage im Kampf") end
+      rep.calls = rep.calls + 1
+      if rep.mode == "error" then error("Mock: ReplicateItems abgelehnt") end
+      local locked = rep.lock > 0 and rep.lastAt ~= nil and (M.clockMs - rep.lastAt) < rep.lock * 1000
+      if locked or rep.mode == "silent" then return end
+      rep.lastAt = M.clockMs
+      rep.ready = false
+      local function answer()
+        rep.ready = true
+        M.fire("REPLICATE_ITEM_LIST_UPDATE")
+      end
+      if rep.mode == "instant" then answer() else C_Timer.After(rep.delay, answer) end
+    end
+    C_AuctionHouse.GetNumReplicateItems = function()
+      read()
+      if not rep.ready or rep.mode == "empty" then return 0 end
+      return #rep.rows
+    end
+    C_AuctionHouse.GetReplicateItemInfo = function(i)
+      read()
+      if W.inCombat then violation("Auktionshaus-Lesen im Kampf") end
+      rep.infoReads = rep.infoReads + 1
+      if rep.growAt and rep.infoReads == rep.growAt then rep.rows[#rep.rows + 1] = { 99999, 1, 100 } end
+      if rep.mode == "garbage" then return { i }, "x", true end
+      -- Die Zählung des Spiels beginnt bei 0 (Warcraft Wiki: 0 bis GetNumReplicateItems() - 1); außerhalb gibt es nichts
+      local r = (type(i) == "number" and i >= 0 and i < #rep.rows) and rep.rows[i + 1] or nil
+      if not r then return nil end
+      if r[5] then
+        return "Name" .. r[1], 100000 + r[1], "x", 1, true, 1, 0, 0, 0, r[3], 0, false, "", "", "", 0, r[1], true -- Stückzahl als Text: unbrauchbare Zeile
+      end
+      if r[4] then
+        return "Name" .. r[1], 100000 + r[1], M.secret(), 1, true, 1, 0, 0, 0, M.secret(), 0, false, "", "", "", 0, M.secret(), true
+      end
+      return "Name" .. r[1], 100000 + r[1], r[2], 1, true, 1, 0, 0, 0, r[3], 0, false, "", "", "", 0, r[1], true
+    end
   end
 end
 function M.ahRespond() M.ah.respond() end
@@ -2856,6 +2902,8 @@ function M.setup(variant, opts)
     M.chat[#M.chat + 1] = table.concat(parts, " ")
   end
   function GetTime() return 7654321 + M.clockMs / 1000 end
+  -- 0.17.2: debugprofilestop (Millisekunden). Standard: die Uhr steht (Zeitbudgets greifen nicht); Mock.profileStep = n lässt jeden Aufruf n ms vergehen.
+  function debugprofilestop() M.profileMs = (M.profileMs or 0) + (M.profileStep or 0) return M.profileMs end
   function time() return M.epoch + floor(M.clockMs / 1000) end
   CreateFrame = createFrame
   SlashCmdList = {}
