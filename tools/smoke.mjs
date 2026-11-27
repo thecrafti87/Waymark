@@ -13435,6 +13435,7 @@ const REP_ROWS = `{
 const REP_BIG = (n, extra = "") => `(function() local t = {} for i = 1, ${n} do t[i] = { 80000 + i, 1, 100 + i${extra} } end return t end)()`;
 
 // Auktionshaus mit Seiten-Scan (n Gegenstände ab 50001) und Komplettabzug; offen, die 3 Sekunden Schonfrist nach dem Öffnen vorbei
+const helpTip = (env, path) => env.ev(`(function() GameTooltip._added = nil local b = ns.Hub.ui.${path} b._scripts.OnEnter(b) return table.concat(GameTooltip._added or {}, "|") end)()`);
 function fastInstall(env, rep = {}, rowsLua = REP_ROWS, n = 1190, page = 500) {
   const extra = Object.entries(rep).map(([k, v]) => `${k} = ${typeof v === "string" ? JSON.stringify(v) : v}`).join(", ");
   env.exec(`local rows = {} for i = 1, ${n} do rows[i] = { 50000 + i, 100 * i, i % 7 + 1 } end
@@ -13662,7 +13663,7 @@ function ablaufG11d_SchnellScanRueckfall(env) {
   env.exec("ns.db.auction.fast.works = false ns.db.auction.fast.build = '1.60.2-100000' ns.db.auction.fast.at = nil");
   same("G11 als 'geht nicht' gemerkt: Seite für Seite", env.ev("ns.Scan.fastPlan()"), "pages");
   env.exec("ns.Hub.show() ns.Hub.refreshMenu()");
-  same("G11 Einstellungen: der Haken 'Schnell-Scan' ist ab Werk an, mit Satz 'wofür'", [env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.fastScan)"), env.ev("ns.Hub.ui.settings.labels.fastScan:GetText()"), env.ev("ns.Hub.ui.settings.whys.fastScan:GetText()")], [true, "Schnell-Scan benutzen, wenn möglich", "Holt alle Preise in einem Zug. Das Spiel erlaubt das nur alle 15 Minuten; dazwischen scannt GoalHub Seite für Seite."]);
+  same("G11 Einstellungen: der Haken 'Schnell-Scan' ist ab Werk an, der Satz 'wofür' steht im Tooltip", [env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.fastScan)"), env.ev("ns.Hub.ui.settings.labels.fastScan:GetText()"), helpTip(env, "settings.fastScan")], [true, "Schnell-Scan benutzen, wenn möglich", "Holt alle Preise in einem Zug. Das Spiel erlaubt das nur alle 15 Minuten; dazwischen scannt GoalHub Seite für Seite."]);
   env.exec("local b = ns.Hub.ui.settings.fastScan b._scripts.OnClick(b)");
   same("G11 Haken aus: Seite für Seite, der Satz sagt warum, das Gemerkte bleibt", [env.ev("ns.db.settings.fastScan"), env.ev("ns.Scan.fastPlan()"), env.ev("ns.Scan.wayText()"), env.ev("ns.Scan.dock.way:GetText()")], [false, "pages", "Scan Seite für Seite (Schnell-Scan ist in den Einstellungen aus)", "Beim Klick: Scan Seite für Seite (Schnell-Scan ist in den Einstellungen aus)"]);
   env.exec("Mock.ah.rep.calls = 0");
