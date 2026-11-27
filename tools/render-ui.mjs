@@ -1256,7 +1256,10 @@ const SCENES = [
       env.exec("ns.Hub.show() ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
       env.advance(1);
       stages.push({ title: "Menü „…“: Allgemein mit der Sprachwahl", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Menü Allgemein", keepCheck: false }) });
-      env.exec("ns.Hub.ui.menu:Hide() ns.Hub.openGoalMenu()");
+      env.exec("ns.Hub.toggleLanguageList()");
+      env.advance(1);
+      stages.push({ title: "Menü „…“ mit geöffneter Sprachliste (sieben Sprachen, Hinweissatz darunter)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Sprachliste", keepCheck: false }) });
+      env.exec("ns.Hub.closeLanguageList() ns.Hub.ui.menu:Hide() ns.Hub.openGoalMenu()");
       env.advance(1);
       stages.push({ title: "Einstellungen „Meine Ziele“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Einstellungen", keepCheck: false }) });
       return stages;

@@ -63,6 +63,14 @@ local NAMES = {
   ["Kürschnerei"] = "skinning", Skinning = "skinning",
 }
 
+-- 0.17.1: dieselben Namen in den neuen Sprachen. Annahme, im Spiel prüfen: so heißen die Berufe im Spiel in dieser Sprache (die Nummer gilt zuerst)
+local NAMES_MORE = {
+  Herboristerie = "herbalism", Minage = "mining", ["Dépeçage"] = "skinning", -- Französisch
+  ["Herboristería"] = "herbalism", ["Minería"] = "mining", Desuello = "skinning", -- Spanisch
+  ["Травничество"] = "herbalism", ["Горное дело"] = "mining", ["Снятие шкур"] = "skinning", -- Russisch
+  Herborismo = "herbalism", ["Mineração"] = "mining", Esfolamento = "skinning", -- Portugiesisch
+}
+
 Materials.PROFESSION_KEYS = { herbalism = "goldProfHerbalism", mining = "goldProfMining", skinning = "goldProfSkinning" }
 
 -- Welcher Sammelberuf ist das ("herbalism", "mining", "skinning") oder nil? Eintrag wie in rec.professions: { name, rank, id }
@@ -73,5 +81,5 @@ function Materials.professionOf(entry)
   if type(entry.id) == "number" and SKILL_IDS[entry.id] then
     return SKILL_IDS[entry.id]
   end
-  return type(entry.name) == "string" and NAMES[entry.name] or nil
+  return type(entry.name) == "string" and (NAMES[entry.name] or NAMES_MORE[entry.name]) or nil
 end

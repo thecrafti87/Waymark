@@ -3328,23 +3328,45 @@ local function goldToCopper(text)
   return tonumber(whole) * 10000.0 + tonumber(fraction)
 end
 
--- Liest einen Preis aus Text: "12" und "12,5" sind Gold (siehe goldToCopper); "12 g 50 s 3 k" (auch G, S, K, c, "12,5g") mit Einheiten.
+-- Liest einen Preis aus Text: "12" und "12,5" sind Gold (siehe goldToCopper); "12 g 50 s 3 k" (auch G, S, K, c, "12,5g") mit Einheiten, dazu die
+-- Kürzel der gewählten Sprache (po/pa/pc, з/с/м ...).
 -- "0" ist ein gültiger Preis. Liefert Kupfer oder nil.
+-- 0.17.1: das Münzkürzel der gewählten Sprache aus L.moneyGold/Silver/Copper ("%s po" -> "po", "%s з" -> "з"), klein geschrieben; nil, wenn keins da ist.
+-- g, s und k/c gelten in jeder Sprache weiter.
+local function localCoin(key)
+  local letters = string.match(tostring(L[key] or ""), "%%s%s*(.-)%s*$")
+  if not letters or letters == "" then
+    return nil
+  end
+  return (string.gsub(string.lower(letters), "%W", "%%%0"))
+end
+
+local function firstMatch(text, template, units)
+  for _, unit in ipairs(units) do
+    local found = string.match(text, string.format(template, unit))
+    if found then
+      return found
+    end
+  end
+  return nil
+end
+
 function Farm.parsePrice(text)
   if type(text) ~= "string" then
     return nil
   end
   local lower = string.lower(text)
-  local goldText = string.match(lower, "([%d%.,]+)%s*g")
-  local silver = string.match(lower, "(%d+)%s*s")
-  local copper = string.match(lower, "(%d+)%s*[kc]")
+  local gold, silver, copper = localCoin("moneyGold"), localCoin("moneySilver"), localCoin("moneyCopper")
+  local goldText = firstMatch(lower, "([%%d%%.,]+)%%s*%s", { "g", gold })
+  local silverText = firstMatch(lower, "(%%d+)%%s*%s", { "s", silver })
+  local copperText = firstMatch(lower, "(%%d+)%%s*%s", { "[kc]", copper })
   local value
-  if goldText or silver or copper then
-    local gold = goldText and goldToCopper(goldText) or 0
-    if not gold then
+  if goldText or silverText or copperText then
+    local goldCopper = goldText and goldToCopper(goldText) or 0
+    if not goldCopper then
       return nil
     end
-    value = gold + (tonumber(silver) or 0) * 100.0 + (tonumber(copper) or 0)
+    value = goldCopper + (tonumber(silverText) or 0) * 100.0 + (tonumber(copperText) or 0)
   else
     value = goldToCopper((string.gsub(lower, "%s", "")))
   end

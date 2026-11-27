@@ -15,6 +15,7 @@ local ADDON, ns = ...
 --   Taschen = bolsas           Händler = vendedor             Ruf = reputación           Ehre = honor
 --   Beruf = profesión          Fertigkeit = habilidad         Rezept = receta            Raid = banda
 --   Schlachtfeld = campo de batalla   Realm = reino          Fraktion = facción         Twink = personaje secundario
+-- Englisch belassen: Namen von NPCs, „Barrow Deeps“ (calBarrow). Reputationsstufen: de „Respektvoll“ = Revered, „Ehrfürchtig“ = Exalted.
 -- Spielbegriffe, die zu prüfen sind (prüfen): Páramos de Poniente / Los Baldíos (Westfall / Brachland), Núcleo de Magma, Guarida Alanegra,
 --   Saco de dormir, Descansado, tienda de campaña, Peletería, Tabardo, Abalorio, Mano derecha/izquierda, hueco (für „Platz“ am Ausrüstungsplatz).
 
@@ -52,7 +53,7 @@ local es = {
   -- Reglas: nombres y explicaciones
   ruleGearTitle = "Mejor equipo",
   ruleGearExplain = "Equipo en tus bolsas o en tu banco que es mejor que lo que llevas puesto, o que a otro de tus personajes le viene muy bien.",
-  ruleQuestTitle = "Objetos de misión",
+  ruleQuestTitle = "Objetos que inician misiones",
   ruleQuestExplain = "Objetos que inician una misión que aún no has aceptado.",
   ruleRecipesTitle = "Recetas",
   ruleRecipesExplain = "Recetas que puedes aprender, o que otro de tus personajes puede necesitar.",
@@ -193,7 +194,7 @@ local es = {
   langEs = "Español",
   langRu = "Русский",
   langPt = "Português",
-  setLanguageNote = "Automático usa el idioma de tu juego. Francés, español, ruso y portugués son nuevos, traducidos automáticamente y no revisados por hablantes nativos. Comunica sin problema las frases raras con «Informar de un problema».",
+  setLanguageNote = "Nuevo y traducido automáticamente: francés, español, ruso, portugués. Frases raras: «Informar de un problema».",
   menuUnhide = "Mostrar de nuevo los ocultos (%d)",
   menuUnhideTip = "Recupera todos los hallazgos ocultos.",
   menuDiagnose = "Ejecutar diagnóstico",
@@ -233,7 +234,7 @@ local es = {
   goalGoldExplain = "Ahorra una cantidad a tu elección, para este personaje o para todos tus personajes de este reino y esta facción.",
   goalRepTitle = "Mejorar la reputación",
   goalRepExplain = "Lleva tu reputación con una facción a un nivel o a una cantidad de puntos a tu elección, o consigue hoy puntos de reputación.",
-  goalAltTitle = "Subir un personaje secundario",
+  goalAltTitle = "Subir un secundario",
   goalAltExplain = "Sube a otro personaje hasta un nivel que elijas.",
 
   -- Objetivos: tarjetas, resúmenes, selección
@@ -451,9 +452,9 @@ local es = {
   setReminders = "Recordatorios",
   remMail = "Correo que caduca pronto",
   remMailWhy = "Recuerda las cartas con adjuntos o dinero que caducan en tres días o menos, de todos tus personajes.",
-  remCooldowns = "Tiempos de reutilización de profesiones",
+  remCooldowns = "Reutilización de profesiones",
   remCooldownsWhy = "Avisa en cuanto termina un tiempo de reutilización (p. ej. Transmutar). Se anota al abrir la ventana de profesión.",
-  remLockouts = "Mostrar identificadores de banda",
+  remLockouts = "Identificadores de banda",
   remLockoutsWhy = "Muestra en la pestaña «Estado» dónde ha estado ya un personaje esta semana y cuándo vuelve a estar libre.",
   remUpkeep = "Durabilidad y munición",
   remUpkeepWhy = "Recuerda el equipo roto y, en el cazador, la munición escasa.",
@@ -1236,8 +1237,8 @@ local es = {
   farmDlgDelete = "¿Borrar de verdad la sesión «%s»?",
   farmDlgDeleteHint = "Esto no se puede deshacer.",
   farmDlgPrice = "Precio propio para %s",
-  farmDlgPriceHint = "Precio por pieza, por ejemplo 12g 50s 3c o 12,5 (oro). 0 es un precio válido. Para quitarlo: clic derecho en el botín y elige «Quitar precio propio».",
-  farmErrPrice = "Eso no es un precio. Escribe por ejemplo 12g 50s 3c o 12,5 (oro).",
+  farmDlgPriceHint = "Precio por pieza, por ejemplo 12 o 50 p 3 c o 12,5 (oro). 0 es un precio válido. Para quitarlo: clic derecho en el botín y elige «Quitar precio propio».",
+  farmErrPrice = "Eso no es un precio. Escribe por ejemplo 12 o 50 p 3 c o 12,5 (oro).",
   farmErrName = "Escribe un nombre.",
   farmErrNameLong = "El nombre es demasiado largo (máximo 60 caracteres).",
   farmErrNoData = "GoalHub aún no conoce a este personaje. Espera un momento o recarga con /reload.",
@@ -1339,7 +1340,7 @@ local es = {
   farmDlgResetAll = "¿Restablecer todas las excepciones y todos los precios propios?",
   farmDlgResetAllHint = "Todos los objetos vuelven a contar, todos los precios propios desaparecen. Esto no se puede deshacer.",
   farmBtnResetYes = "Sí, restablecer",
-  farmPriceFmt = "%dg %ds %dc",
+  farmPriceFmt = "%d o %d p %d c",
   farmDash = "–",
   farmTipSummary = "Farmeado = oro recogido + venta al vendedor + valor del botín que aún tienes.",
   farmTipTileCoins = "Oro que has recogido. Aquí también cuentan las recompensas de misión y el comercio.",
@@ -1747,7 +1748,7 @@ local es = {
   wizLibFit = "Solo lo adecuado",
   wizLibFitWhy = "Muestra solo lo que ahora tiene sentido para ti: sin los objetivos que ya tienes, sin objetivos para niveles más altos y sin lo que ahora no es posible. Otro clic vuelve a mostrar todo. El catálogo siempre tiene en cuenta el bando y la clase.",
   wizLibEmptyFit = "Con «Solo lo adecuado» no queda nada aquí. Haz clic otra vez en el botón para volver a verlo todo.",
-  btnShare = "Compartir objetivos",
+  btnShare = "Compartir",
   shareTitle = "Compartir objetivos",
   shareIntro = "Pasa tus objetivos a tu hermandad o a tus amigos, consigue una lista de una guía, o cópialos como texto legible para difundir.",
   shareModeGive = "Pasar",
@@ -2016,8 +2017,8 @@ local es = {
   supTipUnknown = "El juego aún no conoce este número de objeto (o lo está cargando).",
   supTipRecipe = "GoalHub conoce la receta por tu ventana de profesión.",
   supTipNoRecipe = "Receta desconocida: abre tu ventana de profesión (también en un personaje secundario) y GoalHub calcula los ingredientes.",
-  supWinTitle = "Planificar provisiones de banda",
-  supWinTitleEdit = "Cambiar provisiones de banda",
+  supWinTitle = "Provisiones de banda",
+  supWinTitleEdit = "Cambiar provisiones",
   supIntro = "Para qué sirve: decides lo que quieres llevar antes de una banda. GoalHub cuenta tu inventario entre todos los personajes y te muestra, en cada objeto que falta, lo que cuesta comprarlo o fabricarlo.",
   supNameLabel = "Nombre:",
   supStep1 = "1. ¿Para qué?",

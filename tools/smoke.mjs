@@ -688,13 +688,31 @@ function ablauf0171Sprachen(env) {
     same(`${code}: Menü zeigt den Satz unter der Sprachwahl in der Sprache`, env.ev("ns.Hub.ui.settings.languageNote:GetText()"), env.ev(`ns.texts.${code}.setLanguageNote`));
     env.exec("ns.Hub.ui.menu:Hide()");
   }
+  // 5b. Die Sprachliste: ein Knopf in der Zeile zeigt die Sprache, ein Klick öffnet die Liste, Auswahl wirkt sofort und schließt sie
+  env.exec("ns.setLanguage('de') ns.db.settings.language = 'de' ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
+  same("Sprachliste: der Knopf zeigt die gewählte Sprache, die Liste ist zu", [env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.langButton)"), env.ev("ns.Hub.ui.settings.langList:IsShown()")], ["Sprache: Deutsch ›", false]);
+  env.exec("local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b)");
+  same("Sprachliste: Klick öffnet die Liste", env.ev("ns.Hub.ui.settings.langList:IsShown()"), true);
+  env.exec("local b = ns.Hub.ui.settings.lang.fr b._scripts.OnClick(b)");
+  same("Sprachliste: Auswahl Français wirkt sofort und schließt die Liste", [env.ev("ns.lang"), env.ev("ns.db.settings.language"), env.ev("ns.Hub.ui.settings.langList:IsShown()"), env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.langButton)")], ["fr", "fr", false, "Langue: Français ›"]);
+  env.exec("local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b) local c = ns.Hub.ui.settings.langCatcher c._scripts.OnClick(c)");
+  same("Sprachliste: ein Klick daneben schließt sie", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b) ns.Hub.closeMenus()");
+  same("Sprachliste: closeMenus schließt sie", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("ns.Hub.ui.menu:Show() local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b) Mock.setCombat(true) Mock.fire('PLAYER_REGEN_DISABLED') Mock.setCombat(false)");
+  same("Sprachliste: im Kampf zu", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("ns.db.settings.language = 'xx' ns.Hub.refreshMenu()");
+  same("Unbekannter gespeicherter Sprachcode: Knopf und Markierung zeigen Automatisch", [env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.langButton)").includes("›"), env.ev("ns.Hub.isSelected(ns.Hub.ui.settings.lang.auto)")], [true, true]);
+  env.exec("ns.setLanguage('de') ns.db.settings.language = 'de' ns.Hub.ui.menu:Hide()");
   // 6. Kein Schlüssel in eckigen Klammern: jeder Text der Sprache ist da (Punkt 3), und tools/check-locale.mjs prüft, dass jeder im Code benutzte Schlüssel
   //    in de und en vorkommt; die Fenster in den fünf Szenen je Sprache prüft der Spiegel (node tools/render-ui.mjs --sprache <code>).
   // 7. Schrift: Russisch braucht kyrillische Zeichen. Im russischen Client gilt STANDARD_TEXT_FONT, sonst ARIALN; andere Sprachen behalten ihre Schriften.
   env.exec("ns.setLanguage('de')");
   same("Schrift: Deutsch behält FRIZQT und ARIALN", [env.ev("ns.Theme.fontFile('Fonts\\\\FRIZQT__.TTF')"), env.ev("ns.Theme.fontFile('Fonts\\\\ARIALN.TTF')")], ["Fonts\\FRIZQT__.TTF", "Fonts\\ARIALN.TTF"]);
   env.exec("Mock.setLocale('enUS') ns.setLanguage('ru')");
-  same("Schrift: Russisch in einem anderen Client wird ARIALN", env.ev("ns.Theme.fontFile('Fonts\\\\FRIZQT__.TTF')"), "Fonts\\ARIALN.TTF");
+  same("Schrift: Russisch in einem anderen Client versucht zuerst die kyrillischen Schriften, dann ARIALN", [env.ev("ns.Theme.fontFile('Fonts\\\\FRIZQT__.TTF')"), env.ev("ns.Theme.fontFile('Fonts\\\\MORPHEUS.TTF')"), env.ev("ns.Theme.fontFile('Fonts\\\\ARIALN.TTF')"), env.ev("ns.Theme.fontCandidates('Fonts\\\\FRIZQT__.TTF')[2]")], ["Fonts\\FRIZQT___CYR.TTF", "Fonts\\MORPHEUS_CYR.TTF", "Fonts\\ARIALN.TTF", "Fonts\\ARIALN.TTF"]);
+  env.exec("ns.Hub.show() ns.setLanguage('de') local f = GoalHubFontWindow f.SetFont = function(self, path, size) if string.find(path, 'CYR') then return false end self._fontPath = path return true end ns.setLanguage('ru')");
+  same("Schrift: fehlt die kyrillische Datei (SetFont liefert false), gilt ARIALN", env.ev("GoalHubFontWindow._fontPath"), "Fonts\\ARIALN.TTF");
   env.exec("Mock.setLocale('ruRU') STANDARD_TEXT_FONT = 'Fonts\\\\ARIALN_RU.TTF' ns.setLanguage('ru')");
   same("Schrift: Russisch im russischen Client wird STANDARD_TEXT_FONT", env.ev("ns.Theme.fontFile('Fonts\\\\FRIZQT__.TTF')"), "Fonts\\ARIALN_RU.TTF");
   env.exec("ns.setLanguage('de') STANDARD_TEXT_FONT = nil Mock.setLocale('deDE')");
@@ -709,6 +727,26 @@ function ablauf0171Sprachen(env) {
     env.clearChat();
     env.slash(`/goalhub ${word}`);
     ok(`Befehlswort "${word}" startet die Diagnose`, env.chat().length > 50 && !env.chat().includes(env.ev("ns.texts.en.helpTitle")), env.chat());
+  }
+  // 8b. Sammelberufe nach Name in den neuen Sprachen (die Fertigkeitsnummer gilt zuerst)
+  same("Berufsnamen: Kräuterkunde, Bergbau, Kürschnerei in allen Sprachen", ["Herboristerie", "Minería", "Снятие шкур", "Esfolamento", "Herbalism", "Bergbau"].map((n) => env.ev(`ns.Materials.professionOf({ name = ${JSON.stringify(n)} })`)), ["herbalism", "mining", "skinning", "skinning", "herbalism", "mining"]);
+  same("Berufsnamen: die Nummer geht vor dem Namen", env.ev("ns.Materials.professionOf({ name = 'Minage', id = 182 })"), "herbalism");
+  // 8c. Befehlswörter in Großschreibung (Kyrillisch und Akzent) und lokale Münzkürzel beim Preis
+  env.exec("ns.setLanguage('en')");
+  for (const word of ["Помощь", "ПОМОЩЬ", "AYUDA", "Aide"]) {
+    env.clearChat();
+    env.slash(`/goalhub ${word}`);
+    ok(`Befehlswort "${word}" in Großschreibung zeigt die Hilfe`, env.chat().includes(env.ev("ns.texts.en.helpTitle")), env.chat());
+  }
+  for (const word of ["Диагностика", "ДИАГНОСТИКА", "DIAGNÓSTICO"]) {
+    env.clearChat();
+    env.slash(`/goalhub ${word}`);
+    ok(`Befehlswort "${word}" in Großschreibung startet die Diagnose`, env.chat().length > 50 && !env.chat().includes(env.ev("ns.texts.en.helpTitle")), env.chat());
+  }
+  for (const code of ["de", "en", "fr", "es", "ru", "pt"]) {
+    env.exec(`ns.setLanguage(${JSON.stringify(code)})`);
+    const back = env.ev("(function() local t = ns.Farm.priceText(123456) return { t, ns.Farm.parsePrice(t), ns.Farm.parsePrice('12g 50s 3k'), ns.Farm.parsePrice('12,5'), ns.Farm.parsePrice('0') } end)()");
+    same(`Preis ${code}: die Ausgabe (${back[0]}) wird wieder gelesen, g/s/k bleiben gültig`, back.slice(1), [123456, 125003, 125000, 0]);
   }
   // 9. Zahlen: Tausendertrennung je Sprache
   const fmt = (code) => env.ev(`(function() ns.setLanguage(${JSON.stringify(code)}) return ns.formatNumber(12345) end)()`);
@@ -14356,12 +14394,7 @@ function ablaufUI111g_Oberflaeche(env) {
   // 6 + 7: Einstellungsfenster zwei Spalten, höchstens 930 breit, passt in 768 Höhe; fitToScreen rechnet Breite und Höhe mit Rahmen
   e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   const menu = e.ev("(function() local m = ns.Hub.ui.menu return { m._w, m._h } end)()");
-  // 0.17.1: die Sprachwahl braucht mit sieben Knöpfen (zwei Reihen) und dem Satz darunter 74 Punkt mehr; das Fenster ist daher höher als 768
-  // und passt sich auf einem 768 hohen Bildschirm über fitToScreen an (nächste Prüfung). Obergrenze vorher: 736 samt Rahmen 768.
-  ok("G6 Einstellungsfenster höchstens 930 breit und samt Rahmen niedriger als 860", menu[0] <= 930 && menu[0] >= 700 && menu[1] + 32 <= 860, menu);
-  const menuFit = e.ev(`(function() local realW, realH = UIParent._w, UIParent._h UIParent._w, UIParent._h = 1366, 768
-    local m = ns.Hub.ui.menu ns.Hub.fitToScreen(m) local h = (m._h + 32) * m:GetScale() UIParent._w, UIParent._h = realW, realH m:SetScale(1) return h end)()`);
-  ok("G6 Einstellungsfenster passt auf einem Bildschirm von 768 Höhe (fitToScreen)", menuFit <= 768, menuFit);
+  ok("G6 Einstellungsfenster höchstens 930 breit und samt Rahmen niedriger als 768", menu[0] <= 930 && menu[0] >= 700 && menu[1] + 32 <= 768, menu);
   const cols = e.ev(`(function() local S = ns.Hub.ui.settings
     local function x(w) local r = Mock.rectOf(w) return r and r.x end
     return { x(S.generalHeading), x(S.remindersHeading), x(S.helpsHeading), x(S.ratingHeading) } end)()`);
@@ -14564,12 +14597,13 @@ function ablaufD111_PaketD(env) {
   e.exec(`Mock.clearTip() D111B = ns.Theme.button(UIParent, 40, 22, nil, "small") D111B:SetText("Ein sehr langer Knopftext") D111B._scripts.OnEnter(D111B)`);
   ok("D111-9 ein abgeschnittener Knopf zeigt den vollen Text im Tooltip", tips().some((c) => /Ein sehr langer Knopftext/.test(c)), tips());
   e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
-  // 0.17.1: die Sprachwahl hat sieben Knöpfe in zwei Reihen (vier und drei, je Reihe höchstens 348 breit); das Aussehen bleibt eine Reihe
+  // 0.17.1: die Sprachwahl ist ein Knopf in der Zeile mit einer Liste (sieben Einträge untereinander, in die Liste passend, nichts abgeschnitten); das Aussehen bleibt eine Reihe
   const widths = e.ev(`(function() local s = ns.Hub.ui.settings local out = {}
-    local groups = { { s.lang.auto, s.lang.de, s.lang.en, s.lang.fr }, { s.lang.es, s.lang.ru, s.lang.pt }, {} }
-    for _, b in pairs(s.look) do groups[3][#groups[3] + 1] = b end
-    for _, group in ipairs(groups) do local sum = 0 local n = 0 local cut = 0 for _, b in ipairs(group) do sum = sum + b._w n = n + 1 if ns.Theme.truncatedText(b) then cut = cut + 1 end end out[#out + 1] = { sum + 4 * (n - 1) <= 348, cut } end return out end)()`);
-  same("D111-9 Einstellungen: Sprach- (zwei Reihen) und Aussehen-Knöpfe passen in die Spalte, kein Text ist abgeschnitten", widths, [[true, 0], [true, 0], [true, 0]]);
+    local groups = { {}, {}, { s.langButton } }
+    for _, b in pairs(s.lang) do groups[1][#groups[1] + 1] = b end
+    for _, b in pairs(s.look) do groups[2][#groups[2] + 1] = b end
+    for gi, group in ipairs(groups) do local cut, fits = 0, true for _, b in ipairs(group) do if ns.Theme.truncatedText(b) then cut = cut + 1 end if gi == 1 and b._w > 236 then fits = false end if gi == 3 and b._w > 408 then fits = false end if gi == 2 then local sum = 0 for _, c in ipairs(group) do sum = sum + c._w end fits = sum + 4 * (#group - 1) <= 348 end end out[#out + 1] = { fits, cut } end return out end)()`);
+  same("D111-9 Einstellungen: Sprachliste, Sprachknopf und Aussehen-Knöpfe passen, kein Text ist abgeschnitten", widths, [[true, 0], [true, 0], [true, 0]]);
   e.exec("ns.Hub.ui.menu:Hide()");
 
   // 10: Abschnittsband: Beschriftung endet am Zähler
@@ -19645,16 +19679,16 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.1/.test(t) && /Spielfassung: 1\.60\.1/.test(t) && /Sprache: de \(Spiel: deDE\)/.test(t) && /Aussehen: (book|warm|classic)/.test(t), t);
-  ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnose ==/.test(t) && /\d+ offen, \d+ fehlen/.test(t) && /== Letzte Fehler von GoalHub ==/.test(t) && /test:b/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.1/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (book|warm|classic)/.test(t), t);
+  ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
-  ok("P170 Text: statt der Namen steht 'Charakter N'", /Charakter \d/.test(t), t);
+  ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
   ok("P170 Text: keine Adresse, kein Link", !/https?:|@|www\./.test(t), t);
   // Freie Antworten
   env.exec("ns.BugBox.ui.e1:SetText('Ziel anlegen mit Waldläufer') ns.BugBox.ui.e1._scripts.OnTextChanged(ns.BugBox.ui.e1, true)");
   env.exec("ns.BugBox.ui.e2:SetText('Es kam ein Fehler') ns.BugBox.ui.e2._scripts.OnTextChanged(ns.BugBox.ui.e2, true)");
   const t2 = text();
-  ok("P170 Antworten landen im Text, ein Name darin wird auch ersetzt", /Was ich tun wollte: Ziel anlegen mit Charakter \d/.test(t2) && /Was passiert ist: Es kam ein Fehler/.test(t2) && !/Waldläufer/.test(t2), t2);
+  ok("P170 Antworten landen im Text, ein Name darin wird auch ersetzt", /What I wanted to do: Ziel anlegen mit Character \d/.test(t2) && /What happened: Es kam ein Fehler/.test(t2) && !/Waldläufer/.test(t2), t2);
   same("P170 das Textfeld zeigt den ganzen Text", env.ev("ns.BugBox.ui.out:GetText() == ns.BugBox.state.text"), true);
   env.exec("ns.BugBox.ui.out:SetText('verändert') ns.BugBox.ui.out._scripts.OnTextChanged(ns.BugBox.ui.out, true)");
   same("P170 der Text ist nur zum Kopieren: eine Änderung wird zurückgesetzt", env.ev("ns.BugBox.ui.out:GetText() == ns.BugBox.state.text"), true);
@@ -19700,7 +19734,7 @@ function ablaufP170_Gutachten(env) {
   same("P170 H1: die gesendete Zeile kommt an und enthält kein '|'", [env.ev("(function() local ok = ns.Share.sendGuild(ns.Share.guildLine('Ziel a|b\\nZiel c')) return ok end)()"), env.ev("Mock.sentChat[1][1]").includes("|")], [true, false]);
 
   // N1: Namen nur als ganze Wörter ersetzen
-  same("P170 N1: ganze Wörter (auch im Genitiv) werden ersetzt, nicht mitten im Wort", env.ev("ns.Diagnose.scrub('Waldläufer sagt Waldläufers xWaldläufer')"), "Charakter 2 sagt Charakter 2s xWaldläufer");
+  same("P170 N1: ganze Wörter (auch im Genitiv) werden ersetzt, nicht mitten im Wort", env.ev("ns.Diagnose.scrub('Waldläufer sagt Waldläufers xWaldläufer')"), "Character 2 sagt Character 2s xWaldläufer");
 
   // N6: bei schreibgeschützten Daten kommt ein entfernter Punkt nicht zurück
   if (env.variant === "modern") {
@@ -19924,7 +19958,7 @@ function ablaufP170_ResteKarte(env) {
   env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
   same("P170 ein später gedrücktes 'Ersetzen' setzt keinen Kartenpunkt mehr", p170Wp(env), { map: 1413, x: 0.1, y: 0.9 });
   ok("P170 der Tooltip nennt die Rückfrage", /fragt GoalHub vorher nach/.test(env.ev("ns.L.wpTip")));
-  same("P170 Namen in Anführungszeichen, « » und im Genitiv werden ersetzt", env.ev("ns.Diagnose.scrub('„Waldläufer“ und «Waldläufer» und Waldläufers Wald')"), "„Charakter 1“ und «Charakter 1» und Charakter 1s Wald");
+  same("P170 Namen in Anführungszeichen, « » und im Genitiv werden ersetzt", env.ev("ns.Diagnose.scrub('„Waldläufer“ und «Waldläufer» und Waldläufers Wald')"), "„Character 1“ und «Character 1» und Character 1s Wald");
   env.clean("P170 Reste Karte");
 }
 

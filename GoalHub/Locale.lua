@@ -2,7 +2,7 @@ local ADDON, ns = ...
 
 -- Locale: alle sichtbaren Texte. Deutsch ist die Quellsprache, Englisch gehört vollständig dazu (und ist die Rückfallsprache).
 -- Zwei Tabellen mit denselben Schlüsseln; ns.L liefert den Text der aktiven Sprache. Seit 0.17.1 kommen vier Sprachen als eigene Dateien dazu
--- (LocalerFR.lua, esES.lua, ruRU.lua, ptBR.lua; sie melden sich über ns.addLanguage an).
+-- (Locale\frFR.lua, esES.lua, ruRU.lua, ptBR.lua; sie melden sich über ns.addLanguage an).
 -- Fehlt ein Schlüssel in der gewählten Sprache, gilt der englische Text; fehlt er auch dort, steht er in eckigen Klammern da, damit Lücken auffallen.
 -- Platzhalter (%s, %d) stehen in allen Sprachen in derselben Reihenfolge.
 
@@ -181,7 +181,7 @@ local de = {
   langEs = "Español",
   langRu = "Русский",
   langPt = "Português",
-  setLanguageNote = "Automatisch nimmt die Sprache deines Spiels. Französisch, Spanisch, Russisch und Portugiesisch sind neu, maschinell übersetzt und nicht von Muttersprachlern geprüft. Melde schiefe Sätze gern über „Fehler melden“.",
+  setLanguageNote = "Neu und maschinell übersetzt: Französisch, Spanisch, Russisch, Portugiesisch. Schiefe Sätze gern über „Fehler melden“.",
   menuUnhide = "Ausgeblendete wieder zeigen (%d)",
   menuUnhideTip = "Holt alle ausgeblendeten Funde zurück.",
   menuDiagnose = "Diagnose ausführen",
@@ -2425,7 +2425,7 @@ local en = {
   langEs = "Español",
   langRu = "Русский",
   langPt = "Português",
-  setLanguageNote = "Automatic uses the language of your game. French, Spanish, Russian and Portuguese are new, machine-translated and not checked by native speakers. Please report awkward sentences with \"Report a problem\".",
+  setLanguageNote = "New and machine-translated: French, Spanish, Russian, Portuguese. Please report awkward sentences via \"Report a problem\".",
   menuUnhide = "Show hidden finds again (%d)",
   menuUnhideTip = "Brings back all hidden finds.",
   menuDiagnose = "Run diagnosis",
@@ -3227,7 +3227,7 @@ local en = {
   wizUnitPercent = "Percent of experience",
   wizModeStanding = "Reach a standing",
   wizModePoints = "Reputation points in total",
-  wizModeStandingWhy = "The bar runs up to the standing you choose, for example Honored.",
+  wizModeStandingWhy = "The bar runs up to the standing you choose, for example Revered.",
   wizModePointsWhy = "The bar runs up to a number of reputation points that you choose freely.",
   wizCharMe = "This character",
   wizCharAccount = "All on this realm and faction",
@@ -4501,7 +4501,7 @@ ns.langMode = "auto" -- was eingestellt ist: "auto" oder ein Sprachcode
 -- 0.17.1: die Sprachen in der Reihenfolge der Auswahl, mit ihrem Eigennamen (der wird nie übersetzt)
 ns.languageOrder = { "de", "en", "fr", "es", "ru", "pt" }
 
--- Die Sprachdateien (LocalerFR.lua usw.) melden ihre Tabelle hier an. Ist gerade "auto" oder genau diese Sprache gewählt, gilt sie sofort.
+-- Die Sprachdateien (Locale\frFR.lua usw.) melden ihre Tabelle hier an. Ist gerade "auto" oder genau diese Sprache gewählt, gilt sie sofort.
 function ns.addLanguage(code, name, texts)
   if type(code) ~= "string" or type(texts) ~= "table" then
     return

@@ -523,9 +523,10 @@ end
 
 -- Befehlswörter: Deutsch und Englisch gelten immer; seit 0.17.1 kommt je neue Sprache ein eigenes Wort für Hilfe und Diagnose dazu
 -- (Französisch, Spanisch mit und ohne Akzent, Portugiesisch, Russisch). Nichts davon ersetzt ein altes Wort.
-local HELP_WORDS = { hilfe = true, help = true, aide = true, ayuda = true, ajuda = true, ["помощь"] = true }
+local HELP_WORDS = { hilfe = true, help = true, aide = true, ayuda = true, ajuda = true, ["помощь"] = true, ["Помощь"] = true, ["ПОМОЩЬ"] = true }
 local DIAGNOSE_WORDS = {
-  diagnose = true, diagnostic = true, ["diagnóstico"] = true, diagnostico = true, ["диагностика"] = true,
+  diagnose = true, diagnostic = true, ["diagnóstico"] = true, ["diagnÓstico"] = true, diagnostico = true, ["диагностика"] = true,
+  ["Диагностика"] = true, ["ДИАГНОСТИКА"] = true, -- string.lower kennt nur ASCII: Großschreibung in Kyrillisch und mit Akzent ausdrücklich
 }
 
 function ns.handleSlash(message)
@@ -655,6 +656,9 @@ function handlers.ADDON_LOADED(name)
   end
   ns.initDB()
   ns.setLanguage(ns.db.settings.language)
+  if ns.db.settings.language ~= "auto" and ns.langMode == "auto" then
+    ns.db.settings.language = "auto" -- ein unbekannter gespeicherter Sprachcode wird zu "Automatisch"
+  end
   registerSlash()
   runHooks("init")
 end

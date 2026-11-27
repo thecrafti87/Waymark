@@ -244,6 +244,12 @@ function main() {
       checks++;
       if (!(m[1] in texts.de)) fail(`${rel}: L["${m[1]}"] existiert nicht in Locale.lua`);
     }
+    // Diagnose.lua baut den Fehlerbericht mit E (immer Englisch): E.bugXyz
+    for (const m of code.matchAll(/\bE\s*\.\s*(bug[A-Za-z_]\w*)/g)) {
+      used.add(m[1]);
+      checks++;
+      if (!(m[1] in texts.en)) fail(`${rel}: E.${m[1]} existiert nicht in Locale.lua`);
+    }
     // Schlüssel, die als Text im Code stehen (z. B. titleKey = "ruleGearTitle")
     for (const m of code.matchAll(/["']([A-Za-z_]\w*)["']/g)) literal.add(m[1]);
   }

@@ -15,8 +15,9 @@ local ADDON, ns = ...
 --   Taschen = bolsas           Händler = vendedor             Ruf = reputação            Ehre = honra
 --   Beruf = profissão          Fertigkeit = habilidade        Rezept = receita           Raid = raide
 --   Schlachtfeld = campo de batalha   Realm = reino          Fraktion = facção          Twink = personagem secundário
+-- Englisch belassen: Namen von NPCs, „Barrow Deeps“ (calBarrow). Reputationsstufen: de „Respektvoll“ = Revered, „Ehrfürchtig“ = Exalted.
 -- Spielbegriffe, die zu prüfen sind (prüfen): Cerro Oeste / Sertões (Westfall / Brachland), Núcleo Derretido, Covil Asa Negra,
---   Saco de dormir, Descansado, Couraria, Tabardo, Berloque, Mão principal / Mão secundária, raide (für Raid), estalagem (Gasthaus).
+--   Saco de dormir, Descansado, Couraria, Tabardo, Berloque, Mão principal / Mão secundária, raide (für Raid), estalagem (Gasthaus), Berufsstufen Aprendiz / Oficial / Perito / Artesão.
 
 local pt = {
   -- Início e geral
@@ -52,7 +53,7 @@ local pt = {
   -- Regras: nomes e explicações
   ruleGearTitle = "Equipamento melhor",
   ruleGearExplain = "Equipamento nas suas bolsas ou no seu banco que é melhor do que o que você está usando, ou que outro dos seus personagens pode aproveitar bem.",
-  ruleQuestTitle = "Itens de missão",
+  ruleQuestTitle = "Itens que iniciam missões",
   ruleQuestExplain = "Itens que iniciam uma missão que você ainda não aceitou.",
   ruleRecipesTitle = "Receitas",
   ruleRecipesExplain = "Receitas que você pode aprender ou que outro dos seus personagens pode usar.",
@@ -193,7 +194,7 @@ local pt = {
   langEs = "Español",
   langRu = "Русский",
   langPt = "Português",
-  setLanguageNote = "Automático usa o idioma do seu jogo. Francês, espanhol, russo e português são novos, traduzidos por máquina e não revisados por falantes nativos. Avise sobre frases estranhas em “Relatar um problema”.",
+  setLanguageNote = "Novo e traduzido por máquina: francês, espanhol, russo, português. Frases estranhas: “Relatar um problema”.",
   menuUnhide = "Mostrar os ocultos de novo (%d)",
   menuUnhideTip = "Traz de volta todos os achados ocultos.",
   menuDiagnose = "Executar diagnóstico",
@@ -233,7 +234,7 @@ local pt = {
   goalGoldExplain = "Economize um valor à sua escolha, para este personagem ou para todos os seus personagens neste reino e nesta facção.",
   goalRepTitle = "Melhorar a reputação",
   goalRepExplain = "Leve a sua reputação com uma facção a um nível ou a uma quantidade de pontos à sua escolha, ou junte hoje pontos de reputação.",
-  goalAltTitle = "Subir um personagem secundário",
+  goalAltTitle = "Subir um secundário",
   goalAltExplain = "Suba outro personagem até um nível à sua escolha.",
 
   -- Metas: cartões, resumos, seleção
@@ -356,7 +357,7 @@ local pt = {
   planTitleSend = "Enviar %s para outro personagem",
   planTitleSendMany = "Enviar %d peças para outros personagens",
   planTitleSell = "Vender itens valiosos (cerca de %s no total)",
-  planTitleLevel = "Continuar subindo de nível",
+  planTitleLevel = "Subir de nível",
   planTitleLevelRxp = "Continuar subindo de nível com o RestedXP",
   planNoGoals = "Escolha uma meta na aba “Estado” e então a sua noite poderá ser planejada.",
   planAllDone = "Nada pendente para hoje.",
@@ -394,7 +395,7 @@ local pt = {
   planConfirmed = "Medido: %s para “%s”. Obrigado, assim a estimativa melhora.",
   planAsk = "Parece concluído. Está certo?",
   btnYesDone = "Sim, concluído",
-  btnNoRunning = "Não, ainda está em andamento",
+  btnNoRunning = "Ainda não",
   planGoalRemoved = "A meta de “%s” foi removida. A sugestão termina sem medição.",
   planChanged = "A meta de “%s” mudou. A sugestão termina sem medição.",
   planTitleEquipPart = "Equipar %d de %d peças",
@@ -1236,8 +1237,8 @@ local pt = {
   farmDlgDelete = "Excluir mesmo a sessão “%s”?",
   farmDlgDeleteHint = "Isso não pode ser desfeito.",
   farmDlgPrice = "Preço próprio para %s",
-  farmDlgPriceHint = "Preço por peça, por exemplo 12g 50s 3c ou 12,5 (ouro). 0 é um preço válido. Para remover: clique direito no saque e escolha “Remover preço próprio”.",
-  farmErrPrice = "Isso não é um preço. Escreva, por exemplo, 12g 50s 3c ou 12,5 (ouro).",
+  farmDlgPriceHint = "Preço por peça, por exemplo 12 o 50 p 3 c ou 12,5 (ouro). 0 é um preço válido. Para remover: clique direito no saque e escolha “Remover preço próprio”.",
+  farmErrPrice = "Isso não é um preço. Escreva, por exemplo, 12 o 50 p 3 c ou 12,5 (ouro).",
   farmErrName = "Digite um nome.",
   farmErrNameLong = "O nome é longo demais (no máximo 60 caracteres).",
   farmErrNoData = "O GoalHub ainda não conhece este personagem. Espere um momento ou recarregue com /reload.",
@@ -1339,7 +1340,7 @@ local pt = {
   farmDlgResetAll = "Redefinir todas as exceções e todos os preços próprios?",
   farmDlgResetAllHint = "Todos os itens voltam a contar, todos os preços próprios somem. Isso não pode ser desfeito.",
   farmBtnResetYes = "Sim, redefinir",
-  farmPriceFmt = "%dg %ds %dc",
+  farmPriceFmt = "%d o %d p %d c",
   farmDash = "–",
   farmTipSummary = "Farmado = ouro recolhido + venda ao vendedor + valor do saque que você ainda tem.",
   farmTipTileCoins = "Ouro que você recolheu. Recompensas de missão e trocas também contam aqui.",
@@ -1376,7 +1377,7 @@ local pt = {
   goldBtnScan = "Escanear preços",
   goldBtnCancel = "Cancelar",
   goldBtnShow = "Mostrar",
-  goldTipScan = "Lê os preços de todos os itens da casa de leilões para o GoalHub poder dizer o que compensa. Leva de meio minuto a alguns minutos, conforme a casa de leilões. Fique na casa de leilões enquanto isso. Para cada item vale o preço da variante com mais ofertas; uma única oferta isca dentro de uma variante, o escaneamento não reconhece. O GoalHub nunca compra, dá lance nem vende – isso é sempre com você.",
+  goldTipScan = "Lê os preços de todos os itens da casa de leilões para o GoalHub poder dizer o que compensa. Leva de meio minuto a alguns minutos, conforme a casa de leilões. Fique na casa de leilões enquanto isso. Para cada item vale o preço da variante com mais ofertas; o escaneamento não reconhece uma única oferta isca dentro de uma variante. O GoalHub nunca compra, dá lance nem vende – isso é sempre com você.",
   goldTipCancel = "Cancela o escaneamento. Os preços já salvos continuam como estavam.",
   goldOffShort = "Possível na casa de leilões.",
   goldTipStatus = "Preços do seu próprio escaneamento: %s itens, lidos em %d segundos. Valem para este mercado (reino e facção). Depois de 7 dias não contam mais.",
@@ -1433,7 +1434,7 @@ local pt = {
   goldDockWhy = "Lê os preços de todos os itens para o GoalHub poder dizer o que compensa. Leva de meio minuto a alguns minutos. Fique na casa de leilões enquanto isso.",
   goldDockMoveHint = "Arrastar para mover · Clique direito: voltar ao lugar padrão",
   goldDockNoSearch = "Por favor, não pesquise você mesmo enquanto isso.",
-  goldSrcGearNote = "Em equipamento vale o preço da variante com mais ofertas; uma única oferta isca o escaneamento não reconhece.",
+  goldSrcGearNote = "Em equipamento vale o preço da variante com mais ofertas; o escaneamento não reconhece uma única oferta isca.",
   goldDockLast = "Último escaneamento: %s",
   goldDockNever = "Ainda sem escaneamento",
   tipPriceScan = "Casa de leilões: %s cada (escaneamento próprio, %s)",
