@@ -235,7 +235,7 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("GoalHubDB.schema", env.ev("GoalHubDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
   same("Version", env.ev("ns.version"), "0.17.2");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.17\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.17\.2 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -20198,7 +20198,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.1/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.2/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
