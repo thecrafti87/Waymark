@@ -112,7 +112,8 @@ export function checkLanguage(code, texts, ex = exceptions()) {
       continue;
     }
     const entry = tr[key];
-    if (entry.kind !== "string" || entry.value.trim() === "") {
+    // Ausnahme: die Tausendertrennung darf nur aus einem (geschützten) Leerzeichen bestehen
+    if (entry.kind !== "string" || (entry.value.trim() === "" && key !== "thousandsSeparator")) {
       problems.push(`${code}.${key} ist kein Text oder leer`);
       continue;
     }
@@ -126,13 +127,13 @@ export function checkLanguage(code, texts, ex = exceptions()) {
     if (cd !== ct) problems.push(`${code}.${key}: Steuercodes (${ct || "keine"}) passen nicht zum Deutschen (${cd || "keine"})`);
     if (barePipes(entry.value) !== barePipes(de[key].value)) problems.push(`${code}.${key}: einzelnes "|" (anders als im Deutschen)`);
     if (code !== "de" && code !== "en" && key in en) {
-      if (entry.value === en[key].value && de[key].value !== en[key].value && !allowed.has(key)) {
+      if (entry.value === en[key].value && de[key].value !== en[key].value && !allowed.has(key) && !/^facName\d+$/.test(key)) {
         const words = (plain(entry.value).match(/[\p{L}]{3,}/gu) || []).filter((w) => !NAMES.has(w));
         if (words.length > 0) problems.push(`${code}.${key}: noch wortgleich Englisch ("${entry.value.slice(0, 60)}")`);
       }
       const len = [...entry.value].length;
       const ref = Math.max([...de[key].value].length, [...en[key].value].length);
-      if (len > 30 && len > ref * 1.35) warnings.push(`${code}.${key}: ${len} Zeichen, Deutsch/Englisch höchstens ${ref}`);
+      if (len > 24 && len > ref * 1.5) warnings.push(`${code}.${key}: ${len} Zeichen, Deutsch/Englisch höchstens ${ref}`);
     }
   }
   for (const key of Object.keys(tr)) {

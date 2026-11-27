@@ -1,0 +1,32 @@
+{
+  "_hinweis": "Schlüssel, deren Übersetzung bewusst wortgleich zum Englischen ist (gleiches Wort in dieser Sprache, Kurzform, Eigenname). Wird von tools/check-locale.mjs gelesen.",
+  "fr": [
+    "budget30",
+    "budget60",
+    "roleProtection",
+    "etaMinutes",
+    "slotTabard",
+    "farmWinStop",
+    "goldTrendStable",
+    "goalGuideTitle",
+    "guideFactionN",
+    "todayDurM",
+    "todayDurHM"
+  ],
+  "es": [
+    "setGeneral",
+    "setGeneralCaps",
+    "goalHonorTitle",
+    "catHonor",
+    "etaMinutes",
+    "todayDurM",
+    "todayDurHM"
+  ],
+  "ru": [],
+  "pt": [
+    "itemN",
+    "etaMinutes",
+    "todayDurM",
+    "todayDurHM"
+  ]
+}

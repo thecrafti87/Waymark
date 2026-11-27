@@ -9,6 +9,7 @@
 ## OptionalDeps: RXPGuides, Questie, Auctionator, Pawn
 
 Locale.lua
+Locale\frFR.lua
 Compat.lua
 Theme.lua
 Skin.lua
