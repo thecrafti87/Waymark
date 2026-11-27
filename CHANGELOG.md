@@ -4,6 +4,18 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.17.0 – 27.11.2026 – Karte, Besorgen, Gemeinsam spielen
+
+- Auf Karte zeigen: Der Knopf an offenen Quest-Schritten (Reiter Stand) und an jedem Farmplatz (Reiter Gold) setzt den Kartenpunkt des Spiels. GoalHub entfernt nur seinen eigenen Punkt und fragt nach, bevor es einen selbst gesetzten ersetzt. Farmplätze merken sich ihren Ort beim nächsten Farmen.
+- Besorgen (Reiter Heute) zeigt jetzt, was alle deine Ziele noch brauchen:
+  - je Gegenstand: wofür er gebraucht wird, wo er schon liegt (auch bei anderen Charakteren, mit Alter der Angabe), wie viel fehlt und der beste Weg (Händler, Auktionshaus, herstellen, sammeln, per Post holen),
+  - umschaltbar nach Gegenstand oder nach Ziel, unten die Summe.
+- Was ein Ziel braucht, bietet „Wertvolles“ nicht zum Verkauf an, und „Kann weg“ wirft es nicht weg.
+- Neue Ziele „Gemeinsam spielen“: Gilde, Freunde, Handel, Gruppe, Dungeon-Bosse, Emotes (8 Einträge im Katalog). Zählt etwas im Spiel nicht, lässt es sich von Hand abhaken.
+- Zum Weitersagen kopieren: lesbarer Text deiner Ziele für Discord oder Chat. Auf Wunsch eine Zeile in den Gildenchat, nur auf Klick und mit Rückfrage.
+- Fehler melden: Fenster mit kopierbarem Bericht. Namen deiner Charaktere, deines Realms und deiner Gilde werden ersetzt, Gold steht nicht drin. GoalHub verschickt selbst nichts.
+- Nur außerhalb des Spiels geprüft (84.140 Prüfpunkte, 0 Fehler), im Spiel ungeprüft. Kartenpunkt und die Zählung der sozialen Ziele beruhen auf Annahmen über die Schnittstelle von Forever.
+
 ## 0.16.2 – 27.11.2026 – Ein Reiter, eine Frage
 
 - Jeder Reiter beantwortet jetzt genau eine Frage. Nichts steht mehr doppelt.
