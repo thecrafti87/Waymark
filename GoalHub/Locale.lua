@@ -1,9 +1,10 @@
 local ADDON, ns = ...
 
--- Locale: alle sichtbaren Texte. Deutsch ist die Quellsprache, Englisch gehört vollständig dazu.
--- Zwei Tabellen mit denselben Schlüsseln; ns.L liefert den Text der aktiven Sprache.
--- Fehlt ein Schlüssel, steht er in eckigen Klammern da, damit Lücken auffallen.
--- Platzhalter (%s, %d) stehen in beiden Sprachen in derselben Reihenfolge.
+-- Locale: alle sichtbaren Texte. Deutsch ist die Quellsprache, Englisch gehört vollständig dazu (und ist die Rückfallsprache).
+-- Zwei Tabellen mit denselben Schlüsseln; ns.L liefert den Text der aktiven Sprache. Seit 0.17.1 kommen vier Sprachen als eigene Dateien dazu
+-- (Locale\frFR.lua, esES.lua, ruRU.lua, ptBR.lua; sie melden sich über ns.addLanguage an).
+-- Fehlt ein Schlüssel in der gewählten Sprache, gilt der englische Text; fehlt er auch dort, steht er in eckigen Klammern da, damit Lücken auffallen.
+-- Platzhalter (%s, %d) stehen in allen Sprachen in derselben Reihenfolge.
 
 local de = {
   -- Start und Allgemeines
@@ -176,6 +177,11 @@ local de = {
   langAuto = "Automatisch",
   langDe = "Deutsch",
   langEn = "English",
+  langFr = "Français",
+  langEs = "Español",
+  langRu = "Русский",
+  langPt = "Português",
+  setLanguageNote = "Neu und maschinell übersetzt: Französisch, Spanisch, Russisch, Portugiesisch. Schiefe Sätze gern über „Fehler melden“.",
   menuUnhide = "Ausgeblendete wieder zeigen (%d)",
   menuUnhideTip = "Holt alle ausgeblendeten Funde zurück.",
   menuDiagnose = "Diagnose ausführen",
@@ -2415,6 +2421,11 @@ local en = {
   langAuto = "Automatic",
   langDe = "Deutsch",
   langEn = "English",
+  langFr = "Français",
+  langEs = "Español",
+  langRu = "Русский",
+  langPt = "Português",
+  setLanguageNote = "New and machine-translated: French, Spanish, Russian, Portuguese. Please report awkward sentences via \"Report a problem\".",
   menuUnhide = "Show hidden finds again (%d)",
   menuUnhideTip = "Brings back all hidden finds.",
   menuDiagnose = "Run diagnosis",
@@ -3216,7 +3227,7 @@ local en = {
   wizUnitPercent = "Percent of experience",
   wizModeStanding = "Reach a standing",
   wizModePoints = "Reputation points in total",
-  wizModeStandingWhy = "The bar runs up to the standing you choose, for example Honored.",
+  wizModeStandingWhy = "The bar runs up to the standing you choose, for example Revered.",
   wizModePointsWhy = "The bar runs up to a number of reputation points that you choose freely.",
   wizCharMe = "This character",
   wizCharAccount = "All on this realm and faction",
@@ -4485,24 +4496,49 @@ local en = {
 
 ns.texts = { de = de, en = en }
 ns.lang = "en"
+ns.langMode = "auto" -- was eingestellt ist: "auto" oder ein Sprachcode
 
--- Ist "auto" eingestellt, entscheidet der Spiel-Client: deDE heißt Deutsch, alles andere Englisch.
+-- 0.17.1: die Sprachen in der Reihenfolge der Auswahl, mit ihrem Eigennamen (der wird nie übersetzt)
+ns.languageOrder = { "de", "en", "fr", "es", "ru", "pt" }
+
+-- Die Sprachdateien (Locale\frFR.lua usw.) melden ihre Tabelle hier an. Ist gerade "auto" oder genau diese Sprache gewählt, gilt sie sofort.
+function ns.addLanguage(code, name, texts)
+  if type(code) ~= "string" or type(texts) ~= "table" then
+    return
+  end
+  ns.texts[code] = texts
+  ns.languageNames = ns.languageNames or {}
+  ns.languageNames[code] = name
+  if ns.langMode == "auto" or ns.langMode == code then
+    ns.setLanguage(ns.langMode)
+  end
+end
+
+-- Ist "auto" eingestellt, entscheidet der Spiel-Client: deDE Deutsch, frFR Französisch, esES und esMX Spanisch, ruRU Russisch,
+-- ptBR und ptPT Portugiesisch, alles andere Englisch.
+local CLIENT_LANGUAGE = {
+  deDE = "de", frFR = "fr", esES = "es", esMX = "es", ruRU = "ru", ptBR = "pt", ptPT = "pt",
+}
+
 local function clientLanguage()
   if type(GetLocale) == "function" then
     local ok, locale = pcall(GetLocale)
-    if ok and locale == "deDE" then
-      return "de"
+    if ok and CLIENT_LANGUAGE[locale] then
+      return CLIENT_LANGUAGE[locale]
     end
   end
   return "en"
 end
 
--- Stellt die Sprache um: "auto", "de" oder "en"
+-- Stellt die Sprache um: "auto" oder ein Sprachcode ("de", "en", "fr", "es", "ru", "pt"). Eine Sprache ohne Texte gilt nicht (dann wie "auto").
 function ns.setLanguage(mode)
-  if mode == "de" or mode == "en" then
+  if type(mode) == "string" and mode ~= "auto" and ns.texts[mode] then
+    ns.langMode = mode
     ns.lang = mode
   else
-    ns.lang = clientLanguage()
+    ns.langMode = "auto"
+    local code = clientLanguage()
+    ns.lang = ns.texts[code] and code or "en"
   end
   -- Core meldet den Wechsel weiter (Zwischenspeicher der Funde verwerfen, Fenster neu beschriften)
   if ns.languageChanged then
@@ -4510,9 +4546,13 @@ function ns.setLanguage(mode)
   end
 end
 
+-- Fehlt ein Text in der gewählten Sprache, gilt der englische; fehlt er auch dort, steht der Schlüssel in eckigen Klammern (Lücken fallen auf)
 ns.L = setmetatable({}, {
   __index = function(_, key)
     local text = ns.texts[ns.lang][key]
+    if text == nil then
+      text = ns.texts.en[key]
+    end
     if text == nil then
       return "[" .. tostring(key) .. "]"
     end

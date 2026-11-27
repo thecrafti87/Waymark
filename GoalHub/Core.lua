@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.17.0"
+ns.version = "0.17.1"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -344,6 +344,9 @@ ns.runHooks = runHooks
 
 -- Locale.lua ruft das bei jedem Sprachwechsel auf: Hooks "language" verwerfen Zwischenspeicher, beschriften Fenster neu
 function ns.languageChanged()
+  if ns.Theme and ns.Theme.languageChanged then
+    ns.Theme.languageChanged() -- 0.17.1: für Russisch andere Schriftdateien, vor dem Neubeschriften der Fenster
+  end
   runHooks("language")
 end
 
@@ -518,11 +521,19 @@ local function showHelp()
   ns.print(L.helpHelp)
 end
 
+-- Befehlswörter: Deutsch und Englisch gelten immer; seit 0.17.1 kommt je neue Sprache ein eigenes Wort für Hilfe und Diagnose dazu
+-- (Französisch, Spanisch mit und ohne Akzent, Portugiesisch, Russisch). Nichts davon ersetzt ein altes Wort.
+local HELP_WORDS = { hilfe = true, help = true, aide = true, ayuda = true, ajuda = true, ["помощь"] = true, ["Помощь"] = true, ["ПОМОЩЬ"] = true }
+local DIAGNOSE_WORDS = {
+  diagnose = true, diagnostic = true, ["diagnóstico"] = true, ["diagnÓstico"] = true, diagnostico = true, ["диагностика"] = true,
+  ["Диагностика"] = true, ["ДИАГНОСТИКА"] = true, -- string.lower kennt nur ASCII: Großschreibung in Kyrillisch und mit Akzent ausdrücklich
+}
+
 function ns.handleSlash(message)
   local word = string.lower(string.match(tostring(message or ""), "^%s*(%S*)") or "")
   if word == "" then
     ns.Hub.toggle()
-  elseif word == "diagnose" then
+  elseif DIAGNOSE_WORDS[word] then
     ns.Diagnose.run()
   elseif word == "fehler" or word == "bug" then
     -- 0.17.0: das Fenster "Fehler melden" (Text zum Kopieren; GoalHub schickt nichts selbst)
@@ -556,7 +567,7 @@ function ns.handleSlash(message)
     else
       ns.Farm.command(arg)
     end
-  elseif word == "hilfe" or word == "help" then
+  elseif HELP_WORDS[word] then
     showHelp()
   else
     showHelp()
@@ -645,6 +656,9 @@ function handlers.ADDON_LOADED(name)
   end
   ns.initDB()
   ns.setLanguage(ns.db.settings.language)
+  if ns.db.settings.language ~= "auto" and ns.langMode == "auto" then
+    ns.db.settings.language = "auto" -- ein unbekannter gespeicherter Sprachcode wird zu "Automatisch"
+  end
   registerSlash()
   runHooks("init")
 end

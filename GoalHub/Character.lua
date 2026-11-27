@@ -53,10 +53,10 @@ local function inCombat()
   return ns.inCombat()
 end
 
--- Zahl mit Tausenderpunkt (Deutsch) bzw. Komma (Englisch): 12340 wird "12.340" bzw. "12,340"
+-- Zahl mit der Tausendertrennung der gewählten Sprache (L.thousandsSeparator): 12340 wird "12.340" bzw. "12,340"
 local function formatNumber(value)
   local text = string.format("%d", math.floor(value + 0.5))
-  local separator = (ns.lang == "de") and "." or ","
+  local separator = L.thousandsSeparator
   local out = text
   repeat
     local replaced

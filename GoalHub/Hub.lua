@@ -45,7 +45,8 @@ local BOOK_PAD_X = 16 -- Spalte des Hauptfensters: die Seite (ui.page) beginnt s
 local MIN_VALUES = { 1000, 5000, 10000, 50000, 200000 } -- 10 Silber, 50 Silber, 1 Gold, 5 Gold, 20 Gold
 local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" }
 local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
-local LANGUAGES = { { "auto", "langAuto" }, { "de", "langDe" }, { "en", "langEn" } }
+-- 0.17.1: Automatisch plus sechs Sprachen (die Eigennamen stehen in jeder Sprache gleich)
+local LANGUAGES = { { "auto", "langAuto" }, { "de", "langDe" }, { "en", "langEn" }, { "fr", "langFr" }, { "es", "langEs" }, { "ru", "langRu" }, { "pt", "langPt" } }
 local LOOKS = { { "book", "lookBook" }, { "warm", "lookWarm" }, { "classic", "lookClassic" } }
 local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom Mittelpunkt der Minikarte
 
@@ -2767,10 +2768,34 @@ local ACTS = {
 
 
 
+local LANG_LIST_WIDTH = 252 -- Breite der Liste mit den Sprachen
+
 local function chooseLanguage(mode)
   settings().language = mode
   ns.setLanguage(mode) -- der Haken "language" beschriftet das Fenster neu
   Hub.refreshMenu()
+end
+
+-- 0.17.1: die Liste mit den sieben Sprachen unter dem Sprachknopf; schließt bei Auswahl, Klick daneben, Esc, Schließen des Fensters und im Kampf
+function Hub.closeLanguageList()
+  local set = ui.settings
+  if set and set.langList then
+    set.langList:Hide()
+  end
+end
+
+function Hub.toggleLanguageList()
+  local set = ui.settings
+  if not set or not set.langList or ns.inCombat() then
+    return
+  end
+  if set.langList:IsShown() then
+    Hub.closeLanguageList()
+    return
+  end
+  Hub.refreshMenu()
+  set.langCatcher:Show()
+  set.langList:Show()
 end
 
 -- Das Aussehen wechselt erst nach /reload (die Fenster sind schon gebaut); der Satz im Einstellungsfeld und eine Chat-Zeile sagen das
@@ -2897,6 +2922,7 @@ function Hub.refreshMenu()
   set.remindersHeading:SetText(headingText(L.setReminders, L.setRemindersCaps))
   set.ratingHeading:SetText(headingText(L.setRating, L.setRatingCaps))
   set.languageLabel:SetText(L.setLanguage)
+  set.languageNote:SetText(L.setLanguageNote)
   set.lookLabel:SetText(L.setLook)
   set.lookWhy:SetText(L.setLookWhy)
   for _, entry in ipairs(LOOKS) do
@@ -2905,11 +2931,20 @@ function Hub.refreshMenu()
   end
   set.minValueLabel:SetText(L.setMinValue)
   set.roleLabel:SetText(L.setRoleMoved)
-  local langButtons, lookButtons, valueButtons = {}, {}, {}
+  local lookButtons, valueButtons = {}, {}
+  local chosen = settings().language or "auto"
+  if chosen ~= "auto" and not ns.texts[chosen] then
+    chosen = "auto" -- ein unbekannter gespeicherter Sprachcode gilt wie "Automatisch"
+  end
   for _, entry in ipairs(LANGUAGES) do
     setButtonText(set.lang[entry[1]], L[entry[2]])
-    markSelected(set.lang[entry[1]], (settings().language or "auto") == entry[1])
-    langButtons[#langButtons + 1] = set.lang[entry[1]]
+    markSelected(set.lang[entry[1]], chosen == entry[1])
+  end
+  -- der eine Knopf in der Zeile zeigt die gewählte Sprache (Eigenname, bei "Automatisch" das Wort)
+  for _, entry in ipairs(LANGUAGES) do
+    if entry[1] == chosen then
+      setButtonText(set.langButton, L.setLanguage .. ": " .. L[entry[2]] .. " ›")
+    end
   end
   for _, entry in ipairs(LOOKS) do
     lookButtons[#lookButtons + 1] = set.look[entry[1]]
@@ -2920,7 +2955,6 @@ function Hub.refreshMenu()
     valueButtons[#valueButtons + 1] = set.minValue[value]
   end
   -- 0.11.1: Breite nach dem Text statt feste Maße (der volle Text steht im Tooltip, wenn er doch nicht passt)
-  Theme.fitRow(langButtons, 64, COLUMN_WIDTH - 12)
   Theme.fitRow(lookButtons, 64, COLUMN_WIDTH - 12)
   Theme.fitRow(valueButtons, 52, COLUMN_WIDTH - 12)
   set.labels.minimap:SetText(L.menuMinimapShow)
@@ -3032,17 +3066,57 @@ local function buildMenu()
   column(1)
   set.generalHeading = heading()
   set.languageLabel = label()
+  -- 0.17.1: ein Knopf in der Zeile (zeigt die gewählte Sprache); ein Klick öffnet eine kleine Liste mit allen Sprachen und dem Hinweissatz
+  set.langButton = wide(function()
+    Hub.toggleLanguageList()
+  end, "menuLanguageTip")
+  y = y - 2
+  set.langCatcher = CreateFrame("Button", nil, panel)
+  set.langCatcher:SetAllPoints(UIParent)
+  pcall(set.langCatcher.SetFrameStrata, set.langCatcher, "DIALOG")
+  pcall(set.langCatcher.SetFrameLevel, set.langCatcher, 50)
+  set.langCatcher:EnableMouse(true)
+  pcall(set.langCatcher.RegisterForClicks, set.langCatcher, "LeftButtonUp", "RightButtonUp")
+  set.langCatcher:SetScript("OnClick", function()
+    Hub.closeLanguageList()
+  end)
+  set.langList = CreateFrame("Frame", "GoalHubLanguageList", panel)
+  set.langList:SetSize(LANG_LIST_WIDTH, 8 + #LANGUAGES * 24 + 64)
+  set.langList:SetPoint("TOPLEFT", set.langButton, "BOTTOMLEFT", 0, -2)
+  pcall(set.langList.SetFrameStrata, set.langList, "FULLSCREEN_DIALOG")
+  set.langList:EnableMouse(true)
+  Theme.window(set.langList, { popup = true, alpha = 0.98 })
+  set.langList:SetScript("OnHide", function()
+    set.langCatcher:Hide()
+  end)
+  if type(UISpecialFrames) == "table" then
+    table.insert(UISpecialFrames, "GoalHubLanguageList") -- Esc schließt Liste und Fenster zusammen (UISpecialFrames schließt alle sichtbaren)
+  end
   for i, entry in ipairs(LANGUAGES) do
-    local button = newButton(panel, 108, 22, function()
+    local button = newButton(set.langList, LANG_LIST_WIDTH - 16, 22, function()
       chooseLanguage(entry[1])
+      Hub.closeLanguageList()
     end)
-    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x + (i - 1) * 112, y)
-    attachTip(button, function()
-      return L.menuLanguageTip
-    end)
+    button:SetPoint("TOPLEFT", set.langList, "TOPLEFT", 8, -8 - (i - 1) * 24)
     set.lang[entry[1]] = button
   end
-  y = y - 26
+  -- ein Satz zur Wahl "Automatisch" und zu den neuen Sprachen (maschinell übersetzt)
+  set.languageNote = makeText(set.langList, "note")
+  set.languageNote:SetPoint("TOPLEFT", set.langList, "TOPLEFT", 10, -12 - #LANGUAGES * 24)
+  set.languageNote:SetWidth(LANG_LIST_WIDTH - 20)
+  set.languageNote:SetHeight(52)
+  pcall(set.languageNote.SetWordWrap, set.languageNote, true)
+  pcall(set.languageNote.SetMaxLines, set.languageNote, 4)
+  set.langCatcher:Hide()
+  set.langList:Hide()
+  -- Geht das Einstellungsfenster zu (Zahnrad oder Schließen des Hauptfensters), geht die Liste mit; ein Kind bliebe sonst "shown" und stünde beim nächsten Öffnen offen
+  local previousHide = panel:GetScript("OnHide")
+  panel:SetScript("OnHide", function(...)
+    if previousHide then
+      previousHide(...)
+    end
+    Hub.closeLanguageList()
+  end)
   -- Aussehen (0.7.0): Modern warm oder Klassisch; gilt nach /reload, das sagt der Satz darunter
   set.lookLabel = label()
   for i, entry in ipairs(LOOKS) do
@@ -3144,6 +3218,7 @@ local function buildMenu()
     Hub.openGoalMenu()
   end, "gsOpenTip")
   local colEnd2 = y
+  set.columnEnds = { colEnd1, colEnd2 } -- Tiefe der beiden Spalten (zum Prüfen der Fensterhöhe)
   panel:SetHeight(-math.min(colEnd1, colEnd2) + 12)
   panel:Hide()
 end
@@ -3393,6 +3468,7 @@ end
 
 -- Schließt beide Menüfelder ("…" und "Meine Ziele"), das Hauptfenster bleibt
 function Hub.closeMenus()
+  Hub.closeLanguageList()
   if ui.menu then
     ui.menu:Hide()
   end
@@ -3932,6 +4008,7 @@ function Hub.toggle()
 end
 
 ns.addHook("combatStart", function()
+  Hub.closeLanguageList()
   if ui.frame then
     ui.frame:Hide()
   end

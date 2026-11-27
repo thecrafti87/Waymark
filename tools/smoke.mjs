@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.17.0");
+  same("Version", env.ev("ns.version"), "0.17.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.17\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.17\.1 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -599,7 +599,7 @@ function ablauf11Sprachen(env) {
   env.exec("Mock.setLocale('enUS') ns.setLanguage('auto')");
   same("Automatisch + enUS = Englisch", env.ev("ns.lang"), "en");
   env.exec("Mock.setLocale('frFR') ns.setLanguage('auto')");
-  same("Automatisch + frFR = Englisch", env.ev("ns.lang"), "en");
+  same("Automatisch + frFR = Französisch (0.17.1)", env.ev("ns.lang"), "fr");
   same("unbekannter Schlüssel steht in eckigen Klammern", env.ev("ns.L.gibtEsNicht"), "[gibtEsNicht]");
   const keysDe = env.ev("(function() local t = {} for k in pairs(ns.texts.de) do t[#t+1] = k end table.sort(t) return t end)()");
   const keysEn = env.ev("(function() local t = {} for k in pairs(ns.texts.en) do t[#t+1] = k end table.sort(t) return t end)()");
@@ -620,11 +620,157 @@ function ablauf11Sprachen(env) {
     ok(`${lang}: im Chat kein Platzhalter-Schlüssel in eckigen Klammern`, !/\[[A-Za-z][A-Za-z0-9_]*\]/.test(chat), chat);
     ok(`${lang}: Sprache des Chats stimmt`, lang === "de" ? /Kampf/.test(chat) && /offen/.test(chat) : /combat/.test(chat) && /open/.test(chat), chat);
   }
+  // 0.17.1 Unterbau: Sprachen anmelden, Rückfall auf Englisch, Zuordnung "automatisch" je Spiel-Sprache (mit Probetabellen, unabhängig von den echten Dateien)
+  env.exec(`ns.addLanguage("fr", "Français", { greeting = "Bonjour %s" })
+    ns.addLanguage("es", "Español", { greeting = "Hola %s" })
+    ns.addLanguage("ru", "Русский", { greeting = "Привет %s" })
+    ns.addLanguage("pt", "Português", { greeting = "Olá %s" })`);
+  for (const [locale, code] of [["deDE", "de"], ["enUS", "en"], ["enGB", "en"], ["frFR", "fr"], ["esES", "es"], ["esMX", "es"], ["ruRU", "ru"], ["ptBR", "pt"], ["ptPT", "pt"], ["itIT", "en"], ["koKR", "en"]]) {
+    env.exec(`Mock.setLocale('${locale}') ns.setLanguage('auto')`);
+    same(`Automatisch + ${locale} = ${code}`, env.ev("ns.lang"), code);
+  }
+  env.exec("ns.setLanguage('fr')");
+  same("Sprache fr: eigener Text gilt", [env.ev("ns.lang"), env.ev("ns.L.greeting")], ["fr", "Bonjour %s"]);
+  same("Sprache fr: fehlender Schlüssel fällt auf den englischen Text zurück", env.ev("ns.L.partFailed == ns.texts.en.partFailed"), true);
+  same("Sprache fr: Schlüssel, den es nirgends gibt, steht in eckigen Klammern", env.ev("ns.L.gibtEsNirgends"), "[gibtEsNirgends]");
+  env.exec("ns.setLanguage('xx')");
+  same("unbekannter Sprachcode gilt wie Automatisch", [env.ev("ns.langMode"), env.ev("ns.lang")], ["auto", env.ev("ns.lang")]);
+  env.exec("ns.setLanguage('de') ns.setLanguage('ru')");
+  same("Wechsel de -> ru", env.ev("ns.lang"), "ru");
   // Einstellung in den gespeicherten Daten wirkt beim Start
   env.exec("GoalHubDB.settings.language = 'en'");
   env.exec("ns.setLanguage(ns.db.settings.language)");
   same("Einstellung language = en", env.ev("ns.lang"), "en");
   env.clean("Ablauf 11");
+}
+
+// 0.17.1: vier weitere Sprachen (Französisch, Spanisch, Russisch, Portugiesisch): Wahl, Zuordnung "automatisch", Rückfall, Wechsel zur Laufzeit,
+// keine Schlüssel in eckigen Klammern in den Fenstern, Schrift für Russisch, Befehlswörter, Zahlenformat
+function ablauf0171Sprachen(env) {
+  env.boot({ opts: { locale: "deDE" } });
+  const NEW = [["fr", "frFR"], ["es", "esES"], ["ru", "ruRU"], ["pt", "ptBR"]];
+  const NAMES = { fr: "Français", es: "Español", ru: "Русский", pt: "Português" };
+  // 1. Alle vier Sprachen sind angemeldet, mit allen Schlüsseln wie Deutsch
+  for (const [code] of NEW) {
+    same(`${code}: angemeldet, gleich viele Texte wie Deutsch`, env.ev(`(function() local a, b = 0, 0 for _ in pairs(ns.texts.de) do a = a + 1 end for _ in pairs(ns.texts.${code}) do b = b + 1 end return a == b and a > 2000 end)()`), true);
+    same(`${code}: Name der Sprache für die Wahl`, env.ev(`ns.languageNames.${code}`), NAMES[code]);
+  }
+  // 2. Automatisch je Spiel-Sprache (mit den echten Dateien)
+  for (const [locale, code] of [["deDE", "de"], ["enUS", "en"], ["frFR", "fr"], ["esES", "es"], ["esMX", "es"], ["ruRU", "ru"], ["ptBR", "pt"], ["ptPT", "pt"], ["itIT", "en"]]) {
+    env.exec(`Mock.setLocale('${locale}') ns.setLanguage('auto')`);
+    same(`Automatisch + ${locale} = ${code}`, env.ev("ns.lang"), code);
+  }
+  env.exec("Mock.setLocale('deDE') ns.setLanguage('auto')");
+  // 3. Wahl je Code: eigene Texte, kein Text in eckigen Klammern, Hilfe im Chat in der Sprache
+  for (const [code] of NEW) {
+    env.exec(`ns.setLanguage(${JSON.stringify(code)})`);
+    same(`${code}: Sprache umgestellt`, [env.ev("ns.lang"), env.ev("ns.langMode")], [code, code]);
+    const bad = env.ev(`(function() local t = {} for k, v in pairs(ns.texts.${code}) do if ns.L[k] ~= v or string.find(ns.L[k], "^%[[%w_]+%]$") then t[#t+1] = k end end return t end)()`);
+    same(`${code}: kein Text in eckigen Klammern`, bad, []);
+    env.clearChat();
+    env.slash("/goalhub hilfe");
+    const help = env.chat();
+    ok(`${code}: Hilfe steht in der Sprache`, help.includes(env.ev(`ns.texts.${code}.helpTitle`)), help);
+  }
+  // 4. Fehlt ein Schlüssel in einer Sprache, gilt der englische Text
+  env.exec("ns.setLanguage('fr') ns.texts.fr.partFailed = nil");
+  same("Rückfall: fehlender französischer Text gilt auf Englisch", env.ev("ns.L.partFailed == ns.texts.en.partFailed"), true);
+  same("Rückfall: ein Schlüssel, den es nirgends gibt, bleibt in eckigen Klammern", env.ev("ns.L.gibtEsNirgendwo"), "[gibtEsNirgendwo]");
+  env.exec("ns.texts.fr.partFailed = 'Rückfallprobe'");
+  same("Rückfall: ist der Text da, gilt er", env.ev("ns.L.partFailed"), "Rückfallprobe");
+  // 5. Wechsel zur Laufzeit beschriftet das offene Fenster neu; das Menü zeigt den Satz unter der Sprachwahl in der Sprache
+  env.exec("ns.setLanguage('de') ns.Hub.show() ns.Hub.setTab('stock')");
+  same("Wechsel: Reiter Stand auf Deutsch", env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), "Stand");
+  for (const [code] of NEW) {
+    env.exec(`ns.setLanguage(${JSON.stringify(code)})`);
+    same(`Wechsel zur Laufzeit: Reiter Stand auf ${code}`, env.ev("ns.Hub.buttonText(ns.Hub.ui.tabStock)"), env.ev(`ns.texts.${code}.tabStock`));
+    env.exec("ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
+    same(`${code}: Menü zeigt den Satz unter der Sprachwahl in der Sprache`, env.ev("ns.Hub.ui.settings.languageNote:GetText()"), env.ev(`ns.texts.${code}.setLanguageNote`));
+    env.exec("ns.Hub.ui.menu:Hide()");
+  }
+  // 5b. Die Sprachliste: ein Knopf in der Zeile zeigt die Sprache, ein Klick öffnet die Liste, Auswahl wirkt sofort und schließt sie
+  env.exec("ns.setLanguage('de') ns.db.settings.language = 'de' ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
+  same("Sprachliste: der Knopf zeigt die gewählte Sprache, die Liste ist zu", [env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.langButton)"), env.ev("ns.Hub.ui.settings.langList:IsShown()")], ["Sprache: Deutsch ›", false]);
+  env.exec("local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b)");
+  same("Sprachliste: Klick öffnet die Liste", env.ev("ns.Hub.ui.settings.langList:IsShown()"), true);
+  env.exec("local b = ns.Hub.ui.settings.lang.fr b._scripts.OnClick(b)");
+  same("Sprachliste: Auswahl Français wirkt sofort und schließt die Liste", [env.ev("ns.lang"), env.ev("ns.db.settings.language"), env.ev("ns.Hub.ui.settings.langList:IsShown()"), env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.langButton)")], ["fr", "fr", false, "Langue: Français ›"]);
+  env.exec("local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b) local c = ns.Hub.ui.settings.langCatcher c._scripts.OnClick(c)");
+  same("Sprachliste: ein Klick daneben schließt sie", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b) ns.Hub.closeMenus()");
+  same("Sprachliste: closeMenus schließt sie", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("ns.Hub.ui.menu:Show() local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b) Mock.setCombat(true) Mock.fire('PLAYER_REGEN_DISABLED') Mock.setCombat(false)");
+  same("Sprachliste: im Kampf zu", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("ns.db.settings.language = 'xx' ns.Hub.refreshMenu()");
+  same("Unbekannter gespeicherter Sprachcode: Knopf und Markierung zeigen Automatisch", [env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.langButton)").includes("›"), env.ev("ns.Hub.isSelected(ns.Hub.ui.settings.lang.auto)")], [true, true]);
+  env.exec("ns.setLanguage('de') ns.db.settings.language = 'de' ns.Hub.ui.menu:Hide()");
+  // 6. Kein Schlüssel in eckigen Klammern: jeder Text der Sprache ist da (Punkt 3), und tools/check-locale.mjs prüft, dass jeder im Code benutzte Schlüssel
+  //    in de und en vorkommt; die Fenster in den fünf Szenen je Sprache prüft der Spiegel (node tools/render-ui.mjs --sprache <code>).
+  // 7. Schrift: Russisch braucht kyrillische Zeichen. Im russischen Client gilt STANDARD_TEXT_FONT, sonst ARIALN; andere Sprachen behalten ihre Schriften.
+  env.exec("ns.setLanguage('de')");
+  same("Schrift: Deutsch behält FRIZQT und ARIALN", [env.ev("ns.Theme.fontFile('Fonts\\\\FRIZQT__.TTF')"), env.ev("ns.Theme.fontFile('Fonts\\\\ARIALN.TTF')")], ["Fonts\\FRIZQT__.TTF", "Fonts\\ARIALN.TTF"]);
+  env.exec("Mock.setLocale('enUS') ns.setLanguage('ru')");
+  same("Schrift: Russisch in einem anderen Client versucht zuerst die kyrillischen Schriften, dann ARIALN", [env.ev("ns.Theme.fontFile('Fonts\\\\FRIZQT__.TTF')"), env.ev("ns.Theme.fontFile('Fonts\\\\MORPHEUS.TTF')"), env.ev("ns.Theme.fontFile('Fonts\\\\ARIALN.TTF')"), env.ev("ns.Theme.fontCandidates('Fonts\\\\FRIZQT__.TTF')[2]")], ["Fonts\\FRIZQT___CYR.TTF", "Fonts\\MORPHEUS_CYR.TTF", "Fonts\\ARIALN.TTF", "Fonts\\ARIALN.TTF"]);
+  env.exec("ns.Hub.show() ns.setLanguage('de') local f = GoalHubFontWindow f.SetFont = function(self, path, size) if string.find(path, 'CYR') then return false end self._fontPath = path return true end ns.setLanguage('ru')");
+  same("Schrift: fehlt die kyrillische Datei (SetFont liefert false), gilt ARIALN", env.ev("GoalHubFontWindow._fontPath"), "Fonts\\ARIALN.TTF");
+  env.exec("Mock.setLocale('ruRU') STANDARD_TEXT_FONT = 'Fonts\\\\ARIALN_RU.TTF' ns.setLanguage('ru')");
+  same("Schrift: Russisch im russischen Client wird STANDARD_TEXT_FONT", env.ev("ns.Theme.fontFile('Fonts\\\\FRIZQT__.TTF')"), "Fonts\\ARIALN_RU.TTF");
+  env.exec("ns.setLanguage('de') STANDARD_TEXT_FONT = nil Mock.setLocale('deDE')");
+  // 8. Befehlswörter: Hilfe und Diagnose in jeder Sprache zusätzlich zu Deutsch und Englisch
+  env.exec("ns.setLanguage('en')");
+  for (const word of ["hilfe", "help", "aide", "ayuda", "ajuda", "помощь"]) {
+    env.clearChat();
+    env.slash(`/goalhub ${word}`);
+    ok(`Befehlswort "${word}" zeigt die Hilfe`, env.chat().includes(env.ev("ns.texts.en.helpTitle")), env.chat());
+  }
+  for (const word of ["diagnose", "diagnostic", "diagnostico", "diagnóstico", "диагностика"]) {
+    env.clearChat();
+    env.slash(`/goalhub ${word}`);
+    ok(`Befehlswort "${word}" startet die Diagnose`, env.chat().length > 50 && !env.chat().includes(env.ev("ns.texts.en.helpTitle")), env.chat());
+  }
+  // 8b. Sammelberufe nach Name in den neuen Sprachen (die Fertigkeitsnummer gilt zuerst)
+  same("Berufsnamen: Kräuterkunde, Bergbau, Kürschnerei in allen Sprachen", ["Herboristerie", "Minería", "Снятие шкур", "Esfolamento", "Herbalism", "Bergbau"].map((n) => env.ev(`ns.Materials.professionOf({ name = ${JSON.stringify(n)} })`)), ["herbalism", "mining", "skinning", "skinning", "herbalism", "mining"]);
+  same("Berufsnamen: die Nummer geht vor dem Namen", env.ev("ns.Materials.professionOf({ name = 'Minage', id = 182 })"), "herbalism");
+  // 8c. Befehlswörter in Großschreibung (Kyrillisch und Akzent) und lokale Münzkürzel beim Preis
+  env.exec("ns.setLanguage('en')");
+  for (const word of ["Помощь", "ПОМОЩЬ", "AYUDA", "Aide"]) {
+    env.clearChat();
+    env.slash(`/goalhub ${word}`);
+    ok(`Befehlswort "${word}" in Großschreibung zeigt die Hilfe`, env.chat().includes(env.ev("ns.texts.en.helpTitle")), env.chat());
+  }
+  for (const word of ["Диагностика", "ДИАГНОСТИКА", "DIAGNÓSTICO"]) {
+    env.clearChat();
+    env.slash(`/goalhub ${word}`);
+    ok(`Befehlswort "${word}" in Großschreibung startet die Diagnose`, env.chat().length > 50 && !env.chat().includes(env.ev("ns.texts.en.helpTitle")), env.chat());
+  }
+  for (const code of ["de", "en", "fr", "es", "ru", "pt"]) {
+    env.exec(`ns.setLanguage(${JSON.stringify(code)})`);
+    const back = env.ev("(function() local t = ns.Farm.priceText(123456) return { t, ns.Farm.parsePrice(t), ns.Farm.parsePrice('12g 50s 3k'), ns.Farm.parsePrice('12,5'), ns.Farm.parsePrice('0') } end)()");
+    same(`Preis ${code}: die Ausgabe (${back[0]}) wird wieder gelesen, g/s/k bleiben gültig`, back.slice(1), [123456, 125003, 125000, 0]);
+  }
+  // 8d. parsePrice: Großschreibung, nicht gemischte Alphabete, nichts teilweise lesen
+  env.exec("ns.setLanguage('ru')");
+  same("Preis ru: «12 З 50 с» (Großbuchstabe) wird gelesen, «12 з 50 с 3 м» auch", [env.ev("ns.Farm.parsePrice('12 З 50 с')"), env.ev("ns.Farm.parsePrice('12 з 50 с 3 м')")], [125000, 125003]);
+  same("Preis ru: ein lateinisches c neben kyrillischen Einheiten ist kein Preis", [env.ev("ns.Farm.parsePrice('12 з 50 c')"), env.ev("ns.Farm.parsePrice('12g 50s 3c')"), env.ev("ns.Farm.parsePrice('12g 50 с')")], [null, 125003, null]);
+  for (const code of ["de", "en", "fr", "es", "pt"]) {
+    env.exec(`ns.setLanguage(${JSON.stringify(code)})`);
+    same(`Preis ${code}: unerkannte Buchstaben machen es zum Nicht-Preis, gültige Eingaben bleiben`, [env.ev("ns.Farm.parsePrice('12g 50x')"), env.ev("ns.Farm.parsePrice('12 gold')"), env.ev("ns.Farm.parsePrice('12g 50s 3k')"), env.ev("ns.Farm.parsePrice('12,5')"), env.ev("ns.Farm.parsePrice('12.5g')"), env.ev("ns.Farm.parsePrice('0')")], [null, null, 125003, 125000, 125000, 0]);
+  }
+  // 5c. Die Sprachliste geht mit dem Einstellungsfenster zu (Zahnrad und Schließen des Hauptfensters); ein Kind bleibt im Mock wie im Spiel "shown"
+  env.exec("ns.setLanguage('de') ns.Hub.show() ns.Hub.ui.menu:Show() local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b)");
+  same("Sprachliste: offen, das Kind ist shown", env.ev("ns.Hub.ui.settings.langList:IsShown()"), true);
+  env.exec("ns.Hub.ui.menu:Hide()");
+  same("Sprachliste: Zahnrad zu -> Liste zu", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("ns.Hub.ui.menu:Show() local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b) ns.Hub.ui.frame:Hide()");
+  same("Sprachliste: Hauptfenster zu -> Liste zu", [env.ev("ns.Hub.ui.settings.langList:IsShown()"), env.ev("ns.Hub.ui.settings.langCatcher:IsShown()")], [false, false]);
+  env.exec("ns.Hub.show() ns.Hub.ui.menu:Show()");
+  same("Sprachliste: beim nächsten Öffnen ist sie zu", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("ns.Hub.ui.menu:Hide()");
+  // 9. Zahlen: Tausendertrennung je Sprache
+  const fmt = (code) => env.ev(`(function() ns.setLanguage(${JSON.stringify(code)}) return ns.formatNumber(12345) end)()`);
+  same("Zahlenformat: 12345 je Sprache", [fmt("de"), fmt("en"), fmt("fr"), fmt("es"), fmt("ru"), fmt("pt")], ["12.345", "12,345", "12 345", "12.345", "12 345", "12.345"]);
+  env.exec("ns.setLanguage('de')");
+  env.clean("Ablauf 0.17.1 Sprachen");
 }
 
 // Zusatz: Compat-Funktionen liefern in beiden Fassungen dasselbe Format
@@ -838,7 +984,7 @@ function zusatzStatisch() {
   same("toc: Lizenz", tocHeaders["X-License"], "All Rights Reserved");
   same("toc: SavedVariables", tocHeaders["SavedVariables"], "GoalHubDB");
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
-  const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
+  const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
     "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
@@ -1309,6 +1455,8 @@ function ablauf10Fenster(env) {
   const label = (name) => env.ev(`ns.Hub.ui.settings.labels.${name}:GetText()`);
   same("Einstellungen: Beschriftungen aus Locale", [text("lang.auto"), text("lang.de"), text("lang.en"), text("minValue[10000]"), label("minimap"), label("tracker"), text("diagnose")], [
     "Automatisch", "Deutsch", "English", "1 G", "Knopf an der Minikarte zeigen", "Kleines Fenster „Jetzt dran“ zeigen", "Diagnose ausführen"]);
+  same("Einstellungen 0.17.1: vier weitere Sprachknöpfe mit Eigennamen", [text("lang.fr"), text("lang.es"), text("lang.ru"), text("lang.pt")], ["Français", "Español", "Русский", "Português"]);
+  same("Einstellungen 0.17.1: der Satz unter der Sprachwahl steht da", env.ev("ns.Hub.ui.settings.languageNote:GetText() == ns.L.setLanguageNote"), true);
   same("Einstellungen: Auswahl hervorgehoben, Häkchen gesetzt", [selected("lang.auto"), selected("lang.de"), selected("minValue[10000]"), checked("minimap"), checked("tracker")], [!nothing, nothing, true, true, true]);
   env.exec("ns.Act.setEnabled('shopping', true) ns.Hub.refreshMenu()");
   same("Einstellungen: alle sechs Hilfen sind an, je mit einem Satz", [["sellJunk", "mailToAlt", "bankList", "shopping", "tooltip", "toast"].map((n) => checked(`acts.${n}`)), env.ev("ns.Hub.ui.settings.whys.sellJunk:GetText()").length > 20], [[true, true, true, true, true, true], true]);
@@ -9077,7 +9225,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.17.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.17.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9243,7 +9391,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.17.0", env.ev("ns.version"), "0.17.0");
+  same("E1 Version 0.17.1", env.ev("ns.version"), "0.17.1");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9738,7 +9886,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.17.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.17.1", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13244,7 +13392,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.17.0", "0.17.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.17.1", "0.17.1"]);
   env.clean("G6");
 }
 
@@ -14467,8 +14615,13 @@ function ablaufD111_PaketD(env) {
   e.exec(`Mock.clearTip() D111B = ns.Theme.button(UIParent, 40, 22, nil, "small") D111B:SetText("Ein sehr langer Knopftext") D111B._scripts.OnEnter(D111B)`);
   ok("D111-9 ein abgeschnittener Knopf zeigt den vollen Text im Tooltip", tips().some((c) => /Ein sehr langer Knopftext/.test(c)), tips());
   e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
-  const widths = e.ev(`(function() local s = ns.Hub.ui.settings local out = {} for _, group in ipairs({ s.lang, s.look }) do local sum = 0 local n = 0 local cut = 0 for _, b in pairs(group) do sum = sum + b._w n = n + 1 if ns.Theme.truncatedText(b) then cut = cut + 1 end end out[#out + 1] = { sum + 4 * (n - 1) <= 348, cut } end return out end)()`);
-  same("D111-9 Einstellungen: Sprach- und Aussehen-Knöpfe passen in die Spalte, kein Text ist abgeschnitten", widths, [[true, 0], [true, 0]]);
+  // 0.17.1: die Sprachwahl ist ein Knopf in der Zeile mit einer Liste (sieben Einträge untereinander, in die Liste passend, nichts abgeschnitten); das Aussehen bleibt eine Reihe
+  const widths = e.ev(`(function() local s = ns.Hub.ui.settings local out = {}
+    local groups = { {}, {}, { s.langButton } }
+    for _, b in pairs(s.lang) do groups[1][#groups[1] + 1] = b end
+    for _, b in pairs(s.look) do groups[2][#groups[2] + 1] = b end
+    for gi, group in ipairs(groups) do local cut, fits = 0, true for _, b in ipairs(group) do if ns.Theme.truncatedText(b) then cut = cut + 1 end if gi == 1 and b._w > 236 then fits = false end if gi == 3 and b._w > 408 then fits = false end if gi == 2 then local sum = 0 for _, c in ipairs(group) do sum = sum + c._w end fits = sum + 4 * (#group - 1) <= 348 end end out[#out + 1] = { fits, cut } end return out end)()`);
+  same("D111-9 Einstellungen: Sprachliste, Sprachknopf und Aussehen-Knöpfe passen, kein Text ist abgeschnitten", widths, [[true, 0], [true, 0], [true, 0]]);
   e.exec("ns.Hub.ui.menu:Hide()");
 
   // 10: Abschnittsband: Beschriftung endet am Zähler
@@ -17256,7 +17409,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.17.0", env.ev("ns.version"), "0.17.0");
+  same("P151: Version 0.17.1", env.ev("ns.version"), "0.17.1");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do k[#k + 1] = s.key end return k end)()"), SHOW_KEYS);
@@ -19544,16 +19697,16 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.0/.test(t) && /Spielfassung: 1\.60\.1/.test(t) && /Sprache: de \(Spiel: deDE\)/.test(t) && /Aussehen: (book|warm|classic)/.test(t), t);
-  ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnose ==/.test(t) && /\d+ offen, \d+ fehlen/.test(t) && /== Letzte Fehler von GoalHub ==/.test(t) && /test:b/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.1/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (book|warm|classic)/.test(t), t);
+  ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
-  ok("P170 Text: statt der Namen steht 'Charakter N'", /Charakter \d/.test(t), t);
+  ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
   ok("P170 Text: keine Adresse, kein Link", !/https?:|@|www\./.test(t), t);
   // Freie Antworten
   env.exec("ns.BugBox.ui.e1:SetText('Ziel anlegen mit Waldläufer') ns.BugBox.ui.e1._scripts.OnTextChanged(ns.BugBox.ui.e1, true)");
   env.exec("ns.BugBox.ui.e2:SetText('Es kam ein Fehler') ns.BugBox.ui.e2._scripts.OnTextChanged(ns.BugBox.ui.e2, true)");
   const t2 = text();
-  ok("P170 Antworten landen im Text, ein Name darin wird auch ersetzt", /Was ich tun wollte: Ziel anlegen mit Charakter \d/.test(t2) && /Was passiert ist: Es kam ein Fehler/.test(t2) && !/Waldläufer/.test(t2), t2);
+  ok("P170 Antworten landen im Text, ein Name darin wird auch ersetzt", /What I wanted to do: Ziel anlegen mit Character \d/.test(t2) && /What happened: Es kam ein Fehler/.test(t2) && !/Waldläufer/.test(t2), t2);
   same("P170 das Textfeld zeigt den ganzen Text", env.ev("ns.BugBox.ui.out:GetText() == ns.BugBox.state.text"), true);
   env.exec("ns.BugBox.ui.out:SetText('verändert') ns.BugBox.ui.out._scripts.OnTextChanged(ns.BugBox.ui.out, true)");
   same("P170 der Text ist nur zum Kopieren: eine Änderung wird zurückgesetzt", env.ev("ns.BugBox.ui.out:GetText() == ns.BugBox.state.text"), true);
@@ -19599,7 +19752,7 @@ function ablaufP170_Gutachten(env) {
   same("P170 H1: die gesendete Zeile kommt an und enthält kein '|'", [env.ev("(function() local ok = ns.Share.sendGuild(ns.Share.guildLine('Ziel a|b\\nZiel c')) return ok end)()"), env.ev("Mock.sentChat[1][1]").includes("|")], [true, false]);
 
   // N1: Namen nur als ganze Wörter ersetzen
-  same("P170 N1: ganze Wörter (auch im Genitiv) werden ersetzt, nicht mitten im Wort", env.ev("ns.Diagnose.scrub('Waldläufer sagt Waldläufers xWaldläufer')"), "Charakter 2 sagt Charakter 2s xWaldläufer");
+  same("P170 N1: ganze Wörter (auch im Genitiv) werden ersetzt, nicht mitten im Wort", env.ev("ns.Diagnose.scrub('Waldläufer sagt Waldläufers xWaldläufer')"), "Character 2 sagt Character 2s xWaldläufer");
 
   // N6: bei schreibgeschützten Daten kommt ein entfernter Punkt nicht zurück
   if (env.variant === "modern") {
@@ -19823,7 +19976,7 @@ function ablaufP170_ResteKarte(env) {
   env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
   same("P170 ein später gedrücktes 'Ersetzen' setzt keinen Kartenpunkt mehr", p170Wp(env), { map: 1413, x: 0.1, y: 0.9 });
   ok("P170 der Tooltip nennt die Rückfrage", /fragt GoalHub vorher nach/.test(env.ev("ns.L.wpTip")));
-  same("P170 Namen in Anführungszeichen, « » und im Genitiv werden ersetzt", env.ev("ns.Diagnose.scrub('„Waldläufer“ und «Waldläufer» und Waldläufers Wald')"), "„Charakter 1“ und «Charakter 1» und Charakter 1s Wald");
+  same("P170 Namen in Anführungszeichen, « » und im Genitiv werden ersetzt", env.ev("ns.Diagnose.scrub('„Waldläufer“ und «Waldläufer» und Waldläufers Wald')"), "„Character 1“ und «Character 1» und Character 1s Wald");
   env.clean("P170 Reste Karte");
 }
 
@@ -19837,6 +19990,7 @@ const PLAN = [
   [ablauf08FastNichts, ["nothing"]],
   [ablauf09GeheimeWerte, BOTH],
   [ablauf11Sprachen, BOTH],
+  [ablauf0171Sprachen, BOTH],
   [zusatzCompat, BOTH],
   [zusatzBerufeWege, BOTH],
   [zusatzBerufsfenster, BOTH],

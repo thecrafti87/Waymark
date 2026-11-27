@@ -6,6 +6,10 @@ local ADDON, ns = ...
 -- Die Zeilen stehen danach in GoalHubDB.diagnose und werden im Chat zusammengefasst.
 
 local L = ns.L
+-- 0.17.1: der kopierbare Fehlerbericht geht an den Entwickler und steht immer auf Englisch; das Fenster darum bleibt in der Sprache des Spielers
+local E = setmetatable({}, { __index = function(_, key)
+  return ns.texts.en[key]
+end })
 local Compat = ns.Compat
 
 local Diagnose = {}
@@ -473,21 +477,21 @@ local function nameReplacements()
   table.sort(keys)
   for index, key in ipairs(keys) do
     local rec = ns.db.chars[key]
-    local label = string.format(L.bugChar, index)
+    local label = string.format(E.bugChar, index)
     list[#list + 1] = { key, label }
     if type(rec) == "table" then
       if type(rec.name) == "string" and type(rec.realm) == "string" then
         list[#list + 1] = { rec.name .. "-" .. rec.realm, label }
       end
       list[#list + 1] = { rec.name, label }
-      list[#list + 1] = { rec.realm, L.bugRealm }
+      list[#list + 1] = { rec.realm, E.bugRealm }
     end
   end
   if not ns.inCombat() then
     local ok, guild = Compat.try("GetGuildInfo", "player")
     guild = ok and Compat.str(guild) or nil
     if guild and guild ~= "" then
-      list[#list + 1] = { guild, L.bugGuild }
+      list[#list + 1] = { guild, E.bugGuild }
     end
   end
   table.sort(list, function(a, b)
@@ -519,7 +523,7 @@ function Diagnose.reportBlock()
     return nil
   end
   local counts = Diagnose.counts or {}
-  local out = { string.format(L.bugDiagCounts, counts.open or 0, counts.missing or 0, counts.secret or 0, counts.unknown or 0) }
+  local out = { string.format(E.bugDiagCounts, counts.open or 0, counts.missing or 0, counts.secret or 0, counts.unknown or 0) }
   for _, line in ipairs(result) do
     if line.status ~= "open" and #out <= MAX_REPORT_LINES then
       out[#out + 1] = line.id .. ": " .. line.status .. ((line.detail and line.detail ~= "") and (" " .. line.detail) or "")
@@ -536,7 +540,7 @@ local function freeText(text)
   if ns.textLength(text) > MAX_FREE then
     text = ns.textCut(text, MAX_FREE)
   end
-  return text ~= "" and text or L.bugNone
+  return text ~= "" and text or E.bugNone
 end
 
 -- Der ganze Text: Kopf, die zwei freien Antworten, Diagnose, letzte Fehler. Alles geht durch scrub.
@@ -549,30 +553,30 @@ function Diagnose.reportText(wanted, happened, block)
   end
   local look = ns.db and ns.db.settings and ns.db.settings.look or "book"
   local parts = {
-    string.format(L.bugHeadVersion, ns.version),
-    string.format(L.bugHeadGame, game or "?"),
-    string.format(L.bugHeadLang, tostring(ns.lang), (not ns.inCombat() and Compat.locale()) or "?"),
-    string.format(L.bugHeadLook, tostring(look)),
+    string.format(E.bugHeadVersion, ns.version),
+    string.format(E.bugHeadGame, game or "?"),
+    string.format(E.bugHeadLang, tostring(ns.lang), (not ns.inCombat() and Compat.locale()) or "?"),
+    string.format(E.bugHeadLook, tostring(look)),
     "",
-    L.bugDoing .. " " .. freeText(wanted),
-    L.bugHappened .. " " .. freeText(happened),
+    E.bugDoing .. " " .. freeText(wanted),
+    E.bugHappened .. " " .. freeText(happened),
     "",
-    L.bugSecDiag,
-    block or L.bugNoDiag,
+    E.bugSecDiag,
+    block or E.bugNoDiag,
     "",
-    L.bugSecErrors,
+    E.bugSecErrors,
   }
   local log = ns.errorLog or {}
   if #log == 0 then
-    parts[#parts + 1] = L.bugNoErrors
+    parts[#parts + 1] = E.bugNoErrors
   end
   for _, entry in ipairs(log) do
     local message = cut(entry.message or "")
     message = string.gsub(message, "%c+", " ")
     if (entry.n or 1) > 1 then
-      parts[#parts + 1] = string.format(L.bugErrorTimes, tostring(entry.label), message, entry.n)
+      parts[#parts + 1] = string.format(E.bugErrorTimes, tostring(entry.label), message, entry.n)
     else
-      parts[#parts + 1] = string.format(L.bugErrorLine, tostring(entry.label), message)
+      parts[#parts + 1] = string.format(E.bugErrorLine, tostring(entry.label), message)
     end
   end
   return Diagnose.scrub(table.concat(parts, "\n"))

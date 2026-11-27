@@ -551,6 +551,29 @@ local BOOK_KINDS = {
 
 local fontNames -- Art -> Name der eigenen Schrift (nur "warm"; fehlt ein Eintrag, gilt die Schrift des Spiels); Art .. "Dk" = auf dunklem Grund
 
+-- 0.17.1 Russisch: FRIZQT, ARIALN und MORPHEUS sind fest gesetzt; die Lateinschriften (FRIZQT, MORPHEUS) kennen keine kyrillischen Zeichen.
+-- Ist Russisch die Sprache von GoalHub, gilt im russischen Client die Standardschrift des Spiels (STANDARD_TEXT_FONT). In einem anderen Client
+-- zuerst die kyrillische Fassung (FRIZQT___CYR, MORPHEUS_CYR), dann ARIALN. Annahme, im Spiel prüfen: diese Dateien gibt es und ARIALN enthält
+-- kyrillische Zeichen. Keine eigene Schriftdatei im Paket. Liefert die Liste der Dateien in der Reihenfolge, in der sie versucht werden.
+local CYRILLIC = { ["Fonts\\FRIZQT__.TTF"] = "Fonts\\FRIZQT___CYR.TTF", ["Fonts\\MORPHEUS.TTF"] = "Fonts\\MORPHEUS_CYR.TTF" }
+local function fontCandidates(path)
+  if ns.lang ~= "ru" then
+    return { path }
+  end
+  local standard = rawget(_G, "STANDARD_TEXT_FONT")
+  if Compat.locale() == "ruRU" and type(standard) == "string" and standard ~= "" then
+    return { standard }
+  end
+  if CYRILLIC[path] then
+    return { CYRILLIC[path], ARIAL }
+  end
+  return { ARIAL }
+end
+Theme.fontCandidates = fontCandidates
+function Theme.fontFile(path)
+  return fontCandidates(path)[1]
+end
+
 -- Legt eine Schrift an (oder stellt eine vorhandene neu ein): Datei, Größe, Farbe der Rolle, schwarzer Schatten (1 Punkt, keine Kontur).
 local function makeFont(name, spec, role)
   local font = rawget(_G, name)
@@ -561,9 +584,17 @@ local function makeFont(name, spec, role)
   if type(font) ~= "table" then
     return false
   end
-  local okSet, result = pcall(font.SetFont, font, spec[1], spec[2], "")
-  if not (okSet and result ~= false) and spec[5] then
-    okSet, result = pcall(font.SetFont, font, spec[5], spec[2], "") -- Rückfall, wenn die Schrift fehlt
+  local okSet, result = false, nil
+  local list = fontCandidates(spec[1])
+  for index, file in ipairs(list) do
+    okSet, result = pcall(font.SetFont, font, file, spec[2], "")
+    if okSet and result ~= false and (index == #list or result) then
+      break -- bei mehreren Möglichkeiten (Russisch) zählt nur ein sicherer Erfolg, sonst folgt die nächste Datei
+    end
+    okSet = false
+  end
+  if not okSet and spec[5] then
+    okSet, result = pcall(font.SetFont, font, fontCandidates(spec[5])[1], spec[2], "") -- Rückfall, wenn die Schrift fehlt
   end
   if not (okSet and result ~= false) then
     return false
@@ -583,11 +614,11 @@ local function ensureFonts()
   -- alle Texte folgen von selbst). Reine Absicherung: Im Spiel entstehen die Fenster erst nach dem Laden der Daten. Die blasse Schrift in
   -- 0.8.0 kam nicht von dieser Reihenfolge.
   local look = lookName()
-  if fontNames and fontLook == look and ns.db then
+  if fontNames and fontLook == look .. "/" .. ns.lang and ns.db then
     return
   end
   fontNames = {}
-  fontLook = ns.db and look or nil
+  fontLook = ns.db and (look .. "/" .. ns.lang) or nil
   local book = Theme.book()
   for kind, spec in pairs(KINDS) do
     local base = string.upper(string.sub(kind, 1, 1)) .. string.sub(kind, 2)
@@ -601,6 +632,13 @@ local function ensureFonts()
     if makeFont("GoalHubFont" .. base, spec, role) then
       fontNames[kind] = "GoalHubFont" .. base
     end
+  end
+end
+
+-- Sprachwechsel (Core.languageChanged): stellt die benannten Schriften neu ein, die Fenster folgen von selbst
+function Theme.languageChanged()
+  if fontNames and isWarm() then
+    ensureFonts()
   end
 end
 

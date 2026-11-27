@@ -4,7 +4,7 @@
 // Das ist ein Werkzeug für Gestaltung, keine Prüfung: es gehört nicht zu "npm run check".
 //
 //   npm run spiegel                 alle Szenen auf Deutsch nach design/spiegel/
-//   node tools/render-ui.mjs --lang en          Englisch nach design/spiegel/en/
+//   node tools/render-ui.mjs --sprache fr       eine Sprache (de, en, fr, es, ru, pt) nach design/spiegel/<code>/ (alt: --lang)
 //   node tools/render-ui.mjs --only leiste,hub  nur diese Szenen
 //   node tools/render-ui.mjs --out <Ordner>     anderer Zielordner
 //   node tools/render-ui.mjs --look classic     klassisches Aussehen (0.6.0) nach design/spiegel/klassisch/ (npm run spiegel -- --look classic)
@@ -36,7 +36,13 @@ const argValue = (name, fallback) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
-const LANG = argValue("--lang", "de");
+// 0.17.1: --sprache <code> (de, en, fr, es, ru, pt); --lang bleibt als altes Wort gültig. Ausgabe für alles außer Deutsch nach <Ordner>/<code>/
+const LANG = argValue("--sprache", argValue("--lang", "de"));
+const LOCALES = { de: "deDE", en: "enUS", fr: "frFR", es: "esES", ru: "ruRU", pt: "ptBR" };
+if (!LOCALES[LANG]) {
+  console.error(`Abbruch: unbekannte Sprache "${LANG}" (erlaubt: ${Object.keys(LOCALES).join(", ")})`);
+  process.exit(1);
+}
 const ONLY = argValue("--only", "").split(",").map((s) => s.trim()).filter(Boolean);
 const LOOK_ARG = argValue("--look", "book");
 const LOOK = LOOK_ARG === "classic" ? "classic" : LOOK_ARG === "warm" ? "warm" : "book";
@@ -111,7 +117,7 @@ class Env {
 
   // Richtet den Mock (Variante "modern", also wie Forever) mit Zeichenhilfen ein, lädt alle Addon-Dateien und loggt ein
   boot() {
-    this.exec(`Mock.setup("modern", { locale = ${JSON.stringify(LANG === "en" ? "enUS" : "deDE")} })`);
+    this.exec(`Mock.setup("modern", { locale = ${JSON.stringify(LOCALES[LANG])} })`);
     this.exec("Mock.renderAids()");
     // Spielbildschirm und Minikarte (der Mock gibt beiden keine Größe)
     this.exec(`UIParent._w, UIParent._h = ${SCREEN.w}, ${SCREEN.h}
@@ -124,7 +130,7 @@ class Env {
     }
     this.exec(`local original = Mock.ns.initDB Mock.ns.initDB = function(...) original(...) if Mock.ns.db and Mock.ns.db.settings then Mock.ns.db.settings.look = ${JSON.stringify(LOOK)} end end`);
     this.exec("Mock.login()");
-    if (LANG === "en") this.exec("ns.db.settings.language = 'en' ns.setLanguage('en')");
+    if (LANG !== "de") this.exec(`ns.db.settings.language = '${LANG}' ns.setLanguage('${LANG}')`);
     this.advance(2);
   }
 
@@ -1233,6 +1239,29 @@ const SCENES = [
       // Das Menü „…“ mit der Spalte „Allgemein“: Sprache und Aussehen mit dem Satz „Ein Wechsel gilt nach /reload“
       env.exec("ns.Hub.ui.goalMenu:Hide() ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
       stages.push({ title: "Menü „…“: Allgemein mit der Einstellung „Aussehen“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Menü Allgemein", keepCheck: false }) });
+      return stages;
+    },
+  },
+  {
+    id: "einstellungen",
+    title: "Einstellungen: Menü „…“ mit der Sprachwahl und „Meine Ziele“ (0.17.1)",
+    intro: "Das Menü „…“ mit den sieben Knöpfen der Sprachwahl (Automatisch, Deutsch, English, Français, Español, Русский, Português) und dem Satz darunter, dazu die Einstellungen „Meine Ziele“. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      sampleGoals(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      const only = ["GoalHubHubFrame"];
+      const stages = [];
+      env.exec("ns.Hub.show() ns.Hub.ui.menu:Show() ns.Hub.refreshMenu()");
+      env.advance(1);
+      stages.push({ title: "Menü „…“: Allgemein mit der Sprachwahl", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Menü Allgemein", keepCheck: false }) });
+      env.exec("ns.Hub.toggleLanguageList()");
+      env.advance(1);
+      stages.push({ title: "Menü „…“ mit geöffneter Sprachliste (sieben Sprachen, Hinweissatz darunter)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Sprachliste", keepCheck: false }) });
+      env.exec("ns.Hub.closeLanguageList() ns.Hub.ui.menu:Hide() ns.Hub.openGoalMenu()");
+      env.advance(1);
+      stages.push({ title: "Einstellungen „Meine Ziele“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Einstellungen", keepCheck: false }) });
       return stages;
     },
   },
