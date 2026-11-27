@@ -204,6 +204,7 @@ end
 local function stepAuction()
   for _, path in ipairs({ "C_AuctionHouse.SendBrowseQuery", "C_AuctionHouse.RequestMoreBrowseResults", "C_AuctionHouse.HasFullBrowseResults",
     "C_AuctionHouse.GetBrowseResults", "C_AuctionHouse.IsThrottledMessageSystemReady", "Enum.PlayerInteractionType.Auctioneer",
+    "C_AuctionHouse.ReplicateItems", "C_AuctionHouse.GetNumReplicateItems", "C_AuctionHouse.GetReplicateItemInfo", -- 0.17.2: Schnell-Scan
     "AuctionHouseFrame", "AuctionHouseFrame.ItemSellFrame", "AuctionHouseFrame.CommoditiesSellFrame" }) do
     local kind = Compat.typeOf(path)
     if kind == "nil" and string.find(path, "Frame%.") then
@@ -219,6 +220,12 @@ local function stepAuction()
   local events = ns.Scan and ns.Scan.eventStatus or {}
   for _, event in ipairs(ns.Scan and ns.Scan.events or {}) do
     add("auction:event:" .. event, events[event] and "open" or "missing", events[event] and "registered" or "unknown event")
+  end
+  -- 0.17.2: was GoalHub über den Komplettabzug (Schnell-Scan) weiß: ging er in dieser Spielfassung, wann war der letzte Aufruf
+  local rec = ns.db and type(ns.db.auction) == "table" and ns.db.auction.fast or nil
+  if type(rec) == "table" then
+    add("auction:fast", rec.works == true and "open" or (rec.works == false and "missing" or "unknown"),
+      string.format("works=%s build=%s lastCallAt=%s misses=%s", tostring(rec.works), tostring(rec.build), tostring(rec.at), tostring(rec.misses)))
   end
   -- 0.17.2: die Messung des letzten Scans (Weg, Dauer, Seiten, Anfragen, Warten auf Drossel und Antworten): wo die Zeit geblieben ist
   local last = ns.Scan and ns.Scan.lastLine and ns.Scan.lastLine() or nil

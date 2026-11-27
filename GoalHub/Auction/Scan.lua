@@ -26,8 +26,23 @@ local ADDON, ns = ...
 -- Zusätzlich bricht er ab, wenn die Liste kürzer wird als das schon Verarbeitete. Obergrenzen: 3 Antworten ohne neue Zeilen in Folge,
 -- höchstens 10 Minuten und 500 Seiten. Ohne Zeitgeber (kein C_Timer, kein Ersatz) bricht der Scan ab statt sich selbst aufzurufen.
 -- Abbruch: das bisher Gelesene wird nicht gespeichert (es überschriebe vollständige Daten); der Versuch bleibt als "abgebrochen" vermerkt.
--- C_AuctionHouse.ReplicateItems wird nicht benutzt.
 -- Alle Annahmen: in Forever prüfen (Ereignisnamen, Felder itemKey.itemID, minPrice, totalQuantity, Frame AuctionHouseFrame).
+--
+-- 0.17.2 SCHNELL-SCAN (erster Weg, der Seiten-Scan ist der Rückfall). Die Entscheidung von 0.10.0, ReplicateItems nicht zu benutzen, gilt nicht mehr.
+-- Ablauf: auf Klick ReplicateItems() (Annahme: das Spiel erlaubt es nur etwa alle 15 Minuten), warten auf REPLICATE_ITEM_LIST_UPDATE (höchstens
+-- 15 s), dann die Liste mit GetReplicateItemInfo(i) in Scheiben aus dem Speicher des Spiels lesen (2000 Zeilen je Bild und höchstens 8 ms; im
+-- Kampf pausiert es). Je Zeile zählen nur Nummer, Stückzahl und Sofortkaufpreis (Preis je Stück = Sofortkauf / Stückzahl; Angebote ohne Sofortkauf
+-- zählen nicht). Je Gegenstand gilt der niedrigste Stückpreis; ein einzelnes Lockangebot dämpft die Regel OUTLIER_SHARE: hat das billigste Angebot
+-- weniger als 3 % der Gesamtmenge hinter sich, gilt der Preis des zweitbilligsten (bei nur einem Angebot dessen Preis). Varianten (Stufe, Suffix)
+-- unterscheidet der Komplettabzug nicht: alle Zeilen einer Nummer laufen zusammen (GRENZE, der Seiten-Scan trennt sie). Das Ergebnis geht über
+-- dasselbe Prices.commit wie beim Seiten-Scan.
+-- RÜCKFALL, still und ohne Fehlermeldung (ein Satz im Chat): Funktion oder Ereignis fehlt, der Aufruf scheitert, 15 s keine Antwort, keine Zeilen,
+-- unbrauchbare Zeilen (mehr als 20 %), die Liste ändert sich beim Lesen, Sperrzeit seit dem letzten Komplettabzug, Haken in den Einstellungen aus.
+-- Dann scannt GoalHub Seite für Seite wie bisher. Abgebrochene Scans speichern nichts. Gemerkt (GoalHubDB.auction.fast, kontoweit): Zeitpunkt des
+-- letzten Komplettabzugs (Sperrzeit, überlebt /reload) und ob er in dieser Spielfassung ging (works, mit build). Ein harter Fehler (Aufruf wirft
+-- einen Fehler, unbrauchbare Zeilen) sperrt den Schnell-Scan für diese Spielfassung; keine Antwort oder eine leere Liste können an der Sperre des
+-- Spiels liegen und sperren erst beim zweiten Mal in Folge (nach der Sperrzeit). Eine neue Spielfassung oder der Haken in den Einstellungen
+-- probiert es wieder. Im Schnell-Scan sendet GoalHub keine Suche: eine eigene Suche des Spielers stört ihn nicht.
 
 local Compat = ns.Compat
 local L = ns.L
@@ -44,6 +59,13 @@ local POLL_GAP = 1 -- Sekunden, nach denen auf eine Antwort gewartet und das Zei
 local PAUSE_GAP = 1 -- Sekunden zwischen zwei Nachsehen, solange der Scan im Kampf oder im Verkaufen-Reiter pausiert
 local UI_GAP = 0.5 -- 0.17.2: das Feld zeigt den Fortschritt höchstens alle 0,5 Sekunden neu (nicht bei jeder Seite)
 local LISTENER_GAP = 2 -- 0.17.2: die Hörer (Reiter Gold) bekommen den Fortschritt höchstens alle 2 Sekunden; Start, Ende, Abbruch und Pause melden sofort
+local FAST_LOCK = 900 -- Sekunden Sperrzeit des Spiels zwischen zwei Komplettabzügen (Annahme, im Spiel prüfen)
+local FAST_TIMEOUT = 15 -- Sekunden, die der Schnell-Scan auf REPLICATE_ITEM_LIST_UPDATE wartet
+local FAST_SLICE = 2000 -- Zeilen je Bild beim Lesen
+local FAST_BUDGET_MS = 8 -- Millisekunden je Bild beim Lesen (gemessen alle 100 Zeilen)
+local FAST_BAD_SHARE = 0.2 -- mehr unbrauchbare Zeilen als dieser Anteil: der Schnell-Scan glaubt den Daten nicht
+local FAST_BAD_MIN = 20 -- ab so vielen beurteilten Zeilen gilt der Anteil
+local OUTLIER_SHARE = 0.03 -- ein billigstes Angebot mit weniger als 3 % der Gesamtmenge gilt als Lockangebot (siehe oben)
 local MAX_EMPTY = 3 -- so viele Antworten in Folge ohne neue Zeilen, dann Abbruch
 local MAX_SECONDS = 600 -- Gesamtgrenze: 10 Minuten
 local MAX_PAGES = 500 -- Gesamtgrenze: Seiten (Antworten)
@@ -52,7 +74,7 @@ local OPEN_GRACE = 3 -- Sekunden nach dem Öffnen des Auktionshauses, in denen e
 local EVENTS = {
   "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE",
-  "AUCTION_HOUSE_THROTTLED_SYSTEM_READY",
+  "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "REPLICATE_ITEM_LIST_UPDATE",
 }
 Scan.events = EVENTS
 
@@ -134,6 +156,90 @@ function Scan.isRunning()
   return Scan.state.phase == "running"
 end
 
+---------------------------------------------------------------------------
+-- 0.17.2: Schnell-Scan: Einstellung, Merker, Plan
+---------------------------------------------------------------------------
+
+local function fastEnabled()
+  local set = ns.db and ns.db.settings
+  return not (type(set) == "table" and set.fastScan == false)
+end
+
+-- Die Spielfassung, damit "geht hier nicht" bei einer neuen Fassung neu probiert wird
+local function buildKey()
+  local ok, version, build = Compat.try("GetBuildInfo")
+  version, build = ok and Compat.str(version) or nil, ok and Compat.str(build) or nil
+  return (version or "?") .. "-" .. (build or "?")
+end
+
+-- Der Merker des Komplettabzugs: { at = Zeitpunkt des letzten Aufrufs, works = true/false/nil, build = Spielfassung, misses = Fehlversuche in Folge }
+local function fastRecord(create)
+  local db = ns.db
+  if type(db) ~= "table" then
+    return nil
+  end
+  if type(db.auction) ~= "table" then
+    if not create then
+      return nil
+    end
+    db.auction = {}
+  end
+  local rec = db.auction.fast
+  if type(rec) ~= "table" then
+    if not create then
+      return nil
+    end
+    rec = {}
+    db.auction.fast = rec
+  end
+  return rec
+end
+
+-- Der Haken in den Einstellungen wurde wieder angemacht: der Schnell-Scan darf es neu versuchen
+function Scan.resetFastMemory()
+  local rec = fastRecord(false)
+  if rec then
+    rec.works, rec.build, rec.misses = nil, nil, nil
+  end
+end
+
+-- Welcher Weg gilt jetzt? Liefert "fast" oder "pages", dazu bei "pages" den Grund ("off", "noapi", "failed", "lock") und bei "lock" die
+-- Minuten bis zum nächsten Schnell-Scan.
+function Scan.fastPlan()
+  if not fastEnabled() then
+    return "pages", "off"
+  end
+  if not Compat.ah.canReplicate() or Scan.eventStatus.REPLICATE_ITEM_LIST_UPDATE ~= true then
+    return "pages", "noapi"
+  end
+  local rec = fastRecord(false)
+  if rec then
+    if rec.works == false and rec.build == buildKey() then
+      return "pages", "failed"
+    end
+    local left = type(rec.at) == "number" and rec.at <= now() and FAST_LOCK - (now() - rec.at) or 0
+    if left > 0 then
+      return "pages", "lock", math.max(1, math.ceil(left / 60))
+    end
+  end
+  return "fast"
+end
+
+-- Der Satz, der sagt, was beim Klick passiert (Feld am Auktionshaus, Reiter Gold)
+function Scan.wayText()
+  local way, why, minutes = Scan.fastPlan()
+  if way == "fast" then
+    return L.goldWayFast
+  elseif why == "lock" then
+    return string.format(L.goldWayLock, minutes)
+  elseif why == "off" then
+    return L.goldWayOff
+  elseif why == "failed" then
+    return L.goldWayFailed
+  end
+  return L.goldWayPages
+end
+
 -- Ist das Verkaufsfenster des Auktionshauses zu sehen? Annahme, in Forever prüfen: AuctionHouseFrame.ItemSellFrame und .CommoditiesSellFrame
 local function sellVisible()
   return Act.gameShown("AuctionHouseFrame.ItemSellFrame") == true or Act.gameShown("AuctionHouseFrame.CommoditiesSellFrame") == true
@@ -166,6 +272,12 @@ function Scan.progressText()
     return L.goldPausedSell
   elseif st.paused == "combat" then
     return L.goldPausedCombat
+  elseif st.mode == "fast" and st.fast then
+    local f = st.fast
+    if f.stage == "read" and f.n then
+      return string.format(L.goldReading, ns.formatNumber(math.max(0, f.at - 1)), ns.formatNumber(f.n))
+    end
+    return L.goldWaiting
   elseif (st.distinct or 0) == 0 then
     return L.goldWaiting
   end
@@ -210,7 +322,8 @@ function Scan.recordLast(done)
   db.auction.lastScan = {
     at = now(), done = done and true or false, reason = st.reason, way = st.mode or "pages", fell = st.fellBack,
     seconds = tenth(clock() - (s.t0 or clock())), items = st.count or st.distinct or 0, pages = st.pages or 0, requests = s.requests or 0,
-    throttle = tenth(s.throttleWait), answer = tenth(s.answerWait),
+    throttle = tenth(s.throttleWait), answer = tenth(st.mode == "fast" and st.answerAfter or s.answerWait),
+    read = st.readSeconds and tenth(st.readSeconds) or nil, rows = st.rows,
   }
 end
 
@@ -223,7 +336,8 @@ function Scan.lastLine()
   end
   return string.format("%s way=%s items=%s pages=%s requests=%s seconds=%s throttleWait=%s answerWait=%s%s%s", last.done and "done" or ("failed:" .. tostring(last.reason)),
     tostring(last.way), tostring(last.items), tostring(last.pages), tostring(last.requests), tostring(last.seconds), tostring(last.throttle),
-    tostring(last.answer), last.fell and (" fellBackFrom=" .. tostring(last.fell)) or "", last.read and (" readSeconds=" .. tostring(last.read)) or "")
+    tostring(last.answer), last.fell and (" fellBackFrom=" .. tostring(last.fell)) or "", (last.read and (" readSeconds=" .. tostring(last.read)) or "")
+    .. (last.rows and (" rows=" .. tostring(last.rows)) or ""))
 end
 
 -- Bricht ab. Das Gelesene wird nicht gespeichert; der Versuch bleibt vermerkt.
@@ -236,7 +350,7 @@ function Scan.abort(reason)
   st.reason = reason
   Prices.recordTry(st.distinct or 0, now(), reason)
   Scan.recordLast(false)
-  st.price, st.qty, st.top, st.topKey, st.vprice, st.vqty = nil, nil, nil, nil, nil, nil
+  st.price, st.qty, st.top, st.topKey, st.vprice, st.vqty, st.fast = nil, nil, nil, nil, nil, nil, nil
   ns.print(L[FAIL_KEYS[reason] or "goldFailError"])
   changed()
 end
@@ -277,9 +391,187 @@ local function finish()
   Scan.recordLast(true)
   ns.print(string.format(L.goldScanDone, ns.formatNumber(count), seconds))
   local s = st.stats
-  ns.print(string.format(L.goldStatsPages, ns.formatNumber(st.pages or 0), ns.formatNumber(count), durationText(clock() - s.t0),
-    durationText(s.throttleWait), durationText(s.answerWait)))
+  if st.mode == "fast" then
+    ns.print(string.format(L.goldStatsFast, ns.formatNumber(st.rows or 0), durationText(clock() - s.t0), durationText(st.answerAfter),
+      durationText(st.readSeconds)))
+  else
+    ns.print(string.format(L.goldStatsPages, ns.formatNumber(st.pages or 0), ns.formatNumber(count), durationText(clock() - s.t0),
+      durationText(s.throttleWait), durationText(s.answerWait)))
+  end
   changed()
+end
+
+---------------------------------------------------------------------------
+-- 0.17.2: Schnell-Scan
+---------------------------------------------------------------------------
+
+-- Zurück auf den Seiten-Scan, still: ein Satz im Chat, nichts Gelesenes bleibt. hard = der Komplettabzug selbst taugt hier nicht (Fehler,
+-- unbrauchbare Zeilen); sonst (keine Antwort, leere Liste) kann es an der Sperre des Spiels liegen.
+local function fastFail(reason, hard)
+  local st = Scan.state
+  local rec = fastRecord(true)
+  if rec and reason ~= "changed" then
+    local build = buildKey()
+    local workedBefore = rec.works == true and rec.build == build
+    if hard then
+      if not workedBefore then
+        rec.works, rec.build = false, build
+      end
+    else
+      rec.misses = (rec.misses or 0) + 1
+      if rec.misses >= 2 and not workedBefore then
+        rec.works, rec.build = false, build -- zweimal in Folge ohne Antwort, und er ging hier nie: gilt als "geht nicht"
+      end
+    end
+  end
+  st.fellBack = reason
+  ns.print(L.goldFastFallback)
+  st.mode, st.fast, st.rows = "pages", nil, nil
+  st.step, st.processed, st.distinct, st.pages, st.empty = "query", 0, 0, 0, 0
+  st.price, st.qty, st.top, st.topKey, st.vprice, st.vqty = {}, {}, {}, {}, {}, {}
+  st.awaiting, st.sentAt, st.missed, st.shown = nil, nil, nil, nil
+  st.clock = (type(GetTime) == "function") and GetTime() or nil -- die Gesamtgrenze des Seiten-Scans zählt ab hier
+  changed()
+  Scan.tick()
+end
+
+-- Berechnet aus den Zeilen je Gegenstand den Preis (Regel OUTLIER_SHARE) und übergibt an den Preisspeicher
+local function fastFinish()
+  local st = Scan.state
+  local f = st.fast
+  local price, qty, distinct = {}, {}, 0
+  for id, p1 in pairs(f.p1) do
+    local p, p2, sum = p1, f.p2[id], f.sum[id]
+    if p2 and f.q1[id] < OUTLIER_SHARE * sum then
+      p = p2 -- das billigste Angebot hat weniger als 3 % der Menge hinter sich: Lockangebot, es gilt das nächste
+    end
+    price[id], qty[id] = p, sum
+    distinct = distinct + 1
+  end
+  if distinct == 0 then
+    fastFail("garbage", true)
+    return
+  end
+  st.price, st.qty, st.distinct, st.rows = price, qty, distinct, f.rows
+  st.readSeconds = clock() - f.readStarted
+  st.fast = nil -- die Rohdaten werden nicht mehr gebraucht
+  local rec = fastRecord(true)
+  if rec then
+    rec.works, rec.build, rec.misses = true, buildKey(), 0
+  end
+  finish()
+end
+
+-- Liest eine Scheibe der Liste. Das Zeitbudget (FAST_BUDGET_MS) und die Zeilenzahl (FAST_SLICE) begrenzen sie, damit das Spiel nicht ruckelt.
+local function fastRead()
+  local st = Scan.state
+  local f = st.fast
+  if not f.reader then
+    local n = Compat.ah.numReplicate()
+    if not n or n <= 0 then
+      fastFail("empty")
+      return
+    end
+    local reader = Compat.ah.replicateReader()
+    if not reader then
+      fastFail("error", true)
+      return
+    end
+    -- je Nummer nur das Nötigste: die zwei billigsten Stückpreise, die Menge des billigsten Angebots, die Gesamtmenge
+    f.reader, f.n, f.at, f.readStarted = reader, n, 1, clock()
+    f.p1, f.q1, f.p2, f.sum = {}, {}, {}, {}
+    f.rows, f.ok, f.nobuy, f.bad, f.secret = 0, 0, 0, 0, 0
+  elseif Compat.ah.numReplicate() ~= f.n then
+    fastFail("changed") -- die Liste hat sich beim Lesen geändert (das Spiel hat sie ersetzt): nicht mischen
+    return
+  end
+  local profile = Compat.profileClock()
+  local started = profile and profile() or 0
+  local last = math.min(f.n, f.at + FAST_SLICE - 1)
+  local first = f.at
+  local i = first
+  local read, p1, q1, p2, sum = f.reader, f.p1, f.q1, f.p2, f.sum
+  while i <= last do
+    local kind, id, count, buyout = read(i)
+    f.rows = f.rows + 1
+    if kind == "ok" then
+      f.ok = f.ok + 1
+      local unit = math.floor(buyout / count + 0.5)
+      if unit < 1 then
+        unit = 1
+      end
+      sum[id] = (sum[id] or 0) + count
+      local a = p1[id]
+      if a == nil then
+        p1[id], q1[id] = unit, count
+      elseif unit < a or (unit == a and count > q1[id]) then
+        p2[id] = a -- das bisher billigste Angebot ist jetzt das zweitbilligste (a ist nie größer als p2)
+        p1[id], q1[id] = unit, count
+      elseif p2[id] == nil or unit < p2[id] then
+        p2[id] = unit
+      end
+    elseif kind == "nobuyout" then
+      f.nobuy = f.nobuy + 1
+    elseif kind == "secret" then
+      f.secret = f.secret + 1
+    else
+      f.bad = f.bad + 1
+    end
+    i = i + 1
+    if profile and (i - first) % 100 == 0 and i <= last and profile() - started > FAST_BUDGET_MS then
+      break
+    end
+  end
+  f.at = i
+  -- Den Daten glauben? Nach der ersten Scheibe muss mindestens eine Zeile lesbar gewesen sein, und es dürfen nicht mehr als 20 % unbrauchbar sein
+  local judged = f.rows - f.secret
+  if judged > 0 and f.ok + f.nobuy == 0 then
+    fastFail("garbage", true)
+    return
+  end
+  if judged >= FAST_BAD_MIN and f.bad > judged * FAST_BAD_SHARE then
+    fastFail("garbage", true)
+    return
+  end
+  if f.at > f.n then
+    fastFinish()
+    return
+  end
+  progress()
+  schedule(0) -- die nächste Scheibe im nächsten Bild
+end
+
+-- Der Takt des Schnell-Scans (Pausen und das Auktionshaus-zu sind schon in Scan.tick behandelt)
+local function fastTick()
+  local st = Scan.state
+  local f = st.fast
+  if f.stage == "request" then
+    f.stage = "wait" -- vorher setzen: antwortet das Spiel schon während des Aufrufs, passt das Ereignis
+    f.sentAt = GetTime()
+    f.deadline = f.sentAt + FAST_TIMEOUT
+    st.stats.requests = st.stats.requests + 1
+    if not Compat.ah.replicate() then
+      fastFail("error", true)
+      return
+    end
+    local rec = fastRecord(true)
+    if rec then
+      rec.at = now() -- ab hier läuft die Sperrzeit des Spiels
+    end
+    if f.stage == "wait" then
+      schedule(POLL_GAP)
+    end
+    return
+  end
+  if f.stage == "wait" then
+    if GetTime() > f.deadline then
+      fastFail("noevent")
+      return
+    end
+    schedule(POLL_GAP)
+    return
+  end
+  fastRead()
 end
 
 -- Schickt die nächste Anfrage (erst die leere Suche, dann "mehr")
@@ -402,8 +694,8 @@ function Scan.tick()
   local pause
   if ns.inCombat() then
     pause = "combat"
-  elseif sellVisible() then
-    pause = "sell"
+  elseif sellVisible() and not (st.mode == "fast" and st.fast.stage ~= "request") then
+    pause = "sell" -- der Schnell-Scan schickt nur den einen Aufruf; danach stört das Lesen aus dem Speicher das Verkaufsfenster nicht
   end
   if pause then
     if st.paused ~= pause then
@@ -416,6 +708,10 @@ function Scan.tick()
   if st.paused then
     st.paused = nil
     changed()
+  end
+  if st.mode == "fast" then
+    fastTick()
+    return
   end
   if st.awaiting then
     if st.missed then
@@ -449,11 +745,15 @@ function Scan.start()
     return false, why
   end
   Scan.hookSearches()
+  local way = Scan.fastPlan()
   Scan.state = {
     phase = "running", step = "query", processed = 0, distinct = 0, price = {}, qty = {}, top = {}, topKey = {}, vprice = {}, vqty = {}, startedAt = now(),
-    clock = (type(GetTime) == "function") and GetTime() or nil, pages = 0, empty = 0, mode = "pages",
+    clock = (type(GetTime) == "function") and GetTime() or nil, pages = 0, empty = 0, mode = way,
     stats = { requests = 0, throttleWait = 0, answerWait = 0, t0 = clock() },
   }
+  if way == "fast" then
+    Scan.state.fast = { stage = "request" }
+  end
   lastUi, lastListeners = nil, nil
   changed()
   Scan.tick()
@@ -477,8 +777,8 @@ function Scan.hookSearches()
   for _, name in ipairs(SEARCH_CALLS) do
     if not hooked[name] and type(C_AuctionHouse[name]) == "function" then
       local ok = pcall(hooksecurefunc, C_AuctionHouse, name, function()
-        if Scan.ownCall or not Scan.isRunning() then
-          return
+        if Scan.ownCall or not Scan.isRunning() or Scan.state.mode == "fast" then
+          return -- im Schnell-Scan sendet GoalHub keine Suche: eine eigene Suche des Spielers ersetzt seine Liste nicht
         end
         if Scan.state.paused == "sell" or sellVisible() then
           return -- im Verkaufen-Reiter sucht das Spiel selbst
@@ -555,9 +855,21 @@ function handlers.AUCTION_HOUSE_BROWSE_FAILURE()
   end
 end
 
+-- 0.17.2: das Spiel hat den Komplettabzug bereit (nur, solange der eigene Schnell-Scan darauf wartet)
+function handlers.REPLICATE_ITEM_LIST_UPDATE()
+  local st = Scan.state
+  if st.phase == "running" and st.mode == "fast" and st.fast and st.fast.stage == "wait" then
+    st.fast.stage = "read"
+    st.answerAfter = GetTime() - st.fast.sentAt
+    ns.schedule("auctionScan", 0, function()
+      Scan.tick()
+    end)
+  end
+end
+
 function handlers.AUCTION_HOUSE_THROTTLED_SYSTEM_READY()
   local st = Scan.state
-  if st.phase == "running" and not st.awaiting then
+  if st.phase == "running" and st.mode == "pages" and not st.awaiting then
     ns.schedule("auctionScan", 0, function()
       Scan.tick()
     end)
@@ -617,7 +929,7 @@ end)
 -- Das kleine Feld am Auktionshaus
 ---------------------------------------------------------------------------
 
-local DOCK_W, DOCK_H = 340, 150 -- 0.11.2: drei Zeilen Erklärtext und unten die Zeile "Ziehen zum Verschieben"
+local DOCK_W, DOCK_H = 340, 176 -- 0.11.2: drei Zeilen Erklärtext und unten die Zeile "Ziehen zum Verschieben"; 0.17.2: dazu die Zeile, welcher Weg gilt
 
 -- 0.11.2: Die Stelle, an die der Nutzer den Kasten gezogen hat ({ point, x, y, rel }, relativ zu UIParent), liegt in den Einstellungen.
 local ANCHORS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true,
@@ -678,6 +990,13 @@ local function buildDock()
   dock.status:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -72 - py)
   dock.status:SetWidth(DOCK_W - 2 * px)
   pcall(dock.status.SetMaxLines, dock.status, 1)
+  -- 0.17.2: welcher Weg beim Klick gilt (Schnell-Scan oder Seite für Seite, und warum)
+  dock.way = Theme.text(frame, "note")
+  dock.way:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -88 - py)
+  dock.way:SetWidth(DOCK_W - 2 * px)
+  dock.way:SetHeight(26)
+  pcall(dock.way.SetWordWrap, dock.way, true)
+  pcall(dock.way.SetMaxLines, dock.way, 2)
   dock.button = Theme.button(frame, DOCK_W - 2 * px, 22, Act.click(function()
     ns.safe("scan:dockclick", function()
       if Scan.isRunning() then
@@ -687,11 +1006,11 @@ local function buildDock()
       end
     end)
   end), "primary")
-  dock.button:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -94 - py)
+  dock.button:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -120 - py)
   -- 0.11.2: der Kasten lässt sich verschieben (Ziehen mit der linken Maustaste auf seiner Fläche, nicht auf dem Knopf); Rechtsklick stellt den
   -- Standardplatz wieder her. Nie im Kampf.
   dock.hint = Theme.text(frame, "note")
-  dock.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -122 - py)
+  dock.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -148 - py)
   dock.hint:SetWidth(DOCK_W - 2 * px)
   dock.hint:SetHeight(24)
   pcall(dock.hint.SetWordWrap, dock.hint, true)
@@ -806,6 +1125,7 @@ local function doRefreshDock(retry)
   dock.title:SetText(L.goldDockTitle)
   dock.why:SetText(running and L.goldDockNoSearch or L.goldDockWhy)
   dock.status:SetText(dockStatusLine())
+  dock.way:SetText(running and "" or string.format(L.goldWayLine, Scan.wayText()))
   dock.hint:SetText(L.goldDockMoveHint)
   setButton(dock.button, running and L.goldBtnCancel or L.goldBtnScan)
   Compat.callMethod(dock.button, "SetEnabled", running or Scan.canStart())
@@ -815,6 +1135,8 @@ end
 function refreshDock()
   doRefreshDock(false)
 end
+
+Scan.refreshDock = refreshDock -- die Einstellungen frischen das Feld auf, wenn sich der Haken "Schnell-Scan" ändert
 
 ns.addHook("language", refreshDock)
 

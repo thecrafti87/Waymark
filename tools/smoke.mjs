@@ -13417,6 +13417,374 @@ function ablaufG10d_SpeichernMitZeitbudget(env) {
   env.clean("G10 Speichern");
 }
 
+// ---------------------------------------------------------------------------
+// G11 (0.17.2, Teil 1): Schnell-Scan über den Komplettabzug (ReplicateItems) mit Rückfall auf den Seiten-Scan
+// ---------------------------------------------------------------------------
+
+// Angebote des Komplettabzugs: { Nummer, Stückzahl, Sofortkauf für den ganzen Stapel (0 = kein Sofortkauf) }
+const REP_ROWS = `{
+  { 70001, 50, 50000 }, { 70001, 1, 10 }, { 70001, 50, 52500 },
+  { 70002, 90, 54000 }, { 70002, 10, 5000 },
+  { 70003, 5, 5000 },
+  { 70004, 3, 0 }, { 70004, 1, 0 },
+  { 70005, 20, 4000 }, { 70005, 20, 2001 },
+  { 70006, 200, 60000 }, { 70006, 1, 100 }, { 70006, 1, 100 },
+  { 70007, 1, 5000 }, { 70007, 1, 50 },
+  { 70008, 500, 500000 }, { 70008, 1, 20 }, { 70008, 1, 10 },
+}`;
+const REP_BIG = (n, extra = "") => `(function() local t = {} for i = 1, ${n} do t[i] = { 80000 + i, 1, 100 + i${extra} } end return t end)()`;
+
+// Auktionshaus mit Seiten-Scan (n Gegenstände ab 50001) und Komplettabzug; offen, die 3 Sekunden Schonfrist nach dem Öffnen vorbei
+function fastInstall(env, rep = {}, rowsLua = REP_ROWS, n = 1190, page = 500) {
+  const extra = Object.entries(rep).map(([k, v]) => `${k} = ${typeof v === "string" ? JSON.stringify(v) : v}`).join(", ");
+  env.exec(`local rows = {} for i = 1, ${n} do rows[i] = { 50000 + i, 100 * i, i % 7 + 1 } end
+    Mock.installAuctionHouse({ rows = rows, page = ${page}, replicate = { rows = ${rowsLua}${extra ? ", " + extra : ""} } })`);
+  env.exec("Mock.openAuction()");
+  env.advance(4);
+}
+const repGot = (env, id) => env.ev(`(function() local e = ns.Prices.get(${id}) return e and { e.price, e.qty } or false end)()`);
+const fastRec = (env) => env.ev("ns.db.auction and ns.db.auction.fast or false");
+const resetAh = (env) => env.exec("Mock.ah.shown = 0 Mock.ah.queries = 0 Mock.ah.mores = 0");
+
+// G11a: der Schnell-Scan: Ablauf, Preisregel (Lockangebot), Stückpreis, Messung, Sperrzeit
+function ablaufG11a_SchnellScan(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  fastInstall(env);
+  same("G11 vorher: der Weg heißt Schnell-Scan", [env.ev("ns.Scan.fastPlan()"), env.ev("ns.Scan.wayText()")], ["fast", "Schnell-Scan (wenige Sekunden)"]);
+  same("G11 das Feld am Auktionshaus nennt den Weg", env.ev("ns.Scan.dock.way:GetText()"), "Beim Klick: Schnell-Scan (wenige Sekunden)");
+  ok("G11 der Reiter Gold nennt den Weg im Satz", env.ev("ns.GoldPage.noteText()").includes("Beim Klick: Schnell-Scan (wenige Sekunden)"), env.ev("ns.GoldPage.noteText()"));
+  same("G11 ohne Klick startet nichts (kein Aufruf des Komplettabzugs)", [env.ev("ns.Scan.start()"), env.ev("Mock.ah.rep.calls")], [false, 0]);
+  env.clearChat();
+  ahClick(env);
+  same("G11 Klick: ein Aufruf des Komplettabzugs, keine Seiten-Suche, Satz 'warte auf das Auktionshaus'", [env.ev("Mock.ah.rep.calls"), env.ev("Mock.ah.queries"), env.ev("ns.Scan.state.mode"), env.ev("ns.Scan.progressText()")], [1, 0, "fast", "Scanne … warte auf das Auktionshaus"]);
+  same("G11 im Feld läuft der Scan: Knopf 'Abbrechen', der Weg-Satz ist leer", [env.ev("ns.Hub.buttonText(ns.Scan.dock.button)"), env.ev("ns.Scan.dock.way:GetText()")], ["Abbrechen", ""]);
+  env.advance(0.3);
+  same("G11 noch keine Antwort des Spiels: nichts gelesen", env.ev("Mock.ah.rep.infoReads"), 0);
+  env.advance(1);
+  same("G11 fertig: sieben Gegenstände (ohne Sofortkauf zählt nichts)", [scanState(env).phase, scanState(env).count], ["done", 7]);
+  same("G11 Lockangebot: 70001 hat 1 Stück zu 10 bei 101 Stück insgesamt (unter 3 %): es gilt 1000, Menge 101", repGot(env, 70001), [1000, 101]);
+  same("G11 das billigste Angebot hat 10 % der Menge: 70002 = 500 (Menge 100)", repGot(env, 70002), [500, 100]);
+  same("G11 ein einziges Angebot: 70003 = 1000 je Stück (5000 / 5), Menge 5", repGot(env, 70003), [1000, 5]);
+  same("G11 nur Angebote ohne Sofortkauf: 70004 fehlt", repGot(env, 70004), false);
+  same("G11 Stückpreis gerundet: 2001 / 20 = 100 (nicht 100,05), Menge 40", repGot(env, 70005), [100, 40]);
+  same("G11 Gleichstand beim billigsten Preis: 70006 = 100, Menge 202", repGot(env, 70006), [100, 202]);
+  same("G11 zwei Angebote zu je 50 %: das billigere gilt, 70007 = 50", repGot(env, 70007), [50, 2]);
+  same("G11 GRENZE: zwei Lockangebote: das zweite gilt noch, 70008 = 20 (Menge 502)", repGot(env, 70008), [20, 502]);
+  same("G11 der Stand ist gesetzt, die Seiten-Suche lief nie", [env.ev("ns.Prices.status().count"), env.ev("ns.Prices.hasFreshScan()"), env.ev("Mock.ah.queries")], [7, true, 0]);
+  const chat = env.chat();
+  ok("G11 Meldung 'Fertig: 7 verschiedene Gegenstände, N Sekunden.'", /Fertig: 7 verschiedene Gegenstände, \d+ Sekunden\./.test(chat), chat);
+  ok("G11 Messung: 18 Angebote gelesen, Dauer, Antwort des Spiels, Lesen", /Schnell-Scan: 18 Angebote gelesen in \d+ s \(Antwort des Spiels nach \d+ s, Lesen \d+ s\)\./.test(chat), chat);
+  ok("G11 keine Fehlermeldung, kein Rückfall", !/abgebrochen|Seite für Seite|nicht möglich/.test(chat), chat);
+  const rec = fastRec(env);
+  same("G11 gemerkt: er ging in dieser Spielfassung, Zeitpunkt des Aufrufs, keine Fehlversuche", [rec.works, rec.build, typeof rec.at, rec.misses], [true, "1.60.1-99999", "number", 0]);
+  const last = env.ev("ns.db.auction.lastScan");
+  same("G11 die Messung steht in den Daten: Weg, Anfragen, Zeilen", [last.done, last.way, last.requests, last.rows, last.items], [true, "fast", 1, 18, 7]);
+  env.exec("ns.Diagnose.run()");
+  const lines = env.ev("ns.db.diagnose.lines");
+  const line = (id) => lines.find((l) => l.id === id);
+  same("G11 Diagnose: Funktionen und Ereignis des Komplettabzugs stehen drin", [line("auction:C_AuctionHouse.ReplicateItems").status, line("auction:C_AuctionHouse.GetNumReplicateItems").status, line("auction:C_AuctionHouse.GetReplicateItemInfo").status, line("auction:event:REPLICATE_ITEM_LIST_UPDATE").status], ["open", "open", "open", "open"]);
+  ok("G11 Diagnose: Merker des Schnell-Scans und Messung des Scans", line("auction:fast").status === "open" && /works=true/.test(line("auction:fast").detail) && /done way=fast items=7/.test(line("auction:lastscan").detail), [line("auction:fast"), line("auction:lastscan")]);
+
+  // Sperrzeit: innerhalb von 15 Minuten nimmt GoalHub von sich aus den Seiten-Scan; der Satz sagt es vorher
+  same("G11 danach: Seite für Seite, der Schnell-Scan wieder in 15 Min.", [env.ev("ns.Scan.fastPlan()"), env.ev("ns.Scan.wayText()")], ["pages", "Scan Seite für Seite – Schnell-Scan wieder in 15 Min."]);
+  same("G11 das Feld zeigt denselben Satz", env.ev("ns.Scan.dock.way:GetText()"), "Beim Klick: Scan Seite für Seite – Schnell-Scan wieder in 15 Min.");
+  env.exec("Mock.skipTime(6 * 60)");
+  same("G11 6 Minuten später: wieder in 9 Min.", env.ev("ns.Scan.wayText()"), "Scan Seite für Seite – Schnell-Scan wieder in 9 Min.");
+  env.exec("Mock.ah.auto = true");
+  env.clearChat();
+  ahClick(env);
+  same("G11 in der Sperrzeit: der Klick startet den Seiten-Scan (kein zweiter Aufruf, keine Meldung über einen Rückfall)", [env.ev("Mock.ah.rep.calls"), env.ev("Mock.ah.queries"), env.ev("ns.Scan.state.mode"), env.chat().includes("nicht möglich")], [1, 1, "pages", false]);
+  env.advance(6);
+  same("G11 der Seiten-Scan wird fertig (1.190 Gegenstände)", [scanState(env).phase, scanState(env).count], ["done", 1190]);
+  ok("G11 die Zeile nach dem Scan nennt die Seiten", /Seite für Seite: 3 Seiten, 1\.190 Gegenstände/.test(env.chat()), env.chat());
+  env.exec("Mock.skipTime(10 * 60)"); // 16 Minuten seit dem Komplettabzug
+  same("G11 nach 15 Minuten ist der Schnell-Scan wieder dran", [env.ev("ns.Scan.fastPlan()"), env.ev("ns.Scan.wayText()")], ["fast", "Schnell-Scan (wenige Sekunden)"]);
+  resetAh(env);
+  ahClick(env);
+  env.advance(1.5);
+  same("G11 der zweite Schnell-Scan lief (zwei Aufrufe)", [env.ev("Mock.ah.rep.calls"), scanState(env).phase, env.ev("ns.Scan.state.mode")], [2, "done", "fast"]);
+  env.clean("G11a");
+}
+
+// G11b: Scheiben, Zeitbudget, Fortschritt
+function ablaufG11b_SchnellScanScheiben(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  fastInstall(env, {}, REP_BIG(5000));
+  const at = () => env.ev("ns.Scan.state.fast and ns.Scan.state.fast.at or -1");
+  const text = () => env.ev("ns.Scan.progressText()");
+  ahClick(env);
+  env.advance(0.5);
+  const seen = [];
+  for (let step = 0; step < 6; step++) {
+    env.advance(0.1);
+    seen.push([at(), text()]);
+    if (scanState(env).phase === "done") break;
+  }
+  const marks = seen.map((x) => x[0]);
+  ok("G11 ohne Zeitverbrauch: höchstens 2000 Zeilen je Bild (Marken 2001 und 4001, dann fertig)", marks.includes(2001) && marks.includes(4001) && marks.every((m) => m === -1 || m % 2000 === 1), marks);
+  ok("G11 der Fortschritt nennt gelesen und gesamt", seen.some((x) => x[1] === "Lese Angebote: 2.000 von 5.000") && seen.some((x) => x[1] === "Lese Angebote: 4.000 von 5.000"), seen);
+  same("G11 fertig: 5000 Gegenstände, jede Zeile einmal gelesen", [scanState(env).phase, scanState(env).count, env.ev("Mock.ah.rep.infoReads")], ["done", 5000, 5000]);
+  same("G11 Preis je Stück: 80003 hat 103", repGot(env, 80003), [103, 1]);
+  // Zeitbudget: 5 ms je Uhr-Ablesung bei 8 ms Budget: 200 Zeilen je Bild
+  env.exec("Mock.skipTime(1000) Mock.profileStep = 5");
+  resetAh(env);
+  env.exec("Mock.ah.rep.infoReads = 0");
+  ahClick(env);
+  env.advance(0.5);
+  const marks2 = [];
+  for (let step = 0; step < 40; step++) {
+    env.advance(0.1);
+    marks2.push(at());
+    if (scanState(env).phase === "done") break;
+  }
+  const deltas = marks2.filter((m) => m > 0).map((m, i, a) => (i === 0 ? m - 1 : m - a[i - 1]));
+  ok("G11 mit Zeitverbrauch: höchstens 200 Zeilen je Bild, die erste Marke ist 201", marks2.find((m) => m > 0) === 201 && deltas.every((d) => d <= 200) && deltas.length >= 20, [marks2.slice(0, 6), deltas.slice(0, 6), deltas.length]);
+  env.advance(5);
+  same("G11 und trotzdem wird alles gelesen und gespeichert", [scanState(env).phase, scanState(env).count, env.ev("Mock.ah.rep.infoReads")], ["done", 5000, 5000]);
+  env.exec("Mock.profileStep = 0");
+  env.clean("G11b");
+}
+
+// G11c: Kampf, Auktionshaus zu, Abbruch, Verkaufen-Reiter, Klick
+function ablaufG11c_SchnellScanUnterbrechungen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  fastInstall(env, { delay: 3 }, REP_BIG(5000));
+  env.exec("Mock.profileStep = 5"); // 200 Zeilen je Bild: der Scan dauert ein paar Sekunden
+  // Auktionshaus zu, bevor das Spiel antwortet
+  env.exec("ns.Prices.commit({ [50001] = 777 }, { [50001] = 1 }, time(), 1)");
+  ahClick(env);
+  env.advance(1);
+  env.exec("Mock.closeAuction()");
+  same("G11 Auktionshaus beim Warten geschlossen: Abbruch 'closed', nichts gespeichert, alte Preise bleiben", [scanState(env).phase, scanState(env).reason, repGot(env, 80001), repGot(env, 50001)], ["failed", "closed", false, [777, 1]]);
+  env.advance(5);
+  same("G11 die späte Antwort des Spiels wird nicht mehr gelesen", env.ev("Mock.ah.rep.infoReads"), 0);
+  env.exec("Mock.openAuction()");
+  env.advance(4);
+  // Abbruch mitten im Lesen
+  env.exec("Mock.skipTime(1000)");
+  ahClick(env);
+  env.advance(3.5);
+  const mid = env.ev("ns.Scan.state.fast.at");
+  ok("G11 mitten im Lesen", mid > 1 && mid < 5000, mid);
+  env.exec("ns.Scan.cancel()");
+  same("G11 Abbruch durch den Spieler: nichts gespeichert (80001 fehlt), Abbruchsatz", [scanState(env).phase, scanState(env).reason, repGot(env, 80001), env.chat().includes("Scan abgebrochen. Die alten Preise bleiben.")], ["failed", "cancel", false, true]);
+  same("G11 der Abbruch lässt den Merker der Sperrzeit stehen (der Aufruf war ja raus)", typeof fastRec(env).at, "number");
+  // Kampf mitten im Lesen
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.infoReads = 0");
+  ahClick(env);
+  env.advance(3.5);
+  env.exec("Mock.setCombat(true)");
+  env.advance(0.5);
+  const readsAtCombat = env.ev("Mock.ah.rep.infoReads");
+  env.advance(5);
+  same("G11 im Kampf wird nichts gelesen und der Satz sagt es", [env.ev("Mock.ah.rep.infoReads"), env.ev("ns.Scan.progressText()"), scanState(env).paused], [readsAtCombat, "Pausiert, solange du im Kampf bist.", "combat"]);
+  ok("G11 es war schon etwas gelesen, aber noch nicht alles", readsAtCombat > 0 && readsAtCombat < 5000, readsAtCombat);
+  env.exec("Mock.setCombat(false)");
+  env.advance(8);
+  same("G11 nach dem Kampf geht es weiter und wird fertig (5000 Gegenstände, jede Zeile einmal)", [scanState(env).phase, scanState(env).count, env.ev("Mock.ah.rep.infoReads")], ["done", 5000, 5000]);
+  // Kampf schon beim Warten auf die Antwort: gelesen wird erst danach
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.infoReads = 0 Mock.profileStep = 0");
+  ahClick(env);
+  env.advance(0.5);
+  env.exec("Mock.setCombat(true)");
+  env.advance(4);
+  same("G11 Antwort im Kampf: nichts gelesen", [env.ev("Mock.ah.rep.infoReads"), env.ev("ns.Scan.state.fast.stage")], [0, "read"]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("G11 nach dem Kampf wird gelesen", scanState(env).phase, "done");
+  // Verkaufen-Reiter: vor dem Aufruf pausiert der Scan, danach stört das Lesen nicht
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.calls = 0 Mock.ahSell(true) Mock.profileStep = 5");
+  ahClick(env);
+  env.advance(2);
+  same("G11 Verkaufen-Reiter sichtbar: kein Aufruf, Satz im Fortschritt", [env.ev("Mock.ah.rep.calls"), env.ev("ns.Scan.progressText()"), scanState(env).paused], [0, "Pausiert, solange du im Verkaufen-Reiter bist.", "sell"]);
+  env.exec("Mock.ahSell(false)");
+  env.advance(2);
+  same("G11 Verkaufen-Reiter zu: der Aufruf geht raus", env.ev("Mock.ah.rep.calls"), 1);
+  env.exec("Mock.ahSell(true)");
+  env.advance(10);
+  same("G11 danach stört das Verkaufsfenster den Schnell-Scan nicht mehr: er wird fertig", scanState(env).phase, "done");
+  env.exec("Mock.ahSell(false) Mock.profileStep = 0");
+  env.clean("G11c");
+}
+
+// G11d: Rückfall auf den Seiten-Scan (still, mit einem Satz) und das Merken
+function ablaufG11d_SchnellScanRueckfall(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  fastInstall(env, { mode: "silent" });
+  env.exec("Mock.ah.auto = true");
+  const fell = () => env.ev("ns.Scan.state.fellBack or false");
+  const fallbackSentence = "Schnell-Scan hier nicht möglich – GoalHub scannt Seite für Seite.";
+  // 1) keine Antwort: nach 15 Sekunden still weiter mit Seiten
+  env.clearChat();
+  ahClick(env);
+  env.advance(14);
+  same("G11 nach 14 Sekunden ohne Antwort wartet der Schnell-Scan noch", [env.ev("ns.Scan.state.mode"), env.ev("Mock.ah.queries")], ["fast", 0]);
+  env.advance(3);
+  same("G11 nach 15 Sekunden ohne Antwort: Rückfall auf Seiten (die Suche ist raus)", [env.ev("ns.Scan.state.mode"), fell(), env.ev("Mock.ah.queries")], ["pages", "noevent", 1]);
+  ok("G11 genau ein Satz im Chat, keine Fehlermeldung", env.chat().includes(fallbackSentence) && !/abgebrochen|Fehler/.test(env.chat()), env.chat());
+  env.advance(6);
+  same("G11 der Seiten-Scan wird fertig, ganz wie sonst (1.190 Gegenstände)", [scanState(env).phase, scanState(env).count, repGot(env, 80001)], ["done", 1190, false]);
+  same("G11 gemerkt: ein Fehlversuch, noch nicht 'geht nicht' (die Sperre des Spiels kann schuld sein), Sperrzeit läuft", [fastRec(env).misses, fastRec(env).works === undefined || fastRec(env).works === null, env.ev("ns.Scan.fastPlan()")], [1, true, "pages"]);
+  // 2) zweimal in Folge ohne Antwort und er ging hier nie: 'geht nicht' für diese Spielfassung
+  env.exec("Mock.skipTime(901)");
+  resetAh(env);
+  env.clearChat();
+  ahClick(env);
+  env.advance(16);
+  same("G11 zweiter Versuch ohne Antwort: wieder Rückfall, jetzt als 'geht hier nicht' gemerkt", [env.ev("ns.Scan.state.mode"), fastRec(env).works, fastRec(env).misses, env.ev("Mock.ah.rep.calls")], ["pages", false, 2, 2]);
+  env.advance(6);
+  const callsBefore = env.ev("Mock.ah.rep.calls");
+  same("G11 Weg-Satz: 'geht in diesem Spiel nicht'", env.ev("ns.Scan.wayText()"), "Scan Seite für Seite (Schnell-Scan geht in diesem Spiel nicht)");
+  // 3) gemerkt: der nächste Scan verliert keine 15 Sekunden mehr
+  env.exec("Mock.skipTime(901)");
+  resetAh(env);
+  env.clearChat();
+  ahClick(env);
+  same("G11 gemerktes 'geht nicht': sofort Seiten-Scan, kein Aufruf des Komplettabzugs, kein Satz über einen Rückfall", [env.ev("Mock.ah.rep.calls"), callsBefore, env.ev("Mock.ah.queries"), env.ev("ns.Scan.state.mode"), env.chat().includes("nicht möglich")], [callsBefore, callsBefore, 1, "pages", false]);
+  env.advance(6);
+  // 4) neue Spielfassung: wieder versuchen
+  env.exec("_G.GetBuildInfo = function() return '1.60.2', '100000', 'Dec 1 2026', 16001 end");
+  same("G11 neue Spielfassung: der Schnell-Scan wird wieder versucht", env.ev("ns.Scan.fastPlan()"), "fast");
+  env.exec("Mock.ah.rep.mode = 'works' Mock.skipTime(901)");
+  resetAh(env);
+  ahClick(env);
+  env.advance(1.5);
+  same("G11 und diesmal geht er: gemerkt für die neue Fassung", [scanState(env).phase, env.ev("ns.Scan.state.mode"), fastRec(env).works, fastRec(env).build, fastRec(env).misses], ["done", "fast", true, "1.60.2-100000", 0]);
+  // 5) der Haken in den Einstellungen setzt das Gemerkte zurück
+  env.exec("ns.db.auction.fast.works = false ns.db.auction.fast.build = '1.60.2-100000' ns.db.auction.fast.at = nil");
+  same("G11 als 'geht nicht' gemerkt: Seite für Seite", env.ev("ns.Scan.fastPlan()"), "pages");
+  env.exec("ns.Hub.show() ns.Hub.refreshMenu()");
+  same("G11 Einstellungen: der Haken 'Schnell-Scan' ist ab Werk an, mit Satz 'wofür'", [env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.fastScan)"), env.ev("ns.Hub.ui.settings.labels.fastScan:GetText()"), env.ev("ns.Hub.ui.settings.whys.fastScan:GetText()")], [true, "Schnell-Scan benutzen, wenn möglich", "Holt alle Preise in einem Zug. Das Spiel erlaubt das nur alle 15 Minuten; dazwischen scannt GoalHub Seite für Seite."]);
+  env.exec("local b = ns.Hub.ui.settings.fastScan b._scripts.OnClick(b)");
+  same("G11 Haken aus: Seite für Seite, der Satz sagt warum, das Gemerkte bleibt", [env.ev("ns.db.settings.fastScan"), env.ev("ns.Scan.fastPlan()"), env.ev("ns.Scan.wayText()"), env.ev("ns.Scan.dock.way:GetText()")], [false, "pages", "Scan Seite für Seite (Schnell-Scan ist in den Einstellungen aus)", "Beim Klick: Scan Seite für Seite (Schnell-Scan ist in den Einstellungen aus)"]);
+  env.exec("Mock.ah.rep.calls = 0");
+  resetAh(env);
+  ahClick(env);
+  same("G11 Haken aus: der Klick startet den Seiten-Scan ohne Komplettabzug", [env.ev("Mock.ah.rep.calls"), env.ev("Mock.ah.queries"), env.ev("ns.Scan.state.mode")], [0, 1, "pages"]);
+  env.exec("ns.Scan.cancel()");
+  env.exec("local b = ns.Hub.ui.settings.fastScan b._scripts.OnClick(b)");
+  same("G11 Haken wieder an: das Gemerkte ist gelöscht, der Schnell-Scan darf es neu versuchen", [env.ev("ns.db.settings.fastScan"), fastRec(env).works === undefined || fastRec(env).works === null, env.ev("ns.Scan.fastPlan()")], [true, true, "fast"]);
+  // 6) Sprachen
+  env.exec("ns.setLanguage('en')");
+  same("G11 englisch: der Weg-Satz", env.ev("ns.Scan.wayText()"), "Quick scan (a few seconds)");
+  env.exec("ns.setLanguage('fr')");
+  same("G11 französisch: der Weg-Satz", env.ev("ns.Scan.wayText()"), "Scan rapide (quelques secondes)");
+  env.exec("ns.setLanguage('de')");
+  env.clean("G11d");
+}
+
+// G11e: harte Fehler, leere und unbrauchbare Daten, geheime Werte, Liste ändert sich, Antwort schon im Aufruf
+function ablaufG11e_SchnellScanDaten(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  fastInstall(env, { mode: "garbage" });
+  env.exec("Mock.ah.auto = true");
+  const clearFast = () => env.exec("ns.db.auction.fast = nil Mock.ah.queries = 0 Mock.ah.mores = 0 Mock.ah.shown = 0 Mock.ah.rep.rows = " + REP_ROWS + " Mock.ah.rep.growAt = nil Mock.ah.rep.infoReads = 0");
+  const run = (wait = 1.5) => { ahClick(env); env.advance(wait); };
+  const fellInfo = () => env.ev("{ ns.Scan.state.mode, ns.Scan.state.fellBack or false }");
+  // 1) unbrauchbare Zeilen (das Spiel liefert nicht, was GoalHub erwartet): Rückfall sofort, hart gemerkt
+  env.clearChat();
+  run();
+  same("G11 Zeilen ohne Sinn: Rückfall auf Seiten, hart als 'geht nicht' gemerkt (kein zweiter Versuch nötig)", [fellInfo(), fastRec(env).works, env.ev("Mock.ah.queries")], [["pages", "garbage"], false, 1]);
+  ok("G11 mit dem einen Satz, ohne Fehlermeldung", env.chat().includes("Schnell-Scan hier nicht möglich") && !/abgebrochen/.test(env.chat()), env.chat());
+  env.advance(6);
+  same("G11 der Seiten-Scan ist trotzdem fertig", scanState(env).phase, "done");
+  // 2) der Aufruf wirft einen Fehler: Rückfall ohne zu warten, hart gemerkt
+  clearFast();
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.mode = 'error'");
+  run(0.2);
+  same("G11 der Aufruf wirft einen Fehler: sofort Rückfall (ohne 15 s zu warten), hart gemerkt", [fellInfo(), fastRec(env).works, env.ev("Mock.ah.queries")], [["pages", "error"], false, 1]);
+  same("G11 und der Fehler ist nicht in den Lua-Fehlern gelandet", env.ev("#Mock.luaErrors"), 0);
+  env.advance(6);
+  // 3) leere Liste: weich (kann an der Sperre liegen)
+  clearFast();
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.mode = 'empty'");
+  run(1);
+  same("G11 Ereignis, aber 0 Zeilen: Rückfall, weich gemerkt (ein Fehlversuch)", [fellInfo(), fastRec(env).works === undefined || fastRec(env).works === null, fastRec(env).misses], [["pages", "empty"], true, 1]);
+  env.advance(6);
+  // 4) Antwort schon während des Aufrufs
+  clearFast();
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.mode = 'instant'");
+  run(1);
+  same("G11 das Spiel antwortet schon im Aufruf: der Schnell-Scan läuft ganz normal (sieben Gegenstände)", [scanState(env).phase, scanState(env).count, env.ev("ns.Scan.state.mode")], ["done", 7, "fast"]);
+  // 5) geheime Werte: die Zeilen werden übersprungen, nichts geht schief
+  clearFast();
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.mode = 'works' Mock.ah.rep.rows = " + REP_BIG(100));
+  env.exec("for i = 1, 100 do local r = Mock.ah.rep.rows[i] if i % 4 == 0 then r[4] = true else r[4] = nil end end");
+  run(1.5);
+  same("G11 geheime Werte: 25 Zeilen übersprungen, die übrigen 75 gelesen, nichts bricht ab", [scanState(env).phase, scanState(env).count, env.ev("ns.Scan.state.mode")], ["done", 75, "fast"]);
+  same("G11 geheime Werte: kein Rechnen mit ihnen (keine Verstöße)", env.ev("Mock.secretHits"), 0);
+  // 6) 30 % unbrauchbare Zeilen: GoalHub glaubt den Daten nicht; 10 %: die Zeilen werden übersprungen
+  clearFast();
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.rows = " + REP_BIG(100));
+  env.exec("for i = 1, 100 do if i % 10 < 3 then Mock.ah.rep.rows[i][5] = true end end");
+  run(1);
+  same("G11 30 Prozent unbrauchbare Zeilen: Rückfall (unplausibel), hart gemerkt", [fellInfo(), fastRec(env).works], [["pages", "garbage"], false]);
+  env.advance(6);
+  clearFast();
+  env.exec("Mock.skipTime(1000) Mock.ah.rep.rows = " + REP_BIG(100));
+  env.exec("for i = 1, 100 do if i % 10 == 0 then Mock.ah.rep.rows[i][5] = true end end");
+  run(1.5);
+  same("G11 10 Prozent unbrauchbare Zeilen: der Schnell-Scan bleibt, die 10 Zeilen fehlen (90 Gegenstände)", [scanState(env).phase, scanState(env).count, env.ev("ns.Scan.state.mode")], ["done", 90, "fast"]);
+  // 7) die Liste ändert sich beim Lesen: Rückfall, nicht als 'geht nicht' gemerkt
+  clearFast();
+  env.exec("Mock.skipTime(1000) Mock.profileStep = 5 Mock.ah.rep.rows = " + REP_BIG(3000) + " Mock.ah.rep.growAt = 700");
+  run(3);
+  same("G11 die Liste wächst mitten im Lesen: Rückfall auf Seiten", [fellInfo(), env.ev("Mock.ah.queries")], [["pages", "changed"], 1]);
+  same("G11 das zählt nicht als 'geht hier nicht' (kein Fehlversuch gemerkt)", [fastRec(env).works === undefined || fastRec(env).works === null, fastRec(env).misses === undefined || fastRec(env).misses === null], [true, true]);
+  env.exec("Mock.profileStep = 0");
+  env.advance(6);
+  env.clean("G11e");
+}
+
+// G11f: Sperrzeit des Spiels (der Aufruf bekommt keine Antwort) und die Sperrzeit nach einem Neuladen
+function ablaufG11f_SchnellScanSperrzeit(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  fastInstall(env, { lock: 900 });
+  env.exec("Mock.ah.auto = true");
+  ahClick(env);
+  env.advance(1.5);
+  same("G11 erster Schnell-Scan klappt", [scanState(env).phase, env.ev("ns.Scan.state.mode")], ["done", "fast"]);
+  const savedFast = env.ev("ns.db.auction.fast");
+  // Neuladen: die Daten bleiben, GoalHub kennt die Sperrzeit noch
+  const reload = new Env(env.variant);
+  reload.boot({ login: false, before: `GoalHubDB = { schema = 1, auction = { fast = { at = ${savedFast.at}, works = true, build = ${JSON.stringify(savedFast.build)}, misses = 0 } }, chars = {} }` });
+  reload.exec("Mock.login()");
+  reload.advance(2);
+  barOff(reload);
+  reload.exec("Mock.skipTime(20)"); // zwischen Ausloggen und Einloggen vergeht etwas Zeit
+  reload.exec(`Mock.installAuctionHouse({ rows = { { 50001, 100, 1 } }, page = 500, replicate = { rows = ${REP_ROWS}, lock = 900, delay = 0.5 } })`);
+  reload.exec("Mock.openAuction()");
+  reload.advance(4);
+  same("G11 nach /reload: die Sperrzeit gilt noch (Seite für Seite, Schnell-Scan wieder in etwa 15 Min.)", [reload.ev("ns.Scan.fastPlan()"), /^Scan Seite für Seite – Schnell-Scan wieder in 1[45] Min\.$/.test(reload.ev("ns.Scan.wayText()"))], ["pages", true]);
+  same("G11 nach /reload: der Merker ist derselbe", reload.ev("ns.db.auction.fast.at"), savedFast.at);
+  reload.exec("Mock.skipTime(16 * 60)");
+  same("G11 nach /reload und 16 Minuten: wieder Schnell-Scan", reload.ev("ns.Scan.fastPlan()"), "fast");
+  reload.clean("G11f nach Neuladen");
+  // Eine Sperre, die GoalHub nicht kennt (ein anderer Aufruf kurz vorher, etwa von einem anderen Addon): das Spiel antwortet nicht
+  env.exec("Mock.skipTime(1000)"); // GoalHub meint, die Sperrzeit sei um
+  env.exec("Mock.ah.rep.lastAt = Mock.clockMs - 1000 Mock.ah.shown = 0 Mock.ah.queries = 0");
+  env.clearChat();
+  ahClick(env);
+  env.advance(16);
+  same("G11 das Spiel antwortet nicht (Sperre, die GoalHub nicht kannte): Rückfall nach 15 s, die Seiten-Suche läuft", [env.ev("ns.Scan.state.mode"), env.ev("ns.Scan.state.fellBack"), env.ev("Mock.ah.queries")], ["pages", "noevent", 1]);
+  env.advance(6);
+  same("G11 und der Scan wird fertig, ohne Fehler", [scanState(env).phase, scanState(env).count], ["done", 1190]);
+  same("G11 er ging hier schon einmal: ein Fehlversuch macht daraus kein 'geht nicht'", [env.ev("ns.db.auction.fast.works"), env.ev("ns.db.auction.fast.misses")], [true, 1]);
+  env.clean("G11f");
+}
+
 // G5: Reiter Gold in allen Zuständen
 function ablaufG5_ReiterGold(env) {
   farmEnv(env);
@@ -20475,6 +20843,12 @@ const PLAN = [
   [ablaufG10b_SeitenScanFortschritt, BOTH],
   [ablaufG10c_DoppeltesEreignisUndMessung, BOTH],
   [ablaufG10d_SpeichernMitZeitbudget, BOTH],
+  [ablaufG11a_SchnellScan, BOTH],
+  [ablaufG11b_SchnellScanScheiben, BOTH],
+  [ablaufG11c_SchnellScanUnterbrechungen, BOTH],
+  [ablaufG11d_SchnellScanRueckfall, BOTH],
+  [ablaufG11e_SchnellScanDaten, BOTH],
+  [ablaufG11f_SchnellScanSperrzeit, BOTH],
   // 0.11.1-f
   [ablaufPF1_RueckkaufHerkunft, BOTH],
   [ablaufPF2_ZielPendeln, BOTH],

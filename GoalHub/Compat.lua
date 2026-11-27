@@ -1191,6 +1191,76 @@ function Compat.ah.browseResults()
   return list
 end
 
+-- 0.17.2: der Komplettabzug (Schnell-Scan): ein Aufruf, ein Ereignis, dann liest GoalHub die ganze Liste aus dem Speicher des Spiels.
+-- Nur öffentliche Schnittstelle (Warcraft Wiki, API C_AuctionHouse); alles Annahme, im Spiel prüfen:
+--   C_AuctionHouse.ReplicateItems() fragt die Liste an, das Spiel antwortet mit dem Ereignis REPLICATE_ITEM_LIST_UPDATE (nur etwa alle 15 Minuten);
+--   C_AuctionHouse.GetNumReplicateItems() = Zahl der Zeilen; C_AuctionHouse.GetReplicateItemInfo(i) liefert in dieser Reihenfolge: name, texture,
+--   count, qualityID, usable, level, levelType, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, bidderFullName, owner, ownerFullName,
+--   saleStatus, itemID, hasAllInfo. buyoutPrice gilt dabei für den ganzen Stapel (Preis je Stück = buyoutPrice / count).
+-- Was nicht passt (Typ, Wertebereich, geheimer Wert), wird nicht geglaubt: die Zeile zählt als unbrauchbar ("bad") oder wird übersprungen ("secret").
+function Compat.ah.canReplicate()
+  return Compat.has("C_AuctionHouse.ReplicateItems") and Compat.has("C_AuctionHouse.GetNumReplicateItems")
+    and Compat.has("C_AuctionHouse.GetReplicateItemInfo")
+end
+
+-- Fordert den Komplettabzug an. Liefert true, wenn der Aufruf lief (das sagt noch nichts darüber, ob das Spiel antwortet).
+function Compat.ah.replicate()
+  local ok = try("C_AuctionHouse.ReplicateItems")
+  return ok == true
+end
+
+-- Zahl der Zeilen des Komplettabzugs (ganze Zahl, 0 oder mehr) oder nil
+function Compat.ah.numReplicate()
+  local ok, n = try("C_AuctionHouse.GetNumReplicateItems")
+  if not ok then
+    return nil
+  end
+  n = num(n)
+  if n and n >= 0 and n == math.floor(n) and n < 1e9 then
+    return n
+  end
+  return nil
+end
+
+local MAX_ID, MAX_COUNT, MAX_COPPER = 1e8, 1e7, 1e13
+
+-- Eine Funktion read(i), die Zeile i liest: liefert kind, itemID, count, buyoutPrice.
+-- kind: "ok" (Sofortkaufpreis da), "nobuyout" (kein Sofortkauf: zählt nicht), "secret" (geheimer Wert: übersprungen), "bad" (unbrauchbar).
+-- Ohne die Funktion des Spiels: nil. Die Funktion wird einmal aufgelöst (48.000 Zeilen sollen nicht 48.000 Pfadsuchen kosten).
+function Compat.ah.replicateReader()
+  local fn = resolve("C_AuctionHouse.GetReplicateItemInfo")
+  if type(fn) ~= "function" then
+    return nil
+  end
+  return function(i)
+    local ok, name, texture, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id = pcall(fn, i)
+    if not ok then
+      return "bad"
+    end
+    if isSecret(count) or isSecret(buyout) or isSecret(id) then
+      return "secret"
+    end
+    -- Aufbau prüfen: Name Text oder leer (noch nicht geladen), Symbol Zahl oder leer, Rest ganze Zahlen im sinnvollen Bereich
+    local nameKind, textureKind = type(name), type(texture)
+    if (nameKind ~= "string" and nameKind ~= "nil") or (textureKind ~= "number" and textureKind ~= "nil") then
+      return "bad"
+    end
+    if type(id) ~= "number" or id < 1 or id > MAX_ID or id ~= math.floor(id) then
+      return "bad"
+    end
+    if type(count) ~= "number" or count < 1 or count > MAX_COUNT or count ~= math.floor(count) then
+      return "bad"
+    end
+    if type(buyout) ~= "number" or buyout < 0 or buyout > MAX_COPPER or buyout ~= math.floor(buyout) then
+      return "bad"
+    end
+    if buyout == 0 then
+      return "nobuyout"
+    end
+    return "ok", id, count, buyout
+  end
+end
+
 ---------------------------------------------------------------------------
 -- Berufe und Ruf
 ---------------------------------------------------------------------------
