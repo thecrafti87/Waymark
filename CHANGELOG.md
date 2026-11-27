@@ -4,6 +4,17 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.17.1 – 27.11.2026 – Vier weitere Sprachen
+
+- Vier neue Sprachen: Französisch, Spanisch, Russisch und Portugiesisch (Brasilien). Jede hat 2.151 Texte, alle vollständig.
+- „Automatisch“ nimmt die Sprache des Spiels, also auch mexikanisches Spanisch und europäisches Portugiesisch. Fehlt ein Text, erscheint er auf Englisch.
+- Sprachwahl in den Einstellungen: ein Knopf „Sprache: Deutsch ›“ öffnet eine Liste mit den Namen der Sprachen.
+- Die neuen Sprachen sind maschinell übersetzt und nicht von Muttersprachlern geprüft. Schiefe Sätze bitte über „Fehler melden“ schicken.
+- Preise im Farm-Fenster lassen sich mit den Münzkürzeln der eigenen Sprache eingeben. g, s, k und c gelten immer. Eine Eingabe mit unbekannten Buchstaben wird jetzt abgelehnt, statt halb gelesen zu werden.
+- Der Fehlerbericht hat immer englische Kopfzeilen, damit der Entwickler ihn lesen kann.
+- Hilfe und Diagnose gehen auch mit Wörtern der neuen Sprachen, zum Beispiel `/goalhub aide`.
+- Nur außerhalb des Spiels geprüft (88.390 Prüfpunkte, 0 Fehler). Im Spiel ungeprüft sind die kyrillische Schrift, Namen von Fraktionen, Gebieten, Instanzen und Berufsstufen in den neuen Sprachen sowie die Breite langer Texte.
+
 ## 0.17.0 – 27.11.2026 – Karte, Besorgen, Gemeinsam spielen
 
 - Auf Karte zeigen: Der Knopf an offenen Quest-Schritten (Reiter Stand) und an jedem Farmplatz (Reiter Gold) setzt den Kartenpunkt des Spiels. GoalHub entfernt nur seinen eigenen Punkt und fragt nach, bevor es einen selbst gesetzten ersetzt. Farmplätze merken sich ihren Ort beim nächsten Farmen.
