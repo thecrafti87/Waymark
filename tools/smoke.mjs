@@ -19670,6 +19670,29 @@ function ablaufP170_Reservierung(env) {
   env.exec(`table.insert(ns.db.goals, { id = "items", uid = "twinkziel", char = "Twink-Testrealm", span = "long", param = 7001, target = 30, created = 1 }) ns.Goals.invalidate()`);
   check("f Twink-Ziel 30, Hauptcharakter hält 50", [30, 20, 0, 0], state());
   same("P170 Reservierung f: aus Sicht des Twinks fehlt nichts, 30 sind beim Hauptcharakter zu holen (Besorgen)", env.ev(`(function() for _, r in ipairs(ns.Needs.collect(${JSON.stringify(TW)}).rows) do if r.id == 7001 then return { r.lack, r.toMove, r.way.key } end end end)()`), [0, 30, "mail"]);
+  const twinkGoal = (qty) => env.exec(`table.insert(ns.db.goals, { id = "items", uid = "twinkziel", char = "Twink-Testrealm", span = "long", param = 7001, target = ${qty}, created = 1 }) ns.Goals.invalidate()`);
+  const twinkView = (name, expected) => same(`P170 Reservierung ${name}: aus Sicht des Twinks [fehlt, holen]`, state(TW).slice(2), expected);
+  // e2: Vorrat 10 + Ziel 20 beim Hauptcharakter (hält 15), der Twink hält 12 frei in der Bank: Besorgen zählt sie mit (27), fehlt 3, 5 zu holen
+  setup(15, 12);
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  env.exec("ns.Supply.save(nil, 'Ve2', nil, { [7001] = 10 })");
+  check("e2 Vorrat 10 + Ziel 20, hält 15, Twink-Bank 12 frei", [20, 0, 3, 5], state());
+  // g: Hauptcharakter Vorrat 10, hält 10; der Twink hat das Ziel 'habe 20' und hält 20: die Ware des Twinks ist nicht frei, es bleiben 10 reserviert, 0 angeboten
+  setup(10, 20);
+  env.exec("ns.Supply.save(nil, 'Vg', nil, { [7001] = 10 })");
+  twinkGoal(20);
+  check("g Vorrat 10 (hält 10); Twink Ziel 20 (hält 20)", [10, 0, 0, 0], state());
+  twinkView("g", [0, 0]);
+  // h: beide 'habe 30', der Hauptcharakter hält 30: der Twink sieht 'fehlt 30', keinen Post-Rat
+  setup(30);
+  make(env, { id: "items", span: "long", param: 7001, target: 30 });
+  twinkGoal(30);
+  check("h beide Ziel 30, Hauptcharakter hält 30", [60, 0, 0, 0], state());
+  twinkView("h", [30, 0]);
+  // N-3: stammt die Reservierung hier nicht von einem offenen Heute-Ziel dieses Charakters, steht der allgemeine Satz
+  setup(50);
+  env.exec(`table.insert(ns.db.goals, { id = "items", uid = "twinkheute", char = "Twink-Testrealm", span = "today", day = ns.dayKey(), base = 0, param = 7001, target = 30, created = 1 }) ns.Goals.invalidate() ns.Needs.invalidate()`);
+  same("P170 Reservierung N-3: das Heute-Ziel eines anderen Charakters ergibt den allgemeinen Satz", env.ev("ns.Needs.reserveNote(7001)"), "Für deine Ziele zurückgehalten: 30 Stück.");
   for (const r of rows) ok(`P170 Reservierung ${r[0]}: Fehlmenge und Angebotenes widersprechen sich nicht`, !((r[3] > 0 || r[4] > 0) && r[2] > 0), r);
   if (process.env.P170_TABLE && env.variant === "modern") console.log("TABELLE", JSON.stringify(rows));
   env.clean("P170 Reservierung");

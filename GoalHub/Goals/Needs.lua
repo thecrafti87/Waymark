@@ -32,10 +32,12 @@ Needs.view = "item"
 
 local memo -- { bucket, result }
 local demandMemo
+local reserveMapMemo
 
 function Needs.invalidate()
   memo = nil
   demandMemo = nil
+  reserveMapMemo = nil
 end
 
 Goals.addListener(Needs.invalidate)
@@ -52,6 +54,7 @@ end
 --           die Ware hat (Goals/Engine.lua: doneAt gilt nur, solange das Ziel erreicht ist). Frei wird sie erst, wenn das Ziel gelöscht ist.
 --   "today" Zuwachs-Ziel ("heute N sammeln", fester Startwert): Startwert plus N, solange es heute offen ist: ein Verkauf zerstört den Zuwachs. Ist es erreicht
 --           (und verbucht: goal.announced) oder der Tag vorbei, hält es nichts mehr. Am Tageswechsel verlässt das Ziel die Liste (Goals.rollover).
+-- Bewusst: ein als erreicht gemeldetes Heute-Ziel (goal.announced) hält nichts mehr zurück, auch wenn der Bestand danach wieder fällt.
 -- Liefert nil, wenn das Ziel nichts hält. Aus gespeicherten Daten, nichts wird live gelesen.
 local function itemGoalNeed(goal, rec)
   if type(goal) ~= "table" or goal.id ~= "items" or type(goal.param) ~= "number" or type(goal.target) ~= "number" or type(rec) ~= "table" then
@@ -101,6 +104,9 @@ end
 -- aller Charaktere. Vorrat 10 und Sammelziel 20 ergeben 30. Es ist der Bedarf, nicht der Bestand: mehr Bestand heißt nie weniger Reservierung
 -- (höchstens reserviert "Wertvolles" ohnehin, was da ist).
 function Needs.reserveMap()
+  if reserveMapMemo then
+    return reserveMapMemo
+  end
   local map = {}
   for id, n in pairs(Supply.reserveMap()) do
     map[id] = n
@@ -110,21 +116,49 @@ function Needs.reserveMap()
       map[id] = (map[id] or 0) + d.qty
     end
   end
+  reserveMapMemo = map
   return map
 end
+
+-- Der FREIE Bestand eines anderen Charakters: sein Bestand minus der Bedarf seiner eigenen Ziele und Vorräte. Nur der zählt für andere Charaktere
+-- ("Besorgen" und Reservierung), nie der ganze.
+local function ownNeed(charKey, id)
+  local d = demand()[charKey]
+  local need = d and d[id] and d[id].qty or 0
+  for _, goal in ipairs(Supply.listFor(charKey)) do
+    need = need + (type(goal.items) == "table" and tonumber(goal.items[id]) or 0)
+  end
+  return need
+end
+
+local function freeStock(charKey, id)
+  local rec = ns.db and ns.db.chars and ns.db.chars[charKey]
+  if type(rec) ~= "table" then
+    return 0
+  end
+  return math.max(0, (Goals.countItem(rec, id)) - ownNeed(charKey, id))
+end
+Needs.freeStock = freeStock
 
 function Needs.reserved(id)
   return Needs.reserveMap()[id] or 0
 end
 
--- Wie viel davon gehört dem aktuellen Charakter zurückgelegt? Reihenfolge der Deckung: erst der Bestand beim Charakter des Ziels, dann bei den anderen.
+-- Wie viel davon gehört dem aktuellen Charakter zurückgelegt? (others bleibt für die Aufrufer; gezählt wird der freie Bestand aller anderen Charaktere.) Reihenfolge der Deckung: erst der Bestand beim Charakter des Ziels, dann bei den anderen.
 --   * Ziele des aktuellen Charakters: voll (der Bestand hier deckt sie zuerst).
 --   * Ziele anderer Charaktere: nur was bei jenem Charakter noch fehlt (bis zur Fehlmenge): das deckt der aktuelle Charakter mit ("schick es dir per Post").
 --   * Vorräte: wie Supply.reserveHere (was andere eigene Charaktere schon halten, zählt ab).
 -- others: Liste von Charakter-Datensätzen (nicht der aktuelle)
 function Needs.reservedHere(id, others)
-  local total = Supply.reserveHere(id, others)
   local me = ns.charKey()
+  -- Vorräte: was andere Charaktere FREI halten (nicht ihre eigene Ware für eigene Ziele), deckt den Bedarf mit ab
+  local freeElsewhere = 0
+  for key in pairs(ns.db and ns.db.chars or {}) do
+    if key ~= me then
+      freeElsewhere = freeElsewhere + freeStock(key, id)
+    end
+  end
+  local total = math.max(0, Supply.reserveOf(id) - freeElsewhere)
   for key, c in pairs(demand()) do
     local d = c[id]
     if d then
@@ -142,13 +176,13 @@ end
 
 -- Ein Satz, warum etwas zurückgehalten wird (für den Tooltip von "Wertvolles"), oder nil
 function Needs.reserveNote(id)
-  for _, c in pairs(demand()) do
-    local d = c[id]
-    if d and d.kind == "today" then
-      local details = Compat.itemDetails(id)
-      local title = string.format(L.goalItemsToday, d.goal.target, details and details.name or string.format(L.itemN, tostring(id)))
-      return string.format(L.needReserveToday, title)
-    end
+  -- der Heute-Satz nur, wenn die Reservierung HIER von einem offenen Heute-Ziel dieses Charakters stammt
+  local mine = demand()[ns.charKey()]
+  local d = mine and mine[id]
+  if d and d.kind == "today" then
+    local details = Compat.itemDetails(id)
+    local title = string.format(L.goalItemsToday, d.goal.target, details and details.name or string.format(L.itemN, tostring(id)))
+    return string.format(L.needReserveToday, title)
   end
   local n = Needs.reserved(id)
   if n > 0 then
@@ -168,6 +202,9 @@ local function holdingsOf(id, chars, me)
   for key, rec in pairs(chars or {}) do
     if type(rec) == "table" then
       local n, info = Goals.countItem(rec, id)
+      if key ~= me then
+        n = freeStock(key, id) -- von anderen Charakteren zählt nur der freie Bestand
+      end
       if n > 0 then
         local oldest
         if key ~= me and type(rec.seen) == "table" then
@@ -179,7 +216,14 @@ local function holdingsOf(id, chars, me)
           end
         end
         total = total + n
-        list[#list + 1] = { key = key, name = rec.name or key, bags = info.bags, bank = info.bank, mail = info.mail, n = n, seen = oldest }
+        local bags, bank, mail = info.bags, info.bank, info.mail
+        if key ~= me then
+          -- nur der freie Teil steht da: erst Taschen, dann Bank, dann Post
+          bags = math.min(bags, n)
+          bank = math.min(bank, n - bags)
+          mail = math.min(mail, n - bags - bank)
+        end
+        list[#list + 1] = { key = key, name = rec.name or key, bags = bags, bank = bank, mail = mail, n = n, seen = oldest }
       end
     end
   end
