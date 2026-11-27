@@ -952,7 +952,11 @@ function Farm.addLoot(id, count, link, session, ctype)
       entry.spots = {}
     end
     entry.spots[spotNo] = (entry.spots[spotNo] or 0) + count
-    spot.items = (spot.items or 0) + count
+    -- 0.16.1: nur Beute aus Leichen zählt für die Gegnerzahl-Prüfung (killsDoubt); Kräuter, Erz und Truhen (Typ ~object) nicht.
+    -- Annahme, im Spiel prüfen: der Marker ~object erkennt Beute von Objekten.
+    if ctype ~= TYPE_OBJECT then
+      spot.items = (spot.items or 0) + count
+    end
   end
   bookItem(s, ctype, id, count)
   Farm.changed()
@@ -2675,7 +2679,8 @@ function Farm.spotRanking(at)
 end
 
 -- Die vier Tagesabschnitte (Nacht, Vormittag, Nachmittag, Abend) aus den Plätzen aller Sitzungen: Liste { period, seconds, value, kills, perHour, enough,
--- weekday = { seconds, value, perHour }, weekend = { ... } }. Der Wert ist der Wert beim Aufheben (Preise von damals, ohne spätere Verkäufe).
+-- weekday = { seconds, value, perHour }, weekend = { ... } }. Der Wert je Abschnitt wird anteilig aus dem heutigen Platzwert gerechnet (nach Zeit verteilt,
+-- siehe Farm.sessionSpots): Ignorierliste, eigene Preise und "Preise neu berechnen" wirken also auch hier.
 function Farm.timeSlots(at)
   local sums = {}
   for slot = 1, 8 do
@@ -2733,7 +2738,7 @@ function Farm.periodTotals(at)
   at = at or now()
   local day = ns.dayKey(at)
   local function blank()
-    return { gold = 0, seconds = 0, kills = 0, items = 0, sessions = 0, killsKnown = false }
+    return { gold = 0, seconds = 0, kills = 0, items = 0, sessions = 0, killsKnown = false, killsMissing = false }
   end
   local out = { today = blank(), week = blank(), all = blank() }
   for _, s in ipairs(Farm.list()) do
@@ -2741,6 +2746,9 @@ function Farm.periodTotals(at)
     local kills, killsKnown = Farm.sessionKills(s)
     local function add(sum)
       sum.killsKnown = sum.killsKnown or killsKnown
+      if not killsKnown then
+        sum.killsMissing = true -- 0.16.1: eine Sitzung ohne Gegnerzahl (vor 0.12.2) ist dabei
+      end
       sum.gold = sum.gold + st.total
       sum.seconds = sum.seconds + st.seconds
       sum.kills = sum.kills + kills

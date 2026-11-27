@@ -493,7 +493,14 @@ local function dashEntries(entries)
       entries[#entries + 1] = { kind = "gold", icon = SESSION_ICON, title = title, where = L.goldDashNone, reason = "", cardSub = L.goldDashNone, tip = { title, L.goldDashNone } }
     else
       local where = string.format(L.goldDashWhere, money(sum.gold), Farm.durationText(sum.seconds))
-      local counts = sum.killsKnown and string.format(L.goldDashCounts, sum.kills, sum.items) or string.format(L.goldDashCountsNoKills, sum.items)
+      local counts
+      if not sum.killsKnown then
+        counts = string.format(L.goldDashCountsNoKills, sum.items)
+      elseif sum.killsMissing then
+        counts = string.format(L.goldDashCountsPartial, sum.kills, sum.items) -- 0.16.1: ältere Sitzungen kennen keine Gegnerzahl
+      else
+        counts = string.format(L.goldDashCounts, sum.kills, sum.items)
+      end
       entries[#entries + 1] = {
         kind = "gold", icon = SESSION_ICON, title = title, where = where, reason = counts,
         cardValue = sum.perHour and rateText(sum.perHour) or nil, cardSub = join({ where, counts }), tip = { title, where, counts },
@@ -524,7 +531,13 @@ end
 
 local function spotTip(r)
   local Farm = ns.Farm
-  local lines = { r.name, string.format(L.goldTipSpotBasis, Farm.durationText(r.seconds), r.visits, r.kills, r.items) }
+  local lines
+  if r.legacy or r.killsDoubt then
+    -- 0.16.1: ältere Sitzungen und zweifelhafte Zahlen: keine Gegnerzahl, sondern "unbekannt"
+    lines = { r.name, string.format(L.goldTipSpotBasisNoKills, Farm.durationText(r.seconds), r.visits, r.items) }
+  else
+    lines = { r.name, string.format(L.goldTipSpotBasis, Farm.durationText(r.seconds), r.visits, r.kills, r.items) }
+  end
   if r.comp then
     lines[#lines + 1] = string.format(L.goldTipSpotComp, r.withOthers, r.probes, r.maxOthers)
   else

@@ -18081,6 +18081,53 @@ function ablaufP160_Luecken(env) {
   env.clean("P160 Lücken und Werte");
 }
 
+// 0.16.1 Vorab (Reste aus der 0.16.0-Nachprüfung): freie Plätze ohne Taschenart, Beute von Objekten, Gegner unbekannt, Ausbeute mit älteren Sitzungen
+function ablaufP161_Reste(env) {
+  farmEnv(env);
+  const free = () => env.ev("ns.Compat.freeBagSlots() or false");
+  env.exec("Mock.freeSlots = { [0] = 3, [1] = 0, [2] = 2, [3] = 0, [4] = 0 }");
+  same("P161 freie Plätze: alle Taschen normal", free(), 5);
+  env.exec("Mock.freeFamily = { [1] = false }");
+  same("P161 eine Tasche ohne Taschenart und ohne freie Plätze wird übersprungen (kein Abbruch)", free(), 5);
+  env.exec("Mock.freeFamily = { [2] = false }");
+  same("P161 eine Tasche ohne Taschenart, die freie Plätze meldet: lieber kein Tipp als ein falscher", free(), false);
+  env.exec("Mock.freeFamily = { [2] = 1 }");
+  same("P161 eine Sondertasche (Art 1) zählt nicht mit", free(), 3);
+  env.exec("Mock.freeFamily = nil Mock.freeSlots = {}");
+  // Beute von Objekten zählt nicht für die Gegnerzahl-Prüfung
+  env.exec("Mock.zone = 'Tanaris' Mock.subzone = 'Platz' ns.Farm.start()");
+  env.exec("ns.Farm.addLoot(9001, 4, nil, nil, '~object')");
+  const items = () => env.ev("ns.Farm.current().spots[1].items or 0");
+  same("P161 Beute eines Objekts (Kraut, Erz, Truhe) zählt nicht zu den Beutestücken des Platzes", items(), 0);
+  env.exec("ns.Farm.addLoot(9001, 2, nil, nil, 'Humanoid')");
+  same("P161 Beute einer Leiche zählt", items(), 2);
+  env.exec("ns.Farm.addLoot(9001, 1)");
+  same("P161 Beute ohne Zuordnung zählt wie bisher", items(), 3);
+  env.exec("Mock.skipTime(1200) ns.Farm.stop()");
+  // Tooltip eines Platzes aus älteren Sitzungen und einer mit zweifelhafter Gegnerzahl: keine Gegnerzahl
+  env.exec(`local f = ns.db.chars[ns.charKey()].farm
+    f.sessions[#f.sessions + 1] = { id = "old3", state = "ended", started = time() - 9 * 86400, day = ns.dayKey(time() - 9 * 86400), acc = 3600, coins = 36000, vendor = 0, spent = 0, loot = {}, zone = "Brachland", zcur = "Brachland", zsecs = { Brachland = 3600 }, coinsZ = { Brachland = 36000 }, name = "Alt" }
+    local function sp(sub, kills, items) return { k = "Tanaris|" .. sub, z = "Tanaris", u = sub, secs = 3600, kills = kills, idle = 2000, vis = 1, items = items, coins = 10000, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0 } end
+    f.sessions[#f.sessions + 1] = { id = "zw", state = "ended", started = time() - 86400, day = ns.dayKey(time() - 86400), acc = 3600, coins = 20000, vendor = 0, spent = 0, loot = {}, zone = "Tanaris", name = "Zweifel", spots = { sp("Viel", 5, 60) } }
+    ns.Farm.changed()`);
+  const tip = (needle) => env.ev(`(function() for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.title and string.find(e.title, ${JSON.stringify(needle)}, 1, true) and e.tip then return table.concat(e.tip, " | ") end end end)()`);
+  const legacy = tip("Brachland");
+  ok("P161 Tooltip eines Platzes aus älteren Sitzungen: 'Gegner unbekannt' statt einer Zahl", /Gegner unbekannt/.test(legacy) && !/Gegner 0/.test(legacy), legacy);
+  const doubt = tip("Tanaris · Viel");
+  ok("P161 Tooltip bei zweifelhafter Gegnerzahl: 'Gegner unbekannt', keine Zahl", /Gegner unbekannt/.test(doubt) && !/Gegner 5/.test(doubt), doubt);
+  same("P161 Text bei zu wenig gezählten Leichen", env.ev("ns.L.goldSpotNoKills"), "Gegner und Leerlauf unbekannt (zu wenig gezählte Leichen)");
+  // Ausbeute: mit älteren Sitzungen steht der Zusatz
+  const total = env.ev("ns.Farm.periodTotals().all");
+  same("P161 Ausbeute insgesamt: Gegner bekannt, aber ältere Sitzungen ohne Zahl", [total.killsKnown, total.killsMissing], [true, true]);
+  const line = env.ev(`(function() for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.title == "Insgesamt" then return e.reason end end end)()`);
+  ok("P161 'Insgesamt' nennt '(ohne ältere Sitzungen)'", /\(ohne ältere Sitzungen\)/.test(line), line);
+  env.exec("ns.setLanguage('en')");
+  const lineEn = env.ev(`(function() for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.title == "In total" then return e.reason end end end)()`);
+  ok("P161 auch auf Englisch", /without older sessions/.test(lineEn), lineEn);
+  env.exec("ns.setLanguage('de')");
+  env.clean("P161 Reste");
+}
+
 // 0.16.0 Vorab: der Spiegel zeichnet ein Scroll-Kind ohne eigenen Anker oben links im ScrollFrame (vorher fehlte es, z. B. das Teilen-Textfeld)
 function ablaufP160_Spiegel(env) {
   env.boot();
@@ -18377,6 +18424,7 @@ const PLAN = [
   [ablaufP160_Tipps, BOTH], // 0.16.0 Live-Tipps: Reihenfolge, Drosselung, Kampf, Einstellung, Oberfläche
   [ablaufP160_AlteSitzungen, BOTH], // 0.16.0 Sitzungen ohne Plätze
   [ablaufP160_Luecken, BOTH], // 0.16.0 nach Gutachten: Leerlauf, Platz-Sekunden, eine Wertdefinition, alte Sitzungen, Plausibilität, Alle zeigen
+  [ablaufP161_Reste, BOTH], // 0.16.1 Vorab: Reste aus der 0.16.0-Nachprüfung
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

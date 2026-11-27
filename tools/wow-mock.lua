@@ -2294,13 +2294,16 @@ end
 -- 0.16.0: freie Plätze einer Tasche (Tipp "Taschen fast voll"); M.freeSlots[tasche] überschreibt die Zählung. Die Taschenart ist immer 0 (normal).
 local function freeSlotsOf(bag)
   read()
-  if M.freeSlots and M.freeSlots[bag] ~= nil then return M.freeSlots[bag], 0 end
+  -- M.freeFamily[tasche] = false: die Taschenart fehlt (nil); eine Zahl überschreibt sie
+  local family = 0
+  if M.freeFamily and M.freeFamily[bag] ~= nil then family = M.freeFamily[bag] or nil end
+  if M.freeSlots and M.freeSlots[bag] ~= nil then return M.freeSlots[bag], family end
   local n = W.bagSize[bag] or 0
   local used = 0
   for slot = 1, n do
     if W.bags[bag] and W.bags[bag][slot] then used = used + 1 end
   end
-  return n - used, 0
+  return n - used, family
 end
 
 local function installModern(opts)
