@@ -532,6 +532,31 @@ local function build()
   attachTip(ui.close, function()
     return L.supCloseWhy
   end)
+  -- Rückfrage bei ungespeichertem Entwurf (Verwerfen / Zurück), eigenes kleines Fenster wie im Ausrüstungsplaner
+  ui.confirm = CreateFrame("Frame", nil, frame)
+  ui.confirm:SetSize(400, 120)
+  ui.confirm:SetPoint("CENTER", frame, "CENTER", 0, 0)
+  pcall(ui.confirm.SetFrameStrata, ui.confirm, "FULLSCREEN_DIALOG")
+  ui.confirm:EnableMouse(true)
+  Theme.window(ui.confirm, { popup = true, alpha = 0.99 })
+  ui.confirmText = makeText(ui.confirm, "rowTitle")
+  ui.confirmText:SetPoint("TOP", ui.confirm, "TOP", 0, -16)
+  ui.confirmText:SetWidth(360)
+  ui.confirmDiscard = newButton(ui.confirm, 150, 24, function()
+    ui.confirm:Hide()
+    local action = state.confirmAction
+    state.confirmAction = nil
+    if action then
+      action()
+    end
+  end, "primary")
+  ui.confirmDiscard:SetPoint("BOTTOMLEFT", ui.confirm, "BOTTOMLEFT", 20, 16)
+  ui.confirmBack = newButton(ui.confirm, 150, 24, function()
+    state.confirmAction = nil
+    ui.confirm:Hide()
+  end)
+  ui.confirmBack:SetPoint("BOTTOMRIGHT", ui.confirm, "BOTTOMRIGHT", -20, 16)
+  ui.confirm:Hide()
   if type(UISpecialFrames) == "table" then
     table.insert(UISpecialFrames, "GoalHubSupplyWindow")
   end
@@ -663,10 +688,20 @@ function Win.open(uid)
   if not ui.frame then
     build()
   end
-  if state.suspended and Win.isDirty() then
+  if state.suspended and Win.isDirty() and (uid == nil or uid == state.uid) then
     -- ein bei Kampfbeginn zurückgestellter Entwurf kommt zurück, er geht nicht still verloren
     state.suspended = false
     say("supMsgResume")
+  elseif state.suspended and Win.isDirty() then
+    -- ein anderer Vorrat wird verlangt: der Entwurf kommt zurück ins Fenster, und die Rückfrage kommt wie im Ausrüstungsplaner
+    state.suspended = false
+    ui.frame:Show()
+    render()
+    Win.ask(function()
+      Win.load(uid)
+      render()
+    end)
+    return false
   else
     Win.load(uid)
   end
@@ -682,6 +717,17 @@ function Win.open(uid)
   Compat.callMethod(ui.frame, "SetScale", (type(scale) == "number" and scale > 0.3) and scale or 1)
   render()
   return true
+end
+
+-- Fragt, ob ungespeicherte Änderungen verworfen werden sollen; bei "Verwerfen" läuft action
+function Win.ask(action)
+  state.confirmAction = action
+  if ui.confirm then
+    ui.confirmText:SetText(string.format(L.supConfirmText, state.name or ""))
+    setButtonText(ui.confirmDiscard, L.supConfirmDiscard)
+    setButtonText(ui.confirmBack, L.supConfirmBack)
+    ui.confirm:Show()
+  end
 end
 
 function Win.hide()

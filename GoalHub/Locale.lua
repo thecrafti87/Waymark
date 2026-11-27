@@ -2042,7 +2042,7 @@ local de = {
   todayBtnToFarm = "Zum Reiter Farmen",
   todayBtnStart = "Sitzung starten",
   todayTipSpot = "Dein bester Platz aus deinen eigenen Farm-Sitzungen, zur jetzigen Tageszeit. Ein Klick startet eine Sitzung (oder öffnet die laufende).",
-  todayMarketUp = "Preis gestiegen: jetzt %s, vorher im Mittel %s (%d Scan-Tage).",
+  todayMarketUp = "Preis gestiegen: jetzt %s, vorher im Mittel %s über %d Scan-Tage.",
   todayMarketPrice = "%s je Stück am Auktionshaus%s.",
   todayMarketNeed = "Steckt in %s – vermutlich gefragt vor %s (%s).",
   todayMarketProf = "Passt zu deinem Beruf: %s ab %d.",
@@ -2062,6 +2062,9 @@ local de = {
   todayDurH = "%d Std.",
   todayDurHM = "%d Std. %d Min.",
   todaySpotComp = "Dort: %s.",
+  supConfirmText = "Ungespeicherte Änderungen an „%s“ verwerfen?",
+  supConfirmDiscard = "Verwerfen",
+  supConfirmBack = "Zurück",
 }
 
 local en = {
@@ -4101,7 +4104,7 @@ local en = {
   todayBtnToFarm = "To the Farm tab",
   todayBtnStart = "Start session",
   todayTipSpot = "Your best spot from your own farming sessions, at the current time of day. A click starts a session (or opens the running one).",
-  todayMarketUp = "Price rose: now %s, earlier average %s (%d scan days).",
+  todayMarketUp = "Price rose: now %s, earlier average %s over %d scan days.",
   todayMarketPrice = "%s each at the auction house%s.",
   todayMarketNeed = "Goes into %s – probably in demand before %s (%s).",
   todayMarketProf = "Fits your profession: %s from %d.",
@@ -4121,6 +4124,9 @@ local en = {
   todayDurH = "%d h",
   todayDurHM = "%d h %d min",
   todaySpotComp = "There: %s.",
+  supConfirmText = "Discard unsaved changes to \"%s\"?",
+  supConfirmDiscard = "Discard",
+  supConfirmBack = "Back",
 }
 
 ns.texts = { de = de, en = en }

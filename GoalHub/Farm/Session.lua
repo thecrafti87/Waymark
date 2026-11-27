@@ -388,7 +388,7 @@ local function spotIndex(s, key, zone, sub)
     end
   end
   local function new(k, z, u)
-    s.spots[#s.spots + 1] = { k = k, z = z, u = u, secs = 0, kills = 0, idle = 0, vis = 0, items = 0, coins = 0, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0 }
+    s.spots[#s.spots + 1] = { k = k, z = z, u = u, secs = 0, kills = 0, idle = 0, vis = 0, items = 0, corpseItems = 0, coins = 0, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0 }
     return #s.spots
   end
   if #s.spots < MAX_SPOTS - 1 then

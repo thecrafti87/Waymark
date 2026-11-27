@@ -2222,10 +2222,15 @@ local function entryHeight(entry)
     height = (stepSubText(entry) ~= nil) and ROW_HEIGHT or STEP_HEIGHT
   else
     height = KIND_HEIGHT[kind] or ROW_HEIGHT
+    if entry.subLines and Theme.book() and PLATE_KINDS[kind] then
+      height = BOOK_CARD_H + 12 * (entry.subLines - 1) -- 0.16.1: mehrzeilige Karte (bookLayout), damit die Höhe schon vor dem Zeichnen stimmt
+    end
   end
   entry.height = height
   return height
 end
+
+Hub.entryHeight = entryHeight
 
 -- So viel Höhe hat die Liste. Im Aussehen Dunkel richtet sich der Anfang nach der Länge des Einleitungssatzes (state.listTop), das Ende bleibt.
 local function availHeight()

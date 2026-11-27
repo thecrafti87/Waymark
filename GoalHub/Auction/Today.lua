@@ -303,7 +303,9 @@ local function marketSuggestion(exclude)
   local up = r.trend == "up" and r.scans >= 2
   local where
   if up then
-    where = string.format(L.todayMarketUp, money(r.price), money(Prices.earlierMean(r.id) or r.price), r.scans)
+    -- "jetzt" ist der letzte Scan-Preis ohne Abzug, die Scan-Tage sind die früheren Tage des Mittels
+    local latest = Prices.get(r.id)
+    where = string.format(L.todayMarketUp, money(latest and latest.price or r.price), money(Prices.earlierMean(r.id) or r.price), math.max(1, r.scans - 1))
   else
     where = string.format(L.todayMarketPrice, money(r.price), Supply.trendSuffix(r.trend))
   end

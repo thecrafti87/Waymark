@@ -927,6 +927,7 @@ function readers.recipeBook(rec)
   bookGen = bookGen + 1
   local gen = bookGen
   local collected, pos, by = {}, 1, professionId()
+  local startName = professionName()
   local step
   step = function()
     if gen ~= bookGen then
@@ -938,8 +939,13 @@ function readers.recipeBook(rec)
       end)
       return
     end
-    if tradeSkillForeign() or not professionName() then
+    local nowName = professionName()
+    if tradeSkillForeign() or not nowName then
       return -- das Fenster ist zu oder gehört nicht mehr uns
+    end
+    if nowName ~= startName then
+      Snapshot.request("recipeBook") -- der Beruf hat gewechselt: ein neuer Durchgang
+      return
     end
     local last = math.min(pos + BOOK_STEP - 1, total)
     for i = pos, last do
@@ -962,7 +968,9 @@ function readers.recipeBook(rec)
         ns.Treasures.invalidate()
       end
     else
-      ns.schedule("recipeBook", 0.2, function()
+      -- eigener Zeitgeber je Durchgang (ns.schedule würde einen Auftrag gleichen Namens verwerfen und den Durchgang hängen lassen); die gen-Prüfung
+      -- in step lässt einen überholten Durchgang auslaufen
+      ns.after(0.2, function()
         ns.safe("snapshot:recipeBookStep", step)
       end)
     end

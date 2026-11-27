@@ -18421,6 +18421,63 @@ function ablaufP161_Reserve(env) {
   env.clean("P161 Reserve");
 }
 
+// Zweite Nachbesserung: Neuanforderung während eines laufenden Durchgangs, Entwurf und Rückfrage, Plätze ohne Leichen-Beute, Kartenhöhe
+function ablaufP161_Neuanforderung(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  const batch = Array.from({ length: 200 }, (_, i) => recipeLua(50000 + i, 1, [[13463, 1]])).join(", ");
+  const have = () => Object.keys(env.ev("ns.db.recipes")).filter((k) => +k >= 50000 && +k < 50200).length;
+  env.exec(`Mock.openTradeSkill("Alchemie", { ${batch} })`);
+  env.advance(0.6); // der erste Schritt lief, der zweite steht an
+  env.fire("TRADE_SKILL_LIST_UPDATE"); // z. B. nach dem Herstellen
+  env.advance(15);
+  same("P161 Neuanforderung während eines laufenden Durchgangs: am Ende sind alle 200 Rezepte gemerkt", have(), 200);
+  // Berufswechsel mitten im Durchgang: neuer Durchgang
+  env.exec("Mock.closeTradeSkill() ns.db.recipes = {}");
+  env.advance(1);
+  env.exec(`Mock.openTradeSkill("Alchemie", { ${batch} })`);
+  env.advance(0.6);
+  env.exec(`Mock.world.tradeskill.name = "Schneiderei"`);
+  env.fire("TRADE_SKILL_LIST_UPDATE");
+  env.advance(15);
+  same("P161 Berufswechsel im Durchgang: alle 200 kommen trotzdem", have(), 200);
+  env.clean("P161 Neuanforderung");
+}
+
+function ablaufP161_Nachbesserung(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  supplyWorld(env);
+  const W = "ns.SupplyWindow";
+  // Entwurf und anderer Vorrat: Rückfrage wie im Planer
+  env.exec(`ns.Supply.save(nil, "Erster", "onyxia", { [13457] = 3 }) ns.Supply.save(nil, "Zweiter", "onyxia", { [13446] = 2 })`);
+  const uid2 = env.ev(`ns.Supply.listFor(ns.charKey())[2].uid`);
+  env.exec(`${W}.open(${JSON.stringify(env.ev("ns.Supply.listFor(ns.charKey())[1].uid"))}) ${W}.setQty(13457, 9) Mock.setCombat(true)`);
+  env.exec("Mock.setCombat(false)");
+  same("P161 Entwurf: ein anderer Vorrat bei zurückgestelltem Entwurf: der Entwurf kommt zurück, die Rückfrage kommt, geladen wird nichts", env.ev(`(function() local ok = ${W}.open(${JSON.stringify(uid2)}) return { ok, ${W}.state.items[13457], ${W}.ui.confirm:IsShown(), ${W}.ui.confirmText:GetText() } end)()`), [false, 9, true, "Ungespeicherte Änderungen an „Erster“ verwerfen?"]);
+  env.exec(`${W}.ui.confirmDiscard._scripts.OnClick(${W}.ui.confirmDiscard)`);
+  same("P161 Entwurf: 'Verwerfen' lädt den angefragten Vorrat", [env.ev(`${W}.state.name`), env.ev(`${W}.ui.confirm:IsShown()`)], ["Zweiter", false]);
+  env.exec(`${W}.hide()`);
+  // Plätze: neue Plätze starten mit corpseItems = 0, nur Kräuterbeute ändert die Gegner-Werte nicht
+  env.exec("Mock.zone = 'Tanaris' Mock.subzone = 'Kraut' ns.Farm.start() Mock.defineItem(9001, { name = 'Wolfsfell', quality = 1, sellPrice = 200 })");
+  env.exec("ns.Farm.addLoot(9001, 40, nil, nil, '~object')");
+  const spot = env.ev("(function() local s = ns.Farm.current().spots[1] return { s.items, s.corpseItems, s.kills } end)()");
+  same("P161 Plätze: nur Beute von Objekten: Beutestücke 40, Leichen-Beute 0 (nicht nil)", spot, [40, 0, 0]);
+  env.exec("Mock.skipTime(1200) ns.Farm.stop()");
+  const row = env.ev("(function() for _, r in ipairs(ns.Farm.spotRanking()) do if r.key == 'Tanaris|Kraut' then return { r.items, r.corpseItems, r.killsDoubt } end end end)()");
+  same("P161 Plätze: ein Platz nur mit Kräuterbeute gilt nicht als zweifelhaft (keine Leichen, kein Verdacht)", row, [40, 0, false]);
+  // Kartenhöhe: mehrzeilige Karten haben ihre Höhe schon vor dem Zeichnen
+  env.exec("ns.Hub.show() ns.Hub.setTab('today')");
+  env.advance(1);
+  same("P161 Hub: entryHeight kennt subLines (Karte 44 + 12 je weitere Zeile)", env.ev(`(function() local e = { kind = "gold", subLines = 3 } return ns.Hub.entryHeight and ns.Hub.entryHeight(e) or -1 end)()`), ns_book(env) ? 68 : 44);
+  env.clean("P161 Nachbesserung");
+}
+const ns_book = (env) => env.ev("ns.Theme.book()") === true;
+
 // Verschachtelte Rezepte (eine Ebene), mehrere Ränge, Grenze von 12 Zutaten, gedrosseltes Lesen
 function ablaufP161_Stufen(env) {
   env.boot();
@@ -18537,7 +18594,7 @@ function ablaufP161_Heute(env) {
   env.exec("ns.FarmToday.invalidate()");
   s = list();
   same("P161 Heute: Vorschlag 3: Friedensblume, der Preis ist gestiegen und sie steckt im Rezept für den Heiltrank, der in der Vorschlagsliste steht", [s.length, s[2][0], s[2][1], s[2][5]], [3, "market", "Für Gold: Friedensblume", 2447]);
-  ok("P161 Heute: Vorschlag 3: 'Preis gestiegen: jetzt ..., vorher im Mittel ...' und 'Steckt in ... vermutlich gefragt vor Onyxias Hort (in 10 Tagen)'", /^Preis gestiegen: jetzt .+, vorher im Mittel .+ \(3 Scan-Tage\)\.$/.test(s[2][2]) && /^Steckt in Erheblicher Heiltrank – vermutlich gefragt vor Onyxias Hort \(in 10 Tagen\)\.$/.test(s[2][3]), s[2]);
+  ok("P161 Heute: Vorschlag 3: 'Preis gestiegen: jetzt ..., vorher im Mittel ...' und 'Steckt in ... vermutlich gefragt vor Onyxias Hort (in 10 Tagen)'", s[2][2] === "Preis gestiegen: jetzt 50 S, vorher im Mittel 31 S über 2 Scan-Tage." && /^Steckt in Erheblicher Heiltrank – vermutlich gefragt vor Onyxias Hort \(in 10 Tagen\)\.$/.test(s[2][3]), s[2]);
   same("P161 Heute: höchstens drei Vorschläge, feste Reihenfolge Vorrat, Platz, Markt", s.map((x) => x[0]), ["supply", "spot", "market"]);
   // Nach dem Termin: der Terminbezug verschwindet
   setDay(env, 2026, 12, 12, 8);
@@ -18571,7 +18628,7 @@ function ablaufP161_Heute(env) {
   // Englisch
   env.exec("ns.setLanguage('en') ns.FarmToday.invalidate()");
   const en = env.ev(`(function() local t = {} for _, s in ipairs(${T}.suggestions()) do t[#t + 1] = { s.title, s.where } end return t end)()`);
-  ok("P161 Heute (en): Vorrat, Platz und Markt auf Englisch", /^For your supply "Onyxia"$/.test(en[0][0]) && /opens/.test(en[0][1]) && /was your best spot/.test(en[1][1]) && /Price rose: now/.test(en[2][1]), en);
+  ok("P161 Heute (en): Vorrat, Platz und Markt auf Englisch", /^For your supply "Onyxia"$/.test(en[0][0]) && /opens/.test(en[0][1]) && /was your best spot/.test(en[1][1]) && /Price rose: now .+ over 2 scan days/.test(en[2][1]), en);
   env.exec("ns.setLanguage('de')");
   // Kampf
   env.exec("Mock.setCombat(true) ns.FarmToday.invalidate()");
@@ -18943,6 +19000,8 @@ const PLAN = [
   [ablaufP161_Kalender, BOTH], // 0.16.1 Kalender und Vorschlagsliste
   [ablaufP161_Rezepte, BOTH], // 0.16.1 Rezeptbuch aus dem eigenen Berufsfenster
   [ablaufP161_Vorrat, BOTH], // 0.16.1 Raid-Vorrat: Fenster, Ziel, Bestand über Charaktere, Hinweise, Einkaufsliste, Assistent, Kampf
+  [ablaufP161_Neuanforderung, BOTH], // 0.16.1 Neuanforderung während eines Durchgangs
+  [ablaufP161_Nachbesserung, BOTH], // 0.16.1 Entwurf und Rückfrage, Plätze, Kartenhöhe
   [ablaufP161_Stufen, BOTH], // 0.16.1 verschachtelte Rezepte, Ränge, 12 Zutaten, gedrosseltes Lesen
   [ablaufP161_Reserve, BOTH], // 0.16.1 was ein Vorrat braucht, wird nicht zum Verkauf angeboten; Tooltip
   [ablaufP161_Heute, BOTH], // 0.16.1 Was farme ich heute?: Vorschläge, Plan, Reiter Heute und Gold
