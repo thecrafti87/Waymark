@@ -81,9 +81,13 @@ function Waypoint.set(map, x, y, label, ref, confirmed)
     return false, "wpCombat"
   end
   -- Liegt ein Punkt auf der Karte, den GoalHub nicht gesetzt hat (der Spieler selbst), ersetzt GoalHub ihn nicht still: erst fragen
-  if not confirmed and ns.Hub and ns.Hub.askWaypoint and canVerify() and Compat.getUserWaypoint() ~= nil and not Waypoint.current() then
+  -- Lässt sich der vorhandene Punkt nicht prüfen (keine Lese-Funktion), fragt GoalHub ebenfalls nach, statt still zu ersetzen.
+  if not confirmed and ns.Hub and ns.Hub.askWaypoint and Waypoint.available() and (not canVerify() or (Compat.getUserWaypoint() ~= nil and not Waypoint.current())) then
     ns.Hub.askWaypoint(function()
-      Waypoint.set(map, x, y, label, ref, true)
+      local ok, key = Waypoint.set(map, x, y, label, ref, true)
+      if not ok and key and key ~= "ask" then
+        ns.print(L[key]) -- ein Fehlschlag nach "Ersetzen" (Karte, Spiel, Kampf) wird gemeldet
+      end
       if ns.Hub.refresh then
         ns.Hub.refresh()
       end

@@ -2073,7 +2073,7 @@ local de = {
   -- 0.17.0 Auf der Karte zeigen
   wpShow = "Auf Karte zeigen",
   wpClear = "Kartenpunkt entfernen",
-  wpTip = "Setzt den Kartenpunkt des Spiels auf diesen Ort. GoalHub merkt sich, welcher Punkt von ihm stammt, und entfernt nur diesen. Ein Punkt, den du selbst gesetzt hast, wird dabei ersetzt.",
+  wpTip = "Setzt den Kartenpunkt des Spiels auf diesen Ort. GoalHub merkt sich, welcher Punkt von ihm stammt, und entfernt nur diesen. Hast du selbst einen Punkt gesetzt, fragt GoalHub vorher nach, bevor er ihn ersetzt.",
   wpTipClear = "Entfernt den Kartenpunkt, den GoalHub gesetzt hat. Ein Punkt, den du selbst gesetzt hast, bleibt.",
   wpNoApi = "Diese Spielfassung kann keinen Kartenpunkt setzen.",
   wpNoPlace = "Für diesen Platz ist noch kein Ort gespeichert – beim nächsten Farmen dort merkt GoalHub ihn sich.",
@@ -2109,7 +2109,7 @@ local de = {
   needNowhere = "Davon liegt noch nichts bei deinen Charakteren.",
   needTipCount = "Gebraucht: %d · Vorhanden (alle Charaktere): %d · Es fehlen: %d.",
   needTipMove = "%d davon liegen bei anderen Charakteren: schick sie dir per Post.",
-  needTipBasis = "Mengen von Vorräten und Sammelzielen für denselben Gegenstand werden zusammengezählt. Der Bestand ist das, was GoalHub zuletzt bei jedem Charakter gesehen hat.",
+  needTipBasis = "Vorräte und Sammelziele für denselben Gegenstand werden zusammengezählt. Ein Ziel „N Stück haben“ hält N zurück, solange es besteht; ein Heute-Ziel hält Startbestand plus Ziel zurück, bis es geschafft ist. Der Bestand ist das, was GoalHub zuletzt bei jedem Charakter gesehen hat.",
   needBtnUnlist = "Von der Liste nehmen",
   needTipUnlist = "Nimmt den Gegenstand von deiner Einkaufsliste. Das Ziel braucht ihn trotzdem weiter.",
   needEmptyTitle = "Deine Ziele brauchen gerade nichts.",
@@ -2238,6 +2238,10 @@ local de = {
   socTickHint = "Zählt nicht? Von Hand abhaken: klick auf den Schritt.",
   wpReplaceAsk = "Du hast schon einen Kartenpunkt gesetzt. Durch diesen ersetzen?",
   wpReplaceYes = "Ersetzen",
+
+  -- 0.17.0 Reservierung
+  needReserveToday = "Für dein Ziel „%s“ zurückgehalten, bis es heute geschafft ist.",
+  needReserveHeld = "Für deine Ziele zurückgehalten: %d Stück.",
 }
 
 local en = {
@@ -4308,7 +4312,7 @@ local en = {
   -- 0.17.0 Auf der Karte zeigen
   wpShow = "Show on map",
   wpClear = "Remove map point",
-  wpTip = "Sets the game's map point to this place. GoalHub remembers which point is its own and removes only that one. A point you set yourself is replaced.",
+  wpTip = "Sets the game's map point to this place. GoalHub remembers which point is its own and removes only that one. If you set a point yourself, GoalHub asks before it replaces it.",
   wpTipClear = "Removes the map point GoalHub set. A point you set yourself stays.",
   wpNoApi = "This game version cannot set a map point.",
   wpNoPlace = "No location is saved for this spot yet. GoalHub remembers it the next time you farm there.",
@@ -4344,7 +4348,7 @@ local en = {
   needNowhere = "None of it is with your characters yet.",
   needTipCount = "Needed: %d · Owned (all characters): %d · Missing: %d.",
   needTipMove = "%d of it is with other characters: send it to yourself by mail.",
-  needTipBasis = "Amounts of supplies and collecting goals for the same item are added up. Stock is what GoalHub last saw on each character.",
+  needTipBasis = "Supplies and collecting goals for the same item are added up. A goal \"have N\" holds back N as long as it exists; a goal for today holds back the starting stock plus the goal until it is reached. Stock is what GoalHub last saw on each character.",
   needBtnUnlist = "Take off the list",
   needTipUnlist = "Takes the item off your shopping list. The goal still needs it.",
   needEmptyTitle = "Your goals do not need anything right now.",
@@ -4473,6 +4477,10 @@ local en = {
   socTickHint = "Not counting? Tick it off by hand: click the step.",
   wpReplaceAsk = "You already set a map point. Replace it with this one?",
   wpReplaceYes = "Replace",
+
+  -- 0.17.0 Reservierung
+  needReserveToday = "Held back for your goal \"%s\" until you have reached it today.",
+  needReserveHeld = "Held back for your goals: %d.",
 }
 
 ns.texts = { de = de, en = en }

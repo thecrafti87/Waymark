@@ -9,9 +9,10 @@ local ADDON, ns = ...
 -- Nichts davon liest live: es rechnet aus den gespeicherten Daten (Bestand, Rezepte, Preise). Das Ergebnis wird gemerkt (bis sich Ziele, Bestand oder Preise
 -- ändern, höchstens eine Minute) und im Kampf nicht neu gerechnet.
 --
--- Die gemeinsame Reservierung: Needs.reserved(id) sagt, wie viel von einem Gegenstand die Ziele noch brauchen (Vorräte samt Zutaten für Fehlendes und die
--- Sammelmenge von Gegenstands-Zielen). "Wertvolles" und "Kann weg" nehmen aus, was hier gebraucht wird: ein einziger Rechenweg, nicht zwei.
--- Mengen: Vorräte zählen zusammen (Vorrat A und Vorrat B brauchen beide Mithril); bei Gegenstands-Zielen gilt das Größte (zwei Ziele "habe 20" brauchen nicht 40).
+-- Die gemeinsame Reservierung: Needs.reserved(id) sagt, wie viel von einem Gegenstand die Ziele brauchen (Vorräte samt Zutaten für Fehlendes und der Bedarf der
+-- Gegenstands-Ziele, siehe itemGoalNeed). "Wertvolles" und "Kann weg" nehmen aus, was hier gebraucht wird; "Besorgen" (collect) rechnet den Bedarf mit
+-- derselben Funktion: ein einziger Rechenweg, nicht zwei.
+-- Mengen: Vorräte zählen zusammen (Vorrat 10 plus Sammelziel 20 ergeben 30); bei Gegenstands-Zielen desselben Charakters gilt das Größte (zwei Ziele "habe 20" brauchen nicht 40).
 
 local Compat = ns.Compat
 local L = ns.L
@@ -30,11 +31,11 @@ local ICON = "Interface\\Icons\\INV_Misc_Bag_10" -- Annahme, im Spiel prüfen: d
 Needs.view = "item"
 
 local memo -- { bucket, result }
-local reserveMemo
+local demandMemo
 
 function Needs.invalidate()
   memo = nil
-  reserveMemo = nil
+  demandMemo = nil
 end
 
 Goals.addListener(Needs.invalidate)
@@ -43,44 +44,72 @@ if ns.Prices and ns.Prices.addListener then
 end
 
 ---------------------------------------------------------------------------
--- Reservierung (eine Rechnung für "Wertvolles" und "Kann weg")
+-- Die EINE Bedarfsrechnung für Gegenstands-Ziele (gilt für "Besorgen" und für die Reservierung von "Wertvolles" und "Kann weg")
 ---------------------------------------------------------------------------
 
--- Wie viel von jedem Gegenstand die Ziele noch brauchen: { [Nummer] = Stück }. Vorräte (Menge und Zutaten für Fehlendes, Supply.reserveMap) plus die
--- Was offene Gegenstands-Ziele schon an Bestand halten (höchstens der Zielwert, bei "heute" nur der Zuwachs). Alles aus gespeicherten Daten, nichts wird live gelesen.
-function Needs.reserveMap()
-  if reserveMemo then
-    return reserveMemo
+-- Wie viel Stück ein Gegenstands-Ziel beim Charakter des Ziels halten muss, und welche Art es ist:
+--   "hold"  Besitz-Ziel (langfristig, "N Stück haben"): N, solange das Ziel besteht; auch wenn es gerade erreicht ist, denn erreicht gilt es nur, solange man
+--           die Ware hat (Goals/Engine.lua: doneAt gilt nur, solange das Ziel erreicht ist). Frei wird sie erst, wenn das Ziel gelöscht ist.
+--   "today" Zuwachs-Ziel ("heute N sammeln", fester Startwert): Startwert plus N, solange es heute offen ist: ein Verkauf zerstört den Zuwachs. Ist es erreicht
+--           (und verbucht: goal.announced) oder der Tag vorbei, hält es nichts mehr. Am Tageswechsel verlässt das Ziel die Liste (Goals.rollover).
+-- Liefert nil, wenn das Ziel nichts hält. Aus gespeicherten Daten, nichts wird live gelesen.
+local function itemGoalNeed(goal, rec)
+  if type(goal) ~= "table" or goal.id ~= "items" or type(goal.param) ~= "number" or type(goal.target) ~= "number" or type(rec) ~= "table" then
+    return nil
   end
+  if goal.span == "today" then
+    if goal.day and goal.day ~= ns.dayKey() then
+      return nil
+    end
+    local have = Goals.countItem(rec, goal.param)
+    local base = type(goal.base) == "number" and goal.base or have
+    if goal.announced == true or have - base >= goal.target then
+      return nil
+    end
+    return base + goal.target, "today"
+  end
+  return goal.target, "hold"
+end
+Needs.itemGoalNeed = itemGoalNeed
+
+-- Der Bedarf aller Gegenstands-Ziele nach Charakter: { [Charakter] = { [Gegenstand] = { qty, kind, goal } } }; je Charakter und Gegenstand zählt das Größte
+local function demand()
+  if demandMemo then
+    return demandMemo
+  end
+  local out = {}
+  for _, goal in ipairs(ns.db and ns.db.goals or {}) do
+    local rec = type(goal) == "table" and goal.id == "items" and ns.db.chars and ns.db.chars[goal.char] or nil
+    local qty, kind = itemGoalNeed(goal, rec)
+    if qty then
+      local c = out[goal.char]
+      if not c then
+        c = {}
+        out[goal.char] = c
+      end
+      local d = c[goal.param]
+      if not d or qty > d.qty then
+        c[goal.param] = { qty = qty, kind = kind, goal = goal }
+      end
+    end
+  end
+  demandMemo = out
+  return out
+end
+
+-- Was die Ziele konto-weit an einem Gegenstand brauchen: Vorräte (Menge und Zutaten für Fehlendes, Supply.reserveMap) plus der Bedarf der Gegenstands-Ziele
+-- aller Charaktere. Vorrat 10 und Sammelziel 20 ergeben 30. Es ist der Bedarf, nicht der Bestand: mehr Bestand heißt nie weniger Reservierung
+-- (höchstens reserviert "Wertvolles" ohnehin, was da ist).
+function Needs.reserveMap()
   local map = {}
   for id, n in pairs(Supply.reserveMap()) do
     map[id] = n
   end
-  -- Gegenstands-Ziele: nur offene. Reserviert wird, was der Charakter des Ziels schon dafür hält (höchstens der Zielwert); bei Heute-Zielen nur der
-  -- Zuwachs seit dem Anlegen, nie der Startbestand. Erledigte Ziele geben frei. Aus gespeicherten Daten (kein Goals.list: das darf hier nicht rechnen).
-  local hold = {}
-  for _, goal in ipairs(ns.db and ns.db.goals or {}) do
-    if type(goal) == "table" and goal.id == "items" and type(goal.param) == "number" and type(goal.target) == "number" then
-      local rec = ns.db.chars and ns.db.chars[goal.char]
-      if type(rec) == "table" then
-        local have = Goals.countItem(rec, goal.param)
-        local progress = have
-        if goal.span == "today" then
-          progress = Goals.gain(goal, have)
-        end
-        if progress < goal.target then -- offen
-          local want = math.min(progress, goal.target)
-          if want > (hold[goal.param] or 0) then
-            hold[goal.param] = want
-          end
-        end
-      end
+  for _, c in pairs(demand()) do
+    for id, d in pairs(c) do
+      map[id] = (map[id] or 0) + d.qty
     end
   end
-  for id, n in pairs(hold) do
-    map[id] = (map[id] or 0) + n
-  end
-  reserveMemo = map
   return map
 end
 
@@ -88,21 +117,44 @@ function Needs.reserved(id)
   return Needs.reserveMap()[id] or 0
 end
 
--- Wie viel davon gehört dem aktuellen Charakter zurückgelegt? Was andere eigene Charaktere schon decken, zählt ab.
+-- Wie viel davon gehört dem aktuellen Charakter zurückgelegt? Reihenfolge der Deckung: erst der Bestand beim Charakter des Ziels, dann bei den anderen.
+--   * Ziele des aktuellen Charakters: voll (der Bestand hier deckt sie zuerst).
+--   * Ziele anderer Charaktere: nur was bei jenem Charakter noch fehlt (bis zur Fehlmenge): das deckt der aktuelle Charakter mit ("schick es dir per Post").
+--   * Vorräte: wie Supply.reserveHere (was andere eigene Charaktere schon halten, zählt ab).
 -- others: Liste von Charakter-Datensätzen (nicht der aktuelle)
 function Needs.reservedHere(id, others)
-  local need = Needs.reserved(id)
-  if need <= 0 then
-    return 0
-  end
-  for _, rec in ipairs(others or {}) do
-    local n = Goals.countItem(type(rec) == "table" and rec or {}, id)
-    need = need - n
-    if need <= 0 then
-      return 0
+  local total = Supply.reserveHere(id, others)
+  local me = ns.charKey()
+  for key, c in pairs(demand()) do
+    local d = c[id]
+    if d then
+      if key == me then
+        total = total + d.qty
+      else
+        local rec = ns.db.chars[key]
+        local stock = type(rec) == "table" and Goals.countItem(rec, id) or 0
+        total = total + math.max(0, d.qty - stock)
+      end
     end
   end
-  return need
+  return total
+end
+
+-- Ein Satz, warum etwas zurückgehalten wird (für den Tooltip von "Wertvolles"), oder nil
+function Needs.reserveNote(id)
+  for _, c in pairs(demand()) do
+    local d = c[id]
+    if d and d.kind == "today" then
+      local details = Compat.itemDetails(id)
+      local title = string.format(L.goalItemsToday, d.goal.target, details and details.name or string.format(L.itemN, tostring(id)))
+      return string.format(L.needReserveToday, title)
+    end
+  end
+  local n = Needs.reserved(id)
+  if n > 0 then
+    return string.format(L.needReserveHeld, n)
+  end
+  return nil
 end
 
 ---------------------------------------------------------------------------
@@ -203,15 +255,15 @@ end
 --   goals Liste { uid, title, icon, rows } der Ziele mit offenem Bedarf (für die Ansicht "Nach Ziel")
 --   total was "alles kaufen" im Auktionshaus etwa kostet (Kupfer, nur Gegenstände mit bekanntem Preis, nie doppelt gezählt) oder nil
 --   noPrice wie viele zu besorgende Gegenstände dabei ohne Preis sind (nicht mitgerechnet)
-function Needs.collect()
+function Needs.collect(forKey)
   local bucket = math.floor((type(time) == "function" and time() or 0) / 60)
-  if memo and (memo.bucket == bucket or ns.inCombat()) then
+  if not forKey and memo and (memo.bucket == bucket or ns.inCombat()) then
     return memo.result
   end
   if ns.inCombat() or not ns.db then
     return emptyResult()
   end
-  local me = ns.charKey()
+  local me = forKey or ns.charKey()
   if not me then
     return emptyResult()
   end
@@ -250,7 +302,7 @@ function Needs.collect()
   local ties = {} -- erst alles zählen, dann gegen den Bestand rechnen: { row, goal } in der Reihenfolge der Ziele
   for _, entry in ipairs(Goals.list()) do
     local goal = entry.goal
-    if entry.char == me and type(goal) == "table" and entry.result and not entry.result.done and not entry.result.unavailable then
+    if entry.char == me and type(goal) == "table" and entry.result and not entry.result.unavailable then -- auch erreichte Ziele zählen: ein Vorrat oder Besitz-Ziel hält seine Ware, derselbe Bestand deckt sonst zwei Ziele zugleich
       if goal.id == "supply" then
         local rows = Supply.analyse(goal, chars, me)
         local g = goalOf(entry)
@@ -262,13 +314,15 @@ function Needs.collect()
           ties[#ties + 1] = { row, g }
         end
       elseif goal.id == "items" and type(goal.param) == "number" and type(goal.target) == "number" then
-        local want = goal.target + ((goal.span == "today" and type(goal.base) == "number") and goal.base or 0)
-        local row = rowOf(goal.param)
-        if want > row.hold then
-          row.hold = want -- zwei Ziele "habe N": das Größte zählt
+        local want = itemGoalNeed(goal, chars[me]) -- dieselbe Rechnung wie bei der Reservierung
+        if want then
+          local row = rowOf(goal.param)
+          if want > row.hold then
+            row.hold = want -- zwei Ziele "habe N": das Größte zählt
+          end
+          row.primary = true
+          ties[#ties + 1] = { row, goalOf(entry) }
         end
-        row.primary = true
-        ties[#ties + 1] = { row, goalOf(entry) }
       end
     end
   end
@@ -362,7 +416,9 @@ function Needs.collect()
       result.goals[#result.goals + 1] = { uid = goal.uid, title = goal.title, icon = goal.icon, rows = shown }
     end
   end
-  memo = { bucket = bucket, result = result }
+  if not forKey then
+    memo = { bucket = bucket, result = result }
+  end
   return result
 end
 
@@ -403,6 +459,10 @@ local function cutWords(text, max)
   local space = string.find(cut, " [^ ]*$")
   if space and space > 1 then
     cut = string.sub(cut, 1, space - 1)
+  end
+  for _ = 1, 3 do
+    cut = string.gsub(cut, "%s*·$", "") -- nie auf einem Trennpunkt enden
+    cut = string.gsub(cut, "[%s,;:]+$", "")
   end
   return cut .. "…"
 end

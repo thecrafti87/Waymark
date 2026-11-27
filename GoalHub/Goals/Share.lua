@@ -278,7 +278,7 @@ local function cutBytes(text, max)
   return cut
 end
 
--- Aus dem Text eine einzige Zeile für den Chat: Zeilenumbrüche werden " | ", höchstens GUILD_MAX Bytes
+-- Aus dem Text eine einzige Zeile für den Chat: Zeilenumbrüche werden " · " (ein senkrechter Strich wäre im Chat ein Steuerzeichen), höchstens GUILD_MAX Bytes
 function Share.guildLine(text)
   text = tostring(text or "")
   text = string.gsub(text, "|", "/") -- ein senkrechter Strich ist im Chat ein Steuerzeichen

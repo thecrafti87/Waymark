@@ -431,11 +431,28 @@ local function replaceAll(text, from, to)
       break
     end
     -- nur ganze Wörter: davor und danach darf kein Buchstabe, keine Ziffer und kein Umlaut stehen
+    -- Satzzeichen aus UTF-8 (Anführungszeichen, Gedankenstrich, Mittelpunkt, « ») zählen nicht als Buchstaben
+    local function punctAt(chunk)
+      return string.find(chunk, "^\226\128") ~= nil or chunk == "\194\183" or chunk == "\194\171" or chunk == "\194\187"
+    end
     local function wordChar(c)
       return c ~= "" and (string.find(c, "[%w_]") ~= nil or string.byte(c) >= 128)
     end
-    local before, after = a > 1 and string.sub(text, a - 1, a - 1) or "", string.sub(text, b + 1, b + 1)
-    if wordChar(before) or wordChar(after) then
+    local beforeWord, afterWord
+    if a > 1 then
+      local three, two = string.sub(text, a - 3, a - 1), string.sub(text, a - 2, a - 1)
+      beforeWord = wordChar(string.sub(text, a - 1, a - 1)) and not (punctAt(string.sub(three, 1, 2)) and #three == 3) and not punctAt(two)
+    end
+    local nextChunk = string.sub(text, b + 1, b + 2)
+    local after = string.sub(text, b + 1, b + 1)
+    if punctAt(nextChunk) then
+      afterWord = false
+    elseif after == "s" and not wordChar(string.sub(text, b + 2, b + 2)) then
+      afterWord = false -- Genitiv: "Waldläufers": der Name wird ersetzt, das s bleibt
+    else
+      afterWord = wordChar(after)
+    end
+    if beforeWord or afterWord then
       out[#out + 1] = string.sub(text, position, b)
     else
       out[#out + 1] = string.sub(text, position, a - 1)

@@ -318,7 +318,10 @@ local function evaluate(goal, ctx)
       title = title, progress = ticked and 1 or 0, done = ticked, steps = {},
       summary = ticked and L.socManualDone or L.socCannotCount,
     }
-    if not ticked then
+    if ticked then
+      -- der Haken bleibt als erledigter Schritt sichtbar: ein Klick darauf fragt nach und nimmt ihn zurück
+      result.steps[1] = { key = "social", kind = "other", manual = true, done = true, ticked = true, benefit = 0, title = title }
+    else
       result.steps[1] = { key = "social", kind = "other", manual = true, done = false, benefit = 20, title = string.format(L.stepSocialManual, title), hint = L.socCannotHint }
     end
     return result
@@ -345,7 +348,10 @@ local function evaluate(goal, ctx)
   -- Zählt es im Spiel nicht (das Ereignis kommt nie an), hilft der Haken von Hand: er gilt immer zusätzlich
   local ticked = type(goal.ticks) == "table" and goal.ticks.social == true
   if ticked and current < target then
-    return { title = title, progress = 1, done = true, steps = {}, summary = L.socManualDone }
+    return {
+      title = title, progress = 1, done = true, summary = L.socManualDone,
+      steps = { { key = "social", kind = "other", manual = true, done = true, ticked = true, benefit = 0, title = title } },
+    }
   end
   local result = {
     title = title, progress = clamp01(current / target), done = current >= target, steps = {},

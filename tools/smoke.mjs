@@ -19102,6 +19102,8 @@ function ablaufP170_KarteQuest(env) {
   env.exec("Mock.completedQuests = {} Mock.userWaypoint = nil");
   env.exec("C_Map.GetUserWaypoint = nil");
   env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest')");
+  same("P170 ohne Lese-Funktion fragt GoalHub nach, statt einen vorhandenen Punkt still zu ersetzen", [env.ev("ns.Hub.ui.confirm:IsShown()"), p170Wp(env)], [true, false]);
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
   const callsBefore = env.ev("#Mock.waypointCalls");
   same("P170 ohne Lese-Funktion kann GoalHub den Punkt nicht als eigenen erkennen: er wird nie entfernt", [env.ev("(function() local ok, why = ns.Waypoint.clear() return { ok, why } end)()"), env.ev("#Mock.waypointCalls") - callsBefore], [[false, "wpNoApi"], 0]);
   env.clean("P170 Karte Quest");
@@ -19271,9 +19273,8 @@ function ablaufP170_Besorgen(env) {
   same("P170 Umschalter: zurück nach Gegenstand", env.ev("ns.Needs.view"), "item");
 
   // Reservierung: gemeinsam für Wertvolles
-  same("P170 Reservierung: Needs.reserved(7001) = Vorrat 10 + was das offene Sammelziel schon hält (5)", env.ev("ns.Needs.reserved(7001)"), 15);
+  same("P170 Reservierung: Needs.reserved(7001) = Vorrat 10 + Sammelziel 20", env.ev("ns.Needs.reserved(7001)"), 30);
   const valuables = () => env.ev("(function() ns.Treasures.invalidate() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 7001 then return true end end return false end)()");
-  env.exec("ns.db.chars['Twink-Testrealm'].bank = {} ns.Needs.invalidate()"); // sonst deckt der Bestand des Twinks die Reserve schon
   same("P170 Wertvolles bietet nichts an, was die Ziele brauchen", valuables(), false);
   env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate() ns.Treasures.invalidate()");
   same("P170 ohne die Ziele ist es wieder verkäuflich (die Reservierung war der Grund)", valuables(), true);
@@ -19597,25 +19598,8 @@ function ablaufP170_Gutachten(env) {
   env.exec("Mock.guild = true Mock.sentChat = {}");
   same("P170 H1: die gesendete Zeile kommt an und enthält kein '|'", [env.ev("(function() local ok = ns.Share.sendGuild(ns.Share.guildLine('Ziel a|b\\nZiel c')) return ok end)()"), env.ev("Mock.sentChat[1][1]").includes("|")], [true, false]);
 
-  // M1: Reservierung nur für offene Ziele, bei Heute-Zielen nur der Zuwachs, bei anderen Charakteren nur deren Bestand
-  env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate()");
-  const g1 = make(env, { id: "items", span: "long", param: 7001, target: 20 }).goal;
-  same("P170 M1: ein offenes Sammelziel reserviert, was schon da ist (5 von 20)", env.ev("ns.Needs.reserved(7001)"), 5);
-  env.exec(`ns.db.chars[ns.charKey()].bags[1].count = 25 ns.Goals.invalidate() ns.Needs.invalidate()`);
-  same("P170 M1: ist das Ziel erledigt (25 von 20), gibt es alles frei", env.ev("ns.Needs.reserved(7001)"), 0);
-  env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate()");
-  env.exec("ns.db.chars[ns.charKey()].bags[#ns.db.chars[ns.charKey()].bags + 1] = { id = 7002, count = 100, bag = 0, slot = 2, bound = false } ns.Goals.invalidate()");
-  make(env, { id: "items", span: "today", param: 7002, target: 50 });
-  same("P170 M1: ein Heute-Ziel mit 100 im Bestand reserviert nichts (der Startbestand zählt nie)", env.ev("ns.Needs.reserved(7002)"), 0);
-  env.exec("ns.db.chars[ns.charKey()].bags[2].count = 110 ns.Goals.invalidate() ns.Needs.invalidate()");
-  same("P170 M1: nach 10 neuen Stück reserviert es genau den Zuwachs (10)", env.ev("ns.Needs.reserved(7002)"), 10);
-  env.exec("ns.db.chars[ns.charKey()].bags[2].count = 160 ns.Goals.invalidate() ns.Needs.invalidate()");
-  same("P170 M1: ist der Zuwachs erreicht (60 von 50), gibt es frei", env.ev("ns.Needs.reserved(7002)"), 0);
-  env.exec(`ns.db.goals = {} table.insert(ns.db.goals, { id = "items", uid = "fremd1", char = "Twink-Testrealm", span = "long", param = 7001, target = 20, created = 1 }) ns.Goals.invalidate() ns.Needs.invalidate()`);
-  same("P170 M1: das Ziel eines anderen Charakters reserviert nur, was bei jenem liegt (12 in der Bank)", env.ev("ns.Needs.reserved(7001)"), 12);
-
   // N1: Namen nur als ganze Wörter ersetzen
-  same("P170 N1: nur ganze Wörter werden ersetzt, nicht mitten im Wort", env.ev("ns.Diagnose.scrub('Waldläufer sagt Waldläufers xWaldläufer')"), "Charakter 2 sagt Waldläufers xWaldläufer");
+  same("P170 N1: ganze Wörter (auch im Genitiv) werden ersetzt, nicht mitten im Wort", env.ev("ns.Diagnose.scrub('Waldläufer sagt Waldläufers xWaldläufer')"), "Charakter 2 sagt Charakter 2s xWaldläufer");
 
   // N6: bei schreibgeschützten Daten kommt ein entfernter Punkt nicht zurück
   if (env.variant === "modern") {
@@ -19630,13 +19614,65 @@ function ablaufP170_Gutachten(env) {
 function ablaufP170_GutachtenKannWeg(env) {
   kannWegBoot(env);
   const names = () => kannWeg(env).map((f) => f.title);
-  ok("P170 M1: ohne Ziel steht der Unbekannte Schlüssel bei 'Kann weg'", names().includes("Unbekannter Schlüssel"), names());
-  const g = make(env, { id: "items", span: "long", param: 9104, target: 50 }).goal;
+  const shown = () => names().includes("Unbekannter Schlüssel");
+  const count = env.ev("(function() local n = 0 for _, i in ipairs(ns.db.chars[ns.charKey()].bags) do if i.id == 9104 then n = n + i.count end end return n end)()");
+  ok("P170 Kann weg: ohne Ziel steht der Unbekannte Schlüssel da", shown(), names());
+  const hold = make(env, { id: "items", span: "long", param: 9104, target: 1 }).goal;
   env.exec("ns.Treasures.invalidate()");
-  ok("P170 M1: ein offenes Sammelziel auf denselben Gegenstand nimmt ihn aus 'Kann weg' aus", g !== null && !names().includes("Unbekannter Schlüssel"), names());
-  env.exec(`ns.Goals.update(${JSON.stringify(g.uid)}, { target = 1 }) ns.Treasures.invalidate()`);
-  ok("P170 M1: ist das Ziel erledigt, erscheint er wieder", names().includes("Unbekannter Schlüssel"), names());
+  ok("P170 Kann weg: ein Besitz-Ziel hält die Ware zurück, auch wenn es erreicht ist (Ziel 1, hält " + count + ")", hold !== null && !shown(), names());
+  env.exec(`ns.Goals.removeUid(${JSON.stringify(hold.uid)}) ns.Treasures.invalidate()`);
+  ok("P170 Kann weg: erst wenn das Ziel gelöscht ist, erscheint er wieder", shown(), names());
+  const today = make(env, { id: "items", span: "today", param: 9104, target: 5 }).goal;
+  env.exec("ns.Treasures.invalidate()");
+  ok("P170 Kann weg: ein offenes Heute-Ziel hält die Ware (samt Startbestand) zurück", today !== null && !shown(), names());
+  env.exec(`local rec = ns.db.chars[ns.charKey()] for _, i in ipairs(rec.bags) do if i.id == 9104 then i.count = i.count + 5 end end ns.Goals.invalidate() ns.Treasures.invalidate()`);
+  ok("P170 Kann weg: ist das Heute-Ziel erreicht (5 mehr), gibt es die Ware frei", shown(), names());
   env.clean("P170 Gutachten Kann weg");
+}
+
+// Reservierung: dieselbe Bedarfsrechnung für Wertvolles, Kann weg und Besorgen. Jeder Fall: reserviert (hier), angeboten (Wertvolles, hier), Fehlmenge und
+// "holen" aus Besorgen. Mit P170_TABLE=1 steht die Tabelle in der Ausgabe.
+function ablaufP170_Reservierung(env) {
+  p170NeedsEnv(env);
+  const TW = "Twink-Testrealm";
+  const state = (key) => env.ev(`(function() ns.Goals.invalidate() ns.Needs.invalidate() ns.Treasures.invalidate()
+    local offered = 0 for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 7001 and f.value then offered = math.floor(f.value / 30000) end end
+    local lack, move = 0, 0 for _, r in ipairs(ns.Needs.collect(${key ? JSON.stringify(key) : "nil"}).rows) do if r.id == 7001 then lack, move = r.lack, r.toMove end end
+    return { ns.Treasures.context().shared.reserveFor(7001), offered, lack, move } end)()`);
+  const setup = (mine, twink = 0) => env.exec(`ns.db.goals = {}
+    local me, tw = ns.db.chars[ns.charKey()], ns.db.chars["Twink-Testrealm"]
+    me.bags = { { id = 7001, count = ${mine}, bag = 0, slot = 1, bound = false } }
+    tw.bank = ${twink > 0 ? `{ { id = 7001, count = ${twink}, bag = 5, slot = 1, bound = false } }` : "{}"}
+    ns.Goals.invalidate()`);
+  const rows = [];
+  const check = (name, expected, actual) => { rows.push([name, ...actual]); same(`P170 Reservierung ${name}: [reserviert, angeboten, fehlt, holen]`, actual, expected); };
+  setup(5);
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  check("a Ziel 20, hält 5", [20, 0, 15, 0], state());
+  setup(50);
+  make(env, { id: "items", span: "long", param: 7001, target: 30 });
+  check("b Ziel 30, hält 50", [30, 20, 0, 0], state());
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  check("b2 Ziel gelöscht, hält 50", [0, 50, 0, 0], state());
+  setup(100);
+  make(env, { id: "items", span: "today", param: 7001, target: 20 });
+  env.exec("ns.db.chars[ns.charKey()].bags[1].count = 105");
+  check("c1 heute 20, Start 100, jetzt 105", [120, 0, 15, 0], state());
+  env.exec("ns.db.chars[ns.charKey()].bags[1].count = 130");
+  check("c2 heute 20, Start 100, jetzt 130 (erreicht)", [0, 130, 0, 0], state());
+  for (const have of [15, 25]) {
+    setup(have);
+    make(env, { id: "items", span: "long", param: 7001, target: 20 });
+    env.exec("ns.Supply.save(nil, 'V" + have + "', nil, { [7001] = 10 })");
+    check(`e Vorrat 10 + Ziel 20, hält ${have}`, [30, 0, 30 - have, 0], state());
+  }
+  setup(50);
+  env.exec(`table.insert(ns.db.goals, { id = "items", uid = "twinkziel", char = "Twink-Testrealm", span = "long", param = 7001, target = 30, created = 1 }) ns.Goals.invalidate()`);
+  check("f Twink-Ziel 30, Hauptcharakter hält 50", [30, 20, 0, 0], state());
+  same("P170 Reservierung f: aus Sicht des Twinks fehlt nichts, 30 sind beim Hauptcharakter zu holen (Besorgen)", env.ev(`(function() for _, r in ipairs(ns.Needs.collect(${JSON.stringify(TW)}).rows) do if r.id == 7001 then return { r.lack, r.toMove, r.way.key } end end end)()`), [0, 30, "mail"]);
+  for (const r of rows) ok(`P170 Reservierung ${r[0]}: Fehlmenge und Angebotenes widersprechen sich nicht`, !((r[3] > 0 || r[4] > 0) && r[2] > 0), r);
+  if (process.env.P170_TABLE && env.variant === "modern") console.log("TABELLE", JSON.stringify(rows));
+  env.clean("P170 Reservierung");
 }
 
 function ablaufP170_GutachtenSozial(env) {
@@ -19698,10 +19734,68 @@ function ablaufP170_GutachtenZeile(env) {
   p170NeedEntries(env);
   const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, table.concat(en.tip, ' | ') } end end end)()");
   ok("P170 N7: die Unterzeile nennt zuerst 'Liegt bei', dann 'Für'; der lange Weg-Satz steht nur im Tooltip", info[0].indexOf("Liegt bei") >= 0 && info[0].indexOf("Liegt bei") < info[0].indexOf("Für:") && !/Auktionshaus:/.test(info[0]) && /Auktionshaus:/.test(info[1]), info);
-  ok("P170 N8: der Tooltip sagt, dass Vorrat und Sammelziel zusammengezählt werden", /Vorräten und Sammelzielen/.test(info[1]), info[1]);
+  ok("P170 N8: der Tooltip sagt, dass Vorrat und Sammelziel zusammengezählt werden", /Vorräte und Sammelziele/.test(info[1]), info[1]);
   same("P170 N5: der Satz zum fehlenden Ort sagt 'beim nächsten Farmen'", /beim nächsten Farmen/.test(env.ev("ns.L.wpNoPlace")), true);
   env.clean("P170 Gutachten Zeile");
 }
+
+function ablaufP170_Reste(env) {
+  p170NeedsEnv(env);
+  // Reservierungsgrund im Tooltip von Wertvolles: Heute-Ziel (Start 100, jetzt 110, der Twink hält 20)
+  env.exec(`ns.db.goals = {} ns.db.chars[ns.charKey()].bags = { { id = 7001, count = 100, bag = 0, slot = 1, bound = false } }
+    ns.db.chars["Twink-Testrealm"].bank = { { id = 7001, count = 20, bag = 5, slot = 1, bound = false } } ns.Goals.invalidate()`);
+  make(env, { id: "items", span: "today", param: 7001, target: 20 });
+  env.exec("ns.db.chars[ns.charKey()].bags[1].count = 110 ns.Goals.invalidate() ns.Needs.invalidate() ns.Treasures.invalidate()");
+  const line = () => env.ev("(function() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 7001 then return f.reserveLine or false end end return 'kein Fund' end)()");
+  ok("P170 Wertvolles: der Grund steht da: 'Für dein Ziel „…“ zurückgehalten, bis es heute geschafft ist.'", /^Für dein Ziel „.*Mithrilbarren.*“ zurückgehalten, bis es heute geschafft ist\.$/.test(line()), line());
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Treasures.invalidate()");
+  ok("P170 Wertvolles: der Grund auch auf Englisch", /^Held back for your goal ".*" until you have reached it today\.$/.test(line()), line());
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  // Besitz-Ziel: der allgemeine Satz
+  env.exec(`ns.db.goals = {} ns.db.chars[ns.charKey()].bags[1].count = 50 ns.Goals.invalidate()`);
+  make(env, { id: "items", span: "long", param: 7001, target: 30 });
+  env.exec("ns.Needs.invalidate() ns.Treasures.invalidate()");
+  same("P170 Wertvolles: bei einem Besitz-Ziel steht 'Für deine Ziele zurückgehalten: N Stück.'", line(), "Für deine Ziele zurückgehalten: 30 Stück.");
+
+  // Besorgen: die Unterzeile bricht nie auf ' ·…' ab
+  env.exec("ns.db.goals = {} ns.db.chars[ns.charKey()].bags[1].count = 5 ns.Goals.invalidate()");
+  for (let i = 1; i <= 4; i++) env.exec(`ns.Supply.save(nil, 'Vorrat für den großen Raid der Gilde Nummer ${i}', nil, { [7001] = 10 })`);
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  p170NeedEntries(env);
+  const reason = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return en.reason end end end)()");
+  ok("P170 Besorgen: lange Unterzeile endet nicht auf ' ·…', ',…' oder einem Leerzeichen vor '…'", !/[ ·,;:]…$/.test(reason) && !/·$/.test(reason), reason);
+
+  // Soziales Ziel von Hand: der Haken bleibt als erledigter Schritt sichtbar und lässt sich zurücknehmen
+  if (env.variant === "modern") {
+    const t = make(env, { id: "social", span: "long", param: "trades", target: 3 }).goal;
+    env.exec(`ns.Goals.tickStep('${t.uid}', 'social', true)`);
+    const st = env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == '${t.uid}' then local s = e.result.steps[1] return { e.result.done == true, s ~= nil and s.done == true, s ~= nil and s.manual == true } end end end)()`);
+    same("P170 Handel von Hand abgehakt: das Ziel ist erledigt, der Schritt bleibt als erledigt und von Hand sichtbar", st, [true, true, true]);
+    env.exec(`ns.Goals.tickStep('${t.uid}', 'social', false)`);
+    same("P170 der Haken lässt sich zurücknehmen", p170Soc(env, t.uid)[2], false);
+  }
+  env.clean("P170 Reste");
+}
+
+function ablaufP170_ResteKarte(env) {
+  if (env.variant !== "modern") return;
+  p170Setup(env);
+  env.exec("Mock.userSetWaypoint(1413, 0.1, 0.9) Mock.mapCan = false");
+  p170StepButton(env);
+  p170ClickStep(env);
+  env.clearChat();
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("P170 Fehlschlag nach 'Ersetzen' wird gemeldet (Karte ohne Punkt), der Punkt des Spielers bleibt", [env.chat().includes("Auf dieser Karte lässt sich kein Punkt setzen."), p170Wp(env)], [true, { map: 1413, x: 0.1, y: 0.9 }]);
+  env.exec("Mock.mapCan = true");
+  p170ClickStep(env);
+  env.exec("ns.Hub.ui.confirm:Hide()");
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("P170 ein später gedrücktes 'Ersetzen' setzt keinen Kartenpunkt mehr", p170Wp(env), { map: 1413, x: 0.1, y: 0.9 });
+  ok("P170 der Tooltip nennt die Rückfrage", /fragt GoalHub vorher nach/.test(env.ev("ns.L.wpTip")));
+  same("P170 Namen in Anführungszeichen, « » und im Genitiv werden ersetzt", env.ev("ns.Diagnose.scrub('„Waldläufer“ und «Waldläufer» und Waldläufers Wald')"), "„Charakter 1“ und «Charakter 1» und Charakter 1s Wald");
+  env.clean("P170 Reste Karte");
+}
+
 
 const PLAN = [
   [ablauf01Start, BOTH],
@@ -20008,6 +20102,9 @@ const PLAN = [
   [ablaufP170_FehlerMelden, BOTH], // 0.17.0 Fehler melden: Fehlerprotokoll, Text ohne Namen, Fenster, Kampf
   [ablaufP170_Gutachten, BOTH], // 0.17.0 nach dem Gutachten: Chatzeile, Reservierung, Namen, schreibgeschützter Speicher
   [ablaufP170_GutachtenKannWeg, BOTH], // 0.17.0 nach dem Gutachten: Kann weg mit Reservierung
+  [ablaufP170_Reservierung, BOTH], // 0.17.0 Reservierung: eine Bedarfsrechnung für Wertvolles, Kann weg und Besorgen
+  [ablaufP170_Reste, BOTH], // 0.17.0 Reservierungsgrund, Unterzeile, Haken von Hand sichtbar
+  [ablaufP170_ResteKarte, BOTH], // 0.17.0 Fehlschlag nach Ersetzen, Rückfrage verfällt, Namen in Anführungszeichen
   [ablaufP170_GutachtenSozial, BOTH], // 0.17.0 nach dem Gutachten: Haken von Hand, zweites Handelssignal, Emotes im Kampf
   [ablaufP170_GutachtenKarte, BOTH], // 0.17.0 nach dem Gutachten: Rückfrage vor dem Ersetzen eines fremden Kartenpunkts
   [ablaufP170_GutachtenZeile, BOTH], // 0.17.0 nach dem Gutachten: Unterzeile von Besorgen, Texte

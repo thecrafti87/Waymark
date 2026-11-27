@@ -1806,6 +1806,9 @@ local function rowTooltip(row)
     if find.sellHint then
       lines[#lines + 1] = find.sellHint -- 0.16.2: wo sich der Verkauf lohnt
     end
+    if find.reserveLine then
+      lines[#lines + 1] = find.reserveLine -- 0.17.0: für welches Ziel etwas zurückgehalten wird
+    end
     if find.sourceLine then
       lines[#lines + 1] = find.sourceLine -- 0.16.2: woher der Preis kommt (Scan mit Alter, Auctionator, dein Preis, Händler)
     end
@@ -3437,6 +3440,7 @@ local function buildConfirm()
   ui.confirmText:SetPoint("TOP", ui.confirm, "TOP", 0, -16)
   ui.confirmText:SetWidth(300)
   ui.confirmYes = newButton(ui.confirm, 130, 24, function()
+    local pendingWaypoint = state.confirmWaypoint -- vor dem Schließen merken: OnHide leert es
     ui.confirm:Hide()
     if state.confirmMode == "switch" then
       local key = state.confirmStart
@@ -3448,7 +3452,7 @@ local function buildConfirm()
       return
     end
     if state.confirmMode == "waypoint" then
-      local fn = state.confirmWaypoint
+      local fn = pendingWaypoint
       state.confirmWaypoint = nil
       if fn then
         ns.safe("hub:waypoint", fn)
@@ -3489,6 +3493,9 @@ local function buildConfirm()
     ui.confirm:Hide()
   end)
   ui.confirmNo:SetPoint("BOTTOMRIGHT", ui.confirm, "BOTTOMRIGHT", -20, 14)
+  ui.confirm:SetScript("OnHide", function()
+    state.confirmWaypoint = nil -- 0.17.0: eine geschlossene Rückfrage setzt später keinen Kartenpunkt
+  end)
   ui.confirm:Hide()
 end
 
