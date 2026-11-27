@@ -1348,10 +1348,14 @@ const SCENES = [
       stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame", "GoalHubFarmMenu"], title: "Farm Menü" }) });
       env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide() ns.Farm.ignore(9004) ns.Farm.ignore(9005) ns.Farm.setOwnPrice(9007, 120) ns.Farm.setOwnPrice(9001, 310) ns.FarmPage.openSettings()");
       stages.push({ title: "Einstellungen des Reiters (Ignorierliste und eigene Preise einsehbar)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame"], title: "Farm Einstellungen" }) });
-      // "Alle zusammen" ohne laufende Sitzung: Summe und Startknopf
-      env.exec("ns.FarmPage.ui.settings.frame:Hide() ns.Farm.clearIgnored() ns.Farm.clearOwnPrices() ns.Farm.stop() ns.db.settings.farm.scope = 'all' ns.Hub.setTab('farm') ns.Hub.refresh() ns.Hub.scrollTo(0)");
+      // 0.16.2: eine frühere Sitzung aus Gold geöffnet (Fortsetzen, Zurück zu Gold, Umbenennen, Löschen), danach "Alle Sitzungen zusammen" (über Deine Ausbeute)
+      env.exec("ns.FarmPage.ui.settings.frame:Hide() ns.Farm.clearIgnored() ns.Farm.clearOwnPrices() ns.Farm.stop() ns.Hub.setTab('farm') ns.Hub.refresh() ns.Hub.scrollTo(0)");
+      env.exec(`ns.GoldPage.openSession(ns.Farm.list()[1].id)`);
       env.advance(1);
-      stages.push({ title: "Reiter Farmen: Alle zusammen, keine Sitzung läuft (Startknopf neben der Summe)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen alle" }) });
+      stages.push({ title: "Reiter Farmen: eine frühere Sitzung, aus Gold geöffnet (Fortsetzen, Zurück zu Gold, Umbenennen, Löschen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Sitzung" }) });
+      env.exec("ns.GoldPage.openAll()");
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: Alle Sitzungen zusammen (aus „Deine Ausbeute“ geöffnet), keine Sitzung läuft (Startknopf neben „Zurück zu Gold“)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen alle" }) });
       return stages;
     },
   },
@@ -1542,9 +1546,6 @@ const SCENES = [
       toHeading("das kannst du farmen");
       env.advance(1);
       stages.push({ title: "Reiter Gold: weiter unten (Das kannst du farmen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold farmen" }) });
-      env.exec("ns.Hub.scrollTo(1000)");
-      env.advance(1);
-      stages.push({ title: "Reiter Gold: ganz unten (Aus deinen Farm-Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Sitzungen" }) });
       // Viele Daten: Sitzungen mit Farmplätzen, Konkurrenz-Proben und Tagesabschnitten (0.16.0)
       const spotsWorld = [
         // Sitzung: Tage zurück, Plätze [Gebiet, Teilgebiet, Sekunden, Gegner, Leerlauf, Münzen, Proben, mit Fremden, höchstens, vergeben, Tagesabschnitt]

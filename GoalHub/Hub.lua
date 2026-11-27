@@ -985,16 +985,6 @@ local function placeButtons(row, mode)
     row.star:SetWidth(62)
     row.star:SetPoint("RIGHT", row, "RIGHT", -174, 0)
     row.star.goalhubOffset = 174
-  elseif mode == "fsession" then
-    -- 0.9.0 frühere Sitzung: Fortsetzen, Umbenennen, Löschen
-    row.hide:SetWidth(66)
-    row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
-    row.down:SetWidth(90)
-    row.down:SetPoint("RIGHT", row, "RIGHT", -70, 0)
-    row.down.goalhubOffset = 70
-    row.show:SetWidth(80)
-    row.show:SetPoint("RIGHT", row, "RIGHT", -164, 0)
-    row.show.goalhubOffset = 164
   elseif mode == "carry" then
     row.hide:SetWidth(100)
     row.hide:SetPoint("RIGHT", row, "RIGHT", 0, 0)
@@ -1422,7 +1412,7 @@ end
 
 -- Dunkel: Arten von Zeilen mit Unterlage (eine Karte: etwas hellere Fläche mit feiner Goldlinie, row.card) und mit
 -- wachsender Höhe (bookLayout)
-local PLATE_KINDS = { loot = true, ctype = true, fsession = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
+local PLATE_KINDS = { loot = true, ctype = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
 
 -- Platz, den die sichtbaren Schaltflächen rechts in der Zeile brauchen (0 ohne Schaltflächen)
 local function buttonSpan(row)
@@ -1459,7 +1449,6 @@ local BOOK_SYMBOLS = {
   plan = { hide = "moon" }, -- 0.11.1: "Heute nicht" hat ein eigenes Symbol (Mond); das Kreuz bleibt dem Entfernen vorbehalten
   active = { hide = "cross" }, -- bei "Nein, läuft noch" (goneAt) bleibt es ein Textknopf, siehe bookSymbols
   find = { hide = "cross" },
-  fsession = { down = "edit", hide = "cross" },
   role = { hide = "more" },
 }
 Hub.BOOK_SYMBOLS = BOOK_SYMBOLS
@@ -1507,7 +1496,7 @@ end
 -- Dunkel: die Schaltflächen einer Karte sitzen rechts außen auf einer Linie. Textknöpfe sind alle gleich breit (die Breite der breitesten
 -- Beschriftung, mindestens base), Symbolknöpfe quadratisch (22). Bei Zielen hat jeder Knopf seinen festen Platz, auch wenn er fehlt (Hoch beim
 -- ersten, Runter beim letzten Ziel), damit der Stern in jeder Zeile in derselben Spalte steht.
-local BUTTON_BASE = { goal = 60, fsession = 80, budget = 100, carry = 120 }
+local BUTTON_BASE = { goal = 60, budget = 100, carry = 120 }
 
 local function bookButtons(row, entry)
   local any = false
@@ -1519,7 +1508,7 @@ local function bookButtons(row, entry)
   if not any then
     return
   end
-  local width = BUTTON_BASE[entry.kind == "goal" and "goal" or (entry.kind == "fsession" and "fsession" or (entry.kind == "carry" and "carry" or "other"))] or 84
+  local width = BUTTON_BASE[entry.kind == "goal" and "goal" or (entry.kind == "carry" and "carry" or "other")] or 84
   for _, name in ipairs(BUTTON_NAMES) do
     local button = row[name]
     local label = button.goalhubLabel
@@ -1703,7 +1692,7 @@ local function fillRow(row, entry)
     fillRestHeading(row)
   elseif entry.kind == "gostand" then
     fillGoStandRow(row)
-  elseif entry.kind == "loot" or entry.kind == "fsession" or entry.kind == "ctype" then
+  elseif entry.kind == "loot" or entry.kind == "ctype" then
     ns.FarmPage.fill(row, entry)
   elseif entry.kind == "gold" then
     ns.GoldPage.fill(row, entry)
@@ -1781,7 +1770,7 @@ local function rowTooltip(row)
     lines[#lines + 1] = L.tipGoalCard
     lines[#lines + 1] = L.tipGoalRightClick
     return lines
-  elseif entry.kind == "loot" or entry.kind == "fsession" or entry.kind == "ctype" then
+  elseif entry.kind == "loot" or entry.kind == "ctype" then
     return ns.FarmPage.tooltip(entry)
   elseif entry.kind == "gold" then
     return ns.GoldPage.tooltip(entry)
@@ -1922,10 +1911,6 @@ local function buildRow(index)
     if not entry then
       return
     end
-    if entry.kind == "fsession" then
-      ns.FarmPage.onButton(entry, "show")
-      return
-    end
     if entry.kind == "gold" then
       ns.GoldPage.onButton(entry)
       return
@@ -1989,10 +1974,6 @@ local function buildRow(index)
   end)
   row.down = newRowButton(row, 24, 20, function()
     local entry = row.entry
-    if entry and entry.kind == "fsession" then
-      ns.FarmPage.onButton(entry, "down")
-      return
-    end
     if entry and entry.kind == "addgoal" then
       if ns.ShareWindow then
         ns.ShareWindow.open()
@@ -2010,10 +1991,6 @@ local function buildRow(index)
   row.hide = newRowButton(row, 100, 20, function()
     local entry = row.entry
     if not entry then
-      return
-    end
-    if entry.kind == "fsession" then
-      ns.FarmPage.onButton(entry, "hide")
       return
     end
     if row.hideMode == "forget" and entry.kind == "char" then
@@ -2092,9 +2069,7 @@ local function buildRow(index)
     return L.tipFavorite
   end)
   symbolTip(row.show, function()
-    if row.hideMode == "fsession" then
-      return L.farmTipContinue
-    elseif row.hideMode == "gold" then
+    if row.hideMode == "gold" then
       return L.goldTipShow
     elseif row.hideMode == "goldgo" then
       return (row.entry and row.entry.actionTip) or L.goldTipGo
@@ -2119,9 +2094,7 @@ local function buildRow(index)
     return L.tipShow
   end)
   symbolTip(row.down, function()
-    if row.hideMode == "fsession" then
-      return L.farmTipRename
-    elseif row.hideMode == "budget" then
+    if row.hideMode == "budget" then
       return Hub.budgetTip()
     elseif row.hideMode == "addgoal" then
       return L.shareIntro -- 0.15.0: "Ziele teilen" sagt, wofür es ist
@@ -2129,9 +2102,7 @@ local function buildRow(index)
     return Theme.book() and L.tipDownBook or L.tipDown
   end)
   symbolTip(row.hide, function()
-    if row.hideMode == "fsession" then
-      return L.farmTipDelete
-    elseif row.hideMode == "forget" then
+    if row.hideMode == "forget" then
       return L.tipForget
     elseif row.hideMode == "goal" then
       return L.tipRemoveGoal
@@ -2198,7 +2169,7 @@ local function buildRow(index)
       elseif entry and entry.kind == "restheading" then
         state.restOpen = not state.restOpen
         Hub.refresh()
-      elseif entry and (entry.kind == "loot" or entry.kind == "fsession") then
+      elseif entry and entry.kind == "loot" then
         ns.FarmPage.onClick(entry, button)
       elseif entry and entry.kind == "gold" and entry.sessionId and button ~= "RightButton" then
         ns.GoldPage.openSession(entry.sessionId) -- 0.16.0: eine Sitzung in der Liste der Gold-Auswertung öffnet sich im Reiter Farmen

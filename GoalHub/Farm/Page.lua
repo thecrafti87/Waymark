@@ -1,9 +1,10 @@
 local ADDON, ns = ...
 
 -- Reiter "Farmen" im Hauptfenster (0.9.0). Oben ein fester Kopf (Zusammenfassung, drei Kacheln, Knöpfe, Filter), darunter die gewohnte Liste
--- des Hauptfensters mit den Abschnitten "Beute", "Gegnertypen" (0.12.2) und "Frühere Sitzungen" (Zeilenarten "loot", "ctype" und "fsession", gezeichnet von Hub.lua mit Hilfe
--- dieser Datei). Dazu: das Rechtsklick-Menü der Beute (nicht mitzählen, eigener Preis), die Einstellungen des Reiters und die Rückfragen
--- (umbenennen, löschen), die das Eingabefeld der Leiste "Meine Ziele" nutzen (GoalBar.dialog).
+-- des Hauptfensters mit dem Abschnitt "Beute" (Zeilenart "loot", gezeichnet von Hub.lua mit Hilfe dieser Datei). Der Reiter zeigt EINE Sitzung (die laufende,
+-- eine aus Gold geöffnete oder, über "Deine Ausbeute", die Beute aller Sitzungen zusammen). Seit 0.16.2 stehen Gegnertypen (typeEntries, gezeichnet in Gold),
+-- die Liste der Sitzungen und die Auswertung im Reiter Gold; hier steht nur ein Verweis. Dazu: das Rechtsklick-Menü der Beute (nicht mitzählen, eigener Preis),
+-- die Einstellungen des Reiters und die Rückfragen (umbenennen, löschen), die das Eingabefeld der Leiste "Meine Ziele" nutzen (GoalBar.dialog).
 -- Im Kampf öffnet das Hauptfenster nicht; die Zahlen kommen aus der Sitzung (Farm.stats), nichts wird aus dem Spiel gelesen.
 
 local Compat = ns.Compat
@@ -122,25 +123,10 @@ function Page.collect(entries)
       entries[#entries + 1] = { kind = "loot", other = stats.other }
     end
   end
-  -- 0.16.2: die Gegnertypen stehen im Reiter Gold (dort steht alles, was über mehrere Sitzungen geht); hier der Verweis darauf
-  -- Ganz ohne Sitzung und ohne Daten fehlt er (der leere Zustand der Seite bleibt kurz); sobald eine Sitzung gezeigt wird, steht er da
-  if viewing or #Farm.creatureRanking() > 0 then
-    entries[#entries + 1] = Hub.pointer("gold", "pointTypesTitle", "pointTypesWhere")
-  end
-  -- Frühere Sitzungen
-  local past = {}
-  for _, s in ipairs(Farm.list()) do
-    if s.state == "ended" then
-      past[#past + 1] = s
-    end
-  end
-  entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.farmPastHeading, L.farmPastHeadingCaps), count = #past }
-  entries[#entries + 1] = { kind = "note", text = string.format(L.farmPastExplain, Farm.MAX_SESSIONS) }
-  if #past == 0 then
-    entries[#entries + 1] = { kind = "note", text = L.farmPastEmpty }
-  end
-  for _, s in ipairs(past) do
-    entries[#entries + 1] = { kind = "fsession", session = s }
+  -- 0.16.2: Gegnertypen, frühere Sitzungen und die Auswertung (Ausbeute, Plätze, Zeiten) stehen im Reiter Gold, wo alles liegt, was über mehrere Sitzungen geht;
+  -- hier der Verweis darauf. Ganz ohne Sitzung und ohne gespeicherte Sitzung fehlt er (der nächste Schritt ist dort der Startknopf).
+  if viewing or #Farm.list() > 0 then
+    entries[#entries + 1] = Hub.pointer("gold", "pointFarmTitle", "pointFarmWhere")
   end
   return entries
 end
@@ -264,39 +250,9 @@ local function fillCreatureType(row, entry)
   row.hideMode = "ctype"
 end
 
-local function fillSession(row, entry)
-  local s = entry.session
-  local stats = Farm.stats(s)
-  row.icon:Show()
-  row.icon:SetTexture(SESSION_ICON)
-  Theme.tintIcon(row.icon, nil)
-  Hub.placeButtons(row, "fsession")
-  row.title:SetText(Farm.displayName(s)) -- Nutzertext
-  row.title:SetWidth(200)
-  row.where:SetText(string.format(L.farmSessWhere, s.zone or L.farmZoneUnknown, Farm.dateText(s.started)) ..
-    ((Page.state.viewId == s.id) and (" · " .. L.farmSessShown) or ""))
-  row.where:SetWidth(200)
-  row.reason:SetText(string.format(L.farmSessStats, Farm.durationText(stats.seconds), Farm.shortMoney(stats.total), moneyOrDash(stats.perHour)))
-  row.reason:SetWidth(200)
-  markSelected(row.show, false) -- Auswahlzustände einer früheren Zeile (Zeitknöpfe) bleiben an wiederverwendeten Zeilen hängen
-  markSelected(row.down, false)
-  markSelected(row.hide, false)
-  setButtonText(row.show, L.farmBtnContinue)
-  setButtonText(row.down, L.farmBtnRename)
-  setButtonText(row.hide, L.farmBtnDelete)
-  Compat.callMethod(row.show, "SetEnabled", Farm.current() == nil)
-  row.show:Show()
-  row.down:Show()
-  row.hide:Show()
-  row.hideMode = "fsession"
-end
-
 function Page.fill(row, entry)
   if entry.kind == "loot" then
     fillLoot(row, entry)
-    return true
-  elseif entry.kind == "fsession" then
-    fillSession(row, entry)
     return true
   elseif entry.kind == "ctype" then
     fillCreatureType(row, entry)
@@ -326,9 +282,6 @@ function Page.tooltip(entry)
     return lines, item.link
   elseif entry.kind == "loot" then
     return { L.farmTipOther }
-  elseif entry.kind == "fsession" then
-    local s = entry.session
-    return { Farm.displayName(s), L.farmTipSession }
   elseif entry.kind == "ctype" then
     local t = entry.ctype
     local lines = { typeLabel(t) }
@@ -353,6 +306,7 @@ function Page.tooltip(entry)
     else
       lines[#lines + 1] = string.format(L.farmTipTypeFew, Farm.TYPE_MIN)
     end
+    lines[#lines + 1] = L.goldTipBasisLoot -- 0.16.2: dieselbe Rechenart wie bei den Plätzen und den Zeiten
     return lines
   end
   return nil
@@ -394,11 +348,16 @@ local function askDelete(id)
   dialog({
     text = string.format(L.farmDlgDelete, Farm.displayName(s)), hint = L.farmDlgDeleteHint, edit = false, yes = L.farmBtnDeleteYes,
     onYes = function()
-      if Page.state.viewId == id then
+      local wasShown = Page.state.viewId == id
+      if wasShown then
         Page.state.viewId = nil
       end
       Farm.delete(id)
-      Hub.refresh()
+      if wasShown and Farm.current() == nil then
+        Hub.setTab("gold") -- die Sitzung war aus Gold geöffnet: zurück zur Liste
+      else
+        Hub.refresh()
+      end
     end,
   })
 end
@@ -416,27 +375,6 @@ local function askPrice(item)
       Hub.refresh()
     end,
   })
-end
-
--- Ein Knopf einer Sitzungszeile: "show" Fortsetzen, "down" Umbenennen, "hide" Löschen
-function Page.onButton(entry, which)
-  local s = entry.session
-  if not s then
-    return
-  end
-  if which == "show" then
-    local ok, err = Farm.resumeSession(s.id)
-    if not ok then
-      ns.print(L[err] or L.farmErrGone)
-    else
-      Page.state.viewId = nil
-    end
-  elseif which == "down" then
-    askRename(s.id)
-  elseif which == "hide" then
-    askDelete(s.id)
-  end
-  Hub.refresh()
 end
 
 ---------------------------------------------------------------------------
@@ -553,14 +491,10 @@ function Page.openMenu(item)
   menu.frame:Show()
 end
 
--- Klick auf eine Zeile: Rechtsklick auf Beute öffnet das Menü, Klick auf eine frühere Sitzung zeigt sie (nochmal: wieder die laufende)
+-- Klick auf eine Zeile: Rechtsklick auf Beute öffnet das Menü (Sitzungen öffnet man in Gold: GoldPage.openSession)
 function Page.onClick(entry, button)
   if entry.kind == "loot" and button == "RightButton" then
     Page.openMenu(entry.item)
-  elseif entry.kind == "fsession" and button ~= "RightButton" then
-    local id = entry.session.id
-    Page.state.viewId = (Page.state.viewId ~= id) and id or nil
-    Hub.refresh()
   end
 end
 
@@ -770,6 +704,7 @@ end
 ---------------------------------------------------------------------------
 
 local function startSession()
+  set().scope = "this" -- eine neue Sitzung zeigt sich selbst, nicht "Alle Sitzungen zusammen"
   local s, err = Farm.start()
   if not s then
     ns.print(L[err] or L.farmErrNoData)
@@ -800,26 +735,48 @@ local function mainButton()
   Hub.refresh()
 end
 
+-- Zurück (0.16.2): eine aus Gold geöffnete Sitzung oder "Alle Sitzungen zusammen" wieder verlassen. Läuft eine Sitzung, zeigt der Reiter sie wieder;
+-- sonst führt der Knopf zurück zu Gold, woher man kam.
+function Page.back()
+  Page.state.viewId = nil
+  set().scope = "this"
+  if Farm.current() == nil then
+    Hub.setTab("gold")
+  else
+    Hub.refresh()
+  end
+end
+
 local function endButton()
   local session, isCurrent = Page.viewed()
+  if scope() == "all" or (session and not isCurrent) then
+    Page.back()
+    return
+  end
   if not session then
     return
   end
-  if isCurrent then
-    local stopped = Farm.stop()
-    if stopped then
-      -- Beim Beenden schlägt GoalHub einen Namen vor ("Zone · Datum"); er lässt sich gleich ändern
-      askRename(stopped.id)
-    end
-  else
-    Page.state.viewId = nil -- zurück zur laufenden Sitzung
+  local stopped = Farm.stop()
+  if stopped then
+    -- Beim Beenden schlägt GoalHub einen Namen vor ("Zone · Datum"); er lässt sich gleich ändern
+    askRename(stopped.id)
   end
   Hub.refresh()
 end
 
-local function setScope(value)
-  set().scope = value
-  Hub.refresh()
+-- Umbenennen und Löschen der gezeigten früheren Sitzung (früher Knöpfe in der Liste "Frühere Sitzungen")
+local function renameButton()
+  local session, isCurrent = Page.viewed()
+  if session and not isCurrent then
+    askRename(session.id)
+  end
+end
+
+local function deleteButton()
+  local session, isCurrent = Page.viewed()
+  if session and not isCurrent then
+    askDelete(session.id)
+  end
 end
 
 -- "Preise neu berechnen" (0.11.1): holt für die gezeigte Sitzung (bei "Alle zusammen": für alle) die heutigen Preise
@@ -904,17 +861,13 @@ function Page.build(page)
   end
   ui.main = newButton(h, 84, 22, mainButton, "primary")
   ui.finish = newButton(h, 84, 22, endButton)
-  ui.scopeThis = newButton(h, 106, 22, function()
-    setScope("this")
+  ui.rename = newButton(h, 100, 22, renameButton)
+  ui.delete = newButton(h, 100, 22, deleteButton)
+  attachTip(ui.rename, function()
+    return L.farmTipRename
   end)
-  ui.scopeAll = newButton(h, 106, 22, function()
-    setScope("all")
-  end)
-  attachTip(ui.scopeThis, function()
-    return L.farmTipScope
-  end)
-  attachTip(ui.scopeAll, function()
-    return L.farmTipScope
+  attachTip(ui.delete, function()
+    return L.farmTipDelete
   end)
   attachTip(ui.main, function()
     local session, isCurrent = Page.viewed()
@@ -925,7 +878,10 @@ function Page.build(page)
   end)
   attachTip(ui.finish, function()
     local _, isCurrent = Page.viewed()
-    return isCurrent and L.farmTipEnd or L.farmTipBack
+    if scope() ~= "all" and isCurrent then
+      return L.farmTipEnd
+    end
+    return Farm.current() and L.farmTipBackRun or L.farmTipBackGold
   end)
   ui.note = makeText(h, "note")
   ui.note:SetWidth(layout.rowW)
@@ -1025,16 +981,20 @@ function Page.layout(top)
   h:SetPoint("TOPLEFT", Hub.ui.page, "TOPLEFT", 16, top)
   h:Show()
   local live = stats ~= nil
-  -- "Alle zusammen" ohne laufende oder gezeigte Sitzung: die Summe steht da, und statt Pause/Beenden gibt es den Startknopf in der Knopfzeile
-  local noSession = live and session == nil
+  -- Drei Ansichten: die laufende Sitzung (Pause, Beenden), eine aus Gold geöffnete frühere Sitzung (Fortsetzen, Zurück, Umbenennen, Löschen) und
+  -- "Alle Sitzungen zusammen" (Zurück; läuft keine Sitzung, auch der Startknopf)
+  local all = live and scope() == "all"
+  local past = live and not all and session ~= nil and not isCurrent
+  local noSession = all and Farm.current() == nil
   ui.start:SetShown(not live or noSession)
   ui.startWhy:SetShown(not live)
-  for _, widget in ipairs({ ui.summary, ui.summaryTip, ui.scopeThis, ui.scopeAll, ui.note, ui.greyBox, ui.greyText, ui.reprice }) do
+  for _, widget in ipairs({ ui.summary, ui.summaryTip, ui.note, ui.greyBox, ui.greyText, ui.reprice }) do
     widget:SetShown(live)
   end
-  for _, widget in ipairs({ ui.main, ui.finish }) do
-    widget:SetShown(live and not noSession)
-  end
+  ui.main:SetShown(live and not all)
+  ui.finish:SetShown(live)
+  ui.rename:SetShown(past)
+  ui.delete:SetShown(past)
   for _, tile in ipairs(ui.tiles) do
     tile:SetShown(live)
     tile.card.setShown(live)
@@ -1080,7 +1040,7 @@ function Page.layout(top)
     end
   end
   y = y + 34 + 4 + 38
-  -- Knöpfe: links Pause/Weiter/Fortsetzen und Beenden/Zurück, rechts "Diese Sitzung / Alle zusammen"
+  -- Knöpfe: links Pause/Weiter/Fortsetzen und Beenden/Zurück, rechts bei einer früheren Sitzung Umbenennen und Löschen
   local mainText
   if isCurrent then
     mainText = (session and session.state == "paused") and L.farmBtnResume or L.farmBtnPause
@@ -1088,22 +1048,28 @@ function Page.layout(top)
     mainText = L.farmBtnContinue
   end
   setButtonText(ui.main, mainText)
-  setButtonText(ui.finish, isCurrent and L.farmBtnEnd or L.farmBtnBack)
-  setButtonText(ui.scopeThis, L.farmScopeThis)
-  setButtonText(ui.scopeAll, L.farmScopeAll)
-  markSelected(ui.scopeThis, scope() == "this")
-  markSelected(ui.scopeAll, scope() == "all")
+  local current = isCurrent and not all
+  setButtonText(ui.finish, current and L.farmBtnEnd or (Farm.current() and L.farmBtnBackRun or L.farmBtnBackGold))
+  ui.finish:SetSize(current and 84 or 200, 22)
+  setButtonText(ui.rename, L.farmBtnRename)
+  setButtonText(ui.delete, L.farmBtnDelete)
   Compat.callMethod(ui.main, "SetEnabled", isCurrent or Farm.current() == nil)
-  place(ui.main, 0, y)
-  place(ui.finish, 88, y)
-  setButtonText(ui.reprice, L.farmBtnRecalc)
-  place(ui.reprice, 176, y)
+  local x = 0
   if noSession then
     ui.start:SetSize(150, 22)
     place(ui.start, 0, y)
+    x = 154
   end
-  place(ui.scopeAll, rowW - 106, y)
-  place(ui.scopeThis, rowW - 106 * 2 - 4, y)
+  if not all then
+    place(ui.main, 0, y)
+    x = 88
+  end
+  place(ui.finish, x, y)
+  x = x + (current and 88 or 204)
+  setButtonText(ui.reprice, L.farmBtnRecalc)
+  place(ui.reprice, x, y)
+  place(ui.delete, rowW - 100, y)
+  place(ui.rename, rowW - 204, y)
   y = y + 26
   -- Live-Tipp (0.16.0): eine Zeile, solange er gilt; er kommt nur aus der laufenden Sitzung
   local tip = (session and isCurrent and session.state == "running") and Farm.activeTip() or nil

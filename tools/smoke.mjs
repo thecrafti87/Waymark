@@ -9697,7 +9697,7 @@ function ablaufD101_Design(env) {
     same(`D101 ${tab}: die linke Kante der Zeilen ist die linke Kante der Innenfläche`, Math.round(first.x - frameX), inner.right.x1);
     const sliderEdge = e.ev(`(function() if not ns.Hub.ui.slider:IsShown() then return false end local rc = Mock.rectOf(ns.Hub.ui.slider) return rc.x + rc.w end)()`);
     if (sliderEdge) same(`D101 ${tab}: die Bildlaufleiste schließt mit der rechten Kante der Innenfläche ab`, Math.round(sliderEdge - frameX), inner.right.x2);
-    const cards = e.ev(`(function() local CARDS = { loot = true, fsession = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true } local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and CARDS[r.entry.kind] and r.sub then
+    const cards = e.ev(`(function() local CARDS = { loot = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true } local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and CARDS[r.entry.kind] and r.sub then
       local titled = (r.title:GetText() or "") ~= ""
       local lines = 0
       for _, fs in ipairs({ r.title, r.sub, r.where, r.reason }) do if fs:IsShown() and (fs:GetText() or "") ~= "" then lines = lines + 1 end end
@@ -9911,14 +9911,17 @@ function ablaufD102_Feinschliff(env) {
     }
   }
   same("D102 alle Listen des Buchs (Heute, Stand, Schätze, Farmen, Gold): höchstens ein Text-Knopf je Zeile", tooMany, []);
-  ok("D102 die Prüfung hat Ziele, Gestern offen und frühere Sitzungen gesehen", seen.goal > 0 && seen.carry > 0 && seen.fsession > 0, seen);
-  ok("D102 gesehene Symbole: Stern, Pfeile, Kreuz (Ziele, Gestern offen) und Stift (Sitzung umbenennen)", seen["sym:star"] > 0 && seen["sym:up"] > 0 && seen["sym:down"] > 0 && seen["sym:cross"] > 0 && seen["sym:edit"] > 0, seen);
+  ok("D102 die Prüfung hat Ziele, Gestern offen und die Sitzungskarten in Gold gesehen (die Zeilenart 'fsession' gibt es seit 0.16.2 nicht mehr)", seen.goal > 0 && seen.carry > 0 && seen.gold > 0 && seen.fsession === undefined, seen);
+  ok("D102 gesehene Symbole: Stern, Pfeile und Kreuz (Ziele, Gestern offen); der Stift gehörte zur Liste 'Frühere Sitzungen'", seen["sym:star"] > 0 && seen["sym:up"] > 0 && seen["sym:down"] > 0 && seen["sym:cross"] > 0 && seen["sym:edit"] === undefined, seen);
   e.exec("ns.Hub.setTab('today') ns.Hub.scrollTo(0)");
   e.advance(1);
   const carry = e.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "carry" then return { ns.Hub.buttonText(r.show), r.show.goalhubSymbolKind or false, ns.Hub.buttonText(r.hide), r.hide.goalhubSymbolKind or false, r.show._w > 60 } end end end)()`);
   same("D102 Gestern offen: 'Wieder aufnehmen' bleibt der Text-Knopf, 'Weg damit' ist ein Kreuz-Symbolknopf", carry, ["Wieder aufnehmen", false, "Weg damit", "cross", true]);
-  const farmRow = e.ev(`(function() ns.Hub.setTab('farm') ns.Hub.scrollTo(0) for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "fsession" then return { ns.Hub.buttonText(r.show), r.show.goalhubSymbolKind or false, r.down.goalhubSymbolKind, r.hide.goalhubSymbolKind } end end end)()`);
-  same("D102 frühere Sitzung: 'Fortsetzen' bleibt der Text-Knopf, Umbenennen (Stift) und Löschen (Kreuz) sind Symbolknöpfe", farmRow, ["Fortsetzen", false, "edit", "cross"]);
+  // 0.16.2: Fortsetzen, Umbenennen und Löschen stehen im Kopf des Reiters Farmen, wenn eine Sitzung aus Gold geöffnet ist: Textknöpfe, keine Symbole
+  const farmHead = e.ev(`(function() local id for _, s in ipairs(ns.Farm.list()) do if s.state == "ended" then id = s.id end end ns.GoldPage.openSession(id) ns.Hub.scrollTo(0) local U = ns.FarmPage.ui
+    return { ns.Hub.buttonText(U.main), U.main.goalhubSymbolKind or false, ns.Hub.buttonText(U.rename), U.rename.goalhubSymbolKind or false, ns.Hub.buttonText(U.delete), U.delete.goalhubSymbolKind or false } end)()`);
+  same("D102 geöffnete Sitzung: 'Fortsetzen', 'Umbenennen' und 'Löschen' sind Textknöpfe im Kopf", farmHead, ["Fortsetzen", false, "Umbenennen", false, "Löschen", false]);
+  e.exec("ns.FarmPage.back()");
   // Heute: 'Los' Text-Knopf, 'Heute nicht' Symbolknopf (sofern der Abendplaner Vorschläge hat); die Prüfung oben deckt es ab
   e.exec(`ns.Hub.setTab('today') ns.Hub.scrollTo(0)`);
   e.advance(1);
@@ -11627,7 +11630,7 @@ function ablaufF5_Reiter(env) {
   ok("F5 die Einleitung sagt, wofür der Reiter da ist", /Was bringt diese Runde\?.*Gold pro Stunde/.test(env.ev("ns.Hub.ui.intro:GetText()")));
   same("F5 leerer Zustand: großer Knopf 'Sitzung starten' mit einem Satz, was dann passiert", [env.ev("ns.FarmPage.ui.start:IsShown()"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.start)"), /Münzen, Verkäufe beim Händler/.test(env.ev("ns.FarmPage.ui.startWhy:GetText()"))], [true, "Sitzung starten", true]);
   same("F5 leer: die Zusammenfassung ist nicht zu sehen", env.ev("ns.FarmPage.ui.summary:IsShown()"), false);
-  ok("F5 leer: 'Frühere Sitzungen' sagt, was zu tun ist", /Noch keine beendete Sitzung/.test(env.ev("(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'note' and string.find(r.reason:GetText() or '', 'Noch keine') then return r.reason:GetText() end end return '' end)()")));
+  same("F5 leer: ohne gespeicherte Sitzung steht kein Verweis auf Gold, der große Startknopf nennt den nächsten Schritt", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.pointer then return true end end return false end)()"), false);
   env.exec("ns.FarmPage.ui.start._scripts.OnClick(ns.FarmPage.ui.start)");
   env.advance(1);
   same("F5 Klick auf 'Sitzung starten' startet die Sitzung, der Kopf zeigt sie", [env.ev("ns.Farm.current().state"), env.ev("ns.FarmPage.ui.start:IsShown()"), env.ev("ns.FarmPage.ui.summary:IsShown()")], ["running", false, true]);
@@ -11653,7 +11656,7 @@ function ablaufF5_Reiter(env) {
   // Beute: sortiert nach Wert, mit Quelle als Wort
   env.exec("ns.Hub.refresh() ns.Hub.scrollTo(1)"); // 0.9.2: der Kopf ist höher (zwei Kacheln mehr); die Überschrift blättert aus dem Bild
   const kinds = tab();
-  ok("F5 die Liste hat die Abschnitte Beute und Frühere Sitzungen und Beute-Karten", kinds.filter((k) => k === "loot").length === 3, kinds);
+  ok("F5 die Liste hat den Abschnitt Beute mit Beute-Karten und darunter den Verweis auf Gold (Sitzungen, Gegnertypen, Auswertung)", kinds.filter((k) => k === "loot").length === 3 && !kinds.includes("fsession") && !kinds.includes("ctype"), kinds);
   const lootTitles = env.ev("(function() local t = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' then t[#t + 1] = { r.title:GetText(), r.where:GetText() } end end return t end)()");
   same("F5 Beute nach Wert sortiert, mit Anzahl und Preisquelle als Wort", lootTitles.map((x) => x[0]), ["Mondstein ×2", "Wolfsfell ×10", "Zerrissener Lappen ×3"]);
   ok("F5 die Quelle steht als Wort da (nicht nur als Farbe)", /Händler$/.test(lootTitles[1][1]) && /Händler$/.test(lootTitles[0][1]), lootTitles);
@@ -11725,39 +11728,51 @@ function ablaufF5_Reiter(env) {
   env.exec("ns.db.settings.farm.tiny = false ns.FarmTiny.refresh()");
   same("F5 Einstellung 'Kleines Fenster zeigen' aus: das Fenster ist weg", env.ev("ns.FarmTiny.ui.frame:IsShown()"), false);
   env.exec("ns.db.settings.farm.tiny = true");
-  // Beenden: Namensvorschlag im Eingabefeld, frühere Sitzungen
+  // Beenden: Namensvorschlag im Eingabefeld
   env.exec("ns.FarmPage.ui.finish._scripts.OnClick(ns.FarmPage.ui.finish)");
   same("F5 Beenden: das Eingabefeld schlägt 'Zone · Datum' vor", [env.ev("ns.Farm.current() == nil"), /^Brachland · /.test(env.ev("ns.GoalBar.ui.dialog.edit:GetText()"))], [true, true]);
   env.exec("ns.GoalBar.ui.dialog.edit:SetText('Brachland Wölfe') ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
   env.advance(1);
   env.exec("ns.Hub.refresh()");
-  same("F5 beendet: der Kopf zeigt wieder den Startknopf, die Sitzung steht unter 'Frühere Sitzungen'", [env.ev("ns.FarmPage.ui.start:IsShown()"), rowText("fsession")], [true, "Brachland Wölfe"]);
-  ok("F5 die frühere Sitzung zeigt Ort · Datum und Dauer · Gesamt · pro Stunde", /^Brachland · /.test(rowText("fsession", "where")) && /1 h 32 min · .* gesamt · .* pro Stunde/.test(rowText("fsession", "reason")), [rowText("fsession", "where"), rowText("fsession", "reason")]);
-  same("F5 die drei Knöpfe der Sitzung: Fortsetzen, Umbenennen, Löschen", env.ev("(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then return { ns.Hub.buttonText(r.show), ns.Hub.buttonText(r.down), ns.Hub.buttonText(r.hide) } end end end)()"), ["Fortsetzen", "Umbenennen", "Löschen"]);
-  // Klick zeigt die Sitzung, Schalter Diese Sitzung / Alle zusammen
-  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then r._scripts.OnClick(r, "LeftButton") break end end end)()`);
-  env.exec("ns.Hub.scrollTo(1)"); // die Liste blieb an ihrer Stelle; die Beute der gezeigten Sitzung steht oben (0.9.2: ohne die Überschrift, der Kopf ist höher)
-  same("F5 Klick auf die frühere Sitzung zeigt sie oben (mit Namen) und ihre Beute", [/^Brachland Wölfe: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), tab().filter((k) => k === "loot").length], [true, 3]);
-  same("F5 der Kopf bietet 'Fortsetzen' und 'Zurück'", [env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.finish)")], ["Fortsetzen", "Zurück"]);
-  env.exec("ns.FarmPage.ui.scopeAll._scripts.OnClick(ns.FarmPage.ui.scopeAll)");
-  ok("F5 'Alle zusammen' zeigt die Summe aller Sitzungen", /^Alle zusammen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), env.ev("ns.FarmPage.ui.summary:GetText()"));
-  env.exec("ns.FarmPage.ui.scopeThis._scripts.OnClick(ns.FarmPage.ui.scopeThis) ns.FarmPage.ui.finish._scripts.OnClick(ns.FarmPage.ui.finish)");
-  same("F5 'Zurück' zeigt wieder die laufende Sitzung (hier: den Startknopf)", env.ev("ns.FarmPage.ui.start:IsShown()"), true);
-  // Fortsetzen über die Zeile, Löschen mit Rückfrage
-  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then r.show._scripts.OnClick(r.show) break end end end)()`);
-  same("F5 'Fortsetzen' in der Zeile setzt die Sitzung fort (Zeit bleibt)", [env.ev("ns.Farm.current().state"), Math.abs(farmStats(env).seconds - 5520) <= 10], ["running", true]);
+  same("F5 beendet: der Kopf zeigt wieder den Startknopf, die Liste verweist auf Gold (dort stehen die früheren Sitzungen)", [env.ev("ns.FarmPage.ui.start:IsShown()"), env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.pointer == 'gold' then n = n + 1 end end return n end)()")], [true, 1]);
+  // 0.16.2: die Sitzung steht in Gold unter 'Deine Sitzungen' (die einzige Liste); ein Klick öffnet sie im Reiter Farmen
+  env.exec("ns.Hub.setTab('gold') ns.Hub.refresh()");
+  const sess = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.sessionId then return { e.title, e.sessionId, e.cardSub } end end end)()");
+  same("F5 in Gold steht die beendete Sitzung unter 'Deine Sitzungen' (mit ihrem Namen)", sess[0], "Brachland Wölfe");
+  ok("F5 die Zeile zeigt Dauer und Gesamt", /1 h 32 min/.test(sess[2]), sess);
+  env.exec(`ns.GoldPage.openSession(${JSON.stringify(sess[1])})`);
+  env.exec("ns.Hub.scrollTo(1)"); // die Beute der gezeigten Sitzung steht oben (0.9.2: ohne die Überschrift, der Kopf ist höher)
+  same("F5 Öffnen zeigt die Sitzung oben (mit Namen) und ihre Beute", [/^Brachland Wölfe: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), tab().filter((k) => k === "loot").length], [true, 3]);
+  same("F5 der Kopf bietet 'Fortsetzen', 'Zurück zu Gold', 'Umbenennen' und 'Löschen'", [env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.finish)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.rename)"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.delete)"), env.ev("{ ns.FarmPage.ui.rename:IsShown(), ns.FarmPage.ui.delete:IsShown() }")], ["Fortsetzen", "Zurück zu Gold", "Umbenennen", "Löschen", [true, true]]);
+  env.exec("ns.GoldPage.openAll()");
+  ok("F5 'Insgesamt' in Gold zeigt die Summe aller Sitzungen ('Alle Sitzungen zusammen: ...') mit 'Zurück zu Gold'", /^Alle Sitzungen zusammen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")) && env.ev("ns.Hub.buttonText(ns.FarmPage.ui.finish)") === "Zurück zu Gold" && env.ev("ns.FarmPage.ui.rename:IsShown()") === false, env.ev("ns.FarmPage.ui.summary:GetText()"));
+  env.exec("ns.FarmPage.ui.finish._scripts.OnClick(ns.FarmPage.ui.finish)");
+  same("F5 'Zurück zu Gold' führt nach Gold und setzt die Ansicht zurück", [env.ev("ns.Hub.currentTab()"), env.ev("ns.Farm.settings().scope"), env.ev("ns.FarmPage.state.viewId")], ["gold", "this", null]);
+  // Umbenennen über den Kopf
+  env.exec(`ns.GoldPage.openSession(${JSON.stringify(sess[1])})`);
+  env.exec("ns.FarmPage.ui.rename._scripts.OnClick(ns.FarmPage.ui.rename)");
+  same("F5 'Umbenennen' im Kopf öffnet das Eingabefeld mit dem Namen", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("ns.GoalBar.ui.dialog.edit:GetText()")], [true, "Brachland Wölfe"]);
+  env.exec("ns.GoalBar.ui.dialog.edit:SetText('Wölfe zwei') ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
+  same("F5 der neue Name gilt", env.ev("ns.Farm.displayName(ns.Farm.list()[1])"), "Wölfe zwei");
+  // Fortsetzen über den Kopf, Löschen mit Rückfrage
+  env.exec("ns.FarmPage.ui.main._scripts.OnClick(ns.FarmPage.ui.main)");
+  same("F5 'Fortsetzen' im Kopf setzt die Sitzung fort (Zeit bleibt)", [env.ev("ns.Farm.current().state"), Math.abs(farmStats(env).seconds - 5520) <= 10], ["running", true]);
+  same("F5 läuft die Sitzung wieder, heißt der Zurück-Knopf einer anderen geöffneten Sitzung 'Zurück zur laufenden Sitzung'", (env.exec("ns.Farm.stop() ns.Farm.start()"), env.exec(`ns.GoldPage.openSession(${JSON.stringify(sess[1])})`), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.finish)")), "Zurück zur laufenden Sitzung");
+  env.exec("ns.FarmPage.ui.finish._scripts.OnClick(ns.FarmPage.ui.finish)");
+  same("F5 'Zurück zur laufenden Sitzung' bleibt im Reiter Farmen und zeigt die laufende", [env.ev("ns.Hub.currentTab()"), env.ev("ns.FarmPage.state.viewId"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)")], ["farm", null, "Pause"]);
   env.exec("ns.Farm.stop() ns.Hub.refresh()");
-  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'fsession' then r.hide._scripts.OnClick(r.hide) break end end end)()`);
+  env.exec(`ns.Farm.delete(ns.Farm.list()[1].id) ns.GoldPage.openSession(${JSON.stringify(sess[1])})`);
+  env.exec("ns.FarmPage.ui.delete._scripts.OnClick(ns.FarmPage.ui.delete)");
   same("F5 'Löschen' fragt zuerst nach", [env.ev("ns.GoalBar.ui.dialog.frame:IsShown()"), env.ev("#ns.Farm.list()")], [true, 1]);
   env.exec("ns.GoalBar.ui.dialog.yes._scripts.OnClick(ns.GoalBar.ui.dialog.yes)");
-  same("F5 nach dem Ja ist die Sitzung gelöscht", env.ev("#ns.Farm.list()"), 0);
-  // 0.9.0: "Alle zusammen" ohne laufende oder gezeigte Sitzung: die Summe steht da, und der Startknopf auch
+  same("F5 nach dem Ja ist die Sitzung gelöscht und der Reiter geht zurück zu Gold", [env.ev("#ns.Farm.list()"), env.ev("ns.Hub.currentTab()")], [0, "gold"]);
+  // 0.9.0: "Alle Sitzungen zusammen" ohne laufende oder gezeigte Sitzung: die Summe steht da, und der Startknopf auch
   const headShown = () => env.ev("{ ns.FarmPage.ui.start:IsShown(), ns.FarmPage.ui.main:IsShown(), ns.FarmPage.ui.finish:IsShown(), ns.FarmPage.ui.summary:IsShown() }");
-  env.exec("ns.db.settings.farm.scope = 'all' ns.Hub.refresh()");
-  same("F5 'Alle zusammen' ohne jede Sitzung: der leere Zustand mit dem großen Startknopf", headShown(), [true, false, false, false]);
+  env.exec("ns.Hub.setTab('farm') ns.db.settings.farm.scope = 'all' ns.Hub.refresh()");
+  same("F5 'Alle Sitzungen zusammen' ohne jede Sitzung: der leere Zustand mit dem großen Startknopf", headShown(), [true, false, false, false]);
   env.exec("ns.Farm.start() ns.Farm.stop() ns.Hub.refresh()");
-  same("F5 'Alle zusammen' mit früheren Sitzungen, aber ohne laufende: Summe und Startknopf, kein Pause/Beenden/Fortsetzen", headShown(), [true, false, false, true]);
-  ok("F5 die Summe aller Sitzungen steht oben ('Alle zusammen: ...')", /^Alle zusammen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), env.ev("ns.FarmPage.ui.summary:GetText()"));
+  same("F5 'Alle Sitzungen zusammen' mit früheren Sitzungen, aber ohne laufende: Summe, Startknopf und 'Zurück zu Gold', kein Pause/Beenden/Fortsetzen", headShown(), [true, false, true, true]);
+  ok("F5 die Summe aller Sitzungen steht oben ('Alle Sitzungen zusammen: ...')", /^Alle Sitzungen zusammen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()")), env.ev("ns.FarmPage.ui.summary:GetText()"));
   env.exec("ns.FarmPage.ui.start._scripts.OnClick(ns.FarmPage.ui.start)");
   same("F5 der Startknopf startet die Sitzung; dann stehen Pause und Beenden da und der Startknopf nicht mehr", [env.ev("ns.Farm.current().state"), ...headShown()], ["running", false, true, true, true]);
   env.exec("ns.Farm.stop() ns.db.settings.farm.scope = 'this' ns.Hub.refresh()");
@@ -12373,7 +12388,7 @@ function ablaufPB1_Bewertung(env) {
   env.exec("ns.Farm.stop()");
   const srcs = env.ev("(function() local out = {} for _, it in ipairs(ns.Farm.stats(ns.Farm.list()[1]).items) do out[#out + 1] = it.id .. ':' .. it.src .. ':' .. it.unit end table.sort(out) return out end)()");
   same("PB1 die Sitzung hält Preis und Quelle genau fest (Auctionator, Händler)", srcs, ["9001:auctionator:950", "9002:auctionator:7600", "9004:vendor:30"]);
-  const both = () => env.ev("(function() local s = ns.Farm.list()[1] return { ns.Farm.stats(s).total, ns.GoldPage.sessionValue(s).total, ns.Farm.statsAll().total } end)()");
+  const both = () => env.ev("(function() local s = ns.Farm.list()[1] return { ns.Farm.stats(s).total, ns.Farm.periodTotals().all.gold, ns.Farm.statsAll().total } end)()");
   env.exec("ns.Farm.settings().spend = false ns.Farm.invalidate()");
   same("PB1 ohne Ausgaben: Farmfenster, Gold-Seite und Alle zusammen = 500 + 3800 + 60 + 7600", both(), [11960, 11960, 11960]);
   env.exec("ns.Farm.settings().spend = true ns.Farm.invalidate()");
@@ -12385,14 +12400,14 @@ function ablaufPB1_Bewertung(env) {
   same("PB1 Preise neu berechnen: ein Gegenstand hat sich geändert", env.ev("ns.Farm.recalc(ns.Farm.list()[1])"), 1);
   same("PB1 danach zeigen Farmfenster und Gold-Seite wieder dasselbe (15.560)", both(), [15560, 15560, 15560]);
   same("PB1 die Quelle bleibt genau (Auctionator), Zeitpunkt gesetzt", env.ev("(function() local e = ns.Farm.list()[1].loot[9001] return { e.src, e.at ~= nil } end)()"), ["auctionator", true]);
-  // Zwischenspeicher der Gold-Seite: die Werte der Sitzungen werden nicht bei jedem Zeichnen neu gerechnet
-  env.exec("Mock.valueCalls = 0 local orig = ns.Farm.sessionUnit ns.Farm.sessionUnit = function(entry, id, ...) if id == 9001 then Mock.valueCalls = Mock.valueCalls + 1 end return orig(entry, id, ...) end");
+  // Zwischenspeicher der Auswertung (0.16.2: die Plätze rechnen mit dem Wert der Sitzung, Farm.spotRanking merkt ihn): die Werte werden nicht bei jedem Zeichnen neu gerechnet
+  env.exec("Mock.valueCalls = 0 local orig = ns.Farm.sessionSpots ns.Farm.sessionSpots = function(...) Mock.valueCalls = Mock.valueCalls + 1 return orig(...) end ns.Farm.changed()");
   env.exec("ns.GoldPage.cache = nil ns.GoldPage.collect({})");
   const first = env.ev("Mock.valueCalls");
   env.exec("ns.GoldPage.cache = nil ns.GoldPage.collect({})");
-  same("PB1 zweites Zeichnen ohne Änderung: die Sitzungswerte kommen aus dem Zwischenspeicher", [first > 0, env.ev("Mock.valueCalls")], [true, first]);
-  env.exec("ns.Prices.commit({ [9001] = 3000 }, { [9001] = 4 }, time(), 1) ns.GoldPage.collect({})");
-  same("PB1 neue Preise leeren den Zwischenspeicher", env.ev("Mock.valueCalls") > first, true);
+  same("PB1 zweites Zeichnen ohne Änderung: die Platzwerte kommen aus dem Zwischenspeicher", [first > 0, env.ev("Mock.valueCalls")], [true, first]);
+  env.exec("ns.Farm.recalc() ns.GoldPage.collect({})");
+  same("PB1 'Preise neu berechnen' leert den Zwischenspeicher: die Plätze rechnen neu", env.ev("Mock.valueCalls") > first, true);
   env.clean("PB1");
 }
 
@@ -13076,10 +13091,13 @@ function ablaufG9c_AbzugUndFenster(env) {
   env.exec("ns.Farm.recalc()"); // 0.11.1-f: die Gold-Seite rechnet mit dem Wert der Sitzung; 'Preise neu berechnen' holt die heutigen
   env.exec("ns.Hub.show() ns.Hub.setTab('gold')");
   env.advance(1);
-  const field = (name) => env.ev(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.title == 'Gnomeregan' then return e.${name} end end end)()`);
+  // 0.16.2: die Rechnung je Gebiet steht bei 'Deine Farmplätze' (Gold pro Stunde zu den Preisen der Beuteliste, mit Münzen)
+  const field = (name) => name === "rate"
+    ? env.ev("(function() for _, r in ipairs(ns.Farm.spotRanking()) do if r.name == 'Gnomeregan' then return r.perHour end end end)()")
+    : env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.title == '1. Gnomeregan' then return table.concat(e.tip, ' | ') end end end)()");
   // (5) der höhere von Auktionserlös nach 5 Prozent Abzug und Händlerpreis
   same("G9 Gold pro Stunde: Wolfsfell zu 1000 nach 5 Prozent Abzug = 950 ((1000 + 40 x 950) / 9000 x 3600)", field("rate"), Math.floor(((1000 + 40 * 950) / 9000) * 3600));
-  ok("G9 Text sagt: Auktionspreise nach 5 % Abzug", /Auktionspreise nach 5 % Abzug/.test(field("where")), field("where"));
+  ok("G9 der Tooltip des Platzes sagt, womit gerechnet wird: Preise der Beuteliste, Händlerverkauf zählt hier nicht extra", /Preisen der Beuteliste/.test(field("tip")) && /Händler verkauft hast, zählt hier nicht extra/.test(field("tip")), field("tip"));
   env.exec("ns.Prices.commit({ [9001] = 100 }, { [9001] = 5 }, time(), 1) Mock.defineItem(9001, { name = 'Wolfsfell', quality = 1, sellPrice = 400 }) ns.Farm.recalc() ns.GoldPage.cache = nil ns.Hub.refresh()");
   same("G9 Gold pro Stunde: der Händlerpreis (400) schlägt den Erlös nach Abzug (95)", field("rate"), Math.floor(((1000 + 40 * 400) / 9000) * 3600));
   // (8) weggeklicktes Fenster wandert beim Zurücksetzen mit
@@ -13108,7 +13126,7 @@ function ablaufG5_ReiterGold(env) {
   same("G5 ohne Scan: Stand 'Noch kein Scan'", env.ev(`${T}.status:GetText()`), "Noch kein Scan");
   same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann GoalHub das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
   ok("G5 leere Zustände sagen, was zu tun ist (kein Preis)", entries().filter((e) => e[0] === "note").some((e) => /Noch keine Preise\. Scanne am Auktionshaus/.test(e[1])), entries());
-  same("G5 vier Abschnitte mit Überschriften (0.16.0: vorn die Ausbeute, ohne Sitzung nur sie)", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Deine Ausbeute", "DEINE AUSBEUTE"), caps("Das hast du schon", "DAS HAST DU SCHON"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN"), caps("Aus deinen Farm-Sitzungen", "AUS DEINEN FARM-SITZUNGEN")]);
+  same("G5 drei Abschnitte mit Überschriften (0.16.2: 'Aus deinen Farm-Sitzungen' steht bei den Farmplätzen) (0.16.0: vorn die Ausbeute, ohne Sitzung nur sie)", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Deine Ausbeute", "DEINE AUSBEUTE"), caps("Das hast du schon", "DAS HAST DU SCHON"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN")]);
   // Zustand 2: Schnittstelle da, Auktionshaus zu, mit Auctionator
   ahInstall(env);
   env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Hub.refresh()");
@@ -13146,14 +13164,20 @@ function ablaufG5_ReiterGold(env) {
   env.exec("ns.Prices.commit({ [2447] = 300 }, { [2447] = 3 }, time(), 1) ns.db.chars[ns.charKey()].professions = {} ns.Hub.refresh()");
   ok("G5 ohne Berufe: der Satz nennt den nächsten Schritt", entries().some((e) => e[0] === "note" && /^Du hast noch keinen Sammelberuf/.test(e[1])), entries());
   // Farm-Sitzungen
-  same("G5 ohne Sitzungen: der leere Zustand nennt den nächsten Schritt", entries().filter((e) => e[0] === "note").some((e) => /^Starte im Reiter Farmen eine Sitzung/.test(e[1])), true);
+  same("G5 ohne Sitzungen: der leere Zustand nennt den nächsten Schritt (Karte mit Knopf zum Reiter Farmen)", entries().some((e) => e[0] === "gold" && e[1] === "Noch keine Farm-Sitzung") && env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.title == 'Noch keine Farm-Sitzung' then return e.action ~= nil and string.find(e.cardSub, 'Starte eine Sitzung im Reiter Farmen', 1, true) ~= nil end end end)()") === true, true);
   env.exec("ns.Prices.commit({ [9001] = 700 }, { [9001] = 120 }, time(), 1)");
   env.exec(sampleSessions);
   env.exec("ns.Farm.recalc() ns.Hub.refresh()"); // 0.11.1-f: erst 'Preise neu berechnen', dann zählt der heutige Preis in der Sitzung
-  const sess = entries().filter((e) => e[0] === "gold" && e[3] !== false);
-  same("G5 Aus deinen Farm-Sitzungen: nach Gold pro Stunde, je Gebiet bzw. Sitzungsname (Wolfsfell 700 nach 5 Prozent Abzug = 665 statt 200)", sess.map((e) => [e[1], e[3]]), [["Feralas Kräuter", 51500], ["Gnomeregan", 11040]]);
-  const texts = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.rate then t[#t + 1] = e.reason end end return t end)()");
-  ok("G5 Zuversicht: eine Sitzung 'grobe Schätzung', zwei Sitzungen mit Dauer", /aus 1 Sitzung, 2 h 0 min – grobe Schätzung$/.test(texts[0]) && /aus 2 Sitzungen, 2 h 30 min$/.test(texts[1]), texts);
+  // 0.16.2: die Rechnung je Gebiet steht bei "Deine Farmplätze": Gold pro Stunde zu den Preisen der Beuteliste (Wolfsfell 700 nach 5 Prozent Abzug = 665 statt 200);
+  // das Geld vom Händler (88.000 bei Feralas) zählt bei den Plätzen nicht (der Tooltip sagt es; 'Deine Ausbeute' zählt es mit)
+  const spots = env.ev("(function() local out = {} for _, r in ipairs(ns.Farm.spotRanking()) do out[#out + 1] = { r.name, r.perHour } end return out end)()");
+  same("G5 Deine Farmplätze: nach Gold pro Stunde, je Gebiet (Gnomeregan 27.600 in 2 h 30 min); die Sitzung ohne Gebietsdaten hat keinen Platz", spots, [["Gnomeregan", 11040]]);
+  const spotRows = entries().filter((e) => e[0] === "gold" && /^\d\. /.test(e[1])).map((e) => e[1]);
+  same("G5 die Plätze stehen mit Rang in der Liste", spotRows, ["1. Gnomeregan"]);
+  // 'Feralas Kräuter' (die dritte Beispielsitzung ohne Gebietsdaten, 15.000 Münzen und 88.000 vom Händler in 2 Stunden): steht in 'Deine Sitzungen' mit Gold pro Stunde, gerechnet wie 'Deine Ausbeute'
+  same("G5 Deine Sitzungen: auch eine Sitzung ohne Gebietsdaten steht da, mit Gold pro Stunde mit dem Verkauf beim Händler (51.500)", env.ev("(function() for _, s in ipairs(ns.Farm.list()) do if ns.Farm.displayName(s) == 'Feralas Kräuter' then return ns.Farm.stats(s).perHour end end end)()"), 51500);
+  ok("G5 Deine Sitzungen: die Zeile 'Feralas Kräuter' steht in der Liste", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.sessionId and e.title == 'Feralas Kräuter' then return true end end return false end)()") === true);
+  ok("G5 der Tooltip der Plätze nennt in einem Satz, was die Rechnung vom Gesamtwert unterscheidet", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'gold' and e.tip and e.title == '1. Gnomeregan' then return table.concat(e.tip, ' | ') end end end)()").includes("Was du beim Händler verkauft hast, zählt hier nicht extra"));
   // Tooltip der Zeilen
   env.exec("for i, e in ipairs(ns.Hub.entries()) do if e.net then ns.Hub.scrollTo(i - 1) break end end");
   env.exec("Mock.clearTip() local w = (function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'gold' and r.entry.net then return r end end end)() w._scripts.OnEnter(w)");
@@ -17850,7 +17874,7 @@ function ablaufP160_Auswertung(env) {
   const list = entries();
   const heads = list.filter((e) => e[0] === "heading").map((e) => e[1]);
   const idx = (re) => heads.findIndex((t) => re.test(t));
-  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Gegnertypen, Beste Zeiten, Sitzungen, dann das Bisherige", idx(/Ausbeute/i) === 0 && idx(/Farmplätze/i) === 1 && idx(/Gegnertypen/i) === 2 && idx(/Beste Zeiten/i) === 3 && idx(/Deine Sitzungen/i) === 4 && idx(/Das hast du schon/i) === 5 && idx(/Das kannst du farmen/i) === 6 && idx(/Aus deinen Farm-Sitzungen/i) === 7, heads);
+  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Gegnertypen, Beste Zeiten, Sitzungen, dann das Bisherige", idx(/Ausbeute/i) === 0 && idx(/Farmplätze/i) === 1 && idx(/Gegnertypen/i) === 2 && idx(/Beste Zeiten/i) === 3 && idx(/Deine Sitzungen/i) === 4 && idx(/Das hast du schon/i) === 5 && idx(/Das kannst du farmen/i) === 6 && idx(/Aus deinen Farm-Sitzungen/i) === -1, heads);
   const bars = list.filter((e) => e[2] !== false).map((e) => Math.round(e[2] * 100) / 100);
   same("P160 Balken im Vergleich zum Besten: drei Plätze (1, 0,67, 0,08), dazu der Vormittag bei den Zeiten", bars, [1, 0.67, 0.08, 1]);
   ok("P160 die Zeile des besten Platzes trägt Rang und Namen", list.some((e) => e[1] === "1. Brachland · Eisenbogen"));
@@ -17867,6 +17891,15 @@ function ablaufP160_Auswertung(env) {
   env.advance(1);
   env.exec(`for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.sessionId then r._scripts.OnClick(r, "LeftButton") break end end`);
   same("P160 auch ein Klick auf die Zeile öffnet die Sitzung", env.ev("ns.Hub.currentTab()"), "farm");
+  // 0.16.2: 'Insgesamt' trägt den Knopf 'Beute ansehen' (früher der Schalter 'Alle zusammen' im Reiter Farmen)
+  env.exec("ns.Hub.setTab('gold') ns.Hub.refresh()");
+  const allRow = () => env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.title == 'Insgesamt' then return { e.actionText or false, e.actionTip or false } end end end)()");
+  same("P160 'Insgesamt' trägt den Knopf 'Beute ansehen' und einen eigenen Tooltip-Satz (die anderen Ausbeute-Zeilen haben keinen Knopf)", [allRow(), env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if (e.title == 'Heute' or e.title == 'Letzte 7 Tage') and e.action then n = n + 1 end end return n end)()")],
+    [["Beute ansehen", "Öffnet im Reiter Farmen die Beute aller Sitzungen zusammen."], 0]);
+  env.exec("for _, e in ipairs(ns.Hub.entries()) do if e.title == 'Insgesamt' then e.action() break end end");
+  same("P160 'Beute ansehen' öffnet die Beute aller Sitzungen im Reiter Farmen (Alle Sitzungen zusammen)", [env.ev("ns.Hub.currentTab()"), env.ev("ns.Farm.settings().scope"), /^Alle Sitzungen zusammen: /.test(env.ev("ns.FarmPage.ui.summary:GetText()"))], ["farm", "all", true]);
+  env.exec("ns.FarmPage.back()");
+  same("P160 'Zurück zu Gold' stellt die Ansicht zurück", [env.ev("ns.Hub.currentTab()"), env.ev("ns.Farm.settings().scope")], ["gold", "this"]);
   // Tooltip: Grundlage, Konkurrenz unbekannt, beste Tageszeit nur mit Daten
   const tip = env.ev(`(function() for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "gold" and e.tip and e.title and string.find(e.title, "Eisenbogen", 1, true) then return table.concat(e.tip, " | ") end end end)()`);
   ok("P160 Tooltip eines Platzes: Grundlage (Besuche, Gegner) und 'Konkurrenz: unbekannt' ohne Proben", /Besuche 1/.test(tip) && /Konkurrenz: unbekannt/.test(tip), tip);
@@ -18094,11 +18127,19 @@ function ablaufP160_Luecken(env) {
   const spotRows = () => env.ev(`(function() local out = {} local seen = false for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "heading" and string.find(string.lower(e.text), "farmpl", 1, true) then seen = true elseif e.kind == "heading" then seen = false end if seen and e.kind == "gold" then out[#out + 1] = { e.title, e.actionText or false } end end return out end)()`);
   let sr = spotRows();
   same("P160 Deine Farmplätze: zehn Plätze und eine Zeile mit dem Knopf 'Alle zeigen'", [sr.length, sr[sr.length - 1][1]], [11, "Alle zeigen"]);
-  env.exec(`for _, e in ipairs(ns.GoldPage.collect({})) do if e.action and not e.today then e.action() break end end`);
+  env.exec(`for _, e in ipairs(ns.GoldPage.collect({})) do if e.action and not e.today and (e.actionText == "Alle zeigen" or e.actionText == "Weniger zeigen") then e.action() break end end`);
   sr = spotRows();
   same("P160 'Alle zeigen' klappt die ganze Liste auf und bietet 'Weniger zeigen'", [sr.length > 11, sr[sr.length - 1][1]], [true, "Weniger zeigen"]);
-  env.exec(`for _, e in ipairs(ns.GoldPage.collect({})) do if e.action and not e.today then e.action() break end end`);
+  env.exec(`for _, e in ipairs(ns.GoldPage.collect({})) do if e.action and not e.today and (e.actionText == "Alle zeigen" or e.actionText == "Weniger zeigen") then e.action() break end end`);
   same("P160 'Weniger zeigen' klappt wieder zu", spotRows().length, 11);
+  // 0.16.2: 'Deine Sitzungen' ist die einzige Liste der Sitzungen: zehn Zeilen, dann 'Alle zeigen' (keine Sitzung ist nur in einer Liste im anderen Reiter zu erreichen)
+  env.exec(`local f = ns.db.chars[ns.charKey()].farm for i = 1, 10 do f.sessions[#f.sessions + 1] = { id = "x" .. i, state = "ended", started = time() - i * 3600, day = ns.dayKey(time() - i * 3600), acc = 600, coins = 1000, vendor = 0, spent = 0, loot = {}, zone = "Feralas", name = "Runde " .. i } end ns.Farm.changed()`);
+  const sessRows = () => env.ev(`(function() local out = {} for _, e in ipairs(ns.GoldPage.collect({})) do if e.sessionId then out[#out + 1] = e.title elseif e.kind == "gold" and e.title and (string.find(e.title, "Sitzungen", 1, true)) then out[#out + 1] = "#" .. (e.actionText or "") end end return out end)()`);
+  let sl = sessRows();
+  same("P160 Deine Sitzungen: zehn Sitzungen und die Zeile mit dem Knopf 'Alle zeigen'", [sl.filter((t) => !t.startsWith("#")).length, sl.filter((t) => t.startsWith("#"))], [10, ["#Alle zeigen"]]);
+  env.exec(`ns.GoldPage.allSessions = true`);
+  same("P160 Deine Sitzungen mit 'Alle zeigen': alle (und 'Weniger zeigen')", [sessRows().filter((t) => !t.startsWith("#")).length, sessRows().filter((t) => t.startsWith("#"))], [env.ev("#ns.Farm.list()"), ["#Weniger zeigen"]]);
+  env.exec(`ns.GoldPage.allSessions = false`);
   // Breite: der Wert der Zeilen hat eine breite Spalte (Gold pro Stunde mit "pro Std." ganz sichtbar)
   env.exec("ns.Hub.show() ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
   env.advance(1);
