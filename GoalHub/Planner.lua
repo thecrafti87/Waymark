@@ -150,9 +150,16 @@ function Planner.findKey(find)
 end
 
 local function goalCandidates(myKey, out, claimed, levelCand)
+  -- 0.16.1: der Vorrats-Schritt, den "Was farme ich heute?" als Vorschlag zeigt, kommt nicht noch einmal als Plan-Eintrag (und umgekehrt nicht doppelt)
+  local claimUid, claimStep
+  if ns.Supply then
+    claimUid, claimStep = ns.Supply.claimed()
+  end
   for _, item in ipairs(Goals.openSteps()) do
     local entry, step = item.goal, item.step
-    if entry.char == myKey or entry.char == "*" then
+    if claimUid and entry.uid == claimUid and step.key == claimStep then
+      -- belegt vom Vorschlag
+    elseif entry.char == myKey or entry.char == "*" then
       if step.treasureKey then
         claimed[step.treasureKey] = true
       end

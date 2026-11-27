@@ -236,6 +236,10 @@ add({ key = "raid_resist", cat = "raid", title = "libRaidResist", why = "libRaid
   { key = "find", check = { "manual" }, text = "libRaidResistFind", kind = "other" },
   { key = "get", check = { "manual" }, text = "libRaidResistGet", kind = "buy" },
 } })
+-- Raid-Vorrat (0.16.1): legt ein Ziel "supply" mit den Vorschlägen des Ereignisses für diese Rolle an (Goals/Supply.lua); danach lässt es sich im Fenster Raid-Vorrat ändern
+add({ key = "supply_onyxia_tank", cat = "raid", titleFmt = "libSupplyTank", argKey = "calOnyxia", why = "libSupplyWhy", goal = { id = "supply", event = "onyxia", role = "tank" } })
+add({ key = "supply_onyxia_healer", cat = "raid", titleFmt = "libSupplyHealer", argKey = "calOnyxia", why = "libSupplyWhy", goal = { id = "supply", event = "onyxia", role = "healer" } })
+add({ key = "supply_onyxia_dps", cat = "raid", titleFmt = "libSupplyDps", argKey = "calOnyxia", why = "libSupplyWhy", goal = { id = "supply", event = "onyxia", role = "dps" } })
 add({ key = "stock_titans", cat = "raid", titleFmt = "libStockTitle", argKey = "libStockTitans", why = "libStockWhy",
   goal = { id = "items", param = 13510, target = 3, span = "long" } })
 add({ key = "stock_wisdom", cat = "raid", titleFmt = "libStockTitle", argKey = "libStockWisdom", why = "libStockWhy",
@@ -501,7 +505,11 @@ local function wantedGoal(entry)
     return { id = "guide", span = "long", param = entry.key }
   end
   local goal = entry.goal
-  return { id = goal.id, span = goal.span or "long", param = goal.param, target = goal.target, mode = goal.mode }
+  local param = goal.param
+  if goal.id == "supply" then
+    param = Library.titleOf(entry) -- der Name des Vorrats ist der Titel des Eintrags (in der Sprache von jetzt)
+  end
+  return { id = goal.id, span = goal.span or "long", param = param, target = goal.target, mode = goal.mode, event = goal.event, role = goal.role }
 end
 
 ---------------------------------------------------------------------------

@@ -2463,12 +2463,12 @@ local function installModern(opts)
       local recipe = W.tradeskill and W.tradeskill.recipes[recipeID - 1000]
       local slots = {}
       for _, reagent in ipairs(recipe and recipe.reagents or {}) do
-        slots[#slots + 1] = { reagentType = 1, quantityRequired = reagent.count,
+        slots[#slots + 1] = { reagentType = 1, quantityRequired = reagent.secret and M.secret() or reagent.count,
           reagents = { reagent.noLink and {} or { itemID = reagent.id } } }
       end
       -- ein Zusatzplatz, den GoalHub ignorieren muss
       slots[#slots + 1] = { reagentType = 0, quantityRequired = 1, reagents = { { itemID = 6002 } } }
-      return { reagentSlotSchematics = slots }
+      return { reagentSlotSchematics = slots, outputItemID = recipe and recipe.result, quantityMin = recipe and recipe.makes or 1, quantityMax = recipe and recipe.makes or 1 }
     end,
   }
 
@@ -2582,6 +2582,17 @@ local function installAlt(opts)
     if not recipe then return nil end
     return recipe.name, names[recipe.difficulty], 1
   end
+  function GetTradeSkillItemLink(i)
+    read()
+    local recipe = W.tradeskill and W.tradeskill.recipes[i - 1]
+    return recipe and recipe.result and M.link(recipe.result) or nil
+  end
+  function GetTradeSkillNumMade(i)
+    read()
+    local recipe = W.tradeskill and W.tradeskill.recipes[i - 1]
+    local n = recipe and recipe.makes or 1
+    return n, n
+  end
   function GetTradeSkillNumReagents(i)
     read()
     local recipe = W.tradeskill and W.tradeskill.recipes[i - 1]
@@ -2593,7 +2604,7 @@ local function installAlt(opts)
     local reagent = recipe and recipe.reagents[j]
     if not reagent then return nil end
     local def = M.items[reagent.id] or {}
-    return def.name, def.texture, reagent.count, 0
+    return def.name, def.texture, reagent.secret and M.secret() or reagent.count, 0
   end
   function GetTradeSkillReagentItemLink(i, j)
     read()

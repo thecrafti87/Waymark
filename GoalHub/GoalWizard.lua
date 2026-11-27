@@ -51,6 +51,7 @@ local CATEGORIES = {
   { "raid", "catRaid", "catRaidWhy", "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
   { "free", "catFree", "catFreeWhy", "Interface\\Icons\\INV_Misc_Note_03" },
   { "gearset", "catGearSet", "catGearSetWhy", "Interface\\Icons\\INV_Chest_Plate06" }, -- 0.14.0: öffnet den Ausrüstungsplaner
+  { "supply", "catSupply", "catSupplyWhy", "Interface\\Icons\\INV_Potion_54" }, -- 0.16.1: öffnet das Fenster Raid-Vorrat
 }
 
 -- Arten, bei denen "Heute" vorbelegt ist (es geht um einen Zuwachs); sonst "Langfristig"
@@ -2040,6 +2041,15 @@ local function chooseCategory(cat)
     closeWindow()
     if ns.GearPlanner then
       ns.GearPlanner.open()
+    end
+    return
+  end
+  if cat == "supply" then
+    -- 0.16.1: einen Raid-Vorrat plant man in einem eigenen Fenster (Ereignis, Rolle, Liste), nicht in den drei Schritten
+    state.status = nil
+    closeWindow()
+    if ns.SupplyWindow then
+      ns.SupplyWindow.open()
     end
     return
   end

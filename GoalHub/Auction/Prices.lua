@@ -102,6 +102,8 @@ local function daysFromCivil(y, m, d)
   return era * 146097 + doe - 719468
 end
 
+Prices.daysFromCivil = daysFromCivil -- 0.16.1: der Kalender (Data/Calendar.lua) rechnet damit
+
 -- Laufende Nummer des Tages (ein Tag beginnt um 6 Uhr, siehe ns.dayKey)
 function Prices.dayNumber(stamp)
   local y, m, d = string.match(ns.dayKey(stamp), "^(%d+)-(%d+)-(%d+)$")
@@ -204,6 +206,16 @@ function Prices.get(id)
     price = price, qty = qty, seen = seen, ageHours = math.floor(age / 3600), fresh = age <= FRESH_SECONDS, trend = trendOf(hist),
     source = "scan",
   }
+end
+
+-- Aus wie vielen Scan-Tagen der Verlauf eines Gegenstands besteht (0.16.1, "Preis steigt seit N Scans"); 0 ohne Eintrag
+function Prices.scanCount(id)
+  local m = market(false)
+  local price, _, _, hist = decode(m and m.items[id])
+  if not price then
+    return 0
+  end
+  return #hist
 end
 
 -- Wie get, aber nur, wenn die Sichtung nicht älter als 7 Tage ist

@@ -1408,6 +1408,79 @@ const SCENES = [
     },
   },
   {
+    id: "heute",
+    title: "Reiter Heute: „Was farme ich heute?“ (0.16.1)",
+    intro: "Der Reiter Heute mit dem Abschnitt „Was farme ich heute?“ (höchstens drei Vorschläge mit Satz und Knopf): zuerst leer (der nächste Schritt steht da), dann mit Vorrat, bestem Platz und Markt-Tipp, danach der Reiter Gold mit der einen Zeile, die auf Heute verweist. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate()");
+      if (LOOK === "book") sampleCharacter(env);
+      setTime(env, localEpoch(2026, 11, 27, 8));
+      const only = ["GoalHubHubFrame"];
+      const stages = [];
+      const shot = (title) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only, title }) });
+      env.exec("ns.Hub.show() ns.Hub.setTab('today')");
+      env.advance(1);
+      shot("Reiter Heute ohne Daten: der Abschnitt nennt den nächsten Schritt (Preise scannen, Sitzung starten, Vorrat anlegen)");
+      env.exec(`for _, d in ipairs({ { 13457, 'Großer Feuerschutztrank' }, { 13446, 'Erheblicher Heiltrank' }, { 13444, 'Erheblicher Manatrank' }, { 13463, 'Traumblatt' } }) do Mock.defineItem(d[1], { name = d[2], quality = 1, sellPrice = 400, classID = 0 }) end
+        local rec = ns.db.chars[ns.charKey()]
+        rec.bags = { { id = 13457, count = 9, bag = 0, slot = 1 }, { id = 13446, count = 5, bag = 0, slot = 2 } } rec.seen.bags = time()
+        ns.db.recipes[13444] = { makes = 1, reagents = { [13463] = 5 } }
+        ns.Supply.save(nil, "Vorrat für Onyxias Hort", "onyxia", { [13457] = 10, [13446] = 5, [13444] = 3 })
+        ns.Prices.commit({ [13463] = 3000, [13444] = 80000 }, { [13463] = 40, [13444] = 4 }, time() - 2 * 86400, 14)
+        ns.Prices.commit({ [13463] = 3200, [13444] = 82000 }, { [13463] = 40, [13444] = 4 }, time() - 86400, 14)
+        ns.Prices.commit({ [13463] = 5000, [13444] = 81000 }, { [13463] = 38, [13444] = 4 }, time(), 14)
+        local f = rec.farm or { sessions = {} } rec.farm = f
+        local function sp(sub, secs, coins, slot) return { k = "Brachland|" .. sub, z = "Brachland", u = sub, secs = secs, kills = 40, idle = 0, vis = 1, items = 10, coins = coins, probes = 12, withOthers = 0, maxOthers = 0, tapped = 0, tod = { [slot] = { s = secs, k = 40 } } } end
+        f.sessions[#f.sessions + 1] = { id = "vm", state = "ended", started = time() - 86400, day = ns.dayKey(time() - 86400), acc = 7200, coins = 300000, vendor = 0, spent = 0, loot = {}, zone = "Brachland", zcur = "Brachland", name = "Spots",
+          spots = { sp("Mondlichtung", 3600, 100000, 2), sp("Eisenbogen", 3600, 200000, 4) } }
+        ns.Farm.changed() ns.Goals.invalidate() ns.FarmToday.invalidate() ns.Hub.refresh()`);
+      env.advance(1);
+      env.exec("ns.Hub.scrollTo(0)");
+      env.advance(1);
+      shot("Reiter Heute mit drei Vorschlägen: Vorrat (mit Termin und Zahl), bester Platz zur jetzigen Tageszeit, Markt-Tipp");
+      env.exec("ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
+      env.advance(1);
+      shot("Reiter Gold: oben nur die Zeile „Was sich heute lohnt“ mit dem Knopf zum Reiter Heute");
+      return stages;
+    },
+  },
+  {
+    id: "vorrat",
+    title: "Fenster „Raid-Vorrat“ (0.16.1)",
+    intro: "Das Fenster zum Planen eines Raid-Vorrats in drei Schritten (wofür, als was, welche Dinge mit Menge), dann das Ziel im Reiter Stand mit den fehlenden Dingen als Schritten und der Assistent mit der neuen Kachel. Beispieldaten.",
+    build(env) {
+      env.boot();
+      sampleWorld(env);
+      env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings() ns.db.goals = {} ns.Goals.invalidate()");
+      setTime(env, localEpoch(2026, 11, 27, 8));
+      env.exec(`for _, d in ipairs({ { 13457, 'Großer Feuerschutztrank' }, { 13446, 'Erheblicher Heiltrank' }, { 13444, 'Erheblicher Manatrank' }, { 14530, 'Schwerer Runenstoffverband' }, { 13452, 'Elixier des Mungos' }, { 13454, 'Großes Arkanelixier' }, { 13512, 'Fläschchen der obersten Macht' }, { 13463, 'Traumblatt' } }) do Mock.defineItem(d[1], { name = d[2], quality = 1, sellPrice = 400, classID = 0 }) end
+        local rec = ns.db.chars[ns.charKey()]
+        rec.bags = { { id = 13457, count = 4, bag = 0, slot = 1 }, { id = 13446, count = 5, bag = 0, slot = 2 } } rec.seen.bags = time()
+        ns.db.recipes[13457] = { makes = 1, reagents = { [13463] = 3 } }
+        ns.Goals.invalidate()`);
+      const only = ["GoalHubSupplyWindow"];
+      const stages = [];
+      const shot = (title, frames) => stages.push({ title, ...renderStage(env.ev("Mock.dumpUI()"), { only: frames || only, title }) });
+      env.exec("ns.SupplyWindow.open()");
+      shot("Neuer Vorrat: Onyxia, Rolle Schaden, die Liste ist mit den Vorschlägen angehakt (Gegenstände, die das Spiel nicht kennt, fehlen)");
+      env.exec("local W = ns.SupplyWindow W.setEvent(nil) W.setRole('healer') W.addItem('13512') W.render()");
+      shot("Ohne Termin, Rolle Heiler, dazu ein eigener Gegenstand per Nummer");
+      env.exec(`local W = ns.SupplyWindow W.setEvent("onyxia") W.setRole("dps") W.setQty(13457, 10) W.save() W.render()`);
+      shot("Gespeichert: die Meldung nennt den Reiter Stand, der Knopf „Fehlendes auf die Einkaufsliste“ ist jetzt an");
+      env.exec("ns.SupplyWindow.hide() ns.Hub.show() ns.Hub.setTab('stock')");
+      env.advance(1);
+      env.exec(`ns.Hub.showGoal(ns.Supply.listFor(ns.charKey())[1].uid)`);
+      env.advance(1);
+      shot("Reiter Stand: der Vorrat aufgeklappt, jeder Schritt sagt, was fehlt und was Kaufen oder Herstellen braucht", ["GoalHubHubFrame"]);
+      env.exec("ns.Hub.ui.frame:Hide() ns.GoalWizard.open()");
+      env.advance(1);
+      shot("Der Assistent mit der neuen Kachel „Raid-Vorrat“", ["GoalHubGoalWizard"]);
+      return stages;
+    },
+  },
+  {
     id: "gold",
     title: "Reiter Gold: Auswertung der Farmplätze und Feld am Auktionshaus (0.16.0)",
     intro: "Der Reiter Gold: leer (keine Farm-Sitzung, noch kein Scan), mit wenigen Daten (alte Sitzungen ohne Plätze), mit vielen Daten (Ausbeute, Farmplätze mit Balken, Sitzungen, beste Zeiten), danach das Auktionshaus (Das hast du schon, Das kannst du farmen, Aus deinen Farm-Sitzungen), während des Scans (Fortschritt) und das kleine Feld am Auktionshaus. Beispieldaten.",

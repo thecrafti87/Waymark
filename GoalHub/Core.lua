@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.16.0"
+ns.version = "0.16.1"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -383,6 +383,7 @@ local function defaults()
     auction = {}, -- 0.10.0: Preisspeicher des Auktionshaus-Scans (Auction/Prices.lua), kontoweit
     farmPrices = {}, -- 0.9.0: eigene Preise je Gegenstand (Kupfer), gelten für alle Sitzungen dieses Kontos
     farmIgnored = {}, -- 0.9.0: Gegenstände, die in der Farm-Sitzung nicht mitzählen
+    recipes = {}, -- 0.16.1: Rezepte aus dem eigenen Berufsfenster (siehe Snapshot.lua, readers.recipeBook), kontoweit, höchstens 1500
     shopping = {},
     dismissed = {},
     chars = {},
