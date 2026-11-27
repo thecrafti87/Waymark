@@ -3081,7 +3081,7 @@ local function buildMenu()
     Hub.closeLanguageList()
   end)
   set.langList = CreateFrame("Frame", "GoalHubLanguageList", panel)
-  set.langList:SetSize(LANG_LIST_WIDTH, 8 + #LANGUAGES * 24 + 52)
+  set.langList:SetSize(LANG_LIST_WIDTH, 8 + #LANGUAGES * 24 + 64)
   set.langList:SetPoint("TOPLEFT", set.langButton, "BOTTOMLEFT", 0, -2)
   pcall(set.langList.SetFrameStrata, set.langList, "FULLSCREEN_DIALOG")
   set.langList:EnableMouse(true)
@@ -3090,7 +3090,7 @@ local function buildMenu()
     set.langCatcher:Hide()
   end)
   if type(UISpecialFrames) == "table" then
-    table.insert(UISpecialFrames, "GoalHubLanguageList") -- Esc schließt zuerst die Liste
+    table.insert(UISpecialFrames, "GoalHubLanguageList") -- Esc schließt Liste und Fenster zusammen (UISpecialFrames schließt alle sichtbaren)
   end
   for i, entry in ipairs(LANGUAGES) do
     local button = newButton(set.langList, LANG_LIST_WIDTH - 16, 22, function()
@@ -3104,11 +3104,19 @@ local function buildMenu()
   set.languageNote = makeText(set.langList, "note")
   set.languageNote:SetPoint("TOPLEFT", set.langList, "TOPLEFT", 10, -12 - #LANGUAGES * 24)
   set.languageNote:SetWidth(LANG_LIST_WIDTH - 20)
-  set.languageNote:SetHeight(40)
+  set.languageNote:SetHeight(52)
   pcall(set.languageNote.SetWordWrap, set.languageNote, true)
-  pcall(set.languageNote.SetMaxLines, set.languageNote, 3)
+  pcall(set.languageNote.SetMaxLines, set.languageNote, 4)
   set.langCatcher:Hide()
   set.langList:Hide()
+  -- Geht das Einstellungsfenster zu (Zahnrad oder Schließen des Hauptfensters), geht die Liste mit; ein Kind bliebe sonst "shown" und stünde beim nächsten Öffnen offen
+  local previousHide = panel:GetScript("OnHide")
+  panel:SetScript("OnHide", function(...)
+    if previousHide then
+      previousHide(...)
+    end
+    Hub.closeLanguageList()
+  end)
   -- Aussehen (0.7.0): Modern warm oder Klassisch; gilt nach /reload, das sagt der Satz darunter
   set.lookLabel = label()
   for i, entry in ipairs(LOOKS) do

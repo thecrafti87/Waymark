@@ -748,6 +748,24 @@ function ablauf0171Sprachen(env) {
     const back = env.ev("(function() local t = ns.Farm.priceText(123456) return { t, ns.Farm.parsePrice(t), ns.Farm.parsePrice('12g 50s 3k'), ns.Farm.parsePrice('12,5'), ns.Farm.parsePrice('0') } end)()");
     same(`Preis ${code}: die Ausgabe (${back[0]}) wird wieder gelesen, g/s/k bleiben gültig`, back.slice(1), [123456, 125003, 125000, 0]);
   }
+  // 8d. parsePrice: Großschreibung, nicht gemischte Alphabete, nichts teilweise lesen
+  env.exec("ns.setLanguage('ru')");
+  same("Preis ru: «12 З 50 с» (Großbuchstabe) wird gelesen, «12 з 50 с 3 м» auch", [env.ev("ns.Farm.parsePrice('12 З 50 с')"), env.ev("ns.Farm.parsePrice('12 з 50 с 3 м')")], [125000, 125003]);
+  same("Preis ru: ein lateinisches c neben kyrillischen Einheiten ist kein Preis", [env.ev("ns.Farm.parsePrice('12 з 50 c')"), env.ev("ns.Farm.parsePrice('12g 50s 3c')"), env.ev("ns.Farm.parsePrice('12g 50 с')")], [null, 125003, null]);
+  for (const code of ["de", "en", "fr", "es", "pt"]) {
+    env.exec(`ns.setLanguage(${JSON.stringify(code)})`);
+    same(`Preis ${code}: unerkannte Buchstaben machen es zum Nicht-Preis, gültige Eingaben bleiben`, [env.ev("ns.Farm.parsePrice('12g 50x')"), env.ev("ns.Farm.parsePrice('12 gold')"), env.ev("ns.Farm.parsePrice('12g 50s 3k')"), env.ev("ns.Farm.parsePrice('12,5')"), env.ev("ns.Farm.parsePrice('12.5g')"), env.ev("ns.Farm.parsePrice('0')")], [null, null, 125003, 125000, 125000, 0]);
+  }
+  // 5c. Die Sprachliste geht mit dem Einstellungsfenster zu (Zahnrad und Schließen des Hauptfensters); ein Kind bleibt im Mock wie im Spiel "shown"
+  env.exec("ns.setLanguage('de') ns.Hub.show() ns.Hub.ui.menu:Show() local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b)");
+  same("Sprachliste: offen, das Kind ist shown", env.ev("ns.Hub.ui.settings.langList:IsShown()"), true);
+  env.exec("ns.Hub.ui.menu:Hide()");
+  same("Sprachliste: Zahnrad zu -> Liste zu", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("ns.Hub.ui.menu:Show() local b = ns.Hub.ui.settings.langButton b._scripts.OnClick(b) ns.Hub.ui.frame:Hide()");
+  same("Sprachliste: Hauptfenster zu -> Liste zu", [env.ev("ns.Hub.ui.settings.langList:IsShown()"), env.ev("ns.Hub.ui.settings.langCatcher:IsShown()")], [false, false]);
+  env.exec("ns.Hub.show() ns.Hub.ui.menu:Show()");
+  same("Sprachliste: beim nächsten Öffnen ist sie zu", env.ev("ns.Hub.ui.settings.langList:IsShown()"), false);
+  env.exec("ns.Hub.ui.menu:Hide()");
   // 9. Zahlen: Tausendertrennung je Sprache
   const fmt = (code) => env.ev(`(function() ns.setLanguage(${JSON.stringify(code)}) return ns.formatNumber(12345) end)()`);
   same("Zahlenformat: 12345 je Sprache", [fmt("de"), fmt("en"), fmt("fr"), fmt("es"), fmt("ru"), fmt("pt")], ["12.345", "12,345", "12 345", "12.345", "12 345", "12.345"]);

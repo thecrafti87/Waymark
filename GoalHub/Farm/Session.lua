@@ -3341,11 +3341,21 @@ local function localCoin(key)
   return (string.gsub(string.lower(letters), "%W", "%%%0"))
 end
 
+-- Kyrillische Großbuchstaben (zwei Bytes, UTF-8) klein schreiben; string.lower kann nur ASCII
+local function cyrillicLower(text)
+  text = string.gsub(text, "\208([\144-\159])", function(b)
+    return "\208" .. string.char(string.byte(b) + 32)
+  end)
+  return (string.gsub(text, "\208([\160-\175])", function(b)
+    return "\209" .. string.char(string.byte(b) - 32)
+  end))
+end
+
 local function firstMatch(text, template, units)
-  for _, unit in ipairs(units) do
+  for index, unit in ipairs(units) do
     local found = string.match(text, string.format(template, unit))
     if found then
-      return found
+      return found, index
     end
   end
   return nil
@@ -3355,13 +3365,28 @@ function Farm.parsePrice(text)
   if type(text) ~= "string" then
     return nil
   end
-  local lower = string.lower(text)
+  local lower = cyrillicLower(string.lower(text))
   local gold, silver, copper = localCoin("moneyGold"), localCoin("moneySilver"), localCoin("moneyCopper")
-  local goldText = firstMatch(lower, "([%%d%%.,]+)%%s*%s", { "g", gold })
-  local silverText = firstMatch(lower, "(%%d+)%%s*%s", { "s", silver })
-  local copperText = firstMatch(lower, "(%%d+)%%s*%s", { "[kc]", copper })
+  local goldText, goldAt = firstMatch(lower, "([%%d%%.,]+)%%s*%s", { "g", gold })
+  local silverText, silverAt = firstMatch(lower, "(%%d+)%%s*%s", { "s", silver })
+  local copperText, copperAt = firstMatch(lower, "(%%d+)%%s*%s", { "[kc]", copper })
   local value
   if goldText or silverText or copperText then
+    -- Alphabete nicht mischen: kyrillische Einheiten neben g/s/k/c (zum Beispiel ein lateinisches c statt des kyrillischen с) sind kein Preis
+    local latin = goldAt == 1 or silverAt == 1 or copperAt == 1
+    if latin and string.find(lower, "[\208\209]") then
+      return nil
+    end
+    -- Bleibt nach den erkannten Einheiten ein Buchstabe übrig, ist es kein Preis (statt ihn teilweise zu lesen)
+    local rest = string.gsub(lower, "[%d%.,%s]", "")
+    for _, unit in ipairs({ gold or "", silver or "", copper or "", "g", "s", "k", "c" }) do
+      if unit ~= "" then
+        rest = string.gsub(rest, unit, "")
+      end
+    end
+    if rest ~= "" then
+      return nil
+    end
     local goldCopper = goldText and goldToCopper(goldText) or 0
     if not goldCopper then
       return nil
