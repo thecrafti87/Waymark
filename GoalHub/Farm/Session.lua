@@ -2586,7 +2586,7 @@ function Farm.sessionsWithoutPlace()
   end
   local n = 0
   for _, s in ipairs(Farm.list()) do
-    if #Farm.sessionSpots(s) == 0 then
+    if s.state == "ended" and #Farm.sessionSpots(s) == 0 then -- die laufende Sitzung zählt nicht mit
       n = n + 1
     end
   end

@@ -7567,7 +7567,7 @@ function ablaufB1a_AblaufKategorien(env) {
   w.tile("reputation");
   w.next(); // 1000 Punkte, Schritt 3
   w.span3("long");
-  same("B1 Ruf: im Schritt 3 auf Langfristig wechseln ändert die Felder (Stufe statt Punkte): zurück zu Schritt 2 mit Hinweissatz", [w.span(), w.step(), env.ev(`${WZ}.ui.notice:GetText()`)], ["long", 2, "Für „Langfristig“ gelten andere Angaben (zum Beispiel eine Stufe statt Punkte). Prüfe sie und klicke auf „Weiter“."]);
+  same("B1 Ruf: im Schritt 3 auf Langfristig wechseln ändert die Felder (Stufe statt Punkte): zurück zu Schritt 2 mit Hinweissatz", [w.span(), w.step(), env.ev(`${WZ}.ui.notice:GetText()`)], ["long", 2, "Bei „Langfristig“ gelten andere Angaben (zum Beispiel eine Stufe statt Punkte). Prüfe sie und klicke auf „Weiter“."]);
   same("B1 Ruf langfristig: Fraktion bleibt, dazu Modus und Stufenwahl", [w.slotSelectText(1), w.slotShown(1), w.slotShown(2), w.slotShown(3)], ["Donnerfels", true, true, true]);
   w.choice(2, 2); // Modus: Rufpunkte insgesamt
   same("B1 Ruf nach Punkten: der Zielwert ist jetzt eine Zahl, vorbelegt mit 3000", [env.ev(`${WZ}.state.vals.mode`), env.ev(`${WZ}.ui.slots[3].edit:IsShown()`), env.ev(`${WZ}.ui.slots[3].edit:GetText()`)], ["points", true, "3000"]);
@@ -8614,7 +8614,7 @@ function ablaufC2_Zeitraumwechsel(env) {
   w.tile("level");
   w.next();
   w.span3("long");
-  same("C2 Stufe heute -> langfristig: die Einheit fällt weg, zurück zu Schritt 2 mit Hinweis", [w.span(), w.step(), /^Für „Langfristig“ gelten andere Angaben/.test(env.ev(`${WZ}.ui.notice:GetText()`))], ["long", 2, true]);
+  same("C2 Stufe heute -> langfristig: die Einheit fällt weg, zurück zu Schritt 2 mit Hinweis", [w.span(), w.step(), /^Bei „Langfristig“ gelten andere Angaben/.test(env.ev(`${WZ}.ui.notice:GetText()`))], ["long", 2, true]);
   w.next();
   same("C2 danach weiter zu Schritt 3, der Hinweis ist weg", [w.step(), env.ev(`${WZ}.ui.notice:GetText()`)], [3, ""]);
   w.span3("today");
@@ -11789,8 +11789,15 @@ function ablaufF5_Reiter(env) {
   same("F5/M1 nach dem Verlassen des Reiters ist die Gesamtansicht weg", env.ev("ns.FarmPage.state.scope"), "this");
   env.exec("ns.GoldPage.openAll() ns.Farm.start() ns.Hub.refresh()");
   same("F5/M1 Farm.start (auch aus dem kleinen Fenster oder per Slash) setzt die Gesamtansicht zurück: Pause und Beenden stehen da", [env.ev("ns.FarmPage.state.scope"), env.ev("ns.Hub.buttonText(ns.FarmPage.ui.main)")], ["this", "Pause"]);
-  env.exec("ns.GoldPage.openAll()");
-  same("F5/M1 in der Gesamtansicht keine Live-Tipps der laufenden Sitzung", env.ev("ns.FarmPage.ui.tipLine:IsShown()"), false);
+  // Tipp, "Beute gesperrt" und Pause nach dem Ausloggen erzwingen (die Sitzung ist frisch; ein echter Tipp käme erst nach 600 s)
+  env.exec(`local s = ns.Farm.current() ns.Farm.tip = { sid = s.id, key = "worse", text = "Probe-Tipp", at = time() } ns.GoldFarm = ns.GoldFarm or {} ns.GoldFarm.merchantOpen = true s.pausedBy = "logout" ns.Hub.setTab('farm') ns.Hub.refresh()`);
+  same("F5/M1 Ansicht 'diese Sitzung': Tipp-Zeile, 'Beute gesperrt' und 'Pause nach dem Ausloggen' stehen da", [env.ev("ns.FarmPage.ui.tipLine:IsShown()"), /Probe-Tipp/.test(env.ev("ns.FarmPage.ui.tipLine:GetText()")), env.ev("ns.FarmPage.ui.note:IsShown()"), env.ev("ns.FarmPage.ui.note:GetText()").includes(env.ev("ns.L.farmLootBlocked")), env.ev("ns.FarmPage.ui.note:GetText()").includes(env.ev("ns.L.farmPausedLogout"))], [true, true, true, true, true]);
+  env.exec("ns.GoldPage.openAll() ns.Hub.refresh()");
+  same("F5/M1 Gesamtansicht: dieselben drei Hinweise der laufenden Sitzung fehlen", [env.ev("ns.FarmPage.ui.tipLine:IsShown()"), env.ev("ns.FarmPage.ui.note:GetText()").includes(env.ev("ns.L.farmLootBlocked")), env.ev("ns.FarmPage.ui.note:GetText()").includes(env.ev("ns.L.farmPausedLogout"))], [false, false, false]);
+  // 0.16.2 Reste 8: beim Schließen des Fensters ist die Gesamtansicht weg
+  env.exec("ns.Hub.ui.frame:Hide()");
+  same("F5/M1 Fenster schließen setzt die Gesamtansicht zurück", env.ev("ns.FarmPage.state.scope"), "this");
+  env.exec("ns.Farm.tip = nil ns.GoldFarm.merchantOpen = false ns.Farm.current().pausedBy = nil ns.Hub.show() ns.Hub.setTab('farm')");
   env.exec("ns.Farm.stop() ns.FarmPage.state.scope = 'this' ns.Hub.refresh()");
   // Englisch
   env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Farm.start() ns.Hub.refresh() ns.FarmPage.updateHeader()");
@@ -14652,7 +14659,7 @@ function ablaufPF8_ZweihandNebenhand(env) {
     local d = Mock.defineItem
     d(7030, { name = "Einhandschwert", quality = 2, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_WEAPON", classID = 2, subclassID = 7, stats = { ITEM_MOD_STRENGTH_SHORT = 5 } })
     d(7031, { name = "Zweihandaxt", quality = 3, ilvl = 50, minLevel = 1, equipLoc = "INVTYPE_2HWEAPON", classID = 2, subclassID = 1, stats = { ITEM_MOD_STRENGTH_SHORT = 30 } })
-    d(7032, { name = "Eichenschild", quality = 2, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_SHIELD", classID = 4, subclassID = 6, stats = { ITEM_MOD_STAMINA_SHORT = 10 } })
+    d(7032, { name = "Eichenschild", quality = 2, sellPrice = 50000, ilvl = 30, minLevel = 1, equipLoc = "INVTYPE_SHIELD", classID = 4, subclassID = 6, stats = { ITEM_MOD_STAMINA_SHORT = 10 } })
     Mock.world.equipped[16] = 7030
     Mock.world.equipped[17] = nil
     Mock.put(1, 1, 7031, 1) Mock.put(1, 2, 7032, 1)
@@ -14664,6 +14671,8 @@ function ablaufPF8_ZweihandNebenhand(env) {
   env.exec("ns.Treasures.invalidate()");
   const slots = () => byRule(findAll(env).finds, "gearUpgrade").map((f) => f.slot).filter((s) => s !== 18).sort(); // 18 = Fernkampf aus der Standard-Welt
   same("PF8 Zweihandaxt für die Haupthand empfohlen: keine Empfehlung für die Nebenhand", slots(), [16]);
+  const valTitles = () => byRule(findAll(env).finds, "valuables").map((f) => f.title);
+  ok("PF8/M2 die verworfene Nebenhand-Empfehlung nimmt den Schild nicht aus 'Wertvolles'; die gemeldete Zweihandaxt fehlt dort", valTitles().includes("Eichenschild") && !valTitles().includes("Zweihandaxt"), valTitles());
   env.exec("Mock.removeItem(1, 1) ns.Treasures.invalidate()");
   env.fire("BAG_UPDATE_DELAYED");
   env.advance(2);
@@ -17952,7 +17961,7 @@ function ablaufP160_Auswertung(env) {
     f.sessions[#f.sessions + 1] = { id = "leg3", state = "ended", started = time() - 40 * 86400, day = ns.dayKey(time() - 40 * 86400), acc = 3600, coins = 1000, vendor = 0, spent = 0, loot = {}, name = "Ohne Ort" }
     ns.Farm.changed()`);
   same("P160/M4 Sitzung ohne Plätze: Platzwert = Beute brutto (10 x 200) + Münzen (10.000), ohne die 90.000 vom Händler und ohne Ausgaben", env.ev("(function() for _, r in ipairs(ns.Farm.spotRanking()) do if r.key == 'Tanaris|~zone' then return { r.value, r.perHour } end end end)()"), [12000, 12000]);
-  same("P160/M4 unter 'Deine Farmplätze' steht eine kleine Zeile: Sitzungen ohne Ortsdaten zählen nicht mit", entries().filter((e) => e[0] === "note" && /^Ältere Sitzungen ohne Ortsdaten zählen hier nicht mit: \d+\.$/.test(e[1])).map((e) => e[1]), ["Ältere Sitzungen ohne Ortsdaten zählen hier nicht mit: 1."]);
+  same("P160/M4 unter 'Deine Farmplätze' steht eine kleine Zeile: Sitzungen ohne Ortsangabe fehlen", entries().filter((e) => e[0] === "note" && /^Sitzungen ohne Angabe, wo du warst, fehlen hier: \d+\.$/.test(e[1])).map((e) => e[1]), ["Sitzungen ohne Angabe, wo du warst, fehlen hier: 1."]);
   ok("P160/M4 der Tooltip der Plätze, Zeiten und Gegnertypen sagt es in einem Satz", env.ev("(function() local n = 0 for _, e in ipairs(ns.GoldPage.collect({})) do if e.tip and #e.tip > 0 and string.find(table.concat(e.tip, ' '), 'ohne Händlerverkäufe und Ausgaben', 1, true) then n = n + 1 end end return n end)()") >= 2);
   env.clean("P160 Auswertung");
 }
@@ -18911,7 +18920,7 @@ function ablaufP162_EinReiterEineFrage(env) {
       for i, e in ipairs(ns.Hub.entries()) do
         if e.kind == "heading" and string.lower(e.text) == "umgezogen" then movedAt = i end
         if e.kind == "gold" and e.pointer then if movedAt then after = after + 1 else before = before + 1 end
-        elseif movedAt and e.kind ~= "heading" and e.kind ~= "note" and not e.pointer then after = after - 100 end
+        elseif movedAt and i > movedAt and e.kind ~= "note" and not e.pointer then after = after - 100 end
       end
       return { movedAt ~= nil, before, after > 0 } end)()`);
     same(`P162 Reiter ${tab}: Verweise nur am Ende im Abschnitt 'Umgezogen', keiner darüber, nichts anderes danach`, layout, [true, 0, true]);

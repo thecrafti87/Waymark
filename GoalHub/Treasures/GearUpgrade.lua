@@ -338,7 +338,6 @@ local function run(ctx)
     end
     if chosen then
       taken[candidate.owner .. ":" .. chosen.slot] = true
-      ctx.shared.upgradeFinds[candidate.item.id] = candidate.where.char -- 0.16.2: dieses Stück (bei diesem Charakter) ist ein gemeldeter Fund
       if candidate.owner == "me" then
         ctx.shared.upgradeReported[candidate.item.id] = true -- 0.14.0: wirklich für mich gemeldet (die Regel "gearSet" überspringt nur das)
       end
@@ -362,6 +361,7 @@ local function run(ctx)
     local owner = find.owner or "me"
     if not (find.slot == 17 and twoHanded[owner]) then
       kept[#kept + 1] = find
+      ctx.shared.upgradeFinds[find.itemID] = find.where and find.where.char -- 0.16.2: erst nach dem Filter: nur wirklich gemeldete Stücke (bei diesem Charakter) schließt "Wertvolles" aus
     end
   end
   return kept

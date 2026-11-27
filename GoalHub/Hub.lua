@@ -3712,6 +3712,9 @@ local function build()
     savePosition()
   end)
   frame:SetScript("OnHide", function()
+    if ns.FarmPage then
+      ns.FarmPage.state.scope, ns.FarmPage.state.viewId = "this", nil -- 0.16.2: Gesamtansicht und geöffnete Sitzung gelten nur, solange das Fenster offen ist
+    end
     Hub.clearSearch()
     ui.menu:Hide()
     ui.confirm:Hide()
