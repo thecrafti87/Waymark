@@ -4,6 +4,26 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.16.0 – 26.11.2026 – Gold-Zentrale, Teil 1
+
+- Farmplätze: GoalHub merkt sich beim Farmen, wo du bist (Gebiet und Teilgebiet). Je Platz rechnet es Gold pro Stunde, Gegner pro Stunde, Leerlauf (Wartezeit zwischen Gegnern) und Konkurrenz durch andere Spieler aus.
+- Der Reiter „Gold“ zeigt jetzt oben die Auswertung:
+  - „Deine Ausbeute“: heute, 7 Tage, insgesamt,
+  - „Deine Farmplätze“ als Rangliste,
+  - „Deine Sitzungen“: ein Klick öffnet die Sitzung im Reiter Farmen,
+  - „Beste Zeiten“: nach Tagesabschnitten.
+- Live-Tipps beim Farmen, im Reiter Farmen und im kleinen Fenster. Es erscheint höchstens einer zugleich. Abschaltbar über „Tipps beim Farmen“. Die Tipps melden: schlechter als dein Schnitt, viel Konkurrenz, wenig Gegner, Taschen fast voll, neuer Bestwert.
+- Es werden nur Zähler gespeichert, keine Namen anderer Spieler. Im Kampf liest GoalHub weiterhin nichts. Gezählt werden nur Gegner, die außerhalb des Kampfes geplündert werden.
+- Kleinigkeiten am Vorführmodus und am Entwickler-Spiegel.
+- Nur außerhalb des Spiels geprüft (73.051 Prüfpunkte, 0 Fehler). Ortserkennung, Konkurrenz-Messung und die Schwellen (45 s Leerlauf, dicht/mittel/dünn) sind Annahmen. Im Spiel prüfen.
+
+## 0.15.1 – 26.11.2026 – Vorführmodus, Simulator mit Spielgrafik
+
+- Neu: Vorführmodus `/goalhub vorführen` (auch `demo`, `showcase`). Er öffnet nacheinander 16 Ansichten des Addons und macht je ein Bildschirmfoto, damit man das Aussehen prüfen kann. Klappt das automatische Foto nicht, führt eine schmale Leiste unten Schritt für Schritt von Hand durch. Abbrechen mit `/goalhub vorführen stop` oder zweitem Aufruf. Im Kampf bricht er ab.
+- Korrektur: Metallrahmen. Fünf Rahmenteile, die es in Forever nicht gibt, werden jetzt aus den vorhandenen gespiegelt (`/goalhub atlas` zeigt den Stand).
+- Werkzeug (nur Entwicklung): Der Spiegel kann die Fenster mit echten Schriften und Grafiken des Spiels zeichnen, wenn sie lokal vorliegen. Diese Bilder bleiben auf dem PC (`design/spiegel-lokal/`, nicht im Repo).
+- Nur außerhalb des Spiels geprüft (71.571 Prüfpunkte, 0 Fehler). Bildschirmfoto-Funktion und Rahmen-Spiegelung sind Annahmen, im Spiel prüfen.
+
 ## 0.15.0 – 26.11.2026 – Katalog, Ziele teilen
 
 - Der Katalog wächst von 25 auf 66 feste Ziele. Mit den Zielen, die GoalHub für deinen Charakter erzeugt, sind es rund 100 je Charakter.
