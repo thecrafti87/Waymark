@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.17\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.17\.1 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -17357,7 +17357,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.17.0", env.ev("ns.version"), "0.17.0");
+  same("P151: Version 0.17.1", env.ev("ns.version"), "0.17.1");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do k[#k + 1] = s.key end return k end)()"), SHOW_KEYS);
@@ -19645,7 +19645,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.0/.test(t) && /Spielfassung: 1\.60\.1/.test(t) && /Sprache: de \(Spiel: deDE\)/.test(t) && /Aussehen: (book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.1/.test(t) && /Spielfassung: 1\.60\.1/.test(t) && /Sprache: de \(Spiel: deDE\)/.test(t) && /Aussehen: (book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnose ==/.test(t) && /\d+ offen, \d+ fehlen/.test(t) && /== Letzte Fehler von GoalHub ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Charakter N'", /Charakter \d/.test(t), t);
