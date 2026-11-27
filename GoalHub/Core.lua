@@ -344,6 +344,9 @@ ns.runHooks = runHooks
 
 -- Locale.lua ruft das bei jedem Sprachwechsel auf: Hooks "language" verwerfen Zwischenspeicher, beschriften Fenster neu
 function ns.languageChanged()
+  if ns.Theme and ns.Theme.languageChanged then
+    ns.Theme.languageChanged() -- 0.17.1: für Russisch andere Schriftdateien, vor dem Neubeschriften der Fenster
+  end
   runHooks("language")
 end
 
@@ -518,11 +521,18 @@ local function showHelp()
   ns.print(L.helpHelp)
 end
 
+-- Befehlswörter: Deutsch und Englisch gelten immer; seit 0.17.1 kommt je neue Sprache ein eigenes Wort für Hilfe und Diagnose dazu
+-- (Französisch, Spanisch mit und ohne Akzent, Portugiesisch, Russisch). Nichts davon ersetzt ein altes Wort.
+local HELP_WORDS = { hilfe = true, help = true, aide = true, ayuda = true, ajuda = true, ["помощь"] = true }
+local DIAGNOSE_WORDS = {
+  diagnose = true, diagnostic = true, ["diagnóstico"] = true, diagnostico = true, ["диагностика"] = true,
+}
+
 function ns.handleSlash(message)
   local word = string.lower(string.match(tostring(message or ""), "^%s*(%S*)") or "")
   if word == "" then
     ns.Hub.toggle()
-  elseif word == "diagnose" then
+  elseif DIAGNOSE_WORDS[word] then
     ns.Diagnose.run()
   elseif word == "fehler" or word == "bug" then
     -- 0.17.0: das Fenster "Fehler melden" (Text zum Kopieren; GoalHub schickt nichts selbst)
@@ -556,7 +566,7 @@ function ns.handleSlash(message)
     else
       ns.Farm.command(arg)
     end
-  elseif word == "hilfe" or word == "help" then
+  elseif HELP_WORDS[word] then
     showHelp()
   else
     showHelp()

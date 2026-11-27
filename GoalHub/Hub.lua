@@ -45,7 +45,8 @@ local BOOK_PAD_X = 16 -- Spalte des Hauptfensters: die Seite (ui.page) beginnt s
 local MIN_VALUES = { 1000, 5000, 10000, 50000, 200000 } -- 10 Silber, 50 Silber, 1 Gold, 5 Gold, 20 Gold
 local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" }
 local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
-local LANGUAGES = { { "auto", "langAuto" }, { "de", "langDe" }, { "en", "langEn" } }
+-- 0.17.1: Automatisch plus sechs Sprachen (die Eigennamen stehen in jeder Sprache gleich)
+local LANGUAGES = { { "auto", "langAuto" }, { "de", "langDe" }, { "en", "langEn" }, { "fr", "langFr" }, { "es", "langEs" }, { "ru", "langRu" }, { "pt", "langPt" } }
 local LOOKS = { { "book", "lookBook" }, { "warm", "lookWarm" }, { "classic", "lookClassic" } }
 local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom Mittelpunkt der Minikarte
 
@@ -2897,6 +2898,7 @@ function Hub.refreshMenu()
   set.remindersHeading:SetText(headingText(L.setReminders, L.setRemindersCaps))
   set.ratingHeading:SetText(headingText(L.setRating, L.setRatingCaps))
   set.languageLabel:SetText(L.setLanguage)
+  set.languageNote:SetText(L.setLanguageNote)
   set.lookLabel:SetText(L.setLook)
   set.lookWhy:SetText(L.setLookWhy)
   for _, entry in ipairs(LOOKS) do
@@ -2920,7 +2922,14 @@ function Hub.refreshMenu()
     valueButtons[#valueButtons + 1] = set.minValue[value]
   end
   -- 0.11.1: Breite nach dem Text statt feste Maße (der volle Text steht im Tooltip, wenn er doch nicht passt)
-  Theme.fitRow(langButtons, 64, COLUMN_WIDTH - 12)
+  -- 0.17.1: zwei Reihen (vier und drei Knöpfe), jede Reihe passt für sich in die Spalte
+  local rowOne, rowTwo = {}, {}
+  for i, button in ipairs(langButtons) do
+    local row = (i <= 4) and rowOne or rowTwo
+    row[#row + 1] = button
+  end
+  Theme.fitRow(rowOne, 64, COLUMN_WIDTH - 12)
+  Theme.fitRow(rowTwo, 64, COLUMN_WIDTH - 12)
   Theme.fitRow(lookButtons, 64, COLUMN_WIDTH - 12)
   Theme.fitRow(valueButtons, 52, COLUMN_WIDTH - 12)
   set.labels.minimap:SetText(L.menuMinimapShow)
@@ -3032,17 +3041,27 @@ local function buildMenu()
   column(1)
   set.generalHeading = heading()
   set.languageLabel = label()
+  -- 0.17.1: sieben Knöpfe in zwei Reihen (vier und drei)
   for i, entry in ipairs(LANGUAGES) do
-    local button = newButton(panel, 108, 22, function()
+    local button = newButton(panel, 98, 22, function()
       chooseLanguage(entry[1])
     end)
-    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x + (i - 1) * 112, y)
+    local column, row = (i - 1) % 4, math.floor((i - 1) / 4)
+    button:SetPoint("TOPLEFT", panel, "TOPLEFT", x + column * 102, y - row * 26)
     attachTip(button, function()
       return L.menuLanguageTip
     end)
     set.lang[entry[1]] = button
   end
-  y = y - 26
+  y = y - 52
+  -- ein Satz zur Wahl "Automatisch" und zu den neuen Sprachen (maschinell übersetzt)
+  set.languageNote = makeText(panel, "note")
+  set.languageNote:SetPoint("TOPLEFT", panel, "TOPLEFT", x, y + 2)
+  set.languageNote:SetWidth(COLUMN_WIDTH - 12)
+  set.languageNote:SetHeight(44)
+  pcall(set.languageNote.SetWordWrap, set.languageNote, true)
+  pcall(set.languageNote.SetMaxLines, set.languageNote, 3)
+  y = y - 48
   -- Aussehen (0.7.0): Modern warm oder Klassisch; gilt nach /reload, das sagt der Satz darunter
   set.lookLabel = label()
   for i, entry in ipairs(LOOKS) do
@@ -3144,6 +3163,7 @@ local function buildMenu()
     Hub.openGoalMenu()
   end, "gsOpenTip")
   local colEnd2 = y
+  set.columnEnds = { colEnd1, colEnd2 } -- Tiefe der beiden Spalten (zum Prüfen der Fensterhöhe)
   panel:SetHeight(-math.min(colEnd1, colEnd2) + 12)
   panel:Hide()
 end

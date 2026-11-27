@@ -620,6 +620,23 @@ function ablauf11Sprachen(env) {
     ok(`${lang}: im Chat kein Platzhalter-Schlüssel in eckigen Klammern`, !/\[[A-Za-z][A-Za-z0-9_]*\]/.test(chat), chat);
     ok(`${lang}: Sprache des Chats stimmt`, lang === "de" ? /Kampf/.test(chat) && /offen/.test(chat) : /combat/.test(chat) && /open/.test(chat), chat);
   }
+  // 0.17.1 Unterbau: Sprachen anmelden, Rückfall auf Englisch, Zuordnung "automatisch" je Spiel-Sprache (mit Probetabellen, unabhängig von den echten Dateien)
+  env.exec(`ns.addLanguage("fr", "Français", { greeting = "Bonjour %s" })
+    ns.addLanguage("es", "Español", { greeting = "Hola %s" })
+    ns.addLanguage("ru", "Русский", { greeting = "Привет %s" })
+    ns.addLanguage("pt", "Português", { greeting = "Olá %s" })`);
+  for (const [locale, code] of [["deDE", "de"], ["enUS", "en"], ["enGB", "en"], ["frFR", "fr"], ["esES", "es"], ["esMX", "es"], ["ruRU", "ru"], ["ptBR", "pt"], ["ptPT", "pt"], ["itIT", "en"], ["koKR", "en"]]) {
+    env.exec(`Mock.setLocale('${locale}') ns.setLanguage('auto')`);
+    same(`Automatisch + ${locale} = ${code}`, env.ev("ns.lang"), code);
+  }
+  env.exec("ns.setLanguage('fr')");
+  same("Sprache fr: eigener Text gilt", [env.ev("ns.lang"), env.ev("ns.L.greeting")], ["fr", "Bonjour %s"]);
+  same("Sprache fr: fehlender Schlüssel fällt auf den englischen Text zurück", env.ev("ns.L.partFailed == ns.texts.en.partFailed"), true);
+  same("Sprache fr: Schlüssel, den es nirgends gibt, steht in eckigen Klammern", env.ev("ns.L.gibtEsNirgends"), "[gibtEsNirgends]");
+  env.exec("ns.setLanguage('xx')");
+  same("unbekannter Sprachcode gilt wie Automatisch", [env.ev("ns.langMode"), env.ev("ns.lang")], ["auto", env.ev("ns.lang")]);
+  env.exec("ns.setLanguage('de') ns.setLanguage('ru')");
+  same("Wechsel de -> ru", env.ev("ns.lang"), "ru");
   // Einstellung in den gespeicherten Daten wirkt beim Start
   env.exec("GoalHubDB.settings.language = 'en'");
   env.exec("ns.setLanguage(ns.db.settings.language)");
@@ -1309,6 +1326,8 @@ function ablauf10Fenster(env) {
   const label = (name) => env.ev(`ns.Hub.ui.settings.labels.${name}:GetText()`);
   same("Einstellungen: Beschriftungen aus Locale", [text("lang.auto"), text("lang.de"), text("lang.en"), text("minValue[10000]"), label("minimap"), label("tracker"), text("diagnose")], [
     "Automatisch", "Deutsch", "English", "1 G", "Knopf an der Minikarte zeigen", "Kleines Fenster „Jetzt dran“ zeigen", "Diagnose ausführen"]);
+  same("Einstellungen 0.17.1: vier weitere Sprachknöpfe mit Eigennamen", [text("lang.fr"), text("lang.es"), text("lang.ru"), text("lang.pt")], ["Français", "Español", "Русский", "Português"]);
+  same("Einstellungen 0.17.1: der Satz unter der Sprachwahl steht da", env.ev("ns.Hub.ui.settings.languageNote:GetText() == ns.L.setLanguageNote"), true);
   same("Einstellungen: Auswahl hervorgehoben, Häkchen gesetzt", [selected("lang.auto"), selected("lang.de"), selected("minValue[10000]"), checked("minimap"), checked("tracker")], [!nothing, nothing, true, true, true]);
   env.exec("ns.Act.setEnabled('shopping', true) ns.Hub.refreshMenu()");
   same("Einstellungen: alle sechs Hilfen sind an, je mit einem Satz", [["sellJunk", "mailToAlt", "bankList", "shopping", "tooltip", "toast"].map((n) => checked(`acts.${n}`)), env.ev("ns.Hub.ui.settings.whys.sellJunk:GetText()").length > 20], [[true, true, true, true, true, true], true]);
@@ -14264,7 +14283,12 @@ function ablaufUI111g_Oberflaeche(env) {
   // 6 + 7: Einstellungsfenster zwei Spalten, höchstens 930 breit, passt in 768 Höhe; fitToScreen rechnet Breite und Höhe mit Rahmen
   e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   const menu = e.ev("(function() local m = ns.Hub.ui.menu return { m._w, m._h } end)()");
-  ok("G6 Einstellungsfenster höchstens 930 breit und samt Rahmen niedriger als 768", menu[0] <= 930 && menu[0] >= 700 && menu[1] + 32 <= 768, menu);
+  // 0.17.1: die Sprachwahl braucht mit sieben Knöpfen (zwei Reihen) und dem Satz darunter 74 Punkt mehr; das Fenster ist daher höher als 768
+  // und passt sich auf einem 768 hohen Bildschirm über fitToScreen an (nächste Prüfung). Obergrenze vorher: 736 samt Rahmen 768.
+  ok("G6 Einstellungsfenster höchstens 930 breit und samt Rahmen niedriger als 860", menu[0] <= 930 && menu[0] >= 700 && menu[1] + 32 <= 860, menu);
+  const menuFit = e.ev(`(function() local realW, realH = UIParent._w, UIParent._h UIParent._w, UIParent._h = 1366, 768
+    local m = ns.Hub.ui.menu ns.Hub.fitToScreen(m) local h = (m._h + 32) * m:GetScale() UIParent._w, UIParent._h = realW, realH m:SetScale(1) return h end)()`);
+  ok("G6 Einstellungsfenster passt auf einem Bildschirm von 768 Höhe (fitToScreen)", menuFit <= 768, menuFit);
   const cols = e.ev(`(function() local S = ns.Hub.ui.settings
     local function x(w) local r = Mock.rectOf(w) return r and r.x end
     return { x(S.generalHeading), x(S.remindersHeading), x(S.helpsHeading), x(S.ratingHeading) } end)()`);
@@ -14467,8 +14491,12 @@ function ablaufD111_PaketD(env) {
   e.exec(`Mock.clearTip() D111B = ns.Theme.button(UIParent, 40, 22, nil, "small") D111B:SetText("Ein sehr langer Knopftext") D111B._scripts.OnEnter(D111B)`);
   ok("D111-9 ein abgeschnittener Knopf zeigt den vollen Text im Tooltip", tips().some((c) => /Ein sehr langer Knopftext/.test(c)), tips());
   e.exec("ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
-  const widths = e.ev(`(function() local s = ns.Hub.ui.settings local out = {} for _, group in ipairs({ s.lang, s.look }) do local sum = 0 local n = 0 local cut = 0 for _, b in pairs(group) do sum = sum + b._w n = n + 1 if ns.Theme.truncatedText(b) then cut = cut + 1 end end out[#out + 1] = { sum + 4 * (n - 1) <= 348, cut } end return out end)()`);
-  same("D111-9 Einstellungen: Sprach- und Aussehen-Knöpfe passen in die Spalte, kein Text ist abgeschnitten", widths, [[true, 0], [true, 0]]);
+  // 0.17.1: die Sprachwahl hat sieben Knöpfe in zwei Reihen (vier und drei, je Reihe höchstens 348 breit); das Aussehen bleibt eine Reihe
+  const widths = e.ev(`(function() local s = ns.Hub.ui.settings local out = {}
+    local groups = { { s.lang.auto, s.lang.de, s.lang.en, s.lang.fr }, { s.lang.es, s.lang.ru, s.lang.pt }, {} }
+    for _, b in pairs(s.look) do groups[3][#groups[3] + 1] = b end
+    for _, group in ipairs(groups) do local sum = 0 local n = 0 local cut = 0 for _, b in ipairs(group) do sum = sum + b._w n = n + 1 if ns.Theme.truncatedText(b) then cut = cut + 1 end end out[#out + 1] = { sum + 4 * (n - 1) <= 348, cut } end return out end)()`);
+  same("D111-9 Einstellungen: Sprach- (zwei Reihen) und Aussehen-Knöpfe passen in die Spalte, kein Text ist abgeschnitten", widths, [[true, 0], [true, 0], [true, 0]]);
   e.exec("ns.Hub.ui.menu:Hide()");
 
   // 10: Abschnittsband: Beschriftung endet am Zähler
