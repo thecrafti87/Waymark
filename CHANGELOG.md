@@ -4,6 +4,21 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.16.1 – 27.11.2026 – Was farme ich heute? und Raid-Vorrat
+
+- Reiter „Heute“: neuer Abschnitt „Was farme ich heute?“ mit höchstens drei Vorschlägen. Jeder hat einen Satz „warum“ und einen Knopf:
+  - für deinen Vorrat, mit Termin und fehlender Menge,
+  - dein bester Farmplatz zur jetzigen Tageszeit,
+  - was sich am Markt lohnt.
+- Neue Ziel-Art „Raid-Vorrat“ (Reiter „Stand“): Du legst fest, was du vor einem Raid dabeihaben willst (Anlass, Rolle, Liste mit Mengen). GoalHub zählt den Bestand über alle Charaktere. Bei jedem fehlenden Gegenstand sagt es, was Kaufen oder Herstellen kostet.
+- Anlegen über die Kachel „Raid-Vorrat“ oder über drei Katalog-Einträge für Onyxia. Teilen über „Ziele teilen“.
+- Kalender: Onyxias Hort, Hyjalgipfel und Barrow Deeps öffnen am 9. Dezember 2026. Offiziell bestätigt ist nur Feuerwiderstand für Onyxia. Alles andere sind übliche Raid-Vorräte (Annahme).
+- Rezepte: GoalHub merkt sich die Zutaten aus deinem eigenen Berufsfenster, sobald du es öffnest (auch auf einem Twink). Fremde Rezeptlisten sind nicht eingebaut.
+- Was ein Vorrat noch braucht, wird nicht mehr zum Verkaufen oder Wegwerfen vorgeschlagen.
+- Reiter „Gold“ verweist für die Tagesempfehlung auf „Heute“. So steht nichts doppelt.
+- Kleinere Korrekturen an der Farm-Auswertung aus 0.16.0.
+- Nur außerhalb des Spiels geprüft (78.495 Prüfpunkte, 0 Fehler). Rezept-Lesen, Gegenstandsnummern und Mengen je Rolle sind Annahmen. Im Spiel prüfen.
+
 ## 0.16.0 – 26.11.2026 – Gold-Zentrale, Teil 1
 
 - Farmplätze: GoalHub merkt sich beim Farmen, wo du bist (Gebiet und Teilgebiet). Je Platz rechnet es Gold pro Stunde, Gegner pro Stunde, Leerlauf (Wartezeit zwischen Gegnern) und Konkurrenz durch andere Spieler aus.
