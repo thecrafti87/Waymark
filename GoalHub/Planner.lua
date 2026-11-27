@@ -663,6 +663,11 @@ function Planner.start(key, force)
   return true
 end
 
+-- Wurde dieser Vorschlag heute mit "Heute nicht" übersprungen? (0.16.2: eine übersprungene Erinnerung zählt für "Nicht vergessen" als geplant und bleibt weg)
+function Planner.skippedToday(key)
+  return skippedStore()[key] == Planner.today()
+end
+
 -- "Heute nicht": der Vorschlag kommt bis zum nächsten Tag nicht wieder (je Charakter)
 function Planner.skip(key)
   if not ns.db or type(key) ~= "string" or not ns.charKey() then

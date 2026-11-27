@@ -118,11 +118,12 @@ local function buildContext()
   local ctx = {
     chars = db.chars,
     settings = db.settings,
+    ignored = db.ignored,
     myKey = myKey,
     me = myKey and db.chars[myKey] or nil,
     keyOf = {},
     others = {},
-    shared = { upgrades = {}, upgradeReported = {}, keep = {} }, -- upgradeReported: nur was "Bessere Ausrüstung" tatsächlich für den aktuellen Charakter meldet; -- Regeln dürfen einander hier etwas mitteilen (keep: Zutaten, die "Material" zum Behalten meldet)
+    shared = { upgrades = {}, upgradeReported = {}, upgradeFinds = {}, keep = {} }, -- upgradeFinds (0.16.2): Gegenstand -> Charakter, bei dem ein wirklich gemeldeter Aufwertungsfund liegt (nur diese Stücke schließt "Wertvolles" aus); upgradeReported: nur was "Bessere Ausrüstung" tatsächlich für den aktuellen Charakter meldet; -- Regeln dürfen einander hier etwas mitteilen (keep: Zutaten, die "Material" zum Behalten meldet)
   }
   -- Liefert die Schnittstelle "gebunden" durchgehend nicht (alle Einträge nil), gilt das als Problem
   if ctx.me then

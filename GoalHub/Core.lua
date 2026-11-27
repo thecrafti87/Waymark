@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.16.1"
+ns.version = "0.16.2"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -379,7 +379,7 @@ local function defaults()
       reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, xpbuffs = true, loginSummary = true }, usePawn = false,
       goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, barCollapsed = false, hideDone = false,
         milestones = true, celebrate = true, sound = true, eta = true, eveningHours = 2 },
-      farm = { tiny = true, auto = false, spend = false, quality = 0, hideGrey = false, scope = "this", tinyCollapsed = false } },
+      farm = { tiny = true, auto = false, spend = false, quality = 0, hideGrey = false, tinyCollapsed = false } },
     auction = {}, -- 0.10.0: Preisspeicher des Auktionshaus-Scans (Auction/Prices.lua), kontoweit
     farmPrices = {}, -- 0.9.0: eigene Preise je Gegenstand (Kupfer), gelten für alle Sitzungen dieses Kontos
     farmIgnored = {}, -- 0.9.0: Gegenstände, die in der Farm-Sitzung nicht mitzählen

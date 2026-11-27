@@ -134,7 +134,7 @@ function Toast.evaluate(force)
   local current = {}
   local fresh = {}
   for _, find in ipairs(finds) do
-    if find.action ~= "shopping" and find.rule ~= "obsolete" then -- "Dir fehlt ..." und "Kann weg" sind keine neuen Schätze
+    if find.action ~= "shopping" and find.action ~= "sellother" and find.rule ~= "obsolete" then -- "Dir fehlt ...", "Kann weg" und Wertvolles bei anderen Charakteren sind keine neuen Schätze
       local key = keyOf(find)
       current[key] = true
       if Toast.known and not Toast.known[key] then

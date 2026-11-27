@@ -1331,26 +1331,31 @@ const SCENES = [
       env.exec(`local s = ns.Farm.current() ns.Farm.tip = { sid = s.id, key = "worse", text = string.format(ns.L.farmTipWorse, ns.Farm.shortMoney(42000), ns.Farm.shortMoney(81000)), at = time() } ns.Farm.changed()`);
       env.advance(1);
       stages.push({ title: "Reiter Farmen: mit einem Live-Tipp („Hier läuft es schlechter als dein Schnitt“, eine Zeile unter den Knöpfen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Tipp" }) });
-      env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), "gegnertypen", 1, true) then return i - 1 end end return 0 end)())`);
-      env.advance(1);
-      stages.push({ title: "Reiter Farmen: Abschnitt „Gegnertypen“ (Rangliste Gold pro Stunde, 0.12.2)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Gegnertypen" }) });
-      env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "ctype" then return i - 1 end end return 0 end)())`);
-      env.advance(1);
-      stages.push({ title: "Reiter Farmen: die Rangliste der Gegnertypen weiter unten (die unteren haben zu wenig Daten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Gegnertypen Liste" }) });
       env.exec("ns.Hub.scrollTo(1000)");
       env.advance(1);
-      stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (Frühere Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen früher" }) });
-      env.exec("ns.Hub.scrollTo(0)");
+      stages.push({ title: "Reiter Farmen: ganz nach unten geblättert (die Beute, darunter der Verweis auf den Reiter Gold: Gegnertypen und Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen unten" }) });
+      // 0.16.2: Die Gegnertypen stehen im Reiter Gold (zwischen Farmplätzen und Beste Zeiten)
+      env.exec(`ns.Hub.setTab('gold') ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), "gegnertypen", 1, true) then return i - 1 end end return 0 end)())`);
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: Abschnitt „Gegnertypen“ (Rangliste Gold pro Stunde, 0.12.2; seit 0.16.2 hier)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Gegnertypen" }) });
+      env.exec(`ns.Hub.scrollTo((function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "ctype" then return i - 1 end end return 0 end)())`);
+      env.advance(1);
+      stages.push({ title: "Reiter Gold: die Rangliste der Gegnertypen weiter unten (die unteren haben zu wenig Daten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Gegnertypen Liste" }) });
+      env.exec("ns.Hub.setTab('farm') ns.Hub.scrollTo(0)");
       stages.push({ title: "Fenster „Farm-Sitzung“ (mit Live-Tipp unter den Knöpfen)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubFarmFrame"], title: "Farm klein", padding: 30 }) });
       // Rechtsklick-Menü der Beute und Einstellungen
       env.exec("Mock.cursor = { 800, 450 } ns.FarmPage.openMenu(ns.Farm.stats(ns.Farm.current()).items[1])");
       stages.push({ title: "Rechtsklick-Menü der Beute", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame", "GoalHubFarmMenu"], title: "Farm Menü" }) });
       env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide() ns.Farm.ignore(9004) ns.Farm.ignore(9005) ns.Farm.setOwnPrice(9007, 120) ns.Farm.setOwnPrice(9001, 310) ns.FarmPage.openSettings()");
       stages.push({ title: "Einstellungen des Reiters (Ignorierliste und eigene Preise einsehbar)", ...renderStage(env.ev("Mock.dumpUI()"), { only: ["GoalHubHubFrame"], title: "Farm Einstellungen" }) });
-      // "Alle zusammen" ohne laufende Sitzung: Summe und Startknopf
-      env.exec("ns.FarmPage.ui.settings.frame:Hide() ns.Farm.clearIgnored() ns.Farm.clearOwnPrices() ns.Farm.stop() ns.db.settings.farm.scope = 'all' ns.Hub.setTab('farm') ns.Hub.refresh() ns.Hub.scrollTo(0)");
+      // 0.16.2: eine frühere Sitzung aus Gold geöffnet (Fortsetzen, Zurück zu Gold, Umbenennen, Löschen), danach "Alle Sitzungen zusammen" (über Deine Ausbeute)
+      env.exec("ns.FarmPage.ui.settings.frame:Hide() ns.Farm.clearIgnored() ns.Farm.clearOwnPrices() ns.Farm.stop() ns.Hub.setTab('farm') ns.Hub.refresh() ns.Hub.scrollTo(0)");
+      env.exec(`ns.GoldPage.openSession(ns.Farm.list()[1].id)`);
       env.advance(1);
-      stages.push({ title: "Reiter Farmen: Alle zusammen, keine Sitzung läuft (Startknopf neben der Summe)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen alle" }) });
+      stages.push({ title: "Reiter Farmen: eine frühere Sitzung, aus Gold geöffnet (Fortsetzen, Zurück zu Gold, Umbenennen, Löschen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen Sitzung" }) });
+      env.exec("ns.GoldPage.openAll()");
+      env.advance(1);
+      stages.push({ title: "Reiter Farmen: Alle Sitzungen zusammen (aus „Deine Ausbeute“ geöffnet), keine Sitzung läuft (Startknopf neben „Zurück zu Gold“)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Farmen alle" }) });
       return stages;
     },
   },
@@ -1489,6 +1494,7 @@ const SCENES = [
       env.boot();
       sampleWorld(env);
       env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+      env.exec("ns.__realFind = ns.Treasures.find"); // sampleCharacter ersetzt die Fundliste durch Beispielfunde; die echte Regel "Wertvolles" braucht die Schätze unten
       if (LOOK === "book") sampleCharacter(env);
       const items = [
         [7001, "Seidenballen", 3, 50000, 14, 90000, 3], [7002, "Wolfsjäger-Bogen", 3, 15000, 1, 200000, 2], [7003, "Runenverziertes Amulett der Ahnen", 4, 12000, 1, 450000, 1],
@@ -1535,15 +1541,18 @@ const SCENES = [
       env.advance(1);
       stages.push({ title: "Reiter Gold: wenige Daten (nur alte Sitzungen, die Plätze rechnen mit den Gebieten)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold wenige Daten" }) });
       const toHeading = (word) => env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "heading" and string.find(string.lower(e.text), ${JSON.stringify(word)}, 1, true) then ns.Hub.scrollTo(i - 1) return end end end)()`);
-      toHeading("das hast du schon");
-      env.advance(1);
-      stages.push({ title: "Reiter Gold: nach einem Scan (Das hast du schon)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Scan" }) });
       toHeading("das kannst du farmen");
       env.advance(1);
-      stages.push({ title: "Reiter Gold: weiter unten (Das kannst du farmen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold farmen" }) });
-      env.exec("ns.Hub.scrollTo(1000)");
+      stages.push({ title: "Reiter Gold: nach einem Scan, unten: der Verweis auf „Wertvolles“ im Reiter Schätze und „Das kannst du farmen“", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold farmen" }) });
+      // 0.16.2: "Das hast du schon" ist als "Wertvolles" in den Reiter Schätze umgezogen: alle Charaktere, Händlerwert und Auktionspreis, ein Satz zum Verkaufen
+      env.exec(`ns.db.chars["Twink-Testrealm"] = { name = "Twink", realm = "Testrealm", faction = "Horde", level = 24, class = "MAGE", seen = { bags = time(), bank = time(), mail = time() },
+        bags = { { id = 7003, count = 1, bag = 0, slot = 1, bound = false }, { id = 7004, count = 5, bag = 0, slot = 2, bound = false } }, bank = { { id = 7001, count = 6, bag = 5, slot = 1, bound = false } }, mail = {} }
+        ns.Treasures.find = ns.__realFind ns.Treasures.invalidate() ns.Hub.setTab('treasures') ns.Hub.refresh()
+        for i, e in ipairs(ns.Hub.entries()) do if e.kind == "find" and e.find.rule == "valuables" then ns.Hub.scrollTo(i - 1) break end end`);
       env.advance(1);
-      stages.push({ title: "Reiter Gold: ganz unten (Aus deinen Farm-Sitzungen)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Gold Sitzungen" }) });
+      stages.push({ title: "Reiter Schätze: Wertvolles bei allen Charakteren (Fundort, Auktions- und Händlerpreis, wo sich der Verkauf lohnt)", ...renderStage(env.ev("Mock.dumpUI()"), { only, title: "Schätze Wertvolles" }) });
+      env.exec("ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
+      env.advance(1);
       // Viele Daten: Sitzungen mit Farmplätzen, Konkurrenz-Proben und Tagesabschnitten (0.16.0)
       const spotsWorld = [
         // Sitzung: Tage zurück, Plätze [Gebiet, Teilgebiet, Sekunden, Gegner, Leerlauf, Münzen, Proben, mit Fremden, höchstens, vergeben, Tagesabschnitt]

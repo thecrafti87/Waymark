@@ -92,7 +92,8 @@ local STATIONS = {
   hubTab("hub_stock", "stock", "tabStock"),
   hubTab("hub_farm", "farm", "tabFarm"),
   (function()
-    -- 0.16.0: der Reiter "Gold" zeigt oben die Auswertung der Farmplätze (Ausbeute, Plätze, Sitzungen, beste Zeiten), danach das Auktionshaus
+    -- 0.16.2: der Reiter "Gold" ist der Ort für alles, was über mehrere Sitzungen geht (Ausbeute, Plätze, Gegnertypen, beste Zeiten, Sitzungen), danach der Markt;
+    -- Heute zeigt auch "Gestern offen" und "Besorgen", Schätze das Wertvolle (jeweils eine Station je Reiter genügt, der Rundgang zeigt die Reiter von oben)
     local station = hubTab("hub_gold", "gold", "tabGold")
     station.title = function()
       return L.showStGold

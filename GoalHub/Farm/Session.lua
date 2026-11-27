@@ -43,6 +43,7 @@ function Farm.settings()
   if type(set.farm) ~= "table" then
     set.farm = {}
   end
+  set.farm.scope = nil -- 0.16.2: "Alle Sitzungen zusammen" ist nur noch Seitenzustand; ein gespeicherter Wert aus 0.16.1 gilt nicht
   return set.farm
 end
 
@@ -523,6 +524,9 @@ function Farm.start(opts)
   end
   if Farm.current() then
     return nil, "farmErrRunning"
+  end
+  if ns.FarmPage then
+    ns.FarmPage.state.scope, ns.FarmPage.state.viewId = "this", nil -- eine neue Sitzung (auch aus kleinem Fenster oder Slash-Befehl) zeigt sich selbst
   end
   trim(f)
   local at = now()
@@ -2264,6 +2268,33 @@ local function zoneValues(s)
   return cached
 end
 
+-- Wert je Gebiet für den Rückfall bei Sitzungen ohne Plätze (vor 0.16.0): Beute brutto (ohne Abzug des Verkauften) plus Münzen, ohne Ignoriertes,
+-- ohne Händlerverkäufe und ohne Ausgaben. Je Sitzung bis zur nächsten Änderung (Farm.rev) gemerkt.
+local grossCache = setmetatable({}, { __mode = "k" })
+
+local function grossZoneValues(s)
+  local cached = grossCache[s]
+  if cached and cached.rev == Farm.rev then
+    return cached.value
+  end
+  local skip = ignored()
+  local value = {}
+  for id, entry in pairs(s.loot or {}) do
+    if not skip[id] then
+      local unit = unitOf(entry, id)
+      for zone, n in pairs(entry.zones or {}) do
+        value[zone] = (value[zone] or 0) + math.floor((tonumber(n) or 0) * unit)
+      end
+    end
+  end
+  local parts = spreadByZone(s.coinsZ, s.coins or 0)
+  for zone, amount in pairs(parts) do
+    value[zone] = (value[zone] or 0) + amount
+  end
+  grossCache[s] = { rev = Farm.rev, value = value }
+  return value
+end
+
 function Farm.zones(s, at)
   local base = zoneValues(s)
   local secs = Farm.zoneSeconds(s, at)
@@ -2533,8 +2564,11 @@ function Farm.sessionSpots(s, at)
     end
     return out
   end
+  -- 0.16.2: auch hier zählt nur Beute (brutto, zum Sitzungspreis) und Münzen, ohne Händlerverkäufe und Ausgaben (wie bei den Plätzen)
+  local gross = grossZoneValues(s)
   for _, zone in ipairs(Farm.zones(s, at)) do
     if not zone.unknown and zone.name then
+      zone.value = gross[zone.name] or 0
       out[#out + 1] = {
         key = zone.name .. "|~zone", name = zone.name, seconds = zone.seconds or 0, value = zone.value or 0, kills = 0, haveKills = false, items = 0, idle = 0,
         visits = 1, probes = 0, withOthers = 0, maxOthers = 0, tapped = 0, legacy = true, -- ältere Sitzungen: nur das Gebiet, eigene Zeile
@@ -2542,6 +2576,22 @@ function Farm.sessionSpots(s, at)
     end
   end
   return out
+end
+
+-- Wie viele Sitzungen haben weder Plätze noch Gebiete (sehr alte Sitzungen ohne Ortsdaten)? Sie fehlen bei "Deine Farmplätze"; die Seite sagt es in einer Zeile.
+local withoutCache -- { rev, n }
+function Farm.sessionsWithoutPlace()
+  if withoutCache and withoutCache.rev == Farm.rev then
+    return withoutCache.n
+  end
+  local n = 0
+  for _, s in ipairs(Farm.list()) do
+    if s.state == "ended" and #Farm.sessionSpots(s) == 0 then -- die laufende Sitzung zählt nicht mit
+      n = n + 1
+    end
+  end
+  withoutCache = { rev = Farm.rev, n = n }
+  return n
 end
 
 -- Wie viel Konkurrenz? "alone" (nie Fremde), "few", "many", oder nil (zu wenig Proben oder keine Schnittstelle: unbekannt)
@@ -3167,6 +3217,9 @@ function Farm.setOwnPrice(id, copper)
     prices()[id] = nil
   end
   Farm.changed()
+  if ns.Treasures then
+    ns.Treasures.invalidate() -- 0.16.2: "Wertvolles" (Reiter Schätze) rechnet mit demselben Preis
+  end
 end
 
 function Farm.ownPrice(id)
@@ -3187,6 +3240,9 @@ function Farm.clearOwnPrices()
     ns.db.farmPrices = {}
   end
   Farm.changed()
+  if ns.Treasures then
+    ns.Treasures.invalidate()
+  end
 end
 
 -- Eine Zahl mit Komma oder Punkt als Gold lesen (0.11.1). Liefert Kupfer (ganze Zahl) oder nil.

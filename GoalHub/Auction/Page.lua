@@ -1,8 +1,9 @@
 local ADDON, ns = ...
 
 -- Reiter "Gold" im Hauptfenster (0.10.0). Oben ein fester Kopf (Stand der Preise, Knopf "Preise scannen", Fortschritt), darunter die gewohnte
--- Liste des Hauptfensters mit drei Abschnitten: "Das hast du schon" (grün), "Das kannst du farmen" (blau) und "Aus deinen Farm-Sitzungen" (ocker).
--- Die Zeilen sind Karten der Art "gold" (gezeichnet von Hub.lua mit Hilfe dieser Datei). Gerechnet wird nur aus den gespeicherten Daten
+-- Liste des Hauptfensters. Seit 0.16.2 (ein Reiter, eine Frage): Deine Ausbeute, Deine Farmplätze, Gegnertypen, Beste Zeiten, Deine Sitzungen (die einzige Liste
+-- der Sitzungen) und "Das kannst du farmen" (Markt). "Das hast du schon" ist als "Wertvolles" in den Reiter Schätze umgezogen (Treasures/Valuables.lua, alle Charaktere);
+-- hier steht der Verweis darauf. Die Zeilen sind Karten der Art "gold" (gezeichnet von Hub.lua mit Hilfe dieser Datei). Gerechnet wird nur aus den gespeicherten Daten
 -- (Preisspeicher, Taschen, Bank, Berufe, Farm-Sitzungen); im Kampf öffnet das Hauptfenster nicht. GoalHub kauft, bietet und verkauft nie.
 -- Jede Zahl sagt, woher sie kommt (Tooltip): Preisquelle, Alter, Abzug.
 -- 0.11.1: Alle Stückwerte kommen aus der einen Bewertung Prices.value (eigener Preis, graue Qualität Händlerpreis, sonst das Größere aus Marktpreis
@@ -19,7 +20,7 @@ local kit = Hub.kit
 
 local makeText, newButton, setButtonText, attachTip = kit.makeText, kit.newButton, kit.setButtonText, kit.attachTip
 
-local Page = { cache = nil, allSpots = false }
+local Page = { cache = nil, allSpots = false, allSessions = false }
 ns.GoldPage = Page
 
 local ui = {}
@@ -27,13 +28,9 @@ Page.ui = ui
 
 local GENERIC_ICON = "Interface\\Icons\\INV_Misc_Bag_07" -- Annahme, im Spiel prüfen: diese Symbole gibt es
 local SESSION_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
-local MAX_HAVE = 30 -- so viele Zeilen zeigt "Das hast du schon" höchstens
 local MAX_FARM = 12
-local MAX_SESS = 10
 local FEW = 5 -- bis so viele im Angebot: "nur N im Angebot"
 local MANY = 100 -- ab so vielen: "viel Angebot"
-local MIN_RATE_SECONDS = 60
-local ROUGH_SECONDS = 1800 -- unter einer halben Stunde bleibt eine Schätzung grob
 
 local function now()
   return (type(time) == "function") and time() or 0
@@ -97,6 +94,29 @@ local function sourceLine(source, info)
   return line
 end
 
+Page.sourceLine = sourceLine
+
+-- Trend und Angebot eines Marktpreises als Klammer " (↑ steigt, nur 3 im Angebot)" (leer ohne Scan-Angaben); info: die vierte Angabe von Prices.value
+function Page.marketNote(info)
+  local scan = info and info.scan
+  if not scan then
+    return ""
+  end
+  local parts = {}
+  local trend = trendText(scan.trend or "unknown")
+  if trend then
+    parts[#parts + 1] = trend
+  end
+  local supply = supplyText(scan.qty)
+  if supply then
+    parts[#parts + 1] = supply
+  end
+  if #parts == 0 then
+    return ""
+  end
+  return " (" .. table.concat(parts, ", ") .. ")"
+end
+
 -- Die Teile einer Zeile nach "·" zusammenfügen; fehlende Teile (nil) entfallen
 local function join(parts)
   local out = {}
@@ -132,95 +152,6 @@ local function charKeys()
     return a < b
   end)
   return keys
-end
-
--- "Das hast du schon": Gegenstände (ungebunden) in Taschen und Bank aller bekannten Charaktere, die im Auktionshaus mehr bringen als beim Händler
-local function haveEntries()
-  local out, total = {}, 0
-  local minValue = ns.db and ns.db.settings.minValue or 10000
-  local items, order = {}, {}
-  for _, key in ipairs(charKeys()) do
-    local rec = ns.db.chars[key]
-    for _, container in ipairs({ "bags", "bank" }) do
-      for _, item in ipairs(rec[container] or {}) do
-        if type(item.id) == "number" and item.bound == false and not item.isQuestItem and not item.startsQuest then
-          local t = items[item.id]
-          if not t then
-            t = { count = 0, chars = {}, charOrder = {}, link = item.link }
-            items[item.id] = t
-            order[#order + 1] = item.id
-          end
-          local c = t.chars[key]
-          if not c then
-            c = { bags = 0, bank = 0 }
-            t.chars[key] = c
-            t.charOrder[#t.charOrder + 1] = key
-          end
-          local n = item.count or 1
-          t.count = t.count + n
-          c[container] = c[container] + n
-        end
-      end
-    end
-  end
-  for _, id in ipairs(order) do
-    local t = items[id]
-    local unit, source, _, vinfo = Prices.value(id)
-    local details = vinfo.details
-    -- 0.16.1: was ein Raid-Vorrat noch braucht (Supply.reserveMap), steht hier nicht; nur der Überschuss darüber
-    local count = t.count - (ns.Supply and ns.Supply.reserveOf(id) or 0)
-    -- Im Auktionshaus (oder nach deinem eigenen Preis) mehr wert als beim Händler: der Stückwert liegt über dem Händlerpreis
-    if count > 0 and details and unit and (source == "scan" or source == "auctionator" or source == "own") and unit > (vinfo.vendor or 0) then
-      local net = unit * count
-      local price = vinfo.market or unit -- je Stück vor dem Abzug (bei deinem eigenen Preis: der Preis selbst)
-      local info = vinfo.scan
-      if net >= minValue then
-        local places = {}
-        local me = ns.charKey()
-        for _, key in ipairs(t.charOrder) do
-          local c = t.chars[key]
-          local parts = {}
-          if c.bags > 0 then
-            parts[#parts + 1] = string.format(L.goldPlaceBags, c.bags)
-          end
-          if c.bank > 0 then
-            parts[#parts + 1] = string.format(L.goldPlaceBank, c.bank)
-          end
-          local text = table.concat(parts, ", ")
-          if key ~= me then
-            local rec = ns.db.chars[key]
-            text = string.format(L.goldPlaceChar, rec.name or key, text)
-          end
-          if #places < 3 then
-            places[#places + 1] = text
-          end
-        end
-        total = total + 1
-        local trend = info and info.trend or "unknown"
-        out[#out + 1] = {
-          kind = "gold", id = id, name = details.name, icon = details.texture or Compat.itemIcon(id), quality = details.quality, link = t.link or details.link,
-          net = net, canShow = true,
-          title = string.format(L.goldHaveTitle, details.name, count),
-          where = string.format(L.goldHaveWhere, table.concat(places, "; "), money(price)),
-          reason = join({ string.format(L.goldHaveReason, money(net)), trendText(trend), info and supplyText(info.qty) or nil }),
-          cardValue = money(net), -- Dunkel: der Erlös rechtsbündig in der Wertespalte, links Ort, Trend und Angebot
-          cardSub = join({ table.concat(places, "; "), trendText(trend), info and supplyText(info.qty) or nil }),
-          tip = { L.goldTipHave, sourceLine(source, vinfo) },
-        }
-      end
-    end
-  end
-  table.sort(out, function(a, b)
-    if a.net ~= b.net then
-      return a.net > b.net
-    end
-    return a.id < b.id
-  end)
-  local shown = {}
-  for i = 1, math.min(#out, MAX_HAVE) do
-    shown[i] = out[i]
-  end
-  return shown, total
 end
 
 -- Der beste Stand je Sammelberuf über alle bekannten Charaktere: Beruf -> { rank, char }
@@ -282,172 +213,6 @@ local function farmEntries()
   return shown, any
 end
 
--- Preis eines Gegenstands (0.11.1): derselbe wie im Farmfenster, der Wert, den die Sitzung führt (eigener Preis vor Sitzungspreis, Farm.sessionUnit).
--- "Preise neu berechnen" (Farm.recalc) holt die heutigen Preise in die Sitzung.
-local todayUnit = function(id, entry)
-  return (ns.Farm.sessionUnit(entry, id))
-end
-
--- Wert einer beendeten Sitzung mit dem Preis, den die Sitzung führt, aufgeteilt nach Gebiet. Liefert { byZone, unknown, total }.
-local function sessionValue(s)
-  local skip = ns.db.farmIgnored or {}
-  local spend = ns.Farm.settings().spend == true
-  local byZone, unknown = {}, 0
-  local function add(zone, amount)
-    if zone then
-      byZone[zone] = (byZone[zone] or 0) + amount
-    else
-      unknown = unknown + amount
-    end
-  end
-  for id, entry in pairs(s.loot or {}) do
-    if not skip[id] then
-      local unit = todayUnit(id, entry)
-      local count = entry.count or 0
-      local keep = count > 0 and math.max(0, count - (entry.sold or 0)) / count or 0
-      local named = 0
-      for zone, n in pairs(entry.zones or {}) do
-        add(zone, n * keep * unit)
-        named = named + n
-      end
-      add(nil, math.max(0, count - named) * keep * unit)
-    end
-  end
-  for id, entry in pairs(s.other and s.other.ids or {}) do
-    if not skip[id] then
-      add(nil, (entry.n or 0) * todayUnit(id, entry))
-    end
-  end
-  add(nil, s.other and s.other.restValue or 0)
-  -- Münzen und Verkäufe: nach Gebiet, was das Gebiet kennt; der Rest ist "unbekannt"
-  -- 0.11.1: Ausgaben zählen wie im Farmfenster ("Ausgaben abziehen")
-  local parts = { { s.coins or 0, s.coinsZ, 1 }, { s.vendor or 0, s.vendorZ, 1 } }
-  if spend then
-    parts[3] = { s.spent or 0, s.spentZ, -1 }
-  end
-  for _, pair in ipairs(parts) do
-    local total, zones, sign = pair[1], pair[2] or {}, pair[3]
-    local named = 0
-    for zone, amount in pairs(zones) do
-      add(zone, amount * sign)
-      named = named + amount
-    end
-    add(nil, math.max(0, total - named) * sign)
-  end
-  local total = unknown
-  for _, v in pairs(byZone) do
-    total = total + v
-  end
-  return { byZone = byZone, unknown = unknown, total = math.floor(total + 0.5) }
-end
-Page.sessionValue = sessionValue
-
--- "Aus deinen Farm-Sitzungen": je Gebiet (sonst je Sitzungsname) der Wert der Sitzung (Preis der Sitzung) und Gold pro Stunde.
--- 0.11.1: zwischengespeichert, bis sich etwas an den Sitzungen (Farm.rev; auch eigene Preise, Ignoriertes, Ausgaben-Schalter) oder an den Preisen
--- (priceRev, vom Preisspeicher gemeldet) ändert oder die Sprache wechselt.
-local priceRev = 0
-local sessionCache
-
-local function sessionEntries()
-  local spend = ns.Farm.settings().spend == true
-  local cache = sessionCache
-  if cache and cache.rev == ns.Farm.rev and cache.prices == priceRev and cache.spend == spend then
-    return cache.shown, cache.total
-  end
-  local groups, order = {}, {}
-  local function group(key, name)
-    local g = groups[key]
-    if not g then
-      g = { name = name, seconds = 0, value = 0, sessions = {}, count = 0 }
-      groups[key] = g
-      order[#order + 1] = key
-    end
-    return g
-  end
-  local function touch(g, s)
-    if not g.sessions[s.id] then
-      g.sessions[s.id] = true
-      g.count = g.count + 1
-    end
-  end
-  for _, s in ipairs(ns.Farm.list()) do
-    if s.state == "ended" then
-      local secs = ns.Farm.seconds(s)
-      local value = sessionValue(s)
-      local zsecs = s.zsecs or {}
-      local zsum = 0
-      for _, t in pairs(zsecs) do
-        zsum = zsum + t
-      end
-      if zsum <= 0 then
-        local g = group("n:" .. tostring(ns.Farm.displayName(s)), ns.Farm.displayName(s))
-        g.seconds, g.value = g.seconds + secs, g.value + value.total
-        touch(g, s)
-      else
-        local named = 0
-        for zone, t in pairs(zsecs) do
-          local g = group("z:" .. zone, zone)
-          g.seconds, g.value = g.seconds + t, g.value + (value.byZone[zone] or 0)
-          touch(g, s)
-          named = named + t
-        end
-        for zone, v in pairs(value.byZone) do
-          if not zsecs[zone] then
-            local g = group("z:" .. zone, zone)
-            g.value = g.value + v
-            touch(g, s)
-          end
-        end
-        -- Was kein Gebiet trägt (Verkäufe, Sonstiges), verteilt sich nach der Zeit auf die Gebiete der Sitzung
-        if named > 0 then
-          for zone, t in pairs(zsecs) do
-            local g = group("z:" .. zone, zone)
-            g.value = g.value + value.unknown * t / named
-          end
-        end
-      end
-    end
-  end
-  local out = {}
-  for _, key in ipairs(order) do
-    local g = groups[key]
-    local rate = g.seconds >= MIN_RATE_SECONDS and math.floor(g.value / g.seconds * 3600) or nil
-    local duration = ns.Farm.durationText(g.seconds)
-    local conf
-    if g.count == 1 then
-      conf = string.format(L.goldConfOne, duration)
-    elseif g.seconds < ROUGH_SECONDS then
-      conf = string.format(L.goldConfFew, g.count, duration)
-    else
-      conf = string.format(L.goldConfMany, g.count, duration)
-    end
-    out[#out + 1] = {
-      kind = "gold", icon = SESSION_ICON, rate = rate, value = math.floor(g.value), key = key,
-      title = g.name, -- Gebiet und Sitzungsname gehören dem Spiel bzw. dem Spieler
-      where = rate and string.format(L.goldSessWhere, money(rate)) or L.goldSessNoRate,
-      reason = join({ string.format(L.goldSessValue, money(math.floor(g.value))), conf }),
-      cardValue = rate and (money(rate) .. " " .. L.goldPerHourShort) or nil,
-      cardSub = join({ rate and string.format(L.goldSessValue, money(math.floor(g.value))) or L.goldSessNoRate, conf }),
-      tip = { L.goldTipSess, conf },
-    }
-  end
-  table.sort(out, function(a, b)
-    if (a.rate or -1) ~= (b.rate or -1) then
-      return (a.rate or -1) > (b.rate or -1)
-    end
-    if a.value ~= b.value then
-      return a.value > b.value
-    end
-    return a.key < b.key
-  end)
-  local shown = {}
-  for i = 1, math.min(#out, MAX_SESS) do
-    shown[i] = out[i]
-  end
-  sessionCache = { rev = ns.Farm.rev, prices = priceRev, spend = spend, shown = shown, total = #out }
-  return shown, #out
-end
-
 ---------------------------------------------------------------------------
 -- Auswertung der Farmplätze (0.16.0): Ausbeute, Farmplätze, Sitzungen, beste Zeiten
 -- Alles aus den gespeicherten Farm-Sitzungen (Farm.periodTotals, Farm.spotRanking, Farm.timeSlots), nichts aus dem Spiel; im Kampf öffnet das
@@ -503,10 +268,20 @@ local function dashEntries(entries)
       else
         counts = string.format(L.goldDashCounts, sum.kills, sum.items)
       end
-      entries[#entries + 1] = {
+      local entry = {
         kind = "gold", icon = SESSION_ICON, title = title, where = where, reason = counts,
-        cardValue = sum.perHour and rateText(sum.perHour) or nil, cardSub = join({ where, counts }), tip = { title, where, counts },
+        cardValue = sum.perHour and rateText(sum.perHour) or nil, cardSub = join({ where, counts }), tip = { title, where, counts, L.goldTipBasisTotal },
       }
+      if def[1] == "all" then
+        -- 0.16.2: "Alle zusammen" ist nicht mehr ein Schalter im Reiter Farmen; hier öffnet "Insgesamt" die Beute aller Sitzungen dort
+        entry.action = function()
+          Page.openAll()
+        end
+        entry.actionText = L.goldBtnAllLoot
+        entry.actionTip = L.goldTipAllLoot
+        entry.tip[#entry.tip + 1] = L.goldTipAllLoot
+      end
+      entries[#entries + 1] = entry
     end
   end
   return true
@@ -565,6 +340,7 @@ local function spotTip(r)
     lines[#lines + 1] = string.format(L.goldTipSpotTypes, table.concat(parts, ", "))
   end
   lines[#lines + 1] = r.enough and L.goldTipSpotEstimate or string.format(L.goldTipSpotFew, minutesNeeded())
+  lines[#lines + 1] = L.goldTipBasisLoot -- 0.16.2: eine Rechenart für Gold pro Stunde; was sie vom Gesamtwert der Ausbeute unterscheidet, steht in einem Satz
   return lines
 end
 
@@ -574,8 +350,16 @@ local function spotEntries(entries)
   local rows = Farm.spotRanking()
   entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadSpots, L.goldHeadSpotsCaps), count = #rows }
   Hub.explainNote(entries, L.goldSpotsExplain)
+  local without = Farm.sessionsWithoutPlace()
+  local function oldNote()
+    -- 0.16.2: sehr alte Sitzungen ohne Ortsdaten haben keinen Platz; eine kleine Zeile sagt es (sie stehen in Deine Sitzungen und zählen in der Ausbeute)
+    if without > 0 then
+      entries[#entries + 1] = { kind = "note", text = string.format(L.goldSpotsOldNone, without) }
+    end
+  end
   if #rows == 0 then
     entries[#entries + 1] = { kind = "note", text = L.goldSpotsEmpty }
+    oldNote()
     return
   end
   local best = 0
@@ -629,8 +413,10 @@ local function spotEntries(entries)
         Hub.refresh()
       end,
       actionText = Page.allSpots and L.goldBtnLess or L.goldBtnAll,
+      actionTip = L.goldTipAll,
     }
   end
+  oldNote()
 end
 
 -- Deine Sitzungen: die neuesten zuerst, ein Klick öffnet sie im Reiter Farmen
@@ -638,8 +424,9 @@ local function sessionListEntries(entries)
   local Farm = ns.Farm
   local list = Farm.list()
   entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.goldHeadFSess, L.goldHeadFSessCaps), count = #list }
-  Hub.explainNote(entries, L.goldFSessExplain)
-  for i = 1, math.min(#list, MAX_FSESS_SHOWN) do
+  Hub.explainNote(entries, string.format(L.goldFSessExplain, Farm.MAX_SESSIONS))
+  local shownCount = Page.allSessions and #list or math.min(#list, MAX_FSESS_SHOWN)
+  for i = 1, shownCount do
     local s = list[i]
     local st = Farm.stats(s)
     local kills, killsKnown = Farm.sessionKills(s)
@@ -658,6 +445,7 @@ local function sessionListEntries(entries)
     end
     tipLines[#tipLines + 1] = total
     tipLines[#tipLines + 1] = counts
+    tipLines[#tipLines + 1] = L.goldTipBasisTotal
     tipLines[#tipLines + 1] = L.goldTipFSess
     entries[#entries + 1] = {
       kind = "gold", icon = SESSION_ICON, title = title, where = place, reason = join({ total, counts }), sessionId = s.id,
@@ -665,7 +453,17 @@ local function sessionListEntries(entries)
     }
   end
   if #list > MAX_FSESS_SHOWN then
-    entries[#entries + 1] = { kind = "more", count = #list - MAX_FSESS_SHOWN }
+    -- "Alle zeigen" klappt die ganze Liste auf (und wieder zu): keine Sitzung ist nur in einer Liste im anderen Reiter erreichbar
+    local title = Page.allSessions and string.format(L.goldSessShown, #list) or string.format(L.goldSessMore, #list - MAX_FSESS_SHOWN)
+    entries[#entries + 1] = {
+      kind = "gold", icon = SESSION_ICON, title = title, where = "", reason = "", cardSub = "", tip = { title, L.goldTipAllSessions },
+      action = function()
+        Page.allSessions = not Page.allSessions
+        Hub.refresh()
+      end,
+      actionText = Page.allSessions and L.goldBtnLess or L.goldBtnAll,
+      actionTip = L.goldTipAllSessions,
+    }
   end
 end
 
@@ -699,23 +497,31 @@ local function timeEntries(entries)
     entries[#entries + 1] = {
       kind = "gold", icon = TIME_ICON, title = title, where = good and rateText(slot.perHour) or "", reason = sub, cardValue = good and rateText(slot.perHour) or nil,
       cardSub = sub, bar = (good and best > 0) and math.max(0, slot.perHour) / best or nil,
-      tip = { title, sub, string.format(L.goldTipTimes, part(slot.weekday), part(slot.weekend)) },
+      tip = { title, sub, string.format(L.goldTipTimes, part(slot.weekday), part(slot.weekend)), L.goldTipBasisLoot },
     }
   end
 end
 
--- Die Seite zeigt zuerst die Auswertung der Farm-Sitzungen (nur, wenn es welche gibt: sonst steht dort der Weg zum Reiter Farmen), danach das
--- Bisherige (Das hast du schon, Das kannst du farmen, Aus deinen Farm-Sitzungen).
+-- Die Seite zeigt zuerst die Auswertung der Farm-Sitzungen (nur, wenn es welche gibt: sonst steht dort der Weg zum Reiter Farmen), danach den Markt
+-- (Das kannst du farmen).
 local function summaryEntries(entries)
-  -- 0.16.1: "Was farme ich heute?" steht im Reiter Heute; hier nur der Verweis darauf
-  if ns.FarmToday then
-    entries[#entries + 1] = ns.FarmToday.goldLink()
-  end
   if dashEntries(entries) then
     spotEntries(entries)
-    sessionListEntries(entries)
+    ns.FarmPage.typeEntries(entries) -- 0.16.2: die Gegnertypen sind aus dem Reiter Farmen hierher umgezogen
     timeEntries(entries)
+    sessionListEntries(entries)
   end
+end
+
+-- Öffnet die Beute aller Sitzungen zusammen im Reiter Farmen ("Deine Ausbeute", Zeile "Insgesamt"); dort führt "Zurück" wieder hierher
+function Page.openAll()
+  if ns.FarmPage then
+    ns.FarmPage.state.viewId = nil
+  end
+  if ns.FarmPage then
+    ns.FarmPage.state.scope = "all"
+  end
+  Hub.setTab("farm")
 end
 
 -- Öffnet eine Sitzung im Reiter Farmen (auch eine, die gerade läuft: dann zeigt der Reiter die laufende)
@@ -726,7 +532,9 @@ function Page.openSession(id)
   if ns.FarmPage then
     ns.FarmPage.state.viewId = id
   end
-  ns.Farm.settings().scope = "this"
+  if ns.FarmPage then
+    ns.FarmPage.state.scope = "this"
+  end
   Hub.setTab("farm")
 end
 
@@ -737,28 +545,13 @@ end
 function Page.collect(entries)
   local data = Page.cache
   if not (Scan.isRunning() and data) then
-    local have, haveTotal = haveEntries()
     local farm, anyGatherer = farmEntries()
-    local sessions, sessionTotal = sessionEntries()
-    data = { have = have, haveTotal = haveTotal, farm = farm, anyGatherer = anyGatherer, sessions = sessions, sessionTotal = sessionTotal }
+    data = { farm = farm, anyGatherer = anyGatherer }
     Page.cache = data
   end
   local priced = hasPrices()
   summaryEntries(entries) -- 0.16.0: zuerst die Auswertung der Farm-Sitzungen
-  local function noteAndRows(rows, emptyKey)
-    if #rows == 0 then
-      entries[#entries + 1] = { kind = "note", text = priced and L[emptyKey] or L.goldNoPrices }
-    end
-    for _, row in ipairs(rows) do
-      entries[#entries + 1] = row
-    end
-  end
-  entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.goldHeadHave, L.goldHeadHaveCaps), count = data.haveTotal }
-  Hub.explainNote(entries, L.goldHaveExplain) -- Dunkel: Erklärung im Tooltip des Balkens (?)
-  noteAndRows(data.have, "goldHaveEmpty")
-  if data.haveTotal > #data.have then
-    entries[#entries + 1] = { kind = "more", count = data.haveTotal - #data.have }
-  end
+  -- 0.16.2: was du schon hast und sich zu verkaufen lohnt, steht als "Wertvolles" im Reiter Schätze (für alle Charaktere); hier der Verweis
   entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadFarm, L.goldHeadFarmCaps), count = #data.farm }
   Hub.explainNote(entries, L.goldFarmExplain)
   if not data.anyGatherer then
@@ -772,14 +565,13 @@ function Page.collect(entries)
   for _, row in ipairs(data.farm) do
     entries[#entries + 1] = row
   end
-  entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.goldHeadSess, L.goldHeadSessCaps), count = data.sessionTotal }
-  Hub.explainNote(entries, L.goldSessExplain)
-  if #data.sessions == 0 then
-    entries[#entries + 1] = { kind = "note", text = L.goldSessEmpty }
+  -- Ganz unten (0.16.2, Gutachten G1): die Verweise auf "Was farme ich heute?" (Heute) und auf "Das hast du schon" (jetzt Wertvolles unter Schätze)
+  local cards = {}
+  if ns.FarmToday then
+    cards[#cards + 1] = ns.FarmToday.goldLink()
   end
-  for _, row in ipairs(data.sessions) do
-    entries[#entries + 1] = row
-  end
+  cards[#cards + 1] = Hub.pointer("treasures", "pointHaveTitle", "pointHaveWhere")
+  Hub.moved(entries, cards)
   return entries
 end
 
@@ -1034,7 +826,6 @@ end
 
 function Page.applyTexts()
   Page.cache = nil
-  sessionCache = nil
 end
 
 -- Neue Preise, ein neuer Stand des Scans oder ein Sprachwechsel: der Reiter zeichnet sich neu (entprellt, nie im Kampf)
@@ -1049,12 +840,9 @@ ns.Farm.addListener(refreshIfShown)
 
 Prices.addListener(function()
   Page.cache = nil
-  priceRev = priceRev + 1
-  sessionCache = nil
   refreshIfShown()
 end)
 Scan.addListener(refreshIfShown)
 ns.addHook("language", function()
   Page.cache = nil
-  sessionCache = nil
 end)

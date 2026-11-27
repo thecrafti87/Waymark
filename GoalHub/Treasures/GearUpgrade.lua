@@ -361,6 +361,7 @@ local function run(ctx)
     local owner = find.owner or "me"
     if not (find.slot == 17 and twoHanded[owner]) then
       kept[#kept + 1] = find
+      ctx.shared.upgradeFinds[find.itemID] = find.where and find.where.char -- 0.16.2: erst nach dem Filter: nur wirklich gemeldete Stücke (bei diesem Charakter) schließt "Wertvolles" aus
     end
   end
   return kept

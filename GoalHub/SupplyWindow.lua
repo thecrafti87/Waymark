@@ -94,8 +94,17 @@ local function refreshDefaults()
   end
 end
 
+-- Die Rückfrage wird nur über ihre eigenen Knöpfe geschlossen, sonst beim Laden, Schließen und bei Kampfbeginn (kein Rest beim nächsten Öffnen)
+local function closeConfirm()
+  state.confirmAction = nil
+  if ui.confirm then
+    ui.confirm:Hide()
+  end
+end
+
 -- Lädt einen gespeicherten Vorrat (uid) zum Ändern, sonst einen neuen Entwurf (Ereignis: das nächste mit Datum, Rolle: Schaden)
 function Win.load(uid)
+  closeConfirm() -- eine offene Rückfrage gehört zum alten Entwurf und verschwindet mit ihm
   state.message = nil
   state.page = 1
   state.touched, state.suspended = false, false
@@ -561,6 +570,7 @@ local function build()
     table.insert(UISpecialFrames, "GoalHubSupplyWindow")
   end
   frame:SetScript("OnHide", function()
+    closeConfirm()
     Compat.callMethod(ui.nameEdit, "ClearFocus")
     Compat.callMethod(ui.addEdit, "ClearFocus")
     kit.hideTip()
@@ -761,6 +771,7 @@ end)
 
 -- Bei Kampfbeginn schließt das Fenster (wie der Planer und das Teilen-Fenster); der Entwurf bleibt, nach dem Kampf kommt er beim Öffnen zurück
 ns.addHook("combatStart", function()
+  closeConfirm()
   if Win.isOpen() then
     state.suspended = true
     ui.frame:Hide()
