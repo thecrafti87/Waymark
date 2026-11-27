@@ -1521,10 +1521,12 @@ local function bookLayout(row, entry)
   row.sub:ClearAllPoints()
   row.sub:SetWidth(free)
   if hasTitle then
+    -- 0.16.1: entry.subLines (2 oder 3): der Satz "warum" bricht um und wird nie abgeschnitten ("Was farme ich heute?")
+    local lines = entry.subLines or 1
     row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x, -BOOK_SUB_Y)
-    row.sub:SetHeight(12)
-    pcall(row.sub.SetWordWrap, row.sub, false)
-    pcall(row.sub.SetMaxLines, row.sub, 1)
+    row.sub:SetHeight(12 * lines)
+    pcall(row.sub.SetWordWrap, row.sub, lines > 1)
+    pcall(row.sub.SetMaxLines, row.sub, lines)
     Theme.setFont(row.sub, "note")
     Theme.textColor(row.sub, row.subRole or "detail")
   else
@@ -1559,7 +1561,7 @@ local function bookLayout(row, entry)
     row.barObj:SetProgress(row.barObj.goalhubProgress or 0, row.barObj.goalhubDone)
   end
   row.rule:SetShown(true)
-  return BOOK_CARD_H
+  return BOOK_CARD_H + 12 * ((hasTitle and entry.subLines or 1) - 1)
 end
 
 -- Dunkel: ein Schritt eines Ziels als kompakte Zeile (22 hoch, mit Hinweis 44): Symbol 18, Titel, die Zeit rechts als Wert

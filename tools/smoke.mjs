@@ -18100,11 +18100,12 @@ function ablaufP161_Reste(env) {
   env.exec("Mock.zone = 'Tanaris' Mock.subzone = 'Platz' ns.Farm.start()");
   env.exec("ns.Farm.addLoot(9001, 4, nil, nil, '~object')");
   const items = () => env.ev("ns.Farm.current().spots[1].items or 0");
-  same("P161 Beute eines Objekts (Kraut, Erz, Truhe) zählt nicht zu den Beutestücken des Platzes", items(), 0);
+  const corpse = () => env.ev("ns.Farm.current().spots[1].corpseItems or 0");
+  same("P161 Beute eines Objekts (Kraut, Erz, Truhe) zählt zu den Beutestücken, aber nicht zur Gegnerzahl-Prüfung", [items(), corpse()], [4, 0]);
   env.exec("ns.Farm.addLoot(9001, 2, nil, nil, 'Humanoid')");
-  same("P161 Beute einer Leiche zählt", items(), 2);
+  same("P161 Beute einer Leiche zählt für beides", [items(), corpse()], [6, 2]);
   env.exec("ns.Farm.addLoot(9001, 1)");
-  same("P161 Beute ohne Zuordnung zählt wie bisher", items(), 3);
+  same("P161 Beute ohne Zuordnung zählt wie bisher", [items(), corpse()], [7, 3]);
   env.exec("Mock.skipTime(1200) ns.Farm.stop()");
   // Tooltip eines Platzes aus älteren Sitzungen und einer mit zweifelhafter Gegnerzahl: keine Gegnerzahl
   env.exec(`local f = ns.db.chars[ns.charKey()].farm
@@ -18245,10 +18246,13 @@ function ablaufP161_Vorrat(env) {
   same("P161 Fenster: die Vorbelegung (Schaden, Onyxia)", items(), { 13457: 5, 13446: 5, 13444: 3 });
   same("P161 Fenster: die Liste zeigt nur Gegenstände, die das Spiel kennt (nichts wird geraten)", rows().map((r) => r[0]), [13457, 13446, 13444]);
   env.exec("Mock.defineItem(14530, { name = 'Schwerer Runenstoffverband', quality = 1 })");
-  same("P161 Fenster: ein Gegenstand, den das Spiel nachliefert, erscheint (angehakt wird er nicht von allein)", rows().find((r) => r[0] === 14530), [14530, false, false]);
+  env.exec("Mock.deliverItem(14530)");
+  env.advance(2);
+  same("P161 Fenster: ein Gegenstand, den das Spiel nachliefert, wird angehakt, solange der Spieler die Liste nicht angefasst hat", rows().find((r) => r[0] === 14530), [14530, true, 5]);
   env.exec("Mock.setItemMissing(14530, true)"); // für die Rechnung unten wieder unbekannt
   same("P161 Fenster: Beschriftungen (Titel, Ereignisse, Rollen)", [env.ev(`${W}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${W}.ui.eventButtons[1])`), env.ev(`ns.Hub.buttonText(${W}.ui.eventButtons[4])`), env.ev(`ns.Hub.buttonText(${W}.ui.roleButtons[3])`), env.ev(`ns.Hub.buttonText(${W}.ui.save)`)],
-    ["Raid-Vorrat planen", "Onyxias Hort (9. Dezember)", "Ohne Termin", "Schaden", "Vorrat anlegen"]);
+    ["Raid-Vorrat planen", "Onyxias Hort", "Ohne Termin", "Schaden", "Vorrat anlegen"]);
+  same("P161 Fenster: das Datum steht einmal als Zeile unter den Knöpfen, nicht in jedem Knopf", ui("eventDate:GetText()"), "Öffnet am 9. Dezember.");
   ok("P161 Fenster: ein Satz 'wofür ist das' und die später kommenden Raids ohne Datum", /^Wofür ist das:/.test(ui("intro:GetText()")) && /Geschmolzener Kern.*Naxxramas/.test(ui("later:GetText()")), [ui("intro:GetText()"), ui("later:GetText()")]);
   // Ereignis und Rolle wechseln
   env.exec(`${W}.ui.roleButtons[1]._scripts.OnClick(${W}.ui.roleButtons[1])`);
@@ -18267,7 +18271,7 @@ function ablaufP161_Vorrat(env) {
   same("P161 Fenster: die Meldung sagt, warum nicht", env.ev(`${W}.messageText()`), "Das ist kein Gegenstand. Füge einen Link ein oder tippe die Nummer.");
   env.exec(`${W}.toggle(13463) ${W}.toggle(14530)`);
   env.exec(`${W}.toggle(14530)`);
-  same("P161 Fenster: Obergrenze 40 Dinge", env.ev(`(function() ${W}.state.items = {} for i = 1, 40 do ${W}.state.items[100000 + i] = 1 end return { ${W}.addItem("13463"), ${W}.messageText() } end)()`), [false, "Mehr als 40 Dinge passen nicht in einen Vorrat."]);
+  same("P161 Fenster: Obergrenze 40 Dinge", env.ev(`(function() ${W}.state.items = {} for i = 1, 40 do ${W}.state.items[100000 + i] = 1 end return { ${W}.addItem("13463"), ${W}.messageText() } end)()`), [false, "Mehr als 40 Gegenstände passen nicht in einen Vorrat."]);
   env.exec(`${W}.load() ${W}.state.name = "Vorrat für Onyxias Hort"`);
   // Speichern
   same("P161 Speichern: ein Ziel der Art supply mit Ereignis und Dingen, Meldung nennt den Reiter Stand", env.ev(`(function() local g = ${W}.save() ${W}.render() return { g.id, g.param, g.event, g.char == ns.charKey(), ${W}.messageText(), ns.Hub.buttonText(${W}.ui.save), #ns.db.goals } end)()`),
@@ -18275,18 +18279,22 @@ function ablaufP161_Vorrat(env) {
   same("P161 Speichern: die Dinge stehen im Ziel", env.ev(`(function() local t = {} for id, q in pairs(ns.db.goals[1].items) do t[tostring(id)] = q end return t end)()`), { 13457: 5, 13446: 5, 13444: 3 });
   env.exec(`${W}.setQty(13457, 10) ${W}.save()`);
   same("P161 Speichern: ändern legt kein zweites Ziel an", env.ev(`{ #ns.db.goals, ns.db.goals[1].items[13457] }`), [1, 10]);
+  env.exec("Mock.defineItem(13445, { name = 'Elixier der überragenden Verteidigung', quality = 1 })");
+  env.exec(`${W}.setRole("tank")`);
+  same("P161 Ändern: ein Wechsel der Rolle löscht nichts, die Vorschläge der neuen Rolle erscheinen nur zusätzlich (nicht angehakt)", [items()[13444], items()[13457], rows().find((r) => r[0] === 13445)], [3, 10, [13445, false, false]]);
+  env.exec(`${W}.setRole("dps")`);
   const uid = env.ev("ns.db.goals[1].uid");
   same("P161 Fenster: ungespeicherte Änderungen werden erkannt", env.ev(`(function() local a = ${W}.isDirty() ${W}.setQty(13457, 9) local b = ${W}.isDirty() ${W}.setQty(13457, 10) return { a, b } end)()`), [false, true]);
   // Fehler
   const err = (code) => env.ev(`(function() ${code} local g, e = ${W}.save() return { g == nil, e } end)()`);
   same("P161 Fehler: gleicher Name bei einem neuen Vorrat", err(`${W}.load() ${W}.state.name = "Vorrat für Onyxias Hort"`), [true, "supErrDuplicate"]);
   same("P161 Fehler: ohne Namen, mit zu langem Namen, ohne Dinge", [err(`${W}.state.name = ""`)[1], err(`${W}.state.name = string.rep("a", 41)`)[1], err(`${W}.state.name = "Leer" ${W}.state.items = {}`)[1]], ["gearErrName", "gearErrNameLong", "supErrEmpty"]);
-  same("P161 Fehler: der Satz zum leeren Vorrat", env.ev(`${W}.messageText()`), "Hake zuerst mindestens ein Ding an.");
+  same("P161 Fehler: der Satz zum leeren Vorrat", env.ev(`${W}.messageText()`), "Hake zuerst mindestens einen Gegenstand an.");
   // Bestand über alle Charaktere
   gearRec(env, `rec.bags = { { id = 13457, count = 4, bag = 0, slot = 1 }, { id = 13446, count = 5, bag = 0, slot = 2 } }`);
   env.exec(`local t = ns.db.chars["Twink-Testrealm"] t.bags = { { id = 13457, count = 3, bag = 0, slot = 1 } } t.bank = { { id = 13457, count = 2, bag = 5, slot = 1 } } ns.Goals.invalidate()`);
   let res = supplyOf(env);
-  same("P161 Ziel: 1 von 3 Dingen bereit, der Bestand zählt über alle Charaktere", [res.result.summary, res.result.valueText, res.result.done, res.result.title], ["1 von 3 Dingen bereit", "1 / 3", false, "Raid-Vorrat „Vorrat für Onyxias Hort“"]);
+  same("P161 Ziel: 1 von 3 Dingen bereit, der Bestand zählt über alle Charaktere", [res.result.summary, res.result.valueText, res.result.done, res.result.title], ["1 von 3 Gegenständen bereit", "1 / 3", false, "Raid-Vorrat „Vorrat für Onyxias Hort“"]);
   same("P161 Ziel: Fortschritt nach Stücken (9 + 5 + 0 von 18)", Math.round(res.result.progress * 1000) / 1000, Math.round((14 / 18) * 1000) / 1000);
   same("P161 Ziel: die Zeile zum Termin", res.result.detail, "Onyxias Hort: in 12 Tagen (9. Dezember)");
   const step = (r, id) => r.result.steps.find((s) => s.key === `item${id}`);
@@ -18305,10 +18313,10 @@ function ablaufP161_Vorrat(env) {
   ok("P161 Schritt: mit bekanntem Rezept: Herstellen mit Zutaten, Sammeln (Kräuterkunde 270, der Twink hat 275), Händler", /Herstellen \(1×\): 1× Leere Phiole \(Händler oder Auktionshaus\); 3× Traumblatt \(sammeln, Kräuterkunde 270\)\./.test(hint) && step(res, 13457).kind === "craft", hint);
   same("P161 Schritt: die Zutaten stehen im Schritt (für den Tooltip)", step(res, 13457).reagents, { 3371: 1, 13463: 3 });
   // Einkaufsliste
-  same("P161 Einkaufsliste: fehlende Zutaten (bei bekanntem Rezept) und fehlende Dinge landen in der vorhandenen Liste", env.ev(`(function() local n = ns.Supply.toShopping(${JSON.stringify(uid)}) local t = {} for _, e in ipairs(ns.Shopping.list()) do t[#t + 1] = e.id .. "x" .. e.count end return { n, t } end)()`), [3, ["13444x3", "3371x1", "13463x3"]]);
+  same("P161 Einkaufsliste: nur fehlende Zutaten, die man weder sammeln noch selbst herstellen kann (beim Händler zu haben); Tränke ohne Rezept und Kräuter bleiben außen", env.ev(`(function() local n = ns.Supply.toShopping(${JSON.stringify(uid)}) local t = {} for _, e in ipairs(ns.Shopping.list()) do t[#t + 1] = e.id .. "x" .. e.count end return { n, t } end)()`), [1, ["3371x1"]]);
   env.exec("ns.Goals.invalidate()");
-  ok("P161 Schritt: was auf der Einkaufsliste steht, sagt der Hinweis", /3× Traumblatt \(steht auf deiner Einkaufsliste\)/.test(step(supplyOf(env), 13457).hint));
-  same("P161 Fenster: 'Fehlendes auf die Einkaufsliste' meldet die Zahl", env.ev(`(function() ${W}.open(${JSON.stringify(uid)}) ${W}.toShopping() return ${W}.messageText() end)()`), "3 Einträge stehen jetzt auf deiner Einkaufsliste. Beim Händler markiert GoalHub, was er verkauft.");
+  ok("P161 Schritt: was auf der Einkaufsliste steht, sagt der Hinweis", /1× Leere Phiole \(steht auf deiner Einkaufsliste\)/.test(step(supplyOf(env), 13457).hint));
+  same("P161 Fenster: 'Fehlendes auf die Einkaufsliste' meldet die Zahl", env.ev(`(function() ${W}.open(${JSON.stringify(uid)}) ${W}.toShopping() return ${W}.messageText() end)()`), "Zutaten auf der Einkaufsliste: 1. Beim Händler markiert GoalHub, was er verkauft.");
   env.exec("ns.db.settings.actions.shopping = false");
   same("P161 Einkaufsliste ausgeschaltet: ein Satz sagt es", env.ev(`{ select(2, ns.Supply.toShopping(${JSON.stringify(uid)})) }`), ["supErrShopOff"]);
   env.exec("ns.db.settings.actions.shopping = true");
@@ -18316,6 +18324,8 @@ function ablaufP161_Vorrat(env) {
   setDay(env, 2026, 12, 10);
   env.exec("ns.Goals.invalidate()");
   same("P161 nach dem Termin: kein Terminbezug mehr", supplyOf(env).result.detail, undefined);
+  same("P161 Fenster: ein vergangener Anlass ist ausgegraut und nicht wählbar, die Zeile sagt 'War am ...'", env.ev(`(function() ${W}.open(${JSON.stringify(uid)}) return { ${W}.ui.eventButtons[2]:IsEnabled(), ${W}.setEvent("hyjal"), ${W}.ui.eventDate:GetText() } end)()`), [false, false, "War am 9. Dezember."]);
+  env.exec(`${W}.hide()`);
   setDay(env, 2026, 11, 27);
   // Unbekannte Gegenstandsnummer im Ziel
   env.exec(`ns.Supply.save(nil, "Fremd", nil, { [999999] = 2 }) ns.Goals.invalidate()`);
@@ -18339,6 +18349,14 @@ function ablaufP161_Vorrat(env) {
   same("P161 Assistent: die Kachel schließt ihn und öffnet das Vorratsfenster mit einem neuen Vorrat", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), env.ev(`${W}.ui.frame:IsShown()`), env.ev(`${W}.state.uid == nil`)], [false, true, true]);
   env.exec(`${W}.hide()`);
   // Kampf
+  env.exec(`${W}.open(${JSON.stringify(uid)}) ${W}.setQty(13457, 77)`);
+  env.exec("Mock.setCombat(true)");
+  const reads1 = env.ev("Mock.reads");
+  env.exec("Mock.deliverItem(13463)");
+  same("P161 Kampf: bei Kampfbeginn schließt das Fenster, der Entwurf bleibt; die Gegenstandsinfo liest und zeichnet im Kampf nichts", [env.ev(`${W}.ui.frame:IsShown()`), env.ev(`${W}.state.suspended`), env.ev("Mock.reads") - reads1], [false, true, 0]);
+  env.exec("Mock.setCombat(false)");
+  same("P161 Kampf vorbei: das Fenster bleibt zu, beim Öffnen ist der Entwurf wieder da (Menge 77), mit Meldung", env.ev(`(function() local shown = ${W}.ui.frame:IsShown() local ok = ${W}.open() return { shown, ok, ${W}.state.items[13457], ${W}.messageText(), ${W}.state.uid } end)()`), [false, true, 77, "Dein ungespeicherter Entwurf ist wieder da.", uid]);
+  env.exec(`${W}.hide() ${W}.state.suspended = false`);
   env.exec("Mock.setCombat(true)");
   const reads = env.ev("Mock.reads");
   same("P161 Kampf: das Fenster öffnet nicht, Speichern wird abgelehnt, nichts wird gelesen", env.ev(`{ ${W}.open(), select(2, ${W}.save()), ${W}.ui.frame:IsShown() }`), [false, "goalErrCombat", false]);
@@ -18348,7 +18366,7 @@ function ablaufP161_Vorrat(env) {
   env.exec("ns.setLanguage('en')");
   env.exec(`${W}.open(${JSON.stringify(uid)})`);
   same("P161 Englisch: Fenster und Ziel", [env.ev(`${W}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${W}.ui.eventButtons[1])`), supplyOf(env).result.summary, supplyOf(env).result.detail],
-    ["Edit raid supply", "Onyxia's Lair (9 December)", "1 of 3 items ready", "Onyxia's Lair: in 12 days (9 December)"]);
+    ["Edit raid supply", "Onyxia's Lair", "1 of 3 items ready", "Onyxia's Lair: in 12 days (9 December)"]);
   env.exec(`ns.setLanguage('de') ${W}.hide()`);
   env.clean("P161 Vorrat");
 }
@@ -18395,7 +18413,54 @@ function ablaufP161_Reserve(env) {
   env.exec("ns.setLanguage('en')");
   same("P161 Tooltip (en)", line(13463).map((t) => t.replace(/^GoalHub: /, "")), ["For your supply \"Onyxia\" (2 to go)"]);
   env.exec("ns.setLanguage('de')");
+  // Zwei Vorräte mit demselben Gegenstand zählen zusammen; nach dem Löschen wird alles frei
+  env.exec(`ns.Supply.save(nil, "Zweit", nil, { [13446] = 4 })`);
+  same("P161 Reserve: zwei Vorräte mit demselben Gegenstand zählen zusammen (5 + 4)", env.ev("ns.Supply.reserveOf(13446)"), 9);
+  env.exec(`for _, g in ipairs(ns.Supply.listFor(ns.charKey())) do ns.Goals.removeUid(g.uid) end ns.Treasures.invalidate()`);
+  same("P161 Reserve: nach dem Löschen der Vorräte ist alles frei: Reserve 0, und Wertvolles bietet wieder alles an", [reserve(13446), reserve(13463), valuables().map((v) => v[0])], [0, 0, [13446, 13457, 13463]]);
   env.clean("P161 Reserve");
+}
+
+// Verschachtelte Rezepte (eine Ebene), mehrere Ränge, Grenze von 12 Zutaten, gedrosseltes Lesen
+function ablaufP161_Stufen(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  supplyWorld(env);
+  env.exec(`Mock.defineItem(13512, { name = "Fläschchen der obersten Macht", quality = 1, sellPrice = 500 }) Mock.defineItem(13454, { name = "Großes Arkanelixier", quality = 1, sellPrice = 300 })
+    ns.db.recipes[13512] = { makes = 1, reagents = { [13454] = 2, [3371] = 1 } } ns.db.recipes[13454] = { makes = 1, reagents = { [13463] = 3 } }
+    ns.Supply.save(nil, "Fläschchen", nil, { [13512] = 2 })`);
+  const reserve = (id) => env.ev(`ns.Supply.reserveOf(${id})`);
+  same("P161 Verschachtelt: 2 Fläschchen brauchen 4 Elixiere, 2 Phiolen und, weil keins da ist, 12 Traumblatt (eine Ebene tief)", [13512, 13454, 3371, 13463].map(reserve), [2, 4, 2, 12]);
+  gearRec(env, `rec.bags = { { id = 13454, count = 3, bag = 0, slot = 1 } }`);
+  same("P161 Verschachtelt: sind 3 Elixiere da, fehlt eins: nur 3 Traumblatt", [13454, 13463].map(reserve), [4, 3]);
+  const step = env.ev(`(function() for _, x in ipairs(ns.Goals.list()) do if x.goal.id == "supply" then return x.result.steps[1] end end end)()`);
+  ok("P161 Verschachtelt: der Hinweis nennt das Elixier als selbst herstellbar", /Herstellen \(2×\): 2× Leere Phiole \(Händler oder Auktionshaus\); 1× Großes Arkanelixier \(selbst herstellen\)\./.test(step.hint), step.hint);
+  same("P161 Verschachtelt: auf die Einkaufsliste kommt nur, was ein Händler haben kann (die Phiole)", env.ev(`(function() local n = ns.Supply.toShopping(ns.Supply.listFor(ns.charKey())[1].uid) local t = {} for _, e in ipairs(ns.Shopping.list()) do t[#t + 1] = e.id .. "x" .. e.count end return { n, t } end)()`), [1, ["3371x2"]]);
+  // Rezeptbuch: mehrere Ränge, 12 Zutaten, gedrosselt
+  const book = () => env.ev("ns.db.recipes");
+  const many = (base, n) => Array.from({ length: n }, (_, i) => [base + i, 1]);
+  env.exec(`Mock.openTradeSkill("Alchemie", { ${recipeLua(13457, 1, [[13463, 3]])}, ${recipeLua(13457, 2, [[13463, 6]])} })`);
+  env.advance(1);
+  same("P161 Rezeptbuch: mehrere Ränge desselben Ergebnisses: die größte Menge je Herstellung bleibt", book()[13457], { makes: 2, reagents: { 13463: 6 } });
+  env.exec(`Mock.openTradeSkill("Alchemie", { ${recipeLua(13510, 1, many(30000, 12))}, ${recipeLua(13511, 1, many(31000, 13))} })`);
+  env.advance(1);
+  same("P161 Rezeptbuch: 12 Zutaten werden gemerkt, 13 nicht", [book()[13510] !== undefined, book()[13511] === undefined], [true, true]);
+  const batch = Array.from({ length: 120 }, (_, i) => recipeLua(40000 + i, 1, [[13463, 1]])).join(", ");
+  const have = () => Object.keys(book()).filter((k) => +k >= 40000 && +k < 40120).length;
+  env.exec(`Mock.setCombat(true) Mock.openTradeSkill("Alchemie", { ${batch} })`);
+  env.advance(1);
+  same("P161 Rezeptbuch: im Kampf wird nichts gelesen", have(), 0);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  env.advance(4);
+  same("P161 Rezeptbuch: nach dem Kampf wird nachgeholt (in Schritten von 50, alle 120 kommen)", have(), 120);
+  env.exec("Mock.ref = ns.db.recipes[40000] Mock.closeTradeSkill()");
+  env.exec(`Mock.openTradeSkill("Alchemie", { ${batch} })`);
+  env.advance(5);
+  same("P161 Rezeptbuch: ein unverändert gelesenes Rezept wird nicht ersetzt (keine Änderung ohne Unterschied)", env.ev("rawequal(ns.db.recipes[40000], Mock.ref)"), true);
+  env.clean("P161 Stufen");
 }
 
 // Eine Sitzung mit eigenen Plätzen (Tagesabschnitte, Gold) für die Vorschläge
@@ -18454,7 +18519,7 @@ function ablaufP161_Heute(env) {
   // 2. Platz
   supplySpots(env);
   s = list();
-  same("P161 Heute: Vorschlag 2: der beste Platz zur jetzigen Tageszeit (Vormittag: Morgens, 100.000 pro Stunde), nicht der insgesamt beste", [s.length >= 2, s[1][0], s[1][1], /^Vormittags war Brachland · Morgens dein bester Platz: .+ pro Std\.\.$/.test(s[1][2]), s[1][4]],
+  same("P161 Heute: Vorschlag 2: der beste Platz zur jetzigen Tageszeit (Vormittag: Morgens, 100.000 pro Stunde), nicht der insgesamt beste", [s.length >= 2, s[1][0], s[1][1], /^Vormittags war Brachland · Morgens dein bester Platz \(.+ pro Std\.\)\.$/.test(s[1][2]), s[1][4]],
     [true, "spot", "Für Gold: Brachland · Morgens", true, "Sitzung starten"]);
   ok("P161 Heute: der Satz 'warum' nennt Konkurrenz und Zeitbasis", /^allein Gemessen in .+ Farm-Zeit\.$/.test(s[1][3]) || /Gemessen in .+ Farm-Zeit\.$/.test(s[1][3]), s[1][3]);
   setDay(env, 2026, 11, 27, 21);
@@ -18462,15 +18527,17 @@ function ablaufP161_Heute(env) {
   ok("P161 Heute: am Abend gilt der Abend-Platz (Abends war ... dein bester Platz)", /^Abends war Brachland · Abends dein bester Platz/.test(list()[1][2]), list()[1][2]);
   setDay(env, 2026, 11, 27, 3);
   env.exec("ns.FarmToday.invalidate()");
-  ok("P161 Heute: nachts ohne Daten für die Zeit: der insgesamt beste Platz, ohne Tageszeit", /^Brachland · Abends ist dein bester Platz: /.test(list()[1][2]), list()[1][2]);
+  ok("P161 Heute: nachts ohne Daten für die Zeit: der insgesamt beste Platz, ohne Tageszeit", /^Brachland · Abends ist dein bester Platz \(/.test(list()[1][2]), list()[1][2]);
   setDay(env, 2026, 11, 27, 8);
   env.exec("ns.FarmToday.invalidate()");
   // 3. Markt
-  env.exec("ns.Prices.commit({ [13463] = 3000 }, { [13463] = 40 }, time(), 1) Mock.skipTime(86400) ns.Prices.commit({ [13463] = 3200 }, { [13463] = 40 }, time(), 1) Mock.skipTime(86400) ns.Prices.commit({ [13463] = 5000 }, { [13463] = 40 }, time(), 1)");
+  ok("P161 Heute: der Markt-Vorschlag nennt nichts, was der Vorrats-Vorschlag schon nennt (Traumblatt steckt im Rezept des Vorrats-Gegenstands): kein dritter Vorschlag", list().length === 2 && list().every((x) => x[5] !== 13463), list());
+  env.exec(`Mock.defineItem(2447, { name = "Friedensblume", quality = 1, sellPrice = 10 }) ns.db.recipes[13446] = { makes = 1, reagents = { [2447] = 2 } } ns.Goals.invalidate()`);
+  env.exec("ns.Prices.commit({ [2447] = 3000 }, { [2447] = 40 }, time(), 1) Mock.skipTime(86400) ns.Prices.commit({ [2447] = 3200 }, { [2447] = 40 }, time(), 1) Mock.skipTime(86400) ns.Prices.commit({ [2447] = 5000 }, { [2447] = 40 }, time(), 1)");
   env.exec("ns.FarmToday.invalidate()");
   s = list();
-  same("P161 Heute: Vorschlag 3: Traumblatt, der Preis steigt seit 3 Scans und steckt im Rezept für den Manatrank, den der Vorrat braucht", [s.length, s[2][0], s[2][1], s[2][5]], [3, "market", "Für Gold: Traumblatt", 13463]);
-  ok("P161 Heute: Vorschlag 3: 'Preis steigt seit 3 Scans' und 'Steckt in Erheblicher Manatrank – ... vor Onyxias Hort (in 10 Tagen)'", /^Preis steigt seit 3 Scans: jetzt .+ je Stück\.$/.test(s[2][2]) && /^Steckt in .+ – das brauchen viele vor Onyxias Hort \(in 10 Tagen\)\.$/.test(s[2][3]), s[2]);
+  same("P161 Heute: Vorschlag 3: Friedensblume, der Preis ist gestiegen und sie steckt im Rezept für den Heiltrank, der in der Vorschlagsliste steht", [s.length, s[2][0], s[2][1], s[2][5]], [3, "market", "Für Gold: Friedensblume", 2447]);
+  ok("P161 Heute: Vorschlag 3: 'Preis gestiegen: jetzt ..., vorher im Mittel ...' und 'Steckt in ... vermutlich gefragt vor Onyxias Hort (in 10 Tagen)'", /^Preis gestiegen: jetzt .+, vorher im Mittel .+ \(3 Scan-Tage\)\.$/.test(s[2][2]) && /^Steckt in Erheblicher Heiltrank – vermutlich gefragt vor Onyxias Hort \(in 10 Tagen\)\.$/.test(s[2][3]), s[2]);
   same("P161 Heute: höchstens drei Vorschläge, feste Reihenfolge Vorrat, Platz, Markt", s.map((x) => x[0]), ["supply", "spot", "market"]);
   // Nach dem Termin: der Terminbezug verschwindet
   setDay(env, 2026, 12, 12, 8);
@@ -18504,11 +18571,12 @@ function ablaufP161_Heute(env) {
   // Englisch
   env.exec("ns.setLanguage('en') ns.FarmToday.invalidate()");
   const en = env.ev(`(function() local t = {} for _, s in ipairs(${T}.suggestions()) do t[#t + 1] = { s.title, s.where } end return t end)()`);
-  ok("P161 Heute (en): Vorrat, Platz und Markt auf Englisch", /^For your supply "Onyxia"$/.test(en[0][0]) && /opens/.test(en[0][1]) && /was your best spot/.test(en[1][1]) && /Price rising for 3 scans/.test(en[2][1]), en);
+  ok("P161 Heute (en): Vorrat, Platz und Markt auf Englisch", /^For your supply "Onyxia"$/.test(en[0][0]) && /opens/.test(en[0][1]) && /was your best spot/.test(en[1][1]) && /Price rose: now/.test(en[2][1]), en);
   env.exec("ns.setLanguage('de')");
   // Kampf
   env.exec("Mock.setCombat(true) ns.FarmToday.invalidate()");
-  same("P161 Kampf: keine Vorschläge, nichts gelesen", [list(), env.ev("Mock.reads") === env.ev("Mock.reads")], [[], true]);
+  const readsBefore = env.ev("Mock.reads");
+  same("P161 Kampf: keine Vorschläge, und beim Fragen wird nichts gelesen (Zähler vorher und nachher gleich)", [list(), env.ev("Mock.reads") - readsBefore], [[], 0]);
   env.exec("Mock.setCombat(false)");
   env.clean("P161 Heute");
 }
@@ -18546,6 +18614,17 @@ function ablaufP161_Teilen(env) {
   env.exec("ns.db.goals = {} ns.Goals.invalidate()");
   same("P161 Obergrenze: der elfte Vorrat wird abgelehnt, die Vorschau sagt es", env.ev(`(function() for i = 1, 10 do ${P}.save(nil, "V" .. i, nil, { [13457] = 1 }) end local g, e = ${P}.save(nil, "V11", nil, { [13457] = 1 }) local p = ${S}.parse("GH1:supply:V12::13457=1") local v = ${S}.preview(p) return { #ns.db.goals, g == nil, e, v.rows[1].status, v.rows[1].why } end)()`), [10, true, "supErrMany", "unknown", "supErrMany"]);
   env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  const prev = env.ev(`(function() for i = 1, 9 do ${P}.save(nil, "V" .. i, nil, { [13457] = 1 }) end local p = ${S}.parse("GH1:supply:A::13457=1\\nGH1:supply:B::13457=1\\nGH1:supply:C::13457=1") local v = ${S}.preview(p) return { v.new, v.unknown } end)()`);
+  same("P161 Teilen: die Vorschau zählt die Grenze von 10 richtig (9 da: einer ist neu, zwei gehen nicht)", prev, [1, 2]);
+  // Lange Vorräte: auf zwei Zeilen (zwei Vorräte) verteilt, nichts geht still verloren
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  env.exec(`local items = {} for i = 1, 40 do items[10000000 + i] = 999 end ns.Supply.save(nil, ${JSON.stringify("ä".repeat(40))}, nil, items)`);
+  const split = env.ev(`(function() local text, count, skipped = ${S}.exportText(nil, "Lang") return { text, count, skipped } end)()`);
+  const splitLines = split[0].split("\n");
+  ok("P161 Teilen: ein zu langer Vorrat wird in zwei Zeilen geteilt, keine über 600 Bytes, nichts verworfen", splitLines.length === 3 && splitLines.slice(1).every((l) => new TextEncoder().encode(l).length + 1 <= 600) && split[2] === 0, [splitLines.map((l) => l.length), split[1], split[2]]);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  same("P161 Teilen: beim Einlesen entstehen zwei Vorräte mit zusammen allen 40 Gegenständen", env.ev(`(function() local p = ${S}.parse(${JSON.stringify(split[0])}) local r = ${S}.apply(p) local n = 0 for _, g in ipairs(ns.db.goals) do for _ in pairs(g.items) do n = n + 1 end end return { r.created, n, #ns.db.goals } end)()`), [2, 40, 2]);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
   env.exec(`${P}.save(nil, "Mein: Vorrat, 50%", "onyxia", { [13457] = 10, [13446] = 5, [13444] = 3 })`);
   // Im Kampf
   env.exec("Mock.setCombat(true)");
@@ -18558,6 +18637,9 @@ function ablaufP161_Teilen(env) {
   const lib = env.ev(`(function() local g, e = ns.Library.add("supply_onyxia_tank") local t = {} for id, q in pairs(g.items) do t[tostring(id)] = q end local again, e2 = ns.Library.add("supply_onyxia_tank") return { g.param, g.event, t, e2, ns.Library.state("supply_onyxia_tank") } end)()`);
   same("P161 Katalog: legt den Vorrat mit den Vorschlägen für Tank an (ohne die wahlfreien Fläschchen), zweimal geht nicht", lib,
     ["Raid-Vorrat Onyxias Hort: Tank", "onyxia", { 13457: 5, 13446: 5, 14530: 10, 13445: 2, 13510: 1 }, "goalErrDuplicate", "added"]);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  same("P161 Katalog: nach einem Sprachwechsel entsteht kein Doppel (der Eintrag wird am Schlüssel erkannt, nicht am Namen)", env.ev(`(function() local g = ns.Library.add("supply_onyxia_tank") ns.setLanguage('en') local again, e = ns.Library.add("supply_onyxia_tank") local st = ns.Library.state("supply_onyxia_tank") ns.setLanguage('de') return { g ~= nil, again == nil, e, st, #ns.db.goals } end)()`), [true, true, "goalErrDuplicate", "added", 1]);
+  same("P161 Katalog: die Grenze von 10 Vorräten gilt auch über den Katalog", env.ev(`(function() ns.db.goals = {} ns.Goals.invalidate() for i = 1, 10 do ${P}.save(nil, "V" .. i, nil, { [13457] = 1 }) end local g, e = ns.Library.add("supply_onyxia_dps") return { g == nil, e } end)()`), [true, "supErrMany"]);
   env.clean("P161 Teilen und Katalog");
 }
 
@@ -18861,6 +18943,7 @@ const PLAN = [
   [ablaufP161_Kalender, BOTH], // 0.16.1 Kalender und Vorschlagsliste
   [ablaufP161_Rezepte, BOTH], // 0.16.1 Rezeptbuch aus dem eigenen Berufsfenster
   [ablaufP161_Vorrat, BOTH], // 0.16.1 Raid-Vorrat: Fenster, Ziel, Bestand über Charaktere, Hinweise, Einkaufsliste, Assistent, Kampf
+  [ablaufP161_Stufen, BOTH], // 0.16.1 verschachtelte Rezepte, Ränge, 12 Zutaten, gedrosseltes Lesen
   [ablaufP161_Reserve, BOTH], // 0.16.1 was ein Vorrat braucht, wird nicht zum Verkauf angeboten; Tooltip
   [ablaufP161_Heute, BOTH], // 0.16.1 Was farme ich heute?: Vorschläge, Plan, Reiter Heute und Gold
   [ablaufP161_Teilen, BOTH], // 0.16.1 Teilen (GH1:supply), Grenzen, Katalog

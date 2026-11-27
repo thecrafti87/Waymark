@@ -38,6 +38,19 @@ local function money(copper)
   return ns.formatMoney(copper)
 end
 
+-- "1 Std.", "1 Std. 20 Min.", "45 Min." (ohne "0 Min.")
+local function durText(seconds)
+  local minutes = math.floor((tonumber(seconds) or 0) / 60 + 0.5)
+  local hours = math.floor(minutes / 60)
+  minutes = minutes - hours * 60
+  if hours == 0 then
+    return string.format(L.todayDurM, math.max(1, minutes))
+  elseif minutes == 0 then
+    return string.format(L.todayDurH, hours)
+  end
+  return string.format(L.todayDurHM, hours, minutes)
+end
+
 local function join(parts)
   local out = {}
   for _, part in ipairs(parts) do
@@ -111,8 +124,14 @@ local function supplySuggestion()
     why = L.todayWhyNoPrice
   end
   local uid = goal.uid
+  -- Gegenstand und Zutaten dieses Vorschlags: der Markt-Vorschlag nennt sie nicht noch einmal
+  local claim = { [row.id] = true }
+  local recipe = Supply.recipeFor(row.id)
+  for rid in pairs(recipe and recipe.reagents or {}) do
+    claim[rid] = true
+  end
   return {
-    kind = "gold", icon = SUPPLY_ICON, today = true, which = "supply", itemID = row.id, uid = uid, stepKey = "item" .. row.id,
+    kind = "gold", icon = SUPPLY_ICON, today = true, which = "supply", itemID = row.id, uid = uid, stepKey = "item" .. row.id, claim = claim, subLines = 3,
     title = string.format(L.todayTitleSupply, goal.param), -- Name des Vorrats gehört dem Spieler
     where = where, reason = why, cardSub = join({ where, why }),
     action = function()
@@ -181,9 +200,9 @@ local function spotSuggestion()
   else
     where = string.format(L.todaySpot, best.name, rate)
   end
-  local why = join({ best.comp and L[COMP_KEYS[best.comp]] or nil, string.format(L.todaySpotBasis, Farm.durationText(best.seconds)) })
+  local why = join({ best.comp and string.format(L.todaySpotComp, L[COMP_KEYS[best.comp]]) or nil, string.format(L.todaySpotBasis, durText(best.seconds)) })
   return {
-    kind = "gold", icon = SPOT_ICON, today = true, which = "spot",
+    kind = "gold", icon = SPOT_ICON, today = true, which = "spot", subLines = 3,
     title = string.format(L.todayTitleGold, best.name), -- Gebiet und Teilgebiet gehören dem Spiel
     where = where, reason = why, cardSub = join({ where, why }),
     action = startOrShow, actionText = Farm.current() and L.todayBtnToFarm or L.todayBtnStart,
@@ -240,12 +259,17 @@ local function neededBeforeEvent()
   return need
 end
 
-local function marketSuggestion()
+local function marketSuggestion(exclude)
   -- ohne Preise (kein Scan, kein Auctionator) gibt es nichts zu raten, und es werden auch keine Gegenstandsdaten angefragt
   if not (Prices.hasFreshScan() or Compat.isAddOnLoaded("Auctionator")) then
     return nil
   end
-  local rows = marketRows()
+  local rows = {}
+  for _, r in ipairs(marketRows()) do
+    if not (exclude and exclude[r.id]) then -- nichts, was der Vorrats-Vorschlag schon nennt
+      rows[#rows + 1] = r
+    end
+  end
   if #rows == 0 then
     return nil
   end
@@ -279,7 +303,7 @@ local function marketSuggestion()
   local up = r.trend == "up" and r.scans >= 2
   local where
   if up then
-    where = string.format(L.todayMarketUp, r.scans, money(r.price))
+    where = string.format(L.todayMarketUp, money(r.price), money(Prices.earlierMean(r.id) or r.price), r.scans)
   else
     where = string.format(L.todayMarketPrice, money(r.price), Supply.trendSuffix(r.trend))
   end
@@ -294,7 +318,7 @@ local function marketSuggestion()
     why = L.todayMarketCloth
   end
   return {
-    kind = "gold", icon = MARKET_ICON, today = true, which = "market", itemID = r.id,
+    kind = "gold", icon = MARKET_ICON, today = true, which = "market", itemID = r.id, subLines = 3,
     title = string.format(L.todayTitleGold, r.name), -- Name aus dem Spiel
     where = where, reason = why, cardSub = join({ where, why }),
     action = function()
@@ -326,10 +350,14 @@ function Today.suggestions()
     return memo.list
   end
   local list = {}
+  local claimed
   for _, build in ipairs({ supplySuggestion, spotSuggestion, marketSuggestion }) do
-    local ok, entry = ns.safe("today:suggest", build)
+    local ok, entry = ns.safe("today:suggest", build, claimed)
     if ok and type(entry) == "table" then
       list[#list + 1] = entry
+      if entry.claim then
+        claimed = entry.claim
+      end
     end
   end
   memo = { stamp = stamp, list = list }

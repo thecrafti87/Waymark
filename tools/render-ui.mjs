@@ -1423,14 +1423,15 @@ const SCENES = [
       env.exec("ns.Hub.show() ns.Hub.setTab('today')");
       env.advance(1);
       shot("Reiter Heute ohne Daten: der Abschnitt nennt den nächsten Schritt (Preise scannen, Sitzung starten, Vorrat anlegen)");
-      env.exec(`for _, d in ipairs({ { 13457, 'Großer Feuerschutztrank' }, { 13446, 'Erheblicher Heiltrank' }, { 13444, 'Erheblicher Manatrank' }, { 13463, 'Traumblatt' } }) do Mock.defineItem(d[1], { name = d[2], quality = 1, sellPrice = 400, classID = 0 }) end
+      env.exec(`for _, d in ipairs({ { 13457, 'Großer Feuerschutztrank' }, { 13446, 'Erheblicher Heiltrank' }, { 13444, 'Erheblicher Manatrank' }, { 13463, 'Traumblatt' }, { 2447, 'Friedensblume' } }) do Mock.defineItem(d[1], { name = d[2], quality = 1, sellPrice = 400, classID = 0 }) end
         local rec = ns.db.chars[ns.charKey()]
         rec.bags = { { id = 13457, count = 9, bag = 0, slot = 1 }, { id = 13446, count = 5, bag = 0, slot = 2 } } rec.seen.bags = time()
         ns.db.recipes[13444] = { makes = 1, reagents = { [13463] = 5 } }
+        ns.db.recipes[13446] = { makes = 1, reagents = { [2447] = 2 } }
         ns.Supply.save(nil, "Vorrat für Onyxias Hort", "onyxia", { [13457] = 10, [13446] = 5, [13444] = 3 })
-        ns.Prices.commit({ [13463] = 3000, [13444] = 80000 }, { [13463] = 40, [13444] = 4 }, time() - 2 * 86400, 14)
-        ns.Prices.commit({ [13463] = 3200, [13444] = 82000 }, { [13463] = 40, [13444] = 4 }, time() - 86400, 14)
-        ns.Prices.commit({ [13463] = 5000, [13444] = 81000 }, { [13463] = 38, [13444] = 4 }, time(), 14)
+        ns.Prices.commit({ [13463] = 3000, [13444] = 80000, [2447] = 3000 }, { [13463] = 40, [13444] = 4, [2447] = 40 }, time() - 2 * 86400, 14)
+        ns.Prices.commit({ [13463] = 3200, [13444] = 82000, [2447] = 3200 }, { [13463] = 40, [13444] = 4, [2447] = 40 }, time() - 86400, 14)
+        ns.Prices.commit({ [13463] = 5000, [13444] = 81000, [2447] = 5000 }, { [13463] = 38, [13444] = 4, [2447] = 40 }, time(), 14)
         local f = rec.farm or { sessions = {} } rec.farm = f
         local function sp(sub, secs, coins, slot) return { k = "Brachland|" .. sub, z = "Brachland", u = sub, secs = secs, kills = 40, idle = 0, vis = 1, items = 10, coins = coins, probes = 12, withOthers = 0, maxOthers = 0, tapped = 0, tod = { [slot] = { s = secs, k = 40 } } } end
         f.sessions[#f.sessions + 1] = { id = "vm", state = "ended", started = time() - 86400, day = ns.dayKey(time() - 86400), acc = 7200, coins = 300000, vendor = 0, spent = 0, loot = {}, zone = "Brachland", zcur = "Brachland", name = "Spots",

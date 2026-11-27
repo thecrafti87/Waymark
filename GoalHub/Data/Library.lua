@@ -505,11 +505,12 @@ local function wantedGoal(entry)
     return { id = "guide", span = "long", param = entry.key }
   end
   local goal = entry.goal
-  local param = goal.param
+  local param, lib = goal.param, nil
   if goal.id == "supply" then
     param = Library.titleOf(entry) -- der Name des Vorrats ist der Titel des Eintrags (in der Sprache von jetzt)
+    lib = entry.key -- erkannt wird er am Schlüssel, nicht am Namen (nach einem Sprachwechsel entsteht so kein Doppel)
   end
-  return { id = goal.id, span = goal.span or "long", param = param, target = goal.target, mode = goal.mode, event = goal.event, role = goal.role }
+  return { id = goal.id, span = goal.span or "long", param = param, target = goal.target, mode = goal.mode, event = goal.event, role = goal.role, lib = lib }
 end
 
 ---------------------------------------------------------------------------
@@ -577,7 +578,7 @@ function Library.state(key, ctx)
   local want = wantedGoal(entry)
   local today = ns.dayKey()
   for _, goal in ipairs(ns.db and ns.db.goals or {}) do
-    if type(goal) == "table" and goal.id == want.id and goal.char == ctx.myKey and goal.param == want.param
+    if type(goal) == "table" and goal.id == want.id and goal.char == ctx.myKey and (goal.param == want.param or (want.lib ~= nil and goal.lib == want.lib))
       and goal.span == want.span and (want.target == nil or goal.target == want.target)
       and (goal.span ~= "today" or goal.day == today) then
       local done = goal.doneAt ~= nil

@@ -26,12 +26,14 @@ ns.SupplyWindow = Win
 local ui = {}
 Win.ui = ui
 
-local WIN_W, WIN_H = 580, 640
+local WIN_W, WIN_H = 580, 750
 local PAD = 16
 local CONTENT_W = WIN_W - 2 * PAD
-local ROWS = 10
+local ROWS = 8
+local ROW_H = 38 -- Name und darunter der Satz "warum"
 
-local state = { uid = nil, name = "", nameEdited = false, event = nil, role = "dps", items = {}, page = 1, message = nil }
+-- touched: der Spieler hat die Liste angefasst (dann ersetzt nichts sie mehr von allein); suspended: bei Kampfbeginn geschlossen, der Entwurf bleibt
+local state = { uid = nil, name = "", nameEdited = false, event = nil, role = "dps", items = {}, page = 1, message = nil, touched = false, suspended = false }
 Win.state = state
 
 local render
@@ -82,10 +84,21 @@ local function applyDefaults()
   state.page = 1
 end
 
+-- Wechsel von Ereignis oder Rolle: ein unberührter neuer Entwurf wird neu vorbelegt; sonst (Ändern oder schon angefasst) bleibt alles stehen, die Vorschläge der
+-- neuen Wahl erscheinen nur zusätzlich in der Liste (nicht angehakt)
+local function refreshDefaults()
+  if state.uid or state.touched then
+    state.page = 1
+  else
+    applyDefaults()
+  end
+end
+
 -- Lädt einen gespeicherten Vorrat (uid) zum Ändern, sonst einen neuen Entwurf (Ereignis: das nächste mit Datum, Rolle: Schaden)
 function Win.load(uid)
   state.message = nil
   state.page = 1
+  state.touched, state.suspended = false, false
   local goal = uid and Supply.byUid(uid) or nil
   if goal then
     state.uid, state.name, state.nameEdited = goal.uid, goal.param or "", true
@@ -105,11 +118,14 @@ function Win.setEvent(key)
   if key ~= nil and not (Calendar.byKey[key] and not Calendar.byKey[key].later) then
     return false
   end
+  if key ~= nil and key ~= state.event and (Calendar.daysUntil(key) or 0) < 0 then
+    return false -- ein vergangener Anlass lässt sich nicht neu wählen
+  end
   state.event = key
   if not state.nameEdited then
     state.name = defaultName()
   end
-  applyDefaults()
+  refreshDefaults()
   return true
 end
 
@@ -118,7 +134,7 @@ function Win.setRole(role)
     return false
   end
   state.role = role
-  applyDefaults()
+  refreshDefaults()
   return true
 end
 
@@ -137,6 +153,7 @@ local function defaultQty(id)
 end
 
 function Win.toggle(id)
+  state.touched = true
   if state.items[id] then
     state.items[id] = nil
     return true
@@ -155,6 +172,7 @@ function Win.setQty(id, qty)
     return false
   end
   qty = math.max(1, math.min(Supply.MAX_QTY, math.floor(qty)))
+  state.touched = true
   state.items[id] = qty
   return true
 end
@@ -182,6 +200,7 @@ function Win.addItem(input)
     say("supMsgFull", Supply.MAX_ITEMS)
     return false
   end
+  state.touched = true
   state.items[id] = 1
   say("supMsgAdded", Supply.itemName(id))
   return true
@@ -222,7 +241,7 @@ end
 
 function Win.isDirty()
   if not state.uid then
-    return Supply.count(state.items) > 0 and state.nameEdited
+    return Supply.count(state.items) > 0 and (state.nameEdited or state.touched)
   end
   local goal = Supply.byUid(state.uid)
   if not goal then
@@ -369,8 +388,12 @@ local function build()
     x = x + 138
     ui.eventButtons[index] = button
   end
+  ui.eventDate = makeText(frame, "note")
+  ui.eventDate:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -164)
+  ui.eventDate:SetWidth(CONTENT_W)
+  ui.eventDate:SetHeight(14)
   ui.later = makeText(frame, "note")
-  ui.later:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -164)
+  ui.later:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -180)
   ui.later:SetWidth(CONTENT_W)
   ui.later:SetHeight(28)
   pcall(ui.later.SetWordWrap, ui.later, true)
@@ -378,7 +401,7 @@ local function build()
 
   -- 2. Als wer
   ui.roleLabel = makeText(frame, "label")
-  ui.roleLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -196)
+  ui.roleLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -214)
   ui.roleLabel:SetWidth(CONTENT_W)
   x = PAD
   for index, role in ipairs(Calendar.ROLES) do
@@ -386,7 +409,7 @@ local function build()
       Win.setRole(role)
       render()
     end, "normal")
-    button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -214)
+    button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -232)
     x = x + 138
     button.role = role
     ui.roleButtons[index] = button
@@ -394,10 +417,10 @@ local function build()
 
   -- 3. Die Liste
   ui.listLabel = makeText(frame, "label")
-  ui.listLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -246)
+  ui.listLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -262)
   ui.listLabel:SetWidth(CONTENT_W)
   for index = 1, ROWS do
-    local y = -264 - (index - 1) * 26
+    local y = -282 - (index - 1) * ROW_H
     local w = {}
     w.check = newCheck(frame, function()
       if w.id then
@@ -409,6 +432,12 @@ local function build()
     w.name = makeText(frame, "line")
     w.name:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 30, y - 4)
     w.name:SetWidth(280)
+    -- der Satz "warum" steht sichtbar unter dem Namen (nicht nur im Tooltip)
+    w.why = makeText(frame, "note")
+    w.why:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 30, y - 24)
+    w.why:SetWidth(CONTENT_W - 34)
+    w.why:SetHeight(12)
+    pcall(w.why.SetWordWrap, w.why, false)
     w.have = makeText(frame, "note")
     w.have:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 316, y - 5)
     w.have:SetWidth(100)
@@ -437,11 +466,11 @@ local function build()
     ui.rowWidgets[index] = w
   end
   ui.empty = makeText(frame, "note")
-  ui.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 4, -268)
+  ui.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 4, -286)
   ui.empty:SetWidth(CONTENT_W - 8)
   ui.empty:SetHeight(40)
   pcall(ui.empty.SetWordWrap, ui.empty, true)
-  local pagerY = -264 - ROWS * 26 - 2
+  local pagerY = -282 - ROWS * ROW_H - 2
   ui.prev = newButton(frame, 90, 20, function()
     state.page = math.max(1, state.page - 1)
     render()
@@ -473,6 +502,9 @@ local function build()
   ui.message = makeText(frame, "rowTitle")
   ui.message:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -WIN_H + 78)
   ui.message:SetWidth(CONTENT_W)
+  ui.message:SetHeight(30)
+  pcall(ui.message.SetWordWrap, ui.message, true)
+  pcall(ui.message.SetMaxLines, ui.message, 2)
   ui.close = newButton(frame, 130, 24, function()
     frame:Hide()
   end)
@@ -512,10 +544,10 @@ local function build()
 end
 
 render = function()
-  if not (ui.frame and ui.frame:IsShown()) then
-    return
+  if not (ui.frame and ui.frame:IsShown()) or inCombat() then
+    return -- im Kampf wird nichts gezeichnet und nichts gelesen
   end
-  local combat = inCombat()
+  local combat = false
   ui.title:SetText(state.uid and L.supWinTitleEdit or L.supWinTitle)
   ui.intro:SetText(L.supIntro)
   ui.nameLabel:SetText(L.supNameLabel)
@@ -534,7 +566,7 @@ render = function()
     local event = dated[index]
     if event then
       button.choice = event.key
-      setButtonText(button, string.format(L.supEventButton, L[event.title], Calendar.dateText(event.key)))
+      setButtonText(button, L[event.title])
       markSelected(button, state.event == event.key)
       button:Show()
     elseif index == #dated + 1 then
@@ -546,7 +578,15 @@ render = function()
       button.choice = nil
       button:Hide()
     end
-    setEnabled(button, not combat)
+    -- ein vergangener Anlass ist ausgegraut (nur wählbar, solange er schon gewählt ist)
+    local past = button.choice and button.choice ~= false and (Calendar.daysUntil(button.choice) or 0) < 0 or false
+    setEnabled(button, not combat and not (past and state.event ~= button.choice))
+  end
+  if state.event then
+    local days = Calendar.daysUntil(state.event)
+    ui.eventDate:SetText(string.format((days and days < 0) and L.supEventWas or L.supEventOpens, Calendar.dateText(state.event) or ""))
+  else
+    ui.eventDate:SetText(L.supEventNone)
   end
   ui.later:SetText(string.format(L.supLater, laterNames()))
   ui.roleLabel:SetText(L.supStep2)
@@ -566,6 +606,8 @@ render = function()
     if row then
       setChecked(w.check, row.checked)
       w.name:SetText(row.name) -- Name aus dem Spiel
+      w.why:SetText(row.why and L[row.why] or L.supWhyOwn)
+      w.why:Show()
       w.have:SetText(string.format(L.supHave, row.have))
       w.qty:SetText(row.qty and tostring(row.qty) or "")
       w.check:Show()
@@ -580,6 +622,7 @@ render = function()
     else
       w.check:Hide()
       w.name:Hide()
+      w.why:Hide()
       w.have:Hide()
       w.qty:Hide()
       w.minus:Hide()
@@ -604,7 +647,7 @@ render = function()
   setEnabled(ui.shop, not combat and state.uid ~= nil)
   setButtonText(ui.save, state.uid and L.supSaveEdit or L.supSave)
   setEnabled(ui.save, not combat)
-  ui.message:SetText(combat and L.goalErrCombat or messageText())
+  ui.message:SetText(messageText())
 end
 Win.render = render
 
@@ -620,8 +663,23 @@ function Win.open(uid)
   if not ui.frame then
     build()
   end
-  Win.load(uid)
+  if state.suspended and Win.isDirty() then
+    -- ein bei Kampfbeginn zurückgestellter Entwurf kommt zurück, er geht nicht still verloren
+    state.suspended = false
+    say("supMsgResume")
+  else
+    Win.load(uid)
+  end
   ui.frame:Show()
+  -- Ist der Bildschirm zu klein, wird das Fenster verkleinert (wie im Planer)
+  local scale = 1
+  pcall(function()
+    local screenH = UIParent:GetHeight()
+    if type(screenH) == "number" and screenH > 0 then
+      scale = math.min(1, (screenH - 32) / WIN_H)
+    end
+  end)
+  Compat.callMethod(ui.frame, "SetScale", (type(scale) == "number" and scale > 0.3) and scale or 1)
   render()
   return true
 end
@@ -636,14 +694,18 @@ function Win.isOpen()
   return ui.frame ~= nil and ui.frame:IsShown()
 end
 
+-- Die Gegenstandsinfo ist da: ein noch unberührter neuer Entwurf wird mit den jetzt bekannten Vorschlägen angehakt. Im Kampf geschieht nichts.
 ns.addHook("itemInfo", function()
-  if Win.isOpen() then
-    render() -- eine Zeile, deren Gegenstand eben geladen wurde, erscheint
+  if Win.isOpen() and not inCombat() then
+    if not state.uid and not state.touched then
+      applyDefaults()
+    end
+    render()
   end
 end)
 
 ns.addHook("language", function()
-  if ui.frame then
+  if ui.frame and not inCombat() then
     if not state.uid and not state.nameEdited then
       state.name = defaultName()
     end
@@ -651,14 +713,10 @@ ns.addHook("language", function()
   end
 end)
 
+-- Bei Kampfbeginn schließt das Fenster (wie der Planer und das Teilen-Fenster); der Entwurf bleibt, nach dem Kampf kommt er beim Öffnen zurück
 ns.addHook("combatStart", function()
   if Win.isOpen() then
-    render()
-  end
-end)
-
-ns.addHook("combatEnd", function()
-  if Win.isOpen() then
-    render()
+    state.suspended = true
+    ui.frame:Hide()
   end
 end)

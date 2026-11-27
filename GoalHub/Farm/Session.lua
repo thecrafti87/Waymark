@@ -952,10 +952,11 @@ function Farm.addLoot(id, count, link, session, ctype)
       entry.spots = {}
     end
     entry.spots[spotNo] = (entry.spots[spotNo] or 0) + count
-    -- 0.16.1: nur Beute aus Leichen zählt für die Gegnerzahl-Prüfung (killsDoubt); Kräuter, Erz und Truhen (Typ ~object) nicht.
-    -- Annahme, im Spiel prüfen: der Marker ~object erkennt Beute von Objekten.
+    spot.items = (spot.items or 0) + count
+    -- 0.16.1: für die Gegnerzahl-Prüfung (killsDoubt) zählt nur Beute aus Leichen; Kräuter, Erz und Truhen (Typ ~object) nicht.
+    -- "Beutestücke" in der Anzeige zählt weiter alles. Annahme, im Spiel prüfen: der Marker ~object erkennt Beute von Objekten.
     if ctype ~= TYPE_OBJECT then
-      spot.items = (spot.items or 0) + count
+      spot.corpseItems = (spot.corpseItems or 0) + count
     end
   end
   bookItem(s, ctype, id, count)
@@ -2525,7 +2526,7 @@ function Farm.sessionSpots(s, at)
       end
       out[#out + 1] = {
         key = spot.k, name = Farm.spotName(spot), seconds = secs, value = value, kills = tonumber(spot.kills) or 0, haveKills = true,
-        items = tonumber(spot.items) or 0, idle = math.min(tonumber(spot.idle) or 0, secs), visits = tonumber(spot.vis) or 0, probes = tonumber(spot.probes) or 0,
+        items = tonumber(spot.items) or 0, corpseItems = tonumber(spot.corpseItems) or tonumber(spot.items) or 0, idle = math.min(tonumber(spot.idle) or 0, secs), visits = tonumber(spot.vis) or 0, probes = tonumber(spot.probes) or 0,
         withOthers = tonumber(spot.withOthers) or 0, maxOthers = tonumber(spot.maxOthers) or 0, tapped = tonumber(spot.tapped) or 0,
         tod = tod, types = type(spot.types) == "table" and spot.types or nil, other = spot.k == OTHER_SPOT,
       }
@@ -2589,7 +2590,7 @@ function Farm.spotRanking(at)
       local row = byKey[r.key]
       if not row then
         row = {
-          key = r.key, name = r.name, seconds = 0, value = 0, kills = 0, killSeconds = 0, items = 0, idle = 0, visits = 0, probes = 0, withOthers = 0, maxOthers = 0,
+          key = r.key, name = r.name, seconds = 0, value = 0, kills = 0, killSeconds = 0, items = 0, corpseItems = 0, idle = 0, visits = 0, probes = 0, withOthers = 0, maxOthers = 0,
           tapped = 0, tod = {}, types = {}, sessions = 0, other = r.other == true, legacy = r.legacy == true,
         }
         byKey[r.key] = row
@@ -2600,6 +2601,7 @@ function Farm.spotRanking(at)
       row.value = row.value + r.value
       row.visits = row.visits + r.visits
       row.items = row.items + r.items
+      row.corpseItems = row.corpseItems + (r.corpseItems or r.items)
       if r.haveKills then
         row.kills = row.kills + r.kills
         row.killSeconds = row.killSeconds + r.seconds
@@ -2636,7 +2638,7 @@ function Farm.spotRanking(at)
     row.idleShare = (row.killSeconds > 0 and row.kills >= 5) and math.min(1, row.idle / row.killSeconds) or nil
     -- Leichen aus dem Kampf fehlen (openLoot liest dort nichts). Liegen deutlich mehr Beutestücke als Leichen am Platz (mehr als 3 je Leiche),
     -- ist die Zahl der Gegner wohl zu klein: dann gilt sie als unbekannt. Annahme, im Spiel prüfen: normale Leichen bringen höchstens 3 Beutestücke.
-    row.killsDoubt = row.kills > 0 and row.items > row.kills * 3 or false
+    row.killsDoubt = row.kills > 0 and row.corpseItems > row.kills * 3 or false
     if row.killsDoubt then
       row.killsPerHour, row.idleShare, row.perKill = nil, nil, nil
     end

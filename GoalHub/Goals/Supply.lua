@@ -208,6 +208,7 @@ function Supply.craftFor(id, lack, chars, me)
     if entry.lack > 0 then
       entry.price = Supply.priceInfo(rid)
       entry.gather = Supply.gatherInfo(rid, skills)
+      entry.recipe = Supply.recipeFor(rid) ~= nil -- die Zutat lässt sich selbst herstellen (eine Ebene tief)
       if entry.price then
         cost = cost + entry.price.price * entry.lack
       else
@@ -217,6 +218,32 @@ function Supply.craftFor(id, lack, chars, me)
     out.reagents[#out.reagents + 1] = entry
   end
   out.cost = costKnown and cost or nil
+  return out
+end
+
+-- Was die Herstellung von lack Stück braucht, ohne Preisabfragen: { [Zutat] = Menge } (Zutaten, die man selbst herstellen kann und die fehlen, bringen
+-- ihre eigenen Zutaten eine Ebene tief mit). nil ohne bekanntes Rezept.
+function Supply.recipeNeeds(id, lack, chars, me)
+  local recipe, makes = Supply.recipeFor(id)
+  if not recipe or lack <= 0 then
+    return nil
+  end
+  local batches = math.ceil(lack / makes)
+  local out = {}
+  for rid, per in pairs(recipe.reagents) do
+    local need = per * batches
+    out[rid] = (out[rid] or 0) + need
+    local sublack = need - holdings(rid, chars, me)
+    if sublack > 0 then
+      local sub, subMakes = Supply.recipeFor(rid)
+      if sub then
+        local subBatches = math.ceil(sublack / subMakes)
+        for sid, subPer in pairs(sub.reagents) do
+          out[sid] = (out[sid] or 0) + subPer * subBatches
+        end
+      end
+    end
+  end
   return out
 end
 
@@ -248,6 +275,8 @@ local function reagentPart(entry)
   local name = itemName(entry.id)
   if onShoppingList(entry.id) then
     return string.format(L.supPartListed, entry.lack, name)
+  elseif entry.recipe and not entry.gather then
+    return string.format(L.supPartCraft, entry.lack, name)
   elseif entry.gather then
     return string.format(L.supPartGather, entry.lack, name, L[Materials.PROFESSION_KEYS[entry.gather.prof]], entry.gather.skill)
   elseif entry.price then
@@ -466,24 +495,24 @@ function Supply.reserveMap()
   if reserveMemo then
     return reserveMemo
   end
-  local need = {}
   local chars = ns.db and ns.db.chars or {}
   local me = ns.charKey()
+  -- erst den Bedarf aller Vorräte je Gegenstand summieren, dann gegen den Besitz rechnen (zwei Vorräte mit demselben Gegenstand zählen zusammen)
+  local sum = {}
   for _, goal in ipairs(Supply.listFor(nil)) do
     for id, qty in pairs(type(goal.items) == "table" and goal.items or {}) do
       if validQty(qty) then
-        need[id] = (need[id] or 0) + qty
-        local have = holdings(id, chars, me)
-        local lack = qty - have
-        if lack > 0 then
-          local craft = Supply.craftFor(id, lack, chars, me)
-          if craft then
-            local recipe = Supply.recipeFor(id)
-            for rid, per in pairs(recipe.reagents) do
-              need[rid] = (need[rid] or 0) + per * craft.batches
-            end
-          end
-        end
+        sum[id] = (sum[id] or 0) + qty
+      end
+    end
+  end
+  local need = {}
+  for id, total in pairs(sum) do
+    need[id] = (need[id] or 0) + total
+    local lack = total - (holdings(id, chars, me))
+    if lack > 0 then
+      for rid, n in pairs(Supply.recipeNeeds(id, lack, chars, me) or {}) do
+        need[rid] = (need[rid] or 0) + n
       end
     end
   end
@@ -596,22 +625,15 @@ function Supply.toShopping(uid)
   local chars, me = ns.db.chars, ns.charKey()
   local rows = Supply.analyse(goal, chars, me)
   local added = 0
-  local function put(id, count)
-    if ns.Shopping.add(id, count, goal.param) then
-      added = added + 1
-    end
-  end
   for _, row in ipairs(rows) do
     if not row.done then
+      -- Auf die Liste kommen nur fehlende Zutaten (bei bekanntem Rezept), die man weder sammeln noch selbst herstellen kann: das ist, was ein Händler
+      -- haben kann. Die Tränke selbst und Rohstoffe stehen nicht darauf (GoalHub weiß nicht, was ein Händler verkauft).
       local craft = Supply.craftFor(row.id, row.lack, chars, me)
-      if craft then
-        for _, entry in ipairs(craft.reagents) do
-          if entry.lack > 0 then
-            put(entry.id, entry.lack)
-          end
+      for _, entry in ipairs(craft and craft.reagents or {}) do
+        if entry.lack > 0 and not entry.gather and not entry.recipe and ns.Shopping.add(entry.id, entry.lack, goal.param) then
+          added = added + 1
         end
-      else
-        put(row.id, row.lack)
       end
     end
   end
@@ -645,6 +667,38 @@ function Supply.exportText(name, event, items)
     end
   end
   return "GH1:supply:" .. encodeName(clean) .. ":" .. (cleanEvent(event) or "") .. ":" .. table.concat(parts, ",")
+end
+
+-- Die Zeilen für einen Vorrat, jede höchstens maxLen Bytes lang: passt er nicht in eine Zeile, wird er auf zwei (oder mehr) Vorräte verteilt, der zweite
+-- heißt "<Name> 2". So geht beim Teilen nichts still verloren.
+function Supply.exportLines(name, event, items, maxLen)
+  local whole = Supply.exportText(name, event, items)
+  if #whole + 1 <= maxLen then
+    return { whole }
+  end
+  local lines, chunk = {}, {}
+  local function partName()
+    if #lines == 0 then
+      return name
+    end
+    return ns.textCut(name, 36) .. " " .. (#lines + 1)
+  end
+  for _, id in ipairs(sortedIds(items)) do
+    local trial = {}
+    for k, v in pairs(chunk) do
+      trial[k] = v
+    end
+    trial[id] = items[id]
+    if next(chunk) ~= nil and #Supply.exportText(partName(), event, trial) + 1 > maxLen then
+      lines[#lines + 1] = Supply.exportText(partName(), event, chunk)
+      chunk = {}
+    end
+    chunk[id] = items[id]
+  end
+  if next(chunk) ~= nil then
+    lines[#lines + 1] = Supply.exportText(partName(), event, chunk)
+  end
+  return lines
 end
 
 -- Eine Zeile im eigenen Format. Liefert { name, event, items, skipped } oder nil, wenn sie nicht so aussieht.
@@ -702,6 +756,17 @@ Goals.register({
     end
   end,
   init = function(goal, fields)
+    if #Supply.listFor(goal.char) >= Supply.MAX_SUPPLIES then
+      return "supErrMany" -- auch über den Katalog und das Einlesen: höchstens 10 je Charakter
+    end
+    goal.lib = (type(fields.lib) == "string" and #fields.lib <= 40) and fields.lib or nil
+    if goal.lib then
+      for _, other in ipairs(Supply.listFor(goal.char)) do
+        if other.lib == goal.lib then
+          return "goalErrDuplicate" -- derselbe Katalog-Eintrag, auch wenn die Sprache gewechselt wurde
+        end
+      end
+    end
     goal.event = cleanEvent(fields.event)
     local items = fields.items
     if (type(items) ~= "table" or next(items) == nil) and fields.role and Calendar.byKey[fields.event or ""] ~= nil then

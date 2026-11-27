@@ -131,7 +131,7 @@ local function lineFor(goal, ctx)
     if type(goal.items) ~= "table" then
       return nil
     end
-    return Supply.exportText(goal.param, goal.event, goal.items)
+    return table.concat(Supply.exportLines(goal.param, goal.event, goal.items, MAX_LINE), "\n")
   end
   local libKey = ns.Library and ns.Library.keyForGoal and ns.Library.keyForGoal(goal, ctx) or nil
   if libKey then
@@ -182,12 +182,22 @@ function Share.exportText(uids, title)
   for _, item in ipairs(Share.shareable()) do
     if wanted == nil or wanted[item.uid] then
       local line = lineFor(item.goal, ctx)
-      -- Der Text hält die Grenzen des Einlesens ein: keine Zeile über MAX_LINE, nicht mehr als MAX_TEXT Zeichen, nicht mehr als MAX_GOALS Ziele
-      local size = line and (#line + 1) or 0 -- in Bytes, wie der Parser die Zeilenlänge misst
-      if line and size <= MAX_LINE and total + size <= Share.MAX_TEXT and count < Share.MAX_GOALS then
-        lines[#lines + 1] = line
+      -- Der Text hält die Grenzen des Einlesens ein: keine Zeile über MAX_LINE, nicht mehr als MAX_TEXT Zeichen, nicht mehr als MAX_GOALS Ziele.
+      -- Ein langer Vorrat besteht aus mehreren Zeilen (Supply.exportLines); passt nicht alles, wird er ganz weggelassen und als "nicht geteilt" gezählt.
+      local pieces, size, fits = {}, 0, line ~= nil
+      for piece in string.gmatch(line or "", "[^\n]+") do
+        pieces[#pieces + 1] = piece
+        size = size + #piece + 1 -- in Bytes, wie der Parser die Zeilenlänge misst
+        if #piece + 1 > MAX_LINE then
+          fits = false
+        end
+      end
+      if fits and #pieces > 0 and total + size <= Share.MAX_TEXT and count + #pieces <= Share.MAX_GOALS then
+        for _, piece in ipairs(pieces) do
+          lines[#lines + 1] = piece
+        end
         total = total + size
-        count = count + 1
+        count = count + #pieces
       else
         skipped = skipped + 1
       end
@@ -516,12 +526,21 @@ function Share.preview(parsed)
   local ctx = Goals.buildContext()
   local out = { rows = {}, new = 0, exists = 0, unknown = parsed.unknown or 0 }
   local seenNew = {}
+  local newSupplies = 0
   for _, item in ipairs(parsed.items) do
     local status, why = "unknown", "goalErrKind"
     if ctx.me and ctx.myKey then
       status, why = check(item, ctx)
     else
       why = "reasonGoalNoData"
+    end
+    -- Vorräte: höchstens 10 je Charakter, die neuen aus diesem Text zählen mit
+    if status == "new" and item.kind == "supply" then
+      if #Supply.listFor(ctx.myKey) + newSupplies >= Supply.MAX_SUPPLIES then
+        status, why = "unknown", "supErrMany"
+      else
+        newSupplies = newSupplies + 1
+      end
     end
     -- Dieselbe Zeile zweimal im Text: das zweite Mal ist es "schon vorhanden" (angelegt wird es nur einmal)
     if status == "new" then

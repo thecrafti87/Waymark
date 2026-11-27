@@ -787,104 +787,95 @@ local function professionId()
   return nil
 end
 
-local function readBookModern()
-  if not (Compat.has("C_TradeSkillUI.GetAllRecipeIDs") and Compat.has("C_TradeSkillUI.GetRecipeInfo") and Compat.has("C_TradeSkillUI.GetRecipeSchematic")) then
+-- Ein Rezept des Rezeptbuchs aus der neuen Schnittstelle: { id (Ergebnis), makes, reagents } oder nil (nicht gelernt, kein Gegenstand, unlesbar,
+-- mehr als 12 Zutaten)
+local function bookEntryModern(recipeID)
+  local okInfo, info = Compat.try("C_TradeSkillUI.GetRecipeInfo", recipeID)
+  if not (recipeID and okInfo and type(info) == "table" and not Compat.isSecret(info) and info.learned ~= false) then
     return nil
   end
-  local ok, ids = Compat.try("C_TradeSkillUI.GetAllRecipeIDs")
-  if not ok or type(ids) ~= "table" or Compat.isSecret(ids) then
+  local okSchema, schematic = Compat.try("C_TradeSkillUI.GetRecipeSchematic", recipeID, false)
+  if not (okSchema and type(schematic) == "table" and not Compat.isSecret(schematic) and type(schematic.reagentSlotSchematics) == "table") then
     return nil
   end
-  local out = {}
-  for i = 1, math.min(#ids, MAX_RECIPES) do
-    local recipeID = Compat.num(ids[i])
-    local okInfo, info = Compat.try("C_TradeSkillUI.GetRecipeInfo", recipeID)
-    if recipeID and okInfo and type(info) == "table" and not Compat.isSecret(info) and info.learned ~= false then
-      local okSchema, schematic = Compat.try("C_TradeSkillUI.GetRecipeSchematic", recipeID, false)
-      if okSchema and type(schematic) == "table" and not Compat.isSecret(schematic) and type(schematic.reagentSlotSchematics) == "table" then
-        local result = Compat.num(schematic.outputItemID)
-        if result then
-          local makes = Compat.num(schematic.quantityMin) or 1
-          local reagents, count, complete = {}, 0, true
-          for _, slotInfo in ipairs(schematic.reagentSlotSchematics) do
-            local reagentType = type(slotInfo) == "table" and Compat.num(slotInfo.reagentType) or nil
-            if type(slotInfo) == "table" and (reagentType == nil or reagentType == 1) then
-              local first = type(slotInfo.reagents) == "table" and slotInfo.reagents[1] or nil
-              local itemID = type(first) == "table" and Compat.num(first.itemID) or nil
-              local needed = Compat.num(slotInfo.quantityRequired)
-              if itemID and needed and needed >= 1 then
-                reagents[itemID] = (reagents[itemID] or 0) + needed
-                count = count + 1
-              else
-                complete = false -- unlesbare Zutat: das Rezept würde sonst falsch rechnen
-              end
-            end
-          end
-          if complete and count >= 1 and count <= MAX_BOOK_REAGENTS then
-            out[#out + 1] = { id = result, makes = math.max(1, math.floor(makes)), reagents = reagents }
-          end
-        end
+  local result = Compat.num(schematic.outputItemID)
+  if not result then
+    return nil
+  end
+  local makes = Compat.num(schematic.quantityMin) or 1
+  local reagents, count = {}, 0
+  for _, slotInfo in ipairs(schematic.reagentSlotSchematics) do
+    local reagentType = type(slotInfo) == "table" and Compat.num(slotInfo.reagentType) or nil
+    if type(slotInfo) == "table" and (reagentType == nil or reagentType == 1) then
+      local first = type(slotInfo.reagents) == "table" and slotInfo.reagents[1] or nil
+      local itemID = type(first) == "table" and Compat.num(first.itemID) or nil
+      local needed = Compat.num(slotInfo.quantityRequired)
+      if not (itemID and needed and needed >= 1) then
+        return nil -- unlesbare Zutat: das Rezept würde falsch rechnen
       end
+      if not reagents[itemID] then
+        count = count + 1
+      end
+      reagents[itemID] = (reagents[itemID] or 0) + needed
     end
   end
-  return out
+  if count < 1 or count > MAX_BOOK_REAGENTS then
+    return nil
+  end
+  return { id = result, makes = math.max(1, math.floor(makes)), reagents = reagents }
 end
 
-local function readBookAlt()
-  if not (Compat.has("GetNumTradeSkills") and Compat.has("GetTradeSkillInfo") and Compat.has("GetTradeSkillItemLink")) then
+-- Dasselbe aus der alten Schnittstelle (Zeile i der Liste)
+local function bookEntryAlt(i)
+  local info = Compat.pack(Compat.try("GetTradeSkillInfo", i))
+  if not (info[1] and DIFFICULTY_ALT[Compat.str(info[3]) or ""]) then
+    return nil -- Kopfzeile
+  end
+  local okLink, link = Compat.try("GetTradeSkillItemLink", i)
+  local result = okLink and Compat.idFromLink(link) or nil
+  local okMade, minMade = Compat.try("GetTradeSkillNumMade", i)
+  local makes = okMade and Compat.num(minMade) or 1
+  local okNum, reagentCount = Compat.try("GetTradeSkillNumReagents", i)
+  reagentCount = okNum and Compat.num(reagentCount) or nil
+  if not (result and reagentCount and reagentCount >= 1 and reagentCount <= MAX_BOOK_REAGENTS) then
     return nil
   end
-  local ok, count = Compat.try("GetNumTradeSkills")
-  count = ok and Compat.num(count) or nil
-  if not count then
-    return nil
-  end
-  local out = {}
-  for i = 1, math.min(count, MAX_RECIPES) do
-    local info = Compat.pack(Compat.try("GetTradeSkillInfo", i))
-    if info[1] and DIFFICULTY_ALT[Compat.str(info[3]) or ""] then
-      local okLink, link = Compat.try("GetTradeSkillItemLink", i)
-      local result = okLink and Compat.idFromLink(link) or nil
-      local okMade, minMade = Compat.try("GetTradeSkillNumMade", i)
-      local makes = okMade and Compat.num(minMade) or 1
-      local okNum, reagentCount = Compat.try("GetTradeSkillNumReagents", i)
-      reagentCount = okNum and Compat.num(reagentCount) or nil
-      if result and reagentCount and reagentCount >= 1 and reagentCount <= MAX_BOOK_REAGENTS then
-        local reagents, complete = {}, true
-        for j = 1, reagentCount do
-          local okInfo, _, _, needed = Compat.try("GetTradeSkillReagentInfo", i, j)
-          local okReagent, reagentLink = Compat.try("GetTradeSkillReagentItemLink", i, j)
-          local itemID = okReagent and Compat.idFromLink(reagentLink) or nil
-          needed = okInfo and Compat.num(needed) or nil
-          if itemID and needed and needed >= 1 then
-            reagents[itemID] = (reagents[itemID] or 0) + needed
-          else
-            complete = false
-          end
-        end
-        if complete then
-          out[#out + 1] = { id = result, makes = math.max(1, math.floor(makes or 1)), reagents = reagents }
-        end
-      end
+  local reagents = {}
+  for j = 1, reagentCount do
+    local okInfo, _, _, needed = Compat.try("GetTradeSkillReagentInfo", i, j)
+    local okReagent, reagentLink = Compat.try("GetTradeSkillReagentItemLink", i, j)
+    local itemID = okReagent and Compat.idFromLink(reagentLink) or nil
+    needed = okInfo and Compat.num(needed) or nil
+    if not (itemID and needed and needed >= 1) then
+      return nil
     end
+    reagents[itemID] = (reagents[itemID] or 0) + needed
   end
-  return out
+  return { id = result, makes = math.max(1, math.floor(makes or 1)), reagents = reagents }
 end
 
-function readers.recipeBook(rec)
-  if tradeSkillForeign() or not ns.db then
+local function sameBookEntry(old, entry)
+  if type(old) ~= "table" or old.makes ~= entry.makes or type(old.reagents) ~= "table" then
     return false
   end
-  local list = readBookModern()
-  if not list or #list == 0 then
-    local alt = readBookAlt()
-    if alt and (#alt > 0 or not list) then
-      list = alt
+  local n = 0
+  for id, count in pairs(entry.reagents) do
+    if old.reagents[id] ~= count then
+      return false
     end
+    n = n + 1
   end
-  if not list or #list == 0 then
-    return false -- ein leeres Ergebnis (Fenster schon zu) überschreibt nichts
+  for _ in pairs(old.reagents) do
+    n = n - 1
   end
+  return n == 0
+end
+
+local BOOK_STEP = 50 -- Rezepte je Schritt: das Lesen verteilt sich über mehrere Schritte (nie ein langer Block)
+local bookGen = 0
+
+-- Trägt die gelesenen Rezepte ein. Nur ein echter Unterschied zum gespeicherten Eintrag zählt als Änderung; ist das Buch voll, ändern sich nur bekannte Einträge.
+local function bookMerge(collected, by)
   if type(ns.db.recipes) ~= "table" then
     ns.db.recipes = {}
   end
@@ -893,19 +884,91 @@ function readers.recipeBook(rec)
   for _ in pairs(book) do
     size = size + 1
   end
-  local by = professionId()
   local changed = false
-  for _, entry in ipairs(list) do
-    local known = book[entry.id] ~= nil
-    if known or size < MAX_BOOK then
-      if not known then
-        size = size + 1
+  for id, entry in pairs(collected) do
+    local old = book[id]
+    if old ~= nil or size < MAX_BOOK then
+      if not sameBookEntry(old, entry) then
+        if old == nil then
+          size = size + 1
+        end
+        book[id] = { by = by, makes = entry.makes, reagents = entry.reagents }
+        changed = true
       end
-      book[entry.id] = { by = by, makes = entry.makes, reagents = entry.reagents }
-      changed = true
     end
   end
   return changed
+end
+
+-- Liest das Rezeptbuch aus dem offenen eigenen Berufsfenster, in Schritten von 50 Rezepten. Ein neuer Aufruf ersetzt einen laufenden Durchgang; bei
+-- Kampfbeginn bricht er ab und wird nach dem Kampf neu angefordert. Kommt dasselbe Ergebnis mehrfach vor (mehrere Ränge), gilt das mit der größten Menge.
+function readers.recipeBook(rec)
+  if tradeSkillForeign() or not ns.db or not professionName() then
+    return false
+  end
+  local mode, ids, total
+  if Compat.has("C_TradeSkillUI.GetAllRecipeIDs") and Compat.has("C_TradeSkillUI.GetRecipeInfo") and Compat.has("C_TradeSkillUI.GetRecipeSchematic") then
+    local ok, list = Compat.try("C_TradeSkillUI.GetAllRecipeIDs")
+    if ok and type(list) == "table" and not Compat.isSecret(list) and #list > 0 then
+      mode, ids, total = "modern", list, #list
+    end
+  end
+  if not mode and Compat.has("GetNumTradeSkills") and Compat.has("GetTradeSkillInfo") and Compat.has("GetTradeSkillItemLink") then
+    local ok, count = Compat.try("GetNumTradeSkills")
+    count = ok and Compat.num(count) or nil
+    if count and count > 0 then
+      mode, total = "alt", count
+    end
+  end
+  if not mode then
+    return false -- ein leeres Ergebnis (Fenster schon zu) überschreibt nichts
+  end
+  total = math.min(total, MAX_RECIPES)
+  bookGen = bookGen + 1
+  local gen = bookGen
+  local collected, pos, by = {}, 1, professionId()
+  local step
+  step = function()
+    if gen ~= bookGen then
+      return
+    end
+    if ns.inCombat() then
+      ns.afterCombat(function()
+        Snapshot.request("recipeBook")
+      end)
+      return
+    end
+    if tradeSkillForeign() or not professionName() then
+      return -- das Fenster ist zu oder gehört nicht mehr uns
+    end
+    local last = math.min(pos + BOOK_STEP - 1, total)
+    for i = pos, last do
+      local entry
+      if mode == "modern" then
+        entry = bookEntryModern(Compat.num(ids[i]))
+      else
+        entry = bookEntryAlt(i)
+      end
+      if entry then
+        local old = collected[entry.id]
+        if not old or entry.makes > old.makes then
+          collected[entry.id] = entry
+        end
+      end
+    end
+    pos = last + 1
+    if pos > total then
+      if bookMerge(collected, by) and ns.Treasures then
+        ns.Treasures.invalidate()
+      end
+    else
+      ns.schedule("recipeBook", 0.2, function()
+        ns.safe("snapshot:recipeBookStep", step)
+      end)
+    end
+  end
+  step()
+  return false
 end
 
 -- Altlasten: Rezepte, die früher ohne Berufsnamen unter "?" gemerkt wurden, fliegen raus
