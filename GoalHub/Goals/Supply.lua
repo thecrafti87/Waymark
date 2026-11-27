@@ -89,6 +89,9 @@ Supply.cleanEvent = cleanEvent
 -- Bestand und Rezepte
 ---------------------------------------------------------------------------
 
+-- Bekannte Grenze (0.17.0): holdings, recipeNeeds und craftFor rechnen mit dem vollen Bestand ALLER Charaktere. Braucht ein anderer Charakter die Ware für ein
+-- eigenes Ziel, kann das Vorratsfenster "gedeckt" zeigen, wo "Besorgen" (Goals/Needs.lua, freier Bestand) "fehlt" zeigt. Umstellung auf Needs.freeStock in einer
+-- späteren Fassung.
 -- Wie viel von einem Gegenstand alle eigenen Charaktere haben, und wo: Summe und Liste { key, name, bags, bank, mail, n } (der aktuelle zuerst)
 local function holdings(id, chars, me)
   local total, list = 0, {}

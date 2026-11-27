@@ -152,13 +152,26 @@ end
 function Needs.reservedHere(id, others)
   local me = ns.charKey()
   -- Vorräte: was andere Charaktere FREI halten (nicht ihre eigene Ware für eigene Ziele), deckt den Bedarf mit ab
-  local freeElsewhere = 0
-  for key in pairs(ns.db and ns.db.chars or {}) do
+  -- Eigene Vorräte zählen voll; die Vorräte anderer Charaktere nur mit ihrem Fehlbetrag (Bedarf minus Bestand dort, ohne dessen Ziele): deckt jener sie selbst,
+  -- sperren sie hier nichts.
+  local freeElsewhere, otherSupply, shortfall = 0, 0, 0
+  for key, rec in pairs(ns.db and ns.db.chars or {}) do
     if key ~= me then
       freeElsewhere = freeElsewhere + freeStock(key, id)
+      local want = 0
+      for _, goal in ipairs(Supply.listFor(key)) do
+        want = want + (type(goal.items) == "table" and tonumber(goal.items[id]) or 0)
+      end
+      if want > 0 then
+        local goals = demand()[key]
+        local itemGoal = goals and goals[id] and goals[id].qty or 0
+        local stock = type(rec) == "table" and (Goals.countItem(rec, id)) or 0
+        otherSupply = otherSupply + want
+        shortfall = shortfall + math.max(0, want - math.max(0, stock - itemGoal))
+      end
     end
   end
-  local total = math.max(0, Supply.reserveOf(id) - freeElsewhere)
+  local total = math.max(0, Supply.reserveOf(id) - otherSupply - freeElsewhere) + shortfall
   for key, c in pairs(demand()) do
     local d = c[id]
     if d then

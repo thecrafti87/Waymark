@@ -19689,6 +19689,14 @@ function ablaufP170_Reservierung(env) {
   twinkGoal(30);
   check("h beide Ziel 30, Hauptcharakter hält 30", [60, 0, 0, 0], state());
   twinkView("h", [30, 0]);
+  // i/j: der Vorrat eines anderen Charakters sperrt hier nur seinen Fehlbetrag
+  const twinkSupply = () => env.exec(`table.insert(ns.db.goals, { id = "supply", uid = "twinkvorrat", char = "Twink-Testrealm", span = "long", param = "TV", items = { [7001] = 10 }, created = 1 }) ns.Goals.invalidate()`);
+  setup(10, 10);
+  twinkSupply();
+  check("i Twink-Vorrat 10 (hält 10), Hauptcharakter hält 10", [0, 10, 0, 0], state());
+  setup(10, 4);
+  twinkSupply();
+  check("j Twink-Vorrat 10 (hält 4), Hauptcharakter hält 10", [6, 4, 0, 0], state());
   // N-3: stammt die Reservierung hier nicht von einem offenen Heute-Ziel dieses Charakters, steht der allgemeine Satz
   setup(50);
   env.exec(`table.insert(ns.db.goals, { id = "items", uid = "twinkheute", char = "Twink-Testrealm", span = "today", day = ns.dayKey(), base = 0, param = 7001, target = 30, created = 1 }) ns.Goals.invalidate() ns.Needs.invalidate()`);
