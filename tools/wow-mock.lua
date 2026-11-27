@@ -1152,6 +1152,7 @@ M.defaultEvents = {
   "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", -- 0.16.0 (Farmplätze)
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", -- 0.9.0 (kein Beutezählen bei Handel und Auktionshaus)
   "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", -- 0.15.1 (Vorführmodus)
+  "UI_INFO_MESSAGE", "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE", -- 0.17.0 (soziale Ziele; in "alt" gibt es sie nicht)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
 }
 
@@ -2765,6 +2766,71 @@ function M.lootText(id, count, kind)
   return string.format(_G[name], M.link(id))
 end
 
+-- 0.17.0 (Auf der Karte zeigen): der Kartenpunkt des Spiels und die Position des Spielers. Nur in "modern" (die alte Fassung hat es nicht).
+-- M.playerMap = { map, x, y } (nil: Instanz, das Spiel liefert nichts); M.mapSecret: die Position ist geheim; M.mapCan: C_Map.CanSetUserWaypointOnMap;
+-- M.userWaypoint = { map, x, y } ist der Punkt, den das Spiel gerade zeigt (auch einer, den der Spieler selbst gesetzt hat: Mock.userSetWaypoint);
+-- M.questWaypoints[questID] = { map, x, y }; M.waypointCalls zählt "set" und "clear"; M.superWaypoint ist der Verfolgungs-Zustand.
+-- opts.noMap: die Funktionen fehlen ganz; opts.noGetWaypoint: nur Setzen und Entfernen, kein Lesen; opts.waypointError: Setzen wirft einen Fehler.
+local function installMap(opts)
+  M.playerMap, M.userWaypoint, M.mapCan, M.questWaypoints, M.mapSecret, M.waypointCalls, M.superWaypoint = { map = 1413, x = 0.52, y = 0.31 }, nil, true, {}, false, {}, nil
+  function M.userSetWaypoint(map, x, y) M.userWaypoint = { map = map, x = x, y = y } end
+  if opts.noMap then return end
+  UiMapPoint = { CreateFromCoordinates = function(map, x, y) read() return { uiMapID = map, position = { x = x, y = y } } end }
+  C_Map = {
+    GetBestMapForUnit = function(unit) read() if not M.playerMap then return nil end return M.playerMap.map end,
+    GetPlayerMapPosition = function(map, unit)
+      read()
+      local p = M.playerMap
+      if not p or p.map ~= map then return nil end
+      if M.mapSecret then return { x = M.secret(), y = M.secret() } end
+      return { x = p.x, y = p.y, GetXY = function(self) return self.x, self.y end }
+    end,
+    CanSetUserWaypointOnMap = function(map) read() return M.mapCan end,
+    SetUserWaypoint = function(point)
+      read()
+      if opts.waypointError then error("SetUserWaypoint: nicht erlaubt", 2) end
+      M.userWaypoint = { map = point.uiMapID, x = point.position.x, y = point.position.y }
+      M.waypointCalls[#M.waypointCalls + 1] = "set"
+    end,
+    ClearUserWaypoint = function() read() M.userWaypoint = nil M.waypointCalls[#M.waypointCalls + 1] = "clear" end,
+  }
+  if not opts.noGetWaypoint then
+    C_Map.GetUserWaypoint = function()
+      read()
+      local w = M.userWaypoint
+      if not w then return nil end
+      return { uiMapID = w.map, position = { x = w.x, y = w.y } }
+    end
+  end
+  C_SuperTrack = C_SuperTrack or {}
+  C_SuperTrack.SetSuperTrackedUserWaypoint = function(on) read() M.superWaypoint = on end
+  C_QuestLog = C_QuestLog or {}
+  C_QuestLog.GetNextWaypoint = function(id)
+    read()
+    local w = M.questWaypoints[id]
+    if w then return w[1], w[2], w[3] end
+    return nil
+  end
+end
+
+-- 0.17.0 (soziale Ziele): Gilde, Gruppe, Freunde. M.guild, M.inGroup (Wahrheitswerte), M.friends (Zahl). In "alt" gibt es die Freundesliste (C_FriendList)
+-- und die neuen Ereignisse nicht; opts.noFriends lässt sie auch in "modern" fehlen.
+local function installSocialApi(variant, opts)
+  M.guild, M.inGroup, M.friends = false, false, 0
+  function IsInGuild() read() return M.guild end
+  function IsInGroup() read() return M.inGroup end
+  -- 0.17.0 (Weitersagen): SendChatMessage schreibt in M.sentChat ({ text, Kanal }); opts.noChat lässt die Funktion fehlen; GetGuildInfo nennt M.guildName
+  ERR_TRADE_COMPLETE = "Handel abgeschlossen."
+  M.sentChat, M.guildName = {}, "Die Testgilde"
+  if not opts.noChat then
+    function SendChatMessage(text, channel) read() if string.find((string.gsub(text, "||", "")), "|", 1, true) then error("SendChatMessage: ungueltiges Steuerzeichen |", 2) end M.sentChat[#M.sentChat + 1] = { text, channel } end
+  end
+  function GetGuildInfo(unit) read() if M.guild then return M.guildName, "Mitglied", 1 end return nil end
+  if variant == "modern" and not opts.noFriends then
+    C_FriendList = { GetNumFriends = function() read() return M.friends end }
+  end
+end
+
 function M.setup(variant, opts)
   opts = opts or {}
   M.variant, M.opts = variant, opts
@@ -2841,6 +2907,7 @@ function M.setup(variant, opts)
   M.installMerchantAndMail(opts)
   installIssecret()
   installFarm()
+  installSocialApi(variant, opts)
   C_Timer = { After = function(seconds, fn)
     if M.clickDepth > 0 then
       -- Ein im Klick vorgemerkter Zeitgeber gilt weiter als vom Klick ausgelöst
@@ -2884,6 +2951,7 @@ function M.setup(variant, opts)
       return color
     end
     installModern(opts)
+    installMap(opts)
     if opts.profApi == "professions" then installProfessionsList() end
   else
     installAlt(opts)
@@ -2893,6 +2961,7 @@ function M.setup(variant, opts)
     M.knownEvents.TRADE_SKILL_LIST_UPDATE = nil
     M.knownEvents.PLAYER_INTERACTION_MANAGER_FRAME_SHOW = nil
     M.knownEvents.PLAYER_INTERACTION_MANAGER_FRAME_HIDE = nil
+    for _, e in ipairs({ "UI_INFO_MESSAGE", "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE" }) do M.knownEvents[e] = nil end
     if opts.profApi == "professions" then installProfessionsList() end
   end
 end

@@ -360,6 +360,8 @@ local function addSpan(spot, from, to)
   end
 end
 
+local recordPosition
+
 local function currentSpot(s)
   local spots = type(s.spots) == "table" and s.spots or nil
   if spots and s.pcur then
@@ -421,6 +423,33 @@ local function switchSpot(s, key, zone, sub, since)
   Farm.changed()
 end
 
+-- Position eines Platzes (0.17.0, Auf der Karte zeigen): Karte (map) und Mittelpunkt (mx, my, Zahlen von 0 bis 1) aus den Lesungen der eigenen Position
+-- beim Farmen, höchstens POS_READINGS Stück (mn). Nur dieselbe Karte zählt mit. In Instanzen und bei geheimen oder fehlenden Werten gibt es keine Position.
+-- Nie im Kampf (spotNow ruft das nur außerhalb des Kampfes). Annahme, im Spiel prüfen: C_Map.GetBestMapForUnit und C_Map.GetPlayerMapPosition liefern sie.
+local POS_READINGS = 12
+Farm.POS_READINGS = POS_READINGS
+
+recordPosition = function(spot)
+  if type(spot) ~= "table" or spot.k == OTHER_SPOT then
+    return
+  end
+  local n = tonumber(spot.mn) or 0
+  if n >= POS_READINGS then
+    return
+  end
+  local map, x, y = Compat.playerMapPosition()
+  if not map then
+    return
+  end
+  if spot.map ~= nil and spot.map ~= map then
+    return
+  end
+  spot.map = map
+  spot.mx = ((tonumber(spot.mx) or x) * n + x) / (n + 1)
+  spot.my = ((tonumber(spot.my) or y) * n + y) / (n + 1)
+  spot.mn = n + 1
+end
+
 -- Der Platz jetzt: Gebiet und Teilgebiet (nie im Kampf gelesen). Ein neuer Ort wird erst nach SPOT_STAY Sekunden zum Platz; der erste Platz
 -- einer Sitzung gilt sofort. Annahme, im Spiel prüfen: GetSubZoneText und GetRealZoneText liefern den Ort des Spielers; in Instanzen gilt nur der Name der Instanz.
 function Farm.spotNow()
@@ -444,6 +473,9 @@ function Farm.spotNow()
   local cur = currentSpot(s)
   if cur and cur.k == key then
     Farm.spotCand = nil
+    if inside ~= true then
+      recordPosition(cur) -- 0.17.0: wo dieser Platz liegt, für "Auf Karte zeigen"
+    end
     return
   end
   local at = now()
@@ -2560,6 +2592,7 @@ function Farm.sessionSpots(s, at)
         items = tonumber(spot.items) or 0, corpseItems = tonumber(spot.corpseItems) or tonumber(spot.items) or 0, idle = math.min(tonumber(spot.idle) or 0, secs), visits = tonumber(spot.vis) or 0, probes = tonumber(spot.probes) or 0,
         withOthers = tonumber(spot.withOthers) or 0, maxOthers = tonumber(spot.maxOthers) or 0, tapped = tonumber(spot.tapped) or 0,
         tod = tod, types = type(spot.types) == "table" and spot.types or nil, other = spot.k == OTHER_SPOT,
+        map = tonumber(spot.map), mx = tonumber(spot.mx), my = tonumber(spot.my), mn = tonumber(spot.mn) or 0, -- 0.17.0: Position für "Auf Karte zeigen"
       }
     end
     return out
@@ -2647,6 +2680,17 @@ function Farm.spotRanking(at)
         order[#order + 1] = row
       end
       row.sessions = row.sessions + 1
+      -- 0.17.0: Position des Platzes (gewichtet nach der Zahl der Lesungen; bei verschiedenen Karten gewinnt die mit mehr Lesungen)
+      if r.map and r.mx and r.my and (r.mn or 0) > 0 then
+        if row.map == nil or (row.map ~= r.map and r.mn > (row.mn or 0)) then
+          row.map, row.mx, row.my, row.mn = r.map, r.mx, r.my, r.mn
+        elseif row.map == r.map then
+          local total = (row.mn or 0) + r.mn
+          row.mx = (row.mx * row.mn + r.mx * r.mn) / total
+          row.my = (row.my * row.mn + r.my * r.mn) / total
+          row.mn = total
+        end
+      end
       row.seconds = row.seconds + r.seconds
       row.value = row.value + r.value
       row.visits = row.visits + r.visits

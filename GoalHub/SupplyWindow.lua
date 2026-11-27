@@ -26,7 +26,7 @@ ns.SupplyWindow = Win
 local ui = {}
 Win.ui = ui
 
-local WIN_W, WIN_H = 580, 750
+local WIN_W, WIN_H = 580, 780 -- 0.17.0: 30 mehr für den Knopf "Alles in Besorgen ansehen" unter der Meldung
 local PAD = 16
 local CONTENT_W = WIN_W - 2 * PAD
 local ROWS = 8
@@ -509,7 +509,7 @@ local function build()
   ui.addButton:SetPoint("LEFT", ui.addEdit, "RIGHT", 8, 0)
 
   ui.message = makeText(frame, "rowTitle")
-  ui.message:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -WIN_H + 78)
+  ui.message:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -WIN_H + 108)
   ui.message:SetWidth(CONTENT_W)
   ui.message:SetHeight(30)
   pcall(ui.message.SetWordWrap, ui.message, true)
@@ -523,6 +523,12 @@ local function build()
     render()
   end, "normal")
   ui.shop:SetPoint("LEFT", ui.close, "RIGHT", 8, 0)
+  -- 0.17.0: das Fenster zeigt EINEN Vorrat; was alle Ziele zusammen brauchen, steht in Heute unter "Besorgen"
+  ui.needs = newButton(frame, 190, 24, function()
+    frame:Hide()
+    ns.Hub.showNeeds()
+  end, "normal")
+  ui.needs:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD, 46)
   ui.save = newButton(frame, 200, 24, function()
     Win.save()
     render()
@@ -534,6 +540,9 @@ local function build()
   end)
   attachTip(ui.shop, function()
     return L.supShopWhy
+  end)
+  attachTip(ui.needs, function()
+    return L.supNeedsWhy
   end)
   attachTip(ui.save, function()
     return L.supSaveWhy
@@ -679,6 +688,8 @@ render = function()
   setEnabled(ui.addButton, not combat)
   setButtonText(ui.close, L.btnClose)
   setButtonText(ui.shop, L.supShop)
+  setButtonText(ui.needs, L.supNeeds)
+  setEnabled(ui.needs, not combat)
   setEnabled(ui.shop, not combat and state.uid ~= nil)
   setButtonText(ui.save, state.uid and L.supSaveEdit or L.supSave)
   setEnabled(ui.save, not combat)

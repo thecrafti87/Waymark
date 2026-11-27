@@ -52,6 +52,7 @@ local CATEGORIES = {
   { "free", "catFree", "catFreeWhy", "Interface\\Icons\\INV_Misc_Note_03" },
   { "gearset", "catGearSet", "catGearSetWhy", "Interface\\Icons\\INV_Chest_Plate06" }, -- 0.14.0: öffnet den Ausrüstungsplaner
   { "supply", "catSupply", "catSupplyWhy", "Interface\\Icons\\INV_Potion_54" }, -- 0.16.1: öffnet das Fenster Raid-Vorrat
+  { "social", "catSocial", "catSocialWhy", "Interface\\Icons\\INV_Misc_GroupLooking" }, -- 0.17.0: Gemeinsam spielen
 }
 
 -- Arten, bei denen "Heute" vorbelegt ist (es geht um einen Zuwachs); sonst "Langfristig"
@@ -67,7 +68,7 @@ local LABELS = {
   ["counter.target"] = "wizLblCounter", ["counter.text"] = "wizLblText", ["check.text"] = "wizLblText",
   ["faction"] = "wizLblFaction", ["profession"] = "wizLblProfession", ["item"] = "wizLblItem", ["quest"] = "wizLblQuest",
   ["chain"] = "wizLblChain", ["spell"] = "wizLblSpell", ["raid"] = "wizLblRaid", ["character"] = "wizLblChar",
-  ["unit"] = "wizLblUnit", ["mode"] = "wizLblMode", ["text"] = "wizLblText", ["goldfarm.mode"] = "wizLblFarmMode",
+  ["unit"] = "wizLblUnit", ["social"] = "wizLblSocial", ["mode"] = "wizLblMode", ["text"] = "wizLblText", ["goldfarm.mode"] = "wizLblFarmMode",
 }
 
 local state = {
@@ -454,7 +455,7 @@ local function checkFields()
       if not parseSpell(value) then
         return key, "wizErrSpell"
       end
-    elseif kind == "faction" or kind == "profession" or kind == "quest" or kind == "chain" or kind == "raid" or kind == "unit" then
+    elseif kind == "faction" or kind == "profession" or kind == "quest" or kind == "chain" or kind == "raid" or kind == "unit" or kind == "social" then
       if value == nil then
         return key, "wizErrChoose"
       end
@@ -1057,7 +1058,7 @@ local function configureSlot(slot, field)
       end
       height = height + 18
     end
-  elseif kind == "faction" or kind == "profession" or kind == "quest" or kind == "chain" or kind == "raid" or kind == "character" or kind == "item" then
+  elseif kind == "faction" or kind == "profession" or kind == "quest" or kind == "chain" or kind == "raid" or kind == "character" or kind == "item" or kind == "social" then
     if kind == "character" and not field.values then
       slot.field = nil -- eine feste Wahl (nur dieser Charakter): nichts anzuzeigen
       return 0

@@ -210,6 +210,19 @@ function Goals.tickStep(uid, stepKey, value)
     return nil, "goalErrCombat"
   end
   local goal = Goals.byUid(uid)
+  if goal and goal.id == "social" then
+    -- 0.17.0: ein soziales Ziel, das GoalHub hier nicht zählen kann, hat einen Schritt "social" zum Abhaken von Hand
+    if stepKey ~= "social" then
+      return nil, "goalErrKind"
+    end
+    if type(goal.ticks) ~= "table" then
+      goal.ticks = {}
+    end
+    goal.ticks.social = value and true or nil
+    goal.lastDone = nil
+    Goals.invalidate()
+    return true
+  end
   if not goal or goal.id ~= "guide" then
     return nil, "goalErrKind"
   end

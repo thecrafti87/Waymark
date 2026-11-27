@@ -397,11 +397,22 @@ local function spotEntries(entries)
       sub = string.format(L.goldSpotFew, ns.Farm.durationText(r.seconds), minutesNeeded())
     end
     local good = r.enough and r.perHour ~= nil
-    entries[#entries + 1] = {
+    local entry = {
       kind = "gold", icon = SPOT_ICON, title = counted and string.format(L.goldSpotTitle, rank, r.name) or r.name, -- Gebiet und Teilgebiet gehören dem Spiel
       where = good and rateText(r.perHour) or "", reason = sub, cardValue = good and rateText(r.perHour) or nil, cardSub = sub,
       bar = (good and best > 0) and math.max(0, r.perHour) / best or nil, tip = spotTip(r),
     }
+    if ns.Waypoint and not r.other then
+      -- 0.17.0: "Auf Karte zeigen" (zweiter Klick: Kartenpunkt entfernen); ohne gespeicherten Ort ausgegraut mit einem Satz dazu
+      local state = ns.Waypoint.spotState(r)
+      entry.action = function()
+        ns.Waypoint.toggleSpot(r, r.name)
+        Hub.refresh()
+      end
+      entry.actionText, entry.actionTip, entry.actionDisabled = state.text, state.tip, not state.enabled
+      entry.spotKey = r.key
+    end
+    entries[#entries + 1] = entry
   end
   if #rows > MAX_SPOTS_SHOWN then
     -- "Alle zeigen" klappt die ganze Liste auf (und wieder zu)
@@ -605,6 +616,9 @@ function Page.fill(row, entry)
     row.show.goalhubOffset = 0
     setButtonText(row.show, entry.action and entry.actionText or L.goldBtnShow)
     row.show:Show()
+    if entry.actionDisabled then
+      Compat.callMethod(row.show, "SetEnabled", false) -- 0.17.0: ausgegraut (resetRow macht es bei der nächsten Zeile wieder an)
+    end
   end
   if entry.bar and Theme.book() then
     -- 0.16.0: Gold pro Stunde im Vergleich zum besten Platz als dünner Balken unter dem Zweittext (Hub.bookLayout setzt ihn)

@@ -543,15 +543,26 @@ local function collect()
     end
     -- 0.16.2: "So wird die Zeit geschätzt" ist keine eigene Liste mehr: es steht im Tooltip der Zeitknöpfe (Hub.budgetTip)
     -- "Besorgen" (0.16.2, früher "Einkaufsliste" im Reiter Schätze): was du beim Händler kaufen willst (nur wenn die Hilfe an ist)
-    if ns.Act.enabled("shopping") then
-      entries[#entries + 1] = { kind = "heading", tone = "ochre", text = headingText(L.shopHeading, L.shopHeadingCaps) }
+    -- 0.17.0: der Abschnitt wird zur Materialübersicht: was deine Ziele noch brauchen und wo es schon liegt (Needs.entries), darunter die Einkaufsliste
+    -- für den Händler (nur wenn die Hilfe an ist). Was auf der Liste steht und zugleich ein Ziel braucht, steht oben mit dem Ziel, nicht noch einmal unten.
+    do
+      local head = { kind = "heading", tone = "ochre", text = headingText(L.shopHeading, L.shopHeadingCaps), needsHead = true }
+      entries[#entries + 1] = head
       explainNote(entries, L.shopExplain)
-      local list = ns.Shopping.list()
-      if #list == 0 then
-        entries[#entries + 1] = { kind = "note", text = L.shopEmpty }
-      end
-      for _, item in ipairs(list) do
-        entries[#entries + 1] = { kind = "shop", item = item }
+      local needCount = ns.Needs and ns.Needs.entries(entries) or 0
+      head.count = needCount > 0 and needCount or nil
+      if ns.Act.enabled("shopping") then
+        local list = ns.Shopping.list()
+        local shown = 0
+        for _, item in ipairs(list) do
+          if not (ns.Needs and ns.Needs.covers(item.id)) then
+            entries[#entries + 1] = { kind = "shop", item = item }
+            shown = shown + 1
+          end
+        end
+        if shown == 0 and needCount == 0 then
+          entries[#entries + 1] = { kind = "note", text = L.shopEmpty }
+        end
       end
     end
   elseif state.tab == "treasures" then
@@ -1090,6 +1101,7 @@ local function resetRow(row)
   row.icon:Hide()
   row.hideMode = nil
   row.wowTarget = nil
+  row.waypointState, row.waypointStep = nil, nil
   pcall(row.title.SetMaxLines, row.title, Theme.book() and 2 or 1) -- eine Zeile (Dunkel: bis zwei); der Tooltip nennt den ganzen Titel
   pcall(row.reason.SetMaxLines, row.reason, Theme.book() and 3 or 2)
   placeButtons(row, "default")
@@ -1284,6 +1296,22 @@ local function fillStepRow(row, entry)
     row.hide:Show()
     row.hideMode = "wowlink"
     row.wowTarget = target
+  end
+  -- 0.17.0: ein offener Quest-Schritt bekommt "Auf Karte zeigen" links neben "Link kopieren" (zweiter Klick: Kartenpunkt entfernen).
+  -- Ohne Quest-Schnittstelle des Spiels gibt es den Knopf nicht; ohne Ort für die Quest ist er ausgegraut (Waypoint.questState).
+  if ns.Waypoint and not step.done and type(step.questID) == "number" and not ns.inCombat() then
+    local state = ns.Waypoint.questState(step.questID)
+    if state then
+      row.show:ClearAllPoints()
+      row.show:SetWidth(128)
+      row.show:SetPoint("RIGHT", row, "RIGHT", -100, 0)
+      row.show.goalhubOffset = 100
+      setButtonText(row.show, state.text)
+      row.show:Show()
+      Compat.callMethod(row.show, "SetEnabled", state.enabled)
+      row.waypointState = state
+      row.waypointStep = step
+    end
   end
 end
 
@@ -1778,6 +1806,9 @@ local function rowTooltip(row)
     if find.sellHint then
       lines[#lines + 1] = find.sellHint -- 0.16.2: wo sich der Verkauf lohnt
     end
+    if find.reserveLine then
+      lines[#lines + 1] = find.reserveLine -- 0.17.0: für welches Ziel etwas zurückgehalten wird
+    end
     if find.sourceLine then
       lines[#lines + 1] = find.sourceLine -- 0.16.2: woher der Preis kommt (Scan mit Alter, Auctionator, dein Preis, Händler)
     end
@@ -1881,6 +1912,15 @@ local function askDropCarry(uid)
 end
 Hub.askDropCarry = askDropCarry
 
+-- 0.17.0: ein eigener Kartenpunkt des Spielers soll ersetzt werden: erst fragen (Waypoint.set); fn setzt den neuen Punkt
+function Hub.askWaypoint(fn)
+  state.confirmMode = "waypoint"
+  state.confirmWaypoint = fn
+  ui.confirmText:SetText(L.wpReplaceAsk)
+  setButtonText(ui.confirmYes, L.wpReplaceYes)
+  ui.confirm:Show()
+end
+
 local function askForget(key)
   if key == ns.charKey() then
     return -- den aktuellen Charakter kann man nicht vergessen
@@ -1948,6 +1988,12 @@ local function buildRow(index)
   row.show = newRowButton(row, 60, 20, function()
     local entry = row.entry
     if not entry then
+      return
+    end
+    if row.waypointStep and entry.kind == "step" then
+      -- 0.17.0: Auf Karte zeigen / Kartenpunkt entfernen
+      ns.Waypoint.toggleQuest(row.waypointStep.questID, row.waypointStep.title)
+      Hub.refreshGoals()
       return
     end
     if entry.kind == "gold" then
@@ -2108,6 +2154,9 @@ local function buildRow(index)
     return L.tipFavorite
   end)
   symbolTip(row.show, function()
+    if row.waypointState and row.entry and row.entry.kind == "step" then
+      return row.waypointState.tip -- 0.17.0: Auf Karte zeigen
+    end
     if row.hideMode == "gold" then
       return L.goldTipShow
     elseif row.hideMode == "goldgo" then
@@ -2499,6 +2548,8 @@ function Hub.applyTexts()
     yesText = L.btnCarryDropYes
   elseif state.confirmMode == "switch" then
     yesText = L.btnSwitchYes
+  elseif state.confirmMode == "waypoint" then
+    yesText = L.wpReplaceYes
   end
   setButtonText(ui.confirmYes, yesText)
   setButtonText(ui.confirmNo, L.btnCancel)
@@ -2878,6 +2929,7 @@ function Hub.refreshMenu()
   setChecked(set.tracker, settings().showTracker ~= false)
   setButtonText(set.unhide, string.format(L.menuUnhide, Treasures.ignoredCount()))
   setButtonText(set.diagnose, L.menuDiagnose)
+  setButtonText(set.bug, L.menuBug)
   setButtonText(set.showcase, L.menuShowcase)
   set.labels.obsolete:SetText(L.setObsolete)
   setChecked(set.obsolete, Treasures.obsoleteEnabled())
@@ -3036,6 +3088,11 @@ local function buildMenu()
     ui.menu:Hide()
     ns.Diagnose.run()
   end, "menuDiagnoseTip")
+  -- 0.17.0: ein Text über deine Version und die letzten Fehler zum Kopieren
+  set.bug = wide(function()
+    ui.menu:Hide()
+    ns.BugBox.open()
+  end, "menuBugTip")
   -- 0.15.1: alle Fenster nacheinander zeigen und fotografieren (hilfreich, um Darstellungsfehler zu melden)
   set.showcase = wide(function()
     ui.menu:Hide()
@@ -3318,6 +3375,22 @@ function Hub.openMenu()
   Hub.refreshMenu()
 end
 
+-- 0.17.0: öffnet Heute und scrollt zum Abschnitt "Besorgen" (die Materialübersicht). Im Kampf öffnet nichts.
+function Hub.showNeeds()
+  Hub.openTab("today")
+  if not (ui.frame and ui.frame:IsShown()) then
+    return false
+  end
+  Hub.refresh()
+  for index, entry in ipairs(Hub.entries()) do
+    if entry.needsHead then
+      Hub.scrollTo(index - 1)
+      return true
+    end
+  end
+  return false
+end
+
 -- Schließt beide Menüfelder ("…" und "Meine Ziele"), das Hauptfenster bleibt
 function Hub.closeMenus()
   if ui.menu then
@@ -3367,6 +3440,7 @@ local function buildConfirm()
   ui.confirmText:SetPoint("TOP", ui.confirm, "TOP", 0, -16)
   ui.confirmText:SetWidth(300)
   ui.confirmYes = newButton(ui.confirm, 130, 24, function()
+    local pendingWaypoint = state.confirmWaypoint -- vor dem Schließen merken: OnHide leert es
     ui.confirm:Hide()
     if state.confirmMode == "switch" then
       local key = state.confirmStart
@@ -3375,6 +3449,14 @@ local function buildConfirm()
         Planner.start(key, true)
       end
       Hub.refresh()
+      return
+    end
+    if state.confirmMode == "waypoint" then
+      local fn = pendingWaypoint
+      state.confirmWaypoint = nil
+      if fn then
+        ns.safe("hub:waypoint", fn)
+      end
       return
     end
     if state.confirmMode == "carry" then
@@ -3407,9 +3489,13 @@ local function buildConfirm()
     state.confirmCarry = nil
     state.confirmGoal = nil
     state.confirmStart = nil
+    state.confirmWaypoint = nil
     ui.confirm:Hide()
   end)
   ui.confirmNo:SetPoint("BOTTOMRIGHT", ui.confirm, "BOTTOMRIGHT", -20, 14)
+  ui.confirm:SetScript("OnHide", function()
+    state.confirmWaypoint = nil -- 0.17.0: eine geschlossene Rückfrage setzt später keinen Kartenpunkt
+  end)
   ui.confirm:Hide()
 end
 

@@ -163,7 +163,7 @@ local function run(ctx)
     if here < 0 then
       here = 0
     end
-    local all = group.all - (ns.Supply and ns.Supply.reserveOf(id) or 0)
+    local all = group.all - (ns.Needs and ns.Needs.reserved(id) or 0)
     if all < 0 then
       all = 0
     end
@@ -199,6 +199,7 @@ local function run(ctx)
         reason = string.format(L[key], ns.formatMoney(total), count),
         placesText = placesText(group, ctx),
         sellHint = sellHint(price, source, info),
+        reserveLine = (here < group.count or all < group.all) and ns.Needs and ns.Needs.reserveNote(id) or nil, -- 0.17.0: warum ein Teil zurückgehalten wird
         sourceLine = ns.GoldPage and ns.GoldPage.sourceLine and ns.GoldPage.sourceLine(source, info) or nil, -- woher der Preis kommt (Tooltip)
         subLines = 3, -- Dunkel: die Karte hat drei Zeilen (Fundort, Wert, wo sich der Verkauf lohnt)
       })

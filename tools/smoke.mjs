@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.16.2");
+  same("Version", env.ev("ns.version"), "0.17.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.16\.2 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.17\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -840,7 +840,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -6727,7 +6727,7 @@ function ablaufA7_Eingaben(env) {
   // Eingabefelder und Angebot aller Arten
   const kinds = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do local def = ns.Goals.defs[id] out[#out + 1] = { id, def.category, def.icon ~= nil, def.spans ~= nil } end return out end)()`);
   ok("A7 jede Art hat Kategorie, Symbol und Zeiträume", kinds.every((k) => tstring(k[1]) && k[2] === true && k[3] === true), kinds);
-  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", gearset: "gearset", supply: "supply", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free", guide: "library" });
+  same("A7 Kategorien der Arten", Object.fromEntries(kinds.map((k) => [k[0], k[1]])), { raidready: "raid", profession: "profession", level: "level", gold: "gold", goldfarm: "gold", reputation: "reputation", altlevel: "level", questchain: "quests", quest: "quests", items: "items", gearset: "gearset", supply: "supply", spell: "spell", honor: "honor", raid: "raid", counter: "free", check: "free", guide: "library", social: "social" });
   const fieldsOk = env.ev(`(function() local out = {} for _, id in ipairs(ns.Goals.order) do for _, span in ipairs({ "long", "today" }) do local f = ns.Goals.fields(id, span) out[#out + 1] = type(f) == "table" end end return out end)()`);
   ok("A7 fields liefert für jede Art und jeden Zeitraum eine Liste", fieldsOk.every((x) => x === true));
   env.clean("A7");
@@ -7517,8 +7517,8 @@ function ablaufB1a_AblaufKategorien(env) {
   const w = wiz(env);
   w.open();
   same("B1 der Ablauf öffnet auf Schritt 1: 'Was willst du erreichen?'", [w.shown(), w.step(), w.stepText(), w.heading()], [true, 1, "Schritt 1 von 3", "Was willst du erreichen?"]);
-  same("B1 zwölf Kacheln mit Namen und je einem Satz 'wofür' (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = { tile.name:GetText(), #tile.why:GetText() > 15 } end return t end)()`).map((x) => x[0]),
-    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat"]);
+  same("B1 dreizehn Kacheln mit Namen und je einem Satz 'wofür' (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat, 0.17.0: Gemeinsam spielen)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = { tile.name:GetText(), #tile.why:GetText() > 15 } end return t end)()`).map((x) => x[0]),
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat", "Gemeinsam spielen"]);
   ok("B1 jede angebotene Kachel erklärt sich mit einem Satz", env.ev(`(function() for i, tile in ipairs(${WZ}.ui.tileList) do if tile:IsEnabled() and #tile.why:GetText() < 15 then return false end end return true end)()`) === true);
   same("B1 Vorlagen stehen oben in Schritt 1", [env.ev(`ns.Hub.buttonText(${WZ}.ui.farm)`), env.ev(`ns.Hub.buttonText(${WZ}.ui.raid)`)], ["Farmabend", "Raidvorbereitung"]);
 
@@ -9077,7 +9077,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.16.2", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.17.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9243,7 +9243,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.16.2", env.ev("ns.version"), "0.16.2");
+  same("E1 Version 0.17.0", env.ev("ns.version"), "0.17.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9738,7 +9738,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.16.2", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.17.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -13244,7 +13244,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.16.2", "0.16.2"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.17.0", "0.17.0"]);
   env.clean("G6");
 }
 
@@ -13364,7 +13364,7 @@ function ablaufD103_Nachpruefung(env) {
     return { dx(${W}.steps), dx(${W}.heading), dx(${W}.content), dx(${W}.cancel), f.x + f.w - (Mock.rectOf(${W}.next).x + Mock.rectOf(${W}.next).w) } end)()`), [12, 12, 12, 12, 12]);
   same("D103 Neues Ziel: Inhalt und Zierlinie so breit wie das Fenster abzüglich 2 x 12", e.ev(`{ ${W}.content._w, ${W}.divider._w, ${W}.frame._w - 24 }`), [476, 476, 476]);
   const tiles = e.ev(`{ ${W}.tileList[1].icon._w, #${W}.tileList }`);
-  same("D103 Neues Ziel: Kacheln mit Symbol in Kartengröße (36), zwölf Kacheln (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat)", tiles, [36, 12]);
+  same("D103 Neues Ziel: Kacheln mit Symbol in Kartengröße (36), dreizehn Kacheln (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat, 0.17.0: Gemeinsam spielen)", tiles, [36, 13]);
   e.exec(`local t = ${W}.tileList[1] ns.Theme.markSelected(t, true)`);
   const gold = e.ev("ns.Theme.c('goldEdge')");
   same("D103 Neues Ziel: gewählte Kachel hat den feinen Goldrand", e.ev(`${W}.tileList[1].goalhubEdges.top._color`).slice(0, 3), gold.slice(0, 3));
@@ -14800,9 +14800,9 @@ function ablaufL1a_Katalog(env) {
     return { count = #ns.Library.list, problems = problems, cats = #ns.Library.categories }
   end)()`);
   same("L1 Katalog: keine Mängel in Texten, Schlüsseln, Kategorien, Prüfungen und Ziel-Arten", report.problems, []);
-  same("L1 Katalog: 69 feste Einträge in neun Kategorien (0.15.0: vorher 25; 0.16.1: drei Raid-Vorräte dazu)", [report.count, report.cats], [69, 9]);
+  same("L1 Katalog: 77 feste Einträge in zehn Kategorien (0.15.0: vorher 25; 0.16.1: drei Raid-Vorräte dazu; 0.17.0: acht soziale Ziele)", [report.count, report.cats], [77, 10]);
   same("L1 Katalog: Kategorien in der Reihenfolge des Ablaufs", env.ev("(function() local t = {} for i, c in ipairs(ns.Library.categories) do t[i] = c.key end return t end)()"),
-    ["basics", "mounts", "professions", "keys", "access", "reputation", "pvp", "weapons", "raid"]);
+    ["basics", "mounts", "professions", "keys", "access", "reputation", "pvp", "weapons", "raid", "social"]);
   same("L1 Katalog: die Nummern der Schlüssel und Waffen aus dem Auftrag", env.ev(`(function() local t = {} for _, k in ipairs({ "key_brd", "key_scholo", "key_strat", "key_dm", "key_ubrs", "key_zf", "key_mara", "key_gnomer", "key_sm", "wpn_thunderfury", "wpn_sulfuras", "wpn_benediction", "wpn_rhokdelar", "wpn_quelserrar" }) do t[#t + 1] = ns.Library.byKey[k].steps[1].check[2] end return t end)()`),
     [11000, 13704, 12382, 18249, 12344, 9240, 17191, 6893, 7146, 19019, 17182, 18608, 18713, 18348]);
   same("L1 Katalog: Gold in Kupfer (100 und 1.000 Gold), Onyxia nach Seite, Ehre heute", env.ev(`{ ns.Library.byKey.gold100.goal.target, ns.Library.byKey.gold1000.goal.target, ns.Library.byKey.acc_onyxia_horde.goal.param, ns.Library.byKey.acc_onyxia_alliance.goal.param, ns.Library.byKey.pvp_wins3.goal.span, ns.Library.byKey.pvp_wins3.goal.target }`),
@@ -15010,8 +15010,8 @@ function ablaufL1c_Auswahl(env) {
   wizardWorld(env);
   const w = wiz(env);
   w.open();
-  same("L1 Assistent: weiterhin dieselben Kacheln wie vorher (dazu seit 0.14.0 das Ausrüstungsset, seit 0.16.1 der Raid-Vorrat)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = tile.name:GetText() end return t end)()`),
-    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat"]);
+  same("L1 Assistent: weiterhin dieselben Kacheln wie vorher (dazu seit 0.14.0 das Ausrüstungsset, seit 0.16.1 der Raid-Vorrat, seit 0.17.0 Gemeinsam spielen)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = tile.name:GetText() end return t end)()`),
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat", "Gemeinsam spielen"]);
   same("L1 Assistent: keine Kategorie 'library' im Angebot, die Art ist aber registriert", env.ev(`{ ${WZ}.state.avail.library == nil, ns.Goals.defs.guide.category }`), [true, "library"]);
   w.cancel();
 
@@ -15068,7 +15068,7 @@ function ablaufL2a_Seite(env) {
   same("L2 Schritt 1: oben der Knopf 'Fertige Ziele ansehen' mit dem Satz dazu, darunter die Überschrift der eigenen Ziele, die Vorlagen bleiben", entry1,
     [true, "Fertige Ziele ansehen", true, "Such dir ein fertiges Ziel aus, zum Beispiel einen Dungeon-Schlüssel, ein Reittier oder Ruf bei einer Fraktion. GoalHub kennt die Schritte dorthin.",
       "Oder ein eigenes Ziel zusammenstellen", 500, false, "Farmabend", "Raidvorbereitung"]);
-  ok("L2 Schritt 1: der Knopf steht über den Kacheln, die Kacheln sind weiter da (zwölf)", env.ev(`(function() local u = ${LW}.ui return #u.tileList == 12 and u.tiles:IsShown() and u.libBlock:IsShown() and u.libOpen:GetParent() == u.libBlock end)()`) === true);
+  ok("L2 Schritt 1: der Knopf steht über den Kacheln, die Kacheln sind weiter da (dreizehn)", env.ev(`(function() local u = ${LW}.ui return #u.tileList == 13 and u.tiles:IsShown() and u.libBlock:IsShown() and u.libOpen:GetParent() == u.libBlock end)()`) === true);
   w.click("libOpen");
   same("L2 Klick: die Bibliotheksseite ist offen, breiter, ohne Schrittanzeige, 'Zurück' da, 'Weiter' weg",
     env.ev(`(function() local u = ${LW}.ui return { ${LW}.state.step, u.lib.frame:IsShown(), u.libBlock:IsShown(), u.tiles:IsShown(), u.frame:GetWidth(), u.heading:GetText(), u.stepText:GetText(), u.back:IsShown(), u.next:IsShown(), u.cancel:IsShown() } end)()`),
@@ -16521,7 +16521,7 @@ function ablaufP140_Ausruestung(env) {
   // --- Assistent: die Kachel ---
   env.exec("ns.GoalWizard.open()");
   const tiles = env.ev("#ns.GoalWizard.ui.tileList");
-  same("P140 Assistent: eine Kachel mehr, 'Ausrüstungsset' mit dem Satz 'wofür'", [tiles, env.ev("ns.GoalWizard.ui.tileList[11].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[11].why:GetText()")], [12, "Ausrüstungsset", "Plane ein Set und sieh, was noch fehlt."]);
+  same("P140 Assistent: eine Kachel mehr, 'Ausrüstungsset' mit dem Satz 'wofür' (0.17.0: dazu Gemeinsam spielen, 13 Kacheln)", [tiles, env.ev("ns.GoalWizard.ui.tileList[11].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[11].why:GetText()")], [13, "Ausrüstungsset", "Plane ein Set und sieh, was noch fehlt."]);
   env.exec("local t = ns.GoalWizard.ui.tileList[11] t._scripts.OnClick(t)");
   same("P140 Assistent: die Kachel schließt ihn und öffnet den Planer mit einem neuen Set", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), ui("frame:IsShown()"), env.ev(`${P}.state.uid == nil`), ui("nameEdit:GetText()")], [false, true, true, "Mein Set"]);
   env.exec(`${P}.hide()`);
@@ -16974,7 +16974,7 @@ function ablaufP150_Teilen(env) {
   const ui = (expr) => env.ev(`${W}.ui.${expr}`);
   const click = (name) => env.exec(`local b = ${W}.ui.${name} b._scripts.OnClick(b)`);
   env.exec(`${W}.open()`);
-  same("P150 Fenster: öffnet auf 'Weitergeben', Titel und der Satz 'wofür'", [ui("frame:IsShown()"), ui("title:GetText()"), ui("intro:GetText()")], [true, "Ziele teilen", "Gib deine Ziele an Gilde oder Freunde weiter – oder hol dir eine Liste aus einem Leitfaden."]);
+  same("P150 Fenster: öffnet auf 'Weitergeben', Titel und der Satz 'wofür'", [ui("frame:IsShown()"), ui("title:GetText()"), ui("intro:GetText()")], [true, "Ziele teilen", "Gib deine Ziele an Gilde oder Freunde weiter, hol dir eine Liste aus einem Leitfaden – oder kopiere sie als lesbaren Text zum Weitersagen."]);
   same("P150 Fenster: drei Ziele in der Liste, alle mit Haken, Name der Liste vorbelegt", env.ev(`(function() local t = {} for i, r in ipairs(${W}.ui.rows) do if r.frame:IsShown() then t[#t + 1] = { r.label:GetText(), ns.Hub.isChecked(r.check) } end end return { t, ${W}.ui.titleEdit:GetText() } end)()`),
     [[["Gold sparen: 100 G", true], ["Stufe 45 erreichen", true], ["Eins", true]], "Meine Ziele"]);
   click("pickNone");
@@ -17013,7 +17013,7 @@ function ablaufP150_Teilen(env) {
   // Englisch
   env.exec("ns.setLanguage('en')");
   env.exec(`${W}.render()`);
-  same("P150 Fenster Englisch", [ui("title:GetText()"), ui("intro:GetText()"), env.ev(`ns.Hub.buttonText(${W}.ui.modeTake)`)], ["Share goals", "Pass your goals on to your guild or friends – or get a list from a guide.", "Import"]);
+  same("P150 Fenster Englisch", [ui("title:GetText()"), ui("intro:GetText()"), env.ev(`ns.Hub.buttonText(${W}.ui.modeTake)`)], ["Share goals", "Pass your goals on to your guild or friends, get a list from a guide – or copy them as readable text to share.", "Import"]);
   env.exec("ns.setLanguage('de')");
   // Kampf: das Fenster schließt, öffnet nicht und liest nichts
   env.exec("Mock.setCombat(true)");
@@ -17214,7 +17214,7 @@ function ablaufP150_Gutachten(env) {
 // 0.15.1 Vorführmodus: alle Fenster nacheinander, mit Bildschirmfoto
 // ---------------------------------------------------------------------------
 
-const SHOW_KEYS = ["hub_today", "hub_treasures", "hub_stock", "hub_farm", "hub_gold", "bar", "wizard", "library", "library_fit", "planner", "share_give", "share_take", "link", "tiny", "menu", "goal_menu"];
+const SHOW_KEYS = ["hub_today", "hub_treasures", "hub_stock", "hub_farm", "hub_gold", "bar", "wizard", "library", "library_fit", "planner", "share_give", "share_take", "link", "tiny", "menu", "goal_menu", "hub_needs"];
 // Was das Vorführen nie verändern darf (nur ansehen): Ziele, Einstellungen, Verlauf, Merker
 // (die Zeitmessung "eta" der Ziele und leere Merkfelder je Charakter schreibt das Spiel ohnehin fort, auch ohne Vorführen: sie bleiben außen vor)
 const showSnap = (env) => env.ev(`(function() local out = {} for _, k in ipairs({ "goals", "settings", "history", "carryOver", "skipped", "activeByChar", "dismissed", "shopping", "farmPrices", "farmIgnored" }) do out[k] = ns.db[k] end
@@ -17256,7 +17256,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.16.2", env.ev("ns.version"), "0.16.2");
+  same("P151: Version 0.17.0", env.ev("ns.version"), "0.17.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do k[#k + 1] = s.key end return k end)()"), SHOW_KEYS);
@@ -17313,6 +17313,7 @@ function ablaufP151_Vorfuehren(env) {
     tiny: "ns.FarmTiny.ui.frame:IsShown() and not ns.LinkBox.isOpen()",
     menu: "ns.Hub.ui.menu:IsShown() and ns.Hub.ui.frame:IsShown() and not ns.Hub.ui.goalMenu:IsShown()",
     goal_menu: "ns.Hub.ui.goalMenu:IsShown() and ns.Hub.ui.frame:IsShown() and not ns.Hub.ui.menu:IsShown()",
+    hub_needs: "ns.Hub.currentTab() == 'today' and ns.Hub.ui.frame:IsShown()", // 0.17.0: Heute, Abschnitt Besorgen
   };
   for (let i = 0; i < N; i++) {
     const key = SHOW_KEYS[i];
@@ -17411,10 +17412,10 @@ function ablaufP151_Grenzen(env) {
   showBoot(env, { language: "en", farm: false, boot: { opts: { noScreenshot: true } } });
   same("P151 Grenzen: ohne Screenshot() gibt es die Funktion nicht", env.ev("C.has('Screenshot')"), false);
   env.slash("/goalhub showcase");
-  ok("P151 Grenzen: Englisch: Start und Hinweis", env.chat().includes("GoalHub now shows 15 windows in turn") && env.chat().includes("did not take the screenshot by itself"), env.chat());
+  ok("P151 Grenzen: Englisch: Start und Hinweis", env.chat().includes("GoalHub now shows 16 windows in turn") && env.chat().includes("did not take the screenshot by itself"), env.chat());
   env.advance(1.3);
   same("P151 Grenzen: ohne Screenshot() sofort 'von Hand' (englisch)", [showBarText(env), env.ev("Mock.screenshotCalls")],
-    ["Step 1 of 15: Main window: Today – press the Print Screen key now", 0]);
+    ["Step 1 of 16: Main window: Today – press the Print Screen key now", 0]);
   // Kampfbeginn mitten im Warten: sofort abbrechen, alles zu
   env.exec("Mock.setCombat(true)");
   same("P151 Kampf: Abbruch sofort, alles geschlossen", [env.ev("ns.Showcase.isRunning()"), showWindows(env)], [false, { ...ALL_CLOSED, bar: true }]);
@@ -17442,7 +17443,7 @@ function ablaufP151_Grenzen(env) {
   env.exec("Screenshot = function() error('geschützt') end");
   env.slash("/goalhub showcase");
   env.advance(1.3);
-  same("P151 Fehler: Screenshot() wirft: von Hand, kein Fehler nach außen", [showBarText(env).startsWith("Step 1 of 15"), showBool(env, "ns.Showcase.ui.next:IsShown()")], [true, true]);
+  same("P151 Fehler: Screenshot() wirft: von Hand, kein Fehler nach außen", [showBarText(env).startsWith("Step 1 of 16"), showBool(env, "ns.Showcase.ui.next:IsShown()")], [true, true]);
   env.exec("ns.Showcase.abort('user')");
   env.advance(5);
   // Das Spiel meldet einen Fehler: von Hand
@@ -18464,8 +18465,8 @@ function ablaufP161_Vorrat(env) {
   env.exec(`${W}.hide() ns.Hub.ui.frame:Hide()`);
   // Assistent: die zwölfte Kachel
   env.exec("ns.GoalWizard.open()");
-  same("P161 Assistent: zwölf Kacheln, die letzte 'Raid-Vorrat' mit dem Satz 'wofür'", [env.ev("#ns.GoalWizard.ui.tileList"), env.ev("ns.GoalWizard.ui.tileList[12].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[12].why:GetText()")],
-    [12, "Raid-Vorrat", "Tränke und Elixiere für einen Raid: was fehlt, was kaufen kostet."]);
+  same("P161 Assistent: dreizehn Kacheln (0.17.0), die zwölfte 'Raid-Vorrat' mit dem Satz 'wofür'", [env.ev("#ns.GoalWizard.ui.tileList"), env.ev("ns.GoalWizard.ui.tileList[12].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[12].why:GetText()")],
+    [13, "Raid-Vorrat", "Tränke und Elixiere für einen Raid: was fehlt, was kaufen kostet."]);
   env.exec("local t = ns.GoalWizard.ui.tileList[12] t._scripts.OnClick(t)");
   same("P161 Assistent: die Kachel schließt ihn und öffnet das Vorratsfenster mit einem neuen Vorrat", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), env.ev(`${W}.ui.frame:IsShown()`), env.ev(`${W}.state.uid == nil`)], [false, true, true]);
   env.exec(`${W}.hide()`);
@@ -18988,6 +18989,845 @@ function ablaufP162_EinReiterEineFrage(env) {
   env.clean("P162 Ein Reiter, eine Frage");
 }
 
+// ---------------------------------------------------------------------------
+// 0.17.0 Baustein 1: Auf der Karte zeigen (Kartenpunkt)
+// ---------------------------------------------------------------------------
+
+const P170_QUEST = 555;
+const p170Chat = (env) => env.chat();
+// Die Zeile des Quest-Schritts im Reiter Stand: { Knopf sichtbar, Text, aktiv }
+const p170StepButton = (env, questID = P170_QUEST) => {
+  env.exec("ns.Hub.refresh()");
+  const idx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.step.questID == ${questID} then return i end end end)()`);
+  if (!idx) return null;
+  env.exec(`ns.Hub.scrollTo(${idx - 1})`);
+  return env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.questID == ${questID} then return { r.show:IsShown(), r.show:IsShown() and ns.Hub.buttonText(r.show) or false, r.show:IsEnabled() } end end end)()`);
+};
+const p170ClickStep = (env, questID = P170_QUEST) => env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.questID == ${questID} and r.show:IsShown() then r.show._scripts.OnClick(r.show) return end end end)()`);
+const p170StepTip = (env, questID = P170_QUEST) => {
+  env.exec("Mock.clearTip()");
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "step" and r.entry.step.questID == ${questID} and r.show:IsShown() then r.show._scripts.OnEnter(r.show) return end end end)()`);
+  return env.ev("Mock.tipCalls()").join(" | ");
+};
+const p170Wp = (env) => env.ev("Mock.userWaypoint or false");
+
+function p170Setup(env, opts = {}) {
+  env.boot({ opts });
+  env.advance(2);
+  barOff(env);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() Mock.questWaypoints = Mock.questWaypoints or {} Mock.questWaypoints[${P170_QUEST}] = { 1413, 0.4, 0.6 } Mock.questTitles[${P170_QUEST}] = "Die Quest"`);
+  make(env, { id: "quest", span: "long", param: P170_QUEST, title: "Die Quest" });
+  env.exec(`for _, g in ipairs(ns.db.goals) do ns.Hub.showGoal(g.uid) end`);
+}
+
+function ablaufP170_KarteQuest(env) {
+  const modern = env.variant === "modern";
+  p170Setup(env);
+  if (!modern) {
+    // Alte Fassung: es gibt weder Kartenpunkt noch Quest-Ort: kein Knopf an der Quest, ns.Waypoint meldet "nicht verfügbar"
+    same("P170 alt: das Spiel kann keinen Kartenpunkt setzen, GoalHub sagt es", [env.ev("ns.Waypoint.available()"), env.ev("ns.Waypoint.questState(555) == nil")], [false, true]);
+    same("P170 alt: am Quest-Schritt gibt es keinen Knopf 'Auf Karte zeigen'", (p170StepButton(env) || [false])[0], false);
+    env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest')");
+    ok("P170 alt: ein Klick-Versuch ändert nichts und wirft keinen Fehler", env.ev("Mock.userWaypoint == nil"));
+    env.clean("P170 alt");
+    return;
+  }
+  same("P170 die Schnittstelle ist da", env.ev("ns.Waypoint.available()"), true);
+  same("P170 am offenen Quest-Schritt steht der Knopf 'Auf Karte zeigen' (aktiv)", p170StepButton(env), [true, "Auf Karte zeigen", true]);
+  ok("P170 der Tooltip erklärt: GoalHub merkt sich seinen Punkt und entfernt nur diesen", /entfernt nur diesen/.test(p170StepTip(env)), p170StepTip(env));
+  env.clearChat();
+  p170ClickStep(env);
+  same("P170 Klick: der Kartenpunkt des Spiels liegt am Ort der Quest", p170Wp(env), { map: 1413, x: 0.4, y: 0.6 });
+  same("P170 Klick: der Punkt wird verfolgt (SetSuperTrackedUserWaypoint)", env.ev("Mock.superWaypoint"), true);
+  ok("P170 Klick: eine Chatzeile sagt, was gesetzt wurde", env.chat().includes("Kartenpunkt gesetzt: Die Quest."), env.chat());
+  same("P170 danach heißt der Knopf 'Kartenpunkt entfernen'", p170StepButton(env), [true, "Kartenpunkt entfernen", true]);
+  same("P170 der eigene Punkt ist festgehalten: nur Zahlen und Schlüssel, keine Namen", env.ev("ns.db.waypoint"), { map: 1413, x: 0.4, y: 0.6, ref: { kind: "quest", id: 555 } });
+  p170ClickStep(env);
+  same("P170 zweiter Klick: der eigene Punkt ist weg, der Verfolgungs-Zustand auch", [p170Wp(env), env.ev("Mock.superWaypoint"), env.ev("ns.db.waypoint == nil")], [false, false, true]);
+  same("P170 danach wieder 'Auf Karte zeigen'", p170StepButton(env)[1], "Auf Karte zeigen");
+  same("P170 es wurde genau einmal gesetzt und einmal entfernt", env.ev("Mock.waypointCalls"), ["set", "clear"]);
+
+  // Fremder Punkt: GoalHub entfernt nur seinen eigenen
+  p170ClickStep(env);
+  env.exec("Mock.userSetWaypoint(1413, 0.1, 0.9)"); // der Spieler setzt selbst einen anderen Punkt
+  same("P170 ein fremder Punkt liegt jetzt auf der Karte: der Knopf bietet wieder 'Auf Karte zeigen' an", p170StepButton(env)[1], "Auf Karte zeigen");
+  env.clearChat();
+  const wasCalls = env.ev("#Mock.waypointCalls");
+  same("P170 ns.Waypoint.clear() lässt den fremden Punkt in Ruhe und sagt es", [env.ev("(function() local ok, why = ns.Waypoint.clear() return { ok, why } end)()"), p170Wp(env), env.ev("#Mock.waypointCalls") - wasCalls], [[false, "wpNotOurs"], { map: 1413, x: 0.1, y: 0.9 }, 0]);
+  ok("P170 die Meldung nennt, dass der Punkt nicht von GoalHub ist", env.chat().includes("stammt nicht von GoalHub"), env.chat());
+  same("P170 GoalHub hat seinen Merker verworfen", env.ev("ns.db.waypoint == nil"), true);
+
+  // Quest steht nicht im Log: das Spiel nennt keinen Ort: Knopf ausgegraut mit Satz
+  env.exec(`Mock.questWaypoints[${P170_QUEST}] = nil Mock.userWaypoint = nil`);
+  same("P170 ohne Ort vom Spiel: der Knopf ist ausgegraut", p170StepButton(env), [true, "Auf Karte zeigen", false]);
+  ok("P170 der Tooltip sagt, warum (Quest-Log)", /Quest-Log/.test(p170StepTip(env)), p170StepTip(env));
+
+  // Karte erlaubt keinen Punkt
+  env.exec(`Mock.questWaypoints[${P170_QUEST}] = { 1413, 0.4, 0.6 } Mock.mapCan = false`);
+  env.clearChat();
+  env.exec("ns.Hub.refresh()");
+  p170ClickStep(env);
+  same("P170 Karte ohne Punkt-Erlaubnis: nichts gesetzt, eine Meldung", [p170Wp(env), env.chat().includes("Auf dieser Karte lässt sich kein Punkt setzen.")], [false, true]);
+  env.exec("Mock.mapCan = true");
+
+  // Schnittstelle wirft einen Fehler: kein Fehler nach außen
+  env.exec(`Mock.opts.waypointError = true`);
+  env.clearChat();
+  p170ClickStep(env);
+  same("P170 wirft das Spiel beim Setzen einen Fehler, bleibt es still und nichts ist gesetzt", [p170Wp(env), env.ev("ns.db.waypoint == nil")], [false, true]);
+  env.exec(`Mock.opts.waypointError = nil`);
+
+  // Kampf: Knopf wirkt nicht, nichts wird gelesen
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest') ns.Waypoint.clear()");
+  same("P170 im Kampf: nichts gelesen, nichts gesetzt", [env.reads(), p170Wp(env)], [reads, false]);
+  env.exec("Mock.setCombat(false)");
+
+  // Erledigt: der eigene Punkt verschwindet, ein fremder bleibt
+  p170ClickStep(env);
+  same("P170 vor dem Erledigen liegt der eigene Punkt", p170Wp(env) !== false, true);
+  env.exec(`Mock.completedQuests[${P170_QUEST}] = true`);
+  env.fire("QUEST_TURNED_IN", P170_QUEST);
+  env.advance(2);
+  same("P170 ist die Quest erledigt, entfernt GoalHub seinen eigenen Punkt", p170Wp(env), false);
+  env.exec(`Mock.completedQuests[${P170_QUEST}] = nil ns.Waypoint.toggleQuest(555, 'x')`);
+  env.exec("Mock.userSetWaypoint(1413, 0.7, 0.7)");
+  env.exec(`Mock.completedQuests[${P170_QUEST}] = true`);
+  env.fire("QUEST_TURNED_IN", P170_QUEST);
+  env.advance(2);
+  same("P170 erledigt, aber der Punkt auf der Karte ist ein fremder: er bleibt", p170Wp(env), { map: 1413, x: 0.7, y: 0.7 });
+
+  // Ohne Lese-Funktion (nur Setzen und Entfernen) entfernt GoalHub nie etwas
+  env.exec("Mock.completedQuests = {} Mock.userWaypoint = nil");
+  env.exec("C_Map.GetUserWaypoint = nil");
+  env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest')");
+  same("P170 ohne Lese-Funktion fragt GoalHub nach, statt einen vorhandenen Punkt still zu ersetzen", [env.ev("ns.Hub.ui.confirm:IsShown()"), p170Wp(env)], [true, false]);
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  const callsBefore = env.ev("#Mock.waypointCalls");
+  same("P170 ohne Lese-Funktion kann GoalHub den Punkt nicht als eigenen erkennen: er wird nie entfernt", [env.ev("(function() local ok, why = ns.Waypoint.clear() return { ok, why } end)()"), env.ev("#Mock.waypointCalls") - callsBefore], [[false, "wpNoApi"], 0]);
+  env.clean("P170 Karte Quest");
+}
+
+function ablaufP170_KarteOhneSchnittstelle(env) {
+  p170Setup(env, { noMap: true });
+  same("P170 ohne C_Map: nicht verfügbar, kein Knopf am Quest-Schritt, kein Fehler", [env.ev("ns.Waypoint.available()"), (p170StepButton(env) || [false])[0]], [false, false]);
+  env.exec("ns.Waypoint.toggleQuest(555, 'Die Quest') ns.Waypoint.toggleSpot({ key = 'a', map = 1, mx = 0.5, my = 0.5 }, 'Ort')");
+  same("P170 ohne C_Map: ein Versuch setzt nichts und meldet 'kann keinen Kartenpunkt setzen'", [env.ev("Mock.userWaypoint == nil"), env.chat().includes("Diese Spielfassung kann keinen Kartenpunkt setzen.")], [true, true]);
+  env.clean("P170 ohne Schnittstelle");
+}
+
+// Farmplätze: Position beim Farmen mitschreiben, Knopf in Gold
+const p170SpotRow = (env, key) => {
+  env.exec("ns.Hub.setTab('gold') ns.Hub.refresh()");
+  const idx = env.ev(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "gold" and e.spotKey == ${JSON.stringify(key)} then return i end end end)()`);
+  if (!idx) return null;
+  env.exec(`ns.Hub.scrollTo(${idx - 1})`);
+  return env.ev(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.spotKey == ${JSON.stringify(key)} then return { r.show:IsShown(), ns.Hub.buttonText(r.show), r.show:IsEnabled() } end end end)()`);
+};
+const p170ClickSpot = (env, key) => env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.spotKey == ${JSON.stringify(key)} then r.show._scripts.OnClick(r.show) return end end end)()`);
+
+function ablaufP170_KarteFarmplatz(env) {
+  const modern = env.variant === "modern";
+  farmEnv(env);
+  env.exec("Mock.zone = 'Brachland' Mock.subzone = 'Die Kreuzung' ns.Farm.start()");
+  env.advance(10);
+  env.advance(10);
+  const spot = () => env.ev("(function() local s = ns.Farm.current().spots[1] return { s.map or false, s.mx or false, s.my or false, s.mn or 0 } end)()");
+  if (!modern) {
+    same("P170 alt: ohne Karten-Schnittstelle schreibt der Platz keine Position mit", spot(), [false, false, false, 0]);
+    env.exec("ns.Farm.stop()");
+    env.clean("P170 Farmplatz alt");
+    return;
+  }
+  const s1 = spot();
+  same("P170 beim Farmen merkt sich der Platz Karte und Mittelpunkt der eigenen Position", [s1[0], Math.abs(s1[1] - 0.52) < 1e-9, Math.abs(s1[2] - 0.31) < 1e-9, s1[3] >= 1], [1413, true, true, true]);
+  // Mittelwert: ein zweiter Ort im selben Platz
+  env.exec("Mock.playerMap = { map = 1413, x = 0.60, y = 0.35 }");
+  env.advance(10);
+  const s2 = spot();
+  ok("P170 der Mittelpunkt wandert zum Mittelwert der Lesungen", s2[3] > s1[3] && s2[1] > 0.52 && s2[1] < 0.60, s2);
+  // andere Karte: zählt nicht mit
+  env.exec("Mock.playerMap = { map = 1500, x = 0.9, y = 0.9 }");
+  env.advance(10);
+  same("P170 eine andere Karten-Nummer verfälscht den Platz nicht", [spot()[0], spot()[3]], [1413, s2[3]]);
+  // höchstens POS_READINGS Lesungen
+  env.exec("Mock.playerMap = { map = 1413, x = 0.5, y = 0.5 }");
+  for (let i = 0; i < 20; i++) env.advance(10);
+  same("P170 höchstens 12 Lesungen je Platz", spot()[3], 12);
+  // Kampf: keine Lesung
+  env.exec("ns.Farm.stop() ns.Farm.start()");
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec("ns.Farm.spotNow() ns.Farm.probe()");
+  env.advance(20);
+  same("P170 im Kampf liest der Platz keine Position (nichts gelesen)", env.reads(), reads);
+  env.exec("Mock.setCombat(false)");
+  env.exec("ns.Farm.stop()");
+
+  // Gold: Rangliste mit Knopf
+  env.exec("ns.Hub.show()");
+  const key = "Brachland|Die Kreuzung";
+  same("P170 Gold: die Zeile des Platzes hat den Knopf 'Auf Karte zeigen' (aktiv, denn der Ort ist gespeichert)", p170SpotRow(env, key), [true, "Auf Karte zeigen", true]);
+  p170ClickSpot(env, key);
+  const w = env.ev("Mock.userWaypoint");
+  ok("P170 Gold: der Klick setzt den Punkt auf den gespeicherten Mittelpunkt", w && w.map === 1413 && Math.abs(w.x - 0.5) < 0.1, w);
+  same("P170 Gold: danach 'Kartenpunkt entfernen'", p170SpotRow(env, key)[1], "Kartenpunkt entfernen");
+  p170ClickSpot(env, key);
+  same("P170 Gold: zweiter Klick entfernt den eigenen Punkt", env.ev("Mock.userWaypoint == nil"), true);
+  // Instanz: keine Position
+  env.exec("Mock.inInstance = true Mock.instanceType = 'party' Mock.zone = 'Düsterbruch' Mock.subzone = '' Mock.playerMap = nil ns.Farm.start()");
+  env.advance(20);
+  same("P170 in einer Instanz gibt es keine Position", env.ev("(function() local s = ns.Farm.current().spots[1] return { s.map == nil, s.mn or 0 } end)()"), [true, 0]);
+  env.exec("ns.Farm.stop()");
+  same("P170 Gold: ein Platz ohne Ort hat den ausgegrauten Knopf mit dem Satz 'noch kein Ort gespeichert'", [p170SpotRow(env, "Düsterbruch|"), /noch kein Ort gespeichert/.test(env.ev("(function() Mock.clearTip() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.spotKey == 'Düsterbruch|' then r.show._scripts.OnEnter(r.show) end end return table.concat(Mock.tipCalls(), ' | ') end)()"))], [[true, "Auf Karte zeigen", false], true]);
+  // geheime Position: keine Lesung, kein Fehler
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none' Mock.zone = 'Tanaris' Mock.subzone = 'Gadgetzan' Mock.playerMap = { map = 1446, x = 0.5, y = 0.5 } Mock.mapSecret = true ns.Farm.start()");
+  env.advance(20);
+  same("P170 ist die Position geheim, wird nichts gespeichert", env.ev("(function() local s = ns.Farm.current().spots[1] return { s.map == nil, s.mn or 0 } end)()"), [true, 0]);
+  env.exec("ns.Farm.stop() Mock.mapSecret = false");
+  // alte Sitzung ohne Plätze (nur Gebiet)
+  env.exec(sampleSessions);
+  same("P170 alte Sitzungen ohne gespeicherte Position: der Knopf ist ausgegraut", (p170SpotRow(env, "Gnomeregan|~zone") || [])[2], false);
+  env.clean("P170 Farmplatz");
+}
+
+// ---------------------------------------------------------------------------
+// 0.17.0 Baustein 2: Materialübersicht (Heute: Besorgen)
+// ---------------------------------------------------------------------------
+
+function p170NeedsEnv(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate()
+    Mock.defineItem(7001, { name = "Mithrilbarren", quality = 1, sellPrice = 30000, stack = 20, classID = 7 })
+    Mock.defineItem(7002, { name = "Grosser Heiltrank", quality = 1, sellPrice = 100, stack = 20, classID = 0 })
+    Mock.defineItem(7003, { name = "Kraeuterbluete", quality = 1, sellPrice = 100, stack = 20, classID = 7 })
+    local me = ns.db.chars[ns.charKey()]
+    me.bags = { { id = 7001, count = 5, bag = 0, slot = 1, bound = false } }
+    ns.db.chars["Twink-Testrealm"] = { name = "Twink", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = { bags = time() - 3 * 86400, bank = time() - 3 * 86400 },
+      bags = {}, bank = { { id = 7001, count = 12, bag = 5, slot = 1, bound = false } }, mail = {} }
+    ns.Goals.invalidate()`);
+}
+const p170Needs = (env) => env.ev("(function() local d = ns.Needs.collect() local t = {} for _, r in ipairs(d.rows) do local g = {} for _, goal in ipairs(r.goals) do g[#g + 1] = goal.title end t[#t + 1] = { id = r.id, need = r.need, have = r.have, lack = r.lack, toMove = r.toMove, way = r.way.key, goals = #r.goals, onShop = r.onShop } end return { rows = t, total = d.total or false, noPrice = d.noPrice } end)()");
+const p170NeedEntries = (env) => {
+  env.exec("ns.Hub.show() ns.Hub.setTab('today') ns.Hub.refresh()");
+  return env.ev("(function() local t = {} for i, e in ipairs(ns.Hub.entries()) do t[#t + 1] = { e.kind, e.needItem or false, e.needGoal or false, e.needView or false, e.needEmpty or false, e.needsHead or false, e.title or e.text or false } end return t end)()");
+};
+
+function ablaufP170_BesorgenLeer(env) {
+  p170NeedsEnv(env);
+  env.exec("ns.db.chars['Twink-Testrealm'] = nil ns.Goals.invalidate() ns.Needs.invalidate()");
+  same("P170 Besorgen: ohne Ziele mit Material gibt es keinen Bedarf", env.ev("#ns.Needs.collect().rows"), 0);
+  const e = p170NeedEntries(env);
+  const empty = e.filter((x) => x[4]);
+  same("P170 Besorgen leer: eine Karte 'Deine Ziele brauchen gerade nichts.' mit dem nächsten Schritt", [empty.length, empty[0] && empty[0][6]], [1, "Deine Ziele brauchen gerade nichts."]);
+  ok("P170 Besorgen leer: der Hinweis nennt den Reiter Stand", /Reiter Stand/.test(env.ev("ns.L.needEmptyHint")));
+  env.exec("(function() for i, en in ipairs(ns.Hub.entries()) do if en.needEmpty then en.action() end end end)()");
+  same("P170 Besorgen leer: der Knopf führt in den Reiter Stand", env.ev("ns.Hub.currentTab()"), "stock");
+  env.clean("P170 Besorgen leer");
+}
+
+function ablaufP170_Besorgen(env) {
+  p170NeedsEnv(env);
+  env.exec("Mock.enableAuctionator({ [7001] = 12000, [7003] = 500 }) ns.Prices.clear()");
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  const one = p170Needs(env);
+  same("P170 Bedarf: ein Gegenstands-Ziel braucht 20, ihr habt 17 (5 hier, 12 beim Twink), es fehlen 3 und 12 liegen woanders",
+    [one.rows[0].need, one.rows[0].have, one.rows[0].lack, one.rows[0].toMove], [20, 17, 3, 12]);
+  same("P170 Bedarf: bester Weg bei Preis aus dem Auktionshaus", one.rows[0].way, "auction");
+  same("P170 Summe: 'Alles kaufen' = 3 mal 12000", one.total, 36000);
+  const e = p170NeedEntries(env);
+  const row = e.find((x) => x[1] === 7001);
+  ok("P170 Heute: eine Zeile je Gegenstand in 'Besorgen'", row !== undefined && row[0] === "gold", e);
+  const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, en.where, table.concat(en.tip, ' | ') } end end end)()");
+  ok("P170 Zeile: 'Für: ...', 'Liegt bei: ... Twink ...' und Weg stehen darin", /Für: /.test(info[0]) && /Twink/.test(info[0]) && /Auktionshaus/.test(info[2]), info);
+  ok("P170 Zeile: Datenalter des anderen Charakters (vor 3 Tagen)", /vor 3 Tagen/.test(info[0]), info[0]);
+  same("P170 Zeile rechts: Fehlmenge und der Weg in einem Wort", info[1], "3 fehlen · Auktionshaus");
+  ok("P170 Tooltip nennt gebraucht, vorhanden und fehlt sowie das Verschieben per Post", /Gebraucht: 20/.test(info[2]) && /per Post/.test(info[2]), info[2]);
+  ok("P170 Summenzeile unten", e.some((x) => x[0] === "note" && /Alles im Auktionshaus kaufen kostet etwa/.test(String(x[6]))), e.filter((x) => x[0] === "note"));
+  same("P170 die Überschrift Besorgen trägt die Zahl und den Anker", e.filter((x) => x[5]).length, 1);
+
+  // Mehrere Ziele brauchen dasselbe: der Vorrat zählt dazu
+  const sv = env.ev("(function() local g, err = ns.Supply.save(nil, 'Onyxia', nil, { [7001] = 10, [7002] = 5 }) return g and g.uid or err end)()");
+  ok("P170 Vorrat angelegt", typeof sv === "string" && sv.length > 0, sv);
+  const two = p170Needs(env);
+  const r7001 = two.rows.find((r) => r.id === 7001);
+  same("P170 zwei Ziele brauchen Mithril: Vorrat 10 plus Sammelziel 20 = 30, beide Ziele stehen bei der Zeile", [r7001.need, r7001.goals], [30, 2]);
+  // Rezept bekannt: Zutaten kommen als eigene Zeilen
+  env.exec("ns.db.recipes = { [7002] = { by = 'Alchemie', makes = 1, reagents = { [7003] = 2 } } } ns.Goals.invalidate()");
+  const three = p170Needs(env);
+  const heal = three.rows.find((r) => r.id === 7002);
+  const herb = three.rows.find((r) => r.id === 7003);
+  same("P170 Rezept bekannt: der Trank wird hergestellt, seine Zutat steht als eigene Zeile (5 Tränke mal 2)", [heal.way, herb.need, herb.lack], ["craft", 10, 10]);
+  ok("P170 Summe zählt die Zutat, nicht den Trank (nie doppelt)", three.total === 13 * 12000 + 10 * 500, three.total);
+  env.exec("ns.db.recipes = {} ns.Goals.invalidate()");
+  same("P170 Rezept unbekannt: der Trank bleibt eine Zeile, keine Zutatenzeile", p170Needs(env).rows.some((r) => r.id === 7003), false);
+
+  // Ansicht nach Ziel
+  env.exec("ns.Needs.view = 'goal'");
+  const byGoal = p170NeedEntries(env);
+  same("P170 Nach Ziel: eine Kopfzeile je Ziel (2), die Gegenstände darunter", [byGoal.filter((x) => x[2]).length, byGoal.filter((x) => x[1] !== false).length >= 3], [2, true]);
+  env.exec("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needView then en.action() end end end)()");
+  same("P170 Umschalter: zurück nach Gegenstand", env.ev("ns.Needs.view"), "item");
+
+  // Reservierung: gemeinsam für Wertvolles
+  same("P170 Reservierung: Needs.reserved(7001) = Vorrat 10 + Sammelziel 20", env.ev("ns.Needs.reserved(7001)"), 30);
+  const valuables = () => env.ev("(function() ns.Treasures.invalidate() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 7001 then return true end end return false end)()");
+  same("P170 Wertvolles bietet nichts an, was die Ziele brauchen", valuables(), false);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.Needs.invalidate() ns.Treasures.invalidate()");
+  same("P170 ohne die Ziele ist es wieder verkäuflich (die Reservierung war der Grund)", valuables(), true);
+
+  // Einkaufsliste: gedeckter Eintrag steht oben, mit "Von der Liste nehmen"
+  make(env, { id: "items", span: "long", param: 7003, target: 10 });
+  env.exec("ns.Act.setEnabled('shopping', true) ns.Shopping.add(7003, 10, 'Test') ns.Shopping.add(7002, 2, 'Nur Liste')");
+  const shop = p170NeedEntries(env);
+  same("P170 Einkaufsliste: ein Eintrag mit Ziel steht oben (Weg Händler), nicht noch einmal als Händlerzeile", [shop.filter((x) => x[0] === "shop").length, p170Needs(env).rows.find((r) => r.id === 7003).way], [1, "vendor"]);
+  env.exec("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7003 and en.action then en.action() end end end)()");
+  same("P170 'Von der Liste nehmen' entfernt nur den Eintrag", env.ev("ns.Shopping.get(7003) == nil and ns.Shopping.get(7002) ~= nil"), true);
+
+  // Vorführmodus: die Station 'Besorgen' zeigt Heute und scrollt zum Abschnitt
+  env.exec("ns.Hub.setTab('stock')");
+  same("P170 Vorführmodus: die Station hub_needs öffnet Heute und findet den Abschnitt Besorgen", [env.ev("(function() for _, st in ipairs(ns.Showcase.stations) do if st.key == 'hub_needs' then st.open() return ns.Hub.currentTab() end end end)()"), env.ev("ns.Hub.showNeeds()")], ["today", true]);
+
+  // Kampf: nichts wird neu gerechnet oder gelesen
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.exec("ns.Needs.collect() ns.Needs.entries({})");
+  same("P170 im Kampf liest die Materialübersicht nichts", env.reads(), reads);
+  env.exec("Mock.setCombat(false)");
+
+  // Vorratsfenster: Knopf führt nach Besorgen
+  env.exec("ns.Supply.save(nil, 'Onyxia 2', nil, { [7001] = 3 }) ns.SupplyWindow.open()");
+  same("P170 Vorratsfenster: der Knopf 'Alles in Besorgen ansehen' ist da", env.ev("ns.SupplyWindow.ui.needs ~= nil and ns.SupplyWindow.ui.needs:IsShown()"), true);
+  env.exec("ns.SupplyWindow.ui.needs._scripts.OnClick(ns.SupplyWindow.ui.needs)");
+  same("P170 Vorratsfenster: Klick zeigt Heute und schließt das Fenster", [env.ev("ns.Hub.currentTab()"), env.ev("ns.SupplyWindow.ui.frame:IsShown()")], ["today", false]);
+
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.Hub.setTab('today') ns.Hub.refresh()`);
+    same(`P170 ${lang}: Besorgen ohne fehlenden Text`, brokenTexts(env), []);
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.clean("P170 Besorgen");
+}
+
+// ---------------------------------------------------------------------------
+// 0.17.0 Baustein 3: soziale Ziele (Gemeinsam spielen)
+// ---------------------------------------------------------------------------
+
+const p170Soc = (env, uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == ${JSON.stringify(uid)} then return { e.result.current or false, e.result.target or false, e.result.done == true, e.result.unavailable or false, #e.result.steps > 0 and (e.result.steps[1].manual == true) or false } end end end)()`);
+const p170Counter = (env, name) => env.ev(`(function() local s = ns.db.chars[ns.charKey()].social return s and s.${name} or 0 end)()`);
+function p170SocEnv(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+}
+const p170Trade = (env, p, t) => { env.advance(6); env.fire("TRADE_SHOW"); env.fire("TRADE_ACCEPT_UPDATE", p, t); env.fire("TRADE_CLOSED"); };
+
+function ablaufP170_Sozial(env) {
+  const modern = env.variant === "modern";
+  p170SocEnv(env);
+  if (!modern) {
+    // Alte Fassung: die Ereignisse und die Freundesliste gibt es nicht: GoalHub kann sie nicht zählen, der Spieler hakt von Hand ab
+    for (const kind of ["trades", "groups", "bosses", "emotes", "friends"]) {
+      same(`P170 alt: ${kind} lässt sich nicht zählen`, env.ev(`ns.Social.canCount(${JSON.stringify(kind)})`), false);
+    }
+    const g = make(env, { id: "social", span: "long", param: "trades", target: 2 }).goal;
+    same("P170 alt: das Ziel steht da, mit einem Schritt von Hand und dem Satz 'kann GoalHub hier nicht zählen'", [p170Soc(env, g.uid)[4], env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == '${g.uid}' then return e.result.summary end end end)()`)], [true, "GoalHub kann das hier nicht zählen."]);
+    same("P170 alt: Abhaken von Hand gelingt", env.ev(`(function() local ok = ns.Goals.tickStep('${g.uid}', 'social', true) return ok end)()`), true);
+    same("P170 alt: danach ist das Ziel erledigt", p170Soc(env, g.uid)[2], true);
+    env.clean("P170 Sozial alt");
+    return;
+  }
+  for (const kind of ["guild", "friends", "trades", "groups", "bosses", "emotes"]) same(`P170 ${kind} lässt sich zählen (Ereignisse und Funktionen da)`, env.ev(`ns.Social.canCount(${JSON.stringify(kind)})`), true);
+
+  // Handel: erst nach beidseitiger Zustimmung; vorher Gezähltes zählt nicht
+  p170Trade(env, 1, 1);
+  p170Trade(env, 1, 1);
+  const trades = make(env, { id: "social", span: "long", param: "trades", target: 2 }).goal;
+  same("P170 Handel: was vor dem Anlegen war, zählt nicht (Startwert 2)", p170Soc(env, trades.uid).slice(0, 3), [0, 2, false]);
+  p170Trade(env, 1, 0);
+  same("P170 Handel: ein Abbruch (nur einer hat zugestimmt) zählt nicht", p170Soc(env, trades.uid)[0], 0);
+  p170Trade(env, 1, 1);
+  same("P170 Handel: beidseitig angenommen und geschlossen zählt", p170Soc(env, trades.uid)[0], 1);
+  p170Trade(env, 1, 1);
+  same("P170 Handel: beim zweiten ist das Ziel erreicht", p170Soc(env, trades.uid).slice(0, 3), [2, 2, true]);
+
+  // Gruppe, im Kampf erst nach dem Kampf
+  const groups = make(env, { id: "social", span: "long", param: "groups", target: 3 }).goal;
+  env.fire("GROUP_JOINED");
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  env.fire("GROUP_JOINED");
+  same("P170 Gruppe: im Kampf wird nichts gelesen und nichts gezählt", [env.reads(), p170Counter(env, "groups")], [reads, 1]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("P170 Gruppe: nach dem Kampf ist das Ereignis eingerechnet", p170Soc(env, groups.uid)[0], 2);
+
+  // Dungeon-Bosse nur in einer Gruppe im Dungeon und nur bei Sieg
+  const bosses = make(env, { id: "social", span: "long", param: "bosses", target: 5 }).goal;
+  env.exec("Mock.inInstance = true Mock.instanceType = 'party' Mock.inGroup = false");
+  env.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 1);
+  same("P170 Bosse: ohne Gruppe zählt nichts", p170Counter(env, "bosses"), 0);
+  env.exec("Mock.inGroup = true");
+  env.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 0);
+  same("P170 Bosse: eine Niederlage zählt nicht", p170Counter(env, "bosses"), 0);
+  env.fire("ENCOUNTER_END", 1, "Boss", 1, 5, 1);
+  same("P170 Bosse: ein Sieg im Dungeon mit Gruppe zählt", p170Soc(env, bosses.uid)[0], 1);
+  env.exec("Mock.instanceType = 'raid'");
+  env.fire("ENCOUNTER_END", 2, "Boss", 1, 10, 1);
+  same("P170 Bosse: ein Schlachtzug zählt nicht (nur Dungeons)", p170Counter(env, "bosses"), 1);
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none'");
+
+  // Emotes: nur die eigenen; nie ein Name gespeichert
+  const emotes = make(env, { id: "social", span: "long", param: "emotes", target: 3 }).goal;
+  env.fire("CHAT_MSG_TEXT_EMOTE", "Fremder winkt dir zu.", "Fremder");
+  same("P170 Emote eines anderen zählt nicht", p170Counter(env, "emotes"), 0);
+  env.fire("CHAT_MSG_TEXT_EMOTE", "Du winkst.", "Waldläufer");
+  env.fire("CHAT_MSG_TEXT_EMOTE", "Du jubelst.", "Waldläufer-Testrealm");
+  same("P170 eigene Emotes zählen (auch mit Realm hinter dem Namen)", p170Soc(env, emotes.uid)[0], 2);
+  env.exec("Mock.secretEmote = Mock.secret()");
+  env.exec("Mock.fire('CHAT_MSG_TEXT_EMOTE', 'x', Mock.secretEmote)");
+  same("P170 ein geheimer Absender wird übergangen", p170Counter(env, "emotes"), 2);
+  ok("P170 Datenschutz: der Name des anderen Spielers steht nirgends in den gespeicherten Daten", !JSON.stringify(env.ev("ns.db")).includes("Fremder"));
+  same("P170 gespeichert sind nur Zahlen und Wahrheitswerte", env.ev("(function() local bad = 0 for k, v in pairs(ns.db.chars[ns.charKey()].social) do if type(v) ~= 'number' and type(v) ~= 'boolean' then bad = bad + 1 end end return bad end)()"), 0);
+
+  // Freunde und Gilde: absolute Werte
+  const friends = make(env, { id: "social", span: "long", param: "friends", target: 5 }).goal;
+  same("P170 Freunde: die leere Liste ist gelesen (0 von 5)", p170Soc(env, friends.uid).slice(0, 3), [0, 5, false]);
+  env.exec("Mock.friends = 4");
+  env.fire("FRIENDLIST_UPDATE");
+  env.advance(3);
+  same("P170 Freunde: 4 von 5", p170Soc(env, friends.uid).slice(0, 3), [4, 5, false]);
+  env.exec("Mock.friends = 6");
+  env.fire("FRIENDLIST_UPDATE");
+  env.advance(3);
+  same("P170 Freunde: 6 sind erreicht", p170Soc(env, friends.uid)[2], true);
+  const guild = make(env, { id: "social", span: "long", param: "guild", target: 1 }).goal;
+  env.exec("Mock.guild = false");
+  env.fire("PLAYER_GUILD_UPDATE");
+  env.advance(3);
+  same("P170 Gilde: keine Gilde: offen", p170Soc(env, guild.uid)[2], false);
+  env.exec("Mock.guild = true");
+  env.fire("PLAYER_GUILD_UPDATE");
+  env.advance(3);
+  same("P170 Gilde: beigetreten: erreicht", p170Soc(env, guild.uid)[2], true);
+  same("P170 Gilde: ein anderer Zielwert als 1 wird abgelehnt", make(env, { id: "social", span: "long", param: "guild", target: 3 }).err, "goalErrMax");
+  same("P170 unbekannte Unterart wird abgelehnt", make(env, { id: "social", span: "long", param: "angeln", target: 3 }).err, "goalErrParam");
+  same("P170 Heute-Ziele gibt es für diese Art nicht", make(env, { id: "social", span: "today", param: "trades", target: 3 }).err, "goalErrSpan");
+
+  // Teilen: Rundlauf
+  const text = env.ev("(function() local t = ns.Share.exportText() return t end)()");
+  ok("P170 Teilen: freie Ziele gehen als 'GH1:social:long:<Art>:<Zahl>', Katalog-Ziele als 'GH1:lib:<Schlüssel>'", /GH1:social:long:trades:2::/.test(text) && /GH1:lib:soc_guild/.test(text), text);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  const parsed = env.ev(`(function() local p = ns.Share.parse(${JSON.stringify(text)}) local pv = ns.Share.preview(p) return { pv.new, pv.unknown } end)()`);
+  same("P170 Teilen: alle sechs Ziele werden als neu erkannt, keins unbekannt", parsed, [6, 0]);
+  env.exec(`(function() local p = ns.Share.parse(${JSON.stringify(text)}) ns.Share.apply(p) end)()`);
+  same("P170 Teilen: eingelesen sind es wieder sechs soziale Ziele", env.ev("(function() local n = 0 for _, g in ipairs(ns.db.goals) do if g.id == 'social' then n = n + 1 end end return n end)()"), 6);
+  same("P170 Teilen: ein erfundener Name der Unterart wird beim Einlesen übergangen", env.ev(`(function() local p = ns.Share.parse("GH1:social:long:hacken:3::") local pv = ns.Share.preview(p) return pv.unknown end)()`), 1);
+
+  // Assistent und Katalog
+  env.exec("ns.GoalWizard.open()");
+  same("P170 Assistent: die Kachel 'Gemeinsam spielen' gibt es, mit einem Satz wofür", env.ev("(function() for _, t in ipairs(ns.GoalWizard.ui.tileList) do if t.name:GetText() == 'Gemeinsam spielen' then return #t.why:GetText() > 15 end end return false end)()"), true);
+  env.exec("ns.GoalWizard.hide()");
+  const cat = env.ev("(function() local n = 0 for _, e in ipairs(ns.Library.list) do if e.cat == 'social' then n = n + 1 end end return n end)()");
+  same("P170 Katalog: acht Einträge in der Kategorie 'Gemeinsam spielen'", cat, 8);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  same("P170 Katalog: ein Eintrag legt das Ziel an", env.ev("(function() local g = ns.Library.add('soc_trade3') return g and g.id .. ':' .. g.param .. ':' .. g.target or false end)()"), "social:trades:3");
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.Hub.show() ns.Hub.setTab('stock') ns.Hub.refresh()`);
+    same(`P170 ${lang}: Stand mit sozialem Ziel ohne fehlenden Text`, brokenTexts(env), []);
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.clean("P170 Sozial");
+}
+
+// ---------------------------------------------------------------------------
+// 0.17.0 Baustein 4: Weitersagen und Fehler melden
+// ---------------------------------------------------------------------------
+
+function p170TellEnv(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+}
+const p170Sent = (env) => env.ev("Mock.sentChat");
+
+function ablaufP170_Weitersagen(env) {
+  p170TellEnv(env);
+  const a = make(env, { id: "counter", span: "long", text: "Mein Ziel", target: 10 }).goal;
+  const b = make(env, { id: "counter", span: "long", text: "Fertiges Ziel", target: 2 }).goal;
+  env.exec(`ns.Goals.adjustCount(${JSON.stringify(a.uid)}, 7) ns.Goals.adjustCount(${JSON.stringify(b.uid)}, 2)`);
+  const all = env.ev("(function() local t, n = ns.Share.tellText() return { t, n } end)()");
+  same("P170 Weitersagen: der Text nennt Überschrift, Fortschritt in Prozent und 'erreicht'", [all[1], /^Meine Ziele in GoalHub:/.test(all[0]), /• Mein Ziel: 7 \/ 10 \(70 %\)/.test(all[0]), /• Fertiges Ziel: erreicht/.test(all[0])], [2, true, true, true]);
+  const one = env.ev(`(function() local t, n = ns.Share.tellText({ ${JSON.stringify(a.uid)} }) return { t, n } end)()`);
+  same("P170 Weitersagen: nur das gewählte Ziel", [one[1], /Fertiges Ziel/.test(one[0])], [1, false]);
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  same("P170 Weitersagen: im Kampf kein Text und nichts gelesen", [env.ev("(function() local t, n = ns.Share.tellText() return { t, n } end)()"), env.reads()], [["", 0], reads]);
+  env.exec("Mock.setCombat(false)");
+
+  // Fenster
+  env.exec(`ns.ShareWindow.openTell({ ${JSON.stringify(a.uid)} })`);
+  same("P170 Fenster: die Seite 'Zum Weitersagen' ist offen, der Text steht markiert im Feld", [env.ev("ns.ShareWindow.getMode()"), /Mein Ziel/.test(env.ev("ns.ShareWindow.ui.share:GetText()")), env.ev("ns.ShareWindow.ui.share:GetText() ~= ''")], ["tell", true, true]);
+  same("P170 Fenster: der Satz 'GoalHub schickt selbst nichts ab' steht da", env.ev("ns.ShareWindow.ui.intro:GetText()"), "Zum Einfügen in Discord oder einen Chat. GoalHub schickt selbst nichts ab.");
+  same("P170 Fenster: erzeugen allein schickt nichts ab", p170Sent(env).length, 0);
+  same("P170 Fenster: ohne Gilde ist 'In den Gildenchat schreiben' ausgegraut", [env.ev("ns.ShareWindow.ui.guild:IsShown()"), env.ev("ns.ShareWindow.ui.guild:IsEnabled()")], [true, false]);
+  env.exec("ns.ShareWindow.askGuild()");
+  same("P170 Fenster: ohne Gilde gibt es keine Rückfrage und keinen Versand", [env.ev("ns.ShareWindow.ui.tellConfirm:IsShown()"), p170Sent(env).length], [false, 0]);
+  same("P170 Share.sendGuild ohne Gilde: abgelehnt", env.ev("(function() local ok, why = ns.Share.sendGuild('Hallo') return { ok, why } end)()"), [false, "tellErrNoGuild"]);
+  env.exec("Mock.guild = true");
+  env.exec("ns.ShareWindow.render()");
+  same("P170 Fenster: in einer Gilde ist der Knopf aktiv", env.ev("ns.ShareWindow.ui.guild:IsEnabled()"), true);
+  env.exec("ns.ShareWindow.ui.guild._scripts.OnClick(ns.ShareWindow.ui.guild)");
+  same("P170 Fenster: der Klick fragt nur zurück und zeigt die Zeile; noch nichts gesendet", [env.ev("ns.ShareWindow.ui.tellConfirm:IsShown()"), /Mein Ziel/.test(env.ev("ns.ShareWindow.ui.tellConfirmLine:GetText()")), p170Sent(env).length], [true, true, 0]);
+  env.exec("ns.ShareWindow.ui.tellConfirmBack._scripts.OnClick(ns.ShareWindow.ui.tellConfirmBack)");
+  same("P170 Fenster: 'Zurück' sendet nichts", [env.ev("ns.ShareWindow.ui.tellConfirm:IsShown()"), p170Sent(env).length], [false, 0]);
+  env.exec("ns.ShareWindow.ui.guild._scripts.OnClick(ns.ShareWindow.ui.guild)");
+  env.exec("Mock.setCombat(true)");
+  env.exec("ns.ShareWindow.ui.tellConfirmSend._scripts.OnClick(ns.ShareWindow.ui.tellConfirmSend)");
+  same("P170 Fenster: im Kampf wird nichts gesendet", p170Sent(env).length, 0);
+  env.exec("Mock.setCombat(false)");
+  env.exec("ns.ShareWindow.openTell({ " + JSON.stringify(a.uid) + " }) ns.ShareWindow.ui.guild._scripts.OnClick(ns.ShareWindow.ui.guild) ns.ShareWindow.ui.tellConfirmSend._scripts.OnClick(ns.ShareWindow.ui.tellConfirmSend)");
+  const sent = p170Sent(env);
+  same("P170 Fenster: nach 'Schreiben' geht genau eine Zeile in den Gildenchat", [sent.length, sent[0] && sent[0][1], sent[0] && sent[0][0].includes("\n")], [1, "GUILD", false]);
+  ok("P170 die Zeile hat höchstens 255 Bytes", sent[0] && sent[0][0].length <= 255 && Buffer.byteLength(sent[0][0]) <= 255, sent[0]);
+  same("P170 Meldung 'Die Zeile steht im Gildenchat.'", env.ev("ns.ShareWindow.ui.message:GetText()"), "Die Zeile steht im Gildenchat.");
+  // Länge: viele lange Ziele ergeben eine Zeile von höchstens 255 Bytes, ohne ein Umlaut-Zeichen zu zerreißen
+  for (let i = 0; i < 8; i++) env.exec(`ns.Goals.create({ id = "counter", span = "long", text = "Äöü-Ziel ${i} ${"ÄÖÜ".repeat(10)}", target = 5 })`);
+  const line = env.ev("ns.Share.guildLine((ns.Share.tellText()))");
+  ok("P170 lange Liste: höchstens 255 Bytes, gültiges UTF-8, mit '...' am Ende", Buffer.byteLength(line) <= 255 && !line.includes("�") && /\.\.\.$/.test(line) && !line.includes("\n"), [Buffer.byteLength(line), line]);
+  same("P170 Chatzeile ohne Steuerzeichen: der senkrechte Strich wird ersetzt", env.ev("ns.Share.guildLine('a|cffff0000b|r')"), "a/cffff0000b/r");
+  // ohne Schreib-Funktion
+  env.exec("SendChatMessage = nil C_ChatInfo = nil");
+  same("P170 ohne Schreib-Funktion: abgelehnt, kein Fehler", env.ev("(function() local ok, why = ns.Share.sendGuild('Hallo') return { ok, why } end)()"), [false, "tellErrNoSend"]);
+  // Kampfbeginn schließt das Fenster
+  env.exec("ns.ShareWindow.openTell() Mock.fireCombatEvent(true)");
+  same("P170 Kampfbeginn schließt das Fenster", env.ev("ns.ShareWindow.isOpen()"), false);
+  env.exec("Mock.fireCombatEvent(false)");
+  // Menü an der Zielkarte und Slash-Befehl
+  env.exec(`ns.GoalBar.openMenu(${JSON.stringify(a.uid)})`);
+  same("P170 Zielmenü: 'Zum Weitersagen kopieren' ist da", env.ev("(function() local b = ns.GoalBar.ui.menu.items.tell return { b:IsShown(), ns.Hub.buttonText(b) } end)()"), [true, "Zum Weitersagen kopieren"]);
+  env.exec("ns.GoalBar.ui.menu.items.tell._scripts.OnClick(ns.GoalBar.ui.menu.items.tell)");
+  same("P170 Zielmenü: der Klick öffnet die Seite mit genau diesem Ziel", [env.ev("ns.ShareWindow.getMode()"), /Mein Ziel/.test(env.ev("ns.ShareWindow.ui.share:GetText()")), /Fertiges/.test(env.ev("ns.ShareWindow.ui.share:GetText()"))], ["tell", true, false]);
+  // Die ganze Liste: der dritte Reiter im Fenster "Ziele teilen" (erreichbar über den Knopf unter den Zielen) und /goalhub weitersagen
+  env.exec("ns.ShareWindow.hide() ns.ShareWindow.open('give')");
+  env.exec("ns.ShareWindow.ui.modeTell._scripts.OnClick(ns.ShareWindow.ui.modeTell) ns.ShareWindow.pickAll(true)");
+  env.exec("ns.ShareWindow.ui.make._scripts.OnClick(ns.ShareWindow.ui.make)");
+  same("P170 Reiter 'Zum Weitersagen': der Text enthält alle Ziele", [env.ev("ns.ShareWindow.getMode()"), /Fertiges/.test(env.ev("ns.ShareWindow.ui.share:GetText()")), /Mein Ziel/.test(env.ev("ns.ShareWindow.ui.share:GetText()"))], ["tell", true, true]);
+  env.exec("ns.ShareWindow.hide()");
+  env.slash("/goalhub weitersagen");
+  same("P170 /goalhub weitersagen öffnet die Seite", [env.ev("ns.ShareWindow.isOpen()"), env.ev("ns.ShareWindow.getMode()")], [true, "tell"]);
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.ShareWindow.render()`);
+    same(`P170 ${lang}: Weitersagen ohne fehlenden Text`, brokenTexts(env), []);
+    if (lang === "en") same("P170 en: der Hinweis steht auf Englisch", env.ev("ns.ShareWindow.ui.intro:GetText()"), "To paste into Discord or a chat. GoalHub sends nothing by itself.");
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de') ns.ShareWindow.hide()");
+  env.clean("P170 Weitersagen");
+}
+
+function ablaufP170_FehlerMelden(env) {
+  p170TellEnv(env);
+  // Eigene Fehler werden mitgeschrieben (höchstens 20, Wiederholungen zählen hoch)
+  env.exec(`ns.safe("test:a", function() error("Boom Waldläufer-Testrealm hat 123456 Kupfer") end)`);
+  env.exec(`ns.safe("test:a", function() error("Boom Waldläufer-Testrealm hat 123456 Kupfer") end)`);
+  same("P170 Fehlerprotokoll: derselbe Fehler zweimal hintereinander steht einmal da, mit Zähler 2", env.ev("(function() local l = ns.errorLog return { #l, l[1].n, l[1].label } end)()"), [1, 2, "test:a"]);
+  for (let i = 0; i < 25; i++) env.exec(`ns.safe("test:${i}", function() error("Fehler ${i}") end)`);
+  same("P170 Fehlerprotokoll: höchstens 20 Einträge, die neuesten bleiben", env.ev("(function() local l = ns.errorLog return { #l, l[#l].label } end)()"), [20, "test:24"]);
+  env.exec("ns.errorLog = {} ns.safe('test:b', function() error('Zweiter Fehler mit Waldläufer') end)");
+  // Zweiter Charakter mit Gilde
+  env.exec(`ns.db.chars["Twink-Testrealm"] = { name = "Twink", realm = "Testrealm", faction = "Horde", level = 20, class = "WARRIOR", seen = {}, bags = {}, bank = {}, mail = {} } Mock.guild = true`);
+  same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
+  const text = () => env.ev("ns.BugBox.state.text");
+  const t = text();
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.17\.0/.test(t) && /Spielfassung: 1\.60\.1/.test(t) && /Sprache: de \(Spiel: deDE\)/.test(t) && /Aussehen: (book|warm|classic)/.test(t), t);
+  ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnose ==/.test(t) && /\d+ offen, \d+ fehlen/.test(t) && /== Letzte Fehler von GoalHub ==/.test(t) && /test:b/.test(t), t);
+  ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
+  ok("P170 Text: statt der Namen steht 'Charakter N'", /Charakter \d/.test(t), t);
+  ok("P170 Text: keine Adresse, kein Link", !/https?:|@|www\./.test(t), t);
+  // Freie Antworten
+  env.exec("ns.BugBox.ui.e1:SetText('Ziel anlegen mit Waldläufer') ns.BugBox.ui.e1._scripts.OnTextChanged(ns.BugBox.ui.e1, true)");
+  env.exec("ns.BugBox.ui.e2:SetText('Es kam ein Fehler') ns.BugBox.ui.e2._scripts.OnTextChanged(ns.BugBox.ui.e2, true)");
+  const t2 = text();
+  ok("P170 Antworten landen im Text, ein Name darin wird auch ersetzt", /Was ich tun wollte: Ziel anlegen mit Charakter \d/.test(t2) && /Was passiert ist: Es kam ein Fehler/.test(t2) && !/Waldläufer/.test(t2), t2);
+  same("P170 das Textfeld zeigt den ganzen Text", env.ev("ns.BugBox.ui.out:GetText() == ns.BugBox.state.text"), true);
+  env.exec("ns.BugBox.ui.out:SetText('verändert') ns.BugBox.ui.out._scripts.OnTextChanged(ns.BugBox.ui.out, true)");
+  same("P170 der Text ist nur zum Kopieren: eine Änderung wird zurückgesetzt", env.ev("ns.BugBox.ui.out:GetText() == ns.BugBox.state.text"), true);
+  same("P170 es wird nichts gesendet (kein Chat, kein Versand)", [p170Sent(env).length, env.ev("Mock.sentChat ~= nil")], [0, true]);
+  ok("P170 der Satz 'GoalHub kann nichts selbst verschicken' steht im Fenster", /kann nichts selbst verschicken/.test(env.ev("ns.BugBox.ui.intro:GetText()")));
+  // Menü und Slash
+  env.exec("ns.BugBox.hide() ns.Hub.show() ns.Hub.openMenu()");
+  same("P170 Menü '…': der Knopf 'Fehler melden'", env.ev("ns.Hub.buttonText(ns.Hub.ui.settings.bug)"), "Fehler melden");
+  env.exec("ns.Hub.ui.settings.bug._scripts.OnClick(ns.Hub.ui.settings.bug)");
+  same("P170 Menü '…': der Klick öffnet das Fenster", env.ev("ns.BugBox.isOpen()"), true);
+  env.exec("ns.BugBox.hide()");
+  env.slash("/goalhub fehler");
+  same("P170 /goalhub fehler öffnet das Fenster", env.ev("ns.BugBox.isOpen()"), true);
+  // Kampf
+  env.exec("ns.BugBox.hide() Mock.setCombat(true)");
+  const reads = env.reads();
+  same("P170 im Kampf öffnet das Fenster nicht und liest nichts", [env.ev("ns.BugBox.open()"), env.reads()], [false, reads]);
+  env.exec("Mock.setCombat(false) ns.BugBox.open() Mock.fireCombatEvent(true)");
+  same("P170 Kampfbeginn schließt das Fenster", env.ev("ns.BugBox.isOpen()"), false);
+  env.exec("Mock.fireCombatEvent(false)");
+  for (const lang of ["de", "en"]) {
+    env.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.BugBox.open()`);
+    same(`P170 ${lang}: Fehler melden ohne fehlenden Text`, brokenTexts(env), []);
+    if (lang === "en") ok("P170 en: englische Überschriften im Text", /== Latest GoalHub errors ==/.test(env.ev("ns.BugBox.state.text")) && /Character \d/.test(env.ev("ns.BugBox.state.text")), env.ev("ns.BugBox.state.text"));
+  }
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de') ns.BugBox.hide()");
+  // Die Fehler dieser Prüfung sind gewollt
+  env.exec("Mock.forgetErrors()");
+  env.clean("P170 Fehler melden");
+}
+
+// ---------------------------------------------------------------------------
+// 0.17.0 nach dem Gutachten (H1, M1, M2, M3, N1, N3, N6, N7)
+// ---------------------------------------------------------------------------
+
+function ablaufP170_Gutachten(env) {
+  p170NeedsEnv(env);
+  // H1: kein einzelner senkrechter Strich in der Chatzeile (das Spiel lehnt sie sonst ab)
+  const line = env.ev("ns.Share.guildLine('Ziel a|b\\nZiel c')");
+  same("P170 H1: Zeilenumbrüche werden ' · ', der senkrechte Strich '/'; nirgends ein '|'", [line, line.includes("|")], ["Ziel a/b · Ziel c", false]);
+  same("P170 H1: der Mock lehnt ein einzelnes '|' ab (Prüfung der Prüfung)", env.ev("(function() local ok = pcall(SendChatMessage, 'a|b', 'GUILD') local ok2 = pcall(SendChatMessage, 'a||b', 'GUILD') return { ok, ok2 } end)()"), [false, true]);
+  env.exec("Mock.guild = true Mock.sentChat = {}");
+  same("P170 H1: die gesendete Zeile kommt an und enthält kein '|'", [env.ev("(function() local ok = ns.Share.sendGuild(ns.Share.guildLine('Ziel a|b\\nZiel c')) return ok end)()"), env.ev("Mock.sentChat[1][1]").includes("|")], [true, false]);
+
+  // N1: Namen nur als ganze Wörter ersetzen
+  same("P170 N1: ganze Wörter (auch im Genitiv) werden ersetzt, nicht mitten im Wort", env.ev("ns.Diagnose.scrub('Waldläufer sagt Waldläufers xWaldläufer')"), "Charakter 2 sagt Charakter 2s xWaldläufer");
+
+  // N6: bei schreibgeschützten Daten kommt ein entfernter Punkt nicht zurück
+  if (env.variant === "modern") {
+    env.exec("ns.Waypoint.set(1413, 0.4, 0.6, 'x', { kind = 'quest', id = 1 }) ns.dbReadOnly = true");
+    env.exec("ns.Waypoint.clear(true) Mock.userSetWaypoint(1413, 0.4, 0.6)");
+    same("P170 N6: schreibgeschützt: nach dem Entfernen gilt der alte Punkt nicht wieder als eigener", env.ev("ns.Waypoint.current() == nil"), true);
+    env.exec("ns.dbReadOnly = nil");
+  }
+  env.clean("P170 Gutachten Reserve");
+}
+
+function ablaufP170_GutachtenKannWeg(env) {
+  kannWegBoot(env);
+  const names = () => kannWeg(env).map((f) => f.title);
+  const shown = () => names().includes("Unbekannter Schlüssel");
+  const count = env.ev("(function() local n = 0 for _, i in ipairs(ns.db.chars[ns.charKey()].bags) do if i.id == 9104 then n = n + i.count end end return n end)()");
+  ok("P170 Kann weg: ohne Ziel steht der Unbekannte Schlüssel da", shown(), names());
+  const hold = make(env, { id: "items", span: "long", param: 9104, target: 1 }).goal;
+  env.exec("ns.Treasures.invalidate()");
+  ok("P170 Kann weg: ein Besitz-Ziel hält die Ware zurück, auch wenn es erreicht ist (Ziel 1, hält " + count + ")", hold !== null && !shown(), names());
+  env.exec(`ns.Goals.removeUid(${JSON.stringify(hold.uid)}) ns.Treasures.invalidate()`);
+  ok("P170 Kann weg: erst wenn das Ziel gelöscht ist, erscheint er wieder", shown(), names());
+  const today = make(env, { id: "items", span: "today", param: 9104, target: 5 }).goal;
+  env.exec("ns.Treasures.invalidate()");
+  ok("P170 Kann weg: ein offenes Heute-Ziel hält die Ware (samt Startbestand) zurück", today !== null && !shown(), names());
+  env.exec(`local rec = ns.db.chars[ns.charKey()] for _, i in ipairs(rec.bags) do if i.id == 9104 then i.count = i.count + 5 end end ns.Goals.invalidate() ns.Treasures.invalidate()`);
+  ok("P170 Kann weg: ist das Heute-Ziel erreicht (5 mehr), gibt es die Ware frei", shown(), names());
+  env.clean("P170 Gutachten Kann weg");
+}
+
+// Reservierung: dieselbe Bedarfsrechnung für Wertvolles, Kann weg und Besorgen. Jeder Fall: reserviert (hier), angeboten (Wertvolles, hier), Fehlmenge und
+// "holen" aus Besorgen. Mit P170_TABLE=1 steht die Tabelle in der Ausgabe.
+function ablaufP170_Reservierung(env) {
+  p170NeedsEnv(env);
+  const TW = "Twink-Testrealm";
+  const state = (key) => env.ev(`(function() ns.Goals.invalidate() ns.Needs.invalidate() ns.Treasures.invalidate()
+    local offered = 0 for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 7001 and f.value then offered = math.floor(f.value / 30000) end end
+    local lack, move = 0, 0 for _, r in ipairs(ns.Needs.collect(${key ? JSON.stringify(key) : "nil"}).rows) do if r.id == 7001 then lack, move = r.lack, r.toMove end end
+    return { ns.Treasures.context().shared.reserveFor(7001), offered, lack, move } end)()`);
+  const setup = (mine, twink = 0) => env.exec(`ns.db.goals = {}
+    local me, tw = ns.db.chars[ns.charKey()], ns.db.chars["Twink-Testrealm"]
+    me.bags = { { id = 7001, count = ${mine}, bag = 0, slot = 1, bound = false } }
+    tw.bank = ${twink > 0 ? `{ { id = 7001, count = ${twink}, bag = 5, slot = 1, bound = false } }` : "{}"}
+    ns.Goals.invalidate()`);
+  const rows = [];
+  const check = (name, expected, actual) => { rows.push([name, ...actual]); same(`P170 Reservierung ${name}: [reserviert, angeboten, fehlt, holen]`, actual, expected); };
+  setup(5);
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  check("a Ziel 20, hält 5", [20, 0, 15, 0], state());
+  setup(50);
+  make(env, { id: "items", span: "long", param: 7001, target: 30 });
+  check("b Ziel 30, hält 50", [30, 20, 0, 0], state());
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  check("b2 Ziel gelöscht, hält 50", [0, 50, 0, 0], state());
+  setup(100);
+  make(env, { id: "items", span: "today", param: 7001, target: 20 });
+  env.exec("ns.db.chars[ns.charKey()].bags[1].count = 105");
+  check("c1 heute 20, Start 100, jetzt 105", [120, 0, 15, 0], state());
+  env.exec("ns.db.chars[ns.charKey()].bags[1].count = 130");
+  check("c2 heute 20, Start 100, jetzt 130 (erreicht)", [0, 130, 0, 0], state());
+  for (const have of [15, 25]) {
+    setup(have);
+    make(env, { id: "items", span: "long", param: 7001, target: 20 });
+    env.exec("ns.Supply.save(nil, 'V" + have + "', nil, { [7001] = 10 })");
+    check(`e Vorrat 10 + Ziel 20, hält ${have}`, [30, 0, 30 - have, 0], state());
+  }
+  setup(50);
+  env.exec(`table.insert(ns.db.goals, { id = "items", uid = "twinkziel", char = "Twink-Testrealm", span = "long", param = 7001, target = 30, created = 1 }) ns.Goals.invalidate()`);
+  check("f Twink-Ziel 30, Hauptcharakter hält 50", [30, 20, 0, 0], state());
+  same("P170 Reservierung f: aus Sicht des Twinks fehlt nichts, 30 sind beim Hauptcharakter zu holen (Besorgen)", env.ev(`(function() for _, r in ipairs(ns.Needs.collect(${JSON.stringify(TW)}).rows) do if r.id == 7001 then return { r.lack, r.toMove, r.way.key } end end end)()`), [0, 30, "mail"]);
+  const twinkGoal = (qty) => env.exec(`table.insert(ns.db.goals, { id = "items", uid = "twinkziel", char = "Twink-Testrealm", span = "long", param = 7001, target = ${qty}, created = 1 }) ns.Goals.invalidate()`);
+  const twinkView = (name, expected) => same(`P170 Reservierung ${name}: aus Sicht des Twinks [fehlt, holen]`, state(TW).slice(2), expected);
+  // e2: Vorrat 10 + Ziel 20 beim Hauptcharakter (hält 15), der Twink hält 12 frei in der Bank: Besorgen zählt sie mit (27), fehlt 3, 5 zu holen
+  setup(15, 12);
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  env.exec("ns.Supply.save(nil, 'Ve2', nil, { [7001] = 10 })");
+  check("e2 Vorrat 10 + Ziel 20, hält 15, Twink-Bank 12 frei", [20, 0, 3, 5], state());
+  // g: Hauptcharakter Vorrat 10, hält 10; der Twink hat das Ziel 'habe 20' und hält 20: die Ware des Twinks ist nicht frei, es bleiben 10 reserviert, 0 angeboten
+  setup(10, 20);
+  env.exec("ns.Supply.save(nil, 'Vg', nil, { [7001] = 10 })");
+  twinkGoal(20);
+  check("g Vorrat 10 (hält 10); Twink Ziel 20 (hält 20)", [10, 0, 0, 0], state());
+  twinkView("g", [0, 0]);
+  // h: beide 'habe 30', der Hauptcharakter hält 30: der Twink sieht 'fehlt 30', keinen Post-Rat
+  setup(30);
+  make(env, { id: "items", span: "long", param: 7001, target: 30 });
+  twinkGoal(30);
+  check("h beide Ziel 30, Hauptcharakter hält 30", [60, 0, 0, 0], state());
+  twinkView("h", [30, 0]);
+  // i/j: der Vorrat eines anderen Charakters sperrt hier nur seinen Fehlbetrag
+  const twinkSupply = () => env.exec(`table.insert(ns.db.goals, { id = "supply", uid = "twinkvorrat", char = "Twink-Testrealm", span = "long", param = "TV", items = { [7001] = 10 }, created = 1 }) ns.Goals.invalidate()`);
+  setup(10, 10);
+  twinkSupply();
+  check("i Twink-Vorrat 10 (hält 10), Hauptcharakter hält 10", [0, 10, 0, 0], state());
+  setup(10, 4);
+  twinkSupply();
+  check("j Twink-Vorrat 10 (hält 4), Hauptcharakter hält 10", [6, 4, 0, 0], state());
+  // N-3: stammt die Reservierung hier nicht von einem offenen Heute-Ziel dieses Charakters, steht der allgemeine Satz
+  setup(50);
+  env.exec(`table.insert(ns.db.goals, { id = "items", uid = "twinkheute", char = "Twink-Testrealm", span = "today", day = ns.dayKey(), base = 0, param = 7001, target = 30, created = 1 }) ns.Goals.invalidate() ns.Needs.invalidate()`);
+  same("P170 Reservierung N-3: das Heute-Ziel eines anderen Charakters ergibt den allgemeinen Satz", env.ev("ns.Needs.reserveNote(7001)"), "Für deine Ziele zurückgehalten: 30 Stück.");
+  for (const r of rows) ok(`P170 Reservierung ${r[0]}: Fehlmenge und Angebotenes widersprechen sich nicht`, !((r[3] > 0 || r[4] > 0) && r[2] > 0), r);
+  if (process.env.P170_TABLE && env.variant === "modern") console.log("TABELLE", JSON.stringify(rows));
+  env.clean("P170 Reservierung");
+}
+
+function ablaufP170_GutachtenSozial(env) {
+  if (env.variant !== "modern") return;
+  p170SocEnv(env);
+  const trades = make(env, { id: "social", span: "long", param: "trades", target: 3 }).goal;
+  const step = env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == '${trades.uid}' then local s = e.result.steps[1] return { s.manual == true, s.hint } end end end)()`);
+  same("P170 M2: auch ein zählbares soziales Ziel hat einen Schritt zum Abhaken von Hand, mit dem Satz dazu", [step[0], /Zählt nicht\? Von Hand abhaken/.test(step[1])], [true, true]);
+  env.exec(`ns.Goals.tickStep('${trades.uid}', 'social', true)`);
+  same("P170 M2: der Haken von Hand erreicht das Ziel, auch ohne Zähler", p170Soc(env, trades.uid)[2], true);
+  env.exec(`ns.Goals.tickStep('${trades.uid}', 'social', false)`);
+  // zweites Signal beim Handel, ohne doppelt zu zählen
+  p170Trade(env, 1, 1);
+  env.fire("UI_INFO_MESSAGE", 1, "Handel abgeschlossen.");
+  same("P170 M2: TRADE_CLOSED und die Systemmeldung kurz hintereinander zählen einmal", p170Counter(env, "trades"), 1);
+  env.advance(6);
+  env.fire("UI_INFO_MESSAGE", 1, "Handel abgeschlossen.");
+  same("P170 M2: die Systemmeldung allein zählt als Handel", p170Counter(env, "trades"), 2);
+  env.fire("UI_INFO_MESSAGE", 1, "Etwas ganz anderes.");
+  same("P170 M2: eine andere Systemmeldung zählt nicht", p170Counter(env, "trades"), 2);
+
+  // N3: Emotes im Kampf: nur ein Zähler, fremde gar nicht, nichts gelesen
+  const emotes = make(env, { id: "social", span: "long", param: "emotes", target: 10 }).goal;
+  env.fire("CHAT_MSG_TEXT_EMOTE", "Du winkst.", "Waldläufer"); // außerhalb des Kampfes: der eigene Name wird gemerkt
+  env.exec("Mock.setCombat(true)");
+  const reads = env.reads();
+  for (let i = 0; i < 3; i++) env.fire("CHAT_MSG_TEXT_EMOTE", "Du jubelst.", "Waldläufer");
+  for (let i = 0; i < 2; i++) env.fire("CHAT_MSG_TEXT_EMOTE", "Fremder tanzt.", "Fremder");
+  same("P170 N3: im Kampf wird nichts gelesen und noch nichts gezählt", [env.reads(), p170Counter(env, "emotes")], [reads, 1]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("P170 N3: nach dem Kampf sind die drei eigenen Emotes eingerechnet, die fremden nicht", p170Soc(env, emotes.uid)[0], 4);
+  env.clean("P170 Gutachten Sozial");
+}
+
+function ablaufP170_GutachtenKarte(env) {
+  if (env.variant !== "modern") return;
+  p170Setup(env);
+  env.exec("Mock.userSetWaypoint(1413, 0.1, 0.9)");
+  p170StepButton(env);
+  p170ClickStep(env);
+  same("P170 M3: liegt ein fremder Kartenpunkt, wird er nicht still ersetzt: erst die Rückfrage", [p170Wp(env), env.ev("ns.Hub.ui.confirm:IsShown()"), env.ev("ns.Hub.ui.confirmText:GetText()")], [{ map: 1413, x: 0.1, y: 0.9 }, true, "Du hast schon einen Kartenpunkt gesetzt. Durch diesen ersetzen?"]);
+  env.exec("ns.Hub.ui.confirmNo._scripts.OnClick(ns.Hub.ui.confirmNo)");
+  same("P170 M3: 'Abbrechen' lässt den Punkt des Spielers", [p170Wp(env), env.ev("ns.Hub.ui.confirm:IsShown()")], [{ map: 1413, x: 0.1, y: 0.9 }, false]);
+  p170ClickStep(env);
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("P170 M3: nach 'Ersetzen' liegt der Punkt der Quest da", p170Wp(env), { map: 1413, x: 0.4, y: 0.6 });
+  p170ClickStep(env); // der eigene Punkt: kein Rückfragen, der zweite Klick entfernt
+  same("P170 M3: ein eigener Punkt braucht keine Rückfrage", [p170Wp(env), env.ev("ns.Hub.ui.confirm:IsShown()")], [false, false]);
+  p170ClickStep(env);
+  same("P170 M3: ohne vorhandenen Punkt setzt der Klick sofort", [p170Wp(env) !== false, env.ev("ns.Hub.ui.confirm:IsShown()")], [true, false]);
+  env.clean("P170 Gutachten Karte");
+}
+
+function ablaufP170_GutachtenZeile(env) {
+  p170NeedsEnv(env);
+  env.exec("Mock.enableAuctionator({ [7001] = 12000 }) ns.Prices.clear()");
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  p170NeedEntries(env);
+  const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, table.concat(en.tip, ' | ') } end end end)()");
+  ok("P170 N7: die Unterzeile nennt zuerst 'Liegt bei', dann 'Für'; der lange Weg-Satz steht nur im Tooltip", info[0].indexOf("Liegt bei") >= 0 && info[0].indexOf("Liegt bei") < info[0].indexOf("Für:") && !/Auktionshaus:/.test(info[0]) && /Auktionshaus:/.test(info[1]), info);
+  ok("P170 N8: der Tooltip sagt, dass Vorrat und Sammelziel zusammengezählt werden", /Vorräte und Sammelziele/.test(info[1]), info[1]);
+  same("P170 N5: der Satz zum fehlenden Ort sagt 'beim nächsten Farmen'", /beim nächsten Farmen/.test(env.ev("ns.L.wpNoPlace")), true);
+  env.clean("P170 Gutachten Zeile");
+}
+
+function ablaufP170_Reste(env) {
+  p170NeedsEnv(env);
+  // Reservierungsgrund im Tooltip von Wertvolles: Heute-Ziel (Start 100, jetzt 110, der Twink hält 20)
+  env.exec(`ns.db.goals = {} ns.db.chars[ns.charKey()].bags = { { id = 7001, count = 100, bag = 0, slot = 1, bound = false } }
+    ns.db.chars["Twink-Testrealm"].bank = { { id = 7001, count = 20, bag = 5, slot = 1, bound = false } } ns.Goals.invalidate()`);
+  make(env, { id: "items", span: "today", param: 7001, target: 20 });
+  env.exec("ns.db.chars[ns.charKey()].bags[1].count = 110 ns.Goals.invalidate() ns.Needs.invalidate() ns.Treasures.invalidate()");
+  const line = () => env.ev("(function() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.itemID == 7001 then return f.reserveLine or false end end return 'kein Fund' end)()");
+  ok("P170 Wertvolles: der Grund steht da: 'Für dein Ziel „…“ zurückgehalten, bis es heute geschafft ist.'", /^Für dein Ziel „.*Mithrilbarren.*“ zurückgehalten, bis es heute geschafft ist\.$/.test(line()), line());
+  env.exec("ns.db.settings.language = 'en' ns.setLanguage('en') ns.Treasures.invalidate()");
+  ok("P170 Wertvolles: der Grund auch auf Englisch", /^Held back for your goal ".*" until you have reached it today\.$/.test(line()), line());
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  // Besitz-Ziel: der allgemeine Satz
+  env.exec(`ns.db.goals = {} ns.db.chars[ns.charKey()].bags[1].count = 50 ns.Goals.invalidate()`);
+  make(env, { id: "items", span: "long", param: 7001, target: 30 });
+  env.exec("ns.Needs.invalidate() ns.Treasures.invalidate()");
+  same("P170 Wertvolles: bei einem Besitz-Ziel steht 'Für deine Ziele zurückgehalten: N Stück.'", line(), "Für deine Ziele zurückgehalten: 30 Stück.");
+
+  // Besorgen: die Unterzeile bricht nie auf ' ·…' ab
+  env.exec("ns.db.goals = {} ns.db.chars[ns.charKey()].bags[1].count = 5 ns.Goals.invalidate()");
+  for (let i = 1; i <= 4; i++) env.exec(`ns.Supply.save(nil, 'Vorrat für den großen Raid der Gilde Nummer ${i}', nil, { [7001] = 10 })`);
+  make(env, { id: "items", span: "long", param: 7001, target: 20 });
+  p170NeedEntries(env);
+  const reason = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return en.reason end end end)()");
+  ok("P170 Besorgen: lange Unterzeile endet nicht auf ' ·…', ',…' oder einem Leerzeichen vor '…'", !/[ ·,;:]…$/.test(reason) && !/·$/.test(reason), reason);
+
+  // Soziales Ziel von Hand: der Haken bleibt als erledigter Schritt sichtbar und lässt sich zurücknehmen
+  if (env.variant === "modern") {
+    const t = make(env, { id: "social", span: "long", param: "trades", target: 3 }).goal;
+    env.exec(`ns.Goals.tickStep('${t.uid}', 'social', true)`);
+    const st = env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == '${t.uid}' then local s = e.result.steps[1] return { e.result.done == true, s ~= nil and s.done == true, s ~= nil and s.manual == true } end end end)()`);
+    same("P170 Handel von Hand abgehakt: das Ziel ist erledigt, der Schritt bleibt als erledigt und von Hand sichtbar", st, [true, true, true]);
+    env.exec(`ns.Goals.tickStep('${t.uid}', 'social', false)`);
+    same("P170 der Haken lässt sich zurücknehmen", p170Soc(env, t.uid)[2], false);
+  }
+  env.clean("P170 Reste");
+}
+
+function ablaufP170_ResteKarte(env) {
+  if (env.variant !== "modern") return;
+  p170Setup(env);
+  env.exec("Mock.userSetWaypoint(1413, 0.1, 0.9) Mock.mapCan = false");
+  p170StepButton(env);
+  p170ClickStep(env);
+  env.clearChat();
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("P170 Fehlschlag nach 'Ersetzen' wird gemeldet (Karte ohne Punkt), der Punkt des Spielers bleibt", [env.chat().includes("Auf dieser Karte lässt sich kein Punkt setzen."), p170Wp(env)], [true, { map: 1413, x: 0.1, y: 0.9 }]);
+  env.exec("Mock.mapCan = true");
+  p170ClickStep(env);
+  env.exec("ns.Hub.ui.confirm:Hide()");
+  env.exec("ns.Hub.ui.confirmYes._scripts.OnClick(ns.Hub.ui.confirmYes)");
+  same("P170 ein später gedrücktes 'Ersetzen' setzt keinen Kartenpunkt mehr", p170Wp(env), { map: 1413, x: 0.1, y: 0.9 });
+  ok("P170 der Tooltip nennt die Rückfrage", /fragt GoalHub vorher nach/.test(env.ev("ns.L.wpTip")));
+  same("P170 Namen in Anführungszeichen, « » und im Genitiv werden ersetzt", env.ev("ns.Diagnose.scrub('„Waldläufer“ und «Waldläufer» und Waldläufers Wald')"), "„Charakter 1“ und «Charakter 1» und Charakter 1s Wald");
+  env.clean("P170 Reste Karte");
+}
+
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -19283,6 +20123,22 @@ const PLAN = [
   [ablaufP161_Heute, BOTH], // 0.16.1 Was farme ich heute?: Vorschläge, Plan, Reiter Heute und Gold
   [ablaufP161_Teilen, BOTH], // 0.16.1 Teilen (GH1:supply), Grenzen, Katalog
   [ablaufP162_EinReiterEineFrage, BOTH], // 0.16.2 Abnahme: jeder Abschnitt steht an genau einem Ort im Hub
+  [ablaufP170_KarteQuest, BOTH], // 0.17.0 Auf der Karte zeigen: Quest-Schritt, eigener und fremder Punkt, Kampf, erledigt
+  [ablaufP170_KarteOhneSchnittstelle, ["modern"]], // 0.17.0 ohne C_Map
+  [ablaufP170_KarteFarmplatz, BOTH], // 0.17.0 Position der Farmplätze, Knopf in Gold
+  [ablaufP170_BesorgenLeer, BOTH], // 0.17.0 Materialübersicht: leerer Zustand
+  [ablaufP170_Besorgen, BOTH], // 0.17.0 Materialübersicht: Bedarf, Rezepte, Ansichten, Reservierung, Einkaufsliste, Kampf, Vorratsfenster
+  [ablaufP170_Sozial, BOTH], // 0.17.0 soziale Ziele: jede Unterart, fehlendes Ereignis, Datenschutz, Teilen, Assistent, Katalog
+  [ablaufP170_Weitersagen, BOTH], // 0.17.0 Weitersagen: lesbarer Text, Gildenchat nur auf Klick, Länge, Rückfrage, Kampf
+  [ablaufP170_FehlerMelden, BOTH], // 0.17.0 Fehler melden: Fehlerprotokoll, Text ohne Namen, Fenster, Kampf
+  [ablaufP170_Gutachten, BOTH], // 0.17.0 nach dem Gutachten: Chatzeile, Reservierung, Namen, schreibgeschützter Speicher
+  [ablaufP170_GutachtenKannWeg, BOTH], // 0.17.0 nach dem Gutachten: Kann weg mit Reservierung
+  [ablaufP170_Reservierung, BOTH], // 0.17.0 Reservierung: eine Bedarfsrechnung für Wertvolles, Kann weg und Besorgen
+  [ablaufP170_Reste, BOTH], // 0.17.0 Reservierungsgrund, Unterzeile, Haken von Hand sichtbar
+  [ablaufP170_ResteKarte, BOTH], // 0.17.0 Fehlschlag nach Ersetzen, Rückfrage verfällt, Namen in Anführungszeichen
+  [ablaufP170_GutachtenSozial, BOTH], // 0.17.0 nach dem Gutachten: Haken von Hand, zweites Handelssignal, Emotes im Kampf
+  [ablaufP170_GutachtenKarte, BOTH], // 0.17.0 nach dem Gutachten: Rückfrage vor dem Ersetzen eines fremden Kartenpunkts
+  [ablaufP170_GutachtenZeile, BOTH], // 0.17.0 nach dem Gutachten: Unterzeile von Besorgen, Texte
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

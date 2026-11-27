@@ -222,6 +222,11 @@ Compat.apiList = {
   { "questLogIndex", modern = "C_QuestLog.GetLogIndexForQuestID", alt = "GetQuestLogIndexByID" },
   { "questWatch", single = "C_QuestLog.AddQuestWatch" },
   { "superTrack", single = "C_SuperTrack.SetSuperTrackedQuestID" },
+  { "setWaypoint", single = "C_Map.SetUserWaypoint" },
+  { "makeMapPoint", single = "UiMapPoint.CreateFromCoordinates" },
+  { "mapPosition", single = "C_Map.GetPlayerMapPosition" },
+  { "mapForUnit", single = "C_Map.GetBestMapForUnit" },
+  { "questWaypoint", single = "C_QuestLog.GetNextWaypoint" },
   { "auctionPrice", single = "Auctionator.API.v1.GetAuctionPriceByItemID" },
   { "inventoryLink", single = "GetInventoryItemLink" },
   { "inventoryID", single = "GetInventoryItemID" },
@@ -700,6 +705,152 @@ function Compat.trackQuest(questID)
     return "watch"
   end
   return nil
+end
+
+-- Gilde, Gruppe, Freunde (0.17.0, soziale Ziele). Annahme, im Spiel prüfen: IsInGuild, IsInGroup und C_FriendList.GetNumFriends gibt es und liefern
+-- Wahrheitswert beziehungsweise Zahl. Geheime oder fehlende Werte ergeben nil. Nie im Kampf aufrufen.
+function Compat.inGuild()
+  local ok, value = try("IsInGuild")
+  if not ok then
+    return nil
+  end
+  return flag(value)
+end
+
+function Compat.inGroup()
+  local ok, value = try("IsInGroup")
+  if not ok then
+    return nil
+  end
+  return flag(value)
+end
+
+function Compat.friendCount()
+  local ok, value = try("C_FriendList.GetNumFriends")
+  value = ok and num(value) or nil
+  if not value or value < 0 then
+    return nil
+  end
+  return math.floor(value)
+end
+
+-- Kartenpunkt (0.17.0, Auf der Karte zeigen). Alles Annahme, im Spiel prüfen: Forever hat dieselben Funktionen wie Retail
+-- (C_Map.SetUserWaypoint, C_Map.GetUserWaypoint, C_Map.ClearUserWaypoint, C_Map.CanSetUserWaypointOnMap, UiMapPoint.CreateFromCoordinates,
+-- C_SuperTrack.SetSuperTrackedUserWaypoint, C_Map.GetBestMapForUnit, C_Map.GetPlayerMapPosition, C_QuestLog.GetNextWaypoint).
+-- Fehlt eine, gibt es keinen Kartenpunkt (nil oder false), nie einen Fehler. Karten-Nummern und Koordinaten sind Zahlen von 0 bis 1.
+
+-- Kann das Spiel einen Kartenpunkt setzen?
+function Compat.waypointSupported()
+  return Compat.has("C_Map.SetUserWaypoint") and Compat.has("UiMapPoint.CreateFromCoordinates")
+end
+
+-- Darf auf dieser Karte ein Punkt gesetzt werden? Fehlt die Frage-Funktion, gilt "ja"; ist die Antwort geheim oder unklar, gilt "nein".
+function Compat.canWaypointOnMap(mapID)
+  local ok, result = try("C_Map.CanSetUserWaypointOnMap", mapID)
+  if ok == nil then
+    return true
+  end
+  if not ok then
+    return false
+  end
+  return flag(result) == true
+end
+
+-- Setzt den Kartenpunkt des Spiels und lässt ihn verfolgen. Liefert true oder false und den Grund ("args", "api", "map").
+function Compat.setUserWaypoint(mapID, x, y)
+  mapID, x, y = num(mapID), num(x), num(y)
+  if not (mapID and x and y) or x < 0 or x > 1 or y < 0 or y > 1 then
+    return false, "args"
+  end
+  if not Compat.waypointSupported() then
+    return false, "api"
+  end
+  if not Compat.canWaypointOnMap(mapID) then
+    return false, "map"
+  end
+  local made, point = try("UiMapPoint.CreateFromCoordinates", mapID, x, y)
+  if not made or type(point) ~= "table" then
+    return false, "api"
+  end
+  if not try("C_Map.SetUserWaypoint", point) then
+    return false, "api"
+  end
+  try("C_SuperTrack.SetSuperTrackedUserWaypoint", true)
+  return true
+end
+
+-- Der Kartenpunkt, der gerade gesetzt ist: Karte, x, y (oder nil, wenn keiner da ist oder das Spiel ihn nicht nennt)
+function Compat.getUserWaypoint()
+  local ok, point = try("C_Map.GetUserWaypoint")
+  if not ok or type(point) ~= "table" then
+    return nil
+  end
+  local map = num(point.uiMapID)
+  local pos = point.position
+  if not map or type(pos) ~= "table" then
+    return nil
+  end
+  local x, y = num(pos.x), num(pos.y)
+  if not (x and y) then
+    local got, a, b = pcall(pos.GetXY, pos)
+    if got then
+      x, y = num(a), num(b)
+    end
+  end
+  if not (x and y) then
+    return nil
+  end
+  return map, x, y
+end
+
+-- Entfernt den Kartenpunkt des Spiels (egal, von wem er stammt: das prüft der Aufrufer). Liefert true, wenn das Spiel es getan hat.
+function Compat.clearUserWaypoint()
+  if not try("C_Map.ClearUserWaypoint") then
+    return false
+  end
+  try("C_SuperTrack.SetSuperTrackedUserWaypoint", false)
+  return true
+end
+
+-- Wo steht der Spieler? Karte, x, y oder nil (in Instanzen und bei geheimen oder fehlenden Werten liefert das Spiel nichts). Nie im Kampf aufrufen.
+function Compat.playerMapPosition()
+  local ok, map = try("C_Map.GetBestMapForUnit", "player")
+  map = ok and num(map) or nil
+  if not map then
+    return nil
+  end
+  local got, pos = try("C_Map.GetPlayerMapPosition", map, "player")
+  if not got or type(pos) ~= "table" then
+    return nil
+  end
+  local x, y = num(pos.x), num(pos.y)
+  if not (x and y) then
+    local read, a, b = pcall(pos.GetXY, pos)
+    if read then
+      x, y = num(a), num(b)
+    end
+  end
+  if not (x and y) or (x == 0 and y == 0) then
+    return nil
+  end
+  return map, x, y
+end
+
+-- Der Ort, den das Spiel für den nächsten Schritt einer Quest nennt: Karte, x, y oder nil.
+-- Annahme, im Spiel prüfen: C_QuestLog.GetNextWaypoint(questID) liefert (Karte, x, y) für Quests im Log.
+function Compat.questWaypoint(questID)
+  if not num(questID) then
+    return nil
+  end
+  local ok, map, x, y = try("C_QuestLog.GetNextWaypoint", questID)
+  if not ok then
+    return nil
+  end
+  map, x, y = num(map), num(x), num(y)
+  if not (map and x and y) then
+    return nil
+  end
+  return map, x, y
 end
 
 -- Name der Zone (in einer Instanz: der Name der Instanz) oder nil. Annahme, im Spiel prüfen: GetRealZoneText liefert den Namen als Text.
