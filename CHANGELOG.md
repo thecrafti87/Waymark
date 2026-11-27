@@ -4,6 +4,26 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.16.2 – 27.11.2026 – Ein Reiter, eine Frage
+
+- Jeder Reiter beantwortet jetzt genau eine Frage. Nichts steht mehr doppelt.
+- Heute („Was mache ich jetzt?“):
+  - „Gestern offen“ und die Einkaufsliste („Besorgen“) stehen jetzt hier.
+  - Erinnerungen, die schon im Plan stehen, kommen nicht mehr zusätzlich unter „Nicht vergessen“.
+  - Die Erklärung der Zeitschätzung steht hinter „Zeit für heute (?)“.
+- Stand („Wie weit bin ich?“): Ziele und Charaktere. Die Rolle steht nur noch hier.
+- Schätze („Was liegt bei mir und was ist es wert?“):
+  - „Wertvolles“ zeigt jetzt alle Charaktere mit Fundort, Händlerwert, Auktionshauspreis und dem Alter der Angabe.
+  - „Das hast du schon“ aus Gold ist darin aufgegangen.
+- Farmen („Was bringt diese Runde?“): nur noch eine Sitzung, laufend oder aus Gold geöffnet, mit Zurück-Knopf.
+- Gold („Was hat das Farmen gebracht, was lohnt sich am Markt?“):
+  - die einzige Sitzungsliste, dazu Gegnertypen, Farmplätze und Beste Zeiten,
+  - „Insgesamt“ öffnet die Beute aller Sitzungen,
+  - Gold pro Stunde bei Plätzen, Gegnertypen und Zeiten ist einheitlich (nur Beute und Münzen, aktuelle Preise). Ein Satz erklärt den Unterschied zur Gesamtzahl.
+- Wo etwas umgezogen ist, steht am Ende des Reiters ein Abschnitt „Umgezogen“ mit Knopf zum neuen Ort.
+- Die Zielleiste hat die Gruppe „Für heute“.
+- Nur außerhalb des Spiels geprüft (78.819 Prüfpunkte, 0 Fehler). Im Spiel noch ungeprüft.
+
 ## 0.16.1 – 27.11.2026 – Was farme ich heute? und Raid-Vorrat
 
 - Reiter „Heute“: neuer Abschnitt „Was farme ich heute?“ mit höchstens drei Vorschlägen. Jeder hat einen Satz „warum“ und einen Knopf:
