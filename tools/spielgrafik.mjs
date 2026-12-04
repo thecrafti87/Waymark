@@ -150,23 +150,46 @@ export function createGfx({ dir, enabled }) {
     return f ? `'${f.family}',${fallback}` : null;
   };
 
-  // Breite eines Textes (eine Zeile) in Punkt
-  gfx.measure = (p, text, size) => {
+  // Größe eines Atlas in UI-Punkten: Ausschnitte mit "-2x" im Namen sind doppelt aufgelöst (am Screenshot geprüft: Ecke oben links = 75 Punkt)
+  const logical = (a) => {
+    const f = /-2x$/i.test(a.member || "") ? 0.5 : 1;
+    return { w: (a.w || a.r - a.l) * f, h: (a.h || a.b - a.t) * f };
+  };
+  gfx.atlasSizes = () => Object.fromEntries(Object.entries(atlas).map(([name, a]) => [name, logical(a)]));
+
+  // Das Spiel rundet Schriften auf ganze Bildpunkte (mit den Hinting-Tabellen) und schreibt dadurch etwas größer als die reine TTF-Rechnung.
+  // Die Faktoren sind an Screenshots der Fassung 0.17.2 geeicht (UI-Skalierung 1,2): [Schriftgröße im Addon, Faktor], dazwischen die nächste.
+  const GAME_SCALE = {
+    arialn: [[10, 1.03], [11, 1.03], [12, 1.065], [13, 1.1], [14, 1.07], [17, 1.05]],
+    frizqt__: [[10, 1.05], [11, 1.05], [13, 1.08], [17, 1.06]],
+    morpheus: [[16, 1.04]],
+  };
+  gfx.sizeFactor = (p, size) => {
+    const base = String(p || "FRIZQT__").split(/[\\/]/).pop().replace(/\.ttf$/i, "").toLowerCase().replace(/_cyr$|___cyr$/, "");
+    const table = GAME_SCALE[base === "frizqt" ? "frizqt__" : base];
+    if (!table || !fontOf(p)) return 1;
+    let best = table[0];
+    for (const row of table) if (Math.abs(row[0] - size) < Math.abs(best[0] - size)) best = row;
+    return best[1];
+  };
+
+  // Breite eines Textes (eine Zeile) in Punkt; factor aus sizeFactor (size selbst ist schon mit der Frame-Skalierung verrechnet)
+  gfx.measure = (p, text, size, factor = gfx.sizeFactor(p, size)) => {
     const f = fontOf(p);
     if (!f) return null;
     let units = 0;
     for (const ch of String(text)) units += f.reader.advance(ch.codePointAt(0));
-    return (units * size) / f.reader.unitsPerEm;
+    return (units * size * factor) / f.reader.unitsPerEm;
   };
 
   // Zeilen eines Textes bei Umbruch an Leerzeichen auf die Breite; null, wenn die Schrift fehlt
-  gfx.wrapLines = (p, text, size, width) => {
-    const space = gfx.measure(p, " ", size);
+  gfx.wrapLines = (p, text, size, width, factor = gfx.sizeFactor(p, size)) => {
+    const space = gfx.measure(p, " ", size, factor);
     if (space == null) return null;
     let lines = 1;
     let used = 0;
     for (const word of String(text).split(" ")) {
-      const w = gfx.measure(p, word, size);
+      const w = gfx.measure(p, word, size, factor);
       if (used > 0 && used + space + w > width) {
         lines++;
         used = w;
@@ -282,19 +305,21 @@ export function createGfx({ dir, enabled }) {
     const mirroredPart = crop && (crop.flipH || crop.flipV); // gespiegelte Teile streckt das Spiel (kein Kacheln, siehe Skin.lua)
     if ((a.flags & 4) && rect.w > 0 && !mirroredPart) {
       // waagrecht gekachelt
-      const tile = Math.max(1, (a.w || cw) * es);
+      const tile = Math.max(1, logical(a).w * es);
       const n = Math.ceil(rect.w / tile);
       css = "overflow:hidden";
-      for (let i = 0; i < n; i++) inner += `<i style="position:absolute;left:${num(i * tile)}px;top:0;width:${num(tile)}px;height:100%;${piece(tile, rect.h)}"></i>`;
+      for (let i = 0; i < n; i++) inner += `<i style="position:absolute;left:${num(i * tile)}px;top:0;width:${num(tile + 0.6)}px;height:100%;${piece(tile, rect.h)}"></i>`;
     } else if ((a.flags & 2) && rect.h > 0 && !mirroredPart) {
-      const tile = Math.max(1, (a.h || ch) * es);
+      const tile = Math.max(1, logical(a).h * es);
       const n = Math.ceil(rect.h / tile);
       css = "overflow:hidden";
-      for (let i = 0; i < n; i++) inner += `<i style="position:absolute;top:${num(i * tile)}px;left:0;height:${num(tile)}px;width:100%;${piece(rect.w, tile)}"></i>`;
+      for (let i = 0; i < n; i++) inner += `<i style="position:absolute;top:${num(i * tile)}px;left:0;height:${num(tile + 0.6)}px;width:100%;${piece(rect.w, tile)}"></i>`;
     } else {
       css = piece(rect.w, rect.h);
     }
     const filters = [];
+    // Die Metallrahmen sind im Spiel (Forever) bronzefarben, die exportierten Bilder grau: an den Screenshot angeglichen
+    if (/Metal/i.test(name)) filters.push(/EdgeTop|Corner.*Top/i.test(name) ? "sepia(.9) saturate(1.8) brightness(.8)" : "sepia(.85) saturate(1.7) brightness(.95)");
     if (desat) filters.push("grayscale(1)");
     if (!isWhite(vertex)) filters.push(`url(#${tintId(vertex)})`);
     if (filters.length) css += `;filter:${filters.join(" ")}`;

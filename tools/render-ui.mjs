@@ -9,6 +9,9 @@
 //   node tools/render-ui.mjs --out <Ordner>     anderer Zielordner
 //   node tools/render-ui.mjs --look classic     klassisches Aussehen (0.6.0) nach design/spiegel/klassisch/ (npm run spiegel -- --look classic)
 //   node tools/render-ui.mjs --ohne-spielgrafik  ohne die echten Spielgrafiken (nur Ersatzflächen und Ersatzschrift)
+//   npm run spiegel:vergleich       Vergleichsseite design/spiegel-lokal/vergleich.html: Screenshot aus dem Spiel und Spiegel nebeneinander
+//                                   oder übereinander. Screenshots aus design/spiegel-lokal/referenz/ (sonst: -- --referenz <Ordner>).
+//                                   Die nachgestellten Daten stehen in tools/spiegel-referenz.mjs.
 //   Echte Spielgrafiken und Schriften liegen NUR lokal (Ordner GOALHUB_SPIELGRAFIK, Standard siehe tools/spielgrafik.mjs), nie im Repo;
 //   die HTML-Dateien verweisen nur per file:///, es wird nichts eingebettet oder kopiert. Fehlendes bleibt Ersatz und steht am Ende in einer Liste.
 //   node tools/render-ui.mjs --look warm        Modern warm (0.7.x) nach design/spiegel/warm/ (Standard ist das Zauberbuch: design/spiegel/)
@@ -17,13 +20,17 @@
 // Regionen mit Ankern, Größen, Farben und Texten -> Layout-Auflöser macht daraus absolute Rechtecke (UIParent = 1600 x 900,
 // Ursprung unten links wie in WoW) -> HTML mit absolut positionierten Elementen in Zeichenreihenfolge.
 //
-// Grenzen (stehen auch in jeder Datei unten): keine echten Blizzard-Texturen (Ersatzflächen), Schriftbreite geschätzt,
-// keine Animationen, keine Mausüber-Zustände des Spiels.
+// Mit Spielgrafik misst auch das Addon selbst mit den echten Schriften (Mock.measure), Atlas-Größen kommen aus atlas.json, und die Schriftgrößen
+// sind an Screenshots geeicht (UI-Skalierung 1,2, siehe tools/spielgrafik.mjs).
+// Grenzen (stehen auch in jeder Datei unten): ohne Spielgrafik Ersatzflächen und geschätzte Schriftbreite; nie Porträt, 3D-Modell, Animationen
+// oder Mausüber-Zustände des Spiels.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fengari from "fengari";
 import { createGfx, DEFAULT_DIR } from "./spielgrafik.mjs";
+import { REFERENCES } from "./spiegel-referenz.mjs";
+import { comparisonHtml, pngSize } from "./spiegel-vergleich.mjs";
 
 const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
 
@@ -115,10 +122,36 @@ class Env {
     this.exec(`Mock.advance(${seconds})`);
   }
 
+  // Mit den echten Schriften misst auch das Addon selbst (GetStringWidth/Height) richtig: Umbrüche, Knopfbreiten und Zeilenhöhen wie im Spiel
+  useRealFontMetrics() {
+    if (!GFX.active) return;
+    const L = this.L;
+    // Atlas-Größen aus atlas.json statt der Schätzung im Mock: das Addon setzt die Rahmenteile in ihrer Größe
+    this.exec(`Mock.atlasSizes = ${luaLit(GFX.atlasSizes())}`);
+    lua.lua_pushcfunction(L, (S) => {
+      lua.lua_pushnumber(S, GFX.sizeFactor(lua.lua_tojsstring(S, 1), lua.lua_tonumber(S, 2)));
+      return 1;
+    });
+    lua.lua_setglobal(L, to_luastring("__lineFactor"));
+    this.exec("Mock.lineFactor = __lineFactor");
+    lua.lua_pushcfunction(L, (S) => {
+      const text = lua.lua_tojsstring(S, 1);
+      const font = lua.lua_tojsstring(S, 2);
+      const size = lua.lua_tonumber(S, 3);
+      const width = GFX.measure(font, text, size);
+      if (width == null) lua.lua_pushnil(S);
+      else lua.lua_pushnumber(S, width);
+      return 1;
+    });
+    lua.lua_setglobal(L, to_luastring("__measure"));
+    this.exec("Mock.measure = __measure");
+  }
+
   // Richtet den Mock (Variante "modern", also wie Forever) mit Zeichenhilfen ein, lädt alle Addon-Dateien und loggt ein
   boot() {
     this.exec(`Mock.setup("modern", { locale = ${JSON.stringify(LOCALES[LANG])} })`);
     this.exec("Mock.renderAids()");
+    this.useRealFontMetrics();
     // Spielbildschirm und Minikarte (der Mock gibt beiden keine Größe)
     this.exec(`UIParent._w, UIParent._h = ${SCREEN.w}, ${SCREEN.h}
       Minimap:SetSize(140, 140) Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -24, -24)`);
@@ -313,11 +346,12 @@ class Layout {
     // Echte Schrift: Breite aus den Tabellen der TTF-Datei, Umbruch an Leerzeichen (sonst die Schätzung unten)
     const fontPath = n.font?.path || "FRIZQT__";
     if (GFX.active && GFX.measure(fontPath, "x", size) != null) {
-      const widths = lines.map((l) => GFX.measure(fontPath, l, size));
+      const factor = GFX.sizeFactor(fontPath, this.fontSize(n));
+      const widths = lines.map((l) => GFX.measure(fontPath, l, size, factor));
       let real = 0;
-      for (const line of lines) real += n.wordWrap !== false && width ? GFX.wrapLines(fontPath, line, size, Math.max(width, 1)) : 1;
+      for (const line of lines) real += n.wordWrap !== false && width ? GFX.wrapLines(fontPath, line, size, Math.max(width, 1), factor) : 1;
       if (n.maxLines) real = Math.min(real, n.maxLines);
-      return { width: Math.max(...widths), height: real * size * LINE_HEIGHT, lines: real };
+      return { width: Math.max(...widths), height: real * size * factor, lines: real };
     }
     const widest = Math.max(...lines.map((l) => [...l].length)) * CHAR_WIDTH * size;
     let count = 0;
@@ -416,6 +450,9 @@ class Layout {
     let h = n.h != null ? n.h * es : null;
     let X = this.solve(xs, w, "L", "C", "R");
     const isText = n.kind === "FontString";
+    if (isText && n.h === 0) h = null; // wie im Spiel: Höhe 0 bei Text heißt "so hoch wie der Text"
+    if (isText && n.w === 0) w = null;
+    if (isText && n.w === 0) X = this.solve(xs, null, "L", "C", "R");
     if (!X && isText && n.text) {
       w = this.textMetrics(n, null).width;
       X = this.solve(xs, w, "L", "C", "R");
@@ -844,13 +881,15 @@ function renderStage(dump, opts = {}) {
       if (String(n.blend).toUpperCase() === "ADD") css += ";mix-blend-mode:screen";
     } else if (n.kind === "FontString") {
       const fs = (n.font?.size || 12) * es;
+      const drawn = fs * (GFX.active ? GFX.sizeFactor(n.font?.path || "FRIZQT__", n.font?.size || 12) : 1); // so groß, wie das Spiel sie rundet
+      const lineHeight = GFX.active ? drawn : fs * LINE_HEIGHT; // im Spiel ist die Zeile so hoch wie die Schrift
       const color = n.textColor || n.font?.color || [1, 1, 1, 1];
       const justify = (n.justifyH || "CENTER").toLowerCase();
       const v = n.justifyV || "MIDDLE";
       const metrics = lay.textMetrics(n, r.w);
       // Schätzt die Schätzung einen Einzeiler, wird nicht umbrochen (die Ersatzschrift darf nicht allein deshalb umbrechen)
       const wrap = n.wordWrap !== false && metrics.lines > 1;
-      css = `font:${n.font?.flags && /BOLD/i.test(n.font.flags) ? "700 " : ""}${px(fs)}/${LINE_HEIGHT} ${fontFamily(n.font?.path)}${fontExtra(n.font?.path)};color:${rgba(color)};text-align:${justify};display:flex;flex-direction:column;justify-content:${v === "TOP" ? "flex-start" : v === "BOTTOM" ? "flex-end" : "center"};white-space:${wrap ? "normal" : "nowrap"}`;
+      css = `font:${n.font?.flags && /BOLD/i.test(n.font.flags) ? "700 " : ""}${px(drawn)}/${px(lineHeight)} ${fontFamily(n.font?.path)}${fontExtra(n.font?.path)};color:${rgba(color)};text-align:${justify};display:flex;flex-direction:column;justify-content:${v === "TOP" ? "flex-start" : v === "BOTTOM" ? "flex-end" : "center"};white-space:${wrap ? "normal" : "nowrap"}`;
       if (n.font?.shadow) {
         const so = n.font.shadowOffset || [1, -1];
         if ((n.font.shadow[3] ?? 1) > 0) css += `;text-shadow:${so[0]}px ${-so[1]}px 0 ${rgba(n.font.shadow)}`;
@@ -858,6 +897,9 @@ function renderStage(dump, opts = {}) {
       let spanStyle = "";
       if (n.maxLines === 1) spanStyle = ' style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"';
       else if (n.maxLines > 1) spanStyle = ` style="display:-webkit-box;-webkit-line-clamp:${n.maxLines};-webkit-box-orient:vertical;overflow:hidden"`;
+      // Morpheus sitzt im Browser tiefer als im Spiel (andere Grundlinie): angleichen
+      const lift = GFX.active && /MORPHEUS/i.test(n.font?.path || "") ? "position:relative;top:-0.17em" : "";
+      if (lift) spanStyle = spanStyle ? spanStyle.replace('style="', `style="${lift};`) : ` style="${lift}"`;
       inner = `<span${spanStyle}>${wowHtml(n.text || "")}</span>`;
       if (n.w == null && n.points && n.points.length === 1 && !n.maxLines) css += ";overflow:visible"; // Breite war nur geschätzt: nichts abschneiden
     } else {
@@ -919,7 +961,10 @@ function renderStage(dump, opts = {}) {
     }).join("");
     out.push(`<div class="n tip" style="left:${px(t.x - crop.x)};top:${px(SCREEN.h - (t.y + t.h) - top)};width:${px(t.w)};z-index:${z++}" data-a="GameTooltip">${html}</div>`);
   }
-  return { html: out.join("\n"), w: crop.w, h: crop.h, cropX: crop.x, cropTop: top, warnings: lay.warnings, count: out.length };
+  const focusRect = roots.length ? lay.rect(roots[0]) : null;
+  // Linke obere Ecke des ersten gezeigten Fensters, in UI-Punkten ab der linken oberen Ecke des Ausschnitts (für den Vergleich)
+  const focus = focusRect ? { x: focusRect.x - crop.x, y: SCREEN.h - (focusRect.y + focusRect.h) - top, w: focusRect.w, h: focusRect.h } : null;
+  return { focus, html: out.join("\n"), w: crop.w, h: crop.h, cropX: crop.x, cropTop: top, warnings: lay.warnings, count: out.length };
 }
 
 // ---------------------------------------------------------------------------
@@ -1823,7 +1868,7 @@ body{margin:0;background:#0b0d12;color:#ddd;font-family:"Segoe UI",system-ui,san
 .stage .bg{position:absolute;inset:0}
 .stage .inner{position:absolute;inset:0}
 .stage .box{position:absolute;left:0;top:0;transform-origin:0 0}
-.n{position:absolute;box-sizing:border-box}
+.n{position:absolute;box-sizing:border-box;font-kerning:none;text-rendering:geometricPrecision}
 .n.s>span{display:block}
 .n.f .lab{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;text-shadow:1px 1px 0 #000}
 .n .lbl{font:9px ui-monospace,Consolas,monospace;color:#cbd;position:absolute;left:1px;bottom:0;max-width:100%;overflow:hidden;white-space:nowrap}
@@ -1833,6 +1878,8 @@ body{margin:0;background:#0b0d12;color:#ddd;font-family:"Segoe UI",system-ui,san
 .n .fill{position:absolute;left:0;top:0;bottom:0}
 .n.tip{background:rgba(10,10,20,.93);border:1px solid #7a6a40;border-radius:3px;padding:8px 10px;font:12px/1.2 Georgia,serif;text-shadow:1px 1px 0 #000}
 .n.t.has-icon{display:grid;place-items:center}
+.n.keepout{display:none}
+body.frames .n.keepout{display:block}
 body.frames .n.f{outline:1px dashed rgba(0,230,255,.8);outline-offset:-1px}
 body.frames .n.s{outline:1px dotted rgba(255,80,220,.75);outline-offset:-1px}
 body.frames .n.t{outline:1px dotted rgba(255,220,0,.6);outline-offset:-1px}
@@ -1857,7 +1904,9 @@ const only=/^#s(\\d+)$/.exec(location.hash);if(only){document.querySelectorAll('
 
 const APPROX = GFX.active ? "Spiegel: echte Spielgrafik, Rest Ersatz" : "Spiegel: Spielgrafiken angenähert";
 const GFX_FOOTER = GFX.active ? GFX.footer() : "Spielgrafik: nicht aktiv (Ersatzflächen und Ersatzschrift).";
-const NOT_CAN = `Was der Spiegel nicht kann: echte Blizzard-Texturen (Knöpfe, Rahmen, Symbole sind Ersatzflächen), die genaue Schriftbreite (Friz Quadrata wird als Georgia gezeichnet, Textbreiten sind geschätzt), Animationen, Darüberfahren und Drücken, Schriftglättung des Spiels, UI-Skalierung des Spielers. Er zeigt, was der Code baut (Anker, Größen, Farben, Texte, Reihenfolge) – ob es im Spiel genauso aussieht, muss weiter im Spiel geprüft werden.`;
+const NOT_CAN = GFX.active
+  ? `Was der Spiegel nicht kann: Porträt und 3D-Modell, Symbole, die im lokalen Grafikordner fehlen (Ersatzflächen), die genaue Farbe der Metallrahmen (angeglichen), Schriftbreiten nur auf wenige Punkte genau (geeicht auf UI-Skalierung 1,2), Animationen, Darüberfahren und Drücken, Schriftglättung des Spiels.`
+  : `Was der Spiegel ohne Spielgrafik nicht kann: echte Blizzard-Texturen (Knöpfe, Rahmen, Symbole sind Ersatzflächen), die genaue Schriftbreite (Ersatzschrift, Textbreiten geschätzt), Animationen, Darüberfahren und Drücken, Schriftglättung des Spiels, UI-Skalierung des Spielers. Er zeigt, was der Code baut (Anker, Größen, Farben, Texte, Reihenfolge) – ob es im Spiel genauso aussieht, muss weiter im Spiel geprüft werden.`;
 
 function pageHtml({ title, intro, stages, back = true }) {
   const stageHtml = stages.map((s) => {
@@ -1912,6 +1961,65 @@ ${cards}
 // ---------------------------------------------------------------------------
 // Lauf
 // ---------------------------------------------------------------------------
+
+if (args.includes("--vergleich")) {
+  writeComparison();
+  process.exit(0);
+}
+
+function writeComparison() {
+  const refDir = path.resolve(root, argValue("--referenz", "design/spiegel-lokal/referenz"));
+  const outDir = path.resolve(root, argValue("--out", "design/spiegel-lokal"));
+  if (underDir(outDir, path.resolve(root, "design/spiegel"))) {
+    console.error("Abbruch: Der Vergleich enthält Screenshots und gehört nicht ins getrackte design/spiegel/.");
+    process.exit(1);
+  }
+  fs.mkdirSync(outDir, { recursive: true });
+  const windows = [];
+  for (const ref of REFERENCES) {
+    if (ONLY.length && !ONLY.includes(ref.id)) continue;
+    const shot = path.join(refDir, ref.ref);
+    if (!fs.existsSync(shot)) {
+      console.log(`  ${ref.id}: Screenshot fehlt (${shot}), übersprungen`);
+      continue;
+    }
+    const size = pngSize(shot);
+    const env = new Env();
+    let stage;
+    try {
+      env.boot();
+      ref.build(env);
+      stage = renderStage(env.ev("Mock.dumpUI()"), { only: [ref.frame], title: ref.id, keepCheck: false });
+    } finally {
+      env.close();
+    }
+    const page = `ref-${ref.id}.html`;
+    fs.writeFileSync(path.join(outDir, page), referenceHtml(ref, stage, size), "utf8");
+    windows.push({ id: ref.id, title: ref.title, page, shot: path.relative(outDir, shot).replace(/\\/g, "/"), ...size });
+    for (const w of stage.warnings) console.log(`  ${ref.id}: ${w}`);
+    console.log(`  ${page}: ${stage.count} Teile, Fenster ${Math.round(stage.focus.w)}x${Math.round(stage.focus.h)} Punkt`);
+  }
+  fs.writeFileSync(path.join(outDir, "vergleich.html"), comparisonHtml(windows, VERSION), "utf8");
+  console.log(`Vergleichsseite: ${path.join(outDir, "vergleich.html")}`);
+}
+
+// Eine Bühne genau in der Größe des Screenshots, ohne Bedienleiste: so lassen sich beide übereinander legen
+function referenceHtml(ref, s, size) {
+  const k = ref.scale;
+  const left = ref.anchor[0] - s.focus.x * k;
+  const top = ref.anchor[1] - s.focus.y * k;
+  return `<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Spiegel ${esc(ref.title)}</title>
+<style>${CSS}
+${GFX.fontFaceCss?.() || ""}
+html,body{margin:0;padding:0;width:${size.w}px;height:${size.h}px;overflow:hidden}
+.shot{position:relative;width:${size.w}px;height:${size.h}px;overflow:hidden;background:#27402a}
+.shot .box{position:absolute;left:${num(left)}px;top:${num(top)}px;width:${s.w}px;height:${s.h}px;transform:scale(${k});transform-origin:0 0}</style></head>
+<body>${GFX.defsHtml?.() || ""}<div class="shot"><div class="box">
+${s.html}
+</div></div></body></html>
+`;
+}
 
 fs.mkdirSync(OUT, { recursive: true });
 const done = [];

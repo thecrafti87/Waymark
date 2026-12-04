@@ -640,6 +640,36 @@ function frameMethods:SetClampRectInsets(l, r, t, b) self._clampInsets = { l, r,
 function frameMethods:SetSnapToPixelGrid(flag) self._snapGrid = flag and true or false end
 function frameMethods:SetTexelSnappingBias(bias) self._snapBias = bias end
 
+-- Mock.measure(text, schriftpfad, größe) -> Breite: setzt nur der Frame-Spiegel (echte Schrift); im Probelauf bleibt sie leer.
+local function fontPathOf(self)
+  if self._fontPath then return self._fontPath end
+  local font = self._fontObject
+  if type(font) == "string" then font = _G[font] end
+  if type(font) ~= "table" and type(self._inherits) == "string" then font = _G[self._inherits] end
+  return type(font) == "table" and font.path or "Fonts\\FRIZQT__.TTF"
+end
+
+-- Breite und Zeilenzahl (Umbruch an Leerzeichen) einer Zeile mit der echten Schrift; nil, wenn nicht messbar
+local function measureLine(self, line, size)
+  if not M.measure then return nil end
+  local path = fontPathOf(self)
+  local width = M.measure(line, path, size)
+  if not width then return nil end
+  local count = 1
+  if self._wordWrap ~= false and self._w and self._w > 0 then
+    local space, used = M.measure(" ", path, size), 0
+    for word in line:gmatch("[^ ]+") do
+      local w = M.measure(word, path, size)
+      if used > 0 and used + space + w > self._w + 0.5 then
+        count, used = count + 1, w
+      else
+        used = used > 0 and used + space + w or w
+      end
+    end
+  end
+  return width, count
+end
+
 -- Schätzung der Textmaße wie im Frame-Spiegel (tools/render-ui.mjs): Zeichenbreite 0,55 Schriftgrößen, Zeilenhöhe 1,2 Schriftgrößen
 local function fontSizeOf(self)
   if self._fontSize then return self._fontSize end
@@ -661,15 +691,20 @@ local function textLines(self)
   local lines = 0
   local widest = 0
   for line in (text .. "\n"):gmatch("(.-)\n") do
-    local chars = 0
-    for _ in line:gmatch("[\0-\127\194-\244][\128-\191]*") do chars = chars + 1 end
-    local w = chars * 0.55 * size
-    if w > widest then widest = w end
-    if self._wordWrap ~= false and self._w and self._w > 0 then
-      lines = lines + math.max(1, math.ceil(w / self._w))
+    local w, real = measureLine(self, line, size)
+    if w then
+      lines = lines + real
     else
-      lines = lines + 1
+      local chars = 0
+      for _ in line:gmatch("[\0-\127\194-\244][\128-\191]*") do chars = chars + 1 end
+      w = chars * 0.55 * size
+      if self._wordWrap ~= false and self._w and self._w > 0 then
+        lines = lines + math.max(1, math.ceil(w / self._w))
+      else
+        lines = lines + 1
+      end
     end
+    if w > widest then widest = w end
   end
   if self._maxLines and self._maxLines > 0 and lines > self._maxLines then lines = self._maxLines end
   return lines, size, widest
@@ -677,7 +712,8 @@ end
 
 function frameMethods:GetStringHeight()
   local lines, size = textLines(self)
-  return math.floor(lines * size * 1.2 + 0.5)
+  local factor = M.lineFactor and M.lineFactor(fontPathOf(self), size) or 1.2
+  return math.floor(lines * size * factor + 0.5)
 end
 
 function frameMethods:GetStringWidth()
@@ -2162,6 +2198,8 @@ local function installCommon()
     elseif string.find(name, "search-border", 1, true) then w, h = 8, 22
     elseif string.find(name, "magnifyingglass", 1, true) then w, h = 12, 12
     end
+    -- Der Frame-Spiegel setzt die echten Größen (Mock.atlasSizes)
+    if M.atlasSizes and M.atlasSizes[name] then w, h = M.atlasSizes[name].w, M.atlasSizes[name].h end
     -- Ausschnitt im Bild: bewusst schief gewählt, damit ein Spiegeln im Probelauf zu erkennen ist
     -- Mock.atlasNoTexCoord = true: weder die Atlas-Info noch GetTexCoord liefern Texturkoordinaten
     if M.atlasNoTexCoord then return { width = w, height = h } end
