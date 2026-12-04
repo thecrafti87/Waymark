@@ -842,7 +842,7 @@ end
 local function build()
   ui.editBoxes = {}
   ui.slotButtons = {}
-  local frame, _, win = Theme.newWindow("GoalHubGearPlanner", UIParent, { head = true, title = true, close = true, alpha = 0.97, titleY = -12,
+  local frame, _, win = Theme.newWindow("GoalHubGearPlanner", UIParent, { sheet = true, head = true, title = true, close = true, alpha = 0.97, titleY = -12,
     onClose = function()
       ui.frame:Hide()
     end })

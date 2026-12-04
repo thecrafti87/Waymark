@@ -2247,7 +2247,7 @@ end
 
 local function build()
   ui.editBoxes = {}
-  local frame, _, win = Theme.newWindow("GoalHubGoalWizard", UIParent, { head = true, title = true, close = true, alpha = 0.97, titleY = -12,
+  local frame, _, win = Theme.newWindow("GoalHubGoalWizard", UIParent, { sheet = true, head = true, title = true, close = true, alpha = 0.97, titleY = -12,
     onClose = function()
       closeWindow()
     end })
@@ -2276,6 +2276,11 @@ local function build()
   end)
   ui.title = win.title
   ui.stepText = makeText(frame, "note")
+  if Theme.refined() then
+    ui.stepText.goalhubSurface = "leather" -- steht in der Kopfleiste aus Leder, nicht auf dem Pergament darunter
+    Theme.setFont(ui.stepText, "note")
+    Theme.textColor(ui.stepText, "muted")
+  end
   if warm then
     ui.stepText:SetPoint("RIGHT", frame, "TOPRIGHT", -30, -13)
   else
@@ -2288,7 +2293,7 @@ local function build()
     ui.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
   end
   ui.steps = Theme.steps(frame, 3, CONTENT_W) -- Schrittanzeige (klassisch unsichtbar: dort steht "Schritt 1 von 3")
-  ui.steps:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -31)
+  ui.steps:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, Theme.refined() and -35 or -31) -- "Veredelt": unter der Oberkante des Pergaments
   ui.heading = makeText(frame, "heading")
   ui.heading:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -40)
   ui.heading:SetWidth(CONTENT_W)
@@ -2429,7 +2434,7 @@ local function build()
     ui.live:SetPoint("TOPLEFT", ui.content, "TOPLEFT", 0, -240)
     ui.live:SetWidth(CONTENT_W)
   end
-  Compat.callMethod(ui.live, "SetFontObject", Theme.font(warm and "bodyStrong" or "rowTitle"))
+  Compat.callMethod(ui.live, "SetFontObject", Theme.font(warm and "bodyStrong" or "rowTitle", ui.live))
   Theme.textColor(ui.live, "live")
   pcall(ui.live.SetWordWrap, ui.live, true)
 

@@ -287,6 +287,27 @@ local STATIONS = {
     end
     return station
   end)(),
+  {
+    -- "Veredelt": das zweite Lesezeichen der Einstellungen
+    key = "menu_helps", hub = true, optional = true, -- gibt es nur in "Veredelt": sonst gar nicht erst in der Liste
+    title = function()
+      return string.format(L.setPageHelps, 16)
+    end,
+    available = function()
+      return Theme.refined()
+    end,
+    open = function()
+      Hub.openMenu()
+      Hub.showSettingsPage(2)
+    end,
+    close = function()
+      Hub.showSettingsPage(1)
+      Hub.closeMenus()
+    end,
+    shown = function()
+      return Hub.ui.menu ~= nil and Hub.ui.menu:IsShown() == true
+    end,
+  },
 }
 Showcase.stations = STATIONS
 
@@ -738,7 +759,7 @@ function Showcase.start()
     end
     if okAvail and available then
       r.list[#r.list + 1] = station
-    else
+    elseif not station.optional then
       record(station, "skipped")
     end
   end

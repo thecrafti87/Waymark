@@ -563,7 +563,7 @@ function Diagnose.reportText(wanted, happened, block)
     version = ok and Compat.str(version) or nil
     game = version and (version .. " (" .. (Compat.str(build) or "?") .. ")") or nil
   end
-  local look = ns.db and ns.db.settings and ns.db.settings.look or "book"
+  local look = ns.db and ns.db.settings and ns.db.settings.look or "refined"
   local parts = {
     string.format(E.bugHeadVersion, ns.version),
     string.format(E.bugHeadGame, game or "?"),

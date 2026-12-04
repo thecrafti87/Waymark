@@ -405,7 +405,7 @@ Skin.DIVIDER_ALPHA = 0.6
 function Skin.divider(parent, width, maxHeight, alpha)
   local holder = CreateFrame("Frame", nil, parent)
   holder:SetSize(width, Theme.pixel(1, parent))
-  local r, g, b = Theme.rgba("goldEdge")
+  local r, g, b = Theme.rgba("goldEdge", nil, parent)
   alpha = alpha or Skin.DIVIDER_ALPHA
   holder.left = unsnap(newTex(holder, "ARTWORK", 1))
   holder.left:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
@@ -453,6 +453,185 @@ function Skin.fadeIn(frame, duration)
   frame.goalhubFadeIn = play
   frame:HookScript("OnShow", play)
   return play
+end
+
+---------------------------------------------------------------------------
+-- "Veredelt": Rahmen mit Eckbeschlägen, Pergament, Hauptfenster (eigene Formen aus Flächen, keine Grafik des Spiels)
+---------------------------------------------------------------------------
+
+Skin.CORNER_LONG, Skin.CORNER_THICK, Skin.CORNER_OUT = 15, 3, 3
+
+local function levelOf(frame)
+  local ok, current = pcall(frame.GetFrameLevel, frame)
+  return (ok and type(current) == "number") and current or 1
+end
+
+-- Goldrahmen um ein Fenster: außen eine schwarze Linie, 2 Punkt Gold, innen eine feine zweite Linie, an jeder Ecke ein Beschlag aus zwei
+-- Goldstreifen, der leicht übersteht. lift: um wie viele Ebenen der Rahmen über dem Fenster liegt. Liefert dieselben Felder wie Skin.smallMetal
+-- (pad, outer, fitOut, onFit), damit Fenster und Felder daneben (Dock) gleich damit umgehen. Kleine Fenster (unter 80) bekommen keine Beschläge.
+function Skin.refinedFrame(frame, lift)
+  local holder = CreateFrame("Frame", nil, frame)
+  holder:SetAllPoints(frame)
+  holder.goalhubSurface = "leather"
+  pcall(holder.SetFrameLevel, holder, levelOf(frame) + (lift or 2))
+  local out, long, thick = Skin.CORNER_OUT, Skin.CORNER_LONG, Skin.CORNER_THICK
+  local parts = { holder = holder, refined = true, simple = true, pad = 0, outer = out + 1, fitOut = 0, thickness = 2, corner = long, corners = {} }
+  parts.outline = Theme.ring(holder, frame, "OVERLAY", 1, "outline", 1)
+  local function box(inset, thickness, role)
+    local t = Theme.pixel(thickness, frame)
+    for _, spec in ipairs({
+      { "TOPLEFT", inset, -inset, "TOPRIGHT", -inset, -inset, false }, { "BOTTOMLEFT", inset, inset, "BOTTOMRIGHT", -inset, inset, false },
+      { "TOPLEFT", inset, -inset, "BOTTOMLEFT", inset, inset, true }, { "TOPRIGHT", -inset, -inset, "BOTTOMRIGHT", -inset, inset, true } }) do
+      local tex = unsnap(newTex(holder, "OVERLAY", 2))
+      tex:SetPoint(spec[1], frame, spec[1], spec[2], spec[3])
+      tex:SetPoint(spec[4], frame, spec[4], spec[5], spec[6])
+      if spec[7] then
+        tex:SetWidth(t)
+      else
+        tex:SetHeight(t)
+      end
+      Theme.fill(tex, role)
+    end
+  end
+  box(0, 2, "frameGold")
+  box(3, 1, "frameInner")
+  for _, spec in ipairs({ { "TOPLEFT", -out, out }, { "TOPRIGHT", out, out }, { "BOTTOMLEFT", -out, -out }, { "BOTTOMRIGHT", out, -out } }) do
+    for _, size in ipairs({ { long, thick }, { thick, long } }) do
+      local tex = unsnap(newTex(holder, "OVERLAY", 3))
+      tex:SetSize(size[1], size[2])
+      tex:SetPoint(spec[1], frame, spec[1], spec[2], spec[3])
+      Theme.fill(tex, "corner")
+      parts.corners[#parts.corners + 1] = tex
+    end
+  end
+  function parts.fit()
+    local okW, w = pcall(frame.GetWidth, frame)
+    local okH, h = pcall(frame.GetHeight, frame)
+    local small = (okW and type(w) == "number" and w > 0 and w < 80) or (okH and type(h) == "number" and h > 0 and h < 80)
+    for _, tex in ipairs(parts.corners) do
+      tex:SetShown(not small)
+    end
+    if parts.onFit then
+      parts.onFit(parts.fitOut, false)
+    end
+  end
+  parts.fit()
+  pcall(frame.HookScript, frame, "OnSizeChanged", function()
+    parts.fit()
+  end)
+  pcall(frame.HookScript, frame, "OnShow", function()
+    parts.fit()
+  end)
+  pcall(frame.SetClampRectInsets, frame, -parts.outer, parts.outer, parts.outer, -parts.outer)
+  return parts
+end
+
+-- Ein Pergamentblatt: Verlauf, dunkler Rand, heller Streifen und eine zweite feine Linie. Die Flächen gehören frame; das Blatt sitzt mit den
+-- Abständen x1, y1 (links oben) und x2, y2 (rechts unten) an anchor. Liefert { face, parts, SetShown }.
+function Skin.sheet(frame, anchor, x1, y1, x2, y2)
+  local list = {}
+  local function tex(sub)
+    local t = unsnap(newTex(frame, "BACKGROUND", sub))
+    t.goalhubSurface = "paper"
+    list[#list + 1] = t
+    return t
+  end
+  local face = tex(-3)
+  face:SetPoint("TOPLEFT", anchor, "TOPLEFT", x1, y1)
+  face:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", x2, y2)
+  Theme.gradient(face, "VERTICAL", "sheetBottom", "sheetTop")
+  local function lines(inset, thickness, role, sub)
+    local top, bottom, left, right = tex(sub), tex(sub), tex(sub), tex(sub)
+    top:SetPoint("TOPLEFT", face, "TOPLEFT", inset, -inset)
+    top:SetPoint("TOPRIGHT", face, "TOPRIGHT", -inset, -inset)
+    top:SetHeight(thickness)
+    bottom:SetPoint("BOTTOMLEFT", face, "BOTTOMLEFT", inset, inset)
+    bottom:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", -inset, inset)
+    bottom:SetHeight(thickness)
+    left:SetPoint("TOPLEFT", face, "TOPLEFT", inset, -inset)
+    left:SetPoint("BOTTOMLEFT", face, "BOTTOMLEFT", inset, inset)
+    left:SetWidth(thickness)
+    right:SetPoint("TOPRIGHT", face, "TOPRIGHT", -inset, -inset)
+    right:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", -inset, inset)
+    right:SetWidth(thickness)
+    for _, t in ipairs({ top, bottom, left, right }) do
+      Theme.fill(t, role)
+    end
+  end
+  lines(0, Theme.pixel(1, frame), "sheetEdge", -1)
+  lines(1, 2, "sheetLight", -2)
+  lines(3, Theme.pixel(1, frame), "sheetLine", -2)
+  return {
+    face = face, textures = list,
+    SetShown = function(_, shown)
+      for _, t in ipairs(list) do
+        t:SetShown(shown and true or false)
+      end
+    end,
+  }
+end
+
+-- Das Porträt in "Veredelt": rund mit goldenem Ring (zwei Scheiben mit der Rundmaske des Spiels, wie beim Porträt von "Dunkel")
+function Skin.refinedPortrait(frame, size, x, y)
+  local parts = {}
+  local function disc(layer, sub, s)
+    local tex = newTex(frame, layer, sub)
+    tex:SetSize(s, s)
+    tex:SetPoint("CENTER", frame, "TOPLEFT", x, y)
+    local okMask, mask = pcall(frame.CreateMaskTexture, frame)
+    if okMask and type(mask) == "table" then
+      pcall(mask.SetTexture, mask, PORTRAIT_MASK)
+      pcall(mask.SetAllPoints, mask, tex)
+      pcall(tex.AddMaskTexture, tex, mask)
+    end
+    return tex, okMask and mask or nil
+  end
+  parts.ring = disc("ARTWORK", 0, size + 6)
+  Theme.fill(parts.ring, "tabOnEdge")
+  parts.tex, parts.mask = disc("ARTWORK", 1, size)
+  parts.update = function()
+    if type(_G.SetPortraitTexture) == "function" then
+      pcall(_G.SetPortraitTexture, parts.tex, "player")
+    end
+  end
+  parts.update()
+  return parts
+end
+
+-- Das Hauptfenster in "Veredelt": Leder mit Goldrahmen, Porträt links, Lesezeichen (Hub), rechts der Name und die Knöpfe. Das Pergament der
+-- rechten Spalte legt Hub darauf. Liefert dieselben Felder wie Skin.book, soweit Hub sie nutzt.
+local function refinedBook(frame, geo, onClose)
+  frame:SetSize(geo.W, geo.H)
+  frame.goalhubSurface = "leather"
+  local parts = {}
+  parts.base = newTex(frame, "BACKGROUND", -8)
+  parts.base:SetAllPoints(frame)
+  Theme.gradient(parts.base, "VERTICAL", "surfaceBottom", "surface", 1, 0.98)
+  parts.headLine = unsnap(newTex(frame, "BACKGROUND", -6))
+  parts.headLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -geo.HEAD)
+  parts.headLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -geo.HEAD)
+  parts.headLine:SetHeight(Theme.pixel(1, frame))
+  Theme.fill(parts.headLine, "frameGold")
+  parts.metal = Skin.refinedFrame(frame, 40)
+  parts.portrait = Skin.refinedPortrait(frame, 46, 40, -math.floor(geo.HEAD / 2))
+  parts.close = Skin.close(frame, function()
+    if onClose then
+      onClose()
+    else
+      frame:Hide()
+    end
+  end, 26)
+  parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -math.floor((geo.HEAD - 26) / 2))
+  Skin.raise(parts.close, frame)
+  parts.titleHost = CreateFrame("Frame", nil, frame)
+  parts.titleHost:SetSize(110, 22)
+  parts.titleHost:SetPoint("RIGHT", parts.close, "LEFT", -38, 0)
+  Skin.raise(parts.titleHost, frame)
+  parts.title = Theme.text(parts.titleHost, "headNote")
+  parts.title:SetJustifyH("RIGHT")
+  parts.title:SetPoint("RIGHT", parts.titleHost, "RIGHT", 0, 0)
+  Skin.fadeIn(frame)
+  return parts
 end
 
 ---------------------------------------------------------------------------
@@ -748,6 +927,11 @@ function Skin.help(parent, tipFn, size)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(size, size)
   b.goalhubIsHelp = true
+  local topRole, bottomRole = "btnTop", "btnBottom"
+  if Theme.refined() then
+    b.goalhubSurface = "leather"
+    topRole, bottomRole = "quietTop", "quietBottom"
+  end
   local edge = newTex(b, "BACKGROUND", -4)
   edge:SetAllPoints(b)
   Theme.fill(edge, "outline")
@@ -758,7 +942,7 @@ function Skin.help(parent, tipFn, size)
   local face = newTex(b, "BACKGROUND", -2)
   face:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
   face:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
-  Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop")
+  Theme.gradient(face, "VERTICAL", bottomRole, topRole)
   local label = Theme.text(b, "btnSmall")
   label:SetJustifyH("CENTER")
   label:SetPoint("CENTER", b, "CENTER", 0, 0)
@@ -788,7 +972,7 @@ function Skin.help(parent, tipFn, size)
     end
   end
   local function paintFace()
-    Theme.gradient(face, "VERTICAL", "btnBottom", "btnTop", (b.goalhubHover or b.goalhubPinned) and 1.25 or 1)
+    Theme.gradient(face, "VERTICAL", bottomRole, topRole, (b.goalhubHover or b.goalhubPinned) and 1.25 or 1)
   end
   -- 0.11.1: GLOBAL_MOUSE_DOWN hört nur zu, solange der Tooltip angeheftet ist (vorher lauschte jedes "?" dauerhaft auf jeden Mausklick)
   local function listen(on)
@@ -1114,6 +1298,9 @@ Skin.HEAD_LINE_ALPHA = 0.5
 
 function Skin.book(frame, geo, onClose)
   geo = geo or Skin.GEO
+  if Theme.refined() then
+    return refinedBook(frame, geo, onClose)
+  end
   frame:SetSize(geo.W, geo.H)
   local parts = {}
   parts.base = newTex(frame, "BACKGROUND", -8)
@@ -1173,6 +1360,9 @@ end
 -- Gibt einem vorhandenen kleinen Knopf (Theme.button der Art "icon") das Aussehen des roten Schließen-Knopfes des Spiels (0.10.1: auch für
 -- Knöpfe, die ein Fenster selbst baut). Fehlt der Atlas, bleibt der Knopf, wie er ist.
 function Skin.skinClose(button)
+  if Theme.refined() then
+    return button -- "Veredelt": der Schließen-Knopf ist ein brauner Knopf mit Goldrand wie die übrigen
+  end
   if has(A.exit) then
     if button.goalhubFace then
       button.goalhubFace:Hide()
@@ -1441,7 +1631,27 @@ function Skin.section(parent, text, count, tone)
   end
   holder.Set = function(self, newText, newCount, newTone)
     local role = TONES[newTone or "green"] or TONES.green
-    if Theme.book() then
+    if Theme.refined() then
+      -- "Veredelt": auf Pergament eine rotbraune Überschrift mit auslaufender Linie, auf Leder ein auslaufendes Band mit goldener Kante
+      local paper = Theme.onPaper(self)
+      self.shade:Hide()
+      self.top:Hide()
+      self.bottom:Hide()
+      self.body:SetShown(not paper)
+      self.notch:SetShown(not paper)
+      if paper then
+        if not self.line then
+          self.line = newTex(self, "BORDER", 1)
+          self.line:SetHeight(1)
+        end
+      else
+        local r, g, b = Theme.rgba("bandBg")
+        Compat.gradient(self.body, "HORIZONTAL", { r, g, b, 1 }, { r, g, b, 0 })
+        Theme.fill(self.notch, "tabOnEdge", 1)
+      end
+      Theme.textColor(self.label, "title")
+      Theme.textColor(self.countText, "title")
+    elseif Theme.book() then
       -- 0.11.1 "Dunkel": ein einheitlicher gedämpfter Dunkelton (etwas heller als die Karte) mit Goldschrift; die Farbe des Tons bleibt nur als
       -- 3 Punkt breiter Streifen am linken Rand (er ersetzt die frühere dunkle Kerbe)
       Theme.fill(self.body, "bandBg")
@@ -1454,6 +1664,18 @@ function Skin.section(parent, text, count, tone)
     end
     self.label:SetText(newText or "")
     self.countText:SetText(newCount or "")
+    if self.line then
+      local width = self.label:GetStringWidth()
+      if type(width) ~= "number" or width ~= width or width <= 0 then
+        width = 120
+      end
+      local from = (self.fold and 22 or 10) + math.ceil(width) + 8
+      self.line:ClearAllPoints()
+      self.line:SetPoint("LEFT", self, "LEFT", from, 0)
+      self.line:SetPoint("RIGHT", self.countText, "LEFT", -8, 0)
+      local r, g, b = Theme.rgba("sheetEdge", nil, self.line)
+      Compat.gradient(self.line, "HORIZONTAL", { r, g, b, 0.9 }, { r, g, b, 0 })
+    end
   end
   holder:Set(text, count, tone)
   return holder
@@ -1495,6 +1717,9 @@ end
 Skin.SEARCH_INSET = 20
 
 function Skin.search(edit)
+  if Theme.refined() then
+    return false -- "Veredelt": das schlichte Feld (auf Pergament hell mit dunkler Schrift)
+  end
   for _, name in ipairs({ A.searchLeft, A.searchRight, A.searchMiddle, A.searchGlass }) do
     if not has(name) then
       return false
