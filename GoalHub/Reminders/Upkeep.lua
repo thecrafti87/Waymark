@@ -12,13 +12,19 @@ local Reminders = ns.Reminders
 local Upkeep = { state = nil, lastCheck = nil }
 ns.Upkeep = Upkeep
 
-local EVENTS = { "PLAYER_REGEN_ENABLED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED" }
+local EVENTS = { "PLAYER_REGEN_ENABLED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED", "ZONE_CHANGED_NEW_AREA" }
 local PIECE_LIMIT = 20 -- Prozent
 local AVERAGE_LIMIT = 40
 local AMMO_LIMIT = 200
 local MIN_GAP = 60 -- Sekunden zwischen zwei Prüfungen nach Kampfende
 local SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 local AMMO_SLOT = 0
+
+-- Ist beim Jäger die Munition knapp (nach der letzten Prüfung)?
+function Upkeep.ammoLow()
+  local state = Upkeep.state
+  return state ~= nil and state.char == ns.charKey() and state.ammo ~= nil and state.ammo < AMMO_LIMIT
+end
 
 -- Liest Haltbarkeit und Munition des aktuellen Charakters. Im Kampf wird nichts gelesen.
 function Upkeep.check()
@@ -52,6 +58,9 @@ function Upkeep.check()
     state.ammo = okAmmo and Compat.num(ammo) or nil
   end
   Upkeep.state = state
+  if ns.Ammo and state.ammo and state.ammo < AMMO_LIMIT then
+    ns.Ammo.refresh() -- nächster Händler für die Erinnerung (nur außerhalb des Kampfes, siehe oben)
+  end
   Reminders.invalidate()
 end
 
@@ -70,8 +79,12 @@ local function run(ctx)
     }
   end
   if state.ammo and state.ammo < AMMO_LIMIT then
+    local text = string.format(L.remindAmmo, state.ammo)
+    -- nur der gemerkte Stand (die Liste liest nichts aus dem Spiel)
+    local sentence = ns.Ammo and ns.Ammo.isHunter() and ns.Ammo.sentence(ns.Ammo.last) or nil
     out[#out + 1] = {
-      key = "upkeep:ammo:" .. ctx.me .. ":" .. day, text = string.format(L.remindAmmo, state.ammo),
+      key = "upkeep:ammo:" .. ctx.me .. ":" .. day, text = sentence and (text .. " " .. sentence) or text,
+      vendor = sentence and ns.Ammo.last.nearest or nil, base = sentence and text or nil, sentence = sentence,
       char = ctx.me, urgent = state.ammo < 50, kind = "buy", minutes = 5, benefit = 40,
     }
   end
@@ -129,6 +142,16 @@ end
 
 function handlers.UPDATE_INVENTORY_DURABILITY()
   request() -- repariert oder abgenutzt
+end
+
+function handlers.ZONE_CHANGED_NEW_AREA()
+  -- neues Gebiet: der nächste Munitionshändler ist ein anderer
+  if Upkeep.ammoLow() then
+    -- ohne die Minuten-Sperre von request(): nur Position und Händler, nie im Kampf (refresh prüft das)
+    ns.schedule("ammozone", 2, function()
+      ns.Ammo.refresh()
+    end)
+  end
 end
 
 function handlers.BAG_UPDATE_DELAYED()

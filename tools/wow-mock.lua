@@ -2359,7 +2359,14 @@ local function installCommon()
   end
   function GetInventoryItemCount(unit, slot)
     read()
-    if slot == 0 then return maybeSecret(W.ammo) end
+    if slot == 0 then
+      -- Nur im Simulator (tools/simulator setzt SIM) ohne eigenen Wert: knappe Munition, damit "Munition kaufen" zu sehen ist
+      if W.ammo == nil and rawget(_G, "SIM") then
+        if not M.simPlace then M.simPlace, M.playerMap = true, { map = 1411, x = 0.52, y = 0.45 } end -- in Durotar, dort kennt die Liste Händler
+        return 150
+      end
+      return maybeSecret(W.ammo)
+    end
     return 1
   end
 end
@@ -2903,6 +2910,15 @@ local function installMap(opts)
     end,
     ClearUserWaypoint = function() read() M.userWaypoint = nil M.waypointCalls[#M.waypointCalls + 1] = "clear" end,
   }
+  -- Munitionshändler: Kartenname, Elternkarte und Kartengröße in Yard (Beispielwerte). opts.noMapSize / opts.noMapInfo lassen sie fehlen.
+  M.mapInfo = { [1413] = { name = "Brachland", parentMapID = 1414 }, [1411] = { name = "Durotar", parentMapID = 1414 }, [1454] = { name = "Orgrimmar", parentMapID = 1414 } }
+  M.mapSize = { [1413] = { 10000, 6700 }, [1411] = { 5300, 3500 }, [1454] = { 1400, 940 } }
+  if not opts.noMapInfo then
+    C_Map.GetMapInfo = function(map) read() return M.mapInfo[map] end
+  end
+  if not opts.noMapSize then
+    C_Map.GetMapWorldSize = function(map) read() local s = M.mapSize[map] if s then return s[1], s[2] end return nil end
+  end
   if not opts.noGetWaypoint then
     C_Map.GetUserWaypoint = function()
       read()

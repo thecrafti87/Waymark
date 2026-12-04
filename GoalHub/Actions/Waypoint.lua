@@ -75,14 +75,19 @@ function Waypoint.isOwn(ref)
   return o ~= nil and type(ref) == "table" and o.ref ~= nil and o.ref.kind == ref.kind and o.ref.id == ref.id
 end
 
+-- Muss vor dem Setzen gefragt werden? Liegt ein Punkt auf der Karte, den GoalHub nicht gesetzt hat (der Spieler selbst), oder lässt sich das
+-- nicht prüfen (keine Lese-Funktion), ersetzt GoalHub ihn nicht still.
+function Waypoint.needsConfirm()
+  return Waypoint.available() and (not canVerify() or (Compat.getUserWaypoint() ~= nil and not Waypoint.current()))
+end
+
 -- Setzt den Punkt. Liefert true, sonst false und den Schlüssel des Grundes in Locale.lua.
 function Waypoint.set(map, x, y, label, ref, confirmed)
   if ns.inCombat() then
     return false, "wpCombat"
   end
-  -- Liegt ein Punkt auf der Karte, den GoalHub nicht gesetzt hat (der Spieler selbst), ersetzt GoalHub ihn nicht still: erst fragen
-  -- Lässt sich der vorhandene Punkt nicht prüfen (keine Lese-Funktion), fragt GoalHub ebenfalls nach, statt still zu ersetzen.
-  if not confirmed and ns.Hub and ns.Hub.askWaypoint and Waypoint.available() and (not canVerify() or (Compat.getUserWaypoint() ~= nil and not Waypoint.current())) then
+  -- erst fragen (siehe needsConfirm)
+  if not confirmed and ns.Hub and ns.Hub.askWaypoint and Waypoint.needsConfirm() then
     ns.Hub.askWaypoint(function()
       local ok, key = Waypoint.set(map, x, y, label, ref, true)
       if not ok and key and key ~= "ask" then

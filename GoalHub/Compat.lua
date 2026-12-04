@@ -812,13 +812,43 @@ function Compat.clearUserWaypoint()
   return true
 end
 
--- Wo steht der Spieler? Karte, x, y oder nil (in Instanzen und bei geheimen oder fehlenden Werten liefert das Spiel nichts). Nie im Kampf aufrufen.
-function Compat.playerMapPosition()
+-- Die Karte, auf der der Spieler steht (Nummer) oder nil. Nie im Kampf aufrufen.
+function Compat.bestMap()
   local ok, map = try("C_Map.GetBestMapForUnit", "player")
-  map = ok and num(map) or nil
-  if not map then
+  return ok and num(map) or nil
+end
+
+-- Name und übergeordnete Karte. Annahme, im Spiel prüfen: C_Map.GetMapInfo(karte) liefert { name, parentMapID }.
+function Compat.mapInfo(map)
+  local ok, info = try("C_Map.GetMapInfo", map)
+  if not ok or type(info) ~= "table" then
     return nil
   end
+  local name, parent = str(info.name), num(info.parentMapID)
+  if name == "" then
+    name = nil
+  end
+  if parent == 0 then
+    parent = nil
+  end
+  return name, parent
+end
+
+-- Breite und Höhe der Karte in Yard oder nil. Annahme, im Spiel prüfen: C_Map.GetMapWorldSize(karte) liefert beide Zahlen.
+function Compat.mapWorldSize(map)
+  local ok, width, height = try("C_Map.GetMapWorldSize", map)
+  if not ok then
+    return nil
+  end
+  width, height = num(width), num(height)
+  if not (width and height) or width <= 0 or height <= 0 then
+    return nil
+  end
+  return width, height
+end
+
+-- Position des Spielers auf dieser Karte (x, y von 0 bis 1) oder nil. Nie im Kampf aufrufen.
+function Compat.mapPositionOn(map)
   local got, pos = try("C_Map.GetPlayerMapPosition", map, "player")
   if not got or type(pos) ~= "table" then
     return nil
@@ -831,6 +861,19 @@ function Compat.playerMapPosition()
     end
   end
   if not (x and y) or (x == 0 and y == 0) then
+    return nil
+  end
+  return x, y
+end
+
+-- Wo steht der Spieler? Karte, x, y oder nil (in Instanzen und bei geheimen oder fehlenden Werten liefert das Spiel nichts). Nie im Kampf aufrufen.
+function Compat.playerMapPosition()
+  local map = Compat.bestMap()
+  if not map then
+    return nil
+  end
+  local x, y = Compat.mapPositionOn(map)
+  if not x then
     return nil
   end
   return map, x, y

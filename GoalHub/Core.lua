@@ -519,6 +519,7 @@ local function showHelp()
   ns.print(L.helpGoal)
   ns.print(L.helpGoals)
   ns.print(L.helpFarm)
+  ns.print(L.helpAmmo)
   ns.print(L.helpSet)
   ns.print(L.helpShare)
   ns.print(L.helpShowcase)
@@ -549,6 +550,9 @@ function ns.handleSlash(message)
   elseif word == "weitersagen" or word == "tell" then
     -- 0.17.0: ein lesbarer Text über die Ziele zum Einfügen in Discord oder einen Chat
     ns.ShareWindow.openTell()
+  elseif word == "munition" or word == "ammo" then
+    -- nächster Munitionshändler in den Chat und als Kartenpunkt (nur Jäger)
+    ns.Ammo.command()
   elseif word == "atlas" then
     -- Zeigt, welche Spielgrafiken für das Aussehen Dunkel da sind und welches Aussehen gilt
     ns.Skin.report()

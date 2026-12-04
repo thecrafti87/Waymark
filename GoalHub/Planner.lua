@@ -260,7 +260,8 @@ local function reminderCandidates(out)
   for _, item in ipairs(ns.Reminders.list()) do
     if item.forMe and item.kind and type(item.minutes) == "number" then
       out[#out + 1] = {
-        key = "reminder:" .. item.key, title = item.text, reason = L.planReasonReminder, kind = item.kind,
+        -- mit Zusatzsatz (nächster Munitionshändler) steht der kurze Text oben und der Satz darunter, statt abgeschnitten zu werden
+        key = "reminder:" .. item.key, title = item.base or item.text, reason = item.sentence or L.planReasonReminder, longReason = item.sentence ~= nil, kind = item.kind,
         minutes = Timing.estimate(item.kind, item.minutes, true), benefit = (item.benefit or 40) * (item.urgent and URGENT_BONUS or 1),
         source = "reminder", weight = 1, reminderKey = item.key, urgent = item.urgent,
       }
