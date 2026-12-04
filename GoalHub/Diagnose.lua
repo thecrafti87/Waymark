@@ -277,6 +277,15 @@ local function stepDrops()
   end
 end
 
+-- Munitionshändler: wie viele bekannt, wie viele beim Besuch im Spiel bestätigt
+local function stepAmmo()
+  if not ns.Ammo then
+    add("ammo:vendors", "missing", L.diagAddonNotLoaded)
+    return
+  end
+  add("ammo:vendors", "open", L.diagAmmo .. ": " .. string.format(L.ammoCount, ns.Ammo.counts()))
+end
+
 -- Die Namen der Werte, die das Spiel für die angelegten Gegenstände nennt (nur Namen, höchstens 40):
 -- so lässt sich im Spiel prüfen, welche ITEM_MOD_-Namen Forever nutzt
 local function stepItemStats()
@@ -350,6 +359,7 @@ local STEPS = {
   { "bridges", stepBridges },
   { "pawn", stepPawn },
   { "drops", stepDrops },
+  { "ammo", stepAmmo },
   { "stats", stepItemStats },
   { "events", stepEvents },
   { "showcase", stepShowcase },

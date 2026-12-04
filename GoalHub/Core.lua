@@ -32,6 +32,14 @@ function ns.print(text)
   pcall(print, PREFIX .. tostring(text))
 end
 
+-- Eine Zeile, die selbst mit dem Namen beginnt ("GoalHub merkt sich: ..."): ohne den Doppelpunkt-Vorsatz
+function ns.printNamed(text)
+  if type(print) ~= "function" then
+    return
+  end
+  pcall(print, "|cff4fc3f7GoalHub|r " .. tostring(text))
+end
+
 ---------------------------------------------------------------------------
 -- Geschützt ausführen
 ---------------------------------------------------------------------------
@@ -401,6 +409,8 @@ local function defaults()
     farmPrices = {}, -- 0.9.0: eigene Preise je Gegenstand (Kupfer), gelten für alle Sitzungen dieses Kontos
     farmIgnored = {}, -- 0.9.0: Gegenstände, die in der Farm-Sitzung nicht mitzählen
     recipes = {}, -- 0.16.1: Rezepte aus dem eigenen Berufsfenster (siehe Snapshot.lua, readers.recipeBook), kontoweit, höchstens 1500
+    vendorsSeen = {}, -- beim Besuch gemerkte Munitionshändler (Reminders/AmmoMemory.lua), kontoweit
+    vendorsForgotten = {}, -- vom Spieler vergessene Händler
     shopping = {},
     dismissed = {},
     chars = {},

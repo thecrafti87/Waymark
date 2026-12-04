@@ -1745,6 +1745,13 @@ function M.installMerchantAndMail(opts)
     local e = W.merchantOpen and W.merchant[i]
     return e and maybeSecret(M.link(e.id)) or nil
   end
+  if not opts.noMerchantItemID then
+    function GetMerchantItemID(i)
+      read()
+      local e = W.merchantOpen and W.merchant[i]
+      return e and maybeSecret(e.id) or nil
+    end
+  end
   function GetMerchantItemInfo(i)
     read()
     local e = W.merchantOpen and W.merchant[i]
@@ -2462,6 +2469,13 @@ local function installModern(opts)
       return out
     end,
     GetItemIconByID = function(id) read() local def = M.items[id] return def and def.texture or nil end,
+    -- Gegenstandsklasse ohne Nachladen: ID, Typ, Untertyp, Platz, Symbol, Klasse, Unterklasse (opts.noItemInstant entfernt sie)
+    GetItemInfoInstant = (not opts.noItemInstant) and function(id)
+      read()
+      local def = M.items[id]
+      if not def then return nil end
+      return id, def.type, def.subType, def.equipLoc, def.texture, def.classID, def.subclassID
+    end or nil,
     GetItemCount = countItem,
     -- 0.11.1: "Einzigartig anlegbar" je Gegenstand (def.unique = true); opts.noUniqueness entfernt die Funktion
     GetItemUniquenessByID = (not opts.noUniqueness) and function(id)
@@ -2650,6 +2664,14 @@ local function installAlt(opts)
   end
   installGoalsAlt(opts)
   GetItemInfo = itemInfoValues
+  if not opts.noItemInstant then
+    function GetItemInfoInstant(id)
+      read()
+      local def = M.items[id]
+      if not def then return nil end
+      return id, def.type, def.subType, def.equipLoc, def.texture, def.classID, def.subclassID
+    end
+  end
   function GetItemStats(link, stats)
     read()
     if M.missing[itemIDOf(link)] then return nil end

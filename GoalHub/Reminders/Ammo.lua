@@ -1,8 +1,9 @@
 local ADDON, ns = ...
 
 -- Munitionshändler in der Nähe: "Wo kaufe ich Pfeile oder Kugeln?" (nur für Jäger).
--- Quellen: die eigene Liste Data/Vendors.lua (selbst zusammengestellt, im Spiel ungeprüft) und, nur wenn Questie geladen ist, dessen Händler
--- zur Laufzeit (Bridges.ammoVendors; nichts davon wird gespeichert).
+-- Quellen, in dieser Reihenfolge: beim Besuch gemerkte Händler (Reminders/AmmoMemory.lua), die eigene Liste Data/Vendors.lua (selbst
+-- zusammengestellt, im Spiel ungeprüft) und, nur wenn Questie geladen ist, dessen Händler zur Laufzeit (Bridges.ammoVendors; nichts
+-- davon wird gespeichert).
 -- Regeln: Im Kampf wird nichts gelesen und nichts neu berechnet. Ammo.last merkt den letzten Stand; die Erinnerungsliste liest nur diesen.
 -- Annahme, im Spiel prüfen: Forever nutzt die Karten-Nummern (UiMapID) von Classic Era. Passt eine Nummer nicht, hilft der Gebietsname.
 
@@ -23,6 +24,8 @@ local KIND_BY_ITEM = {
   [2512] = "arrows", [2515] = "arrows", [3030] = "arrows", [11285] = "arrows", [9399] = "arrows", [18042] = "arrows",
   [2516] = "bullets", [2519] = "bullets", [3033] = "bullets", [11284] = "bullets", [5568] = "bullets", [15997] = "bullets",
 }
+
+Ammo.kindByItem = KIND_BY_ITEM
 
 local DIRECTIONS = { "dirN", "dirNE", "dirE", "dirSE", "dirS", "dirSW", "dirW", "dirNW" }
 
@@ -87,14 +90,16 @@ function Ammo.zoneName(map)
 end
 
 local function vendorName(v)
+  if v.name then
+    return v.name -- gemerkt: der Name, den das Spiel genannt hat (Spieldaten, nie übersetzt)
+  end
   return (ns.lang == "de" and v.de) or v.en or v.de or "?"
 end
 Ammo.vendorName = vendorName
 
 -- Wo steht der Spieler? Liefert die Karte der eigenen Liste und, wenn das Spiel sie nennt, die Position (0 bis 1).
 -- In Höhlen und Teilkarten wird zur übergeordneten Karte gegangen.
-local function playerPlace()
-  local zones = data().zones
+local function playerPlace(zones)
   local map = Compat.bestMap()
   local zone
   for _ = 1, 4 do
@@ -135,8 +140,7 @@ local function playerPlace()
 end
 
 -- Abstand jedes Gebiets vom eigenen in Grenzübertritten: { [map] = 0, 1, 2 ... }
-local function depths(start)
-  local zones = data().zones
+local function depths(zones, start)
   local out, queue = { [start] = 0 }, { start }
   local head = 1
   while queue[head] do
@@ -155,20 +159,105 @@ local function depths(start)
   return out
 end
 
--- Eigene Liste plus (nur zur Laufzeit) Questie; eigene Einträge gehen vor
+-- Gemerkte Händler vor der eigenen Liste vor Questie (nur zur Laufzeit); vergessene bleiben aus
 local function allVendors()
-  local out, seen = {}, {}
-  for _, v in ipairs(data().list) do
-    out[#out + 1] = v
-    seen[v.id] = true
-  end
-  local extra = ns.Bridges and ns.Bridges.ammoVendors and ns.Bridges.ammoVendors()
-  for _, v in ipairs(extra or {}) do
-    if not seen[v.id] then
+  local memory = ns.AmmoMemory
+  local seen = memory and memory.seen() or {}
+  local out, byID = {}, {}
+  local function add(v)
+    if byID[v.id] or (memory and memory.isForgotten(v.id)) then
+      return
+    end
+    byID[v.id] = true
+    local own = seen[v.id]
+    if own then
+      -- der Eintrag aus Liste oder Questie, ergänzt um das im Spiel Gesehene
+      out[#out + 1] = {
+        id = v.id, name = own.name, map = own.map, mapName = own.mapName, x = own.x, y = own.y, arrows = own.arrows, bullets = own.bullets,
+        f = (v.f == "N" or (own.A and own.H)) and "N" or (own.A and "A") or "H", confirmed = true, listMap = v.map,
+      }
+    else
       out[#out + 1] = v
     end
   end
+  for _, v in ipairs(data().list) do
+    add(v)
+  end
+  local extra = ns.Bridges and ns.Bridges.ammoVendors and ns.Bridges.ammoVendors()
+  for _, v in ipairs(extra or {}) do
+    add(v)
+  end
+  local rest = {}
+  for id in pairs(seen) do
+    if not byID[id] then
+      rest[#rest + 1] = id
+    end
+  end
+  table.sort(rest)
+  for _, id in ipairs(rest) do
+    local own = seen[id]
+    if own.A or own.H then
+      add({ id = id })
+    end
+  end
   return out
+end
+
+-- Wie viele Händler kennt GoalHub, wie viele davon im Spiel bestätigt?
+function Ammo.counts()
+  local known, confirmed = 0, 0
+  for _, v in ipairs(allVendors()) do
+    known = known + 1
+    if v.confirmed then
+      confirmed = confirmed + 1
+    end
+  end
+  return known, confirmed
+end
+
+-- Die Gebiete der eigenen Liste, ergänzt um Karten gemerkter Händler, die sie nicht kennt (Höhlen, neue Gebiete): diese hängen an
+-- ihrer übergeordneten Karte, falls die Liste sie kennt. Gemerkte Händler bekommen "area" = ihr Gebiet in diesem Netz.
+local function zoneGraph(vendors)
+  local zones = {}
+  for map, zone in pairs(data().zones) do
+    zones[map] = zone
+  end
+  local function link(map, other)
+    local zone, n = zones[map], {}
+    for _, id in ipairs(zone.n or {}) do
+      n[#n + 1] = id
+    end
+    n[#n + 1] = other
+    zones[map] = { de = zone.de, en = zone.en, n = n }
+  end
+  for _, v in ipairs(vendors) do
+    if v.confirmed then
+      local zoneMap = zones[v.map] and v.map or nil
+      local name, parent = Compat.mapInfo(v.map)
+      name = name or v.mapName
+      if not zoneMap and name then
+        for id, zone in pairs(zones) do
+          if zone.de == name or zone.en == name then
+            zoneMap = id
+            break
+          end
+        end
+      end
+      if not zoneMap and v.listMap and zones[v.listMap] then
+        zoneMap = v.listMap -- unbekannte Karte, aber der Händler steht in der eigenen Liste: dessen Gebiet gilt
+      end
+      if not zoneMap then
+        zoneMap = v.map
+        zones[zoneMap] = { de = name, en = name, n = {} }
+        if parent and zones[parent] then
+          link(zoneMap, parent)
+          link(parent, zoneMap)
+        end
+      end
+      v.area = zoneMap
+    end
+  end
+  return zones
 end
 
 local function directionKey(dx, dy)
@@ -198,28 +287,52 @@ local function better(a, b)
 end
 
 local function compute()
-  local zone, gameMap, px, py = playerPlace()
+  local vendors = allVendors()
+  local zones = zoneGraph(vendors)
+  -- zuerst nur die eigene Liste: eine gelernte Teilkarte (Höhle) darf das umgebende Gebiet nicht verdrängen
+  local zone, gameMap, px, py = playerPlace(data().zones)
+  if not zone then
+    zone, gameMap, px, py = playerPlace(zones)
+  end
+  -- die Karte, auf der der Spieler wirklich steht: gemerkte Händler darauf werden dort gemessen
+  local here = Compat.bestMap()
+  local hx, hy
+  if here then
+    hx, hy = Compat.mapPositionOn(here)
+  end
   local result = { list = {}, nearest = nil, zone = zone }
   if not zone then
     result.noPlace = true
     return result
   end
-  local near = depths(zone)
+  local near = depths(zones, zone)
   local mine, kind = side(), wantedKind()
-  local width, height = Compat.mapWorldSize(gameMap)
   local found, lowest = {}, nil
-  for _, v in ipairs(allVendors()) do
-    local depth = near[v.map]
+  for _, v in ipairs(vendors) do
+    local onHere = v.confirmed and v.map == here
+    local depth = onHere and 0 or near[v.area or v.map]
     local usable = v.f == "N" or (mine ~= nil and v.f == mine)
     local fits = not kind or v[kind] == true
     if depth and usable and fits and type(v.x) == "number" and type(v.y) == "number" then
+      -- Die eigene Liste nutzt ihre Kartennummern (im eigenen Gebiet gilt die des Spiels); gemerkte tragen schon die echte
+      local map = (not v.confirmed and v.map == zone) and gameMap or v.map
+      local zoneName = Ammo.zoneName(map)
+      if zoneName == tostring(map) and v.mapName then
+        zoneName = v.mapName
+      end
       local row = {
-        id = v.id, name = vendorName(v), map = v.map == zone and gameMap or v.map, x = v.x / 100, y = v.y / 100,
-        depth = depth, zone = Ammo.zoneName(v.map == zone and gameMap or v.map), arrows = v.arrows, bullets = v.bullets, questie = v.questie,
+        id = v.id, name = vendorName(v), map = map, x = v.x / 100, y = v.y / 100,
+        depth = depth, zone = zoneName, arrows = v.arrows, bullets = v.bullets, questie = v.questie, confirmed = v.confirmed,
       }
-      if depth == 0 and px and py then
+      -- gemessen wird nur auf derselben Karte (sonst passen die Koordinaten nicht zusammen)
+      local fromX, fromY, on = px, py, gameMap
+      if onHere then
+        fromX, fromY, on = hx, hy, here
+      end
+      if depth == 0 and fromX and fromY and map == on then
+        local width, height = Compat.mapWorldSize(on)
         -- ohne Kartengröße zählt das Seitenverhältnis der Karten (3:2); dann gibt es eine Richtung, aber keine Meter
-        local dx, dy = (row.x - px) * (width or 1.5), (row.y - py) * (height or 1)
+        local dx, dy = (row.x - fromX) * (width or 1.5), (row.y - fromY) * (height or 1)
         row.distance = math.sqrt(dx * dx + dy * dy)
         row.direction = directionKey(dx, dy)
         if width and height then
@@ -334,12 +447,13 @@ local function card(row, title)
   if row.questie then
     parts[#parts + 1] = L.ammoFromQuestie
   end
+  parts[#parts + 1] = row.confirmed and L.ammoConfirmed or L.ammoUnconfirmed
   local where = table.concat(parts, " · ")
   local state = Ammo.buttonState(row)
   local why = state and L.ammoCardWhy or L.ammoNoPoint
   local entry = {
     kind = "gold", icon = ICON, ammo = true, vendor = row.id, title = title, where = where, reason = why, cardSub = where,
-    subLines = 2, tip = { title, where, why },
+    subLines = 2, tip = { title, where, why, L.ammoForgetHint }, vendorName = row.name,
   }
   if state then
     entry.action = function()
@@ -405,6 +519,7 @@ function Ammo.command()
     return
   end
   local result = Ammo.refresh()
+  ns.print(string.format(L.ammoCount, Ammo.counts()))
   if not result or result.noPlace then
     ns.print(L.ammoNoPlace)
     return
