@@ -4,6 +4,15 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.19.0 – 04.12.2026 – Munitionshändler in der Nähe
+
+- Jäger sehen jetzt, wo sie Munition kaufen können: der nächste Händler mit Gebiet, ungefährer Entfernung und Himmelsrichtung. Ein Klick auf „Auf Karte zeigen“ setzt den Kartenpunkt.
+- Im Reiter Stand gibt es den Abschnitt „Munition kaufen“ mit dem nächsten Händler und allen weiteren im Gebiet und in den Nachbargebieten, die nächsten zuerst. Ist die Munition knapp, steht der Händler auch im Reiter Heute und in der Erinnerung.
+- Befehl `/goalhub munition` (englisch `/goalhub ammo`): nennt den nächsten Händler im Chat und setzt den Kartenpunkt.
+- Nur für Jäger und nur Händler der eigenen Fraktion, dazu neutrale.
+- Die Händlerliste ist selbst zusammengestellt und noch lückenhaft (46 Händler; es fehlen u. a. Orgrimmar, Eisenschmiede und das Brachland). Ist Questie installiert, ergänzt GoalHub fehlende Händler im Spiel aus dessen Daten.
+- Nur außerhalb des Spiels geprüft. Im Spiel ungeprüft: Koordinaten der Händler, Kartengrößen für die Entfernung, das Lesen aus Questie.
+
 ## 0.18.0 – 04.12.2026 – Neues Aussehen „Veredelt“ und Simulator
 
 - Neues Aussehen „Veredelt“ ist jetzt Standard: Pergament, Gold und Leder, Reiter als Lesezeichen, die Zeitwahl steht in der Titelzeile, rote Knöpfe nur für den wichtigsten Schritt.
