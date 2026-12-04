@@ -1,0 +1,89 @@
+/* B „Karten“: dunkles Blaugrau, Karten mit Farbkante, grüner Hauptknopf, Seitenleisten.
+   Eigene Grafiken (3): Kartenecke 6 (9-Felder), weicher Schatten (9-Felder), Schalter. */
+.b .win{background:#14181f;border:1px solid #2c3443;border-radius:6px;color:#e9edf3;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+.b small,.b p{color:#a5b0c2}
+.b h1{font:bold 30px var(--friz)}
+.b h2{font:18px var(--friz);font-weight:normal}
+.b h3{font:bold 15px var(--friz);color:#e9edf3}
+.b .btn{background:#2a3242;border:1px solid #414c62;border-radius:6px;min-height:32px}
+.b .btn.sym{width:32px;min-height:32px}
+.b .btn.primary{background:linear-gradient(180deg,#5cc28a,#3d9a68);border-color:#6fd29b;color:#07170e;font-weight:bold}
+.b .seg .btn.on{background:#f0c75e;border-color:#f0c75e;color:#1d1503;font-weight:bold}
+.b .q{background:#2a3242;border-radius:9px;color:#b9c4d6}
+.b .bar{background:#0c0f14;height:12px}
+.b .bar i{background:linear-gradient(90deg,#c8942b,#f5cf6a)}
+.b .bar i.rest{background:#4f9be8}
+.b .buff.warn{color:#ffc86b}.b .buff.gut{color:#82d99f}.b .buff.ruhe{color:#8cc2ff}
+.b .kicker{display:block;font-size:14px;letter-spacing:.07em;text-transform:uppercase;color:#f0c75e}
+
+.b .hub{display:flex}
+.b .rail{width:150px;display:flex;flex-direction:column;gap:4px;padding:14px 10px;background:#0f1218;border-right:1px solid #262e3b}
+.b .rail .brand{font:bold 19px var(--friz);color:#f0c75e;padding:0 8px 12px}
+.b .rail .tab{display:flex;gap:10px;align-items:center;padding:9px 8px;font-size:15px;color:#a5b0c2;border-radius:6px;text-align:left}
+.b .rail .tab:hover{background:#1a202a;color:#fff}
+.b .rail .tab.on{background:#2a3242;color:#fff;box-shadow:inset 3px 0 0 #f0c75e}
+.b .rail .tab .g{width:18px;text-align:center}
+.b .rail .fill{flex:1}
+.b .rail small{padding:6px 8px 0}
+.b aside{width:290px;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
+.b .panel{background:#1c222d;border:1px solid #2c3443;border-radius:6px;padding:10px 12px}
+.b .figur{height:276px}
+.b .ico.slot{width:30px;height:30px}
+.b h4{display:flex;justify-content:space-between;font:bold 14px var(--arial);letter-spacing:.08em;text-transform:uppercase;color:#a5b0c2;margin-bottom:5px}
+.b .content{flex:1;min-width:0;padding:14px 18px 0 6px}
+.b .title{display:flex;justify-content:space-between;align-items:flex-start}
+.b .zeit{display:flex;gap:12px;align-items:center;margin:8px 0 2px}
+.b .content h3{margin:11px 0 6px;display:flex;gap:8px;align-items:center}
+.b .card{display:flex;gap:14px;align-items:center;background:linear-gradient(180deg,#222a37,#1b212c);border:1px solid #323c4e;border-radius:6px;padding:11px 14px;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.b .card:hover{border-color:#5a6881}
+.b .card .ct{flex:1;min-width:0}
+.b .card .ct > b{display:block;font:18px var(--friz)}
+.b .card .ca{display:flex;gap:6px;align-items:center}
+.b .card.quick{border-left:4px solid #5cc28a}
+.b .card.carry{border-left:4px solid #f0c75e}
+.b .card.carry .bar{margin:5px 0 3px}
+.b .btn.xl{min-width:130px;min-height:42px;font-size:18px}
+.b .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.b .card.tile{display:grid;grid-template-columns:52px 1fr;grid-template-rows:1fr auto;row-gap:8px;border-top:3px solid #c46a4e}
+.b .card.tile .ca{grid-column:1/-1}
+.b .card.tile .ca .btn{width:100%}
+.b .card.tile p{font-size:14.5px;min-height:54px}
+.b .content h3.order span:last-child{margin-left:auto;font:14.5px var(--arial);color:#8793a7}
+
+.b .leiste{padding:10px}
+.b .leiste .lh{padding:0 2px 8px}
+.b .grp{background:#1c222d;border:1px solid #2c3443;border-radius:6px;padding:9px 12px;margin-bottom:8px}
+.b .grp h3{margin-bottom:6px}
+.b .grp h3 b{font:bold 14px var(--arial);background:#2a3242;border-radius:6px;padding:2px 8px}
+.b .grp.buffs{border-left:4px solid #5cc28a}.b .grp.carry{border-left:4px solid #f0c75e}.b .grp.long{border-left:4px solid #4f9be8}
+.b .goal{padding:7px 0}
+.b .goal .gv{font-weight:bold}
+.b .leiste footer{color:#8793a7;font-size:14px;padding:0 2px}
+
+.b .set .sh{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;border-bottom:1px solid #2c3443}
+.b .split{display:flex;flex:1}
+.b .set .side{width:250px;padding:14px 10px;background:#0f1218;display:flex;flex-direction:column;gap:6px}
+.b .set .side button{text-align:left;padding:10px 12px;border-radius:6px}
+.b .set .side button b{display:block;font:16px var(--friz)}
+.b .set .side button:hover{background:#1a202a}
+.b .set .side button.on{background:#2a3242;box-shadow:inset 3px 0 0 #f0c75e}
+.b .set .side .all{margin-top:auto}
+.b .pages{flex:1;padding:18px 22px}
+.b .pg{display:none}
+.b .pg.on{display:block}
+.b .pg + .pg.on{margin-top:0}
+.b .pg h3{font-size:22px;margin-bottom:12px}
+.b .showall .pg h3{margin-top:14px}
+.b .pg h4{margin:18px 0 8px}
+.b .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.b .grid .opt,.b .grid .choice,.b .grid .act{background:#1c222d;border:1px solid #2c3443;border-radius:6px;padding:12px 14px;font-size:15px}
+.b .grid .opt:hover{border-color:#5a6881}
+.b .choice b,.b .opt b{font:16px var(--friz)}
+.b .choice .seg{margin:7px 0 5px}
+.b .act .btn{margin-bottom:6px}
+.b .opt{flex-direction:row-reverse;justify-content:space-between}
+.b .opt small{margin-top:4px;font-size:14.5px}
+.b .sw{width:44px;height:24px;flex:none;border-radius:12px;background:#394255;position:relative}
+.b .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:9px;background:#cbd3e0;transition:left .15s}
+.b input:checked + .sw{background:#3d9a68}
+.b input:checked + .sw::after{left:23px;background:#fff}
