@@ -4,6 +4,14 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.18.0 – 04.12.2026 – Neues Aussehen „Veredelt“ und Simulator
+
+- Neues Aussehen „Veredelt“ ist jetzt Standard: Pergament, Gold und Leder, Reiter als Lesezeichen, die Zeitwahl steht in der Titelzeile, rote Knöpfe nur für den wichtigsten Schritt.
+- Die Einstellungen liegen auf zwei Lesezeichen („Fenster & Bewertung“, „Erinnerungen & Hilfen“). Unter jeder Einstellung steht ein Satz, wofür sie ist. Statt Häkchen gibt es Rauten.
+- „Dunkel“, „Modern warm“ und „Klassisch“ bleiben in den Einstellungen wählbar. Wer bisher „Dunkel“ hatte, bekommt einmal „Veredelt“ und kann zurückwechseln.
+- Für die Entwicklung: Der Simulator gleicht jetzt echten Screenshots aus dem Spiel (`npm run spiegel:vergleich`) und lässt sich im Browser durchklicken (`npm run simulator`): Reiter, Knöpfe, Abschnitte, Tooltips, Aussehen, Sprache, Befehle, Kampf-Zustand.
+- Nur außerhalb des Spiels geprüft. Im Spiel ungeprüft: die Rauten-Grafiken, echte Schriftbreiten und Fensterhöhen, die kyrillische Schrift im neuen Aussehen.
+
 ## 0.17.2 – 27.11.2026 – Schnellerer Auktionshaus-Scan
 
 - Schnell-Scan im Auktionshaus: GoalHub holt alle Angebote in einem Zug, in wenigen Sekunden statt Minuten. Das Spiel erlaubt das nur alle 15 Minuten. Dazwischen, oder wenn es in dieser Spielfassung nicht geht, scannt GoalHub wie bisher Seite für Seite. Am Knopf steht vorher, welcher Weg gilt. Abschaltbar in den Einstellungen („Schnell-Scan benutzen, wenn möglich“).
