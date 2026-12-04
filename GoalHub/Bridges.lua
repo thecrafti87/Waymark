@@ -326,6 +326,77 @@ function Bridges.questieStatus()
   return "ready"
 end
 
+-- Munitionshändler laut Questie (nur Lücken füllen, siehe Reminders/Ammo.lua): QueryItemSingle(Munition, "vendors"), dazu QueryNPCSingle
+-- "name", "spawns" ({ [Gebietsnummer] = { { x, y } } }) und "friendlyToFaction"; ZoneDB:GetUiMapIdByAreaId übersetzt die Gebietsnummer.
+-- Annahme, im Spiel prüfen. Nur lesen; das Ergebnis bleibt im Speicher dieser Sitzung und wird nie gespeichert. Nie im Kampf.
+local AMMO_ITEMS = { arrows = { 2512, 2515, 3030, 11285 }, bullets = { 2516, 2519, 3033, 11284 } }
+local MAX_VENDORS = 600
+local EMPTY_RETRY = 60 -- Sekunden: ein leeres Ergebnis wird so lange gemerkt, dann einmal neu gefragt
+local ammoCache, ammoStamp = nil, 0
+
+local function readAmmoVendors(item, npc, zoneDB, toMap)
+  local byID, list, count = {}, {}, 0
+  for _, kind in ipairs({ "arrows", "bullets" }) do
+    for _, itemID in ipairs(AMMO_ITEMS[kind]) do
+      local ok, ids = pcall(item, itemID, "vendors")
+      if ok and type(ids) == "table" then
+        for _, id in pairs(ids) do
+          if type(id) == "number" then
+            if byID[id] == nil and count < MAX_VENDORS then
+              count = count + 1
+              local entry = false
+              local okName, name = pcall(npc, id, "name")
+              local okSide, friendly = pcall(npc, id, "friendlyToFaction")
+              local okSpawns, spawns = pcall(npc, id, "spawns")
+              local f = okSide and ({ A = "A", H = "H", AH = "N" })[friendly] or nil -- unbekannte Seite: nicht zeigen
+              if okName and type(name) == "string" and f and okSpawns and type(spawns) == "table" then
+                for area, points in pairs(spawns) do
+                  local point = type(points) == "table" and points[1] or nil
+                  local x, y = type(point) == "table" and numberOf(point[1]) or nil, type(point) == "table" and numberOf(point[2]) or nil
+                  local okMap, map = pcall(toMap, zoneDB, area)
+                  if x and y and x >= 0 and y >= 0 and okMap and type(map) == "number" then
+                    entry = { id = id, de = name, en = name, map = map, x = x, y = y, f = f, questie = true }
+                    break
+                  end
+                end
+              end
+              byID[id] = entry
+              if entry then
+                list[#list + 1] = entry
+              end
+            end
+            if byID[id] then
+              byID[id][kind] = true
+            end
+          end
+        end
+      end
+    end
+  end
+  table.sort(list, function(a, b)
+    return a.id < b.id
+  end)
+  return list
+end
+
+function Bridges.ammoVendors()
+  if ns.inCombat() or Bridges.questieStatus() ~= "ready" then
+    return nil
+  end
+  if ammoCache and (#ammoCache > 0 or GetTime() - ammoStamp < EMPTY_RETRY) then
+    return ammoCache
+  end
+  local item, npc = questieApi()
+  local zoneDB = Compat.rawPath("QuestieLoader._modules.ZoneDB")
+  local toMap = type(zoneDB) == "table" and zoneDB.GetUiMapIdByAreaId or nil
+  if not item or type(toMap) ~= "function" then
+    return nil
+  end
+  local ok, list = ns.safe("bridges:ammo", readAmmoVendors, item, npc, zoneDB, toMap)
+  ammoCache, ammoStamp = (ok and type(list) == "table") and list or {}, GetTime()
+  return ammoCache
+end
+
 -- Die Gegner-Nummern, bei denen Questie den Gegenstand kennt: Liste (höchstens MAX_CANDIDATES, sortiert) und die echte Länge; nil, wenn Questie nicht bereit ist
 local function questieNpcs(itemID)
   local queryItem = questieApi()

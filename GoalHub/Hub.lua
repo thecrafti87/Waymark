@@ -462,6 +462,9 @@ local function collect()
   local entries, hints = {}, {}
   ui.emptyKey = nil
   if state.tab == "today" then
+    if ns.Ammo and ns.Upkeep.ammoLow() then
+      ns.Ammo.refresh() -- vor Plan und Erinnerungen, damit alle denselben Händler nennen
+    end
     -- Reiter "Heute": Zeitbudget, laufender Vorschlag, Plan
     local plan = Planner.plan()
     if not Theme.refined() then
@@ -529,6 +532,9 @@ local function collect()
       for _, candidate in ipairs(plan.quick) do
         entries[#entries + 1] = { kind = "plan", candidate = candidate }
       end
+    end
+    if ns.Ammo and ns.Upkeep.ammoLow() then
+      ns.Ammo.entries(entries) -- "Munition kaufen", solange die Munition knapp ist (nur Jäger)
     end
     if #plan.items > 0 then
       entries[#entries + 1] = { kind = "heading", tone = "green", text = headingText(L.planOrderHeading, L.planOrderHeadingCaps) }
@@ -776,6 +782,9 @@ local function collect()
       entries[#entries + 1] = { kind = "note", text = L.goalsFiltered }
     end
     entries[#entries + 1] = { kind = "addgoal" }
+    if ns.Ammo then
+      ns.Ammo.entries(entries) -- "Munition kaufen" über den Charakteren (nur Jäger)
+    end
     entries[#entries + 1] = { kind = "heading", tone = "blue", text = headingText(L.charsHeading, L.charsHeadingCaps) }
     local account = Goals.accountGold()
     local goldText = string.format(L.goldTotal, ns.formatMoney(account.sum))
@@ -938,6 +947,20 @@ local function fillRemindRow(row, entry)
   row.reason:SetWidth(340)
   row.reason:SetText(entry.item.text)
   row.show:Hide()
+  local state = entry.item.vendor and ns.Ammo and ns.Ammo.buttonState(entry.item.vendor)
+  if state then
+    -- Munition knapp: der Kartenpunkt zum nächsten Händler gleich an der Erinnerung
+    row.reason:SetWidth(250)
+    row.show:ClearAllPoints()
+    row.show:SetPoint("RIGHT", row, "RIGHT", -104, 0)
+    row.show.goalhubOffset = 104
+    row.show:SetWidth(150)
+    setButtonText(row.show, state.text)
+    row.show:Show()
+    if not state.enabled then
+      Compat.callMethod(row.show, "SetEnabled", false)
+    end
+  end
   row.hide:SetWidth(100)
   setButtonText(row.hide, L.btnRemindDone)
   row.hide:Show()
@@ -1441,6 +1464,9 @@ local function fillPlanRow(row, entry)
   row.title:SetText(entry.number and string.format(L.planNumbered, entry.number, candidate.title) or candidate.title)
   row.where:SetText(Planner.minutesText(candidate.minutes))
   row.reason:SetText(candidate.reason or "")
+  if candidate.longReason then
+    entry.subLines = 2 -- der Händlersatz bricht um
+  end
   setButtonText(row.show, L.btnGo)
   setButtonText(row.hide, L.btnSkip)
   row.show:Show()
@@ -1524,6 +1550,7 @@ local BOOK_SYMBOLS = {
   plan = { hide = "moon" }, -- 0.11.1: "Heute nicht" hat ein eigenes Symbol (Mond); das Kreuz bleibt dem Entfernen vorbehalten
   active = { hide = "cross" }, -- bei "Nein, läuft noch" (goneAt) bleibt es ein Textknopf, siehe bookSymbols
   find = { hide = "cross" },
+  remind = { hide = "cross", needs = "show" }, -- nur neben "Auf Karte zeigen"; sonst bleibt "Erledigt" ein Textknopf
   role = { hide = "more" },
 }
 Hub.BOOK_SYMBOLS = BOOK_SYMBOLS
@@ -2098,6 +2125,8 @@ local function buildRow(index)
       if shop then
         ns.Shopping.add(shop.id, shop.count, entry.find.title)
       end
+    elseif entry.kind == "remind" then
+      ns.Ammo.toggle(entry.item.vendor)
     elseif entry.kind == "find" then
       Hub.showItem(entry.find)
     end
@@ -2206,6 +2235,10 @@ local function buildRow(index)
     return L.tipFavorite
   end)
   symbolTip(row.show, function()
+    if row.entry and row.entry.kind == "remind" and row.entry.item.vendor then
+      local state = ns.Ammo.buttonState(row.entry.item.vendor)
+      return state and state.tip
+    end
     if row.waypointState and row.entry and row.entry.kind == "step" then
       return row.waypointState.tip -- 0.17.0: Auf Karte zeigen
     end

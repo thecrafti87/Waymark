@@ -43,6 +43,7 @@ Goals\Gold.lua
 Data\Factions.lua
 Data\Calendar.lua
 Data\Library.lua
+Data\Vendors.lua
 Goals\Reputation.lua
 Goals\AltLevel.lua
 Goals\GoldFarm.lua
@@ -77,6 +78,7 @@ Reminders\Mail.lua
 Reminders\Cooldowns.lua
 Reminders\Lockouts.lua
 Reminders\Upkeep.lua
+Reminders\Ammo.lua
 Reminders\XpBuffs.lua
 Timing.lua
 Planner.lua

@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -10276,8 +10276,8 @@ function ablaufB1_Zauberbuch(env) {
   same("B1 der aktive Reiter (Heute) leuchtet, die anderen nicht", [e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabTreasures:IsEnabled()")], [false, true, true]);
   e.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
   same("B1 Klick auf Stand wechselt den Reiter, die Überschrift der Spalte folgt", [e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.pageTitle:GetText()")], [false, true, "Stand"]);
-  same("B1 Überschriften als farbige Abschnittsbalken (Stand: Deine Ziele grün, Charaktere blau)", e.ev(`(function() local out = {} for _, row in ipairs(ns.Hub.ui.rows) do if row:IsShown() and row.entry and row.entry.kind == "heading" then out[#out + 1] = { row.entry.tone, row.section:IsShown() } end end return out end)()`),
-    [["green", true], ["blue", true]]);
+  same("B1 Überschriften als farbige Abschnittsbalken (Stand: Deine Ziele grün, Munition kaufen ocker; Charaktere folgen darunter)", e.ev(`(function() local out = {} for _, row in ipairs(ns.Hub.ui.rows) do if row:IsShown() and row.entry and row.entry.kind == "heading" then out[#out + 1] = { row.entry.tone, row.section:IsShown() } end end return out end)()`),
+    [["green", true], ["ochre", true]]);
   same("B1 Zierlinien unter beiden Überschriften: schlichte Goldlinie, 1 hoch, läuft zu den Enden aus (kein Atlas); die Bedienhinweise stehen im Tooltip des Fragezeichens neben der Überschrift",
     [e.ev("ns.Hub.ui.leftDivider._h"), e.ev("ns.Hub.ui.pageDivider._h"), e.ev("ns.Hub.ui.pageDivider.left._gradient.from[4]"), e.ev("ns.Hub.ui.pageDivider.left._gradient.to[4]"), e.ev("ns.Hub.ui.pageDivider.right._gradient.from[4]"), e.ev("ns.Hub.ui.pageDivider.right._gradient.to[4]"), e.ev("ns.Hub.ui.pageDivider.left._atlas"), /ziehst|Maustaste|dreht/.test(helpText(e, "leftHelp")), /Mausrad/.test(helpText(e, "pageHelp"))],
     [1, 1, 0, 0.6, 0.6, 0, null, true, true]);
@@ -19871,6 +19871,196 @@ function ablaufP162_EinReiterEineFrage(env) {
 }
 
 // ---------------------------------------------------------------------------
+// Munitionshändler in der Nähe
+// ---------------------------------------------------------------------------
+
+// Eigene Beispielliste (unabhängig von Data/Vendors.lua). Karte 1413 ist 10000 x 6700 Yard groß (Mock), der Spieler steht bei 52/31.
+const MUN_DATA = `ns.VendorData = { checked = false,
+  zones = { [1413] = { de = "Brachland", en = "The Barrens", n = { 1411 } }, [1411] = { de = "Durotar", en = "Durotar", n = { 1413, 1454 } },
+    [1454] = { de = "Orgrimmar", en = "Orgrimmar", n = { 1411 } } },
+  list = {
+    { id = 1, de = "Nordhandel", en = "Northsell", map = 1413, x = 52, y = 21, f = "H", arrows = true, bullets = true },
+    { id = 2, de = "Allianzhandel", en = "Alliancesell", map = 1413, x = 52, y = 30, f = "A", arrows = true, bullets = true },
+    { id = 3, de = "Goblinhandel", en = "Goblinsell", map = 1413, x = 80, y = 31, f = "N", arrows = true, bullets = false },
+    { id = 4, de = "Durotarhandel", en = "Durotarsell", map = 1411, x = 50, y = 50, f = "H", arrows = false, bullets = true },
+    { id = 5, de = "Stadthandel", en = "Citysell", map = 1454, x = 50, y = 50, f = "H", arrows = true, bullets = true },
+  } }`;
+const MUN_ONLY_OTHER = "for i = #ns.VendorData.list, 1, -1 do if ns.VendorData.list[i].map == 1413 then table.remove(ns.VendorData.list, i) end end";
+
+function munSetup(env, opts = {}) {
+  env.boot({ opts });
+  env.advance(2);
+  barOff(env);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ${MUN_DATA} Mock.world.ammo = 150 Mock.closeMerchant() Mock.openMerchant({}) Mock.closeMerchant()`);
+  env.advance(70);
+}
+const munEntries = (env) => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.ammo then o[#o + 1] = e.kind == 'heading' and 'H' or e.title end end return o end)()");
+const munNotes = (env) => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' then o[#o + 1] = e.text end end return table.concat(o, '\\n') end)()");
+const munReminder = (env) => env.ev("(function() for _, r in ipairs(ns.Reminders.list()) do if string.find(r.key, 'upkeep:ammo', 1, true) then return r.text end end return false end)()");
+const munCard = (env, field) => env.ev(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.ammo and e.vendor then return e.${field} end end return false end)()`);
+const munClick = (env) => env.exec("for _, e in ipairs(ns.Hub.entries()) do if e.ammo and e.vendor and e.action then e.action() return end end");
+
+function ablaufMUN_Gleiches(env) {
+  munSetup(env);
+  const modern = env.variant === "modern";
+  if (!modern) {
+    // Alte Fassung: keine Kartenfunktionen. Nichts bricht, es steht höchstens ein Hinweis da.
+    env.openWin("stock");
+    same("MUN alt: Name und Ort aus dem Gebietsnamen, kein Knopf, Hinweis", [munCard(env, "where"), munCard(env, "action"), munCard(env, "reason")],
+      ["Brachland · Pfeile", null, "Kartenpunkt geht in dieser Spielfassung nicht."]);
+    env.slash("/goalhub munition");
+    ok("MUN alt: der Befehl nennt Händler und Hinweis", /Händler in deinem Gebiet: Goblinhandel, Brachland\./.test(env.chat()) && /Kartenpunkt geht in dieser Spielfassung nicht/.test(env.chat()), env.chat());
+    env.clean("MUN alt");
+    return;
+  }
+  const text = "Nächster Händler: Nordhandel, Brachland, etwa 610 Meter Richtung Norden.";
+  same("MUN gleiches Gebiet: die Erinnerung nennt den nächsten Händler mit Ort, Entfernung und Richtung", munReminder(env), `Deine Munition ist knapp: noch 150. ${text}`);
+  same("MUN falsche Fraktion ausgeschlossen, Nachbargebiet dabei, zwei Gebiete weiter nicht", env.ev("(function() local o = {} for _, v in ipairs(ns.Ammo.last.list) do o[#o + 1] = v.id end return o end)()"), [1, 3, 4]);
+  env.openWin("stock");
+  same("MUN Reiter Stand: Überschrift, nächster Händler, 'Weitere'", munEntries(env), ["H", "Nächster Händler: Nordhandel", "Weitere Händler in der Nähe: 2"]);
+  same("MUN die Karte nennt Ort, Weg und Sortiment", munCard(env, "where"), "Brachland · etwa 610 Meter Richtung Norden · Pfeile und Kugeln");
+  env.exec("for _, e in ipairs(ns.Hub.entries()) do if e.ammoAll then e.action() return end end");
+  same("MUN aufgeklappt: alle, nach Entfernung", munEntries(env).slice(3), ["Goblinhandel", "Durotarhandel"]);
+  same("MUN anderes Gebiet: ohne Meter", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.vendor == 4 then return e.where end end end)()"), "Durotar · Kugeln");
+  munClick(env);
+  same("MUN Knopf: Kartenpunkt am Händler", env.ev("Mock.userWaypoint"), { map: 1413, x: 0.52, y: 0.21 });
+  same("MUN danach heißt der Knopf 'Kartenpunkt entfernen'", munCard(env, "actionText"), "Kartenpunkt entfernen");
+  munClick(env);
+  same("MUN zweiter Klick entfernt ihn", env.ev("Mock.userWaypoint or false"), false);
+  env.exec("ns.Hub.setTab('today')");
+  ok("MUN Reiter Heute zeigt den Abschnitt, solange die Munition knapp ist", munEntries(env)[1] === "Nächster Händler: Nordhandel", munEntries(env));
+  same("MUN Tagesplan: kurzer Titel, der Händlersatz darunter", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'plan' and e.candidate.longReason then return { e.candidate.title, e.candidate.reason } end end return false end)()"),
+    ["Deine Munition ist knapp: noch 150.", text]);
+  ok("MUN Kurzbericht nennt den Händler und den Befehl", env.ev("ns.Reminders.summaryText()").includes(`${text} (/goalhub munition zeigt ihn auf der Karte)`), env.ev("ns.Reminders.summaryText()"));
+  env.exec("ns.Hub.ui.frame:Hide()");
+  env.clearChat();
+  env.slash("/goalhub ammo");
+  ok("MUN Befehl: Satz im Chat", env.chat().includes(text), env.chat());
+  same("MUN Befehl: setzt den Kartenpunkt", env.ev("Mock.userWaypoint"), { map: 1413, x: 0.52, y: 0.21 });
+  env.exec("Mock.world.ammo = 500 Mock.openMerchant({}) Mock.closeMerchant()");
+  env.advance(5);
+  env.openWin("today");
+  same("MUN genug Munition: im Reiter Heute kein Abschnitt", munEntries(env), []);
+  // Gebietswechsel und Weitergehen: Erinnerung und Karte nennen denselben Händler
+  env.exec("Mock.world.ammo = 150 ns.Upkeep.check() Mock.playerMap = { map = 1411, x = 0.5, y = 0.5 } ns.Hub.refresh()");
+  ok("MUN neues Gebiet: die Erinnerung zieht mit der Karte nach", /Durotarhandel, Durotar/.test(munReminder(env)) && munEntries(env)[1] === "Nächster Händler: Durotarhandel", [munReminder(env), munEntries(env)]);
+  env.clean("MUN gleiches Gebiet");
+}
+
+function ablaufMUN_AnderesGebiet(env) {
+  munSetup(env);
+  env.exec(`${MUN_ONLY_OTHER} ns.Upkeep.check()`);
+  same("MUN nur in anderem Gebiet: 'im Gebiet', ohne Meter", munReminder(env), "Deine Munition ist knapp: noch 150. Händler in der Nähe: Durotarhandel, im Gebiet Durotar.");
+  env.exec("table.remove(ns.VendorData.list, 1) ns.Upkeep.check()");
+  same("MUN auch zwei Gebiete weiter wird gefunden, wenn näher niemand ist", munReminder(env), "Deine Munition ist knapp: noch 150. Händler in der Nähe: Stadthandel, im Gebiet Orgrimmar.");
+  env.exec("ns.VendorData.list = {} ns.Upkeep.check()");
+  same("MUN gar niemand: nur die alte Erinnerung", munReminder(env), "Deine Munition ist knapp: noch 150.");
+  env.openWin("stock");
+  ok("MUN gar niemand: leerer Zustand nennt den nächsten Schritt", /Frag eine Stadtwache/.test(munNotes(env)), munNotes(env));
+  env.clean("MUN anderes Gebiet");
+}
+
+function ablaufMUN_KeinJaeger(env) {
+  munSetup(env);
+  env.exec("ns.db.chars[ns.charKey()].class = 'WARRIOR' ns.Upkeep.check()");
+  env.openWin("stock");
+  same("MUN Nicht-Jäger: kein Abschnitt, keine Erinnerung", [munEntries(env), munReminder(env)], [[], false]);
+  env.exec("ns.Hub.setTab('today')");
+  same("MUN Nicht-Jäger: auch in Heute nichts", munEntries(env), []);
+  env.clearChat();
+  env.slash("/goalhub munition");
+  ok("MUN Nicht-Jäger: der Befehl sagt es", /Munition brauchen nur Jäger/.test(env.chat()), env.chat());
+  same("MUN Nicht-Jäger: kein Kartenpunkt", env.ev("Mock.userWaypoint or false"), false);
+  env.clean("MUN kein Jäger");
+}
+
+function ablaufMUN_Kampf(env) {
+  munSetup(env);
+  env.exec("Mock.setCombat(true) Mock.clearChat() Mock.reads = 0");
+  env.slash("/goalhub munition");
+  same("MUN Kampf: refresh liefert nichts", env.ev("ns.Ammo.refresh() == nil"), true);
+  same("MUN Kampf: keine Einträge", env.ev("(function() local e = {} ns.Ammo.entries(e) return #e end)()"), 0);
+  env.exec("ns.Reminders.invalidate() ns.Reminders.list()");
+  same("MUN Kampf: nichts wird gelesen", env.ev("Mock.reads"), 0);
+  ok("MUN Kampf: der Befehl sagt es", /Im Kampf sucht GoalHub keinen Händler/.test(env.chat()), env.chat());
+  same("MUN Kampf: kein Kartenpunkt", env.ev("Mock.userWaypoint or false"), false);
+  env.exec("Mock.setCombat(false)");
+  env.advance(3);
+  env.clean("MUN Kampf");
+}
+
+function ablaufMUN_OhneFunktionen(env) {
+  if (env.variant !== "modern") return;
+  // ohne Kartengröße: Richtung, keine Meter
+  munSetup(env, { noMapSize: true });
+  same("MUN ohne Kartengröße: Richtung ohne Meter", munReminder(env), "Deine Munition ist knapp: noch 150. Nächster Händler: Nordhandel, Brachland, Richtung Norden.");
+  // ohne Position: Name und Ort
+  env.exec("Mock.mapSecret = true ns.Upkeep.check()");
+  ok("MUN geheime Position: Name und Ort, ohne Weg", /Händler in deinem Gebiet: [^,]+, Brachland\.$/.test(munReminder(env)), munReminder(env));
+  // ohne Kartenpunkt: kein Knopf, ein Hinweis
+  env.exec("Mock.mapSecret = false C_Map.SetUserWaypoint = nil ns.Upkeep.check()");
+  env.openWin("stock");
+  same("MUN ohne Kartenpunkt: kein Knopf, Hinweis auf der Karte", [munCard(env, "action"), munCard(env, "reason")], [null, "Kartenpunkt geht in dieser Spielfassung nicht."]);
+  env.clearChat();
+  env.slash("/goalhub munition");
+  ok("MUN ohne Kartenpunkt: Befehl nennt Händler und Hinweis", /Nordhandel/.test(env.chat()) && /Kartenpunkt geht in dieser Spielfassung nicht/.test(env.chat()), env.chat());
+  // ganz ohne Karten-Schnittstelle: der Gebietsname des Spiels reicht für Name und Ort
+  env.exec("C_Map = nil Mock.zone = 'Brachland' ns.Upkeep.check()");
+  ok("MUN ohne C_Map: Händler im Gebiet mit Namen aus der eigenen Liste", /Händler in deinem Gebiet: [^,]+, Brachland\.$/.test(munReminder(env)), munReminder(env));
+  env.clean("MUN ohne Funktionen");
+}
+
+function ablaufMUN_FremderPunkt(env) {
+  if (env.variant !== "modern") return;
+  munSetup(env);
+  env.exec("Mock.userSetWaypoint(1413, 0.1, 0.1)");
+  env.slash("/goalhub munition");
+  same("MUN fremder Kartenpunkt: das Fenster ist offen und fragt, der Punkt bleibt",
+    [env.ev("ns.Hub.ui.frame:IsShown()"), env.ev("ns.Hub.ui.confirm:IsShown()"), env.ev("Mock.userWaypoint.x")], [true, true, 0.1]);
+  env.clean("MUN fremder Punkt");
+}
+
+// Die mitgelieferte Liste (Data/Vendors.lua) ist in sich stimmig
+function ablaufMUN_Daten(env) {
+  env.boot();
+  same("MUN Daten: jedes Gebiet und jeder Händler passt (Karte bekannt, Nachbarn gegenseitig, Werte im Bereich, Nummern eindeutig)", env.ev(`(function()
+    local d, bad, seen = ns.VendorData, {}, {}
+    for map, zone in pairs(d.zones) do
+      for _, other in ipairs(zone.n) do
+        local back = false
+        for _, id in ipairs(d.zones[other] and d.zones[other].n or {}) do back = back or id == map end
+        if not back then bad[#bad + 1] = "Nachbar " .. map .. "/" .. other end
+      end
+    end
+    for _, v in ipairs(d.list) do
+      if seen[v.id] or not d.zones[v.map] or not (v.x >= 0 and v.x <= 100 and v.y >= 0 and v.y <= 100) or not ({ A = 1, H = 1, N = 1 })[v.f]
+        or not (v.arrows or v.bullets) or not v.de or not v.en then bad[#bad + 1] = v.id end
+      seen[v.id] = true
+    end
+    return table.concat(bad, ", ")
+  end)()`), "");
+  env.clean("MUN Daten");
+}
+
+function ablaufMUN_Questie(env) {
+  if (env.variant !== "modern") return;
+  munSetup(env);
+  env.exec(`ns.VendorData.list = {} Mock.addAddon("Questie") Questie = { started = true }
+    local sold = { [2512] = { 77, 78, 1 } }
+    local npc = { [77] = { name = "Questiehandel", friendlyToFaction = "H", spawns = { [17] = { { 52, 41 } } } },
+      [78] = { name = "Feindhandel", friendlyToFaction = "A", spawns = { [17] = { { 52, 32 } } } } }
+    QuestieLoader = { _modules = { QuestieDB = {
+      QueryItemSingle = function(id, key) if key == "vendors" then return sold[id] end end,
+      QueryNPCSingle = function(id, key) return npc[id] and npc[id][key] end },
+      ZoneDB = { GetUiMapIdByAreaId = function(self, area) if area == 17 then return 1413 end end } } }
+    ns.Upkeep.check()`);
+  same("MUN Questie: füllt die Lücke (eigene Fraktion), nichts wird gespeichert",
+    [munReminder(env), env.ev("string.find(Mock.json(GoalHubDB), 'Questiehandel', 1, true) == nil")],
+    ["Deine Munition ist knapp: noch 150. Nächster Händler: Questiehandel, Brachland, etwa 610 Meter Richtung Süden.", true]);
+  env.clean("MUN Questie");
+}
+
+// ---------------------------------------------------------------------------
 // 0.17.0 Baustein 1: Auf der Karte zeigen (Kartenpunkt)
 // ---------------------------------------------------------------------------
 
@@ -21022,6 +21212,14 @@ const PLAN = [
   [ablaufP170_GutachtenSozial, BOTH], // 0.17.0 nach dem Gutachten: Haken von Hand, zweites Handelssignal, Emotes im Kampf
   [ablaufP170_GutachtenKarte, BOTH], // 0.17.0 nach dem Gutachten: Rückfrage vor dem Ersetzen eines fremden Kartenpunkts
   [ablaufP170_GutachtenZeile, BOTH], // 0.17.0 nach dem Gutachten: Unterzeile von Besorgen, Texte
+  [ablaufMUN_Gleiches, BOTH],
+  [ablaufMUN_AnderesGebiet, BOTH],
+  [ablaufMUN_KeinJaeger, BOTH],
+  [ablaufMUN_Kampf, BOTH],
+  [ablaufMUN_OhneFunktionen, BOTH],
+  [ablaufMUN_Questie, BOTH],
+  [ablaufMUN_Daten, BOTH],
+  [ablaufMUN_FremderPunkt, BOTH],
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

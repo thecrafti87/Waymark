@@ -219,7 +219,7 @@ function Reminders.summaryText()
   if treasures > 0 then
     parts[#parts + 1] = (treasures == 1) and L.sumTreasureOne or string.format(L.sumTreasures, treasures)
   end
-  local letters, ready, other = 0, {}, 0
+  local letters, ready, other, vendor = 0, {}, 0, false
   for _, item in ipairs(Reminders.list()) do
     if item.source == "mail" then
       letters = letters + (item.count or 1)
@@ -227,6 +227,7 @@ function Reminders.summaryText()
       ready[#ready + 1] = item.name
     elseif item.urgent or item.source == "upkeep" then
       other = other + 1
+      vendor = vendor or item.vendor ~= nil
     end
   end
   if letters > 0 then
@@ -244,7 +245,12 @@ function Reminders.summaryText()
   if #parts == 0 then
     return nil
   end
-  return string.format(L.sumLine, table.concat(parts, ", "))
+  local line = string.format(L.sumLine, table.concat(parts, ", "))
+  local sentence = vendor and ns.Ammo and ns.Ammo.sentence(ns.Ammo.last)
+  if sentence then
+    line = line .. " – " .. sentence .. " " .. L.ammoSumHint
+  end
+  return line
 end
 
 -- Einmal je Sitzung, nur wenn es etwas gibt, abschaltbar. Im Kampf wird verschoben.
