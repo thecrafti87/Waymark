@@ -266,6 +266,8 @@ Compat.apiList = {
   { "buyItem", single = "BuyMerchantItem" },
   { "merchantTable", single = "C_MerchantFrame.GetItemInfo" },
   { "merchantCost", single = "GetMerchantItemCostInfo" },
+  { "merchantItemID", single = "GetMerchantItemID" },
+  { "itemInstant", modern = "C_Item.GetItemInfoInstant", alt = "GetItemInfoInstant" },
   { "cursorHasItem", single = "CursorHasItem" },
   { "attachItem", single = "ClickSendMailItemButton" },
   { "sendMailItem", single = "GetSendMailItem" },
@@ -358,6 +360,31 @@ function Compat.merchantItem(index)
     end
   end
   return out
+end
+
+-- Gegenstandsnummer einer Ware beim Händler oder nil: aus dem Link, sonst direkt vom Spiel
+function Compat.merchantItemID(index)
+  local okLink, link = try("GetMerchantItemLink", index)
+  local id = okLink and idFromLink(str(link)) or nil
+  if id then
+    return id
+  end
+  local okID, direct = try("GetMerchantItemID", index)
+  return okID and num(direct) or nil
+end
+
+-- Klasse und Unterklasse eines Gegenstands oder nil. Annahme, im Spiel prüfen: GetItemInfoInstant liefert beide an sechster und
+-- siebter Stelle, auch bevor der Gegenstand geladen ist.
+function Compat.itemClass(id)
+  local kind, _, _, _, _, _, classID, subclassID = tryBoth("C_Item.GetItemInfoInstant", "GetItemInfoInstant", id)
+  if kind and num(classID) then
+    return classID, num(subclassID)
+  end
+  local details = Compat.itemDetails(id)
+  if details and details.classID then
+    return details.classID, details.subclassID
+  end
+  return nil
 end
 
 -- Fragt, ob ein Gegenstand eine Quest startet: { isQuestItem, questID, isActive } oder nil

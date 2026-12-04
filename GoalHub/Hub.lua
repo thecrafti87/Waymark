@@ -2012,6 +2012,15 @@ local function askForget(key)
   ui.confirm:Show()
 end
 
+-- Rechtsklick auf eine Händlerzeile in "Munition kaufen": erst fragen, dann vergessen
+function Hub.askForgetVendor(id, name)
+  state.confirmMode = "vendor"
+  state.confirmVendor = id
+  ui.confirmText:SetText(string.format(L.ammoForgetAsk, name or "?"))
+  setButtonText(ui.confirmYes, L.btnForgetYes)
+  ui.confirm:Show()
+end
+
 local function newRowButton(parent, width, height, onClick)
   return newButton(parent, width, height, onClick, "quiet") -- 0.11.1: ruhige Knöpfe in Listenzeilen
 end
@@ -2344,6 +2353,10 @@ local function buildRow(index)
         Hub.refresh()
       elseif entry and entry.kind == "loot" then
         ns.FarmPage.onClick(entry, button)
+      elseif entry and entry.kind == "gold" and entry.vendor and button == "RightButton" then
+        if not ns.inCombat() then
+          Hub.askForgetVendor(entry.vendor, entry.vendorName)
+        end
       elseif entry and entry.kind == "gold" and entry.sessionId and button ~= "RightButton" then
         ns.GoldPage.openSession(entry.sessionId) -- 0.16.0: eine Sitzung in der Liste der Gold-Auswertung öffnet sich im Reiter Farmen
       end
@@ -3951,6 +3964,14 @@ local function buildConfirm()
       Hub.refresh()
       return
     end
+    if state.confirmMode == "vendor" then
+      local id = state.confirmVendor
+      state.confirmVendor = nil
+      if id then
+        ns.AmmoMemory.forget(id)
+      end
+      return
+    end
     if state.confirmMode == "waypoint" then
       local fn = pendingWaypoint
       state.confirmWaypoint = nil
@@ -3990,6 +4011,7 @@ local function buildConfirm()
     state.confirmGoal = nil
     state.confirmStart = nil
     state.confirmWaypoint = nil
+    state.confirmVendor = nil
     ui.confirm:Hide()
   end)
   ui.confirmNo:SetPoint("BOTTOMRIGHT", ui.confirm, "BOTTOMRIGHT", -20, 14)

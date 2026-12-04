@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -4752,7 +4752,7 @@ function ablaufH7_Schalter(env) {
   env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
   const registered = (event) => env.ev(`(function() local n = 0 for _, f in ipairs(Mock.frames) do if f._events[${JSON.stringify(event)}] then n = n + 1 end end return n end)()`);
   const set = (name, on) => env.exec(`ns.Act.setEnabled(${JSON.stringify(name)}, ${on})`);
-  same("H7: alles an: Ereignisse sind angemeldet (Händler 2 mit der Haltbarkeit, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [3, 2, 2]); // 0.9.0: Gold farmen meldet das Händlerfenster mit einem eigenen Ereignis (+1)
+  same("H7: alles an: Ereignisse sind angemeldet (Händler 2 mit der Haltbarkeit, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [4, 2, 2]); // 0.9.0: Gold farmen meldet das Händlerfenster mit einem eigenen Ereignis (+1)
 
   // Händler
   env.exec("Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
@@ -4760,7 +4760,7 @@ function ablaufH7_Schalter(env) {
   same("H7: Händler: Plunder wird angeboten", dockTexts(env, "merchant").some((t) => /^Plunder verkaufen/.test(t)), true);
   const staleRow = 1;
   set("sellJunk", false);
-  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 3);
+  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 4);
   env.exec("Mock.resetChanges()");
   dockClick(env, "merchant", staleRow);
   same("H7: ein noch offenes Feld verkauft nach dem Ausschalten nichts mehr", [changeCount(env, "UseContainerItem"), env.ev("#Mock.sold")], [0, 0]);
@@ -4768,12 +4768,12 @@ function ablaufH7_Schalter(env) {
   env.advance(1);
   same("H7: 'Plunder' aus: kein Angebot", dockShown(env, "merchant"), false);
   set("shopping", false);
-  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse der Hilfen mehr (nur noch die der Haltbarkeit und Gold farmen)", registered("MERCHANT_SHOW"), 2);
+  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse der Hilfen mehr (nur noch die der Haltbarkeit und Gold farmen)", registered("MERCHANT_SHOW"), 3);
   env.exec("Mock.closeMerchant() Mock.openMerchant({})");
   env.advance(1);
   same("H7: beide aus: kein Feld, nichts verändert", [dockShown(env, "merchant"), env.ev("#Mock.changes")], [false, 0]);
   set("sellJunk", true);
-  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 3);
+  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 4);
   env.exec("Mock.closeMerchant() Mock.openMerchant({})");
   env.advance(1);
   same("H7: wieder an: Angebot da", dockShown(env, "merchant"), true);
@@ -19907,7 +19907,7 @@ function ablaufMUN_Gleiches(env) {
     // Alte Fassung: keine Kartenfunktionen. Nichts bricht, es steht höchstens ein Hinweis da.
     env.openWin("stock");
     same("MUN alt: Name und Ort aus dem Gebietsnamen, kein Knopf, Hinweis", [munCard(env, "where"), munCard(env, "action"), munCard(env, "reason")],
-      ["Brachland · Pfeile", null, "Kartenpunkt geht in dieser Spielfassung nicht."]);
+      ["Brachland · Pfeile · noch nicht bestätigt", null, "Kartenpunkt geht in dieser Spielfassung nicht."]);
     env.slash("/goalhub munition");
     ok("MUN alt: der Befehl nennt Händler und Hinweis", /Händler in deinem Gebiet: Goblinhandel, Brachland\./.test(env.chat()) && /Kartenpunkt geht in dieser Spielfassung nicht/.test(env.chat()), env.chat());
     env.clean("MUN alt");
@@ -19918,10 +19918,10 @@ function ablaufMUN_Gleiches(env) {
   same("MUN falsche Fraktion ausgeschlossen, Nachbargebiet dabei, zwei Gebiete weiter nicht", env.ev("(function() local o = {} for _, v in ipairs(ns.Ammo.last.list) do o[#o + 1] = v.id end return o end)()"), [1, 3, 4]);
   env.openWin("stock");
   same("MUN Reiter Stand: Überschrift, nächster Händler, 'Weitere'", munEntries(env), ["H", "Nächster Händler: Nordhandel", "Weitere Händler in der Nähe: 2"]);
-  same("MUN die Karte nennt Ort, Weg und Sortiment", munCard(env, "where"), "Brachland · etwa 610 Meter Richtung Norden · Pfeile und Kugeln");
+  same("MUN die Karte nennt Ort, Weg und Sortiment", munCard(env, "where"), "Brachland · etwa 610 Meter Richtung Norden · Pfeile und Kugeln · noch nicht bestätigt");
   env.exec("for _, e in ipairs(ns.Hub.entries()) do if e.ammoAll then e.action() return end end");
   same("MUN aufgeklappt: alle, nach Entfernung", munEntries(env).slice(3), ["Goblinhandel", "Durotarhandel"]);
-  same("MUN anderes Gebiet: ohne Meter", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.vendor == 4 then return e.where end end end)()"), "Durotar · Kugeln");
+  same("MUN anderes Gebiet: ohne Meter", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.vendor == 4 then return e.where end end end)()"), "Durotar · Kugeln · noch nicht bestätigt");
   munClick(env);
   same("MUN Knopf: Kartenpunkt am Händler", env.ev("Mock.userWaypoint"), { map: 1413, x: 0.52, y: 0.21 });
   same("MUN danach heißt der Knopf 'Kartenpunkt entfernen'", munCard(env, "actionText"), "Kartenpunkt entfernen");
@@ -20058,6 +20058,167 @@ function ablaufMUN_Questie(env) {
     [munReminder(env), env.ev("string.find(Mock.json(GoalHubDB), 'Questiehandel', 1, true) == nil")],
     ["Deine Munition ist knapp: noch 150. Nächster Händler: Questiehandel, Brachland, etwa 610 Meter Richtung Süden.", true]);
   env.clean("MUN Questie");
+}
+
+// ---------------------------------------------------------------------------
+// Munitionshändler beim Besuch merken
+// ---------------------------------------------------------------------------
+
+const MEM_ITEMS = `Mock.defineItem(2512, { name = "Raue Pfeile", classID = 6, subclassID = 2 })
+  Mock.defineItem(2516, { name = "Leichte Kugel", classID = 6, subclassID = 3 })
+  Mock.defineItem(7777, { name = "Brot", classID = 0, subclassID = 5 })`;
+const memNpc = (id, name, unit = "npc") => `Mock.units = {} Mock.units.${unit} = { guid = "Creature-0-1-1-1-${id}-0000ABCDEF", name = ${JSON.stringify(name)} }`;
+const memVisit = (env, id, name, items = "{ { id = 2512, price = 10 } }", unit) => {
+  env.exec(`Mock.closeMerchant() ${memNpc(id, name, unit)} Mock.openMerchant(${items})`);
+  env.advance(1);
+  env.exec("Mock.closeMerchant()");
+};
+const memStored = (env) => env.ev("(function() local o = {} for id, v in pairs(ns.db.vendorsSeen) do o[#o + 1] = { id, v.name, v.map, v.x, v.y, v.arrows, v.bullets, v.H == true, v.A == true } end table.sort(o, function(a, b) return a[1] < b[1] end) return o end)()");
+const memLines = (env) => (env.chat().match(/merkt sich:/g) || []).length;
+const memSetup = (env, opts) => {
+  munSetup(env, opts);
+  env.exec(`${MEM_ITEMS} Mock.clearChat()`);
+};
+
+function ablaufMEM_Merken(env) {
+  memSetup(env);
+  const modern = env.variant === "modern";
+  memVisit(env, 900, "Brotfrau", "{ { id = 7777, price = 10 } }");
+  same("MEM Händler ohne Munition wird nicht gemerkt", [memStored(env), memLines(env)], [[], 0]);
+  if (!modern) {
+    // Alte Fassung ohne Position: sauberer Rückfall, nichts wird gespeichert
+    memVisit(env, 901, "Pfeilmann");
+    same("MEM alt (ohne Position): nichts gespeichert, keine Zeile", [memStored(env), memLines(env)], [[], 0]);
+    env.clean("MEM alt");
+    return;
+  }
+  env.exec("Mock.playerMap = { map = 1413, x = 0.52, y = 0.30 }");
+  memVisit(env, 901, "Pfeilmann");
+  same("MEM Händler mit Pfeilen wird gemerkt (NPC, Name, Karte, Position, Sortiment, Fraktion)", memStored(env), [[901, "Pfeilmann", 1413, 52, 30, true, false, true, false]]);
+  ok("MEM Chatzeile beim ersten Merken", env.chat().includes("merkt sich: Pfeilmann verkauft Munition (Brachland)."), env.chat());
+  ok("MEM Datum des Besuchs", env.ev("ns.db.vendorsSeen[901].seen > 0"));
+  memVisit(env, 901, "Pfeilmann", "{ { id = 2512, price = 10 }, { id = 2516, price = 10 } }");
+  same("MEM zweiter Besuch: nicht doppelt, Sortiment ergänzt", memStored(env), [[901, "Pfeilmann", 1413, 52, 30, true, true, true, false]]);
+  same("MEM nur eine Chatzeile je Händler", memLines(env), 1);
+  env.exec("Mock.world.ammo = 150 ns.Upkeep.check()");
+  ok("MEM der gemerkte Händler ist der nächste", /Nächster Händler: Pfeilmann, Brachland/.test(munReminder(env)), munReminder(env));
+  env.openWin("stock");
+  ok("MEM Karte sagt 'im Spiel bestätigt'", String(munCard(env, "where")).endsWith("· im Spiel bestätigt"), munCard(env, "where"));
+  env.clearChat();
+  env.slash("/goalhub munition");
+  ok("MEM der Befehl nennt die Zahlen und den Händler", env.chat().includes("6 Händler bekannt, davon 1 im Spiel bestätigt.") && /Pfeilmann/.test(env.chat()), env.chat());
+  ok("MEM Diagnose nennt die Zahlen", env.ev("(function() for _, l in ipairs(ns.Diagnose.run(true)) do if l.id == 'ammo:vendors' then return l.detail end end return '' end)()").includes("6 Händler bekannt, davon 1 im Spiel bestätigt."));
+  // Eintrag der eigenen Liste mit derselben NPC-ID: gemerkte Werte gehen vor
+  env.exec("Mock.playerMap = { map = 1413, x = 0.10, y = 0.20 }");
+  memVisit(env, 3, "Goblin Gix");
+  same("MEM Listeneintrag wird ergänzt: Name, Ort, bestätigt, neutral bleibt", env.ev("(function() ns.Ammo.refresh() for _, v in ipairs(ns.Ammo.last.list) do if v.id == 3 then return { v.name, v.x, v.y, v.confirmed == true } end end return false end)()"), ["Goblin Gix", 0.1, 0.2, true]);
+  same("MEM kein doppelter Händler: 6 bekannt, 2 bestätigt", env.ev("{ ns.Ammo.counts() }"), [6, 2]);
+  // anderer Charakter: gleiche Fraktion sieht ihn, die andere nicht
+  env.exec("Mock.world.player.faction = 'Alliance' ns.Ammo.refresh()");
+  same("MEM andere Fraktion sieht den Horde-Händler nicht", env.ev("(function() for _, v in ipairs(ns.Ammo.last.list) do if v.id == 901 then return true end end return false end)()"), false);
+  env.clean("MEM Merken");
+}
+
+function ablaufMEM_KampfUndRueckfall(env) {
+  if (env.variant !== "modern") return;
+  memSetup(env);
+  env.exec(`Mock.setCombat(true) Mock.reads = 0 ${memNpc(901, "Pfeilmann")} Mock.openMerchant({ { id = 2512, price = 10 } })`);
+  env.exec("Mock.reads = 0 ns.AmmoMemory.learn()");
+  same("MEM Kampf: nichts wird gelesen", env.ev("Mock.reads"), 0);
+  env.advance(1);
+  same("MEM Kampf: nichts gespeichert, keine Zeile", [memStored(env), memLines(env)], [[], 0]);
+  env.exec("Mock.setCombat(false) Mock.closeMerchant()");
+  env.advance(3);
+  memVisit(env, 902, "Zielmann", "{ { id = 2512, price = 10 } }", "target");
+  same("MEM ohne 'npc' zählt 'target'", memStored(env).map((v) => v[0]), [902]);
+  env.exec("Mock.units = { npc = { guid = 'Player-1-0000ABCD', name = 'Jemand' } } Mock.openMerchant({ { id = 2512, price = 10 } }) Mock.closeMerchant()");
+  same("MEM keine Händler-GUID: nichts", memStored(env).length, 1);
+  env.exec("local old = Mock.playerMap Mock.playerMap = nil Mock.old = old");
+  memVisit(env, 903, "Ohneort");
+  same("MEM ohne Position wird kein neuer Händler gemerkt", memStored(env).length, 1);
+  memVisit(env, 902, "Zielmann", "{ { id = 2516, price = 10 } }");
+  same("MEM ohne Position: bekannter Händler behält den Ort, Sortiment wächst", memStored(env), [[902, "Zielmann", 1413, 52, 31, true, true, true, false]]);
+  env.exec("Mock.playerMap = Mock.old GetMerchantNumItems = nil");
+  memVisit(env, 904, "Ohnefunktion");
+  same("MEM ohne Händlerfunktion: nichts, kein Fehler", memStored(env).length, 1);
+  env.clean("MEM Rückfall");
+}
+
+function ablaufMEM_OhneInfos(env) {
+  if (env.variant !== "modern") return;
+  memSetup(env, { noItemInstant: true, noMerchantItemID: true, noMapSize: true });
+  memVisit(env, 901, "Pfeilmann");
+  same("MEM ohne GetItemInfoInstant: die Gegenstands-Info reicht", memStored(env).map((v) => v[0]), [901]);
+  env.exec("C_Item.GetItemInfo = nil GetItemInfo = nil Mock.items[2516] = nil");
+  memVisit(env, 902, "Kugelmann", "{ { id = 2516, price = 10 } }");
+  same("MEM ganz ohne Gegenstands-Info: die bekannte Munition zählt", memStored(env).map((v) => [v[0], v[6]]), [[901, false], [902, true]]);
+  env.exec("UnitGUID = nil");
+  memVisit(env, 903, "Niemand");
+  same("MEM ohne UnitGUID: nichts", memStored(env).length, 2);
+  env.clean("MEM ohne Infos");
+}
+
+function ablaufMEM_NichtJaeger(env) {
+  if (env.variant !== "modern") return;
+  memSetup(env);
+  env.exec("ns.db.chars[ns.charKey()].class = 'WARRIOR'");
+  memVisit(env, 901, "Pfeilmann");
+  same("MEM andere Klassen merken still mit", [memStored(env).length, memLines(env)], [1, 0]);
+  env.openWin("stock");
+  same("MEM andere Klassen sehen nichts", munEntries(env), []);
+  env.clean("MEM Nicht-Jäger");
+}
+
+function ablaufMEM_NeueKarte(env) {
+  if (env.variant !== "modern") return;
+  memSetup(env);
+  env.exec("ns.VendorData.list = {} Mock.mapInfo[9999] = { name = 'Neue Höhle', parentMapID = 1411 } Mock.playerMap = { map = 9999, x = 0.4, y = 0.4 }");
+  memVisit(env, 901, "Höhlenhändler");
+  env.exec("Mock.world.ammo = 150 ns.Upkeep.check()");
+  ok("MEM Karte, die die Liste nicht kennt: dort ist er der Händler", /Höhlenhändler, Neue Höhle/.test(munReminder(env)), munReminder(env));
+  env.exec("Mock.playerMap = { map = 1411, x = 0.5, y = 0.5 } ns.Upkeep.check()");
+  ok("MEM und vom übergeordneten Gebiet aus ist er in der Nähe", /Händler in der Nähe: Höhlenhändler, im Gebiet Neue Höhle/.test(munReminder(env)), munReminder(env));
+  env.exec(`ns.VendorData.list = { { id = 3, de = "Goblinhandel", en = "Goblinsell", map = 1411, x = 80, y = 31, f = "N", arrows = true, bullets = false } }
+    Mock.mapSize[9999] = { 500, 500 } Mock.playerMap = { map = 9999, x = 0.4, y = 0.5 } ns.Ammo.refresh()`);
+  same("MEM in der Höhle: der gemerkte wird dort gemessen, das umgebende Gebiet bleibt dabei",
+    env.ev("(function() local o = {} for _, v in ipairs(ns.Ammo.last.list) do o[#o + 1] = { v.id, v.depth, v.meters ~= nil } end return o end)()"), [[901, 0, true], [3, 0, false]]);
+  env.clean("MEM neue Karte");
+}
+
+function ablaufMEM_Vergessen(env) {
+  if (env.variant !== "modern") return;
+  memSetup(env);
+  env.exec("Mock.playerMap = { map = 1413, x = 0.52, y = 0.30 }");
+  memVisit(env, 901, "Pfeilmann");
+  env.exec("Mock.world.ammo = 150 ns.Upkeep.check()");
+  env.openWin("stock");
+  const rightClick = () => env.exec("for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.vendor == 901 and r.entry.kind == 'gold' then r:GetScript('OnClick')(r, 'RightButton') return end end error('Zeile fehlt')");
+  ok("MEM der Tooltip erklärt den Rechtsklick", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.vendor == 901 then return table.concat(e.tip, ' | ') end end return '' end)()").includes("Rechtsklick: diesen Händler vergessen."));
+  rightClick();
+  same("MEM Rechtsklick fragt erst, noch ist nichts weg", [env.ev("ns.Hub.ui.confirm:IsShown()"), memStored(env).length], [true, 1]);
+  ok("MEM die Rückfrage nennt den Händler", env.ev("ns.Hub.ui.confirmText:GetText()").startsWith("Diesen Händler vergessen: Pfeilmann?"), env.ev("ns.Hub.ui.confirmText:GetText()"));
+  env.exec("ns.Hub.ui.confirmNo:GetScript('OnClick')(ns.Hub.ui.confirmNo, 'LeftButton')");
+  same("MEM Abbrechen behält ihn", memStored(env).length, 1);
+  rightClick();
+  env.exec("ns.Hub.ui.confirmYes:GetScript('OnClick')(ns.Hub.ui.confirmYes, 'LeftButton')");
+  same("MEM Ja vergisst ihn", [memStored(env).length, env.ev("ns.AmmoMemory.isForgotten(901)")], [0, true]);
+  ok("MEM und die Liste zeigt ihn nicht mehr", !/Pfeilmann/.test(munReminder(env)) && !munEntries(env).join().includes("Pfeilmann"), [munReminder(env), munEntries(env)]);
+  env.exec("ns.AmmoMemory.forget(1)");
+  same("MEM auch ein Listeneintrag lässt sich vergessen", env.ev("(function() ns.Ammo.refresh() for _, v in ipairs(ns.Ammo.last.list) do if v.id == 1 then return true end end return false end)()"), false);
+  memVisit(env, 901, "Pfeilmann");
+  same("MEM erneuter Besuch lernt ihn neu", [memStored(env).length, env.ev("ns.AmmoMemory.isForgotten(901)")], [1, false]);
+  env.clean("MEM Vergessen");
+}
+
+function ablaufMEM_AlterStand(env) {
+  env.boot({ before: `GoalHubDB = { schema = 1, settings = {}, chars = {} }` });
+  env.advance(2);
+  same("MEM alter Spielstand ohne Bereich: leer angelegt", env.ev("{ type(ns.db.vendorsSeen), type(ns.db.vendorsForgotten), next(ns.db.vendorsSeen) == nil }"), ["table", "table", true]);
+  env.exec("ns.db.vendorsSeen = 'kaputt' ns.db.vendorsForgotten = 5");
+  same("MEM falsche Form: sauber neu, kein Absturz", env.ev("{ (ns.Ammo.counts()) > 0, type(ns.db.vendorsSeen), type(ns.db.vendorsForgotten) }"), [true, "table", "table"]);
+  env.exec("ns.db.vendorsSeen = { [5] = 'x', [6] = { name = 'halb' }, abc = {} }");
+  same("MEM unbrauchbare Einträge werden übergangen", env.ev("select(2, ns.Ammo.counts())"), 0);
+  env.clean("MEM alter Stand");
 }
 
 // ---------------------------------------------------------------------------
@@ -21220,6 +21381,13 @@ const PLAN = [
   [ablaufMUN_Questie, BOTH],
   [ablaufMUN_Daten, BOTH],
   [ablaufMUN_FremderPunkt, BOTH],
+  [ablaufMEM_Merken, BOTH],
+  [ablaufMEM_KampfUndRueckfall, BOTH],
+  [ablaufMEM_OhneInfos, BOTH],
+  [ablaufMEM_NichtJaeger, BOTH],
+  [ablaufMEM_NeueKarte, BOTH],
+  [ablaufMEM_Vergessen, BOTH],
+  [ablaufMEM_AlterStand, BOTH],
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
