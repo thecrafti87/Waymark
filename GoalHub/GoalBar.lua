@@ -35,6 +35,16 @@ local MAX_CARRY_ROWS = 4
 local MAX_POOL = 40
 local DEFAULT_ALPHA = 0.9
 
+-- "Veredelt": Art eines Knopfes wechseln (Zeilen werden wiederverwendet); in den anderen Aussehen bleibt alles, wie es ist
+local function buttonKind(button, kind)
+  if Theme.refined() and button.goalhubKind ~= kind then
+    button.goalhubKind = kind
+    if button.goalhubRepaint then
+      button:goalhubRepaint()
+    end
+  end
+end
+
 local function settings()
   return Hub.goalSettings()
 end
@@ -538,6 +548,7 @@ local function resetRow(row)
   row.value:SetAlpha(1)
   row.pct:SetText("")
   row.btnA:Hide()
+  buttonKind(row.btnA, "small")
   row.btnB:Hide()
   if Theme.book() then
     Skin.symbolize(row.btnB, nil) -- Zeilen werden wiederverwendet: ein Symbolknopf (Kreuz bei "Gestern offen") wird wieder ein Textknopf
@@ -768,6 +779,7 @@ local function fillGoal(row, e)
 end
 
 local function fillCarry(row, item)
+  buttonKind(row.btnA, "primary") -- "Veredelt": "Wieder aufnehmen" ist die Hauptaktion (rot)
   row.title:SetWidth(INNER - 4)
   row.title:SetText(item.title or "")
   local y = textHeight(row.title) + 1

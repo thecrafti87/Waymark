@@ -1,0 +1,88 @@
+/* C „Veredeltes Spielgefühl“: dunkles Leder, Goldrahmen, helles Pergament mit dunkler Tinte.
+   Eigene Grafiken (3): Eckbeschlag Metall, Pergament-Rand (9-Felder), Rauten-Schalter. */
+.c .win{background:linear-gradient(180deg,#2a1a10,#150d08);border:2px solid #b8923f;outline:1px solid #000;color:#f0e2bc}
+.c .win::before{content:"";position:absolute;inset:3px;border:1px solid #5f4a22;pointer-events:none}
+.c .win::after{content:"";position:absolute;inset:-5px;pointer-events:none;
+  background:linear-gradient(#e7c76e,#e7c76e) 0 0/18px 4px,linear-gradient(#e7c76e,#e7c76e) 0 0/4px 18px,
+  linear-gradient(#e7c76e,#e7c76e) 100% 0/18px 4px,linear-gradient(#e7c76e,#e7c76e) 100% 0/4px 18px,
+  linear-gradient(#e7c76e,#e7c76e) 0 100%/18px 4px,linear-gradient(#e7c76e,#e7c76e) 0 100%/4px 18px,
+  linear-gradient(#e7c76e,#e7c76e) 100% 100%/18px 4px,linear-gradient(#e7c76e,#e7c76e) 100% 100%/4px 18px;background-repeat:no-repeat}
+.c h1{font:32px var(--morpheus);font-variant:small-caps;font-weight:normal}
+.c h2{font:22px var(--morpheus);font-variant:small-caps;font-weight:normal;color:#f2cd6a}
+.c small{color:#c3b08a}
+.c .btn{font:15px var(--friz);background:linear-gradient(180deg,#4a3218,#2c1d0e);border:1px solid #b8923f;color:#f6e3ac;min-height:29px}
+.c .btn.sym{font-size:16px}
+.c .btn.primary{background:linear-gradient(180deg,#9c2f1f,#611509);border-color:#f0cd6e;color:#ffe9a8;box-shadow:0 0 0 1px #000;font-weight:bold}
+.c .seg .btn.on{background:linear-gradient(180deg,#f2d073,#cc9c33);color:#201303;font-weight:bold}
+.c .q{width:18px;height:18px;border:1px solid #b8923f;color:#f2cd6a;background:#2c1d0e}
+.c .bar{background:#0d0804;border:1px solid #8d7035;height:11px}
+.c .bar i{background:linear-gradient(90deg,#a8741c,#f2c75a)}
+.c .bar i.rest{background:#4c8fe0}
+.c .buff.warn{color:#ffc766}.c .buff.gut{color:#a2dc7c}.c .buff.ruhe{color:#9accff}
+
+/* Pergament */
+.c .sheet{background:linear-gradient(180deg,#e9dab2,#d9c492);color:#2c1d0c;border:1px solid #7a5c26;box-shadow:inset 0 0 0 3px #efe2bf,inset 0 0 0 4px #b4975a}
+.c .sheet small,.c .sheet p{color:#57431f}
+.c .sheet h1{color:#4a1d0c}
+.c .sheet h3{display:flex;align-items:center;gap:8px;font:bold 15px var(--friz);color:#6a2410}
+.c .sheet h3::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#8b6a2c,rgba(139,106,44,0));order:1}
+.c .sheet h3 .q{order:2}
+
+.c .hh{display:flex;align-items:center;gap:6px;height:66px;padding:0 14px;border-bottom:1px solid #b8923f}
+.c .portrait{width:52px;height:52px;border-radius:26px;border:3px solid #d8b256;background:#4d6b3a;margin-right:260px;flex:none}
+.c .tabs{display:flex;gap:4px;align-self:flex-end}
+.c .tab{display:flex;gap:8px;align-items:center;height:42px;padding:0 18px;font:15px var(--friz);border:1px solid #6b5325;border-bottom:0;background:#23160c;color:#c3b08a}
+.c .tab:hover{color:#fff}
+.c .tab.on{height:50px;background:linear-gradient(180deg,#f0e2bc,#e9dab2);color:#4a1d0c;border-color:#d8b256;font-weight:bold}
+.c .brand{flex:1;text-align:right;padding-right:10px;font:22px var(--morpheus);font-variant:small-caps;color:#f2cd6a}
+.c .body{display:flex;height:680px;padding:0 10px 10px 0}
+.c aside{width:316px;padding:12px 20px}
+.c aside h2{margin-bottom:10px}
+.c .figur{height:296px;border:1px solid #8d7035}
+.c .who{margin-top:12px}
+.c .who strong{font-family:var(--morpheus);color:#f2cd6a}
+.c .buffbox{margin-top:12px}
+.c .buffbox h3{font:bold 15px var(--friz);color:#f2cd6a;border-bottom:1px solid #8d7035;padding-bottom:3px;margin-bottom:3px}
+.c .hub .sheet{flex:1;min-width:0;margin-top:0;padding:10px 26px 0}
+.c .title{display:flex;justify-content:space-between;align-items:center}
+.c .zeit{display:flex;gap:10px;align-items:center;font-family:var(--friz)}
+.c .hub h3{margin:9px 0 3px}
+.c .row{display:flex;gap:12px;align-items:center;padding:6px 8px;min-height:54px}
+.c .row:hover{background:rgba(120,80,20,.12)}
+.c .row .ico{border:2px solid #6b4f1d}
+.c .rt{flex:1;min-width:0}
+.c .rt b{display:block;font:bold 16px var(--friz)}
+.c .ca{display:flex;gap:6px;align-items:center}
+.c .row .ca .btn:not(.sym){min-width:156px}
+.c .row .ca:not(:has(.sym)){margin-right:35px}
+.c .row.now{background:rgba(156,47,31,.13);border-left:4px solid #9c2f1f}
+.c .more{display:flex;justify-content:space-between;padding:4px 8px;font-size:14.5px;color:#57431f}
+
+.c .leiste{padding:10px 14px}
+.c .leiste .lh{padding-bottom:8px;border-bottom:1px solid #b8923f}
+.c .grp{padding-top:10px}
+.c .grp h3{font:bold 15px var(--friz);color:#f2cd6a;padding:4px 8px;background:linear-gradient(90deg,#4a3115,rgba(74,49,21,0));border-left:3px solid #d8b256;margin-bottom:7px}
+.c .goal{padding:5px 0 8px}
+.c .goal .gn{font-family:var(--friz)}
+.c .carryrow .gn{font:15px var(--friz)}
+.c .leiste footer{font-size:14px;color:#a8946c;padding-top:6px}
+
+.c .set .sh{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-bottom:1px solid #b8923f}
+.c .set .cols{flex:1;display:none;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+.c .set .cols.on{display:grid}
+.c .set .cols[data-page="zwei"]{grid-template-columns:344px 1fr}
+.c .set .two .grid{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+.c .marks{display:flex;gap:4px;align-self:flex-end;margin-bottom:-13px}
+.c .marks .tab{height:38px}
+.c .marks .tab.on{height:44px}
+.c .set .sheet{padding:6px 16px 14px}
+.c .set h3{margin:10px 0 8px;font-size:17px}
+.c .set .opt,.c .set .choice,.c .set .act{padding:7px 0;border-bottom:1px solid rgba(122,92,38,.3)}
+.c .set .opt:hover{background:rgba(120,80,20,.12)}
+.c .set .opt b,.c .set .choice b{font:bold 15px var(--friz)}
+.c .set small{font-size:14px;line-height:1.35;margin-top:2px}
+.c .set .choice .seg{margin:5px 0 3px}
+.c .set .choice .btn{padding:0 10px}
+.c .set .act .btn{width:100%;margin-bottom:2px}
+.c .sw{width:14px;height:14px;flex:none;margin:3px 3px 0;transform:rotate(45deg);border:2px solid #6b4f1d;background:#f4ead0}
+.c input:checked + .sw{background:#9c2f1f;box-shadow:inset 0 0 0 2px #f0cd6e}

@@ -381,7 +381,7 @@ Window.render = render
 
 local function build()
   ui.editBoxes = {}
-  local frame, _, win = Theme.newWindow("GoalHubShareWindow", UIParent, { head = true, title = true, close = true, alpha = 0.97, titleY = -12,
+  local frame, _, win = Theme.newWindow("GoalHubShareWindow", UIParent, { sheet = true, head = true, title = true, close = true, alpha = 0.97, titleY = -12,
     onClose = function()
       ui.frame:Hide()
     end })
@@ -761,7 +761,7 @@ local function renderLink()
 end
 
 local function buildLink()
-  local frame, _, win = Theme.newWindow("GoalHubLinkBox", UIParent, { head = true, title = true, close = true, alpha = 0.98, titleY = -12,
+  local frame, _, win = Theme.newWindow("GoalHubLinkBox", UIParent, { sheet = true, head = true, title = true, close = true, alpha = 0.98, titleY = -12,
     onClose = function()
       box.frame:Hide()
     end })
@@ -893,7 +893,7 @@ local function renderBug()
 end
 
 local function buildBug()
-  local frame, _, win = Theme.newWindow("GoalHubBugBox", UIParent, { head = true, title = true, close = true, alpha = 0.98, titleY = -12,
+  local frame, _, win = Theme.newWindow("GoalHubBugBox", UIParent, { sheet = true, head = true, title = true, close = true, alpha = 0.98, titleY = -12,
     onClose = function()
       bug.frame:Hide()
     end })

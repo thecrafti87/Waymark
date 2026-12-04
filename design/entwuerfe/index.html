@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>GoalHub – drei Entwürfe</title>
+<link rel="stylesheet" href="entwuerfe.css">
+<style>
+main{align-items:stretch;max-width:1280px;margin:0 auto}
+h1{font:30px var(--friz);color:#f0e6c8}
+.intro{font-size:15px;color:#c3cbbb}
+.switch{display:flex;gap:8px;flex-wrap:wrap}
+.switch button{padding:9px 18px;border:1px solid #47533f;font:16px var(--friz)}
+.switch button.on{background:#d9c27c;color:#191307;border-color:#d9c27c}
+.karte{display:none;background:#12150f;border:1px solid #38422f;padding:16px}
+.karte.on{display:block}
+.all .karte{display:block}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:0 0 14px;font-size:15px;line-height:1.45}
+dt{font:bold 12px var(--arial);letter-spacing:.08em;text-transform:uppercase;color:#d9c27c;margin-bottom:3px}
+h2{font:22px var(--friz);margin-bottom:10px;color:#f0e6c8}
+.fenster{position:relative;overflow:hidden;width:100%;aspect-ratio:1540/1900;max-width:100%;border:1px solid #38422f}
+.fenster iframe{position:absolute;left:0;top:0;width:1540px;height:1900px;border:0;transform-origin:0 0;pointer-events:none}
+.fenster a{position:absolute;inset:0}
+.open{display:inline-block;margin:0 0 12px;padding:9px 18px;background:#d9c27c;color:#191307;text-decoration:none;font-weight:bold;font-size:15px}
+</style></head><body>
+<main>
+<h1>GoalHub: drei Entwürfe zum Vergleichen</h1>
+<p class="intro">Jeder Entwurf zeigt dieselben drei Fenster mit denselben Inhalten: Hauptfenster (Heute), Leiste „Meine Ziele“, Einstellungen.
+Das sind Bilder im Browser, nicht das Spiel; Schriften und Symbole sind Platzhalter. Umschalten oben, „In voller Größe öffnen“ zum Anfassen.</p>
+<div class="switch"><button class="on" data-k="a">A · Ruhig und luftig</button><button data-k="b">B · Karten</button><button data-k="c">C · Veredeltes Spielgefühl</button><button data-k="alle">Alle untereinander</button></div>
+
+<section class="karte on" id="a"><h2>A · Ruhig und luftig</h2>
+<dl><div><dt>Idee</dt>Weniger auf einmal: ein großer „Als Nächstes“-Kasten, ruhige Zeilen, eine einzige Akzentfarbe. Erklärungen erscheinen beim Überfahren, in den Einstellungen unten in einer festen Hilfezeile.</div>
+<div><dt>Für wen</dt>Für alle, die GoalHub schon kennen oder sich von viel Text erschlagen fühlen. Die Frage „Was mache ich jetzt?“ ist in einer Sekunde beantwortet.</div>
+<div><dt>Aufwand</dt>Mittel. Farben und Bausteine sind einfach; neu sind der Kasten oben im Reiter Heute, die Hilfezeile und die Schalter.</div></dl>
+<a class="open" href="a-ruhig.html">In voller Größe öffnen</a><div class="fenster"><iframe src="a-ruhig.html" title="Vorschau A" tabindex="-1"></iframe><a href="a-ruhig.html" aria-label="Entwurf A öffnen"></a></div></section>
+
+<section class="karte" id="b"><h2>B · Karten</h2>
+<dl><div><dt>Idee</dt>Jeder Vorschlag ist eine Karte mit Symbol, einem Satz und einem deutlichen grünen Knopf. Reiter wandern an die linke Seite, die Einstellungen bekommen eine Seitenleiste mit Gruppen.</div>
+<div><dt>Für wen</dt>Für Neulinge: alles ist beschriftet, die Erklärung steht direkt dabei und man sieht immer nur eine Gruppe.</div>
+<div><dt>Aufwand</dt>Groß. Hauptfenster und Einstellungen werden neu aufgeteilt (Seitenleiste, Kartenraster, Gruppenseiten).</div></dl>
+<a class="open" href="b-karten.html">In voller Größe öffnen</a><div class="fenster"><iframe src="b-karten.html" title="Vorschau B" tabindex="-1"></iframe><a href="b-karten.html" aria-label="Entwurf B öffnen"></a></div></section>
+
+<section class="karte" id="c"><h2>C · Veredeltes Spielgefühl</h2>
+<dl><div><dt>Idee</dt>Bleibt nah an WoW: Leder, Goldrahmen, helles Pergament mit dunkler Schrift. Klare Rangfolge durch Zierüberschriften und einen roten Hauptknopf.</div>
+<div><dt>Für wen</dt>Für Spieler, die ein Fenster wollen, das wie ein Teil der Welt aussieht. Die Aufteilung bleibt vertraut.</div>
+<div><dt>Aufwand</dt>Mittel. Aufteilung des Hauptfensters bleibt; neu sind Pergamentflächen (alle Schriftfarben darauf umdrehen), zwei Lesezeichen in den Einstellungen und eigene Schalter.</div></dl>
+<a class="open" href="c-spielgefuehl.html">In voller Größe öffnen</a><div class="fenster"><iframe src="c-spielgefuehl.html" title="Vorschau C" tabindex="-1"></iframe><a href="c-spielgefuehl.html" aria-label="Entwurf C öffnen"></a></div></section>
+</main>
+<script>
+(function(){
+  function fit(){document.querySelectorAll('.fenster').forEach(function(f){if(f.clientWidth){f.firstElementChild.style.transform='scale('+f.clientWidth/1540+')';}});}
+  document.querySelectorAll('[data-k]').forEach(function(b){b.addEventListener('click',function(){
+    var k=b.getAttribute('data-k');
+    document.querySelectorAll('[data-k]').forEach(function(x){x.classList.toggle('on',x===b);});
+    document.querySelectorAll('.karte').forEach(function(s){s.classList.toggle('on',k==='alle'||s.id===k);});
+    fit();
+  });});
+  window.addEventListener('resize',fit);fit();
+})();
+</script>
+</body></html>

@@ -49,11 +49,13 @@ local function timeOf(stamp)
   return (ok and type(text) == "string") and text or ""
 end
 
+local PAPER = { goalhubSurface = "paper" } -- die Sätze stehen in "Veredelt" auf Pergament: dort die dunklen Farben der Rollen
+
 local function trendText(kind)
   if kind == "up" then
-    return Theme.coloredText(L.goldTrendUp, "doneText")
+    return Theme.coloredText(L.goldTrendUp, "doneText", PAPER)
   elseif kind == "down" then
-    return Theme.coloredText(L.goldTrendDown, "error")
+    return Theme.coloredText(L.goldTrendDown, "error", PAPER)
   elseif kind == "stable" then
     return L.goldTrendStable
   end

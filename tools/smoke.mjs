@@ -9173,31 +9173,82 @@ function ablaufT4_AussehenEinstellung(env) {
   e.boot({ look: null }); // nichts erzwingen: die Vorgabe zählt
   if (env.variant === "nothing") e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   e.advance(2);
-  // 0.11.1: Standard ist das Aussehen Dunkel (Schlüssel "book"), auch wenn dem Spiel Atlanten fehlen (Variante nothing hat gar kein C_Texture)
-  same("T4 Vorgabe: book gespeichert, es gilt Dunkel (auch ohne Atlanten)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], ["book", "book"]);
+  // Standard ist "Veredelt" (Schlüssel "refined"), auch wenn dem Spiel Atlanten fehlen (Variante nothing hat gar kein C_Texture)
+  same("T4 Vorgabe: refined gespeichert, es gilt Veredelt (auch ohne Atlanten)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()")], ["refined", "refined"]);
   e.exec("ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
   const set = "ns.Hub.ui.settings";
-  const texts = () => e.ev(`{ ${set}.lookLabel:GetText(), ns.Hub.buttonText(${set}.look.book), ns.Hub.buttonText(${set}.look.warm), ns.Hub.buttonText(${set}.look.classic), ${set}.lookWhy:GetText() }`);
+  const texts = () => e.ev(`{ ${set}.lookLabel:GetText(), ns.Hub.buttonText(${set}.look.refined), ns.Hub.buttonText(${set}.look.book), ns.Hub.buttonText(${set}.look.warm), ns.Hub.buttonText(${set}.look.classic), ${set}.lookWhy:GetText() }`);
   let t = texts();
-  same("T4 deutsch: Beschriftungen", t.slice(0, 4), ["Aussehen", "Dunkel (Standard)", "Modern warm", "Klassisch"]);
-  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Dunkel \(Standard\): ruhige dunkle Fläche mit Goldlinien/.test(t[4]) && /Gold und Bronze/.test(t[4]) && /\/reload/.test(t[4]) && !/Zauberbuch/.test(t[4]), t[4]);
-  same("T4 Dunkel (book) ist gewählt", [e.ev(`ns.Hub.isSelected(${set}.look.book)`), e.ev(`ns.Hub.isSelected(${set}.look.warm)`), e.ev(`ns.Hub.isSelected(${set}.look.classic)`)], [true, false, false]);
+  same("T4 deutsch: Beschriftungen", t.slice(0, 5), ["Aussehen", "Veredelt (Standard)", "Dunkel", "Modern warm", "Klassisch"]);
+  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Veredelt \(Standard\): Pergament, Gold und Leder/.test(t[5]) && /Dunkel: ruhige dunkle Fläche mit Goldlinien/.test(t[5]) && /Gold und Bronze/.test(t[5]) && /\/reload/.test(t[5]) && !/Zauberbuch/.test(t[5]), t[5]);
+  same("T4 Veredelt ist gewählt", [e.ev(`ns.Hub.isSelected(${set}.look.refined)`), e.ev(`ns.Hub.isSelected(${set}.look.book)`), e.ev(`ns.Hub.isSelected(${set}.look.warm)`), e.ev(`ns.Hub.isSelected(${set}.look.classic)`)], [true, false, false, false]);
   e.exec(`${set}.look.classic._scripts.OnClick(${set}.look.classic)`);
-  same("T4 Wechsel auf Klassisch wird gespeichert, Auswahl zeigt es", [e.ev("ns.db.settings.look"), e.ev(`ns.Hub.isSelected(${set}.look.classic)`), e.ev(`ns.Hub.isSelected(${set}.look.book)`)], ["classic", true, false]);
+  same("T4 Wechsel auf Klassisch wird gespeichert, Auswahl zeigt es", [e.ev("ns.db.settings.look"), e.ev(`ns.Hub.isSelected(${set}.look.classic)`), e.ev(`ns.Hub.isSelected(${set}.look.refined)`)], ["classic", true, false]);
   ok("T4 eine Chatzeile nennt /reload", /\/reload/.test(e.chat()), e.chat());
-  same("T4 bis zum /reload bleiben die gebauten Fenster, wie sie sind (das Aussehen wird beim ersten Bauen gemerkt)", e.ev("ns.Theme.look()"), "book");
+  same("T4 bis zum /reload bleiben die gebauten Fenster, wie sie sind (das Aussehen wird beim ersten Bauen gemerkt)", e.ev("ns.Theme.look()"), "refined");
   e.exec("ns.Theme.forget()");
   same("T4 nach /reload gilt Klassisch", e.ev("ns.Theme.look()"), "classic");
   e.exec("ns.Theme.forget() ns.db.settings.look = 'unsinn'");
-  same("T4 ein unbekannter Wert gilt als Standard (Dunkel)", e.ev("ns.Theme.look()"), "book");
+  same("T4 ein unbekannter Wert gilt als Standard (Veredelt)", e.ev("ns.Theme.look()"), "refined");
   e.exec("ns.db.settings.look = 'warm' ns.Theme.forget()");
   same("T4 Modern warm lässt sich wählen", e.ev("ns.Theme.look()"), "warm");
   e.exec("ns.db.settings.look = 'book' ns.Theme.forget() ns.setLanguage('en')");
   t = texts();
-  same("T4 englisch: Beschriftungen", t.slice(0, 4), ["Appearance", "Dark (default)", "Modern warm", "Classic"]);
-  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[4]) && /gold and bronze/.test(t[4]) && /Dark \(default\)/.test(t[4]) && !/Spellbook/.test(t[4]), t[4]);
+  same("T4 englisch: Beschriftungen", t.slice(0, 5), ["Appearance", "Refined (default)", "Dark", "Modern warm", "Classic"]);
+  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[5]) && /gold and bronze/.test(t[5]) && /Refined \(default\)/.test(t[5]) && !/Spellbook/.test(t[5]), t[5]);
   e.exec("ns.setLanguage('de')");
   e.clean("T4");
+}
+
+// V1: das Aussehen "Veredelt" (Standard): Hauptfenster mit allen Reitern, Zeitwahl in der Titelzeile, Einstellungen auf zwei Lesezeichen mit
+// allen 22 Einstellungen und 6 Knöpfen samt Satz darunter, übrige Fenster, und wer nie gewählt hat, bekommt es
+function ablaufV1_Veredelt(env) {
+  const e = neuerMock(env.variant, null);
+  e.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de')");
+  same("V1 Standard ist Veredelt (baut wie Dunkel auf zwei Spalten)", e.ev("{ ns.Theme.look(), ns.Theme.book(), ns.Theme.refined() }"), ["refined", true, true]);
+  e.exec(`ns.Goals.create({ id = "counter", span = "today", text = "Probe", target = 3 }) ns.Goals.invalidate() ns.Hub.show()`);
+  same("V1 die rechte Spalte ist Pergament, die Zeitwahl steht in der Titelzeile", e.ev("{ ns.Hub.ui.sheet.goalhubSurface, ns.Hub.ui.budgetBar:IsShown(), ns.Hub.ui.tabToday.goalhubKind }"), ["paper", true, "marktab"]);
+  ok("V1 keine Zeitwahl-Zeile in der Liste", e.ev(`(function() for _, x in ipairs(ns.Hub.entries()) do if x.kind == "budget" then return false end end return true end)()`));
+  e.exec("local b = ns.Hub.ui.budgetBar.buttons[1] b._scripts.OnClick(b)");
+  same("V1 ein Klick wählt 30 Minuten", e.ev("{ ns.Planner.budget(), ns.Hub.isSelected(ns.Hub.ui.budgetBar.buttons[1]) }"), [30, true]);
+  for (const tab of ["stock", "treasures", "farm", "gold"]) {
+    e.exec(`ns.Hub.setTab("${tab}")`);
+    same(`V1 Reiter ${tab}: ohne Zeitwahl`, e.ev("ns.Hub.ui.budgetBar:IsShown()"), false);
+  }
+  e.exec(`ns.Hub.setTab("today") ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)`);
+  // alle 22 Einstellungen (19 Häkchen und Sprache, Aussehen, Mindestwert) und 6 Knöpfe, jede mit Satz darunter
+  const info = e.ev(`(function() local S = ns.Hub.ui.settings local out = { checks = {}, empty = {}, buttons = 0 }
+    local function why(name) local w = S.whys[name] local t = w and w:GetText() if not t or t == "" then out.empty[#out.empty + 1] = name end end
+    local boxes = { minimap = S.minimap, tracker = S.tracker, drops = S.drops, fastScan = S.fastScan, obsolete = S.obsolete, effects = S.effects, pawn = S.pawn }
+    for k, v in pairs(S.acts) do boxes[k] = v end
+    for k, v in pairs(S.rem) do boxes[k] = v end
+    for k, v in pairs(boxes) do out.checks[#out.checks + 1] = k why(k) end
+    why("language") why("minValue")
+    if (S.lookWhy:GetText() or "") == "" then out.empty[#out.empty + 1] = "look" end
+    for _, name in ipairs({ "unhide", "diagnose", "bug", "showcase", "roleGo", "goalsButton" }) do if S[name] and ns.Hub.buttonText(S[name]) ~= "" then out.buttons = out.buttons + 1 end end
+    for _, name in ipairs({ "unhide", "diagnose", "bug", "showcase", "roleGo", "goals" }) do why(name) end
+    out.count = #out.checks
+    return out end)()`);
+  same("V1 19 Häkchen, 6 Knöpfe, kein Satz fehlt", [info.count, info.buttons, Array.isArray(info.empty) ? info.empty : Object.values(info.empty)], [19, 6, []]);
+  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (16)"]);
+  e.exec("local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
+  same("V1 zweites Lesezeichen zeigt die zweite Seite", e.ev("{ ns.Hub.ui.settings.pages[1]:IsShown(), ns.Hub.ui.settings.pages[2]:IsShown() }"), [false, true]);
+  for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
+    e.exec(`ns.setLanguage("${lang}") ns.Hub.refreshMenu()`);
+    const h = e.ev("ns.Hub.ui.menu._h");
+    ok(`V1 Einstellungen (${lang}) passen samt Rahmen in 768 Punkte`, h + 32 <= 768, h);
+  }
+  e.exec("ns.setLanguage('de') ns.Hub.ui.menu:Hide() ns.Hub.openGoalMenu() ns.GoalBar.refresh() ns.GoalWizard.open() ns.ShareWindow.open() ns.BugBox.open()");
+  e.clean("V1");
+  // wer nie ausdrücklich gewählt hat (gespeichert stand die alte Vorgabe), bekommt Veredelt; Modern warm und Klassisch bleiben
+  for (const [vorher, nachher] of [["book", "refined"], ["warm", "warm"], ["classic", "classic"]]) {
+    const m = new Env(env.variant);
+    m.boot({ look: null, before: `GoalHubDB = { lookBook = true, settings = { look = "${vorher}" } }` });
+    same(`V1 Umstellung: gespeichert ${vorher} wird ${nachher}`, m.ev("ns.db.settings.look"), nachher);
+  }
+  const n = new Env(env.variant);
+  n.boot({ look: null, before: `GoalHubDB = { lookRefined = true, settings = { look = "book" } }` });
+  same("V1 wer danach Dunkel wählt, behält Dunkel", n.ev("ns.db.settings.look"), "book");
 }
 
 // T5: Layout (2.1): lange Titel und Zahlen in der Leiste, "Als Nächstes", Symbole in der schmalen Leiste, Tracker mit langem Schritt,
@@ -9703,7 +9754,7 @@ function ablaufE5_Leiste(env) {
 // Ein eigener Lauf mit dem Standard-Aussehen (nichts erzwingen), Mock vorher einstellbar
 function bookEnv(variant, before = null) {
   const e = new Env(variant);
-  e.boot({ look: null, before });
+  e.boot({ look: "book", before }); // seit "Veredelt" Standard ist, wird "Dunkel" für diese Prüfungen ausdrücklich gewählt
   if (variant === "nothing") e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   e.advance(2);
   return e;
@@ -10192,7 +10243,7 @@ function ablaufB1_Zauberbuch(env) {
   const nothing = env.variant === "nothing";
   // 1. Alle Atlanten da
   let e = bookEnv(env.variant);
-  same("B1 Standard: das Aussehen Dunkel (book) gilt, auch wenn dem Spiel Atlanten fehlen (Variante nothing)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()"), e.ev("ns.Theme.book()")], ["book", "book", true]);
+  same("B1 das Aussehen Dunkel (book) gilt, auch wenn dem Spiel Atlanten fehlen (Variante nothing)", [e.ev("ns.db.settings.look"), e.ev("ns.Theme.look()"), e.ev("ns.Theme.book()")], ["book", "book", true]);
   e.exec("ns.Hub.show()");
   if (nothing) {
     same("B1 ohne C_Texture: das Fenster steht trotzdem als Dunkel (zwei Spalten), der Metallrahmen fällt auf einen feinen Goldrand zurück, ohne Porträt",
@@ -15297,7 +15348,7 @@ function ablaufD111_PaketD(env) {
     local groups = { {}, {}, { s.langButton } }
     for _, b in pairs(s.lang) do groups[1][#groups[1] + 1] = b end
     for _, b in pairs(s.look) do groups[2][#groups[2] + 1] = b end
-    for gi, group in ipairs(groups) do local cut, fits = 0, true for _, b in ipairs(group) do if ns.Theme.truncatedText(b) then cut = cut + 1 end if gi == 1 and b._w > 236 then fits = false end if gi == 3 and b._w > 408 then fits = false end if gi == 2 then local sum = 0 for _, c in ipairs(group) do sum = sum + c._w end fits = sum + 4 * (#group - 1) <= 348 end end out[#out + 1] = { fits, cut } end return out end)()`);
+    for gi, group in ipairs(groups) do local cut, fits = 0, true for _, b in ipairs(group) do if ns.Theme.truncatedText(b) then cut = cut + 1 end if gi == 1 and b._w > 236 then fits = false end if gi == 3 and b._w > 408 then fits = false end if gi == 2 then local sum = 0 for _, c in ipairs(group) do sum = sum + c._w end fits = sum + 4 * (#group - 1) <= 408 end end out[#out + 1] = { fits, cut } end return out end)()`);
   same("D111-9 Einstellungen: Sprachliste, Sprachknopf und Aussehen-Knöpfe passen, kein Text ist abgeschnitten", widths, [[true, 0], [true, 0], [true, 0]]);
   e.exec("ns.Hub.ui.menu:Hide()");
 
@@ -18089,7 +18140,7 @@ function ablaufP151_Vorfuehren(env) {
   same("P151: Version 0.17.2", env.ev("ns.version"), "0.17.2");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
-  same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do k[#k + 1] = s.key end return k end)()"), SHOW_KEYS);
+  same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
   same("P151: Screenshot() gibt es im Mock", env.ev("C.has('Screenshot')"), true);
   const before = showSnap(env);
   same("P151: vorher ist nur die Leiste Meine Ziele offen", showWindows(env), { ...ALL_CLOSED, bar: true });
@@ -20894,6 +20945,7 @@ const PLAN = [
   [ablaufT2_Bausteine, [...BOTH, "nothing"]],
   [ablaufT3_Verlauf, [...BOTH, "nothing"]],
   [ablaufT4_AussehenEinstellung, [...BOTH, "nothing"]],
+  [ablaufV1_Veredelt, [...BOTH, "nothing"]],
   [ablaufT5_Layout, [...BOTH, "nothing"]],
   [ablaufT7_Einblenden, BOTH],
   [ablaufT8_NachPruefung, BOTH],

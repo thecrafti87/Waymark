@@ -391,7 +391,7 @@ end
 local function defaults()
   return {
     schema = ns.schema,
-    settings = { language = "auto", look = "book", minValue = 10000, obsolete = true, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, dropInfo = true, fastScan = true, minimap = { angle = 200, hide = false },
+    settings = { language = "auto", look = "refined", minValue = 10000, obsolete = true, greeted = false, goalsSeeded = false, budget = 60, showTracker = true, dropInfo = true, fastScan = true, minimap = { angle = 200, hide = false },
       actions = { sellJunk = true, mailToAlt = true, bankList = true, shopping = true, tooltip = true, toast = true },
       reminders = { mail = true, cooldowns = true, lockouts = true, upkeep = true, xpbuffs = true, loginSummary = true }, usePawn = false,
       goals = { bar = true, barLocked = false, barScale = 1, barAlpha = 0.9, longCollapsed = false, barCollapsed = false, hideDone = false,
@@ -450,6 +450,14 @@ function ns.initDB()
       db.settings.look = "book"
     end
     db.lookBook = true
+  end
+  -- "Veredelt" ist die neue Vorgabe (einmalig): wer "Modern warm" oder "Klassisch" gewählt hat, behält es. "Dunkel" war bisher die Vorgabe und
+  -- stand bei allen gespeichert, ob gewählt oder nicht; darum zieht auch dieser Wert um. Wer danach "Dunkel" wählt, behält es.
+  if not db.lookRefined then
+    if type(db.settings) == "table" and (db.settings.look == "book" or db.settings.look == nil) then
+      db.settings.look = "refined"
+    end
+    db.lookRefined = true
   end
   fillMissing(db, defaults())
   ns.db = db

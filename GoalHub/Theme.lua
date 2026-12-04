@@ -3,8 +3,11 @@ local ADDON, ns = ...
 -- Theme (0.7.0): das Aussehen von GoalHub an EINER Stelle. Farben, Schriften und Bausteine (Fenster, Knöpfe, Eingabefelder, Kästchen,
 -- Balken, Karten, Symbole ...). Kein anderer Code nennt Farbwerte oder Vorlagen des Spiels, er fragt ns.Theme.
 --
--- Drei Aussehen, gewählt mit settings.look ("book", "warm" oder "classic"), gültig nach /reload (die Wahl wird beim ersten Bauen gemerkt):
---   book     "Dunkel" (Standard; der interne Schlüssel "book" stammt vom Zauberbuch-Aussehen bis 0.10.1 und bleibt, damit gespeicherte Einstellungen
+-- Vier Aussehen, gewählt mit settings.look ("refined", "book", "warm" oder "classic"), gültig nach /reload (die Wahl wird beim ersten Bauen gemerkt):
+--   refined  "Veredelt" (Standard): dunkles Leder, Goldrahmen mit Eckbeschlägen, helles Pergament mit dunkler Tinte, rote Hauptknöpfe, Morpheus-
+--            Überschriften. Baut auf dem Gerüst von "book" auf (Theme.book() gilt für beide, Theme.refined() nur für "Veredelt"). Zwei Farbsätze:
+--            Leder (helle Schrift) und Pergament (dunkle Schrift ohne Schatten); welcher gilt, sagt das Feld goalhubSurface eines Teils oder seiner Eltern.
+--   book     "Dunkel" ( der interne Schlüssel "book" stammt vom Zauberbuch-Aussehen bis 0.10.1 und bleibt, damit gespeicherte Einstellungen
 --            gelten): wie warm gebaut (eigene Flächen, keine Vorlagen), mit einer ruhigen dunkelbraunen Fläche, heller Schrift und Goldlinien; Metallrahmen
 --            und roter Schließen-Knopf des Spiels kommen über Skin.lua (Atlanten, fehlt einer, ersetzt ihn ein einfacher Baustein). Kein Hintergrund aus
 --            einer Grafik des Spiels.
@@ -22,6 +25,7 @@ local Theme = {}
 ns.Theme = Theme
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+Theme.MEDIA = "Interface\\AddOns\\GoalHub\\Media\\" -- eigene Grafiken (nur "Veredelt"), erzeugt von tools/grafik-veredelt.mjs
 local FRIZ, ARIAL = "Fonts\\FRIZQT__.TTF", "Fonts\\ARIALN.TTF"
 -- Überschriften der Spalten im Aussehen "Dunkel". Annahme, im Spiel prüfen: "Fonts\MORPHEUS.TTF" liegt in Forever (sonst gilt FRIZQT, siehe ensureFonts)
 local MORPHEUS = "Fonts\\MORPHEUS.TTF"
@@ -163,15 +167,77 @@ for name, roles in pairs({
   end
 end
 
-Theme.palettes = { book = BOOK, warm = WARM, classic = CLASSIC }
+-- "Veredelt": der Satz für Leder (Fensterfläche, Leiste, Knöpfe, linke Spalte). Alles, was hier nicht anders steht, kommt aus "Dunkel".
+local function derive(base, over)
+  local out = {}
+  for role, value in pairs(base) do
+    out[role] = value
+  end
+  for role, value in pairs(over) do
+    out[role] = value
+  end
+  return out
+end
+
+local function hex(code, a)
+  return c(tonumber(string.sub(code, 1, 2), 16) / 255, tonumber(string.sub(code, 3, 4), 16) / 255, tonumber(string.sub(code, 5, 6), 16) / 255, a)
+end
+
+local REFINED = derive(BOOK, {
+  bgTop = hex("2a1a10"), bgBottom = hex("150d08"), popupBg = hex("21140c"), surface = hex("2a1a10"), surfaceBottom = hex("150d08"), headBg = hex("2a1a10"),
+  border = hex("8d7035"), outline = hex("000000"),
+  title = hex("f2cd6a"), accent = hex("f2cd6a"), text = hex("f0e2bc"), plain = hex("f0e2bc"), body2 = hex("f0e2bc"),
+  muted = hex("c3b08a"), detail = hex("c3b08a"), soft = hex("c3b08a"), dim = hex("c3b08a"),
+  barBg = hex("0d0804"), barEdge = hex("8d7035"), barFrom = hex("a8741c"), barTo = hex("f2c75a"), restFrom = hex("3b78c8"), restTo = hex("6aa8ee"),
+  doneText = hex("a2dc7c"), hint = hex("ffc766"), live = hex("9accff"), error = hex("ff8f7a"),
+  btnTop = hex("9c2f1f"), btnBottom = hex("611509"), btnText = hex("ffe9a8"),
+  quietTop = hex("4a3218"), quietBottom = hex("2c1d0e"), quietText = hex("f6e3ac"),
+  quietOffTop = hex("33241a"), quietOffBottom = hex("261a12"), quietOffText = hex("c3b08a"),
+  primTop = hex("9c2f1f"), primBottom = hex("611509"), primText = hex("ffe9a8"),
+  btnOffTop = hex("5a4a40"), btnOffBottom = hex("3d322a"), btnOffText = hex("f0e2bc"),
+  selTop = hex("f2d073"), selBottom = hex("cc9c33"), selText = hex("201303"),
+  symTop = hex("4a3218"), symBottom = hex("2c1d0e"), symGlyph = hex("ffe9a8"), symOffGlyph = hex("c3b08a"),
+  goldEdge = hex("e7c76e"), goldTop = hex("f2d073"), goldBottom = hex("cc9c33"),
+  card = c(0.906, 0.780, 0.431, 0.06), cardBorder = c(0.906, 0.780, 0.431, 0.28), hover = c(0.906, 0.780, 0.431, 0.10), rowLine = c(0.906, 0.780, 0.431, 0.22),
+  bandBg = hex("4a3115"), headText = hex("f2cd6a"), headMuted = hex("c3b08a"), markToday = hex("f2cd6a"), markLong = hex("c3b08a"),
+  tileName = hex("f0e2bc"), tileNameOff = hex("c3b08a"), tileWhy = hex("c3b08a"), tileWhyOff = hex("c3b08a"), valueText = hex("f0e2bc"),
+  whereText = hex("c3b08a"), noteText = hex("c3b08a"), toastCaption = hex("f2cd6a"), toastText = hex("f0e2bc"), bandText = hex("f2cd6a"),
+  inputBg = c(0.05, 0.03, 0.02, 0.90), sliderBg = c(0.05, 0.03, 0.02, 0.70), sliderThumb = hex("b8923f"),
+  flatBox = c(0.05, 0.03, 0.02, 0.90), flatInput = c(0.05, 0.03, 0.02, 0.90),
+  farmRun = hex("a2dc7c"), farmPause = hex("ffc766"), farmEnd = hex("c3b08a"), farmSrcVendor = hex("c3b08a"), farmSrcAuction = hex("9accff"), farmSrcOwn = hex("f2cd6a"),
+  listTrack = c(0, 0, 0, 0.35), listThumb = hex("b8923f"), listAlt = c(0.906, 0.780, 0.431, 0.06), listLine = c(0.906, 0.780, 0.431, 0.25),
+  -- Rahmen, Pergament und Lesezeichen (nur "Veredelt")
+  frameGold = hex("b8923f"), frameInner = hex("5f4a22"), corner = hex("e7c76e"),
+  sheetTop = hex("e9dab2"), sheetBottom = hex("d9c492"), sheetEdge = hex("7a5c26"), sheetLight = hex("efe2bf"), sheetLine = hex("b4975a"),
+  tabIdle = hex("23160c"), tabIdleEdge = hex("6b5325"), tabOnTop = hex("f0e2bc"), tabOnBottom = hex("e9dab2"), tabOnEdge = hex("d8b256"), tabOnText = hex("4a1d0c"),
+  nowFill = c(0.612, 0.184, 0.122, 0.20), nowEdge = hex("9c2f1f"),
+})
+
+-- "Veredelt" auf Pergament: dunkle Tinte, keine hellen Rollen. Jede Rolle, die als Schrift dient, hält zum Pergament mindestens 4,5 : 1
+-- (von Hand nachgerechnet, ohne Prüfpunkt im Probelauf). Knöpfe, Balken und "?" bringen ihre eigene (Leder-)Fläche mit und nutzen den Leder-Satz.
+local ink, ink2, red = hex("2c1d0c"), hex("57431f"), hex("6a2410")
+local PARCHMENT = derive(REFINED, {
+  title = red, accent = hex("7a5c26"), text = ink, plain = ink, body2 = ink, muted = ink2, detail = ink2, soft = ink2, dim = ink2,
+  headText = hex("4a1d0c"), headMuted = ink2, valueText = ink, whereText = ink2, noteText = ink2,
+  doneText = hex("2c5410"), hint = hex("5e3900"), live = hex("17427e"), error = hex("8a160c"),
+  tileName = ink, tileNameOff = ink2, tileWhy = ink2, tileWhyOff = ink2, markToday = red, markLong = ink2,
+  goldEdge = hex("7a5c26"), border = hex("7a5c26"),
+  card = c(0.47, 0.31, 0.08, 0.07), cardBorder = c(0.478, 0.361, 0.149, 0.45), hover = c(0.47, 0.31, 0.08, 0.14), rowLine = c(0.478, 0.361, 0.149, 0.35),
+  inputBg = hex("f4ead0"), sliderBg = c(0.47, 0.31, 0.08, 0.18), sliderThumb = hex("8b6a2c"), flatBox = hex("f4ead0"), flatInput = hex("f4ead0"),
+  farmRun = hex("2c5410"), farmPause = hex("6e4300"), farmEnd = ink2, farmSrcVendor = ink2, farmSrcAuction = hex("17427e"), farmSrcOwn = red,
+  listTrack = c(0.47, 0.31, 0.08, 0.14), listThumb = hex("8b6a2c"), listAlt = c(0.47, 0.31, 0.08, 0.07), listLine = c(0.478, 0.361, 0.149, 0.35),
+  bandText = red, nowFill = c(0.612, 0.184, 0.122, 0.13),
+})
+
+Theme.palettes = { refined = REFINED, book = BOOK, warm = WARM, classic = CLASSIC, parchment = PARCHMENT }
 
 ---------------------------------------------------------------------------
 -- Welches Aussehen gilt?
 ---------------------------------------------------------------------------
 
-local chosen -- "book", "warm" oder "classic", beim ersten Bauen gemerkt (ein Wechsel gilt erst nach /reload)
+local chosen -- "refined", "book", "warm" oder "classic", beim ersten Bauen gemerkt (ein Wechsel gilt erst nach /reload)
 
--- Ohne gespeicherte Wahl oder bei einem unbekannten Wert gilt "book" (das Aussehen "Dunkel"); es braucht keine Grafik des Spiels als Pflicht.
+-- Ohne gespeicherte Wahl oder bei einem unbekannten Wert gilt "refined" (das Aussehen "Veredelt"); es braucht keine Grafik des Spiels als Pflicht.
 local function lookName()
   if chosen then
     return chosen
@@ -179,12 +245,10 @@ local function lookName()
   local db = ns.db
   if db then
     local value = type(db.settings) == "table" and db.settings.look or nil
-    if value == "classic" then
-      chosen = "classic"
-    elseif value == "warm" then
-      chosen = "warm"
+    if value == "classic" or value == "warm" or value == "book" then
+      chosen = value
     else
-      chosen = "book"
+      chosen = "refined"
     end
     return chosen
   end
@@ -204,9 +268,39 @@ function Theme.warm()
   return isWarm()
 end
 
--- "Dunkel" (Standard): dunkle Fläche, helle Schrift, Metallrahmen und Bausteine aus Skin.lua
+-- Das Gerüst von "Dunkel" (eigene Flächen, Karten, Hauptfenster mit zwei Spalten): gilt für "Dunkel" und "Veredelt"
 function Theme.book()
-  return lookName() == "book"
+  local name = lookName()
+  return name == "book" or name == "refined"
+end
+
+-- Nur "Veredelt" (Standard): Leder, Goldrahmen, Pergament
+function Theme.refined()
+  return lookName() == "refined"
+end
+
+-- Auf welcher Fläche liegt ein Teil? "paper" (Pergament) oder "leather". Das erste Feld goalhubSurface am Teil selbst oder an seinen Eltern zählt.
+local function surfaceOf(region)
+  for _ = 1, 30 do
+    if type(region) ~= "table" then
+      break
+    end
+    local own = rawget(region, "goalhubSurface")
+    if own then
+      return own
+    end
+    local getter = region.GetParent
+    if type(getter) ~= "function" then
+      break
+    end
+    local ok, parent = pcall(getter, region)
+    region = ok and parent or nil
+  end
+  return "leather"
+end
+
+function Theme.onPaper(region)
+  return lookName() == "refined" and surfaceOf(region) == "paper"
 end
 
 -- Vergisst die gemerkte Wahl (nur für den Probelauf: so wirkt ein "/reload")
@@ -217,31 +311,38 @@ function Theme.forget()
   end
 end
 
-local function palette()
+local function palette(region)
   local name = lookName()
+  if name == "refined" then
+    if region and surfaceOf(region) == "paper" then
+      return PARCHMENT
+    end
+    return REFINED
+  end
   if name == "book" then
     return BOOK
   end
   return name == "warm" and WARM or CLASSIC
 end
 
-function Theme.c(role)
-  return palette()[role] or WARM.text
+-- region (wahlweise): das Teil, das die Farbe bekommt; in "Veredelt" entscheidet seine Fläche, welcher Satz gilt
+function Theme.c(role, region)
+  return palette(region)[role] or WARM.text
 end
 
-function Theme.rgba(role, alpha)
-  local v = palette()[role] or WARM.text
+function Theme.rgba(role, alpha, region)
+  local v = palette(region)[role] or WARM.text
   return v[1], v[2], v[3], alpha or v[4]
 end
 
 -- Färbt einen Text mit einer Farbe aus dem Satz
 function Theme.textColor(fs, role, alpha)
-  fs:SetTextColor(Theme.rgba(role, alpha))
+  fs:SetTextColor(Theme.rgba(role, alpha, fs))
 end
 
 -- Färbt eine Textur einfarbig
 local function fill(tex, role, alpha)
-  Compat.solidColor(tex, Theme.rgba(role, alpha))
+  Compat.solidColor(tex, Theme.rgba(role, alpha, tex))
 end
 Theme.fill = fill
 
@@ -252,7 +353,7 @@ end
 -- Verlauf aus zwei Farben des Satzes. VERTICAL: fromRole unten, toRole oben. HORIZONTAL: fromRole links, toRole rechts.
 -- factor macht beide Farben heller (> 1) oder dunkler (< 1); alpha ersetzt die Deckkraft beider.
 local function gradient(tex, orientation, fromRole, toRole, factor, alpha)
-  local pal = palette()
+  local pal = palette(tex)
   local from, to = pal[fromRole] or pal.text, pal[toRole] or pal.text
   factor = factor or 1
   Compat.gradient(tex, orientation, scaled(from, factor, alpha), scaled(to, factor, alpha))
@@ -365,6 +466,7 @@ Theme.QUALITY_BOOK = QUALITY_BOOK
 local BOOK_RIM_NONE = 0.35 -- Deckkraft des Goldrands ohne Qualität
 local BOOK_RIM_HOVER = 0.8 -- ... unter der Maus
 local BOOK_RIM_OFF = 0.18 -- ... inaktiv
+local BOOK_RIM_PAPER = 0.85 -- "Veredelt" auf Pergament: der Rand ohne Qualität ist kräftig braun
 
 -- Färbt die vier Linien eines Rahmens (Theme.ring) nach der Qualität ("Dunkel": echte Qualitätsfarben, sonst gedämpftes Gold; bei hover voll)
 function Theme.paintQuality(rim, quality, hover)
@@ -373,7 +475,7 @@ function Theme.paintQuality(rim, quality, hover)
     if v then
       Compat.solidColor(rim[name], v[1], v[2], v[3], 1)
     else
-      fill(rim[name], "goldEdge", hover and BOOK_RIM_HOVER or BOOK_RIM_NONE)
+      fill(rim[name], "goldEdge", hover and BOOK_RIM_HOVER or (Theme.onPaper(rim[name]) and BOOK_RIM_PAPER or BOOK_RIM_NONE))
     end
   end
 end
@@ -388,8 +490,8 @@ local function paintIconRim(icon)
   if v then
     Compat.solidColor(border, v[1], v[2], v[3], icon.goalhubInactive and 0.5 or 1)
   else
-    local r, g, b = Theme.rgba("goldEdge")
-    local alpha = icon.goalhubInactive and BOOK_RIM_OFF or (icon.goalhubHover and BOOK_RIM_HOVER or BOOK_RIM_NONE)
+    local r, g, b = Theme.rgba("goldEdge", nil, border)
+    local alpha = icon.goalhubInactive and BOOK_RIM_OFF or (icon.goalhubHover and BOOK_RIM_HOVER or (Theme.onPaper(border) and BOOK_RIM_PAPER or BOOK_RIM_NONE))
     Compat.solidColor(border, r, g, b, alpha)
   end
 end
@@ -480,7 +582,7 @@ end
 
 -- Verlauf in der Farbe einer Rolle, dessen Deckkraft von fromAlpha auf toAlpha läuft (zum Beispiel ein weicher Schatten)
 function Theme.ramp(tex, orientation, role, fromAlpha, toAlpha)
-  local v = palette()[role] or WARM.text
+  local v = palette(tex)[role] or WARM.text
   Compat.gradient(tex, orientation, { v[1], v[2], v[3], fromAlpha }, { v[1], v[2], v[3], toAlpha })
 end
 
@@ -549,7 +651,25 @@ local BOOK_KINDS = {
   headNote = { ARIAL, 11, "headMuted", "GameFontHighlightSmall", nil, "dark" },
 }
 
+-- "Veredelt": Fensterüberschriften in Morpheus, Zeilentitel und Knöpfe in Friz Quadrata, nichts kleiner als 11,5; was hier fehlt, gilt wie in "Dunkel"
+local REFINED_KINDS = {
+  window = { MORPHEUS, 17, "title", nil, FRIZ },
+  section = { FRIZ, 12, "title" },
+  note = { ARIAL, 11.5, "muted" },
+  intro = { ARIAL, 12, "muted" },
+  rowTitle = { FRIZ, 12.5, "text" },
+  band = { FRIZ, 12, "bandText", "GameFontNormal", nil, "dark" },
+  bandCount = { ARIAL, 11.5, "bandText", "GameFontHighlightSmall", nil, "dark" },
+  bookHead = { FRIZ, 13, "headText", "GameFontNormal", nil, "dark" },
+  headNote = { MORPHEUS, 17, "title", "GameFontNormal", FRIZ },
+  display = { MORPHEUS, 26, "title", nil, FRIZ },
+  displaySmall = { MORPHEUS, 18, "title", nil, FRIZ },
+  btn = { FRIZ, 11.5, "quietText" },
+  btnSmall = { ARIAL, 11.5, "quietText" }, -- schmale Knöpfe (Leiste, "?"): Arial Narrow, damit nichts abgeschnitten wird
+}
+
 local fontNames -- Art -> Name der eigenen Schrift (nur "warm"; fehlt ein Eintrag, gilt die Schrift des Spiels); Art .. "Dk" = auf dunklem Grund
+local paperNames -- "Veredelt": Art -> Name der Schrift auf Pergament (dunkle Tinte, ohne Schatten)
 
 -- 0.17.1 Russisch: FRIZQT, ARIALN und MORPHEUS sind fest gesetzt; die Lateinschriften (FRIZQT, MORPHEUS) kennen keine kyrillischen Zeichen.
 -- Ist Russisch die Sprache von GoalHub, gilt im russischen Client die Standardschrift des Spiels (STANDARD_TEXT_FONT). In einem anderen Client
@@ -575,7 +695,7 @@ function Theme.fontFile(path)
 end
 
 -- Legt eine Schrift an (oder stellt eine vorhandene neu ein): Datei, Größe, Farbe der Rolle, schwarzer Schatten (1 Punkt, keine Kontur).
-local function makeFont(name, spec, role)
+local function makeFont(name, spec, role, onPaper)
   local font = rawget(_G, name)
   if type(font) ~= "table" and type(CreateFont) == "function" then
     local ok, made = pcall(CreateFont, name)
@@ -599,10 +719,10 @@ local function makeFont(name, spec, role)
   if not (okSet and result ~= false) then
     return false
   end
-  local r, g, b, a = Theme.rgba(role)
+  local r, g, b, a = Theme.rgba(role, nil, onPaper and { goalhubSurface = "paper" } or nil)
   pcall(font.SetTextColor, font, r, g, b, a)
-  pcall(font.SetShadowColor, font, 0, 0, 0, 1)
-  pcall(font.SetShadowOffset, font, 1, -1)
+  pcall(font.SetShadowColor, font, 0, 0, 0, onPaper and 0 or 1)
+  pcall(font.SetShadowOffset, font, onPaper and 0 or 1, onPaper and 0 or -1)
   return true
 end
 
@@ -617,20 +737,23 @@ local function ensureFonts()
   if fontNames and fontLook == look .. "/" .. ns.lang and ns.db then
     return
   end
-  fontNames = {}
+  fontNames, paperNames = {}, {}
   fontLook = ns.db and (look .. "/" .. ns.lang) or nil
   local book = Theme.book()
+  local refined = Theme.refined()
   for kind, spec in pairs(KINDS) do
     local base = string.upper(string.sub(kind, 1, 1)) .. string.sub(kind, 2)
-    local role = spec[3]
     if book then
-      local bookSpec = BOOK_KINDS[kind]
-      if bookSpec then
-        spec, role = bookSpec, bookSpec[3]
-      end
+      spec = (refined and REFINED_KINDS[kind]) or BOOK_KINDS[kind] or spec
     end
-    if makeFont("GoalHubFont" .. base, spec, role) then
-      fontNames[kind] = "GoalHubFont" .. base
+    local role = spec[3]
+    -- "Veredelt" hat eigene Namen, damit ein Wechsel (Probelauf) keine Schrift von "Dunkel" umfärbt
+    local name = (refined and "GoalHubFontR" or "GoalHubFont") .. base
+    if makeFont(name, spec, role) then
+      fontNames[kind] = name
+    end
+    if refined and makeFont(name .. "Paper", spec, role, true) then
+      paperNames[kind] = name .. "Paper"
     end
   end
 end
@@ -643,12 +766,15 @@ function Theme.languageChanged()
 end
 
 -- Name der Schrift zu einer Art (für CreateFontString und SetFontObject)
-function Theme.font(kind)
+function Theme.font(kind, region)
   local spec = KINDS[kind] or KINDS.body
   if not isWarm() then
     return spec[4]
   end
   ensureFonts()
+  if paperNames and paperNames[kind] and region and Theme.onPaper(region) then
+    return paperNames[kind]
+  end
   return fontNames[kind] or spec[4]
 end
 
@@ -657,7 +783,7 @@ function Theme.text(parent, kind)
   if kind and not KINDS[kind] then
     kind = LEGACY_KIND[kind] or "body"
   end
-  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", Theme.font(kind or "body"))
+  local ok, fs = pcall(parent.CreateFontString, parent, nil, "OVERLAY", Theme.font(kind or "body", parent))
   if not ok or type(fs) ~= "table" then
     fs = parent:CreateFontString(nil, "OVERLAY")
   end
@@ -665,9 +791,24 @@ function Theme.text(parent, kind)
   return fs
 end
 
+-- Breite einer Beschriftung ohne Umbruch: im Spiel kann GetStringWidth bei zu schmalem Feld die umbrochene Breite nennen
+function Theme.textWidth(fs, fallback)
+  local width
+  if fs.GetUnboundedStringWidth then
+    width = fs:GetUnboundedStringWidth()
+  end
+  if type(width) ~= "number" or width ~= width or width <= 0 then
+    width = fs:GetStringWidth()
+  end
+  if type(width) ~= "number" or width ~= width or width <= 0 then
+    return fallback
+  end
+  return math.ceil(width)
+end
+
 -- Setzt die Schrift einer Art auf einen Text (SetFontObject setzt die Farbe zurück: danach Theme.textColor)
 function Theme.setFont(fs, kind)
-  Compat.callMethod(fs, "SetFontObject", Theme.font(kind))
+  Compat.callMethod(fs, "SetFontObject", Theme.font(kind, fs))
 end
 
 ---------------------------------------------------------------------------
@@ -727,6 +868,12 @@ end
 -- Liefert parts: frame, bg, head, title, close, setAlpha.
 function Theme.window(frame, opts)
   opts = opts or {}
+  local refined = Theme.refined() and ns.Skin ~= nil
+  local sheet = refined and opts.sheet and not opts.template
+  if refined then
+    -- die Fläche eines Fensters ist Leder; Fenster mit Pergament (opts.sheet) gelten als Pergament, ihre Kopfzeile bleibt Leder
+    frame.goalhubSurface = sheet and "paper" or "leather"
+  end
   local parts = { frame = frame, alpha = opts.alpha or 0.95, popup = opts.popup, bgRole = opts.bgRole, bare = (opts.bare and Theme.book()) or nil }
   pcall(frame.SetClampedToScreen, frame, true) -- 0.11.1: kein Fenster des Baukastens lässt sich aus dem Bildschirm schieben
   local book = Theme.book() and ns.Skin ~= nil
@@ -737,6 +884,7 @@ function Theme.window(frame, opts)
   local paper = book and not opts.template and not parts.bare
   if not opts.template then
     parts.bg = newTex(frame, "BACKGROUND", -4)
+    parts.bg.goalhubSurface = refined and "leather" or nil
     if warm then
       parts.bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
       parts.bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
@@ -747,7 +895,11 @@ function Theme.window(frame, opts)
       -- "Dunkel" (0.11.1): alle Fenster haben dieselben Bausteine: die einfarbige dunkelbraune Fläche (parts.bg), der schlichte Metallrahmen des
       -- Spiels, eine etwas dunklere Kopfleiste mit goldener Linie darunter und der rote Schließen-Knopf des Spiels. Schrift darauf ist hell.
       parts.paper = true
-      parts.metal = ns.Skin.smallMetal(frame)
+      if refined then
+        parts.metal = ns.Skin.refinedFrame(frame)
+      else
+        parts.metal = ns.Skin.smallMetal(frame)
+      end
       -- Mitte der sichtbaren Kopfleiste (0.10.1 Feinschliff): sie reicht von der Innenkante des oberen Rahmens (pad über dem Fenster; ohne
       -- Rahmen 4 darunter) bis zur Goldlinie (HEAD + 1 darunter). Titel und Kopf-Knöpfe sitzen auf dieser Mitte, auf einer Linie.
       local top = parts.metal and parts.metal.pad or -4
@@ -789,6 +941,7 @@ function Theme.window(frame, opts)
         -- mit dem Rahmen außen reicht die dunkle Kopfleiste bis unter die Kanten des Rahmens (parts.layoutPaper verankert sie)
         local headIn = (paper and parts.metal) and -(parts.metal.fitOut) or (paper and 4 or 1)
         parts.head = newTex(frame, "BACKGROUND", paper and -1 or -2)
+        parts.head.goalhubSurface = refined and "leather" or nil
         parts.head:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -headIn)
         parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -headIn)
         parts.head:SetHeight(paper and (HEAD - headIn + 1) or (HEAD - 1))
@@ -798,6 +951,7 @@ function Theme.window(frame, opts)
           gradient(parts.head, "VERTICAL", "sheenBottom", "sheenTop")
         end
         parts.sep = newTex(frame, "BORDER", 2)
+        parts.sep.goalhubSurface = refined and "leather" or nil
         parts.sep:SetPoint("TOPLEFT", frame, "TOPLEFT", headIn, -HEAD - (paper and 1 or 0))
         parts.sep:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -HEAD - (paper and 1 or 0))
         parts.sep:SetHeight(Theme.pixel(1, frame)) -- 0.11.1: genau ein Bildschirmpunkt
@@ -814,6 +968,10 @@ function Theme.window(frame, opts)
   end
   if opts.title then
     parts.title = Theme.text(frame, "window") -- "Dunkel": auf der dunklen Kopfleiste goldene Schrift
+    if sheet then
+      parts.title.goalhubSurface = "leather"
+      Theme.setFont(parts.title, "window")
+    end
     if paper then
       parts.title:SetPoint("LEFT", frame, "TOPLEFT", opts.titleX or 11, opts.head and parts.headCenter or -(HEAD / 2))
     elseif warm then
@@ -825,7 +983,8 @@ function Theme.window(frame, opts)
   if opts.close and not opts.template then
     if paper then
       parts.close = ns.Skin.close(frame, close, 22)
-      parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, (opts.head and parts.headCenter or -13) + 11)
+      -- "Veredelt": weiter innen, damit der Knopf nicht auf Eckbeschlag und Innenlinie sitzt
+      parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", refined and -8 or -3, (opts.head and parts.headCenter or -13) + 11)
       ns.Skin.raise(parts.close, frame)
     elseif warm then
       parts.close = Theme.button(frame, 18, 18, close, "icon")
@@ -836,6 +995,10 @@ function Theme.window(frame, opts)
       parts.close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
       parts.close:SetText("X")
     end
+  end
+  if sheet then
+    -- Pergament unter der Kopfzeile, ringsum bleibt ein Rand aus Leder sichtbar
+    parts.sheet = ns.Skin.sheet(frame, frame, 6, -(HEAD + 4), -6, 6)
   end
   parts.setAlpha = function(alpha)
     Theme.setWindowAlpha(parts, alpha)
@@ -908,6 +1071,26 @@ end
 -- Symbolknopf (0.10.1 Feinschliff, Skin.symbolize): quadratisch, dezenter dunkelbrauner Grund mit Goldrand, Symbol in Gold. In Ruhe zurückhaltend
 -- (Deckkraft Skin.SYMBOL_REST), voll sichtbar, wenn die Maus über der Zeile oder dem Knopf ist (button.goalhubHot); ein gesetzter Favoriten-Stern
 -- ist immer voll sichtbar. Hover heller, gedrückt dunkler, ausgeschaltet blass.
+-- "Veredelt": Lesezeichen (Reiter des Hauptfensters und der Einstellungen). Das offene ist aus Pergament mit dunkler Schrift und ragt höher.
+local function paintMarkTab(button, active, hover)
+  local mark = button.goalhubMark
+  gradient(mark.face, "VERTICAL", active and "tabOnBottom" or "tabIdle", active and "tabOnTop" or "tabIdle", (hover and not active) and 1.4 or 1)
+  for _, edge in ipairs(mark.edges) do
+    fill(edge, active and "tabOnEdge" or "tabIdleEdge")
+  end
+  Theme.textColor(button.goalhubLabel, active and "tabOnText" or (hover and "text" or "muted"))
+  -- offen steht dunkle Schrift auf Pergament: dann ohne Schatten
+  Compat.callMethod(button.goalhubLabel, "SetShadowColor", 0, 0, 0, active and 0 or 1)
+  if button.goalhubTabIcon then
+    button.goalhubTabIcon:SetAlpha((active or hover) and 1 or 0.7)
+    pcall(button.goalhubTabIcon.SetDesaturated, button.goalhubTabIcon, not (active or hover))
+  end
+  if button.goalhubTabHeights then
+    button:SetHeight(button.goalhubTabHeights[active and 2 or 1])
+  end
+  button:SetAlpha(1)
+end
+
 local function paintSymbolButton(button, enabled, hover, down, selected)
   local factor = down and 0.8 or ((hover and enabled) and 1.25 or 1)
   fill(button.goalhubEdge, "outline")
@@ -981,6 +1164,10 @@ local function paintButton(button)
   local hover = button.goalhubHover and enabled
   local down = button.goalhubDown and enabled
   local selected = button.goalhubSelected == true
+  if kind == "marktab" then
+    paintMarkTab(button, (not enabled) or selected, hover)
+    return
+  end
   if kind == "booktab" then
     -- "Dunkel": quadratisches Symbol (Skin.tab), der aktive Reiter leuchtet; Name darunter
     local active = (not enabled) or selected
@@ -1057,6 +1244,24 @@ local function buildWarmButton(button, width, height, kind)
   button.goalhubEnabled = true
   if kind == "booktab" then
     -- keine Fläche: Symbol, Rahmen und Leuchten kommen aus Skin.tab
+  elseif kind == "marktab" then
+    local px = Theme.pixel(1, button)
+    local face = newTex(button, "BACKGROUND", -3)
+    face:SetPoint("TOPLEFT", button, "TOPLEFT", px, -px)
+    face:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -px, 0)
+    local edges = {}
+    for _, spec in ipairs({ { "TOPLEFT", "TOPRIGHT", false }, { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }) do
+      local edge = newTex(button, "BORDER", 0)
+      edge:SetPoint(spec[1], button, spec[1], 0, 0)
+      edge:SetPoint(spec[2], button, spec[2], 0, 0)
+      if spec[3] then
+        edge:SetWidth(px)
+      else
+        edge:SetHeight(px)
+      end
+      edges[#edges + 1] = edge
+    end
+    button.goalhubMark = { face = face, edges = edges }
   elseif kind == "card" then
     button.goalhubFace = newTex(button, "BACKGROUND", -4)
     button.goalhubFace:SetAllPoints(button)
@@ -1068,7 +1273,7 @@ local function buildWarmButton(button, width, height, kind)
     button.goalhubFace:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1)
     button.goalhubFace:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
   end
-  if Theme.book() and kind ~= "booktab" and kind ~= "card" and kind ~= "tab" then
+  if Theme.book() and kind ~= "booktab" and kind ~= "marktab" and kind ~= "card" and kind ~= "tab" then
     -- Tiefe (0.10.1): Goldrand innen, helle Oberkante, dunkle Unterkante, Leuchten außen (nur gewählt)
     button.goalhubRim = newEdges(button, "BACKGROUND", -2, Theme.pixel(1, button), Theme.pixel(1, button), "goldEdge", 0.75)
     button.goalhubHi = newTex(button, "BACKGROUND", -1)
@@ -1100,7 +1305,12 @@ local function buildWarmButton(button, width, height, kind)
   end
   do
     local label
-    if kind == "booktab" then
+    if kind == "marktab" then
+      label = Theme.text(button, "btn")
+      label:SetJustifyH("CENTER")
+      label:SetPoint("LEFT", button, "LEFT", 6, 0)
+      label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+    elseif kind == "booktab" then
       label = Theme.text(button, "btnSmall")
       label:SetJustifyH("CENTER")
       label:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
@@ -1205,6 +1415,9 @@ function Theme.button(parent, width, height, onClick, kind)
   if isWarm() then
     button = CreateFrame("Button", nil, parent)
     button:SetSize(width, height)
+    if Theme.refined() and kind ~= "card" and kind ~= "marktab" and kind ~= "booktab" then
+      button.goalhubSurface = "leather" -- ein Knopf bringt seine eigene dunkle Fläche mit, auch auf Pergament
+    end
     buildWarmButton(button, width, height, kind)
   else
     button = buildClassicButton(parent, width, height)
@@ -1374,7 +1587,7 @@ function Theme.edit(parent, width)
     box:HookScript("OnEditFocusLost", function(self)
       edgeColor(self.goalhubEdges, "border")
     end)
-    Compat.callMethod(box, "SetFontObject", Theme.font("input"))
+    Compat.callMethod(box, "SetFontObject", Theme.font("input", box))
   else
     local ok, made = pcall(CreateFrame, "EditBox", nil, parent, "InputBoxTemplate")
     if ok and type(made) == "table" then
@@ -1397,6 +1610,12 @@ end
 local function paintCheck(box)
   local on = box.goalhubTick:IsShown() == true
   local hover = box.goalhubHover
+  if box.goalhubDiamond then
+    -- "Veredelt": die Raute; unter der Maus etwas heller
+    box.goalhubDiamond:SetAlpha(hover and 0.8 or 1)
+    box.goalhubTick:SetAlpha(hover and 0.85 or 1)
+    return
+  end
   edgeColor(box.goalhubEdges, hover and "accent" or "muted")
   if on then
     gradient(box.goalhubFace, "VERTICAL", "doneFrom", "doneTo")
@@ -1409,7 +1628,35 @@ end
 -- Klassisch: CheckButton mit der Vorlage des Spiels, sonst Kästchen- und Häkchen-Textur.
 function Theme.check(parent)
   local button
-  if isWarm() then
+  if Theme.refined() then
+    -- "Veredelt": eine Raute (eigene Grafik aus tools/grafik-veredelt.mjs): leer, angehakt rot mit goldenem Ring
+    button = CreateFrame("Button", nil, parent)
+    button:SetSize(14, 14)
+    button.goalhubDiamond = newTex(button, "ARTWORK", 0)
+    button.goalhubDiamond:SetPoint("CENTER", button, "CENTER", 0, 0)
+    button.goalhubDiamond:SetSize(18, 18)
+    pcall(button.goalhubDiamond.SetTexture, button.goalhubDiamond, Theme.MEDIA .. "raute-aus")
+    button.goalhubTick = newTex(button, "OVERLAY", 1)
+    button.goalhubTick:SetAllPoints(button.goalhubDiamond)
+    pcall(button.goalhubTick.SetTexture, button.goalhubTick, Theme.MEDIA .. "raute-an")
+    button.goalhubTick:Hide()
+    button.SetChecked = function(self, on)
+      self.goalhubTick:SetShown(on and true or false)
+      paintCheck(self)
+    end
+    button.GetChecked = function(self)
+      return self.goalhubTick:IsShown() == true
+    end
+    button:HookScript("OnEnter", function(self)
+      self.goalhubHover = true
+      paintCheck(self)
+    end)
+    button:HookScript("OnLeave", function(self)
+      self.goalhubHover = false
+      paintCheck(self)
+    end)
+    Compat.callMethod(button, "SetHitRectInsets", -4, -4, -4, -4)
+  elseif isWarm() then
     button = CreateFrame("Button", nil, parent)
     button:SetSize(14, 14)
     button.goalhubEdges = newEdges(button, "BORDER", 0, 0, Theme.pixel(1, button), "muted")
@@ -1469,7 +1716,7 @@ end
 function Theme.setChecked(button, on)
   if button.goalhubTick then
     button.goalhubTick:SetShown(on and true or false)
-    if isWarm() and button.goalhubFace then
+    if isWarm() and (button.goalhubFace or button.goalhubDiamond) then
       paintCheck(button)
     end
   else
@@ -1487,6 +1734,9 @@ function Theme.bar(parent, width, height, opts)
   opts = opts or {}
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetSize(width, height)
+  if Theme.refined() then
+    bar.goalhubSurface = "leather" -- dunkle Rinne mit Goldrand, auch auf Pergament
+  end
   local warm = isWarm()
   if warm then
     bar.edge = newTex(bar, "BACKGROUND", -4)
@@ -1724,7 +1974,7 @@ end
 -- Regler (Schieberegler): dunkle Fläche und ein eigener Griff
 -- classicAlpha (optional): Deckkraft der Flaeche bei "classic" (0.6.0: Liste 0.7, Regler im Menue 0.8)
 function Theme.slider(slider, thumbWidth, thumbHeight, classicAlpha)
-  if Theme.book() and ns.Skin and not classicAlpha and ns.Skin.scrollbar(slider, 8, thumbHeight) then
+  if Theme.book() and not Theme.refined() and ns.Skin and not classicAlpha and ns.Skin.scrollbar(slider, 8, thumbHeight) then
     return nil, nil -- "Dunkel": Bildlaufleiste aus den Grafiken des Spiels
   end
   local bg = newTex(slider, "BACKGROUND", 0)
@@ -1826,8 +2076,8 @@ function Theme.moneyText(copper, short, size)
 end
 
 -- Text in der Farbe einer Rolle (Farbcode des Spiels |cffRRGGBB ... |r), zum Beispiel für Trend-Pfeile in einer Zeile (0.10.0)
-function Theme.coloredText(text, role)
-  local r, g, b = Theme.rgba(role)
+function Theme.coloredText(text, role, region)
+  local r, g, b = Theme.rgba(role, nil, region)
   local function byte(v)
     return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5)
   end

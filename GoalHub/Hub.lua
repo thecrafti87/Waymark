@@ -47,8 +47,9 @@ local BUDGET_KEYS = { [30] = "budget30", [60] = "budget60", [120] = "budget120" 
 local KIND_KEYS = { quest = "kindQuest", dungeon = "kindDungeon", craft = "kindCraft", gather = "kindGather", travel = "kindTravel", buy = "kindBuy", sell = "kindSell", level = "kindLevel", other = "kindOther" }
 -- 0.17.1: Automatisch plus sechs Sprachen (die Eigennamen stehen in jeder Sprache gleich)
 local LANGUAGES = { { "auto", "langAuto" }, { "de", "langDe" }, { "en", "langEn" }, { "fr", "langFr" }, { "es", "langEs" }, { "ru", "langRu" }, { "pt", "langPt" } }
-local LOOKS = { { "book", "lookBook" }, { "warm", "lookWarm" }, { "classic", "lookClassic" } }
+local LOOKS = { { "refined", "lookRefined" }, { "book", "lookBook" }, { "warm", "lookWarm" }, { "classic", "lookClassic" } }
 local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom Mittelpunkt der Minikarte
+local sizeMarkTabs, refreshBudgetBar -- "Veredelt": gebaut weiter unten bei build()
 
 local state = {
   tab = "today", offset = 0, restOpen = false, entries = {}, searchText = nil, forgetKey = nil,
@@ -463,7 +464,9 @@ local function collect()
   if state.tab == "today" then
     -- Reiter "Heute": Zeitbudget, laufender Vorschlag, Plan
     local plan = Planner.plan()
-    entries[#entries + 1] = { kind = "budget" }
+    if not Theme.refined() then
+      entries[#entries + 1] = { kind = "budget" } -- "Veredelt": die Zeitknöpfe stehen in der Titelzeile (ui.budgetBar)
+    end
     local active = Planner.active()
     if active then
       entries[#entries + 1] = { kind = "active", active = active }
@@ -799,6 +802,21 @@ local function collect()
       Hub.moved(entries, { Hub.pointer("today", "pointCarryTitle", "pointCarryWhere", #carry) })
     end
   end
+  if Theme.refined() and state.tab == "today" then
+    -- "Veredelt": genau eine Zeile ist "jetzt dran" (der laufende Vorschlag, sonst der erste im Plan)
+    local first
+    for _, entry in ipairs(entries) do
+      if entry.kind == "active" then
+        first = entry
+        break
+      elseif entry.kind == "plan" and not first then
+        first = entry
+      end
+    end
+    if first then
+      first.now = true
+    end
+  end
   return entries, hints
 end
 
@@ -1043,8 +1061,8 @@ Hub.placeButtons = placeButtons
 
 -- Setzt alles zurück, was nur manche Arten von Zeilen verändern
 local function resetRow(row)
-  Compat.callMethod(row.title, "SetFontObject", Theme.font("rowTitle"))
-  Theme.textColor(row.title, "title")
+  Compat.callMethod(row.title, "SetFontObject", Theme.font("rowTitle", row))
+  Theme.textColor(row.title, Theme.refined() and "text" or "title") -- "Veredelt": Zeilentitel in Tinte, Rotbraun bleibt den Abschnitten
   Theme.textColor(row.where, "whereText")
   Theme.textColor(row.reason, "text")
   row.title:SetWidth(250)
@@ -1320,7 +1338,7 @@ local function fillTextRow(row, entry)
   row.goalhubNoHover = true
   if entry.kind == "heading" then
     placeTexts(row, "heading")
-    Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
+    Compat.callMethod(row.title, "SetFontObject", Theme.font("section", row))
     Theme.textColor(row.title, "title")
     if row.section then
       -- Dunkel: farbiger Abschnittsbalken statt Überschrift mit Linie
@@ -1441,7 +1459,7 @@ end
 
 local function fillRestHeading(row)
   placeTexts(row, "heading")
-  Compat.callMethod(row.title, "SetFontObject", Theme.font("section"))
+  Compat.callMethod(row.title, "SetFontObject", Theme.font("section", row))
   Theme.textColor(row.title, "title")
   local headText = state.restOpen and headingText(L.planRestHeadingOpen, L.planRestHeadingOpenCaps) or headingText(L.planRestHeading, L.planRestHeadingCaps)
   if row.section then
@@ -1574,6 +1592,9 @@ local function bookButtons(row, entry)
       width = math.max(width, math.ceil(text) + 20)
     end
   end
+  if Theme.refined() and (entry.kind == "plan" or entry.kind == "carry") then
+    width = math.max(width, 130) -- die Hauptaktion ist breit und überall gleich
+  end
   local reserve = entry.kind == "goal"
   local x = 0
   for _, name in ipairs(BUTTON_NAMES) do
@@ -1705,6 +1726,33 @@ local function bookCompact(row, entry)
   return hint and BOOK_CARD_H or 24
 end
 
+-- "Veredelt": der Hauptknopf einer Zeile ist rot (Wieder aufnehmen und die Zeile, die jetzt dran ist), diese Zeile ist zart rot unterlegt
+-- und hat links eine rote Kante. Zeilen werden wiederverwendet: darum wird beides bei jedem Füllen neu gesetzt.
+local function refinedRow(row, entry)
+  local now = entry.now == true
+  local kind = (now or entry.kind == "carry") and "primary" or "quiet"
+  if row.show.goalhubKind ~= kind then
+    row.show.goalhubKind = kind
+    if row.show.goalhubRepaint then
+      row.show:goalhubRepaint()
+    end
+  end
+  if now and not row.nowBg then
+    row.nowBg = row:CreateTexture(nil, "BORDER")
+    row.nowBg:SetAllPoints(row)
+    Theme.fill(row.nowBg, "nowFill")
+    row.nowEdge = row:CreateTexture(nil, "ARTWORK")
+    row.nowEdge:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+    row.nowEdge:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+    row.nowEdge:SetWidth(3)
+    Theme.fill(row.nowEdge, "nowEdge")
+  end
+  if row.nowBg then
+    row.nowBg:SetShown(now)
+    row.nowEdge:SetShown(now)
+  end
+end
+
 local function fillRow(row, entry)
   row.entry = entry
   row:Show()
@@ -1784,6 +1832,9 @@ local function fillRow(row, entry)
     entry.bookFit = bookLayout(row, entry) -- 0.10.1: eine Karte ohne Kasten, mit dünner Trennlinie darunter
   elseif Theme.book() and entry.kind == "step" then
     entry.bookFit = bookCompact(row, entry)
+  end
+  if Theme.refined() then
+    refinedRow(row, entry)
   end
 end
 
@@ -2531,6 +2582,9 @@ function Hub.applyTexts()
   setButtonText(ui.tabStock, L.tabStock)
   setButtonText(ui.tabFarm, L.tabFarm)
   setButtonText(ui.tabGold, L.tabGold)
+  if Theme.refined() then
+    sizeMarkTabs()
+  end
   ui.intro:SetText(Hub.introText())
   if ui.introOk then
     setButtonText(ui.introOk, L.introOk)
@@ -2563,6 +2617,7 @@ function Hub.refresh()
   end
   ui.filterBar:SetShown(state.tab == "stock")
   Hub.applyBookTexts()
+  refreshBudgetBar()
   setChecked(ui.hideDoneBox, Hub.goalSettings().hideDone == true)
   local entries, hints = collect()
   state.entries = entries
@@ -2922,6 +2977,362 @@ local function fitToScreen(panel)
 end
 Hub.fitToScreen = fitToScreen
 
+-- Die kleine Liste unter dem Sprachknopf (für beide Einstellungsfenster)
+local function buildLanguageList(panel, set)
+  set.langCatcher = CreateFrame("Button", nil, panel)
+  set.langCatcher:SetAllPoints(UIParent)
+  pcall(set.langCatcher.SetFrameStrata, set.langCatcher, "DIALOG")
+  pcall(set.langCatcher.SetFrameLevel, set.langCatcher, 50)
+  set.langCatcher:EnableMouse(true)
+  pcall(set.langCatcher.RegisterForClicks, set.langCatcher, "LeftButtonUp", "RightButtonUp")
+  set.langCatcher:SetScript("OnClick", function()
+    Hub.closeLanguageList()
+  end)
+  set.langList = CreateFrame("Frame", "GoalHubLanguageList", panel)
+  set.langList:SetSize(LANG_LIST_WIDTH, 8 + #LANGUAGES * 24 + 64)
+  set.langList:SetPoint("TOPLEFT", set.langButton, "BOTTOMLEFT", 0, -2)
+  pcall(set.langList.SetFrameStrata, set.langList, "FULLSCREEN_DIALOG")
+  set.langList:EnableMouse(true)
+  Theme.window(set.langList, { popup = true, alpha = 0.98 })
+  set.langList:SetScript("OnHide", function()
+    set.langCatcher:Hide()
+  end)
+  if type(UISpecialFrames) == "table" then
+    table.insert(UISpecialFrames, "GoalHubLanguageList") -- Esc schließt Liste und Fenster zusammen (UISpecialFrames schließt alle sichtbaren)
+  end
+  for i, entry in ipairs(LANGUAGES) do
+    local button = newButton(set.langList, LANG_LIST_WIDTH - 16, 22, function()
+      chooseLanguage(entry[1])
+      Hub.closeLanguageList()
+    end)
+    button:SetPoint("TOPLEFT", set.langList, "TOPLEFT", 8, -8 - (i - 1) * 24)
+    set.lang[entry[1]] = button
+  end
+  -- ein Satz zur Wahl "Automatisch" und zu den neuen Sprachen (maschinell übersetzt)
+  set.languageNote = makeText(set.langList, "note")
+  set.languageNote:SetPoint("TOPLEFT", set.langList, "TOPLEFT", 10, -12 - #LANGUAGES * 24)
+  set.languageNote:SetWidth(LANG_LIST_WIDTH - 20)
+  set.languageNote:SetHeight(52)
+  pcall(set.languageNote.SetWordWrap, set.languageNote, true)
+  pcall(set.languageNote.SetMaxLines, set.languageNote, 4)
+  set.langCatcher:Hide()
+  set.langList:Hide()
+  -- Geht das Einstellungsfenster zu (Zahnrad oder Schließen des Hauptfensters), geht die Liste mit; ein Kind bliebe sonst "shown" und stünde beim nächsten Öffnen offen
+  local previousHide = panel:GetScript("OnHide")
+  panel:SetScript("OnHide", function(...)
+    if previousHide then
+      previousHide(...)
+    end
+    Hub.closeLanguageList()
+  end)
+end
+
+-- "Veredelt": die Einstellungen auf zwei Lesezeichen, jede Einstellung mit sichtbarem Satz darunter. Gefüllt wird dieselbe Tabelle "set" wie im
+-- anderen Fenster, darum beschriftet Hub.refreshMenu beide. Die Höhen richten sich nach den Texten (layoutRefinedMenu).
+local SET_W, SET_PAD, SET_TOP = 900, 12, 68 -- Breite, Abstand zwischen den Blättern, Oberkante der Blätter (unter Kopfleiste und Lesezeichen)
+
+local function textHeight(fs, fallback)
+  local h = fs:GetStringHeight()
+  if type(h) ~= "number" or h ~= h or h <= 0 then
+    return fallback
+  end
+  return math.ceil(h)
+end
+
+local function showSettingsPage(n)
+  local set = ui.settings
+  if not set or not set.pages then
+    return
+  end
+  Hub.closeLanguageList()
+  set.page = n
+  for i = 1, 2 do
+    set.pages[i]:SetShown(i == n)
+    markSelected(set.pageTabs[i], i == n)
+  end
+end
+Hub.showSettingsPage = showSettingsPage
+
+local function layoutRefinedMenu()
+  local set = ui.settings
+  local deepest, ends = 0, {}
+  for _, column in ipairs(set.columns) do
+    local y = 10
+    for _, item in ipairs(column.items) do
+      y = y + item(y)
+    end
+    deepest = math.max(deepest, y)
+    ends[#ends + 1] = -(SET_TOP + y + 8 + SET_PAD)
+  end
+  set.columnEnds = ends -- Tiefe der Spalten (zum Prüfen der Fensterhöhe)
+  ui.menu:SetHeight(SET_TOP + deepest + 8 + SET_PAD)
+  local widths = {}
+  for i = 1, 2 do
+    widths[i] = Theme.textWidth(set.pageTabs[i].goalhubLabel, 120) + 32
+    set.pageTabs[i]:SetWidth(widths[i])
+  end
+  fitToScreen(ui.menu)
+end
+
+local function buildRefinedMenu()
+  local panel = CreateFrame("Frame", nil, ui.frame)
+  ui.menu = panel
+  panel:SetSize(SET_W, 600)
+  panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  pcall(panel.SetFrameStrata, panel, "DIALOG")
+  panel:EnableMouse(true)
+  local win = Theme.window(panel, { popup = true, alpha = 0.97, head = true, title = true, close = true })
+  local set = { lang = {}, look = {}, minValue = {}, acts = {}, whys = {}, labels = {}, rem = {}, title = win.title, close = win.close, refined = true }
+  ui.settings = set
+  set.pages, set.pageTabs, set.columns = {}, {}, {}
+  for i = 1, 2 do
+    local page = CreateFrame("Frame", nil, panel)
+    page:SetAllPoints(panel)
+    set.pages[i] = page
+    local tab = newButton(panel, 180, 28, function()
+      showSettingsPage(i)
+    end, "marktab")
+    tab.goalhubTabHeights = { 28, 33 }
+    if i == 1 then
+      tab:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", SET_PAD + 8, -SET_TOP)
+    else
+      tab:SetPoint("BOTTOMLEFT", set.pageTabs[1], "BOTTOMRIGHT", 3, 0)
+    end
+    pcall(tab.SetFrameLevel, tab, (panel:GetFrameLevel() or 1) + 20)
+    set.pageTabs[i] = tab
+  end
+
+  -- Ein Blatt Pergament mit eigener Spalte; width ist die Breite des Blattes, x sein Abstand von links
+  local function sheet(page, x, width)
+    local frame = CreateFrame("Frame", nil, set.pages[page])
+    frame.goalhubSurface = "paper"
+    frame:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -SET_TOP)
+    frame:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", x, SET_PAD)
+    frame:SetWidth(width)
+    Skin.sheet(frame, frame, 0, 0, 0, 0)
+    return frame
+  end
+  -- Eine Spalte auf einem Blatt: ihre Einträge werden untereinander gesetzt, jeder meldet seine Höhe
+  local function column(parent, x, width)
+    local col = { parent = parent, x = x, width = width, items = {} }
+    set.columns[#set.columns + 1] = col
+    return col
+  end
+  local function add(col, item)
+    col.items[#col.items + 1] = item
+  end
+  local function place(col, widget, dx, y)
+    widget:ClearAllPoints()
+    widget:SetPoint("TOPLEFT", col.parent, "TOPLEFT", col.x + dx, -y)
+  end
+  local function newText(col, kind, width)
+    local fs = makeText(col.parent, kind)
+    fs:SetWidth(width)
+    pcall(fs.SetWordWrap, fs, true)
+    pcall(fs.SetMaxLines, fs, 0)
+    return fs
+  end
+  local function heading(col)
+    local text = newText(col, "section", col.width)
+    Theme.textColor(text, "title")
+    local line = col.parent:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetWidth(col.width)
+    Theme.fill(line, "sheetLine")
+    add(col, function(y)
+      place(col, text, 0, y)
+      place(col, line, 0, y + 19)
+      return 26
+    end)
+    return text
+  end
+  -- Eine Wahl: Name, darunter die Knöpfe (build legt sie an), darunter der Satz "wofür ist das"
+  local function choice(col, buttons, step, withLabel)
+    local label = withLabel and newText(col, "bodyStrong", col.width) or nil
+    local why = newText(col, "note", col.width)
+    add(col, function(y)
+      local h = 0
+      if label then
+        place(col, label, 0, y)
+        h = textHeight(label, 14) + 4
+      end
+      if step then
+        for i, button in ipairs(buttons) do
+          place(col, button, (i - 1) * step, y + h)
+        end
+      else
+        -- ohne festen Schritt: jede Schaltfläche so breit wie ihre Beschriftung, zusammen höchstens so breit wie die Spalte
+        local widths, total = {}, 0
+        for i, button in ipairs(buttons) do
+          widths[i] = math.max(56, Theme.textWidth(button.goalhubLabel, 60) + 16)
+          total = total + widths[i]
+        end
+        local factor = math.min(1, (col.width - (#buttons - 1) * 4) / total)
+        local dx = 0
+        for i, button in ipairs(buttons) do
+          button:SetWidth(math.floor(widths[i] * factor))
+          place(col, button, dx, y + h)
+          dx = dx + math.floor(widths[i] * factor) + 4
+        end
+      end
+      h = h + 26
+      place(col, why, 0, y + h)
+      return h + textHeight(why, 24) + 10
+    end)
+    return label, why
+  end
+  local function button(col, width, onClick, tip)
+    local b = newButton(col.parent, width, 22, onClick)
+    if tip then
+      attachTip(b, function()
+        return L[tip]
+      end)
+    end
+    return b
+  end
+  local function checkRow(col, name, onClick, tip)
+    local box = newCheck(col.parent, onClick)
+    Compat.callMethod(box, "SetHitRectInsets", 0, -(col.width - 24), 0, 0)
+    local text = newText(col, "bodyStrong", col.width - 26)
+    local why = newText(col, "note", col.width - 26)
+    set.labels[name], set.whys[name] = text, why
+    if tip then
+      attachTip(box, function()
+        return L[tip]
+      end)
+    end
+    add(col, function(y)
+      place(col, box, 0, y)
+      place(col, text, 26, y + 2)
+      local h = math.max(18, textHeight(text, 14) + 2)
+      place(col, why, 26, y + h + 2)
+      return h + 2 + textHeight(why, 24) + 9
+    end)
+    return box
+  end
+
+  -- Lesezeichen 1: Fenster & Bewertung
+  local half = math.floor((SET_W - 3 * SET_PAD) / 2)
+  local left = column(sheet(1, SET_PAD, half), 16, half - 32)
+  set.generalHeading = heading(left)
+  local langButtons = {}
+  langButtons[1] = button(left, 200, function()
+    Hub.toggleLanguageList()
+  end, "menuLanguageTip")
+  set.langButton = langButtons[1]
+  set.languageLabel, set.whys.language = choice(left, langButtons, 0, true)
+  buildLanguageList(panel, set)
+  local lookButtons = {}
+  for i, entry in ipairs(LOOKS) do
+    lookButtons[i] = button(left, 96, function()
+      chooseLook(entry[1])
+    end, "lookTip")
+    set.look[entry[1]] = lookButtons[i]
+  end
+  set.lookLabel, set.lookWhy = choice(left, lookButtons, nil, true)
+  local valueButtons = {}
+  for i, value in ipairs(MIN_VALUES) do
+    valueButtons[i] = button(left, 70, function()
+      chooseMinValue(value)
+    end, "menuMinValueTip")
+    set.minValue[value] = valueButtons[i]
+  end
+  set.minValueLabel, set.whys.minValue = choice(left, valueButtons, 74, true)
+  set.minimap = checkRow(left, "minimap", toggleMinimap, "menuMinimapTip")
+  set.tracker = checkRow(left, "tracker", toggleTracker, "menuTrackerTip")
+
+  local right = column(sheet(1, 2 * SET_PAD + half, half), 16, half - 32)
+  set.ratingHeading = heading(right)
+  set.roleGo = button(right, 220, function()
+    ui.menu:Hide()
+    Hub.setTab("stock")
+  end, "setRoleGoTip")
+  set.roleLabel, set.whys.roleGo = choice(right, { set.roleGo }, 0, true)
+  set.pawn = checkRow(right, "pawn", togglePawn, nil)
+  set.goalsButton = button(right, 280, function()
+    ui.menu:Hide()
+    Hub.openGoalMenu()
+  end, "gsOpenTip")
+  local _
+  _, set.whys.goals = choice(right, { set.goalsButton }, 0, false)
+  set.toolsHeading = heading(right)
+  local function tool(name, tip, onClick)
+    set[name] = button(right, 280, onClick, tip)
+    _, set.whys[name] = choice(right, { set[name] }, 0, false)
+  end
+  tool("unhide", "menuUnhideTip", function()
+    if ns.Toast then
+      ns.Toast.rebase() -- zurückgeholte Funde sind kein "neuer Schatz"
+    end
+    Treasures.unignoreAll()
+    Hub.refresh()
+  end)
+  tool("diagnose", "menuDiagnoseTip", function()
+    ui.menu:Hide()
+    ns.Diagnose.run()
+  end)
+  tool("bug", "menuBugTip", function()
+    ui.menu:Hide()
+    ns.BugBox.open()
+  end)
+  tool("showcase", "menuShowcaseTip", function()
+    ui.menu:Hide()
+    ns.Showcase.start()
+  end)
+
+  -- Lesezeichen 2: Erinnerungen & Hilfen
+  local narrow = 292
+  local reminders = column(sheet(2, SET_PAD, narrow), 16, narrow - 32)
+  set.remindersHeading = heading(reminders)
+  for _, rem in ipairs(REMINDERS) do
+    local name = rem[1]
+    set.rem[name] = checkRow(reminders, name, function()
+      toggleReminder(name)
+    end, nil)
+  end
+  local wideW = SET_W - 3 * SET_PAD - narrow
+  local helpSheet = sheet(2, 2 * SET_PAD + narrow, wideW)
+  local colW = math.floor((wideW - 48) / 2)
+  local helps = column(helpSheet, 16, colW)
+  local more = column(helpSheet, 32 + colW, colW)
+  set.helpsHeading = heading(helps)
+  add(more, function()
+    return 26 -- auf gleicher Höhe wie die erste Hilfe links
+  end)
+  for _, act in ipairs(ACTS) do
+    local name = act[1]
+    set.acts[name] = checkRow((name == "toast") and more or helps, name, function()
+      toggleAct(name)
+    end, nil)
+  end
+  set.drops = checkRow(more, "drops", toggleDrops, "setDropsTip")
+  set.fastScan = checkRow(more, "fastScan", toggleFastScan, nil)
+  set.obsolete = checkRow(more, "obsolete", toggleObsolete, "setObsoleteTip")
+  set.effects = checkRow(more, "effects", toggleEffects, "setEffectsTip")
+  panel:Hide()
+  showSettingsPage(1)
+end
+
+-- Die Sätze und Überschriften, die es nur im Fenster von "Veredelt" gibt
+local function refreshRefinedMenu(set)
+  set.pageTabs[1].goalhubLabel:SetText(L.setPageWindow)
+  set.pageTabs[2].goalhubLabel:SetText(string.format(L.setPageHelps, #REMINDERS + #ACTS + 4))
+  set.toolsHeading:SetText(L.setTools)
+  set.roleLabel:SetText(L.setRoleLabel) -- hier kurzer Name, der Satz steht wie bei allen anderen darunter
+  set.whys.language:SetText(L.menuLanguageTip)
+  set.whys.minValue:SetText(L.menuMinValueTip)
+  set.whys.minimap:SetText(L.menuMinimapTip)
+  set.whys.tracker:SetText(L.menuTrackerTip)
+  set.whys.roleGo:SetText(L.setRoleMoved)
+  set.whys.goals:SetText(L.gsOpenTip)
+  set.whys.unhide:SetText(L.menuUnhideTip)
+  set.whys.diagnose:SetText(L.menuDiagnoseTip)
+  set.whys.bug:SetText(L.menuBugTip)
+  set.whys.showcase:SetText(L.menuShowcaseTip)
+  set.whys.fastScan:SetText(L.setFastScanWhy)
+  layoutRefinedMenu()
+end
+
 function Hub.refreshMenu()
   local set = ui.settings
   if not ui.menu or not set then
@@ -2940,7 +3351,7 @@ function Hub.refreshMenu()
   set.lookWhy:SetText(L.setLookWhy)
   for _, entry in ipairs(LOOKS) do
     setButtonText(set.look[entry[1]], L[entry[2]])
-    markSelected(set.look[entry[1]], (settings().look or "book") == entry[1])
+    markSelected(set.look[entry[1]], (settings().look or "refined") == entry[1])
   end
   set.minValueLabel:SetText(L.setMinValue)
   set.roleLabel:SetText(L.setRoleMoved)
@@ -2968,8 +3379,10 @@ function Hub.refreshMenu()
     valueButtons[#valueButtons + 1] = set.minValue[value]
   end
   -- 0.11.1: Breite nach dem Text statt feste Maße (der volle Text steht im Tooltip, wenn er doch nicht passt)
-  Theme.fitRow(lookButtons, 64, COLUMN_WIDTH - 12)
-  Theme.fitRow(valueButtons, 52, COLUMN_WIDTH - 12)
+  if not set.refined then
+    Theme.fitRow(lookButtons, 64, COLUMN_WIDTH - 12)
+    Theme.fitRow(valueButtons, 52, COLUMN_WIDTH - 12)
+  end
   set.labels.minimap:SetText(L.menuMinimapShow)
   setChecked(set.minimap, not settings().minimap.hide)
   set.labels.tracker:SetText(L.menuTrackerShow)
@@ -3007,9 +3420,15 @@ function Hub.refreshMenu()
     setChecked(set.rem[rem[1]], ns.Reminders.enabled(rem[1]))
     set.whys[rem[1]]:SetText(L[rem[3]])
   end
+  if set.refined then
+    refreshRefinedMenu(set)
+  end
 end
 
 local function buildMenu()
+  if Theme.refined() then
+    return buildRefinedMenu()
+  end
   local panel = CreateFrame("Frame", nil, ui.frame)
   ui.menu = panel
   panel:SetSize(COLUMN_WIDTH * 2 + 32, 520) -- zwei Spalten; die Höhe wird am Ende nach dem Inhalt gesetzt
@@ -3086,52 +3505,7 @@ local function buildMenu()
     Hub.toggleLanguageList()
   end, "menuLanguageTip")
   y = y - 2
-  set.langCatcher = CreateFrame("Button", nil, panel)
-  set.langCatcher:SetAllPoints(UIParent)
-  pcall(set.langCatcher.SetFrameStrata, set.langCatcher, "DIALOG")
-  pcall(set.langCatcher.SetFrameLevel, set.langCatcher, 50)
-  set.langCatcher:EnableMouse(true)
-  pcall(set.langCatcher.RegisterForClicks, set.langCatcher, "LeftButtonUp", "RightButtonUp")
-  set.langCatcher:SetScript("OnClick", function()
-    Hub.closeLanguageList()
-  end)
-  set.langList = CreateFrame("Frame", "GoalHubLanguageList", panel)
-  set.langList:SetSize(LANG_LIST_WIDTH, 8 + #LANGUAGES * 24 + 64)
-  set.langList:SetPoint("TOPLEFT", set.langButton, "BOTTOMLEFT", 0, -2)
-  pcall(set.langList.SetFrameStrata, set.langList, "FULLSCREEN_DIALOG")
-  set.langList:EnableMouse(true)
-  Theme.window(set.langList, { popup = true, alpha = 0.98 })
-  set.langList:SetScript("OnHide", function()
-    set.langCatcher:Hide()
-  end)
-  if type(UISpecialFrames) == "table" then
-    table.insert(UISpecialFrames, "GoalHubLanguageList") -- Esc schließt Liste und Fenster zusammen (UISpecialFrames schließt alle sichtbaren)
-  end
-  for i, entry in ipairs(LANGUAGES) do
-    local button = newButton(set.langList, LANG_LIST_WIDTH - 16, 22, function()
-      chooseLanguage(entry[1])
-      Hub.closeLanguageList()
-    end)
-    button:SetPoint("TOPLEFT", set.langList, "TOPLEFT", 8, -8 - (i - 1) * 24)
-    set.lang[entry[1]] = button
-  end
-  -- ein Satz zur Wahl "Automatisch" und zu den neuen Sprachen (maschinell übersetzt)
-  set.languageNote = makeText(set.langList, "note")
-  set.languageNote:SetPoint("TOPLEFT", set.langList, "TOPLEFT", 10, -12 - #LANGUAGES * 24)
-  set.languageNote:SetWidth(LANG_LIST_WIDTH - 20)
-  set.languageNote:SetHeight(52)
-  pcall(set.languageNote.SetWordWrap, set.languageNote, true)
-  pcall(set.languageNote.SetMaxLines, set.languageNote, 4)
-  set.langCatcher:Hide()
-  set.langList:Hide()
-  -- Geht das Einstellungsfenster zu (Zahnrad oder Schließen des Hauptfensters), geht die Liste mit; ein Kind bliebe sonst "shown" und stünde beim nächsten Öffnen offen
-  local previousHide = panel:GetScript("OnHide")
-  panel:SetScript("OnHide", function(...)
-    if previousHide then
-      previousHide(...)
-    end
-    Hub.closeLanguageList()
-  end)
+  buildLanguageList(panel, set)
   -- Aussehen (0.7.0): Modern warm oder Klassisch; gilt nach /reload, das sagt der Satz darunter
   set.lookLabel = label()
   for i, entry in ipairs(LOOKS) do
@@ -3315,7 +3689,7 @@ function Hub.refreshGoalMenu()
     panel.labels[entry[1]]:SetText(L[entry[2]])
     local why = L[entry[3]]
     if entry[1] == "barAlpha" and Theme.book() then
-      why = why .. " " .. L.gsAlphaBook -- 0.8.2: im Aussehen Dunkel hält Theme.window den Grund der Leiste deckend; der Regler wirkt dort nur wenig
+      why = why .. " " .. (Theme.refined() and L.gsAlphaRefined or L.gsAlphaBook) -- 0.8.2: im Aussehen Dunkel hält Theme.window den Grund der Leiste deckend; der Regler wirkt dort nur wenig
     end
     panel.whys[entry[1]]:SetText(why)
     if panel.sliders[entry[1]] then
@@ -3594,9 +3968,9 @@ end
 
 -- Dunkel: Rahmen, Kopf, zwei Seiten (Skin.book). Alles auf den Seiten liegt in den Innenflächen Skin.INNER (0.10.1): rechts die Seite
 -- mit den Reitern (ui.page: ihre Koordinaten beginnen BOOK_PAD_X links der Innenfläche), links "Dein Charakter" (ui.leftPage).
-local function bookTitle(parent)
-  -- Überschrift der Spalte: Gold auf dunklem Grund (Schatten dunkel, durch die Schrift)
-  local fs = Theme.text(parent, "display")
+local function bookTitle(parent, kind)
+  -- Überschrift der Spalte: Gold auf dunklem Grund (Schatten dunkel, durch die Schrift); "Veredelt" rechts: dunkle Schrift auf Pergament
+  local fs = Theme.text(parent, kind or "display")
   Theme.textColor(fs, "title")
   return fs
 end
@@ -3609,14 +3983,25 @@ local function buildBookFrame()
     frame:Hide()
   end)
   ui.frame, ui.win = frame, win
-  ui.page = CreateFrame("Frame", nil, frame)
+  -- "Veredelt": die rechte Spalte ist ein Blatt Pergament; alles darauf hängt an ui.sheet und bekommt so von selbst dunkle Schrift.
+  -- In den anderen Aussehen hängt es wie bisher direkt am Fenster.
+  local host = frame
+  if Theme.refined() then
+    host = CreateFrame("Frame", nil, frame)
+    host.goalhubSurface = "paper"
+    host:SetPoint("TOPLEFT", frame, "TOPLEFT", geo.FOLD + 4, -geo.HEAD)
+    host:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -10, 10)
+    Skin.sheet(host, host, 0, 0, 0, 0)
+    ui.sheet = host
+  end
+  ui.page = CreateFrame("Frame", nil, host)
   ui.page:SetSize((r.x2 - r.x1) + 2 * BOOK_PAD_X, HEIGHT)
   ui.page:SetPoint("TOPLEFT", frame, "TOPLEFT", r.x1 - BOOK_PAD_X, -r.y1)
   ui.leftPage = CreateFrame("Frame", nil, frame)
   ui.leftPage:SetSize(l.x2 - l.x1, l.y2 - l.y1 - 42)
   ui.leftPage:SetPoint("TOPLEFT", frame, "TOPLEFT", l.x1, -(l.y1 + 42)) -- beide Seiten beginnen auf derselben Höhe
   -- Überschriften der Seiten (MORPHEUS, groß und dunkel) mit Zierlinie über die volle Breite der Innenfläche darunter, je ein "?" daneben
-  ui.leftTitle = bookTitle(frame)
+  ui.leftTitle = bookTitle(frame, Theme.refined() and "displaySmall" or nil)
   ui.leftTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", l.x1, -l.y1)
   ui.leftDivider = Skin.divider(frame, l.x2 - l.x1)
   ui.leftDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", l.x1, -(l.y1 + 34))
@@ -3624,11 +4009,11 @@ local function buildBookFrame()
     return { L.bookCharTitle, L.bookFootLeft }
   end, 16)
   ui.leftHelp:SetPoint("LEFT", ui.leftTitle, "RIGHT", 8, -2)
-  ui.pageTitle = bookTitle(frame)
+  ui.pageTitle = bookTitle(host)
   ui.pageTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", r.x1, -r.y1)
-  ui.pageDivider = Skin.divider(frame, r.x2 - r.x1)
+  ui.pageDivider = Skin.divider(host, r.x2 - r.x1)
   ui.pageDivider:SetPoint("TOPLEFT", frame, "TOPLEFT", r.x1, -(r.y1 + 34))
-  ui.pageHelp = Skin.help(frame, function()
+  ui.pageHelp = Skin.help(host, function()
     return { Hub.introLong(), L.bookFootRight }
   end, 16)
   ui.pageHelp:SetPoint("LEFT", ui.pageTitle, "RIGHT", 8, -2)
@@ -3636,6 +4021,101 @@ local function buildBookFrame()
   ui.listDivider = Skin.divider(ui.page, r.x2 - r.x1, 8)
   ui.listDivider:Hide()
   return frame, win
+end
+
+-- "Veredelt": fünf Lesezeichen im Kopf (Symbol und Name), unten bündig mit der Kopfleiste; das offene ist höher und aus Pergament.
+local TAB_ORDER = { { "tabToday", "today" }, { "tabStock", "stock" }, { "tabTreasures", "treasures" }, { "tabFarm", "farm" }, { "tabGold", "gold" } }
+local TAB_SPACE = 472 -- von der Faltkante bis vor den Schriftzug "GoalHub"
+
+local function placeMarkTabs(frame)
+  local previous
+  for _, pair in ipairs(TAB_ORDER) do
+    local button = ui[pair[1]]
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("LEFT", button, "LEFT", 8, 0)
+    pcall(icon.SetTexture, icon, Skin.TAB_ICONS[pair[2]])
+    pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
+    button.goalhubTabIcon = icon
+    button.goalhubTabHeights = { 35, 42 }
+    button.goalhubLabel:ClearAllPoints()
+    button.goalhubLabel:SetPoint("LEFT", button, "LEFT", 30, 0)
+    button.goalhubLabel:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+    button:ClearAllPoints()
+    if previous then
+      button:SetPoint("BOTTOMLEFT", previous, "BOTTOMRIGHT", 3, 0)
+    else
+      button:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", Skin.GEO.FOLD + 8, -Skin.GEO.HEAD)
+    end
+    previous = button
+    Skin.raise(button, frame)
+    button:goalhubRepaint()
+  end
+end
+
+-- Breite der Lesezeichen nach ihrer Beschriftung; wird es in einer Sprache zu eng, teilen sie sich den Platz
+function sizeMarkTabs() -- (oben angekündigt)
+  local widths, total = {}, 0
+  for i, pair in ipairs(TAB_ORDER) do
+    local label = ui[pair[1]].goalhubLabel
+    widths[i] = (label and Theme.textWidth(label, 50) or 50) + 46
+    total = total + widths[i]
+  end
+  local factor = math.min(1, (TAB_SPACE - 12) / total)
+  for i, pair in ipairs(TAB_ORDER) do
+    ui[pair[1]]:SetWidth(math.floor(widths[i] * factor))
+  end
+end
+
+-- "Veredelt": "Zeit für heute" mit drei Knöpfen rechts in der Titelzeile (in den anderen Aussehen eine Zeile der Liste)
+local function buildBudgetBar()
+  local r = Skin.INNER.right
+  local bar = CreateFrame("Frame", nil, ui.sheet)
+  bar:SetSize(300, 22)
+  bar:SetPoint("TOPRIGHT", ui.frame, "TOPLEFT", r.x2, -(r.y1 + 2))
+  bar.buttons = {}
+  local previous
+  for i = 3, 1, -1 do
+    local minutes = ({ 30, 60, 120 })[i]
+    local button = newButton(bar, 76, 22, function()
+      Planner.setBudget(minutes)
+      Hub.refresh()
+    end, "quiet")
+    if previous then
+      button:SetPoint("RIGHT", previous, "LEFT", -2, 0)
+    else
+      button:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+    end
+    button.minutes = minutes
+    attachTip(button, function()
+      return Hub.budgetTip()
+    end)
+    bar.buttons[i] = button
+    previous = button
+  end
+  bar.label = makeText(bar, "bodyStrong")
+  bar.label:SetPoint("RIGHT", bar.buttons[1], "LEFT", -8, 0)
+  bar.hit = CreateFrame("Frame", nil, bar)
+  bar.hit:SetAllPoints(bar.label)
+  bar.hit:EnableMouse(true)
+  attachTip(bar.hit, function()
+    return Hub.budgetTip()
+  end)
+  ui.budgetBar = bar
+end
+
+function refreshBudgetBar() -- (oben angekündigt)
+  local bar = ui.budgetBar
+  if not bar then
+    return
+  end
+  bar:SetShown(state.tab == "today")
+  local budget = Planner.budget()
+  bar.label:SetText(L.budgetLabel)
+  for _, button in ipairs(bar.buttons) do
+    setButtonText(button, L[BUDGET_KEYS[button.minutes]])
+    markSelected(button, budget == button.minutes)
+  end
 end
 
 local function build()
@@ -3698,7 +4178,7 @@ local function build()
   end, warm and "icon" or "normal")
   if book then
     -- Einstellungen (Zahnrad) und Schließen: gleich groß, auf einer Linie, über dem Metallrahmen
-    ui.menuButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -12)
+    ui.menuButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, Theme.refined() and -math.floor((Skin.GEO.HEAD - 26) / 2) or -12)
     Skin.raise(ui.menuButton, frame)
     Skin.glyph(ui.menuButton, "gear")
   else
@@ -3709,7 +4189,8 @@ local function build()
     return L.menuTip
   end)
 
-  local tabKind = book and "booktab" or (warm and "tab" or "normal")
+  local refined = Theme.refined()
+  local tabKind = refined and "marktab" or (book and "booktab" or (warm and "tab" or "normal"))
   local tabW, tabH = 104, 24 -- fünf Reiter (0.10.0): in Modern warm und Klassisch passen sie in die Breite des Fensters
   if book then
     tabW, tabH = 64, 62 -- fünf Symbolknöpfe in der Kopfleiste, der Titel (Skin.GEO.TITLE_X) bleibt frei
@@ -3739,7 +4220,10 @@ local function build()
   ui.tabTreasures:SetPoint("LEFT", ui.tabStock, "RIGHT", 4, 0)
   ui.tabFarm:SetPoint("LEFT", ui.tabTreasures, "RIGHT", 4, 0)
   ui.tabGold:SetPoint("LEFT", ui.tabFarm, "RIGHT", 4, 0)
-  if book then
+  if refined then
+    placeMarkTabs(frame)
+    buildBudgetBar()
+  elseif book then
     for _, pair in ipairs({ { ui.tabToday, "today" }, { ui.tabStock, "stock" }, { ui.tabTreasures, "treasures" }, { ui.tabFarm, "farm" }, { ui.tabGold, "gold" } }) do
       Skin.tab(pair[1], Skin.TAB_ICONS[pair[2]])
       Skin.raise(pair[1], frame)

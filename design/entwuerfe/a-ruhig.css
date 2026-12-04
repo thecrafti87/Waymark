@@ -1,0 +1,72 @@
+/* A „Ruhig und luftig“: Anthrazit, eine Akzentfarbe (Bernstein), Haarlinien statt Kästen.
+   Eigene Grafiken (2): runde Ecke 8 für Fenster/Hauptkarte, Schalter-Pille. */
+.a .win{background:#161514;border:1px solid #34312c;border-radius:8px;color:#ece7dc}
+.a small{color:#a9a296}
+.a h1{font:30px var(--friz);font-weight:normal}
+.a h2{font:19px var(--friz);font-weight:normal}
+.a h3{font:bold 14.5px var(--arial);letter-spacing:.09em;text-transform:uppercase;color:#a9a296}
+.a .btn{border:1px solid #47433b}
+.a .btn.sym{border-color:transparent;color:#a9a296}
+.a .btn.primary,.a .seg .btn.on{background:#e0a942;border-color:#e0a942;color:#191307;font-weight:bold}
+.a .q{border:1px solid #57524a;border-radius:9px;color:#a9a296;text-transform:none}
+.a .bar{background:#2c2a26}
+.a .bar i{background:#e0a942}
+.a .bar i.rest{background:#5b93cf}
+.a .buff.warn{color:#e0a942}
+
+.a .hh{display:flex;align-items:center;gap:6px;height:60px;padding:0 20px;border-bottom:1px solid #2b2925}
+.a .brand{font:18px var(--friz);color:#e0a942;width:272px}
+.a .tabs{flex:1;display:flex;gap:6px;height:100%}
+.a .tab{padding:0 20px;font-size:16px;color:#a9a296;border-bottom:3px solid transparent;border-top:3px solid transparent}
+.a .tab:hover{color:#fff}
+.a .tab.on{color:#fff;border-bottom-color:#e0a942}
+.a .body{display:flex;height:688px}
+.a aside{width:312px;padding:18px 24px;border-right:1px solid #2b2925}
+.a aside h2{margin-bottom:14px}
+.a .figur{height:300px}
+.a .who{margin-top:14px}
+.a .buffbox{margin-top:16px;border-top:1px solid #2b2925;padding-top:10px}
+.a h4{display:flex;justify-content:space-between;font:bold 14px var(--arial);letter-spacing:.09em;text-transform:uppercase;color:#a9a296;margin-bottom:4px}
+.a .content{flex:1;padding:18px 40px 0}
+.a .title{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.a .zeit{display:flex;gap:12px;align-items:center}
+.a .zeit .lab{color:#a9a296}
+.a .hero{background:linear-gradient(90deg,#2b2417,#1e1c19);border:1px solid #5a4a28;border-radius:8px;padding:12px 18px 14px;margin-bottom:18px}
+.a .kicker{display:block;font:bold 14px var(--arial);letter-spacing:.09em;text-transform:uppercase;color:#e0a942;margin-bottom:8px}
+.a .heroline,.a .row{display:flex;align-items:center;gap:14px}
+.a .rt{flex:1;min-width:0}
+.a .rt b{display:block;font:17px var(--friz);font-weight:normal}
+.a .btn.xl{min-height:40px;padding:0 34px;font-size:17px}
+.a .content h3{margin:12px 0 2px;display:flex;gap:8px;align-items:center}
+.a .row{min-height:58px;border-bottom:1px solid #2b2925;padding:7px 0}
+.a .row:hover{background:#1e1d1a}
+.a .row .btn:not(.sym){min-width:150px}
+.a .row > .btn:last-child:not(.sym){margin-right:34px}
+.a .more{display:flex;justify-content:space-between;padding:8px 0;color:#8d877c;font-size:14.5px}
+
+.a .leiste{padding:12px 16px 10px}
+.a .leiste .lh{padding-bottom:8px;border-bottom:1px solid #2b2925}
+.a .grp{padding:12px 0 4px;border-bottom:1px solid #2b2925}
+.a .grp h3{margin-bottom:8px}
+.a .buff.gut{color:#ece7dc}.a .buff.ruhe{color:#ece7dc}
+.a .carryrow{padding-bottom:8px}
+.a .goal{padding:6px 0 10px}
+.a .goal .bar{height:6px}
+.a .leiste footer{padding-top:8px;color:#8d877c;font-size:14px}
+
+.a .set .sh{display:flex;justify-content:space-between;align-items:center;padding:14px 28px;border-bottom:1px solid #2b2925}
+.a .set .cols{display:grid;grid-template-columns:1fr 1fr;column-gap:56px;padding:6px 40px;flex:1;align-content:start}
+.a .set h3{margin:16px 0 4px;color:#e0a942}
+.a .set .opt,.a .set .choice{min-height:43px;align-items:center;border-bottom:1px solid #262420;font-size:15px}
+.a .set .choice{display:flex;justify-content:space-between;gap:10px;min-height:46px}
+.a .set .opt{flex-direction:row-reverse;justify-content:space-between}
+.a .set .opt:hover,.a .set .choice:hover{background:#211f1b}
+.a .sw{width:34px;height:18px;flex:none;border-radius:9px;background:#3a372f;position:relative}
+.a .sw::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:6px;background:#a9a296;transition:left .15s}
+.a input:checked + .sw{background:#e0a942}
+.a input:checked + .sw::after{left:19px;background:#191307}
+.a .actions2{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0 2px}
+.a .set .cols > div > .act{width:100%;margin-top:12px}
+.a .helpline{display:flex;gap:14px;align-items:center;margin:0 28px 20px;min-height:68px;padding:10px 18px;background:#201d17;border-left:3px solid #e0a942}
+.a .helpline .i{font:22px var(--friz);color:#e0a942}
+.a .helpline p{font-size:15px;line-height:1.45}

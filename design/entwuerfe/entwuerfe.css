@@ -1,0 +1,63 @@
+/* Gemeinsames Gerüst der drei Entwürfe. Maßstab wie die Screenshots: 1,2 CSS-Pixel = 1 Punkt im Spiel.
+   Spielschrift -> Ersatz hier: Friz Quadrata -> --friz, Arial Narrow -> --arial, Morpheus -> --morpheus */
+:root{--friz:"Constantia","Palatino Linotype",Georgia,serif;--arial:"Arial Narrow","Roboto Condensed","Liberation Sans Narrow",Arial,sans-serif;--morpheus:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;font:15px/1.35 var(--arial);color:#e8dcc4;
+  background:linear-gradient(180deg,#1d2a1c,#0c100c) fixed}
+.top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 24px;background:#0b0d0b;border-bottom:1px solid #2f3a2c;font:14.5px var(--arial);color:#9aa593}
+.top a{color:#d9c27c;text-decoration:none;padding:3px 10px;border:1px solid #3d4636}
+.top a:hover,.top a.here{background:#2b3325;color:#fff}
+.top strong{color:#f0e6c8;font:17px var(--friz)}
+main{padding:20px 24px 60px;display:flex;flex-direction:column;gap:28px;align-items:center}
+figure{flex:none}
+figcaption{margin:0 0 8px;font:14px var(--arial);letter-spacing:.08em;text-transform:uppercase;color:#9aa593}
+.pair{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.win{position:relative}
+.win.hub{width:1180px;height:750px;overflow:hidden}
+.win.leiste{width:360px}
+.win.set{width:1080px;min-height:920px;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-height:28px;padding:0 14px;font-size:15px}
+.btn:hover{filter:brightness(1.22)}
+.btn:active{transform:translateY(1px);filter:brightness(.88)}
+.btn.sym{width:28px;min-height:28px;padding:0;flex:none;font-size:16px}
+.seg{display:inline-flex;gap:4px;flex-wrap:wrap}
+.q{display:inline-grid;place-items:center;width:18px;height:18px;font:bold 14px var(--arial);vertical-align:middle;flex:none}
+small{display:block;font-size:14px}
+.ico{display:inline-block;width:40px;height:40px;flex:none;border:1px solid rgba(255,255,255,.22);background:#666}
+.ico.mini{width:18px;height:18px}
+.ico.big{width:52px;height:52px}
+.ico.slot{width:30px;height:30px}
+.ico.gold{background:#a8802a}.ico.gelb{background:#b98f1e}.ico.braun{background:#6b4a2c}.ico.grau{background:#6c6f73}.ico.stahl{background:#56667a}
+.ico.rot{background:#93362b}.ico.violett{background:#6b3a8c}.ico.gruen{background:#3d6b38}.ico.haut{background:#a8836a}.ico.blau{background:#2f5680}.ico.leer{background:transparent;border-style:dashed}
+.doll{display:flex;justify-content:space-between;gap:10px}
+.doll .side{display:flex;flex-direction:column;gap:6px}
+.figur{flex:1;position:relative;display:flex;align-items:flex-end;justify-content:center;padding-bottom:10px;background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,.07))}
+.figur i{position:absolute;top:18px;bottom:40px;width:56px;background:rgba(255,255,255,.07)}
+.figur em{position:relative;font-size:14px;text-align:center;font-style:normal;opacity:.6}
+.slotrow{display:flex;gap:10px;justify-content:center;margin-top:8px}
+.who{display:flex;align-items:baseline;gap:10px;margin:0 0 4px}
+.who strong{font:20px var(--friz)}
+.bar{position:relative;height:8px;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;transform-origin:left;animation:fuellen .8s ease-out}
+@keyframes fuellen{from{transform:scaleX(0)}}
+.buff{display:flex;gap:8px;align-items:flex-start;padding:3px 0;font-size:14.5px}
+.opt{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.opt input{position:absolute;opacity:0;width:1px;height:1px}
+.opt input:focus-visible + .sw{outline:2px solid #fff}
+.ot{display:block;min-width:0}
+.opt b,.choice b{font-weight:normal;display:block}
+.goal{display:grid;grid-template-columns:18px 1fr auto;column-gap:8px;row-gap:4px;align-items:center;cursor:pointer}
+.goal .bar,.goal small{grid-column:1/-1}
+.goal .gv{text-align:right;white-space:nowrap}
+.leiste h3{display:flex;justify-content:space-between;align-items:center}
+.leiste .lh{display:flex;gap:4px;align-items:center}
+.leiste .lh h2{flex:1}
+.carryrow .actions{display:flex;gap:6px;margin-top:6px}
+.carryrow .gn{display:block}
+.tip{position:fixed;z-index:99;display:none;max-width:320px;padding:8px 10px;background:#0b0a09;border:1px solid #8a7a55;color:#f2ead8;font:14.5px/1.4 var(--arial);pointer-events:none}
+.step{display:flex;gap:12px;align-items:center;padding:5px 8px;font-size:15px}
+.step b{font:15px var(--friz);width:18px;text-align:right;flex:none}
+.step span{flex:1}
+.step em{font-style:normal;opacity:.75;font-size:14px}
+@media (prefers-reduced-motion:reduce){.bar i{animation:none}}
