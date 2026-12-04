@@ -640,6 +640,36 @@ function frameMethods:SetClampRectInsets(l, r, t, b) self._clampInsets = { l, r,
 function frameMethods:SetSnapToPixelGrid(flag) self._snapGrid = flag and true or false end
 function frameMethods:SetTexelSnappingBias(bias) self._snapBias = bias end
 
+-- Mock.measure(text, schriftpfad, größe) -> Breite: setzt nur der Frame-Spiegel (echte Schrift); im Probelauf bleibt sie leer.
+local function fontPathOf(self)
+  if self._fontPath then return self._fontPath end
+  local font = self._fontObject
+  if type(font) == "string" then font = _G[font] end
+  if type(font) ~= "table" and type(self._inherits) == "string" then font = _G[self._inherits] end
+  return type(font) == "table" and font.path or "Fonts\\FRIZQT__.TTF"
+end
+
+-- Breite und Zeilenzahl (Umbruch an Leerzeichen) einer Zeile mit der echten Schrift; nil, wenn nicht messbar
+local function measureLine(self, line, size)
+  if not M.measure then return nil end
+  local path = fontPathOf(self)
+  local width = M.measure(line, path, size)
+  if not width then return nil end
+  local count = 1
+  if self._wordWrap ~= false and self._w and self._w > 0 then
+    local space, used = M.measure(" ", path, size), 0
+    for word in line:gmatch("[^ ]+") do
+      local w = M.measure(word, path, size)
+      if used > 0 and used + space + w > self._w + 0.5 then
+        count, used = count + 1, w
+      else
+        used = used > 0 and used + space + w or w
+      end
+    end
+  end
+  return width, count
+end
+
 -- Schätzung der Textmaße wie im Frame-Spiegel (tools/render-ui.mjs): Zeichenbreite 0,55 Schriftgrößen, Zeilenhöhe 1,2 Schriftgrößen
 local function fontSizeOf(self)
   if self._fontSize then return self._fontSize end
@@ -661,15 +691,20 @@ local function textLines(self)
   local lines = 0
   local widest = 0
   for line in (text .. "\n"):gmatch("(.-)\n") do
-    local chars = 0
-    for _ in line:gmatch("[\0-\127\194-\244][\128-\191]*") do chars = chars + 1 end
-    local w = chars * 0.55 * size
-    if w > widest then widest = w end
-    if self._wordWrap ~= false and self._w and self._w > 0 then
-      lines = lines + math.max(1, math.ceil(w / self._w))
+    local w, real = measureLine(self, line, size)
+    if w then
+      lines = lines + real
     else
-      lines = lines + 1
+      local chars = 0
+      for _ in line:gmatch("[\0-\127\194-\244][\128-\191]*") do chars = chars + 1 end
+      w = chars * 0.55 * size
+      if self._wordWrap ~= false and self._w and self._w > 0 then
+        lines = lines + math.max(1, math.ceil(w / self._w))
+      else
+        lines = lines + 1
+      end
     end
+    if w > widest then widest = w end
   end
   if self._maxLines and self._maxLines > 0 and lines > self._maxLines then lines = self._maxLines end
   return lines, size, widest
@@ -677,7 +712,8 @@ end
 
 function frameMethods:GetStringHeight()
   local lines, size = textLines(self)
-  return math.floor(lines * size * 1.2 + 0.5)
+  local factor = M.lineFactor and M.lineFactor(fontPathOf(self), size) or 1.2
+  return math.floor(lines * size * factor + 0.5)
 end
 
 function frameMethods:GetStringWidth()
@@ -1042,7 +1078,8 @@ function M.renderAids()
 end
 
 -- Die aktuelle Oberfläche als Daten: alle Rahmen und ihre Regionen (Texturen, Texte) mit allem, was zum Zeichnen gebraucht wird
-function M.dumpUI()
+-- onlyVisible (Simulator): nur sichtbare Knoten und alles, worauf sie sich beziehen (Eltern, Anker, Griff, Tooltip-Besitzer); viel schneller
+function M.dumpUI(onlyVisible)
   local ids = {}
   local order = {}
   for _, frame in ipairs(M.frames) do
@@ -1063,8 +1100,31 @@ function M.dumpUI()
     end
     return true
   end
+  local needed
+  if onlyVisible then
+    needed = {}
+    local todo = {}
+    local function need(x)
+      if type(x) == "table" and ids[x] and not needed[x] then
+        needed[x] = true
+        todo[#todo + 1] = x
+      end
+    end
+    for _, o in ipairs(order) do
+      if o._name == "UIParent" or visible(o) then need(o) end
+    end
+    while #todo > 0 do
+      local o = table.remove(todo)
+      need(o._parent)
+      need(o._allPoints)
+      need(o._thumb)
+      need(o._owner)
+      for _, p in ipairs(o._points or {}) do need(p.rel) end
+    end
+  end
   local out = {}
   for index, o in ipairs(order) do
+   if not needed or needed[o] then
     local isRegion = o._type == "FontString" or o._type == "Texture"
     local node = {
       id = index, kind = o._type, name = o._name, template = o._template, region = isRegion or nil,
@@ -1104,6 +1164,7 @@ function M.dumpUI()
     table.sort(scripts)
     if #scripts > 0 then node.scripts = scripts end
     out[#out + 1] = node
+   end
   end
   return { nodes = out }
 end
@@ -2162,6 +2223,8 @@ local function installCommon()
     elseif string.find(name, "search-border", 1, true) then w, h = 8, 22
     elseif string.find(name, "magnifyingglass", 1, true) then w, h = 12, 12
     end
+    -- Der Frame-Spiegel setzt die echten Größen (Mock.atlasSizes)
+    if M.atlasSizes and M.atlasSizes[name] then w, h = M.atlasSizes[name].w, M.atlasSizes[name].h end
     -- Ausschnitt im Bild: bewusst schief gewählt, damit ein Spiegeln im Probelauf zu erkennen ist
     -- Mock.atlasNoTexCoord = true: weder die Atlas-Info noch GetTexCoord liefern Texturkoordinaten
     if M.atlasNoTexCoord then return { width = w, height = h } end
