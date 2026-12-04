@@ -4,6 +4,14 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.19.1 – 04.12.2026 – Händler beim Besuch merken
+
+- Öffnest du das Fenster eines Händlers, der Pfeile oder Kugeln verkauft, merkt GoalHub ihn sich mit Ort und Munitionsart. So füllt sich die lückenhafte Händlerliste von selbst. Gemerkt wird für alle Charaktere des Kontos, die Meldung im Chat bekommen nur Jäger.
+- Selbst besuchte Händler gelten als „im Spiel bestätigt“ und gehen der mitgelieferten Liste und Questie vor.
+- Ein falscher Händler lässt sich per Rechtsklick in „Munition kaufen“ vergessen (mit Rückfrage). Er erscheint erst wieder, wenn du ihn besuchst.
+- Die Diagnose nennt, wie viele Händler bekannt und wie viele davon bestätigt sind.
+- Im Kampf liest GoalHub nichts. Nur außerhalb des Spiels geprüft.
+
 ## 0.19.0 – 04.12.2026 – Munitionshändler in der Nähe
 
 - Jäger sehen jetzt, wo sie Munition kaufen können: der nächste Händler mit Gebiet, ungefährer Entfernung und Himmelsrichtung. Ein Klick auf „Auf Karte zeigen“ setzt den Kartenpunkt.
