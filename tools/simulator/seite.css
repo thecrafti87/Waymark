@@ -1,0 +1,27 @@
+#bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:8px 14px;background:repeating-linear-gradient(135deg,#1b2140 0 14px,#1e2547 14px 28px);border-bottom:3px solid #6d83ff;font-size:13px}
+#bar .mark{font:800 15px "Segoe UI";color:#fff;letter-spacing:2px;border:2px solid #6d83ff;border-radius:4px;padding:2px 8px;background:#0b0d12}
+#bar .mark small{display:block;font:400 10px "Segoe UI";letter-spacing:0;color:#aab6ff}
+#bar label{display:flex;gap:6px;align-items:center;color:#cfd6ff}
+#bar select,#bar input[type=text],#command,#bar button{background:#0f1222;color:#eef;border:1px solid #49549a;border-radius:4px;padding:4px 8px;font:13px "Segoe UI"}
+#bar button{cursor:pointer}#bar button:hover{border-color:#aab6ff}
+#slash{display:flex;gap:6px;margin-left:auto}#command{width:220px}
+#help{margin:0;padding:5px 14px;font-size:12px;color:#8f99aa}
+#messages{position:fixed;right:14px;top:96px;z-index:100000;width:min(460px,90vw);display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.message{pointer-events:auto;background:#4a3200;border:2px solid #ffb52e;color:#ffe9bd;border-radius:6px;padding:10px 34px 10px 12px;font-size:13px;position:relative;box-shadow:0 6px 24px rgba(0,0,0,.6)}
+.message button{position:absolute;right:6px;top:6px;background:none;border:0;color:#ffe9bd;font-size:16px;cursor:pointer}
+#view{padding:0 14px;overflow:hidden}
+#stage{margin:0 auto;border-color:#49549a;user-select:none}
+#box{width:1600px;height:900px}
+#picture,#picture *{pointer-events:none}
+#hits{position:absolute;inset:0;z-index:100000}
+.hit{position:absolute}
+.hit.click{cursor:pointer}
+.hit.click:hover{box-shadow:0 0 0 1px rgba(255,255,255,.35)}
+.hit.EditBox{cursor:text}
+#typing{position:absolute;z-index:100001;margin:0;padding:2px 6px;resize:none;border:1px solid #ffd100;background:#14100a;color:#fff;font:13px "Segoe UI";overflow:hidden}
+#stage.busy{cursor:progress}
+#chatbox{margin:10px 14px;max-width:900px}
+#chatbox h2{font:600 13px "Segoe UI";margin:0 0 4px;color:#cfd6e2}#chatbox h2 small{font-weight:400;color:#7d8798;margin-left:8px}
+#chat{height:130px;overflow:auto;background:rgba(0,0,0,.6);border:1px solid #2a303c;border-radius:4px;padding:6px 10px;font:13px/1.35 "Segoe UI";color:#fff;white-space:pre-wrap}
+#status{position:fixed;bottom:0;left:0;right:0;background:#111419;border-top:1px solid #262b35;padding:3px 14px;font:11px ui-monospace,Consolas,monospace;color:#9fb3c8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body{padding-bottom:30px}

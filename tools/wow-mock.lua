@@ -1078,7 +1078,8 @@ function M.renderAids()
 end
 
 -- Die aktuelle Oberfläche als Daten: alle Rahmen und ihre Regionen (Texturen, Texte) mit allem, was zum Zeichnen gebraucht wird
-function M.dumpUI()
+-- onlyVisible (Simulator): nur sichtbare Knoten und alles, worauf sie sich beziehen (Eltern, Anker, Griff, Tooltip-Besitzer); viel schneller
+function M.dumpUI(onlyVisible)
   local ids = {}
   local order = {}
   for _, frame in ipairs(M.frames) do
@@ -1099,8 +1100,31 @@ function M.dumpUI()
     end
     return true
   end
+  local needed
+  if onlyVisible then
+    needed = {}
+    local todo = {}
+    local function need(x)
+      if type(x) == "table" and ids[x] and not needed[x] then
+        needed[x] = true
+        todo[#todo + 1] = x
+      end
+    end
+    for _, o in ipairs(order) do
+      if o._name == "UIParent" or visible(o) then need(o) end
+    end
+    while #todo > 0 do
+      local o = table.remove(todo)
+      need(o._parent)
+      need(o._allPoints)
+      need(o._thumb)
+      need(o._owner)
+      for _, p in ipairs(o._points or {}) do need(p.rel) end
+    end
+  end
   local out = {}
   for index, o in ipairs(order) do
+   if not needed or needed[o] then
     local isRegion = o._type == "FontString" or o._type == "Texture"
     local node = {
       id = index, kind = o._type, name = o._name, template = o._template, region = isRegion or nil,
@@ -1140,6 +1164,7 @@ function M.dumpUI()
     table.sort(scripts)
     if #scripts > 0 then node.scripts = scripts end
     out[#out + 1] = node
+   end
   end
   return { nodes = out }
 end

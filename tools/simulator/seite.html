@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoalHub Simulator</title>
+<link rel="stylesheet" href="/spiegel.css">
+<link rel="stylesheet" href="/seite.css">
+<style id="fonts"></style>
+</head>
+<body>
+<div id="defs"></div>
+<header id="bar">
+  <div class="mark">SIMULATOR<small id="version">nicht das Spiel</small></div>
+  <label title="Öffnet ein Fenster des Addons, wie ein Knopf oder Befehl im Spiel.">Fenster öffnen
+    <select id="window"><option value="">– wählen –</option></select></label>
+  <label title="Welches Aussehen GoalHub zeigt. Entspricht der Einstellung im Addon samt /reload.">Aussehen <select id="look"></select></label>
+  <label title="Sprache des Addons.">Sprache <select id="lang"></select></label>
+  <label title="Mit welchen Beispieldaten du spielst. Ein Wechsel beginnt von vorn.">Beispiel <select id="world"></select></label>
+  <label title="Tut so, als wärst du im Kampf: GoalHub bleibt dann zu."><input type="checkbox" id="combat"> Im Kampf</label>
+  <button id="reload" title="Wie /reload im Spiel: deine Änderungen bleiben, die Fenster werden neu gebaut.">/reload</button>
+  <button id="reset" title="Alles auf Anfang: Beispieldaten, Aussehen, Sprache.">Zurücksetzen</button>
+  <form id="slash" title="Chat-Befehl wie im Spiel, zum Beispiel /goalhub help">
+    <input id="command" value="" placeholder="/goalhub help" autocomplete="off" spellcheck="false">
+    <button>Befehl senden</button>
+  </form>
+</header>
+<p id="help">Klick wie im Spiel (auch rechte Maustaste), Mausüber zeigt Tooltips, Mausrad blättert, Esc schließt. Fenster verschieben geht hier nicht.</p>
+<div id="messages" aria-live="polite"></div>
+<main id="view">
+  <div id="stage" class="stage">
+    <div class="box" id="box">
+      <div class="bg"></div>
+      <div class="inner" id="picture"></div>
+      <div id="hits"></div>
+      <textarea id="typing" spellcheck="false" hidden></textarea>
+    </div>
+  </div>
+</main>
+<section id="chatbox">
+  <h2>Chat <small>Was GoalHub in den Chat schreibt</small></h2>
+  <div id="chat"></div>
+</section>
+<div id="status">Mit der Maus über ein Teil fahren: Name, Datei:Zeile, Beschriftung</div>
+<script src="/client.js"></script>
+</body>
+</html>

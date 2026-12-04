@@ -1,0 +1,50 @@
+// Beispiel-Charaktere und Fenster des Simulators. Die Beispieldaten kommen aus dem gemeinsamen Kern (wie im Spiegel).
+import { sampleWorld, sampleCharacter, sampleObsolete, sampleGoals } from "../spiegel-kern.mjs";
+
+function farmData(env) {
+  env.exec(`
+    Mock.defineItem(9001, { name = "Wolfsfell", quality = 1, sellPrice = 200 })
+    Mock.defineItem(9002, { name = "Mondstein", quality = 3, sellPrice = 5000 })
+    Mock.defineItem(9007, { name = "Leinenstoff", quality = 1, sellPrice = 55 })
+    Mock.enableAuctionator({ [9002] = 18000 })
+    local f = ns.db.chars[ns.charKey()].farm or { sessions = {} } ns.db.chars[ns.charKey()].farm = f
+    local function past(id, name, zone, started, secs, coins, vendor, loot)
+      f.sessions[#f.sessions + 1] = { id = id, name = name, zone = zone, started = started, day = "2026-11-18", state = "ended", acc = secs, coins = coins, vendor = vendor, spent = 0, loot = loot or {} }
+    end
+    past("p1", "Gnomeregan Runde", "Gnomeregan", 1795000000, 5400, 72000, 310000)
+    past("p2", "Feralas Kräuter", "Feralas", 1795160000, 7200, 15000, 88000)
+    ns.Farm.start()
+    Mock.world.player.money = Mock.world.player.money + 63400 Mock.fire("PLAYER_MONEY")`);
+  env.advance(1);
+  for (const [id, n] of [[9002, 2], [9001, 24], [9007, 41]]) env.exec(`Mock.fire("CHAT_MSG_LOOT", Mock.lootText(${id}, ${n}))`);
+  env.exec("Mock.skipTime(1800)");
+}
+
+export const WORLDS = [
+  { id: "stufe34", label: "Stufe 34 mit Zielen", why: "Der normale Fall: Ziele, Ausrüstung, ein paar Funde in den Taschen.",
+    build(env) { sampleWorld(env); sampleGoals(env); sampleCharacter(env); sampleObsolete(env); } },
+  { id: "stufe60", label: "Stufe 60 mit Zielen", why: "Höchststufe: Ruf, Berufe, Gold.",
+    build(env) { sampleWorld(env); sampleGoals(env); sampleObsolete(env); } },
+  { id: "leer", label: "Frisch, ohne Ziele", why: "So sieht jemand GoalHub beim ersten Mal.",
+    build(env) { sampleWorld(env); env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.GoalBar.refresh()"); } },
+  { id: "farm", label: "Beim Farmen", why: "Eine laufende Farm-Sitzung mit Beute und zwei früheren.",
+    build(env) { sampleWorld(env); sampleGoals(env); sampleCharacter(env); farmData(env); } },
+];
+
+// Fenster, die die Leiste oben öffnet. Alle rufen dieselben Funktionen auf wie das Addon selbst.
+export const WINDOWS = [
+  { id: "haupt", label: "Hauptfenster", lua: "ns.Hub.show()" },
+  { id: "leiste", label: "Leiste „Meine Ziele“ an/aus", lua: "ns.db.settings.goals.bar = not ns.db.settings.goals.bar ns.GoalBar.applySettings()" },
+  { id: "einstellungen", label: "Einstellungen", lua: "ns.Hub.show() ns.Hub.openMenu()" },
+  { id: "zielleiste", label: "Einstellungen „Meine Ziele“", lua: "ns.Hub.show() ns.Hub.openGoalMenu()" },
+  { id: "neu", label: "Neues Ziel", lua: "ns.GoalWizard.open()" },
+  { id: "fertige", label: "Fertige Ziele", lua: "ns.GoalWizard.openLibrary()" },
+  { id: "ausruestung", label: "Ausrüstungsplaner", lua: "ns.GearPlanner.open()" },
+  { id: "vorrat", label: "Raid-Vorrat", lua: "ns.SupplyWindow.open()" },
+  { id: "teilen", label: "Ziele teilen", lua: "ns.ShareWindow.open()" },
+  { id: "farmfenster", label: "Farmfenster", lua: "if not ns.Farm.current() then ns.Farm.start() end local f = _G.GoalHubFarmFrame if not f or not f:IsShown() then ns.FarmTiny.toggle() end" },
+  { id: "auktion", label: "Auktionshaus (Feld daneben)", lua: "if AuctionHouseFrame then AuctionHouseFrame:SetSize(800, 520) AuctionHouseFrame:SetPoint('CENTER', UIParent, 'CENTER', 0, 60) end Mock.openAuction()" },
+  { id: "tracker", label: "Tracker „Jetzt dran“", lua: "local item = ns.Planner.plan().items[1] if item then ns.Planner.start(item.key) end ns.Tracker.update()" },
+  { id: "meldung", label: "Meldung „Ziel erreicht“", lua: "ns.Toast.goal('Ziel erreicht: Mondblumen sammeln')" },
+  { id: "fehler", label: "Fehler melden", lua: "ns.BugBox.open()" },
+];

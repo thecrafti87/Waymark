@@ -11,7 +11,8 @@
     "check:locale": "node tools/check-locale.mjs",
     "package": "node tools/package.mjs",
     "spiegel": "node tools/render-ui.mjs",
-    "spiegel:vergleich": "node tools/render-ui.mjs --vergleich"
+    "spiegel:vergleich": "node tools/render-ui.mjs --vergleich",
+    "simulator": "node tools/simulator/server.mjs"
   },
   "devDependencies": {
     "fengari": "^0.1.4"
