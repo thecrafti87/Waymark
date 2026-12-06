@@ -28,6 +28,8 @@ Supply.MAX_ITEMS = 40
 Supply.MAX_SUPPLIES = 10 -- Vorräte je Charakter
 Supply.MAX_QTY = 999
 Supply.MAX_REAGENTS = 12 -- Zutaten je gemerktem Rezept
+Supply.MAX_MANUAL = 300 -- von Hand eingetragene Rezepte (0.20.0)
+Supply.MAX_DEPTH = 2 -- Zwischenprodukte werden so viele Ebenen tief aufgelöst (0.20.0)
 local MAX_HINT_PARTS = 4
 
 ---------------------------------------------------------------------------
@@ -64,6 +66,37 @@ function Supply.count(items)
     n = n + 1
   end
   return n
+end
+
+-- Art je Ding (0.20.0): "gather" (sammeln, Standard) oder "craft" (herstellen). Gespeichert wird nur "craft" in goal.modes[Nummer]; was kein Ding der Liste
+-- ist, fällt weg. Eine neue Tabelle.
+function Supply.cleanModes(modes, items)
+  local out = {}
+  for id, mode in pairs(type(modes) == "table" and modes or {}) do
+    if mode == "craft" and type(items) == "table" and items[id] ~= nil then
+      out[id] = "craft"
+    end
+  end
+  return out
+end
+
+function Supply.modeOf(goal, id)
+  return (type(goal) == "table" and type(goal.modes) == "table" and goal.modes[id] == "craft") and "craft" or "gather"
+end
+
+-- Ganze Zahl von 1 bis 999 (Text oder Zahl), sonst nil. Strenge Prüfung für Eingaben des Spielers: 0, negativ, Bruch, zu groß und Text fallen durch.
+function Supply.parseQty(value)
+  if type(value) == "string" then
+    local trimmed = string.gsub(string.gsub(value, "^%s+", ""), "%s+$", "")
+    if not string.find(trimmed, "^%d+$") then
+      return nil
+    end
+    value = tonumber(trimmed)
+  end
+  if validQty(value) then
+    return value
+  end
+  return nil
 end
 
 local function sortedIds(items)
@@ -113,10 +146,8 @@ local function holdings(id, chars, me)
   return total, list
 end
 
--- Das gemerkte Rezept (aus dem eigenen Berufsfenster) für einen Gegenstand: { by, makes, reagents = { [Nummer] = Menge } } und Stück je Herstellung, oder nil
-function Supply.recipeFor(id)
-  local book = ns.db and ns.db.recipes
-  local recipe = type(book) == "table" and book[id] or nil
+-- Ein Rezept aus einer gespeicherten Tabelle prüfen: { makes, reagents } mit gültigen Nummern und Mengen, sonst nil
+local function checkedRecipe(recipe)
   if type(recipe) ~= "table" or type(recipe.reagents) ~= "table" or next(recipe.reagents) == nil then
     return nil
   end
@@ -125,6 +156,172 @@ function Supply.recipeFor(id)
     makes = 1
   end
   return recipe, math.floor(makes)
+end
+
+-- Das Rezept, das der Spieler von Hand eingetragen hat (0.20.0), oder nil. Es geht dem Rezeptbuch aus dem Berufsfenster vor.
+function Supply.manualRecipe(id)
+  local book = ns.db and ns.db.recipesManual
+  local recipe = type(book) == "table" and book[id] or nil
+  if type(recipe) ~= "table" then
+    return nil
+  end
+  local clean, makes = checkedRecipe(recipe)
+  if not clean then
+    return nil
+  end
+  for rid, per in pairs(clean.reagents) do
+    if not (GearSet.validID(rid) and validQty(per)) then
+      return nil -- ein beschädigter Eintrag rechnet nie falsch
+    end
+  end
+  return clean, makes
+end
+
+-- Das Rezept für einen Gegenstand: { by, makes, reagents = { [Nummer] = Menge } } und Stück je Herstellung, oder nil. Erst das von Hand eingetragene, dann das
+-- gemerkte aus dem eigenen Berufsfenster (Snapshot.lua).
+function Supply.recipeFor(id)
+  local manual, manualMakes = Supply.manualRecipe(id)
+  if manual then
+    return manual, manualMakes
+  end
+  local book = ns.db and ns.db.recipes
+  return checkedRecipe(type(book) == "table" and book[id] or nil)
+end
+
+-- Woher das Rezept stammt: "manual", "book" oder nil
+function Supply.recipeSource(id)
+  if Supply.manualRecipe(id) then
+    return "manual"
+  end
+  local book = ns.db and ns.db.recipes
+  if checkedRecipe(type(book) == "table" and book[id] or nil) then
+    return "book"
+  end
+  return nil
+end
+
+-- Liest Zutaten aus einem Text des Spielers: Stücke durch Komma, Semikolon oder Zeilenumbruch getrennt; jedes Stück ist ein Link oder eine Nummer, danach die Menge
+-- ("13463 x 3", "[Link] x3", "3x [Link]"; ohne Menge zählt 1). Liefert { [Nummer] = Menge } oder nil und einen Fehler-Schlüssel.
+function Supply.parseReagents(text)
+  if type(text) ~= "string" then
+    return nil, "supErrRecipeText"
+  end
+  local reagents, count = {}, 0
+  local flat = string.gsub(text, "\195\151", "x") -- das Malzeichen
+  -- Links zuerst durch "@Nummer" ersetzen: ein Name im Link darf Kommas enthalten
+  flat = string.gsub(flat, "|c%x%x%x%x%x%x%x%x(|Hitem:%d+[^|]*|h%[[^|]*%]|h)|r", "%1")
+  flat = string.gsub(flat, "|Hitem:(%d+)[^|]*|h%[[^|]*%]|h", " @%1 ")
+  for piece in string.gmatch(flat, "[^,;\n]+") do
+    local id, rest
+    local linkId = string.match(piece, "@(%d+)")
+    if linkId then
+      id = tonumber(linkId)
+      rest = string.gsub(piece, "@%d+", "")
+    else
+      local first, tail = string.match(piece, "^%s*(%d+)(.*)$")
+      id, rest = tonumber(first), tail
+    end
+    if not id or not GearSet.validID(id) then
+      if string.find(piece, "%S") then
+        return nil, "supErrRecipeText"
+      end
+    else
+      local qty = 1
+      if rest and string.find(rest, "%d") then
+        if string.find(rest, "[%-%.]%s*%d") then
+          return nil, "supErrRecipeQty" -- negativ oder ein Bruch
+        end
+        qty = Supply.parseQty(string.match(rest, "^%D*(%d+)%D*$") or "")
+        if not qty then
+          return nil, "supErrRecipeQty"
+        end
+      end
+      if not reagents[id] then
+        count = count + 1
+      end
+      reagents[id] = (reagents[id] or 0) + qty
+      if reagents[id] > Supply.MAX_QTY then
+        return nil, "supErrRecipeQty"
+      end
+    end
+  end
+  if count == 0 then
+    return nil, "supErrRecipeText"
+  end
+  if count > Supply.MAX_REAGENTS then
+    return nil, "supErrRecipeMany"
+  end
+  return reagents
+end
+
+-- Merkt ein Rezept von Hand: makes = Stück je Herstellung (1 bis 999), reagents = { [Nummer] = Menge }. Liefert true oder nil und einen Fehler-Schlüssel.
+function Supply.saveRecipe(id, makes, reagents)
+  if ns.inCombat() then
+    return nil, "goalErrCombat"
+  end
+  if not GearSet.validID(id) then
+    return nil, "supMsgNoItem"
+  end
+  makes = Supply.parseQty(makes)
+  if not makes then
+    return nil, "supErrRecipeMakes"
+  end
+  local clean, count = {}, 0
+  for rid, per in pairs(type(reagents) == "table" and reagents or {}) do
+    if not (GearSet.validID(rid) and validQty(per)) then
+      return nil, "supErrRecipeQty"
+    end
+    if rid == id then
+      return nil, "supErrRecipeSelf" -- ein Gegenstand ist nicht seine eigene Zutat
+    end
+    clean[rid] = per
+    count = count + 1
+  end
+  if count == 0 then
+    return nil, "supErrRecipeText"
+  end
+  if count > Supply.MAX_REAGENTS then
+    return nil, "supErrRecipeMany"
+  end
+  if not ns.db then
+    return nil, "goalErrParam"
+  end
+  if type(ns.db.recipesManual) ~= "table" then
+    ns.db.recipesManual = {}
+  end
+  local book = ns.db.recipesManual
+  if book[id] == nil then
+    local size = 0
+    for _ in pairs(book) do
+      size = size + 1
+    end
+    if size >= Supply.MAX_MANUAL then
+      return nil, "supErrRecipeBook"
+    end
+  end
+  book[id] = { makes = makes, reagents = clean }
+  Goals.invalidate()
+  if ns.Treasures then
+    ns.Treasures.invalidate()
+  end
+  return true
+end
+
+-- Löscht ein von Hand eingetragenes Rezept (das aus dem Berufsfenster bleibt)
+function Supply.forgetRecipe(id)
+  if ns.inCombat() then
+    return nil, "goalErrCombat"
+  end
+  local book = ns.db and ns.db.recipesManual
+  if type(book) == "table" and book[id] ~= nil then
+    book[id] = nil
+    Goals.invalidate()
+    if ns.Treasures then
+      ns.Treasures.invalidate()
+    end
+    return true
+  end
+  return false
 end
 
 -- Der beste Stand je Sammelberuf über alle bekannten Charaktere: Beruf -> { rank, char }
@@ -181,7 +378,7 @@ function Supply.analyse(goal, chars, me)
   for _, id in ipairs(sortedIds(items)) do
     local need = items[id]
     local have, places = holdings(id, chars, me)
-    local row = { id = id, need = need, have = have, lack = math.max(0, need - have), done = have >= need, places = places }
+    local row = { id = id, need = need, have = have, lack = math.max(0, need - have), done = have >= need, places = places, mode = Supply.modeOf(goal, id) }
     if row.done then
       ready = ready + 1
     end
@@ -225,29 +422,159 @@ function Supply.craftFor(id, lack, chars, me)
 end
 
 -- Was die Herstellung von lack Stück braucht, ohne Preisabfragen: { [Zutat] = Menge } (Zutaten, die man selbst herstellen kann und die fehlen, bringen
--- ihre eigenen Zutaten eine Ebene tief mit). nil ohne bekanntes Rezept.
+-- ihre eigenen Zutaten bis Supply.MAX_DEPTH Ebenen tief mit, nie im Kreis). nil ohne bekanntes Rezept.
 function Supply.recipeNeeds(id, lack, chars, me)
-  local recipe, makes = Supply.recipeFor(id)
+  local recipe = Supply.recipeFor(id)
   if not recipe or lack <= 0 then
     return nil
   end
-  local batches = math.ceil(lack / makes)
-  local out = {}
-  for rid, per in pairs(recipe.reagents) do
-    local need = per * batches
-    out[rid] = (out[rid] or 0) + need
-    local sublack = need - holdings(rid, chars, me)
-    if sublack > 0 then
-      local sub, subMakes = Supply.recipeFor(rid)
-      if sub then
-        local subBatches = math.ceil(sublack / subMakes)
-        for sid, subPer in pairs(sub.reagents) do
-          out[sid] = (out[sid] or 0) + subPer * subBatches
+  local out, path = {}, { [id] = true }
+  local function expand(itemId, itemLack, depth)
+    local rec, makes = Supply.recipeFor(itemId)
+    if not rec then
+      return
+    end
+    local batches = math.ceil(itemLack / makes)
+    for rid, per in pairs(rec.reagents) do
+      local need = per * batches
+      out[rid] = (out[rid] or 0) + need
+      if depth < Supply.MAX_DEPTH and not path[rid] then
+        local sublack = need - holdings(rid, chars, me)
+        if sublack > 0 then
+          path[rid] = true
+          expand(rid, sublack, depth + 1)
+          path[rid] = nil
         end
       end
     end
   end
+  expand(id, lack, 0)
   return out
+end
+
+-- Der Zutatenbaum eines Dings (0.20.0): want Stück von id; was schon da ist (alle Charaktere, jedes Stück nur einmal gezählt), zählt ab. Fehlt etwas und es gibt ein
+-- Rezept, hängen die Zutaten für die fehlenden Stücke als children darunter, und fehlende Zwischenprodukte lösen sich weiter auf (Supply.MAX_DEPTH Ebenen, nie
+-- im Kreis). Knoten: { id, need, have, lack, depth, recipe, makes, batches, children }. Ohne Preisabfragen.
+function Supply.tree(id, want, chars, me)
+  local left, path = {}, {}
+  local function take(itemId, need)
+    local stock = left[itemId]
+    if stock == nil then
+      stock = holdings(itemId, chars, me)
+    end
+    local used = math.min(stock, need)
+    left[itemId] = stock - used
+    return used
+  end
+  local function build(itemId, need, depth)
+    local have = take(itemId, need)
+    local node = { id = itemId, need = need, have = have, lack = need - have, depth = depth }
+    local recipe, makes = Supply.recipeFor(itemId)
+    node.recipe = recipe ~= nil
+    if recipe and node.lack > 0 and depth <= Supply.MAX_DEPTH and not path[itemId] then
+      path[itemId] = true
+      node.makes = makes
+      node.batches = math.ceil(node.lack / makes)
+      node.children = {}
+      for _, rid in ipairs(sortedIds(recipe.reagents)) do
+        node.children[#node.children + 1] = build(rid, recipe.reagents[rid] * node.batches, depth + 1)
+      end
+      path[itemId] = nil
+    end
+    return node
+  end
+  return build(id, want, 0)
+end
+
+-- Alle Knoten des Baums von oben nach unten (der Baum selbst zuerst), für die Anzeige
+function Supply.treeLines(node, out)
+  out = out or {}
+  out[#out + 1] = node
+  for _, child in ipairs(node.children or {}) do
+    Supply.treeLines(child, out)
+  end
+  return out
+end
+
+-- Was am Ende wirklich besorgt werden muss: die Blätter des Baums, die noch fehlen (gleiche Dinge zusammengezählt), nach Nummer geordnet.
+-- Ein Ding ohne Rezept ist selbst ein Blatt. Je Blatt { id, need, lack, recipe } (recipe: man könnte es selbst herstellen, ist aber zu tief).
+function Supply.leaves(node)
+  local byId, order = {}, {}
+  local function walk(n)
+    if n.children then
+      for _, child in ipairs(n.children) do
+        walk(child)
+      end
+    elseif n.lack > 0 then
+      local entry = byId[n.id]
+      if not entry then
+        entry = { id = n.id, need = 0, lack = 0, recipe = n.recipe }
+        byId[n.id] = entry
+        order[#order + 1] = n.id
+      end
+      entry.need = entry.need + n.need
+      entry.lack = entry.lack + n.lack
+    end
+  end
+  walk(node)
+  table.sort(order)
+  local out = {}
+  for _, id in ipairs(order) do
+    out[#out + 1] = byId[id]
+  end
+  return out
+end
+
+-- Sucht Gegenstände nach einem Teil des Namens (0.20.0): im Bestand aller Charaktere und in den gemerkten Rezepten (Ergebnisse und Zutaten). Das Spiel bietet keine
+-- Namenssuche für beliebige Gegenstände; was GoalHub nie gesehen hat, findet es so nicht (dann hilft ein Link). Liefert { { id, name } } nach Name geordnet,
+-- höchstens 20, oder nil bei zu kurzem Text.
+function Supply.searchByName(text)
+  if type(text) ~= "string" or ns.inCombat() or not ns.db then
+    return nil
+  end
+  local needle = string.lower(string.gsub(string.gsub(text, "^%s+", ""), "%s+$", ""))
+  if #needle < 2 then
+    return nil
+  end
+  local seen, hits = {}, {}
+  local function consider(id)
+    if type(id) ~= "number" or seen[id] then
+      return
+    end
+    seen[id] = true
+    local details = Compat.itemDetails(id)
+    local name = details and details.name
+    if type(name) == "string" and string.find(string.lower(name), needle, 1, true) then
+      hits[#hits + 1] = { id = id, name = name }
+    end
+  end
+  for _, rec in pairs(ns.db.chars or {}) do
+    if type(rec) == "table" then
+      for _, container in ipairs({ "bags", "bank", "mail", "keyring" }) do
+        for _, item in ipairs(type(rec[container]) == "table" and rec[container] or {}) do
+          consider(type(item) == "table" and item.id or nil)
+        end
+      end
+    end
+  end
+  for _, book in ipairs({ type(ns.db.recipes) == "table" and ns.db.recipes or {}, type(ns.db.recipesManual) == "table" and ns.db.recipesManual or {} }) do
+    for id, recipe in pairs(book) do
+      consider(id)
+      for rid in pairs(type(recipe) == "table" and type(recipe.reagents) == "table" and recipe.reagents or {}) do
+        consider(rid)
+      end
+    end
+  end
+  table.sort(hits, function(a, b)
+    if a.name ~= b.name then
+      return a.name < b.name
+    end
+    return a.id < b.id
+  end)
+  while #hits > 20 do
+    hits[#hits] = nil
+  end
+  return hits
 end
 
 local function itemName(id)
@@ -333,6 +660,38 @@ function Supply.hintFor(row, chars, me)
   return table.concat(parts, " ")
 end
 
+-- Der Hinweis zu einem Ding, das hergestellt wird (0.20.0): was fehlt und welche Zutaten noch zu besorgen sind (alle Ebenen zusammengezählt). Liefert den Satz
+-- und den Zutatenbaum; ohne bekanntes Rezept sagt der Satz, wie GoalHub es kennenlernt.
+function Supply.craftHint(row, chars, me)
+  local tree = Supply.tree(row.id, row.need, chars, me)
+  row.tree = tree
+  local parts = { string.format(L.supHintLack, row.lack) }
+  if not tree.children then
+    parts[#parts + 1] = L.supHintCraftNoRecipe
+    return table.concat(parts, " "), tree
+  end
+  local skills = Supply.gatherSkills()
+  local lacking = {}
+  for _, leaf in ipairs(Supply.leaves(tree)) do
+    leaf.price = Supply.priceInfo(leaf.id)
+    leaf.gather = Supply.gatherInfo(leaf.id, skills)
+    lacking[#lacking + 1] = reagentPart(leaf)
+  end
+  if #lacking == 0 then
+    parts[#parts + 1] = L.supHintCraftReady
+  else
+    local shown = {}
+    for i = 1, math.min(#lacking, MAX_HINT_PARTS) do
+      shown[i] = lacking[i]
+    end
+    parts[#parts + 1] = string.format(L.supHintCraft, tree.batches or 1, table.concat(shown, "; "))
+    if #lacking > MAX_HINT_PARTS then
+      parts[#parts + 1] = string.format(L.supHintMore, #lacking - MAX_HINT_PARTS)
+    end
+  end
+  return table.concat(parts, " "), tree
+end
+
 -- "Taschen 3, Bank 2 · Alt: 5": wo ein Ding liegt (leer, wenn nirgends)
 function Supply.whereText(row, me)
   local out = {}
@@ -376,7 +735,7 @@ local function evaluate(goal, ctx)
   end
   local name = type(goal.param) == "string" and goal.param or "?"
   local rows, ready, total, pieces, needSum = Supply.analyse(goal, ctx.chars, ctx.myKey)
-  local result = { title = string.format(L.supTitle, name), steps = {} }
+  local result = { title = string.format(cleanEvent(goal.event) and L.supTitle or L.supTitleList, name), steps = {} }
   if total == 0 then
     result.progress, result.summary = 0, L.supEmpty
     result.steps[1] = { key = "empty", kind = "other", info = true, title = L.supEmptyStep }
@@ -399,10 +758,24 @@ local function evaluate(goal, ctx)
       step.detail = where ~= "" and where or nil
     else
       step.title = string.format(L.supStepOpen, itemTitle, row.have, row.need)
-      step.hint = Supply.hintFor(row, ctx.chars, ctx.myKey)
       step.detail = where ~= "" and where or nil
       step.benefit = (days and days <= 7) and 60 or 40
-      if row.craft then
+      if row.mode == "craft" then
+        -- Art "herstellen" (0.20.0): die Zutaten aller Ebenen, nicht der Kaufpreis
+        local tree
+        step.hint, tree = Supply.craftHint(row, ctx.chars, ctx.myKey)
+        if tree.children then
+          step.kind = "craft"
+          step.reagents, step.reagentNeeds = {}, {}
+          for _, leaf in ipairs(Supply.leaves(tree)) do
+            step.reagents[leaf.id] = leaf.lack
+            step.reagentNeeds[leaf.id] = leaf.need
+          end
+        end
+      else
+        step.hint = Supply.hintFor(row, ctx.chars, ctx.myKey)
+      end
+      if step.kind ~= "craft" and row.craft then
         step.kind = "craft"
         step.reagents, step.reagentNeeds = {}, {} -- fehlende Menge und gebrauchte Menge je Zutat (für den Tooltip)
         for _, entry in ipairs(row.craft.reagents) do
@@ -411,7 +784,7 @@ local function evaluate(goal, ctx)
             step.reagents[entry.id] = entry.lack
           end
         end
-      elseif row.buy then
+      elseif step.kind ~= "craft" and row.buy then
         step.kind = "buy"
       end
     end
@@ -443,8 +816,9 @@ function Supply.listFor(charKey)
   return out
 end
 
--- Legt einen Vorrat an (uid nil) oder ändert ihn: Name, Ereignis (oder nil), Dinge. Liefert das gespeicherte Ziel oder nil und einen Fehler-Schlüssel.
-function Supply.save(uid, name, event, items)
+-- Legt einen Vorrat an (uid nil) oder ändert ihn: Name, Ereignis (oder nil), Dinge, dazu die Art je Ding (0.20.0; nil lässt die gespeicherte Art stehen).
+-- Liefert das gespeicherte Ziel oder nil und einen Fehler-Schlüssel.
+function Supply.save(uid, name, event, items, modes)
   if ns.inCombat() then
     return nil, "goalErrCombat"
   end
@@ -462,7 +836,7 @@ function Supply.save(uid, name, event, items)
     if #Supply.listFor(ns.charKey()) >= Supply.MAX_SUPPLIES then
       return nil, "supErrMany"
     end
-    local created, createErr = Goals.create({ id = "supply", span = "long", param = clean, title = clean, event = event, items = cleanItems })
+    local created, createErr = Goals.create({ id = "supply", span = "long", param = clean, title = clean, event = event, items = cleanItems, modes = modes })
     if not created then
       return nil, (createErr == "goalErrDuplicate") and "supErrDuplicate" or createErr
     end
@@ -477,6 +851,15 @@ function Supply.save(uid, name, event, items)
     end
   end
   goal.param, goal.text, goal.event, goal.items = clean, clean, event, cleanItems
+  if modes ~= nil then
+    local kept = Supply.cleanModes(modes, cleanItems)
+    goal.modes = next(kept) ~= nil and kept or nil
+  elseif type(goal.modes) == "table" then
+    goal.modes = Supply.cleanModes(goal.modes, cleanItems)
+    if next(goal.modes) == nil then
+      goal.modes = nil
+    end
+  end
   goal.announced, goal.announcedAt, goal.doneAt, goal.lastDone = nil, nil, nil, nil
   goal.eta = nil
   Goals.invalidate()
@@ -632,8 +1015,22 @@ function Supply.toShopping(uid)
     if not row.done then
       -- Auf die Liste kommen nur fehlende Zutaten (bei bekanntem Rezept), die man weder sammeln noch selbst herstellen kann: das ist, was ein Händler
       -- haben kann. Die Tränke selbst und Rohstoffe stehen nicht darauf (GoalHub weiß nicht, was ein Händler verkauft).
-      local craft = Supply.craftFor(row.id, row.lack, chars, me)
-      for _, entry in ipairs(craft and craft.reagents or {}) do
+      local entries
+      if row.mode == "craft" then
+        -- Art "herstellen" (0.20.0): die Blätter des Zutatenbaums (alle Ebenen)
+        entries = {}
+        local skills = Supply.gatherSkills()
+        for _, leaf in ipairs(Supply.leaves(Supply.tree(row.id, row.need, chars, me))) do
+          if leaf.id ~= row.id then
+            leaf.gather = Supply.gatherInfo(leaf.id, skills)
+            entries[#entries + 1] = leaf
+          end
+        end
+      else
+        local craft = Supply.craftFor(row.id, row.lack, chars, me)
+        entries = craft and craft.reagents or {}
+      end
+      for _, entry in ipairs(entries) do
         if entry.lack > 0 and not entry.gather and not entry.recipe and ns.Shopping.add(entry.id, entry.lack, goal.param) then
           added = added + 1
         end
@@ -782,6 +1179,8 @@ Goals.register({
       end
     end
     goal.items = Supply.cleanItems(items)
+    local modes = Supply.cleanModes(fields.modes, goal.items)
+    goal.modes = next(modes) ~= nil and modes or nil
     goal.param = GearSet.cleanName(goal.param) or goal.param
     if Supply.count(goal.items) == 0 then
       return "supErrEmpty"
