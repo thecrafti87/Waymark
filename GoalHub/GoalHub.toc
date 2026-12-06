@@ -44,6 +44,8 @@ Data\Factions.lua
 Data\Calendar.lua
 Data\Library.lua
 Data\Vendors.lua
+Data\ProfessionRoutes.lua
+Professions\Route.lua
 Goals\Reputation.lua
 Goals\AltLevel.lua
 Goals\GoldFarm.lua
