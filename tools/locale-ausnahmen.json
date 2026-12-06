@@ -1,6 +1,8 @@
 {
   "_hinweis": "Schlüssel, deren Übersetzung bewusst wortgleich zum Englischen ist (gleiches Wort in dieser Sprache, Kurzform, Eigenname). Wird von tools/check-locale.mjs gelesen.",
   "fr": [
+    "routeTierExpert",
+    "routeTierArtisan",
     "budget30",
     "budget60",
     "roleProtection",

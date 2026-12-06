@@ -490,6 +490,10 @@ local function collect()
     if ns.FarmToday then
       ns.FarmToday.collect(entries)
     end
+    -- "Beruf skillen" (Professions/Today.lua): wo und womit du deine Berufe jetzt am besten steigerst
+    if ns.RouteToday then
+      ns.RouteToday.collect(entries)
+    end
     -- "Nicht vergessen" (0.16.2): nur, was nicht schon im Plan darunter steht (also Erinnerungen für andere Charaktere und solche ohne Minuten);
     -- dringende zuerst. Was der Plan trägt, steht dort mit seinen Minuten.
     local planned = {}

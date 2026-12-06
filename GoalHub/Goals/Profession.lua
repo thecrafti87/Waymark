@@ -119,6 +119,9 @@ local function evaluate(goal, ctx)
     step.detail = find.reason
   elseif goal.char ~= ctx.myKey then
     step.hint = string.format(L.stepLoginProfession, rec.name or goal.char)
+  elseif ns.RouteToday and ns.RouteToday.hint(profession.id or goal.param) then
+    -- die Skillroute (Professions/Today.lua) nennt, wo und womit der Beruf jetzt am besten steigt
+    step.hint = ns.RouteToday.hint(profession.id or goal.param)
   elseif #recipesOf(rec, goal.param) == 0 then
     step.hint = L.stepOpenProfession
   else

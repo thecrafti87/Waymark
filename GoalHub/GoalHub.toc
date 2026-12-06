@@ -97,4 +97,5 @@ ShareWindow.lua
 Farm\Page.lua
 Auction\Page.lua
 Auction\Today.lua
+Professions\Today.lua
 Showcase.lua

@@ -25,6 +25,15 @@ export const WORLDS = [
     build(env) { sampleWorld(env); sampleGoals(env); sampleCharacter(env); sampleObsolete(env); } },
   { id: "stufe60", label: "Stufe 60 mit Zielen", why: "Höchststufe: Ruf, Berufe, Gold.",
     build(env) { sampleWorld(env); sampleGoals(env); sampleObsolete(env); } },
+  { id: "berufe", label: "Berufe skillen", why: "Stufe 34, Allianz, vier Berufe: der Abschnitt „Beruf skillen“ im Reiter Heute.",
+    build(env) {
+      sampleWorld(env);
+      env.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = 34 rec.faction = "Alliance"
+        rec.professions = { { name = "Kürschnerei", rank = 110, id = 393 }, { name = "Lederverarbeitung", rank = 60, id = 165 },
+          { name = "Kochkunst", rank = 30, id = 185, secondary = true }, { name = "Angeln", rank = 75, id = 356, secondary = true } }
+        rec.recipesSeen = { Kochkunst = { rank = 30, list = { { name = "Kojotensteak", difficulty = "orange", reagents = {} } } } }
+        ns.Goals.invalidate()`);
+    } },
   { id: "leer", label: "Frisch, ohne Ziele", why: "So sieht jemand GoalHub beim ersten Mal.",
     build(env) { sampleWorld(env); env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.GoalBar.refresh()"); } },
   { id: "farm", label: "Beim Farmen", why: "Eine laufende Farm-Sitzung mit Beute und zwei früheren.",
