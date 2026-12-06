@@ -2046,11 +2046,11 @@ local function chooseCategory(cat)
     return
   end
   if cat == "supply" then
-    -- 0.16.1: einen Raid-Vorrat plant man in einem eigenen Fenster (Ereignis, Rolle, Liste), nicht in den drei Schritten
+    -- 0.16.1: einen Raid-Vorrat (ab 0.20.0 Sammel- und Bastelliste) plant man in einem eigenen Fenster (Ereignis, Rolle, Liste), nicht in den drei Schritten
     state.status = nil
     closeWindow()
     if ns.SupplyWindow then
-      ns.SupplyWindow.open()
+      ns.SupplyWindow.open(nil, { blank = true }) -- 0.20.0: die Kachel heißt Sammel- und Bastelliste und öffnet eine freie Liste
     end
     return
   end

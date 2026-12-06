@@ -44,6 +44,8 @@ Data\Factions.lua
 Data\Calendar.lua
 Data\Library.lua
 Data\Vendors.lua
+Data\ProfessionRoutes.lua
+Professions\Route.lua
 Goals\Reputation.lua
 Goals\AltLevel.lua
 Goals\GoldFarm.lua
@@ -96,4 +98,5 @@ ShareWindow.lua
 Farm\Page.lua
 Auction\Page.lua
 Auction\Today.lua
+Professions\Today.lua
 Showcase.lua

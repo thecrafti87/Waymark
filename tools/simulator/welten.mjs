@@ -25,6 +25,15 @@ export const WORLDS = [
     build(env) { sampleWorld(env); sampleGoals(env); sampleCharacter(env); sampleObsolete(env); } },
   { id: "stufe60", label: "Stufe 60 mit Zielen", why: "Höchststufe: Ruf, Berufe, Gold.",
     build(env) { sampleWorld(env); sampleGoals(env); sampleObsolete(env); } },
+  { id: "berufe", label: "Berufe skillen", why: "Stufe 34, Allianz, vier Berufe: der Abschnitt „Beruf skillen“ im Reiter Heute.",
+    build(env) {
+      sampleWorld(env);
+      env.exec(`local rec = ns.db.chars[ns.charKey()] rec.level = 34 rec.faction = "Alliance"
+        rec.professions = { { name = "Kürschnerei", rank = 110, id = 393 }, { name = "Lederverarbeitung", rank = 60, id = 165 },
+          { name = "Kochkunst", rank = 30, id = 185, secondary = true }, { name = "Angeln", rank = 75, id = 356, secondary = true } }
+        rec.recipesSeen = { Kochkunst = { rank = 30, list = { { name = "Kojotensteak", difficulty = "orange", reagents = {} } } } }
+        ns.Goals.invalidate()`);
+    } },
   { id: "leer", label: "Frisch, ohne Ziele", why: "So sieht jemand GoalHub beim ersten Mal.",
     build(env) { sampleWorld(env); env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.GoalBar.refresh()"); } },
   { id: "farm", label: "Beim Farmen", why: "Eine laufende Farm-Sitzung mit Beute und zwei früheren.",
@@ -40,7 +49,8 @@ export const WINDOWS = [
   { id: "neu", label: "Neues Ziel", lua: "ns.GoalWizard.open()" },
   { id: "fertige", label: "Fertige Ziele", lua: "ns.GoalWizard.openLibrary()" },
   { id: "ausruestung", label: "Ausrüstungsplaner", lua: "ns.GearPlanner.open()" },
-  { id: "vorrat", label: "Raid-Vorrat", lua: "ns.SupplyWindow.open()" },
+  { id: "vorrat", label: "Sammel- und Bastelliste", lua: "ns.SupplyWindow.open(nil, { blank = true })" },
+  { id: "vorratbeispiel", label: "Sammel- und Bastelliste mit Beispiel", lua: "Mock.defineItem(13463, { name = 'Traumblatt', quality = 1, sellPrice = 100 }) Mock.defineItem(13457, { name = 'Großer Naturschutztrank', quality = 1, sellPrice = 500 }) Mock.defineItem(3371, { name = 'Leere Phiole', quality = 1, sellPrice = 10 }) Mock.defineItem(7067, { name = 'Elementarerde', quality = 1, sellPrice = 80 }) ns.db.recipes[13457] = { makes = 1, reagents = { [13463] = 3, [3371] = 1 } } local rec = ns.db.chars[ns.charKey()] rec.bags = { { id = 13463, count = 5, bag = 0, slot = 1 }, { id = 7067, count = 12, bag = 0, slot = 2 } } ns.SupplyWindow.open(nil, { blank = true }) ns.SupplyWindow.addItem('7067') ns.SupplyWindow.setQtyText(7067, '30') ns.SupplyWindow.addItem('13457') ns.SupplyWindow.setQtyText(13457, '4') ns.SupplyWindow.select(13457) ns.SupplyWindow.render()" },
   { id: "teilen", label: "Ziele teilen", lua: "ns.ShareWindow.open()" },
   { id: "farmfenster", label: "Farmfenster", lua: "if not ns.Farm.current() then ns.Farm.start() end local f = _G.GoalHubFarmFrame if not f or not f:IsShown() then ns.FarmTiny.toggle() end" },
   { id: "auktion", label: "Auktionshaus (Feld daneben)", lua: "if AuctionHouseFrame then AuctionHouseFrame:SetSize(800, 520) AuctionHouseFrame:SetPoint('CENTER', UIParent, 'CENTER', 0, 60) end Mock.openAuction()" },
