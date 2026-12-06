@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.21.0"
+ns.version = "0.21.1"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)

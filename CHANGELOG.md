@@ -4,6 +4,11 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.21.1 – 07.12.2026 – Sammel- und Bastelliste direkt im Reiter Heute
+
+- Im Reiter Heute steht unter „Besorgen“ jetzt die Karte „Neue Sammel- und Bastelliste“ mit dem Knopf „Liste anlegen“. Bisher fand man die Liste nur über „Ziel hinzufügen“ im Reiter Stand.
+- Nur außerhalb des Spiels geprüft.
+
 ## 0.21.0 – 06.12.2026 – Flüstern in Farben
 
 - Neu: Flüstern in Farben. Jede Person, die dir flüstert oder der du flüsterst, bekommt eine eigene, feste Farbe für den Nachrichtentext (auch Battle.net). So siehst du sofort, wer schreibt. Der Name selbst bleibt in der üblichen Farbe.

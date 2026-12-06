@@ -563,6 +563,17 @@ local function collect()
       local head = { kind = "heading", tone = "ochre", text = headingText(L.shopHeading, L.shopHeadingCaps), needsHead = true }
       entries[#entries + 1] = head
       explainNote(entries, L.shopExplain)
+      -- 0.21.1: direkter Weg zur Sammel- und Bastelliste (Benni fand sie nur über "Ziel hinzufügen"). Im Kampf öffnet das Fenster nicht (SupplyWindow.open).
+      if ns.SupplyWindow then
+        entries[#entries + 1] = {
+          kind = "gold", icon = "Interface\\Icons\\INV_Potion_54", newSupply = true, title = L.supNewTitle, where = L.supNewWhere, reason = "",
+          cardSub = L.supNewWhere,
+          action = function()
+            ns.SupplyWindow.open(nil, { blank = true })
+          end,
+          actionText = L.supNewBtn, actionTip = L.supNewTip, tip = { L.supNewTitle, L.supNewWhere },
+        }
+      end
       local needCount = ns.Needs and ns.Needs.entries(entries) or 0
       head.count = needCount > 0 and needCount or nil
       if ns.Act.enabled("shopping") then
