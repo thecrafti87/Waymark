@@ -83,6 +83,7 @@ Reminders\Upkeep.lua
 Reminders\Ammo.lua
 Reminders\AmmoMemory.lua
 Actions\AmmoBuyer.lua
+Actions\WhisperColors.lua
 Reminders\XpBuffs.lua
 Timing.lua
 Planner.lua

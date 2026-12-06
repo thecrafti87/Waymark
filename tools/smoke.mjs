@@ -235,7 +235,7 @@ const tstring = (v) => typeof v === "string" && v.length > 0;
 function ablauf01Start(env) {
   env.boot();
   same("GoalHubDB.schema", env.ev("GoalHubDB.schema"), 1);
-  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
+  same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
   same("Version", env.ev("ns.version"), "0.20.0");
@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Actions/AmmoBuyer.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9201,7 +9201,7 @@ function ablaufT4_AussehenEinstellung(env) {
 }
 
 // V1: das Aussehen "Veredelt" (Standard): Hauptfenster mit allen Reitern, Zeitwahl in der Titelzeile, Einstellungen auf zwei Lesezeichen mit
-// allen 22 Einstellungen und 6 Knöpfen samt Satz darunter, übrige Fenster, und wer nie gewählt hat, bekommt es
+// allen 23 Einstellungen und 6 Knöpfen samt Satz darunter, übrige Fenster, und wer nie gewählt hat, bekommt es
 function ablaufV1_Veredelt(env) {
   const e = neuerMock(env.variant, null);
   e.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de')");
@@ -9216,10 +9216,10 @@ function ablaufV1_Veredelt(env) {
     same(`V1 Reiter ${tab}: ohne Zeitwahl`, e.ev("ns.Hub.ui.budgetBar:IsShown()"), false);
   }
   e.exec(`ns.Hub.setTab("today") ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)`);
-  // alle 22 Einstellungen (19 Häkchen und Sprache, Aussehen, Mindestwert) und 6 Knöpfe, jede mit Satz darunter
+  // alle 23 Einstellungen (20 Häkchen und Sprache, Aussehen, Mindestwert) und 6 Knöpfe, jede mit Satz darunter
   const info = e.ev(`(function() local S = ns.Hub.ui.settings local out = { checks = {}, empty = {}, buttons = 0 }
     local function why(name) local w = S.whys[name] local t = w and w:GetText() if not t or t == "" then out.empty[#out.empty + 1] = name end end
-    local boxes = { minimap = S.minimap, tracker = S.tracker, drops = S.drops, fastScan = S.fastScan, obsolete = S.obsolete, effects = S.effects, pawn = S.pawn }
+    local boxes = { minimap = S.minimap, tracker = S.tracker, drops = S.drops, fastScan = S.fastScan, obsolete = S.obsolete, effects = S.effects, whisper = S.whisper, pawn = S.pawn }
     for k, v in pairs(S.acts) do boxes[k] = v end
     for k, v in pairs(S.rem) do boxes[k] = v end
     for k, v in pairs(boxes) do out.checks[#out.checks + 1] = k why(k) end
@@ -9229,7 +9229,7 @@ function ablaufV1_Veredelt(env) {
     for _, name in ipairs({ "unhide", "diagnose", "bug", "showcase", "roleGo", "goals" }) do why(name) end
     out.count = #out.checks
     return out end)()`);
-  same("V1 19 Häkchen, 6 Knöpfe, kein Satz fehlt", [info.count, info.buttons, Array.isArray(info.empty) ? info.empty : Object.values(info.empty)], [19, 6, []]);
+  same("V1 20 Häkchen, 6 Knöpfe, kein Satz fehlt", [info.count, info.buttons, Array.isArray(info.empty) ? info.empty : Object.values(info.empty)], [20, 6, []]);
   same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (17)"]);
   e.exec("local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
   same("V1 zweites Lesezeichen zeigt die zweite Seite", e.ev("{ ns.Hub.ui.settings.pages[1]:IsShown(), ns.Hub.ui.settings.pages[2]:IsShown() }"), [false, true]);
@@ -20614,6 +20614,113 @@ function ablaufAB_NebenbeiGeld(env) {
 }
 
 // ---------------------------------------------------------------------------
+// Flüstern in Farben (Actions/WhisperColors.lua)
+// ---------------------------------------------------------------------------
+
+const wcRun = (env, event, msg, author) => env.ev(`Mock.runChatFilters("${event}", [==[${msg}]==], [==[${author}]==]) or false`);
+const wcHex = (env, name) => env.ev(`ns.WhisperColors.colorFor([==[${name}]==])`);
+const wcLum = (hex) => {
+  const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+
+function ablaufWC_Farben(env) {
+  env.boot({});
+  env.advance(2);
+  same("WC Filter für alle vier Flüsterarten eingetragen", env.ev(`(function() local n = {} for _, e in ipairs(ns.WhisperColors.EVENTS) do n[#n + 1] = #(Mock.chatFilters[e] or {}) end return n end)()`), [1, 1, 1, 1]);
+  same("WC Standard: an", env.ev("ns.WhisperColors.enabled()"), true);
+  // Palette: genug Farben, jede mit Kontrast mindestens 4,5 : 1 auf Schwarz, alle gut unterscheidbar, keine Systemfarbe
+  const palette = env.ev("ns.WhisperColors.PALETTE");
+  ok("WC Palette hat zwölf Farben", palette.length === 12, palette.length);
+  ok("WC jede Farbe hat Kontrast mindestens 4,5 auf Schwarz", palette.every((h) => (wcLum(h) + 0.05) / 0.05 >= 4.5), palette);
+  let minDist = 999;
+  for (let i = 0; i < palette.length; i++) {
+    for (let j = i + 1; j < palette.length; j++) {
+      const d = [0, 2, 4].reduce((a, k) => a + (parseInt(palette[i].slice(k, k + 2), 16) - parseInt(palette[j].slice(k, k + 2), 16)) ** 2, 0) ** 0.5;
+      minDist = Math.min(minDist, d);
+    }
+  }
+  ok("WC alle Farben sind gut zu unterscheiden (Abstand mindestens 30)", minDist >= 30, minDist);
+  const system = ["ffff00", "40ff40", "40c040", "ffffff", "ff0000", "ff7f00", "ff80ff", "00faff", "aaaaff", "ff4040", "ff8040", "ffc0c0"];
+  ok("WC keine Farbe wie System, Gilde, Flüstern oder Gruppe", palette.every((h) => !system.includes(h)), palette);
+  // gleiche Person, gleiche Farbe; Groß-/Kleinschreibung und Realm egal
+  const a = wcHex(env, "Anna");
+  same("WC gleicher Name, gleiche Farbe", wcHex(env, "Anna"), a);
+  same("WC Kleinschreibung egal", wcHex(env, "aNNa"), a);
+  same("WC Realm-Anhang wird ignoriert", wcHex(env, "Anna-Blackhand"), a);
+  same("WC anderer Realm, gleiche Farbe", wcHex(env, "Anna-Everlook"), a);
+  const names = ["Anna", "Berta", "Emil", "Fritz", "Tom"];
+  const colors = names.map((n) => wcHex(env, n));
+  ok("WC verschiedene Personen bekommen verschiedene Farben", new Set(colors).size === names.length, colors);
+  ok("WC Farbe liegt in der Palette", colors.every((c) => palette.includes(c)), colors);
+  same("WC viele Namen verteilen sich auf alle zwölf Farben, keine Farbe über das Doppelte", env.ev(`(function() local n, c, total = {}, 0, 600
+    for i = 1, total do local x = i * 7919 + 13 local name = "" for j = 1, 4 + i % 6 do x = (x * 1103515245 + 12345) % 2147483648 name = name .. string.char(97 + math.floor(x / 256) % 26) end
+      local hex = ns.WhisperColors.colorFor(name) n[hex] = (n[hex] or 0) + 1 end
+    local most = 0 for _, v in pairs(n) do c = c + 1 most = math.max(most, v) end
+    return { c, most <= 2 * total / 12 } end)()`), [12, true]);
+  same("WC ohne brauchbaren Namen keine Farbe", env.ev("{ ns.WhisperColors.colorFor(nil) or false, ns.WhisperColors.colorFor('') or false }"), [false, false]);
+  // Text einfärben, eingehend und ausgehend, auch Battle.net
+  same("WC eingehend: Text eingefärbt", wcRun(env, "CHAT_MSG_WHISPER", "Hallo du", "Anna-Blackhand"), `|cff${a}Hallo du|r`);
+  same("WC ausgehend: dieselbe Farbe für dieselbe Person", wcRun(env, "CHAT_MSG_WHISPER_INFORM", "Hi", "Anna"), `|cff${a}Hi|r`);
+  same("WC Battle.net eingehend", wcRun(env, "CHAT_MSG_BN_WHISPER", "Hi", "Anna"), `|cff${a}Hi|r`);
+  same("WC Battle.net ausgehend", wcRun(env, "CHAT_MSG_BN_WHISPER_INFORM", "Hi", "Anna"), `|cff${a}Hi|r`);
+  // Links und Farbcodes bleiben heil: nach jedem |r wird die Farbe neu gesetzt
+  const link = "|cff0070dd|Hitem:19019::::::::60:::::|h[Donnerzorn]|h|r";
+  same("WC Link bleibt heil, Farbe nach dem Link neu gesetzt", wcRun(env, "CHAT_MSG_WHISPER", `Schau ${link} an`, "Anna"), `|cff${a}Schau ${link}|cff${a} an|r`);
+  same("WC ein echter Strich (||) bleibt ein Strich", wcRun(env, "CHAT_MSG_WHISPER", "a||r b", "Anna"), `|cff${a}a||r b|r`);
+  same("WC Textur und Spielerlink bleiben", wcRun(env, "CHAT_MSG_WHISPER", "|TInterface\\Icons\\X:0|t |Hplayer:Bob|h[Bob]|h", "Anna"), `|cff${a}|TInterface\\Icons\\X:0|t |Hplayer:Bob|h[Bob]|h|r`);
+  // Kampf: unverändert
+  env.exec("Mock.setCombat(true)");
+  same("WC im Kampf bleibt die Nachricht unverändert", wcRun(env, "CHAT_MSG_WHISPER", "Hallo du", "Anna"), "Hallo du");
+  env.exec("Mock.setCombat(false)");
+  // geheimer Wert: unverändert, ohne Fehler und ohne ihn anzufassen
+  const before = env.ev("Mock.secretHits");
+  same("WC geheimer Text: unverändert", env.ev(`(function() local s = Mock.secret() local r = Mock.runChatFilters("CHAT_MSG_WHISPER", s, "Anna") return r == nil and "nil" or (rawequal(r, s) and "gleich" or "anders") end)()`), "gleich");
+  same("WC geheimer Absender: Text unverändert", env.ev(`Mock.runChatFilters("CHAT_MSG_WHISPER", "Hallo", Mock.secret())`), "Hallo");
+  same("WC geheime Werte wurden nie angefasst", env.ev("Mock.secretHits"), before);
+  // abgeschaltet: unverändert, sofort
+  env.exec("ns.WhisperColors.set(false)");
+  same("WC abgeschaltet: unverändert", wcRun(env, "CHAT_MSG_WHISPER", "Hallo du", "Anna"), "Hallo du");
+  env.exec("ns.WhisperColors.set(true)");
+  same("WC wieder an: gefärbt", wcRun(env, "CHAT_MSG_WHISPER", "Hallo du", "Anna"), `|cff${a}Hallo du|r`);
+  // Fehler im Filter stören den Chat nie
+  same("WC Fehler im Filter: Nachricht unverändert", env.ev(`(function() local old = ns.WhisperColors.colorFor ns.WhisperColors.colorFor = function() error("kaputt") end local r = Mock.runChatFilters("CHAT_MSG_WHISPER", "Hallo", "Anna") ns.WhisperColors.colorFor = old return r end)()`), "Hallo");
+  // nichts außer Text: Zahlen und leere Nachrichten bleiben
+  same("WC leere Nachricht bleibt leer", wcRun(env, "CHAT_MSG_WHISPER", "", "Anna"), "");
+  env.clean("WC Farben");
+}
+
+function ablaufWC_OhneFilterSchnittstelle(env) {
+  env.boot({ opts: { noChatFilter: true } });
+  env.advance(2);
+  same("WC ohne Filter-Schnittstelle: nicht eingetragen, kein Fehler", env.ev("{ ns.WhisperColors.registered or false, ns.WhisperColors.register() }"), [false, false]);
+  env.exec("ns.WhisperColors.set(false)");
+  same("WC ohne Schnittstelle: Einstellung bleibt bedienbar", env.ev("ns.WhisperColors.enabled()"), false);
+  env.clean("WC ohne Schnittstelle");
+}
+
+function ablaufWC_Einstellung(env) {
+  env = neuerMock(env.variant, null);
+  env.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de') ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  const S = "ns.Hub.ui.settings";
+  same("WC Einstellung: Name und Satz stehen da", env.ev(`{ ${S}.labels.whisper:GetText(), ${S}.whys.whisper:GetText() }`), ["Flüstern in Farben", "Jede Person, die dir flüstert oder der du flüsterst, bekommt eine eigene, feste Farbe. So siehst du sofort, wer schreibt."]);
+  same("WC Einstellung: Standard an", env.ev(`${S}.whisper:GetChecked()`), true);
+  env.exec(`${S}.whisper._scripts.OnClick(${S}.whisper)`);
+  same("WC Klick schaltet sofort ab", env.ev("{ ns.WhisperColors.enabled(), ns.db.settings.whisperColors, " + `${S}.whisper:GetChecked() }`), [false, false, false]);
+  same("WC abgeschaltet: Nachricht unverändert", wcRun(env, "CHAT_MSG_WHISPER", "Hallo", "Anna"), "Hallo");
+  env.exec(`${S}.whisper._scripts.OnClick(${S}.whisper)`);
+  same("WC Klick schaltet wieder an", env.ev("ns.WhisperColors.enabled()"), true);
+  for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
+    env.exec(`ns.setLanguage("${lang}") ns.Hub.refreshMenu()`);
+    ok(`WC Einstellung (${lang}) hat Name und Satz`, env.ev(`${S}.labels.whisper:GetText()`) !== "" && env.ev(`${S}.whys.whisper:GetText()`) !== "", lang);
+    const h = env.ev("ns.Hub.ui.menu._h");
+    ok(`WC Einstellungen (${lang}) bleiben samt Rahmen in 768 Punkten`, h + 32 <= 768, h);
+  }
+  env.exec("ns.setLanguage('de') ns.Hub.ui.menu:Hide()");
+  env.clean("WC Einstellung");
+}
+
+// ---------------------------------------------------------------------------
 // 0.17.0 Baustein 1: Auf der Karte zeigen (Kartenpunkt)
 // ---------------------------------------------------------------------------
 
@@ -21957,6 +22064,9 @@ const PLAN = [
   [ablaufAB_Keiner, BOTH],
   [ablaufAB_Einstellung, BOTH],
   [ablaufAB_NebenbeiGeld, BOTH],
+  [ablaufWC_Farben, BOTH],
+  [ablaufWC_OhneFilterSchnittstelle, BOTH],
+  [ablaufWC_Einstellung, BOTH],
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

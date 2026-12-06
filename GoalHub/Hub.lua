@@ -2926,6 +2926,14 @@ local function toggleEffects()
   end
 end
 
+-- 0.21.0: Flüstern in Farben (Einstellung ns.db.settings.whisperColors, siehe Actions/WhisperColors.lua); wirkt ab der nächsten Nachricht
+local function toggleWhisper()
+  if ns.WhisperColors then
+    ns.WhisperColors.set(not ns.WhisperColors.enabled())
+  end
+  Hub.refreshMenu()
+end
+
 local function toggleMinimap()
   local minimap = settings().minimap
   minimap.hide = not minimap.hide
@@ -3411,6 +3419,7 @@ local function buildRefinedMenu()
   set.fastScan = checkRow(more, "fastScan", toggleFastScan, nil)
   set.obsolete = checkRow(more, "obsolete", toggleObsolete, "setObsoleteTip")
   set.effects = checkRow(more, "effects", toggleEffects, "setEffectsTip")
+  set.whisper = checkRow(more, "whisper", toggleWhisper, nil)
   panel:Hide()
   showSettingsPage(1)
 end
@@ -3499,6 +3508,11 @@ function Hub.refreshMenu()
   set.labels.effects:SetText(L.setEffects)
   setChecked(set.effects, Skin.effectsOn())
   set.whys.effects:SetText(L.setEffectsWhy)
+  if set.whisper then
+    set.labels.whisper:SetText(L.setWhisper)
+    setChecked(set.whisper, ns.WhisperColors ~= nil and ns.WhisperColors.enabled())
+    set.whys.whisper:SetText(L.setWhisperWhy)
+  end
   setButtonText(set.goalsButton, L.gsOpen)
   -- 0.16.2: die Rolle der Bewertung stellst du nur noch bei "Deine Charaktere" im Reiter Stand ein; hier steht der Verweis dorthin
   setButtonText(set.roleGo, string.format(L.pointerGo, L.tabStock))
@@ -3705,6 +3719,7 @@ local function buildMenu()
   set.obsolete = checkRow("obsolete", toggleObsolete, "setObsoleteTip", true)
   -- Darstellung (0.8.0): Effekte an oder aus, mit Satz "wofür" (0.17.2: ohne den früheren Abstand davor, der Platz ging an die Zeile "Schnell-Scan")
   set.effects = checkRow("effects", toggleEffects, "setEffectsTip", true)
+  -- "Flüstern in Farben" (0.21.0) hat hier keinen Platz: das Fenster würde höher als 768 Punkte; die Einstellung steht nur im Menü "Veredelt", Standard ist an
   -- Bewertung: unter den Hilfen in Spalte 2
   y = y - 6
   set.ratingHeading = heading()

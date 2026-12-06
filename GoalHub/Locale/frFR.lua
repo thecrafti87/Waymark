@@ -2421,6 +2421,8 @@ local fr = {
   setAmmoKeep = "Réserve minimale",
   setAmmoKeepWhy = "Cet argent te reste toujours après l'achat. Par exemple : 50s, 1g ou 1g 50s.",
   setAmmoLimitsWhy = "Saisie, par exemple : 10g, 50s, 1g 50s (or, argent).",
+  setWhisper = "Chuchotements en couleurs",
+  setWhisperWhy = "Chaque personne qui te chuchote ou à qui tu chuchotes reçoit sa propre couleur fixe. Tu vois tout de suite qui écrit.",
   setAmmoBad = "Je n'ai pas compris. Saisis l'argent ainsi : 10g, 50s ou 1g 50s (g = or, s = argent).",
   diagAmmoBuy = "Achat automatique de munitions",
   diagAmmoBuyNever = "Aucune visite chez un marchand depuis le démarrage.",
