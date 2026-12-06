@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -21207,6 +21207,134 @@ function ablaufP170_ResteKarte(env) {
 }
 
 
+// Skillrouten (Data/ProfessionRoutes.lua, Professions/Route.lua): Kürschnerei, Lederverarbeitung, Kochen, Angeln
+function ablaufROUTE_Berufe(env) {
+  env.boot();
+  // Ruft Route.next mit einer Eingabe (Lua-Tabellentext) auf und liefert { r = Ergebnis, why = Grund }
+  const next = (beruf, ctx) => env.ev(`(function() local r, why = ns.ProfessionRoute.next(${JSON.stringify(beruf)}, ${ctx}) return { r = r or false, why = why or false } end)()`);
+  const ZONES_A = `{ [1429]=1,[1426]=1,[1438]=1,[1436]=1,[1432]=1,[1439]=1,[1433]=1,[1431]=1,[1437]=1 }`;
+  const wrongFaction = (beruf, faction, rank, level, other) => env.ev(`(function()
+    local bad = {}
+    local zonesOf = {}
+    for _, key in ipairs({ "fishingZones", "skinningZones" }) do
+      for _, z in ipairs(ns.ProfessionRouteData[key]) do zonesOf[z.map] = zonesOf[z.map] or z.f end
+    end
+    for rank = 1, 299, 7 do
+      local r = ns.ProfessionRoute.next(${JSON.stringify(beruf)}, { rank = rank, level = ${level}, faction = ${JSON.stringify(faction)}, map = 1453, known = {} })
+      if r and r.step and r.step.map then
+        local all = { r.step } for _, x in ipairs(r.alts) do all[#all + 1] = x end
+        for _, s in ipairs(all) do
+          local f
+          for _, key in ipairs({ "fishingZones", "skinningZones" }) do
+            for _, z in ipairs(ns.ProfessionRouteData[key]) do if z.map == s.map then f = f or z.f end end
+          end
+          if f == ${JSON.stringify(other)} then bad[#bad + 1] = rank .. ":" .. s.map end
+        end
+      end
+    end
+    return table.concat(bad, ",")
+  end)()`);
+
+  // --- Daten in sich stimmig
+  same("ROUTE Daten: Farbfolge, Bänder, Fraktionen, Nummern stimmig", env.ev(`(function()
+    local d, bad = ns.ProfessionRouteData, {}
+    for key, list in pairs(d.recipes) do
+      for _, r in ipairs(list) do
+        if not (r.learn < r.yellow and r.yellow < r.green and r.green < r.gray) or not r.de or not r.en or type(r.sicher) ~= "boolean" or #r.mats == 0 then bad[#bad + 1] = key .. ":" .. tostring(r.en) end
+        for _, m in ipairs(r.mats) do if not d.items[m.id] then bad[#bad + 1] = "item " .. m.id end end
+      end
+    end
+    for _, key in ipairs({ "fishingZones", "skinningZones" }) do
+      for _, z in ipairs(d[key]) do
+        if not ns.VendorData.zones[z.map] or not ({ A = 1, H = 1, N = 1 })[z.f] or type(z.sicher) ~= "boolean" then bad[#bad + 1] = key .. ":" .. z.map end
+        if z.from and not (z.from < z.to and z.to <= 300) then bad[#bad + 1] = "band " .. z.map end
+        if z.mob and not (z.mob[1] <= z.mob[2]) then bad[#bad + 1] = "mob " .. z.map end
+      end
+    end
+    return table.concat(bad, ", ")
+  end)()`), "");
+  same("ROUTE Daten: je Beruf mindestens ein Eintrag je Fraktion und ein unsicher gekennzeichneter", env.ev(`(function()
+    local c, bad = ns.ProfessionRoute.counts(), {}
+    for key, v in pairs(c) do if v.total < 10 or v.unsure < 1 then bad[#bad + 1] = key end end
+    return table.concat(bad, ",")
+  end)()`), "");
+  same("ROUTE Beruf-Schlüssel aus Nummer und Namen (de/en)", env.ev(`{ ns.ProfessionRoute.keyOf(356), ns.ProfessionRoute.keyOf("Kürschnerei"), ns.ProfessionRoute.keyOf("Cooking"), ns.ProfessionRoute.keyOf("leatherworking"), ns.ProfessionRoute.keyOf("Schmieden") or "nil" }`),
+    ["fishing", "skinning", "cooking", "leatherworking", "nil"]);
+
+  // --- Angeln
+  let r = next("fishing", `{ rank = 1, level = 3, faction = "Alliance", map = 1429 }`);
+  same("ROUTE Angeln Rang 1: Startgebiet Elwynn, gleiche Karte", [r.r.step.kind, r.r.step.map, r.r.why.key], ["zone", 1429, "routeFishZone"]);
+  ok("ROUTE Angeln Rang 1: höchstens zwei Alternativen, keine Trainerhinweis", r.r.alts.length <= 2 && r.r.train === undefined, r.r);
+  same("ROUTE Angeln Rang 1: als Annahme gekennzeichnet", r.r.assumed, true);
+  r = next("fishing", `{ rank = 75, level = 12, faction = "Alliance", map = 1429 }`);
+  same("ROUTE Angeln Rang 75: Trainergrenze erreicht -> Geselle, Hauptstädte der Allianz", [r.r.train.state, r.r.train.cap, r.r.train.tier, r.r.train.maps], ["blocked", 75, "journeyman", [1453, 1455, 1457]]);
+  ok("ROUTE Angeln Rang 75: Stufe 12 reicht für Geselle (Stufe 10)", r.r.train.levelMissing === false, r.r.train);
+  r = next("fishing", `{ rank = 150, level = 15, faction = "Horde", map = 1413 }`);
+  same("ROUTE Angeln Rang 150: Experte, Buch nötig, Stufe fehlt (20)", [r.r.train.tier, r.r.train.needBook, r.r.train.levelMissing, r.r.train.needLevel], ["expert", true, true, 20]);
+  r = next("fishing", `{ rank = 70, level = 12, faction = "Horde" }`);
+  same("ROUTE Angeln Rang 70: Trainer bald (5 vor der Grenze)", [r.r.train.state, r.r.train.cap, r.r.train.maps], ["soon", 75, [1454, 1456, 1458]]);
+  r = next("fishing", `{ rank = 290, level = 60, faction = "Horde", map = 1452 }`);
+  same("ROUTE Angeln Rang 290: hohes Gebiet (Winterquell), kein Trainerhinweis", [r.r.step.map, r.r.train === undefined], [1452, true]);
+  r = next("fishing", `{ rank = 300, level = 60, faction = "Horde" }`);
+  same("ROUTE Angeln Rang 300: fertig", [r.r.done, r.r.why.key], [true, "routeMaxed"]);
+  same("ROUTE Angeln: Horde bekommt nie ein Allianz-Gebiet", wrongFaction("fishing", "Horde", 1, 60, "A"), "");
+  same("ROUTE Angeln: Allianz bekommt nie ein Horde-Gebiet", wrongFaction("fishing", "Alliance", 1, 60, "H"), "");
+  r = next("fishing", `{ rank = 120, level = 10, faction = "Alliance", map = 1453 }`);
+  ok("ROUTE Angeln: Stufe 10, Rang 120: kein Gebiet weit über der Stufe (Stufenbereich beginnt höchstens 5 darüber)", r.r.step.lvl[0] <= 15 || r.r.why.key === "routeFishZoneHigh", r.r);
+  r = next("fishing", `{ rank = 40, level = 40, faction = "Alliance", map = 1426 }`);
+  ok("ROUTE Angeln: Nähe zählt, Nachbargebiet vor fernem Gebiet", r.r.step.near <= 1, r.r.step);
+  r = next("fishing", `{ rank = 40, level = 40, map = 1426 }`);
+  ok("ROUTE Angeln: unbekannte Fraktion -> trotzdem eine Antwort, mit Hinweis", r.r !== false && r.r.factionUnknown === true, r.r);
+
+  // --- Kürschnerei
+  r = next("skinning", `{ rank = 1, level = 1, faction = "Horde", map = 1411 }`);
+  same("ROUTE Kürschnerei Rang 1: Durotar, Tierstufe ab 1 (Regel Stufe x 5)", [r.r.step.map, r.r.step.mobNeed, r.r.why.vals.factor], [1411, 1, 5]);
+  r = next("skinning", `{ rank = 75, level = 15, faction = "Horde", map = 1413 }`);
+  same("ROUTE Kürschnerei Rang 75: Tierstufe 16, Trainergrenze", [r.r.step.mobNeed, r.r.train.cap, r.r.train.state], [16, 75, "blocked"]);
+  r = next("skinning", `{ rank = 290, level = 60, faction = "Alliance", map = 1452 }`);
+  same("ROUTE Kürschnerei Rang 290: Tierstufe 59, Gebiet mit hohen Tieren", [r.r.step.mobNeed, r.r.step.mob[1] >= 59], [59, true]);
+  r = next("skinning", `{ rank = 200, level = 20, faction = "Alliance", map = 1431 }`);
+  ok("ROUTE Kürschnerei: niedrige Stufe, hoher Rang -> Gebiet nicht weit über der Stufe, Hinweis 'begrenzt'", r.r.why.key === "routeSkinZoneLimited" && r.r.step.mob[0] <= 25, r.r);
+  same("ROUTE Kürschnerei: Horde bekommt nie ein Allianz-Gebiet", wrongFaction("skinning", "Horde", 1, 60, "A"), "");
+  same("ROUTE Kürschnerei: Allianz bekommt nie ein Horde-Gebiet", wrongFaction("skinning", "Alliance", 1, 60, "H"), "");
+
+  // --- Kochen und Lederverarbeitung (Rezeptberufe)
+  for (const beruf of ["cooking", "leatherworking"]) {
+    const name = beruf === "cooking" ? "Kochen" : "Lederverarbeitung";
+    r = next(beruf, `{ rank = 1, level = 1, faction = "Alliance", known = {} }`);
+    ok(`ROUTE ${name} Rang 1 ohne bekannte Rezepte: lernbares orangenes Rezept aus den Daten, Hinweis "noKnown"`, r.r.step.kind === "learn" && r.r.step.color === "orange" && r.r.why.vals.noKnown === true, r.r.step);
+    r = next(beruf, `{ rank = 20, level = 5, faction = "Alliance" }`);
+    ok(`ROUTE ${name}: Eingabe ohne known-Liste ist ok`, r.r !== false && r.r.step.kind !== undefined, r.r);
+    r = next(beruf, `{ rank = 150, level = 22, faction = "Horde", known = { { name = "Unbekanntes Zeug", difficulty = "orange" } } }`);
+    same(`ROUTE ${name}: bekanntes orangenes Rezept des Spiels gewinnt, Trainergrenze 150 -> Experte`, [r.r.step.kind, r.r.step.color, r.r.why.key, r.r.train.tier], ["craft", "orange", "routeCraftOrange", "expert"]);
+    r = next(beruf, `{ rank = 150, level = 22, known = { { name = "Unbekanntes Zeug", difficulty = "green" } } }`);
+    ok(`ROUTE ${name}: nur grün Bekanntes -> etwas Lernbares aus den Daten`, r.r.step.kind === "learn" || r.r.step.kind === "open", r.r.step);
+    r = next(beruf, `{ rank = 299, level = 60, faction = "Alliance", known = {} }`);
+    ok(`ROUTE ${name} hoher Rang 299: Antwort ohne Fehler (Schritt oder "Berufsfenster öffnen")`, r.r !== false, r);
+    r = next(beruf, `{ rank = 60, level = 12, faction = "Alliance", known = {} }`);
+    ok(`ROUTE ${name}: Zutaten kommen als Nummern mit Menge, keine Sätze`, r.r.step.mats.every((m) => typeof m.id === "number" && typeof m.count === "number"), r.r.step);
+  }
+  r = next("cooking", `{ rank = 50, level = 12, faction = "Horde", known = { { name = "Gebratenes Eberfleisch", difficulty = "yellow" }, { name = "Coyote Steak", difficulty = "orange" } } }`);
+  same("ROUTE Kochen: Rezeptname deutsch oder englisch wird erkannt, Orange vor Gelb", [r.r.step.en, r.r.step.color], ["Coyote Steak", "orange"]);
+  ok("ROUTE Kochen: bis zu zwei Alternativen, keine davon ist der Hauptschritt", r.r.alts.length === 2 && r.r.alts.every((a) => a.en !== r.r.step.en), r.r.alts);
+  const sk = env.ev(`(function() local rec = { level = 30, faction = "Horde", professions = { { id = 185, name = "Kochkunst", rank = 120 } }, recipesSeen = { Kochkunst = { rank = 120, list = { { name = "Kojotensteak", difficulty = "yellow", reagents = {} } } } } }
+    local ctx = ns.ProfessionRoute.contextFor(rec, "Kochkunst", 1413) local r = ns.ProfessionRoute.next("cooking", ctx) return { rank = ctx.rank, known = #ctx.known, key = r.why.key } end)()`);
+  same("ROUTE Kochen: Kontext aus dem gemerkten Charakter (Rezept-Speicher) und Antwort", sk, { rank: 120, known: 1, key: sk.key });
+
+  // --- ohne Beruf
+  same("ROUTE ohne Beruf: nil mit Grund", [next("fishing", `{ rank = nil }`).why, next("Schmieden", `{ rank = 5 }`).why, next("cooking", `nil`).why], ["noProfession", "noProfession", "noProfession"]);
+  same("ROUTE ohne Beruf: Kontext aus Charakter ohne den Beruf ist nil", env.ev(`ns.ProfessionRoute.contextFor({ level = 5, professions = { { id = 356, name = "Angeln", rank = 10 } } }, "cooking") == nil`), true);
+
+  // --- im Kampf
+  const before = env.reads();
+  env.exec("Mock.setCombat(true)");
+  same("ROUTE im Kampf: nil mit Grund 'combat' für alle vier Berufe", ["fishing", "skinning", "cooking", "leatherworking"].map((b) => next(b, `{ rank = 10, level = 10, faction = "Horde", known = {} }`).why), ["combat", "combat", "combat", "combat"]);
+  same("ROUTE im Kampf: kein Lesezugriff auf Spiel-Daten", env.reads(), before);
+  env.exec("Mock.setCombat(false)");
+  ok("ROUTE nach dem Kampf wieder Antwort", next("fishing", `{ rank = 10, level = 10, faction = "Horde" }`).r !== false);
+  env.clean("ROUTE Berufe");
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -21529,6 +21657,7 @@ const PLAN = [
   [ablaufMUN_OhneFunktionen, BOTH],
   [ablaufMUN_Questie, BOTH],
   [ablaufMUN_Daten, BOTH],
+  [ablaufROUTE_Berufe, BOTH],
   [ablaufMUN_FremderPunkt, BOTH],
   [ablaufMEM_Merken, BOTH],
   [ablaufMEM_KampfUndRueckfall, BOTH],
