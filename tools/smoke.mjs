@@ -7666,7 +7666,7 @@ function ablaufB1a_AblaufKategorien(env) {
   w.open();
   same("B1 der Ablauf öffnet auf Schritt 1: 'Was willst du erreichen?'", [w.shown(), w.step(), w.stepText(), w.heading()], [true, 1, "Schritt 1 von 3", "Was willst du erreichen?"]);
   same("B1 dreizehn Kacheln mit Namen und je einem Satz 'wofür' (0.14.0: dazu das Ausrüstungsset, 0.16.1: der Raid-Vorrat, 0.17.0: Gemeinsam spielen)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = { tile.name:GetText(), #tile.why:GetText() > 15 } end return t end)()`).map((x) => x[0]),
-    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat", "Gemeinsam spielen"]);
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Sammel- und Bastelliste", "Gemeinsam spielen"]);
   ok("B1 jede angebotene Kachel erklärt sich mit einem Satz", env.ev(`(function() for i, tile in ipairs(${WZ}.ui.tileList) do if tile:IsEnabled() and #tile.why:GetText() < 15 then return false end end return true end)()`) === true);
   same("B1 Vorlagen stehen oben in Schritt 1", [env.ev(`ns.Hub.buttonText(${WZ}.ui.farm)`), env.ev(`ns.Hub.buttonText(${WZ}.ui.raid)`)], ["Farmabend", "Raidvorbereitung"]);
 
@@ -15892,7 +15892,7 @@ function ablaufL1c_Auswahl(env) {
   const w = wiz(env);
   w.open();
   same("L1 Assistent: weiterhin dieselben Kacheln wie vorher (dazu seit 0.14.0 das Ausrüstungsset, seit 0.16.1 der Raid-Vorrat, seit 0.17.0 Gemeinsam spielen)", env.ev(`(function() local t = {} for i, tile in ipairs(${WZ}.ui.tileList) do t[i] = tile.name:GetText() end return t end)()`),
-    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Raid-Vorrat", "Gemeinsam spielen"]);
+    ["Gold", "Ruf", "Beruf", "Stufe", "Gegenstände", "Quests und Zugänge", "Fähigkeit", "Ehre", "Raid", "Eigenes Ziel", "Ausrüstungsset", "Sammel- und Bastelliste", "Gemeinsam spielen"]);
   same("L1 Assistent: keine Kategorie 'library' im Angebot, die Art ist aber registriert", env.ev(`{ ${WZ}.state.avail.library == nil, ns.Goals.defs.guide.category }`), [true, "library"]);
   w.cancel();
 
@@ -19254,7 +19254,7 @@ function ablaufP161_Vorrat(env) {
   same("P161 Fenster: ein Gegenstand, den das Spiel nachliefert, wird angehakt, solange der Spieler die Liste nicht angefasst hat", rows().find((r) => r[0] === 14530), [14530, true, 5]);
   env.exec("Mock.setItemMissing(14530, true)"); // für die Rechnung unten wieder unbekannt
   same("P161 Fenster: Beschriftungen (Titel, Ereignisse, Rollen)", [env.ev(`${W}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${W}.ui.eventButtons[1])`), env.ev(`ns.Hub.buttonText(${W}.ui.eventButtons[4])`), env.ev(`ns.Hub.buttonText(${W}.ui.roleButtons[3])`), env.ev(`ns.Hub.buttonText(${W}.ui.save)`)],
-    ["Raid-Vorrat planen", "Onyxias Hort", "Ohne Termin", "Schaden", "Vorrat anlegen"]);
+    ["Sammel- und Bastelliste anlegen", "Onyxias Hort", "Ohne Termin", "Schaden", "Liste anlegen"]);
   same("P161 Fenster: das Datum steht einmal als Zeile unter den Knöpfen, nicht in jedem Knopf", ui("eventDate:GetText()"), "Öffnet am 9. Dezember.");
   ok("P161 Fenster: ein Satz 'wofür ist das' und die später kommenden Raids ohne Datum", /^Wofür ist das:/.test(ui("intro:GetText()")) && /Geschmolzener Kern.*Naxxramas/.test(ui("later:GetText()")), [ui("intro:GetText()"), ui("later:GetText()")]);
   // Ereignis und Rolle wechseln
@@ -19271,7 +19271,7 @@ function ablaufP161_Vorrat(env) {
   same("P161 Fenster: Menge ändern, nie unter 1 und nie über 999", env.ev(`{ ${W}.adjust(13457, 1) and ${W}.state.items[13457], ${W}.adjust(13457, -100) and ${W}.state.items[13457], ${W}.setQty(13457, 5000) and ${W}.state.items[13457], ${W}.setQty(13457, 10) and ${W}.state.items[13457] }`), [6, 1, 999, 10]);
   const link = env.ev("Mock.link(13463)");
   same("P161 Fenster: eigener Gegenstand per Link, nicht doppelt, kein Unsinn", env.ev(`{ ${W}.addItem(${JSON.stringify(link)}), ${W}.addItem(${JSON.stringify(link)}), ${W}.addItem("kein Gegenstand") }`), [true, false, false]);
-  same("P161 Fenster: die Meldung sagt, warum nicht", env.ev(`${W}.messageText()`), "Das ist kein Gegenstand. Füge einen Link ein oder tippe die Nummer.");
+  same("P161 Fenster: die Meldung sagt, warum nicht", env.ev(`${W}.messageText()`), "Das ist kein Gegenstand. Füge einen Link ein (Umschalt-Klick auf den Gegenstand), tippe die Nummer oder einen Teil des Namens aus deinem Bestand oder deinen Rezepten.");
   env.exec(`${W}.toggle(13463) ${W}.toggle(14530)`);
   env.exec(`${W}.toggle(14530)`);
   same("P161 Fenster: Obergrenze 40 Dinge", env.ev(`(function() ${W}.state.items = {} for i = 1, 40 do ${W}.state.items[100000 + i] = 1 end return { ${W}.addItem("13463"), ${W}.messageText() } end)()`), [false, "Mehr als 40 Gegenstände passen nicht in einen Vorrat."]);
@@ -19347,7 +19347,7 @@ function ablaufP161_Vorrat(env) {
   // Assistent: die zwölfte Kachel
   env.exec("ns.GoalWizard.open()");
   same("P161 Assistent: dreizehn Kacheln (0.17.0), die zwölfte 'Raid-Vorrat' mit dem Satz 'wofür'", [env.ev("#ns.GoalWizard.ui.tileList"), env.ev("ns.GoalWizard.ui.tileList[12].name:GetText()"), env.ev("ns.GoalWizard.ui.tileList[12].why:GetText()")],
-    [13, "Raid-Vorrat", "Tränke und Elixiere für einen Raid: was fehlt, was kaufen kostet."]);
+    [13, "Sammel- und Bastelliste", "Sammeln und Herstellen: 30× Erde, 4× Trank samt Zutaten."]);
   env.exec("local t = ns.GoalWizard.ui.tileList[12] t._scripts.OnClick(t)");
   same("P161 Assistent: die Kachel schließt ihn und öffnet das Vorratsfenster mit einem neuen Vorrat", [env.ev("ns.GoalWizard.ui.frame:IsShown()"), env.ev(`${W}.ui.frame:IsShown()`), env.ev(`${W}.state.uid == nil`)], [false, true, true]);
   env.exec(`${W}.hide()`);
@@ -19369,7 +19369,7 @@ function ablaufP161_Vorrat(env) {
   env.exec("ns.setLanguage('en')");
   env.exec(`${W}.open(${JSON.stringify(uid)})`);
   same("P161 Englisch: Fenster und Ziel", [env.ev(`${W}.ui.title:GetText()`), env.ev(`ns.Hub.buttonText(${W}.ui.eventButtons[1])`), supplyOf(env).result.summary, supplyOf(env).result.detail],
-    ["Edit raid supply", "Onyxia's Lair", "1 of 3 items ready", "Onyxia's Lair: in 12 days (9 December)"]);
+    ["Edit the Gather & Craft List", "Onyxia's Lair", "1 of 3 items ready", "Onyxia's Lair: in 12 days (9 December)"]);
   env.exec(`ns.setLanguage('de') ${W}.hide()`);
   env.clean("P161 Vorrat");
 }
@@ -19649,6 +19649,153 @@ function ablaufP161_Heute(env) {
   same("P161 Kampf: keine Vorschläge, und beim Fragen wird nichts gelesen (Zähler vorher und nachher gleich)", [list(), env.ev("Mock.reads") - readsBefore], [[], 0]);
   env.exec("Mock.setCombat(false)");
   env.clean("P161 Heute");
+}
+
+// ---------------------------------------------------------------------------
+// 0.20.0 Sammel- und Bastelliste: Ziel-Editor mit Art je Eintrag (sammeln / herstellen) und Zutatenrechnung
+// ---------------------------------------------------------------------------
+
+function listeWorld(env) {
+  supplyWorld(env);
+  env.exec(`Mock.defineItem(13512, { name = "Fläschchen der obersten Macht", quality = 1, sellPrice = 500 })
+    Mock.defineItem(13454, { name = "Großes Arkanelixier", quality = 1, sellPrice = 300 })
+    Mock.defineItem(7068, { name = "Elementarfeuer", quality = 1, sellPrice = 100 })
+    ns.db.recipes[13457] = { makes = 1, reagents = { [13463] = 3, [3371] = 1 } }
+    ns.db.recipes[13454] = { makes = 1, reagents = { [13463] = 3 } }`);
+}
+
+function ablaufP200_Liste(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  listeWorld(env);
+  const W = "ns.SupplyWindow";
+  const S = "ns.Supply";
+  const st = (expr) => env.ev(`${W}.state.${expr}`);
+  const goalOf = () => env.ev(`(function() local g = ${S}.listFor(ns.charKey())[1] return g and { g.param, g.event, g.items, g.modes } end)()`);
+
+  // --- Anlegen: eine freie Liste ---
+  same("P200 Anlegen: die Kachel öffnet eine freie Liste ohne Termin, ohne Vorbelegung, Raid-Teil eingeklappt",
+    env.ev(`(function() ${W}.open(nil, { blank = true }) return { ${W}.state.event or false, ${W}.state.name, next(${W}.state.items) == nil, ${W}.state.showEvent, ${W}.ui.title:GetText() } end)()`),
+    [false, "Meine Liste", true, false, "Sammel- und Bastelliste anlegen"]);
+  same("P200 Anlegen: der leere Zustand nennt den nächsten Schritt (Sammeln oder Herstellen)", /Füge unten einen Gegenstand hinzu.*Sammeln.*Herstellen/.test(env.ev(`${W}.ui.empty:GetText()`)), true);
+  same("P200 Anlegen: ohne Eintrag lässt sich nicht speichern", env.ev(`{ select(2, ${W}.save()) }`), ["supErrEmpty"]);
+  same("P200 Anlegen: 30× Traumblatt sammeln (kein Rezept: Art bleibt 'sammeln')", env.ev(`(function() local a = ${W}.addItem("13463") local b = ${W}.setQtyText(13463, "30") return { a, b, ${W}.state.items[13463], ${W}.state.modes[13463] or false } end)()`), [true, true, 30, false]);
+  same("P200 Anlegen: 4× Feuerschutztrank (Rezept bekannt: Art vorbelegt 'herstellen')", env.ev(`(function() local a = ${W}.addItem("13457") local b = ${W}.setQtyText(13457, "4") return { a, b, ${W}.state.items[13457], ${W}.state.modes[13457] } end)()`), [true, true, 4, "craft"]);
+  same("P200 Anlegen: Speichern legt ein Ziel der Art supply mit Mengen und Arten an", env.ev(`(function() ${W}.setName("Meine Farmliste") local g = ${W}.save() return { g.id, g.event or false, g.items[13463], g.items[13457], g.modes[13457], g.modes[13463] or false } end)()`), ["supply", false, 30, 4, "craft", false]);
+  const uid = env.ev(`${S}.listFor(ns.charKey())[1].uid`);
+  same("P200 Anlegen: Titel des Ziels ohne Termin heißt 'Liste', mit Termin bleibt es der Raid-Vorrat", env.ev(`(function() ns.Goals.invalidate() for _, x in ipairs(ns.Goals.list()) do if x.goal.id == "supply" then return x.result.title end end end)()`), "Liste „Meine Farmliste“");
+
+  // --- Zutaten ausrechnen ---
+  const tree = (id, want) => env.ev(`(function() local t = ${S}.tree(${id}, ${want}, ns.db.chars, ns.charKey()) local function p(n) local c = {} for _, k in ipairs(n.children or {}) do c[#c + 1] = p(k) end return { id = n.id, need = n.need, have = n.have, lack = n.lack, depth = n.depth, children = #c > 0 and c or nil } end return p(t) end)()`);
+  same("P200 Zutaten: 4× Feuerschutztrank = 12 Traumblatt und 4 Phiolen, nichts da", tree(13457, 4),
+    { id: 13457, need: 4, have: 0, lack: 4, depth: 0, children: [{ id: 3371, need: 4, have: 0, lack: 4, depth: 1 }, { id: 13463, need: 12, have: 0, lack: 12, depth: 1 }] });
+  gearRec(env, `rec.bags = { { id = 13463, count = 5, bag = 0, slot = 1 }, { id = 13457, count = 1, bag = 0, slot = 2 } }`);
+  env.exec(`local t = ns.db.chars["Twink-Testrealm"] t.bank = { { id = 3371, count = 6, bag = 5, slot = 1 } } ns.Goals.invalidate()`);
+  same("P200 Zutaten: ein Trank da, 5 Traumblatt hier, 6 Phiolen beim Twink: Bedarf nur für 3 Stück, Phiolen genug", tree(13457, 4),
+    { id: 13457, need: 4, have: 1, lack: 3, depth: 0, children: [{ id: 3371, need: 3, have: 3, lack: 0, depth: 1 }, { id: 13463, need: 9, have: 5, lack: 4, depth: 1 }] });
+  same("P200 Zutaten: Mengen je Herstellung (makes 2) werden aufgerundet", env.ev(`(function() ns.db.recipes[13446] = { makes = 2, reagents = { [13463] = 1 } } local t = ${S}.tree(13446, 5, ns.db.chars, ns.charKey()) return { t.batches, t.children[1].need } end)()`), [3, 3]);
+
+  // --- Zwischenprodukt: Fläschchen -> Arkanelixier -> Traumblatt ---
+  env.exec(`ns.db.recipes[13512] = { makes = 1, reagents = { [13454] = 2, [3371] = 1 } }`);
+  const flat = (id, want) => env.ev(`(function() local t = ${S}.tree(${id}, ${want}, ns.db.chars, ns.charKey()) local out = {} for _, n in ipairs(${S}.treeLines(t)) do out[#out + 1] = n.depth .. ":" .. n.id .. ":" .. n.need .. ":" .. n.lack end return out end)()`);
+  same("P200 Zwischenprodukt: 2× Fläschchen = 4 Elixiere (je 3 Traumblatt) und 2 Phiolen; das Elixier löst sich eine Ebene tiefer auf",
+    flat(13512, 2), ["0:13512:2:2", "1:3371:2:0", "1:13454:4:4", "2:13463:12:7"]);
+  same("P200 Zwischenprodukt: besorgt werden muss am Ende nur 7 Traumblatt", env.ev(`(function() local out = {} for _, l in ipairs(${S}.leaves(${S}.tree(13512, 2, ns.db.chars, ns.charKey()))) do out[#out + 1] = l.id .. ":" .. l.lack end return out end)()`), ["13463:7"]);
+  env.exec(`ns.db.recipes[13463] = { makes = 1, reagents = { [7068] = 1 } }`); // Traumblatt selbst herstellbar: eine Ebene tiefer
+  same("P200 Zwischenprodukt: zwei Ebenen tief löst sich auf (Fläschchen, Elixier, Traumblatt, Elementarfeuer)", flat(13512, 2).map((x) => x.split(":")[0]), ["0", "1", "1", "2", "3"]);
+  env.exec(`ns.db.recipes[7068] = { makes = 1, reagents = { [13463] = 1 } }`); // Kreis: Elementarfeuer braucht Traumblatt
+  same("P200 Zwischenprodukt: ein Kreis bricht ab (kein Hängen, endlicher Baum)", flat(13512, 2).length < 20, true);
+  env.exec(`ns.db.recipes[7068] = nil ns.db.recipes[13463] = nil`);
+  env.exec(`ns.db.recipes[13446] = nil`);
+  same("P200 Reserve: die Zutaten aller Ebenen zählen für 'Kann weg' und 'Wertvolles' (Elixiere, Phiole, Traumblatt)", env.ev(`(function() ns.Goals.invalidate() local r = ${S}.recipeNeeds(13512, 2, ns.db.chars, ns.charKey()) return { r[13454], r[3371], r[13463] } end)()`), [4, 2, 12]);
+
+  // --- Bearbeiten ---
+  same("P200 Bearbeiten: der gespeicherte Stand kommt zurück (Menge, Art, Name)", env.ev(`(function() ${W}.open(${JSON.stringify(uid)}) return { ${W}.state.name, ${W}.state.items[13463], ${W}.state.items[13457], ${W}.state.modes[13457], ${W}.state.modes[13463] or false, ${W}.ui.title:GetText(), ${W}.isDirty() } end)()`),
+    ["Meine Farmliste", 30, 4, "craft", false, "Sammel- und Bastelliste ändern", false]);
+  same("P200 Bearbeiten: Art und Menge ändern macht den Entwurf ungespeichert, 'sammeln' löscht die Art", env.ev(`(function() ${W}.setMode(13457, "gather") local a = ${W}.isDirty() ${W}.setQtyText(13463, "45") return { a, ${W}.state.modes[13457] or false, ${W}.state.items[13463] } end)()`), [true, false, 45]);
+  same("P200 Bearbeiten: Speichern ersetzt Mengen und Arten, es bleibt ein Ziel", env.ev(`(function() local g = ${W}.save() return { g.items[13463], g.modes == nil, #${S}.listFor(ns.charKey()) } end)()`), [45, true, 1]);
+  env.exec(`${W}.open(${JSON.stringify(uid)}) ${W}.setMode(13457, "craft")`);
+  same("P200 Bearbeiten: 'herstellen' wählt den Eintrag aus und klappt den Raid-Teil ein, oben stehen seine Zutaten", env.ev(`(function() ${W}.render() local d = ${W}.detail() return { ${W}.state.sel, ${W}.state.showEvent, d.name, d.mode, #d.lines, d.lines[1] } end)()`),
+    [13457, false, "Großer Feuerschutztrank", "craft", 2, "Leere Phiole: 3 von 3"]);
+  same("P200 Bearbeiten: die Zeile zeigt Name, Menge und die Art als Knopf; der Zutaten-Knopf nur bei 'herstellen'", env.ev(`(function() ${W}.render() local out = {} for i = 1, 2 do local w = ${W}.ui.rowWidgets[i] out[#out + 1] = { w.name:GetText(), w.qty:GetText(), ns.Hub.buttonText(w.mode), w.zut:IsShown() } end return out end)()`),
+    [["Großer Feuerschutztrank", "4", "Herstellen", true], ["Traumblatt", "45", "Sammeln", false]]);
+  env.exec(`${W}.hide()`);
+
+  // --- Hinweis und Schritt im Stand ---
+  const stepOf = () => env.ev(`(function() ns.Goals.invalidate() for _, x in ipairs(ns.Goals.list()) do if x.goal.id == "supply" then for _, s in ipairs(x.result.steps) do if s.key == "item13457" then return { s.kind, s.hint, s.reagents, s.reagentNeeds } end end end end end)()`);
+  env.exec(`${S}.save(${JSON.stringify(uid)}, "Meine Farmliste", nil, { [13463] = 45, [13457] = 4 }, { [13457] = "craft" })`);
+  const step = stepOf();
+  same("P200 Schritt: 'herstellen' zeigt die Zutaten aller Ebenen im Hinweis (Art craft)", [step[0], /Dir fehlen 3\. Herstellen \(3×\): .*Traumblatt/.test(step[1])], ["craft", true]);
+  same("P200 Schritt: fehlende und nötige Zutaten stehen im Schritt (Tooltip)", [step[2], step[3]], [{ 13463: 4 }, { 13463: 9 }]);
+
+  // --- Rezept fehlt: Eingabe von Hand ---
+  env.exec(`ns.db.recipes[13512] = nil`);
+  env.exec(`${W}.open(${JSON.stringify(uid)}) ${W}.addItem("13512")`);
+  same("P200 Rezept fehlt: Art 'herstellen' ohne Rezept führt zur Eingabe von Hand", env.ev(`(function() ${W}.setMode(13512, "craft") ${W}.render() local d = ${W}.detail() return { d.source == nil, ${W}.editing(), ${W}.ui.dReagEdit:IsShown(), ${W}.ui.dSave:IsShown(), #d.lines } end)()`), [true, true, true, true, 0]);
+  same("P200 Rezept fehlt: der Hinweis im Schritt sagt, wie es weitergeht", env.ev(`(function() local row = { id = 13512, need = 2, lack = 2 } return (${S}.craftHint(row, ns.db.chars, ns.charKey())) end)()`), "Dir fehlen 2. Rezept unbekannt: öffne dein Berufsfenster oder trage die Zutaten über „Zutaten ansehen“ von Hand ein.");
+  const parse = (text) => env.ev(`(function() local r, e = ${S}.parseReagents(${JSON.stringify(text)}) return { r or false, e or false } end)()`);
+  same("P200 Eingabe: Nummer und Menge, Link mit Komma im Namen, ohne Menge zählt 1, Malzeichen", parse("13454 x 2, 3371"), [{ 13454: 2, 3371: 1 }, false]);
+  same("P200 Eingabe: ein Link mit Komma im Namen bleibt ein Stück", parse("|cffffffff|Hitem:13463::::::::60:::::|h[Traum, blatt]|h|r x3; 3371 × 2"), [{ 13463: 3, 3371: 2 }, false]);
+  same("P200 Eingabe: ungültige Mengen werden abgelehnt (0, negativ, Bruch, zu groß)", ["13454 x 0", "13454 x -2", "13454 x 2.5", "13454 x 1000"].map((t) => parse(t)[1]), ["supErrRecipeQty", "supErrRecipeQty", "supErrRecipeQty", "supErrRecipeQty"]);
+  same("P200 Eingabe: Unlesbares, Leeres und mehr als 12 Zutaten", [parse("hallo")[1], parse("")[1], parse(Array.from({ length: 13 }, (_, i) => `${20000 + i} x 1`).join(","))[1]], ["supErrRecipeText", "supErrRecipeText", "supErrRecipeMany"]);
+  same("P200 Eingabe: ungültige 'Stück je Herstellung' und die eigene Zutat werden abgelehnt, nichts wird gemerkt", env.ev(`{ select(2, ${S}.saveRecipe(13512, "0", { [13454] = 2 })), select(2, ${S}.saveRecipe(13512, "1.5", { [13454] = 2 })), select(2, ${S}.saveRecipe(13512, "1", { [13512] = 1 })), select(2, ${S}.saveRecipe(13512, "1", { [13454] = 0 })), ns.db.recipesManual == nil }`),
+    ["supErrRecipeMakes", "supErrRecipeMakes", "supErrRecipeSelf", "supErrRecipeQty", true]);
+  same("P200 Eingabe: das Rezept von Hand wird gemerkt, die Eingabe schließt, die Zutaten stehen oben", env.ev(`(function() local ok = ${W}.saveRecipe("1", "13454 x 2, 3371") ${W}.render() local d = ${W}.detail() return { ok, ${W}.editing(), d.source, #d.lines, ${W}.messageText() } end)()`),
+    [true, false, "manual", 3, "Rezept für „Fläschchen der obersten Macht“ gemerkt."]);
+  same("P200 Eingabe: ein Rezept von Hand geht dem Rezept aus dem Berufsfenster vor, Löschen bringt das alte zurück", env.ev(`(function() ns.db.recipes[13457] = { makes = 1, reagents = { [13463] = 3 } } ${S}.saveRecipe(13457, "2", { [13463] = 9 }) local a = select(2, ${S}.recipeFor(13457)) local b = ${S}.recipeSource(13457) ${S}.forgetRecipe(13457) return { a, b, ${S}.recipeSource(13457) } end)()`), [2, "manual", "book"]);
+
+  // --- Mengen ---
+  const qty = (text) => env.ev(`(function() ${W}.state.items[13463] = 7 local ok = ${W}.setQtyText(13463, ${JSON.stringify(text)}) return { ok, ${W}.state.items[13463], ${W}.messageText() } end)()`);
+  const bad = "Die Menge muss eine ganze Zahl von 1 bis 999 sein. 0, negative Zahlen und Brüche gehen nicht.";
+  same("P200 Menge: 0, negativ, Bruch, zu groß, Text und leer werden mit einem Satz abgelehnt, die Menge bleibt", ["0", "-3", "2.5", "1000", "abc", ""].map(qty), Array.from({ length: 6 }, () => [false, 7, bad]));
+  same("P200 Menge: 1, 12 und 999 gehen", ["1", "12", "999"].map((t) => qty(t).slice(0, 2)), [[true, 1], [true, 12], [true, 999]]);
+  same("P200 Menge: die Knöpfe + und - bleiben zwischen 1 und 999", env.ev(`(function() ${W}.state.items[13463] = 999 ${W}.adjust(13463, 1) local a = ${W}.state.items[13463] ${W}.state.items[13463] = 1 ${W}.adjust(13463, -1) return { a, ${W}.state.items[13463] } end)()`), [999, 1]);
+  same("P200 Menge: Speichern lehnt eine kaputte Menge im Entwurf ab (cleanItems), die Liste enthält sie dann nicht", env.ev(`(function() local c = ${S}.cleanItems({ [13463] = 0, [13457] = 2.5, [13454] = 5, [3371] = -1, [7068] = 1000 }) return { c[13463] or false, c[13457] or false, c[13454], c[3371] or false, c[7068] or false } end)()`), [false, false, 5, false, false]);
+
+  // --- Suche und Hinzufügen ---
+  env.exec(`${W}.open(${JSON.stringify(uid)}) ${W}.state.items = {} ${W}.state.modes = {}`);
+  same("P200 Suche: ein Name aus dem Bestand und den Rezepten findet genau einen Gegenstand", env.ev(`(function() local ok = ${W}.addItem("traum") return { ok, ${W}.state.items[13463] } end)()`), [true, 1]);
+  same("P200 Suche: mehrere Treffer: der Satz nennt sie, nichts wird hinzugefügt", env.ev(`(function() local ok = ${W}.addItem("groß") return { ok, ${W}.messageText(), ${S}.count(${W}.state.items) } end)()`),
+    [false, "2 Treffer, zum Beispiel: Großer Feuerschutztrank, Großes Arkanelixier. Schreibe mehr vom Namen oder füge den Link ein.", 1]);
+  same("P200 Suche: der genaue Name gewinnt, nichts Gefundenes sagt, was geht", env.ev(`(function() local a = ${W}.addItem("Großer Feuerschutztrank") local b = ${W}.addItem("xyzxyz") return { a, b, ${W}.messageText() } end)()`),
+    [true, false, "Das ist kein Gegenstand. Füge einen Link ein (Umschalt-Klick auf den Gegenstand), tippe die Nummer oder einen Teil des Namens aus deinem Bestand oder deinen Rezepten."]);
+  same("P200 Suche: zu kurz (ein Buchstabe) findet nichts", env.ev(`${S}.searchByName("t") == nil`), true);
+  env.exec(`${W}.ui.addEdit:SetText("") ${W}.ui.addEdit:SetFocus() ChatEdit_InsertLink(Mock.link(13463))`);
+  same("P200 Hinzufügen: Umschalt-Klick setzt den Link in das Feld mit Fokus (und nur dort)", [env.ev(`${W}.ui.addEdit:GetText() == Mock.link(13463)`), env.ev(`${W}.ui.dReagEdit:GetText() == ""`)], [true, true]);
+  env.exec(`${W}.ui.addEdit:ClearFocus()`);
+
+  // --- Kampf ---
+  env.exec(`${W}.hide() Mock.setCombat(true)`);
+  const reads = env.ev("Mock.reads");
+  same("P200 Kampf: Fenster öffnet nicht, Speichern, Rezept merken und Zutatenbaum liefern nichts", env.ev(`{ ${W}.open(), select(2, ${S}.save(nil, "Kampf", nil, { [13463] = 1 })), select(2, ${S}.saveRecipe(13512, 1, { [13454] = 1 })), ${S}.searchByName("traum") == nil, ${W}.detail() == nil }`),
+    [false, "goalErrCombat", "goalErrCombat", true, true]);
+  same("P200 Kampf: nichts gelesen", env.ev("Mock.reads") - reads, 0);
+  env.exec("Mock.setCombat(false)");
+
+  // --- Englisch ---
+  env.exec(`ns.setLanguage('en') ${W}.open(nil, { blank = true })`);
+  same("P200 Englisch: Titel, Name der Liste, Art-Knöpfe und leerer Zustand", [env.ev(`${W}.ui.title:GetText()`), env.ev(`${W}.state.name`), env.ev(`ns.L.supModeGather`), env.ev(`ns.L.supModeCraft`), /Add an item below/.test(env.ev(`${W}.ui.empty:GetText()`))], ["Create a Gather & Craft List", "My list", "Gather", "Craft", true]);
+  same("P200 Englisch: Kachel und Art heißen 'Gather & Craft List'", [env.ev(`ns.L.catSupply`), env.ev(`ns.L.goalSupplyTitle`)], ["Gather & Craft List", "Gather & Craft List"]);
+  env.exec(`ns.setLanguage('de') ${W}.hide()`);
+  env.clean("P200 Sammel- und Bastelliste");
+}
+
+function ablaufP200_Assistent(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+  listeWorld(env);
+  env.exec("ns.GoalWizard.open()");
+  env.advance(1);
+  const WZ = "ns.GoalWizard";
+  const tile = env.ev(`${WZ}.ui.tileList[12].name:GetText()`);
+  same("P200 Assistent: die Kachel heißt 'Sammel- und Bastelliste'", tile, "Sammel- und Bastelliste");
+  same("P200 Assistent: ein Klick öffnet die freie Liste (kein Termin, kein Vorschlag)", env.ev(`(function() local t = ${WZ}.ui.tileList[12] t._scripts.OnClick(t) return { ns.SupplyWindow.isOpen(), ns.SupplyWindow.state.event or false, next(ns.SupplyWindow.state.items) == nil } end)()`), [true, false, true]);
+  env.exec("ns.SupplyWindow.hide()");
+  env.clean("P200 Assistent");
 }
 
 function ablaufP161_Teilen(env) {
@@ -21356,6 +21503,8 @@ const PLAN = [
   [ablaufP161_Reserve, BOTH], // 0.16.1 was ein Vorrat braucht, wird nicht zum Verkauf angeboten; Tooltip
   [ablaufP161_Heute, BOTH], // 0.16.1 Was farme ich heute?: Vorschläge, Plan, Reiter Heute und Gold
   [ablaufP161_Teilen, BOTH], // 0.16.1 Teilen (GH1:supply), Grenzen, Katalog
+  [ablaufP200_Liste, BOTH], // 0.20.0 Sammel- und Bastelliste: Arten, Zutatenrechnung, Zwischenprodukte, Rezept von Hand, Mengen, Suche, Kampf
+  [ablaufP200_Assistent, BOTH], // 0.20.0 Kachel im Assistenten
   [ablaufP162_EinReiterEineFrage, BOTH], // 0.16.2 Abnahme: jeder Abschnitt steht an genau einem Ort im Hub
   [ablaufP170_KarteQuest, BOTH], // 0.17.0 Auf der Karte zeigen: Quest-Schritt, eigener und fremder Punkt, Kampf, erledigt
   [ablaufP170_KarteOhneSchnittstelle, ["modern"]], // 0.17.0 ohne C_Map
