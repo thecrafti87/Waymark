@@ -1648,11 +1648,22 @@ local function change(name)
   local entry = { name = name, click = M.clickDepth > 0, combat = W.inCombat == true }
   M.changes[#M.changes + 1] = entry
   M.changeCount[name] = (M.changeCount[name] or 0) + 1
-  if not entry.click then violation("Veränderung ohne Klick: " .. name) end
+  -- M.autoAllowed[name] = true: nur der Test des automatischen Munitionskaufs (der Spieler hat ihn ausdrücklich gewünscht) erlaubt einen Kauf ohne Klick
+  if not entry.click and not (M.autoAllowed and M.autoAllowed[name]) then violation("Veränderung ohne Klick: " .. name) end
   if entry.combat then violation("Veränderung im Kampf: " .. name) end
 end
 
-local function firstFreeBagSlot()
+local function firstFreeBagSlot(preferFamily)
+  -- Munition landet zuerst im passenden Köcher bzw. Beutel (M.freeFamily[tasche] = 1 Pfeile, 2 Kugeln), wie im Spiel
+  if preferFamily and M.freeFamily then
+    for bag = 1, 4 do
+      if M.freeFamily[bag] == preferFamily then
+        for slot = 1, W.bagSize[bag] or 0 do
+          if not (W.bags[bag] and W.bags[bag][slot]) then return bag, slot end
+        end
+      end
+    end
+  end
   for bag = 0, 4 do
     for slot = 1, W.bagSize[bag] or 0 do
       if not (W.bags[bag] and W.bags[bag][slot]) then return bag, slot end
@@ -1800,7 +1811,7 @@ function M.installMerchantAndMail(opts)
       if quantity <= 0 then return end
       e.available = e.available - quantity
     end
-    local bag, slot = firstFreeBagSlot()
+    local bag, slot = firstFreeBagSlot(def.classID == 6 and (def.subclassID == 2 and 1 or 2) or nil)
     if not bag then return end
     W.player.money = W.player.money - cost
     W.bags[bag] = W.bags[bag] or {}

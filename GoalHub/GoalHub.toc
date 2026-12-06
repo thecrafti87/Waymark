@@ -82,6 +82,7 @@ Reminders\Lockouts.lua
 Reminders\Upkeep.lua
 Reminders\Ammo.lua
 Reminders\AmmoMemory.lua
+Actions\AmmoBuyer.lua
 Reminders\XpBuffs.lua
 Timing.lua
 Planner.lua

@@ -2953,6 +2953,25 @@ local function toggleAct(name)
   Hub.refresh()
 end
 
+-- 0.20.0: Munition automatisch nachkaufen (Einstellungen in ns.db.settings.ammoBuy, siehe Actions/AmmoBuyer.lua)
+local function toggleAmmoBuy()
+  ns.AmmoBuyer.set("enabled", not ns.AmmoBuyer.enabled())
+  Hub.refreshMenu()
+  Hub.refresh()
+end
+
+-- Übernimmt ein Geldfeld ("maxCopper" oder "reserve"); versteht GoalHub die Eingabe nicht, sagt es das und zeigt wieder den alten Wert
+function Hub.commitAmmoLimit(key, box)
+  if not box then
+    return
+  end
+  local ok, text = Compat.callMethod(box, "GetText")
+  if not (ok and ns.AmmoBuyer.setLimit(key, text)) then
+    ns.print(L.setAmmoBad)
+  end
+  Compat.callMethod(box, "SetText", ns.AmmoBuyer.limitText(key))
+end
+
 local REMINDERS = {
   { "mail", "remMail", "remMailWhy" },
   { "cooldowns", "remCooldowns", "remCooldownsWhy" },
@@ -3355,6 +3374,39 @@ local function buildRefinedMenu()
       toggleAct(name)
     end, nil)
   end
+  -- Munition automatisch nachkaufen (0.20.0): Schalter, darunter zwei Geldfelder
+  local function moneyRow(col, key, name, tip)
+    local text = newText(col, "bodyStrong", col.width - 26 - 100)
+    local box = newEdit(col.parent, 96, 14, nil)
+    set.labels[name] = text
+    attachTip(box, function()
+      return L[tip]
+    end)
+    box:SetScript("OnEnterPressed", function(self)
+      Compat.callMethod(self, "ClearFocus")
+      ns.safe("hub:ammolimit", Hub.commitAmmoLimit, key, self)
+    end)
+    box:SetScript("OnEditFocusLost", function(self)
+      ns.safe("hub:ammolimit", Hub.commitAmmoLimit, key, self)
+    end)
+    add(col, function(y)
+      place(col, text, 26, y + 4)
+      place(col, box, col.width - 96, y)
+      return math.max(26, textHeight(text, 14) + 8)
+    end)
+    return box
+  end
+  set.ammoBuy = checkRow(helps, "ammoBuy", toggleAmmoBuy, "setAmmoBuyTip")
+  set.ammoMax = moneyRow(helps, "maxCopper", "ammoMax", "setAmmoMaxWhy")
+  set.ammoKeep = moneyRow(helps, "reserve", "ammoKeep", "setAmmoKeepWhy")
+  do
+    local why = newText(helps, "note", helps.width - 26)
+    set.whys.ammoLimits = why
+    add(helps, function(y)
+      place(helps, why, 26, y)
+      return textHeight(why, 24) + 9
+    end)
+  end
   set.drops = checkRow(more, "drops", toggleDrops, "setDropsTip")
   set.fastScan = checkRow(more, "fastScan", toggleFastScan, nil)
   set.obsolete = checkRow(more, "obsolete", toggleObsolete, "setObsoleteTip")
@@ -3366,7 +3418,7 @@ end
 -- Die Sätze und Überschriften, die es nur im Fenster von "Veredelt" gibt
 local function refreshRefinedMenu(set)
   set.pageTabs[1].goalhubLabel:SetText(L.setPageWindow)
-  set.pageTabs[2].goalhubLabel:SetText(string.format(L.setPageHelps, #REMINDERS + #ACTS + 4))
+  set.pageTabs[2].goalhubLabel:SetText(string.format(L.setPageHelps, #REMINDERS + #ACTS + 5))
   set.toolsHeading:SetText(L.setTools)
   set.roleLabel:SetText(L.setRoleLabel) -- hier kurzer Name, der Satz steht wie bei allen anderen darunter
   set.whys.language:SetText(L.menuLanguageTip)
@@ -3464,6 +3516,20 @@ function Hub.refreshMenu()
     set.labels[act[1]]:SetText(L[act[2]])
     setChecked(set.acts[act[1]], ns.Act.enabled(act[1]))
     set.whys[act[1]]:SetText(L[act[3]])
+  end
+  if set.ammoBuy then
+    set.labels.ammoBuy:SetText(L.setAmmoBuy)
+    setChecked(set.ammoBuy, ns.AmmoBuyer.enabled())
+    set.whys.ammoBuy:SetText(L.setAmmoBuyWhy)
+    set.labels.ammoMax:SetText(L.setAmmoMax)
+    set.whys.ammoLimits:SetText(L.setAmmoLimitsWhy)
+    set.labels.ammoKeep:SetText(L.setAmmoKeep)
+    for box, key in pairs({ [set.ammoMax] = "maxCopper", [set.ammoKeep] = "reserve" }) do
+      local okFocus, focused = Compat.callMethod(box, "HasFocus")
+      if not (okFocus and focused == true) then
+        Compat.callMethod(box, "SetText", ns.AmmoBuyer.limitText(key))
+      end
+    end
   end
   for _, rem in ipairs(REMINDERS) do
     set.labels[rem[1]]:SetText(L[rem[2]])
