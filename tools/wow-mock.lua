@@ -2349,6 +2349,23 @@ local function installCommon()
   if not M.opts.noChatFrameUtil then
     ChatFrameUtil = { InsertLink = function(link) M.insertedLinks[#M.insertedLinks + 1] = link return false end }
   end
+  -- Chat-Filter (0.21.0): Annahme für Forever: ChatFrame_AddMessageEventFilter wie in Retail; Probe ohne mit opts.noChatFilter
+  M.chatFilters = {}
+  if not M.opts.noChatFilter then
+    function ChatFrame_AddMessageEventFilter(event, fn)
+      M.chatFilters[event] = M.chatFilters[event] or {}
+      table.insert(M.chatFilters[event], fn)
+    end
+  end
+  function M.runChatFilters(event, msg, author)
+    local list = M.chatFilters[event] or {}
+    for _, fn in ipairs(list) do
+      local r = { fn({}, event, msg, author, "", "", "", 0) }
+      if r[1] then return nil end
+      msg = r[2]
+    end
+    return msg
+  end
   function OpenAllBags() M.bagsOpened = (M.bagsOpened or 0) + 1 end
   Minimap = createFrame("Frame", "Minimap")
   TRADE_SKILLS = "Berufe"

@@ -2421,6 +2421,8 @@ local es = {
   setAmmoKeep = "Dejar siempre al menos",
   setAmmoKeepWhy = "Este dinero siempre te queda después de comprar. Por ejemplo: 50s, 1g o 1g 50s.",
   setAmmoLimitsWhy = "Entrada, por ejemplo: 10g, 50s, 1g 50s (oro, plata).",
+  setWhisper = "Susurros en colores",
+  setWhisperWhy = "Cada persona que te susurra o a quien susurras recibe su propio color fijo. Así ves enseguida quién escribe.",
   setAmmoBad = "No lo he entendido. Escribe el dinero así: 10g, 50s o 1g 50s (g = oro, s = plata).",
   diagAmmoBuy = "Compra automática de munición",
   diagAmmoBuyNever = "Ninguna visita a un vendedor desde el inicio.",
