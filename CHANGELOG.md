@@ -4,6 +4,20 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.20.0 – 06.12.2026 – Sammel- und Bastelliste, Beruf skillen, Munition automatisch kaufen
+
+- Neu: „Sammel- und Bastelliste“ (Kachel im Ziel-Assistenten, früher „Raid-Vorrat“). Du stellst ein Ziel aus Einträgen zusammen, zum Beispiel 30× Elementarerde sammeln oder 4× Großer Naturschutztrank herstellen.
+  - Beim Herstellen rechnet GoalHub die Zutaten aus, auch für Zwischenprodukte (bis zwei Ebenen tief), und zeigt Bestand über alle Charaktere und was noch fehlt.
+  - Die Rezepte kommen aus deinem eigenen Berufsfenster (einmal öffnen genügt, auch auf Twinks). Kennt GoalHub ein Rezept nicht, trägst du die Zutaten von Hand ein; das geht dem Berufsfenster vor.
+  - Gegenstände fügst du per Umschalt-Klick, Nummer oder Namenssuche hinzu. Die Suche findet, was du besitzt oder was in deinen Rezepten vorkommt. Ziehen aus der Tasche geht noch nicht.
+  - Der Raid-Teil (Anlass, Rolle) bleibt über den Knopf „Für einen Raid“ erhalten. Alte Raid-Vorräte laufen weiter.
+- Neu: „Beruf skillen“ im Reiter Heute und als nächster Schritt im Berufsziel, für Kürschnerei, Lederverarbeitung, Kochen und Angeln. GoalHub nennt, wo und womit du jetzt am besten steigerst, dazu zwei Alternativen, den Kartenpunkt und rechtzeitig den nächsten Trainer.
+  - Die Routen sind selbst zusammengestellt aus Spielregeln und eigenem Wissen, nicht aus Datenbanken übernommen. Gebiete, Tierstufen und Rezeptgrenzen sind Annahmen und als „im Spiel nicht geprüft“ gekennzeichnet.
+- Neu: Jäger kaufen beim Händler von selbst Munition. GoalHub füllt Köcher oder Munitionsbeutel mit der besten Munition, die du benutzen kannst.
+  - Nie im Kampf, höchstens 10 Gold je Besuch (einstellbar), nie mehr als 20 % deines Geldes, und mindestens 50 Silber bleiben übrig (einstellbar).
+  - Abschaltbar in den Einstellungen unter „Erinnerungen & Hilfen“ (nur im Aussehen „Veredelt“). Die Diagnose zeigt, was beim letzten Besuch passiert ist.
+- Nur außerhalb des Spiels geprüft. Im Spiel ungeprüft: Umschalt-Klick ins Suchfeld, Rezepte aus echten Berufsfenstern, alle Skillrouten-Daten, der Kauf selbst (Waffen- und Taschenarten, Kaufmengen).
+
 ## 0.19.1 – 04.12.2026 – Händler beim Besuch merken
 
 - Öffnest du das Fenster eines Händlers, der Pfeile oder Kugeln verkauft, merkt GoalHub ihn sich mit Ort und Munitionsart. So füllt sich die lückenhafte Händlerliste von selbst. Gemerkt wird für alle Charaktere des Kontos, die Meldung im Chat bekommen nur Jäger.
