@@ -4,6 +4,14 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.21.0 – 06.12.2026 – Flüstern in Farben
+
+- Neu: Flüstern in Farben. Jede Person, die dir flüstert oder der du flüsterst, bekommt eine eigene, feste Farbe für den Nachrichtentext (auch Battle.net). So siehst du sofort, wer schreibt. Der Name selbst bleibt in der üblichen Farbe.
+- Im Kampf und bei gesperrten Werten bleibt jede Nachricht unverändert. Links in der Nachricht bleiben anklickbar.
+- Abschaltbar unter Einstellungen → „Erinnerungen & Hilfen“ → „Flüstern in Farben“ (nur im Aussehen „Veredelt“, im klassischen Menü fehlt der Platz).
+- Der Knopf an der Sammel- und Bastelliste heißt jetzt „Liste bearbeiten“ statt „Vorrat bearbeiten“.
+- Nur außerhalb des Spiels geprüft. Im Spiel ungeprüft: ob Forever den Chat-Filter wie Retail anbietet.
+
 ## 0.20.0 – 06.12.2026 – Sammel- und Bastelliste, Beruf skillen, Munition automatisch kaufen
 
 - Neu: „Sammel- und Bastelliste“ (Kachel im Ziel-Assistenten, früher „Raid-Vorrat“). Du stellst ein Ziel aus Einträgen zusammen, zum Beispiel 30× Elementarerde sammeln oder 4× Großer Naturschutztrank herstellen.

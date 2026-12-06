@@ -108,10 +108,10 @@ local function filter(self, event, msg, author, ...)
     if not Whisper.enabled() or ns.inCombat() then
       return nil
     end
-    if type(msg) ~= "string" or msg == "" or type(author) ~= "string" then
-      return nil
-    end
     if Compat.isSecret(msg) or Compat.isSecret(author) then
+      return nil -- geheime Werte nie lesen oder vergleichen
+    end
+    if type(msg) ~= "string" or msg == "" or type(author) ~= "string" then
       return nil
     end
     local hex = Whisper.colorFor(author)
