@@ -37,7 +37,7 @@ ns.ProfessionRouteData = {
   professions = {
     skinning = { skill = 393, de = "Kürschnerei", en = "Skinning", secondary = false, sicher = true },
     leatherworking = { skill = 165, de = "Lederverarbeitung", en = "Leatherworking", secondary = false, sicher = true },
-    cooking = { skill = 185, de = "Kochkunst", en = "Cooking", secondary = true, sicher = true },
+    cooking = { skill = 185, de = "Kochkunst", en = "Cooking", alias = { "Kochen" }, secondary = true, sicher = true },
     fishing = { skill = 356, de = "Angeln", en = "Fishing", secondary = true, sicher = true },
   },
   -- Trainer: Städte je Fraktion, ob die Stufe ein Buch oder eine Quest braucht (book/quest: Gegenstands- oder Fragenummer, 0 = unbekannt)

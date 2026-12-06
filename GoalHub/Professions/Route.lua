@@ -31,6 +31,11 @@ function Route.keyOf(what)
       if lower == string.lower(p.de) or lower == string.lower(p.en) then
         return key
       end
+      for _, alias in ipairs(p.alias or {}) do
+        if lower == string.lower(alias) then
+          return key
+        end
+      end
     end
   end
   return nil
