@@ -9230,7 +9230,7 @@ function ablaufV1_Veredelt(env) {
     out.count = #out.checks
     return out end)()`);
   same("V1 19 Häkchen, 6 Knöpfe, kein Satz fehlt", [info.count, info.buttons, Array.isArray(info.empty) ? info.empty : Object.values(info.empty)], [19, 6, []]);
-  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (16)"]);
+  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (17)"]);
   e.exec("local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
   same("V1 zweites Lesezeichen zeigt die zweite Seite", e.ev("{ ns.Hub.ui.settings.pages[1]:IsShown(), ns.Hub.ui.settings.pages[2]:IsShown() }"), [false, true]);
   for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
@@ -20545,6 +20545,74 @@ function ablaufAB_Keiner(env) {
   env.clean("AB keiner");
 }
 
+function ablaufAB_Einstellung(env) {
+  munSetup(env);
+  // Geld lesen und schreiben: was verstanden wird, und was nicht
+  const parse = (text) => env.ev(`ns.AmmoBuyer.parseMoney(${JSON.stringify(text)}) or false`);
+  same("AB Geld lesen: 10g, 50s, 1g 50s, 2,5g, 7 (Gold), 12c", [parse("10g"), parse("50s"), parse("1g 50s"), parse("2,5g"), parse("7"), parse("12c")], [100000, 5000, 15000, 25000, 70000, 12]);
+  same("AB Geld lesen: Unsinn wird abgelehnt", ["abc", "-5", "1.5.2", "", "   ", "10 g 5", "99999g", "g"].map(parse), [false, false, false, false, false, false, false, false]);
+  same("AB Geld zeigen: 10g, 50s, 1g 50s", env.ev("{ ns.AmmoBuyer.formatMoney(100000), ns.AmmoBuyer.formatMoney(5000), ns.AmmoBuyer.formatMoney(15000), ns.AmmoBuyer.formatMoney(0) }"), ["10g", "50s", "1g 50s", "0g"]);
+  abReset(env);
+  same("AB Standard: an, 10g, 50s", env.ev("(function() local c = ns.AmmoBuyer.config() return { c.enabled, ns.AmmoBuyer.limitText('maxCopper'), ns.AmmoBuyer.limitText('reserve') } end)()"), [true, "10g", "50s"]);
+  same("AB Eingabe übernommen", env.ev("{ ns.AmmoBuyer.setLimit('maxCopper', '2g'), ns.AmmoBuyer.config().maxCopper, ns.AmmoBuyer.setLimit('reserve', '1g 20s'), ns.AmmoBuyer.config().reserve }"), [true, 20000, true, 12000]);
+  same("AB ungültige Eingabe ändert nichts", env.ev("{ ns.AmmoBuyer.setLimit('maxCopper', 'viel'), ns.AmmoBuyer.setLimit('nope', '1g'), ns.AmmoBuyer.config().maxCopper }"), [false, false, 20000]);
+  // Das Feld: ungültiger Text -> ein Satz, das Feld zeigt wieder den alten Wert
+  env.exec("Mock.clearChat() Mock.fakeBox = { text = 'viel', GetText = function(s) return s.text end, SetText = function(s, t) s.text = t end } ns.Hub.commitAmmoLimit('maxCopper', Mock.fakeBox)");
+  ok("AB ungültige Eingabe im Feld: ein Satz, altes Feld zurück", /nicht verstanden|did not understand/.test(env.chat()) && env.ev("Mock.fakeBox.text") === "2g", [env.chat(), env.ev("Mock.fakeBox.text")]);
+  env.exec("Mock.clearChat() Mock.fakeBox.text = '3g' ns.Hub.commitAmmoLimit('maxCopper', Mock.fakeBox)");
+  same("AB gültige Eingabe im Feld: gespeichert, still", [env.ev("ns.AmmoBuyer.config().maxCopper"), env.chat().includes("verstanden") || env.chat().includes("understand")], [30000, false]);
+  // Das Fenster (nur im Aussehen "Veredelt" gibt es das Lesezeichen)
+  abReset(env);
+  env.exec("ns.Hub.openMenu()");
+  if (env.ev("ns.Hub.ui.settings ~= nil and ns.Hub.ui.settings.ammoBuy ~= nil")) {
+    env.exec("ns.Hub.refreshMenu()");
+    same("AB Fenster: Raute an, Felder zeigen 10g und 50s", env.ev("(function() local s = ns.Hub.ui.settings return { ns.Hub.isChecked(s.ammoBuy), s.ammoMax:GetText(), s.ammoKeep:GetText() } end)()"), [true, "10g", "50s"]);
+    ok("AB Fenster: Beschriftung und Satz stehen da", env.ev("(function() local s = ns.Hub.ui.settings return { s.labels.ammoBuy:GetText(), s.whys.ammoBuy:GetText(), s.whys.ammoLimits:GetText() } end)()").every((t) => t && t.length > 10));
+    ok("AB Fenster: der Satz nennt die Grenze und 'nie im Kampf'", /Nie im Kampf/.test(env.ev("ns.Hub.ui.settings.whys.ammoBuy:GetText()")) || /Never in combat/.test(env.ev("ns.Hub.ui.settings.whys.ammoBuy:GetText()")));
+    env.exec("ns.Hub.ui.settings.ammoMax:SetText('5g') ns.Hub.ui.settings.ammoMax:GetScript('OnEnterPressed')(ns.Hub.ui.settings.ammoMax)");
+    same("AB Fenster: Eingabe im Feld wird übernommen", env.ev("ns.AmmoBuyer.config().maxCopper"), 50000);
+    env.exec("ns.Hub.ui.settings.ammoKeep:SetText('kaputt') ns.Hub.ui.settings.ammoKeep:GetScript('OnEditFocusLost')(ns.Hub.ui.settings.ammoKeep)");
+    same("AB Fenster: ungültig -> altes Feld zurück", [env.ev("ns.Hub.ui.settings.ammoKeep:GetText()"), env.ev("ns.AmmoBuyer.config().reserve")], ["50s", 5000]);
+    env.exec("ns.AmmoBuyer.set('enabled', false) ns.Hub.refreshMenu()");
+    same("AB Fenster: Raute aus", env.ev("ns.Hub.isChecked(ns.Hub.ui.settings.ammoBuy)"), false);
+    env.exec("ns.Hub.ui.menu:Hide()");
+  }
+  // Diagnose: noch kein Besuch, dann der letzte Kauf, dann der Grund
+  abReset(env);
+  const diag = () => env.ev("(function() for _, l in ipairs(ns.Diagnose.run(true)) do if l.id == 'ammo:buy' then return l.detail end end return '' end)()");
+  ok("AB Diagnose: noch kein Besuch", /noch kein Händlerbesuch|No vendor visit/.test(diag()), diag());
+  abVisit(env, AB_ARROWS);
+  ok("AB Diagnose: letzter Kauf mit Menge, Namen und Kosten", /(Zuletzt gekauft|Last purchase): 3800× Gezackte Pfeile/.test(diag()), diag());
+  abReset(env, { weapon: null });
+  abVisit(env, AB_ARROWS);
+  ok("AB Diagnose: Grund, warum nichts gekauft wurde", /(keine Fernkampfwaffe|no ranged weapon)/.test(diag()), diag());
+  // Der Abschnitt "Munition kaufen" nennt den Selbstkauf, solange er an ist
+  abReset(env);
+  env.exec("Mock.world.ammo = 150 ns.Upkeep.check() ns.Hub.refresh()");
+  env.openWin("stock");
+  ok("AB Abschnitt: Hinweis auf den Selbstkauf", /automatisch nachgekauft|bought automatically/.test(munNotes(env)), munNotes(env));
+  env.exec("ns.AmmoBuyer.set('enabled', false) ns.Reminders.invalidate() ns.Ammo.refresh() ns.Hub.refresh()"); env.openWin("stock");
+  ok("AB Abschnitt: ausgeschaltet, kein Hinweis", !/automatisch nachgekauft|bought automatically/.test(munNotes(env)), munNotes(env));
+  env.clean("AB Einstellung");
+}
+
+function ablaufAB_NebenbeiGeld(env) {
+  munSetup(env);
+  // Der Plunder-Verkauf bringt mitten im Kauf mehr Geld, als der Kauf kostet: der Kauf gilt trotzdem als gelungen (Munitionsbestand zählt)
+  abReset(env);
+  env.exec("ns.after(1.2, function() Mock.world.player.money = Mock.world.player.money + 50000 end)");
+  abVisit(env, AB_ARROWS);
+  ok("AB Geld nebenbei: Kauf gemeldet, nicht 'abgelehnt'", /(Munition gekauft|Bought ammo)/.test(env.chat()) && !/(abgelehnt|refused)/.test(env.chat()), env.chat());
+  same("AB Geld nebenbei: Ergebnis stimmt", env.ev("(function() local l = ns.AmmoBuyer.last return { l.bought, l.failed == true } end)()"), [3800, false]);
+  // Lehnt das Spiel den Kauf ab und Geld kommt nebenbei, steht kein Erfolg im Chat
+  abReset(env);
+  env.exec("Mock.opts.buyRefuse = true ns.after(1.2, function() Mock.world.player.money = Mock.world.player.money + 50000 end)");
+  abVisit(env, AB_ARROWS);
+  ok("AB Spiel lehnt ab: kein Erfolg, ein Satz", !/(Munition gekauft|Bought ammo)/.test(env.chat()) && /(abgelehnt|refused)/.test(env.chat()), env.chat());
+  env.exec("Mock.opts.buyRefuse = nil");
+  env.clean("AB nebenbei");
+}
+
 // ---------------------------------------------------------------------------
 // 0.17.0 Baustein 1: Auf der Karte zeigen (Kartenpunkt)
 // ---------------------------------------------------------------------------
@@ -21887,6 +21955,8 @@ const PLAN = [
   [ablaufAB_Voll, BOTH],
   [ablaufAB_Grenzen, BOTH],
   [ablaufAB_Keiner, BOTH],
+  [ablaufAB_Einstellung, BOTH],
+  [ablaufAB_NebenbeiGeld, BOTH],
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],

@@ -291,7 +291,7 @@ local STATIONS = {
     -- "Veredelt": das zweite Lesezeichen der Einstellungen
     key = "menu_helps", hub = true, optional = true, -- gibt es nur in "Veredelt": sonst gar nicht erst in der Liste
     title = function()
-      return string.format(L.setPageHelps, 16)
+      return string.format(L.setPageHelps, 17)
     end,
     available = function()
       return Theme.refined()

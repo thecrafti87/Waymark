@@ -13,7 +13,6 @@ local ADDON, ns = ...
 -- Annahmen, im Spiel prüfen: Fernkampfplatz 18, Munitionsplatz 0; Gegenstandsklasse 2 (Waffe), Unterklasse 2 Bogen, 3 Gewehr,
 -- 18 Armbrust; Munition ist Klasse 6, Unterklasse 2 Pfeil, 3 Kugel; Taschenart Bit 1 = Köcher, Bit 2 = Munitionsbeutel;
 -- BuyMerchantItem(platz, menge) kauft "menge" Stück (nicht Bündel) und höchstens einen Stapel je Aufruf.
--- Texte stehen vorläufig hier (de/en); sie wandern im zweiten Schritt in Locale*.
 
 local Compat = ns.Compat
 local Act = ns.Act
@@ -40,22 +39,17 @@ local ARROW, BULLET = 2, 3
 local WEAPON_KIND = { [2] = "arrows", [3] = "bullets", [18] = "arrows" } -- Bogen, Gewehr, Armbrust
 local AMMO_SUBCLASS = { arrows = ARROW, bullets = BULLET }
 
-local TEXT = {
-  ammoBuyBought = { de = "Munition gekauft: %d× %s für %s.", en = "Bought ammo: %d× %s for %s." },
-  ammoBuyStopped = { de = "Der Munitionskauf wurde unterbrochen (Fenster zu, Kampf oder anderes Fenster).",
-    en = "The ammo purchase was interrupted (window closed, combat or another window)." },
-  ammoBuyLimit = { de = "Die Höchstgrenze für diesen Besuch ist erreicht (%s). Der Köcher ist noch nicht ganz voll.",
-    en = "The spending limit for this visit is reached (%s). Your quiver is not completely full yet." },
-  ammoBuyNoMoney = { de = "Zu wenig Gold für Munition: Nach der Rücklage (%s) bleibt nichts zum Ausgeben.",
-    en = "Not enough gold for ammo: nothing is left to spend after the reserve (%s)." },
-  ammoBuyFailed = { de = "Das Spiel hat den Munitionskauf abgelehnt.", en = "The game refused the ammo purchase." },
+local L = ns.L
+
+-- Grund -> Textschlüssel (Locale): für die Diagnose und die Anzeige des letzten Besuchs
+local REASON_TEXT = {
+  off = "ammoWhyOff", combat = "ammoWhyCombat", notHunter = "ammoWhyNotHunter", noWeapon = "ammoWhyNoWeapon",
+  unclearKind = "ammoWhyUnclear", unreadable = "ammoWhyUnreadable", noOffer = "ammoWhyNoOffer", full = "ammoWhyFull",
+  noMoney = "ammoWhyNoMoney", limit = "ammoWhyLimit", failed = "ammoWhyFailed", stopped = "ammoWhyStopped",
 }
-Buyer.TEXT = TEXT
 
 local function say(key, ...)
-  local entry = TEXT[key]
-  local text = entry and (entry[ns.lang == "de" and "de" or "en"] or entry.en) or key
-  ns.print(string.format(text, ...))
+  ns.print(string.format(L[key], ...))
 end
 
 ---------------------------------------------------------------------------
@@ -92,6 +86,92 @@ function Buyer.set(key, value)
     ns.db.settings.ammoBuy = {}
   end
   ns.db.settings.ammoBuy[key] = value
+end
+
+-- Geld aus einer Eingabe: "10g", "50s", "1g 50s", "2,5g"; eine Zahl allein zählt als Gold. Liefert Kupfer oder nil (nicht verstanden).
+function Buyer.parseMoney(text)
+  if type(text) ~= "string" then
+    return nil
+  end
+  local rest = string.lower(string.gsub(text, "^%s+", ""))
+  rest = string.gsub(rest, "%s+$", "")
+  if rest == "" then
+    return nil
+  end
+  local total, parts = 0, 0
+  local UNIT = { g = 10000, s = 100, c = 1, k = 1 }
+  while rest ~= "" do
+    local number, unit, tail = string.match(rest, "^(%d+[%.,]?%d*)%s*([gsck]?)%s*(.*)$")
+    if not number then
+      return nil
+    end
+    local value = tonumber((string.gsub(number, ",", ".")))
+    if not value or (unit == "" and (parts > 0 or tail ~= "")) then
+      return nil -- eine Zahl ohne Einheit nur allein
+    end
+    total = total + value * (UNIT[unit] or 10000)
+    parts = parts + 1
+    rest = tail
+  end
+  if total ~= total or total < 0 or total > 100000000 then
+    return nil -- höchstens 10000 Gold
+  end
+  return math.floor(total + 0.5)
+end
+
+-- Die Schreibweise für Eingabefelder: "10g", "50s", "1g 50s"
+function Buyer.formatMoney(copper)
+  local gold, silver, rest = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+  local out = {}
+  if gold > 0 then
+    out[#out + 1] = gold .. "g"
+  end
+  if silver > 0 then
+    out[#out + 1] = silver .. "s"
+  end
+  if rest > 0 then
+    out[#out + 1] = rest .. "c"
+  end
+  return #out > 0 and table.concat(out, " ") or "0g"
+end
+
+-- Das Feld im Einstellungsfenster: Text für "maxCopper" oder "reserve"
+function Buyer.limitText(key)
+  return Buyer.formatMoney(Buyer.config()[key])
+end
+
+-- Übernimmt eine Eingabe für "maxCopper" oder "reserve". Liefert true, oder false, wenn der Text nicht verstanden wurde (nichts ändert sich).
+function Buyer.setLimit(key, text)
+  if key ~= "maxCopper" and key ~= "reserve" then
+    return false
+  end
+  local copper = Buyer.parseMoney(text)
+  if not copper then
+    return false
+  end
+  Buyer.set(key, copper)
+  return true
+end
+
+function Buyer.enabled()
+  return Buyer.config().enabled
+end
+
+-- Ein Satz zum letzten Besuch (für die Diagnose)
+function Buyer.lastText()
+  local last = Buyer.last
+  if not last then
+    return L.diagAmmoBuyNever
+  end
+  if (last.bought or 0) > 0 then
+    local text = string.format(L.diagAmmoBuyDone, last.bought, last.name or "?", ns.formatMoney(last.cost or 0))
+    if last.stopped then
+      text = text .. " (" .. L.ammoWhyStopped .. ")"
+    end
+    return text
+  end
+  local reason = last.reason or (last.failed and "failed") or (last.stopped and "stopped") or "full"
+  return string.format(L.diagAmmoBuyNone, L[REASON_TEXT[reason] or "ammoWhyFull"])
 end
 
 ---------------------------------------------------------------------------
@@ -289,11 +369,17 @@ end
 
 local function finish(plan, state, completed)
   Buyer.busy = false
-  -- Das Spiel meldet den Geldabzug erst einen Augenblick später. Hat der Kauf nichts gekostet (Vorrat leer, Spiel lehnte ab), steht kein Erfolg im Chat.
+  -- Das Spiel meldet Bestand und Geld erst einen Augenblick später. Hat der Kauf weder Munition gebracht noch Geld gekostet (Vorrat leer, Spiel lehnte ab),
+  -- steht kein Erfolg im Chat. Verdient der Spieler nebenbei Geld (Plunder-Verkauf), zählt der Munitionsbestand: erst beides zusammen sagt "abgelehnt".
   ns.after(0.5, function()
-    local now = Compat.copper()
-    if state.bought > 0 and plan.money and now and now >= plan.money then
-      state.bought, state.spent, state.failed = 0, 0, true
+    if state.bought > 0 then
+      local now, count = Compat.copper(), Compat.itemCount(plan.offer.id)
+      local gotAmmo = count ~= nil and plan.have ~= nil and count > plan.have
+      local paid = now ~= nil and plan.money ~= nil and plan.money - now >= state.spent / 2
+      local knowable = (count ~= nil and plan.have ~= nil) or (now ~= nil and plan.money ~= nil)
+      if knowable and not gotAmmo and not paid then
+        state.bought, state.spent, state.failed = 0, 0, true
+      end
     end
     Buyer.last = {
       kind = plan.kind, id = plan.offer.id, name = plan.offer.name, bought = state.bought, cost = state.spent,
@@ -332,6 +418,7 @@ function Buyer.run()
     return
   end
   local offer = plan.offer
+  plan.have = Compat.itemCount(offer.id) -- Bestand vor dem Kauf (zum Gegenprüfen)
   local state = { bought = 0, spent = 0, limited = plan.limited, failed = false }
   local guard = Act.sessionGuard({ module = Buyer, frame = "MerchantFrame", own = "merchant" })
   Buyer.busy = true

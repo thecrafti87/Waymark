@@ -286,6 +286,15 @@ local function stepAmmo()
   add("ammo:vendors", "open", L.diagAmmo .. ": " .. string.format(L.ammoCount, ns.Ammo.counts()))
 end
 
+-- Automatischer Munitionskauf: der letzte Besuch oder der Grund, warum nichts gekauft wurde
+local function stepAmmoBuy()
+  if not ns.AmmoBuyer then
+    add("ammo:buy", "missing", L.diagAddonNotLoaded)
+    return
+  end
+  add("ammo:buy", "open", L.diagAmmoBuy .. ": " .. ns.AmmoBuyer.lastText())
+end
+
 -- Die Namen der Werte, die das Spiel für die angelegten Gegenstände nennt (nur Namen, höchstens 40):
 -- so lässt sich im Spiel prüfen, welche ITEM_MOD_-Namen Forever nutzt
 local function stepItemStats()
@@ -360,6 +369,7 @@ local STEPS = {
   { "pawn", stepPawn },
   { "drops", stepDrops },
   { "ammo", stepAmmo },
+  { "ammoBuy", stepAmmoBuy },
   { "stats", stepItemStats },
   { "events", stepEvents },
   { "showcase", stepShowcase },

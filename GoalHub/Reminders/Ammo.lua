@@ -475,6 +475,9 @@ function Ammo.entries(entries)
   end
   entries[#entries + 1] = { kind = "heading", tone = "ochre", text = ns.Hub.headingText(L.ammoHeading, L.ammoHeadingCaps), ammo = true }
   ns.Hub.explainNote(entries, L.ammoExplain)
+  if ns.AmmoBuyer and ns.AmmoBuyer.enabled() then
+    entries[#entries + 1] = { kind = "note", text = L.ammoAutoNote } -- der Händlerbesuch füllt den Köcher von selbst
+  end
   if result.noPlace then
     entries[#entries + 1] = { kind = "note", text = L.ammoNoPlace }
     return
