@@ -2005,6 +2005,60 @@ function Compat.inventoryQuality(slot)
   return nil
 end
 
+-- Lese-Helfer für den Munitionskauf (Actions/AmmoBuyer.lua). Alle liefern nil, wenn das Spiel etwas nicht sagt oder verbirgt.
+-- Annahme, im Spiel prüfen: Fernkampf-Platz 18, Munitions-Platz 0 (wie in Reminders/Ammo.lua); GetContainerNumFreeSlots liefert als
+-- zweiten Wert die Taschenart (Bit 1 = Köcher für Pfeile, Bit 2 = Munitionsbeutel für Kugeln).
+function Compat.bagFamily(bag)
+  local kind, _, family = tryBoth("C_Container.GetContainerNumFreeSlots", "GetContainerNumFreeSlots", bag)
+  if kind then
+    return num(family)
+  end
+  return nil
+end
+
+-- Ausgerüstete Fernkampfwaffe: Gegenstandsnummer, Klasse, Unterklasse (2 Bogen, 3 Gewehr, 18 Armbrust, 19 Zauberstab ...) oder nil
+function Compat.rangedWeapon()
+  local ok, id = try("GetInventoryItemID", "player", 18)
+  id = ok and num(id) or nil
+  if not id then
+    return nil
+  end
+  local classID, subclassID = Compat.itemClass(id)
+  if not classID then
+    return nil
+  end
+  return id, classID, subclassID
+end
+
+-- Angelegte Munition: Gegenstandsnummer und Anzahl (0, wenn nichts liegt), oder nil, wenn das Spiel es nicht sagt
+function Compat.ammoEquipped()
+  local okID, id = try("GetInventoryItemID", "player", 0)
+  local okCount, count = try("GetInventoryItemCount", "player", 0)
+  if not okID or not okCount or isSecret(id) or isSecret(count) then
+    return nil
+  end
+  id, count = num(id), num(count)
+  if id == nil then
+    return 0, 0
+  end
+  if count == nil then
+    return nil
+  end
+  return id, count
+end
+
+-- Stufe des Spielers oder nil
+function Compat.playerLevel()
+  local ok, level = try("UnitLevel", "player")
+  return ok and num(level) or nil
+end
+
+-- Geld des Spielers in Kupfer oder nil
+function Compat.copper()
+  local ok, money = try("GetMoney")
+  return ok and num(money) or nil
+end
+
 -- Die Leer-Textur eines Platzes (aus GetInventorySlotInfo("HeadSlot") usw.): Dateipfad oder nil
 function Compat.inventoryEmptyTexture(slotName)
   local ok, _, tex = try("GetInventorySlotInfo", slotName)

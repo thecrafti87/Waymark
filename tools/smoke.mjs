@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Actions/AmmoBuyer.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -4752,7 +4752,7 @@ function ablaufH7_Schalter(env) {
   env.exec(JUNK_ITEMS + BANK_ITEMS(env.variant));
   const registered = (event) => env.ev(`(function() local n = 0 for _, f in ipairs(Mock.frames) do if f._events[${JSON.stringify(event)}] then n = n + 1 end end return n end)()`);
   const set = (name, on) => env.exec(`ns.Act.setEnabled(${JSON.stringify(name)}, ${on})`);
-  same("H7: alles an: Ereignisse sind angemeldet (Händler 2 mit der Haltbarkeit, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [4, 2, 2]); // 0.9.0: Gold farmen meldet das Händlerfenster mit einem eigenen Ereignis (+1)
+  same("H7: alles an: Ereignisse sind angemeldet (Händler 2 mit der Haltbarkeit, Post 2, Bank 2 mit dem Bestand)", [registered("MERCHANT_SHOW"), registered("MAIL_SHOW"), registered("BANKFRAME_OPENED")], [5, 2, 2]); // 0.9.0: Gold farmen meldet das Händlerfenster mit einem eigenen Ereignis (+1)
 
   // Händler
   env.exec("Mock.openMerchant({ { id = 6003, price = 500, quantity = 1, available = -1 } })");
@@ -4760,7 +4760,7 @@ function ablaufH7_Schalter(env) {
   same("H7: Händler: Plunder wird angeboten", dockTexts(env, "merchant").some((t) => /^Plunder verkaufen/.test(t)), true);
   const staleRow = 1;
   set("sellJunk", false);
-  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 4);
+  same("H7: 'Plunder' aus, die Einkaufsliste an: die Händler-Ereignisse bleiben (die Liste braucht sie)", registered("MERCHANT_SHOW"), 5);
   env.exec("Mock.resetChanges()");
   dockClick(env, "merchant", staleRow);
   same("H7: ein noch offenes Feld verkauft nach dem Ausschalten nichts mehr", [changeCount(env, "UseContainerItem"), env.ev("#Mock.sold")], [0, 0]);
@@ -4768,12 +4768,12 @@ function ablaufH7_Schalter(env) {
   env.advance(1);
   same("H7: 'Plunder' aus: kein Angebot", dockShown(env, "merchant"), false);
   set("shopping", false);
-  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse der Hilfen mehr (nur noch die der Haltbarkeit und Gold farmen)", registered("MERCHANT_SHOW"), 3);
+  same("H7: beide Händler-Hilfen aus: keine Händler-Ereignisse der Hilfen mehr (nur noch die der Haltbarkeit, Gold farmen und Munitionskauf)", registered("MERCHANT_SHOW"), 4);
   env.exec("Mock.closeMerchant() Mock.openMerchant({})");
   env.advance(1);
   same("H7: beide aus: kein Feld, nichts verändert", [dockShown(env, "merchant"), env.ev("#Mock.changes")], [false, 0]);
   set("sellJunk", true);
-  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 4);
+  same("H7: wieder an: die Ereignisse sind wieder da", registered("MERCHANT_SHOW"), 5);
   env.exec("Mock.closeMerchant() Mock.openMerchant({})");
   env.advance(1);
   same("H7: wieder an: Angebot da", dockShown(env, "merchant"), true);
@@ -20077,7 +20077,7 @@ const memStored = (env) => env.ev("(function() local o = {} for id, v in pairs(n
 const memLines = (env) => (env.chat().match(/merkt sich:/g) || []).length;
 const memSetup = (env, opts) => {
   munSetup(env, opts);
-  env.exec(`${MEM_ITEMS} Mock.clearChat()`);
+  env.exec(`${MEM_ITEMS} ns.db.settings.ammoBuy = { enabled = false } Mock.clearChat()`); // der Munitionskauf hat eigene Tests (AB)
 };
 
 function ablaufMEM_Merken(env) {
@@ -20219,6 +20219,184 @@ function ablaufMEM_AlterStand(env) {
   env.exec("ns.db.vendorsSeen = { [5] = 'x', [6] = { name = 'halb' }, abc = {} }");
   same("MEM unbrauchbare Einträge werden übergangen", env.ev("select(2, ns.Ammo.counts())"), 0);
   env.clean("MEM alter Stand");
+}
+
+// ---------------------------------------------------------------------------
+// Munition automatisch nachkaufen (Actions/AmmoBuyer.lua)
+// ---------------------------------------------------------------------------
+
+const AB_ITEMS = `local d = Mock.defineItem
+  local function ammo(id, name, sub, lvl) d(id, { name = name, classID = 6, subclassID = sub, minLevel = lvl, ilvl = lvl, stack = 200 }) end
+  ammo(2512, "Raue Pfeile", 2, 1) ammo(2515, "Scharfe Pfeile", 2, 10) ammo(3030, "Rasiermesserpfeile", 2, 25)
+  ammo(11285, "Gezackte Pfeile", 2, 40) ammo(18042, "Dornenpfeile", 2, 61)
+  ammo(2516, "Leichte Schrotkugeln", 3, 1) ammo(2519, "Schwere Kugeln", 3, 10) ammo(3033, "Feste Kugeln", 3, 25)
+  ammo(11284, "Genaue Kugeln", 3, 40) ammo(15997, "Dickschalenkugeln", 3, 61)
+  d(7001, { name = "Jagdbogen", classID = 2, subclassID = 2, equipLoc = "INVTYPE_RANGED" })
+  d(7002, { name = "Jagdgewehr", classID = 2, subclassID = 3, equipLoc = "INVTYPE_RANGEDRIGHT" })
+  d(7003, { name = "Zauberstab", classID = 2, subclassID = 19, equipLoc = "INVTYPE_RANGEDRIGHT" })
+  d(7004, { name = "Armbrust", classID = 2, subclassID = 18, equipLoc = "INVTYPE_RANGEDRIGHT" })
+  d(7777, { name = "Brot" })`;
+const abObj = (v) => (Array.isArray(v) ? {} : v); // eine leere Lua-Tabelle kommt als [] an
+const abStock = (ids, price = 100) => "{ " + ids.map((id) => `{ id = ${id}, price = ${price}, quantity = 20 }`).join(", ") + " }";
+const AB_ARROWS = [3030, 2512, 18042, 11285, 2515];
+const AB_BULLETS = [3033, 2516, 15997, 11284, 2519];
+
+// Setzt Jäger, Waffe, Geld, Stufe und (wenn quiver) einen Köcher (Pfeile) bzw. Beutel (Kugeln) mit 18 Plätzen in Tasche 2 zurück
+function abReset(env, { weapon = 7001, quiver = true, money = 123456, level = 60, config = "nil" } = {}) {
+  env.exec(`Mock.closeMerchant() Mock.switchToHunter() Mock.setCombat(false) ${AB_ITEMS}
+    Mock.world.equipped[18] = ${weapon === null ? "nil" : weapon} Mock.world.equipped[0] = nil Mock.world.ammo = nil
+    Mock.world.player.money = ${money} Mock.world.player.level = ${level}
+    Mock.freeFamily = ${quiver ? `{ [2] = ${weapon === 7002 ? 2 : 1} }` : "nil"}
+    ${quiver ? "Mock.world.bagSize[2] = 18" : ""}
+    Mock.bought = {} Mock.autoAllowed = { BuyMerchantItem = true }
+    ns.db.chars[ns.charKey()].class = 'HUNTER' ns.db.settings.ammoBuy = ${config} ns.AmmoBuyer.last = nil Mock.clearChat()`);
+}
+const abVisit = (env, ids, seconds = 8, price) => {
+  env.exec(`Mock.openMerchant(${abStock(ids, price)})`);
+  env.advance(seconds);
+};
+// { [Gegenstandsnummer] = Stückzahl } aller Käufe seit dem Zurücksetzen
+const abBought = (env) => abObj(env.ev("(function() local o = {} for _, b in ipairs(Mock.bought) do local k = tostring(b.id) o[k] = (o[k] or 0) + b.count end return o end)()"));
+const abMoney = (env) => env.ev("Mock.world.player.money");
+const abLast = (env) => env.ev("(function() local l = ns.AmmoBuyer.last return l and { l.bought, l.reason or false } or false end)()");
+
+function ablaufAB_Passend(env) {
+  munSetup(env);
+  abReset(env);
+  abVisit(env, [...AB_ARROWS, ...AB_BULLETS]);
+  // Köcher 18 × 200 + Munitionsplatz 200 = 3800 Pfeile; 20 je Bündel für 100 Kupfer
+  same("AB Bogen kauft nur Pfeile (die beste nutzbare, Stufe 60: Gezackte Pfeile)", abBought(env), { 11285: 3800 });
+  same("AB Kosten 190 Bündel zu 100 Kupfer", abMoney(env), 123456 - 19000);
+  ok("AB Ergebnis im Chat: was, wie viel, Kosten", /(Munition gekauft: 3800× Gezackte Pfeile für 1 ?[A-Za-z|0-9a-f]*|Bought ammo: 3800× Gezackte Pfeile for)/.test(env.chat()), env.chat());
+  same("AB Ergebnis zum Anzeigen", env.ev("(function() local l = ns.AmmoBuyer.last return { l.bought, l.cost, l.name, l.stopped } end)()"), [3800, 19000, "Gezackte Pfeile", false]);
+  abReset(env, { weapon: 7004 });
+  abVisit(env, [...AB_BULLETS, ...AB_ARROWS]);
+  same("AB Armbrust kauft Pfeile", abBought(env), { 11285: 3800 });
+  abReset(env, { weapon: 7002 });
+  abVisit(env, [...AB_ARROWS, ...AB_BULLETS]);
+  same("AB Gewehr kauft nur Kugeln (Beutel in Tasche 2)", abBought(env), { 11284: 3800 });
+  abReset(env, { weapon: 7001 });
+  env.exec("ns.db.settings.ammoBuy = { enabled = false }");
+  abVisit(env, AB_ARROWS);
+  same("AB abgeschaltet: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "off"]]);
+  env.clean("AB passend");
+}
+
+function ablaufAB_Beste(env) {
+  munSetup(env);
+  abReset(env, { level: 30 });
+  abVisit(env, AB_ARROWS);
+  same("AB Stufe 30: die höchste nutzbare (Rasiermesserpfeile, Stufe 25), Stufe 40 und 61 übersprungen", Object.keys(abBought(env)), ["3030"]);
+  abReset(env, { level: 60 });
+  abVisit(env, [18042, 2512]);
+  same("AB Stufe 60: Stufe 61 übersprungen, Stufe 1 wird gekauft", Object.keys(abBought(env)), ["2512"]);
+  abReset(env, { level: 5 });
+  abVisit(env, [3030, 11285, 18042]);
+  same("AB nur zu hohe Munition: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "noOffer"]]);
+  // Sondertausch und Fehlendes wird nie gekauft
+  abReset(env);
+  env.exec("Mock.openMerchant({ { id = 11285, price = 100, quantity = 20, extended = true }, { id = 3030, price = 100, quantity = 20, available = 0 }, { id = 2512, price = 100, quantity = 20 } })");
+  env.advance(8);
+  // Die alte Fassung kennt den Vorrat nicht: das Spiel verweigert den Kauf der ausverkauften Ware, GoalHub meldet keinen Erfolg
+  same("AB Sondertausch und Ausverkauftes werden übergangen", env.variant === "modern" ? Object.keys(abBought(env)) : [abBought(env), /Munition gekauft|Bought ammo/.test(env.chat())], env.variant === "modern" ? ["2512"] : [{}, false]);
+  env.clean("AB beste");
+}
+
+function ablaufAB_Voll(env) {
+  munSetup(env);
+  // Köcher und Munitionsplatz voll
+  abReset(env);
+  env.exec("Mock.world.equipped[0] = 2512 Mock.world.ammo = 200 for slot = 1, 18 do Mock.put(2, slot, 2512, 200) end");
+  abVisit(env, AB_ARROWS);
+  same("AB voller Köcher und voller Munitionsplatz: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "full"]]);
+  // Teilweise voll: es wird nur die Lücke gefüllt (Munitionsplatz 150 von 200, ein Köcherplatz frei: 50 + 200 = 250 -> 12 Bündel = 240)
+  abReset(env);
+  env.exec("Mock.world.equipped[0] = 2512 Mock.world.ammo = 150 for slot = 1, 17 do Mock.put(2, slot, 2512, 200) end");
+  abVisit(env, [2512]);
+  same("AB Teilweise voll: nur die Lücke (vorhandene Munition abgezogen)", abBought(env), { 2512: 240 });
+  // Ohne Köcher: normale Taschen voll -> kein Kauf
+  abReset(env, { quiver: false });
+  env.exec("Mock.world.equipped[0] = 2512 Mock.world.ammo = 200 for slot = 1, 16 do Mock.put(0, slot, 7777, 1) end for slot = 1, 8 do Mock.put(1, slot, 7777, 1) end");
+  abVisit(env, [2512]);
+  same("AB volle Taschen ohne Köcher: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "full"]]);
+  // Ohne Köcher, Platz in den Taschen: höchstens ein Stapel (200) zusätzlich zum Munitionsplatz
+  abReset(env, { quiver: false });
+  abVisit(env, [2512]);
+  same("AB ohne Köcher: Munitionsplatz plus höchstens ein Stapel", abBought(env), { 2512: 400 });
+  // Ein Köcher der falschen Art zählt nicht (Beutel für Kugeln, Bogen in der Hand)
+  abReset(env);
+  env.exec("Mock.freeFamily = { [2] = 2 }");
+  abVisit(env, [2512]);
+  same("AB Beutel der falschen Art: nur Munitionsplatz plus ein Stapel in den Taschen", abBought(env), { 2512: 400 });
+  env.clean("AB voll");
+}
+
+function ablaufAB_Grenzen(env) {
+  munSetup(env);
+  abReset(env, { config: "{ maxCopper = 1000 }" });
+  abVisit(env, [2512]);
+  same("AB Höchstgrenze je Besuch: genau 1000 Kupfer ausgegeben (10 Bündel = 200 Stück)", [abBought(env), abMoney(env)], [{ 2512: 200 }, 123456 - 1000]);
+  ok("AB Höchstgrenze wird gemeldet", /Höchstgrenze|spending limit/.test(env.chat()), env.chat());
+  same("AB Ergebnis meldet Begrenzung", env.ev("ns.AmmoBuyer.last.limited"), true);
+  abReset(env, { config: "{ percent = 1 }" });
+  abVisit(env, [2512]);
+  same("AB Prozentgrenze: 1 % von 123456 = 1234 Kupfer -> 12 Bündel", [abBought(env), abMoney(env)], [{ 2512: 240 }, 123456 - 1200]);
+  abReset(env, { money: 6000 });
+  abVisit(env, [2512]);
+  same("AB Rücklage: von 6000 Kupfer bleiben mindestens 5000", [abBought(env), abMoney(env)], [{ 2512: 200 }, 5000]);
+  abReset(env, { money: 5050 });
+  abVisit(env, [2512]);
+  same("AB Rücklage: nach Abzug reicht es nicht für ein Bündel -> kein Kauf", [abBought(env), abMoney(env), abLast(env)], [{}, 5050, [0, "noMoney"]]);
+  ok("AB zu wenig Geld: eine Meldung", /Zu wenig Gold|Not enough gold/.test(env.chat()), env.chat());
+  abReset(env, { money: 0 });
+  abVisit(env, [2512]);
+  same("AB kein Geld: kein Kauf", [abBought(env), abMoney(env)], [{}, 0]);
+  // Eigene Grenzen werden geprüft: Unsinn fällt auf die Standardwerte zurück
+  abReset(env, { config: "{ maxCopper = 'viel', percent = -5, reserve = 0 / 0 }" });
+  same("AB unbrauchbare Einstellungen: Standardwerte", env.ev("(function() local c = ns.AmmoBuyer.config() return { c.enabled, c.maxCopper, c.percent, c.reserve } end)()"), [true, 100000, 20, 5000]);
+  env.clean("AB Grenzen");
+}
+
+function ablaufAB_Keiner(env) {
+  munSetup(env);
+  abReset(env, { weapon: null });
+  abVisit(env, AB_ARROWS);
+  same("AB keine Waffe: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "noWeapon"]]);
+  abReset(env, { weapon: 7003 });
+  abVisit(env, AB_ARROWS);
+  same("AB Zauberstab: Munitionsart unklar, kein Kauf", [abBought(env), abLast(env)], [{}, [0, "unclearKind"]]);
+  abReset(env);
+  abVisit(env, [7777]);
+  same("AB Händler ohne Munition: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "noOffer"]]);
+  abReset(env);
+  env.exec("ns.db.chars[ns.charKey()].class = 'WARRIOR'");
+  abVisit(env, AB_ARROWS);
+  same("AB kein Jäger: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "notHunter"]]);
+  abReset(env);
+  env.exec("Mock.setCombat(true)");
+  abVisit(env, AB_ARROWS);
+  same("AB Kampf beim Öffnen: kein Kauf", abBought(env), {});
+  env.exec("Mock.setCombat(false)");
+  abReset(env);
+  env.exec("Mock.openMerchant(" + abStock(AB_ARROWS) + ")");
+  env.advance(0.85); // der erste Schub (zwei Käufe zu je 200) und höchstens der nächste sind durch
+  const part = abBought(env)[11285];
+  ok("AB Kauf läuft in Schüben: nach 0,85 s erst ein Teil (Vielfache von 400, nicht alles)", part >= 400 && part < 3800 && part % 400 === 0, part);
+  env.exec("Mock.setCombat(true)");
+  env.advance(5);
+  same("AB Kampf mitten im Kauf: sofort Schluss", abBought(env), { 11285: part });
+  ok("AB Abbruch wird gemeldet", /unterbrochen|interrupted/.test(env.chat()), env.chat());
+  same("AB Ergebnis nach Abbruch", env.ev("(function() local l = ns.AmmoBuyer.last return { l.bought, l.stopped } end)()"), [part, true]);
+  env.exec("Mock.setCombat(false)");
+  abReset(env);
+  env.exec("Mock.openMerchant(" + abStock(AB_ARROWS) + ")");
+  env.advance(0.85);
+  const part2 = abBought(env)[11285];
+  env.exec("Mock.closeMerchant()");
+  env.advance(5);
+  same("AB Fenster mitten im Kauf zu: sofort Schluss", abBought(env), { 11285: part2 });
+  same("AB danach läuft nichts weiter", env.ev("ns.AmmoBuyer.busy"), false);
+  env.clean("AB keiner");
 }
 
 // ---------------------------------------------------------------------------
@@ -21388,6 +21566,11 @@ const PLAN = [
   [ablaufMEM_NeueKarte, BOTH],
   [ablaufMEM_Vergessen, BOTH],
   [ablaufMEM_AlterStand, BOTH],
+  [ablaufAB_Passend, BOTH],
+  [ablaufAB_Beste, BOTH],
+  [ablaufAB_Voll, BOTH],
+  [ablaufAB_Grenzen, BOTH],
+  [ablaufAB_Keiner, BOTH],
   [ablaufE111_RaidNamen, BOTH],
   [ablaufK1_KannWeg, BOTH],
   [ablaufK4_OhneLiveAntwort, BOTH],
