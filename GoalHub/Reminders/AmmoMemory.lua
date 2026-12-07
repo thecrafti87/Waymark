@@ -174,6 +174,9 @@ function Memory.learn()
   end
 end
 
+-- 0.23.0: Places.lua nutzt dieselbe Erkennung des Händlers (NPC-Nummer und Name aus dem offenen Fenster)
+Memory.npcUnit = merchantUnit
+
 local handlers = {}
 
 function handlers.MERCHANT_SHOW()
@@ -181,6 +184,9 @@ function handlers.MERCHANT_SHOW()
   Memory.generation = Memory.generation + 1
   if ns.inCombat() then
     return
+  end
+  if ns.Places then
+    ns.Places.onOpen("merchant") -- Händler und Trainer für Handwerkswaren und Rezepte merken (Places.lua)
   end
   local generation = Memory.generation
   ns.safe("ammo:learn", Memory.learn)
@@ -194,6 +200,21 @@ end
 function handlers.MERCHANT_CLOSED()
   Memory.open = false
   Memory.generation = Memory.generation + 1
+  if ns.Places then
+    ns.Places.onClose("merchant")
+  end
+end
+
+function handlers.TRAINER_SHOW()
+  if ns.Places then
+    ns.Places.onOpen("trainer")
+  end
+end
+
+function handlers.TRAINER_CLOSED()
+  if ns.Places then
+    ns.Places.onClose("trainer")
+  end
 end
 
 local frame
@@ -201,6 +222,6 @@ local frame
 ns.addHook("init", function()
   if not frame then
     frame = ns.Act.newEventFrame("ammoseen", handlers)
-    ns.Act.setEvents(frame, { "MERCHANT_SHOW", "MERCHANT_CLOSED" }, true)
+    ns.Act.setEvents(frame, { "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRAINER_SHOW", "TRAINER_CLOSED" }, true)
   end
 end)

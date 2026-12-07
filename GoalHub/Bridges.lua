@@ -334,6 +334,25 @@ local MAX_VENDORS = 600
 local EMPTY_RETRY = 60 -- Sekunden: ein leeres Ergebnis wird so lange gemerkt, dann einmal neu gefragt
 local ammoCache, ammoStamp = nil, 0
 
+-- Ein Händler aus Questie als Eintrag { id, de, en, map, x, y, f, questie } oder false (unbekannte Seite, kein Ort)
+local function questieVendor(id, npc, zoneDB, toMap)
+  local okName, name = pcall(npc, id, "name")
+  local okSide, friendly = pcall(npc, id, "friendlyToFaction")
+  local okSpawns, spawns = pcall(npc, id, "spawns")
+  local f = okSide and ({ A = "A", H = "H", AH = "N" })[friendly] or nil -- unbekannte Seite: nicht zeigen
+  if okName and type(name) == "string" and f and okSpawns and type(spawns) == "table" then
+    for area, points in pairs(spawns) do
+      local point = type(points) == "table" and points[1] or nil
+      local x, y = type(point) == "table" and numberOf(point[1]) or nil, type(point) == "table" and numberOf(point[2]) or nil
+      local okMap, map = pcall(toMap, zoneDB, area)
+      if x and y and x >= 0 and y >= 0 and okMap and type(map) == "number" then
+        return { id = id, de = name, en = name, map = map, x = x, y = y, f = f, questie = true }
+      end
+    end
+  end
+  return false
+end
+
 local function readAmmoVendors(item, npc, zoneDB, toMap)
   local byID, list, count = {}, {}, 0
   for _, kind in ipairs({ "arrows", "bullets" }) do
@@ -344,22 +363,7 @@ local function readAmmoVendors(item, npc, zoneDB, toMap)
           if type(id) == "number" then
             if byID[id] == nil and count < MAX_VENDORS then
               count = count + 1
-              local entry = false
-              local okName, name = pcall(npc, id, "name")
-              local okSide, friendly = pcall(npc, id, "friendlyToFaction")
-              local okSpawns, spawns = pcall(npc, id, "spawns")
-              local f = okSide and ({ A = "A", H = "H", AH = "N" })[friendly] or nil -- unbekannte Seite: nicht zeigen
-              if okName and type(name) == "string" and f and okSpawns and type(spawns) == "table" then
-                for area, points in pairs(spawns) do
-                  local point = type(points) == "table" and points[1] or nil
-                  local x, y = type(point) == "table" and numberOf(point[1]) or nil, type(point) == "table" and numberOf(point[2]) or nil
-                  local okMap, map = pcall(toMap, zoneDB, area)
-                  if x and y and x >= 0 and y >= 0 and okMap and type(map) == "number" then
-                    entry = { id = id, de = name, en = name, map = map, x = x, y = y, f = f, questie = true }
-                    break
-                  end
-                end
-              end
+              local entry = questieVendor(id, npc, zoneDB, toMap)
               byID[id] = entry
               if entry then
                 list[#list + 1] = entry
@@ -395,6 +399,53 @@ function Bridges.ammoVendors()
   local ok, list = ns.safe("bridges:ammo", readAmmoVendors, item, npc, zoneDB, toMap)
   ammoCache, ammoStamp = (ok and type(list) == "table") and list or {}, GetTime()
   return ammoCache
+end
+
+-- Händler eines Gegenstands laut Questie (0.23.0, für Places.lua: Fäden, Gewürze ...): Liste { id, de, en, map, x, y, f, questie } oder nil.
+-- Wie bei den Munitionshändlern: nur lesen, nur im Speicher dieser Sitzung, nie im Kampf; höchstens MAX_ITEM_VENDORS je Gegenstand.
+local MAX_ITEM_VENDORS = 12
+local MAX_ITEM_CACHE = 40
+local itemVendorCache, itemVendorCount = {}, 0
+
+function Bridges.itemVendors(itemID)
+  if type(itemID) ~= "number" or ns.inCombat() or Bridges.questieStatus() ~= "ready" then
+    return nil
+  end
+  local cached = itemVendorCache[itemID]
+  if cached and (#cached.list > 0 or GetTime() - cached.stamp < EMPTY_RETRY) then
+    return cached.list
+  end
+  local item, npc = questieApi()
+  local zoneDB = Compat.rawPath("QuestieLoader._modules.ZoneDB")
+  local toMap = type(zoneDB) == "table" and zoneDB.GetUiMapIdByAreaId or nil
+  if not item or type(toMap) ~= "function" then
+    return nil
+  end
+  local list = {}
+  local ok, ids = pcall(item, itemID, "vendors")
+  if ok and type(ids) == "table" and not Compat.isSecret(ids) then
+    local seen = {}
+    for _, id in pairs(ids) do
+      if type(id) == "number" and not seen[id] and #list < MAX_ITEM_VENDORS then
+        seen[id] = true
+        local entry = questieVendor(id, npc, zoneDB, toMap)
+        if entry then
+          list[#list + 1] = entry
+        end
+      end
+    end
+    table.sort(list, function(a, b)
+      return a.id < b.id
+    end)
+  end
+  if not cached then
+    if itemVendorCount >= MAX_ITEM_CACHE then
+      itemVendorCache, itemVendorCount = {}, 0
+    end
+    itemVendorCount = itemVendorCount + 1
+  end
+  itemVendorCache[itemID] = { list = list, stamp = GetTime() }
+  return list
 end
 
 -- Die Gegner-Nummern, bei denen Questie den Gegenstand kennt: Liste (höchstens MAX_CANDIDATES, sortiert) und die echte Länge; nil, wenn Questie nicht bereit ist

@@ -44,6 +44,7 @@ Data\Factions.lua
 Data\Calendar.lua
 Data\Library.lua
 Data\Vendors.lua
+Data\Places.lua
 Data\ProfessionRoutes.lua
 Professions\Route.lua
 Goals\Reputation.lua
@@ -82,6 +83,7 @@ Reminders\Lockouts.lua
 Reminders\Upkeep.lua
 Reminders\Ammo.lua
 Reminders\AmmoMemory.lua
+Places.lua
 Actions\AmmoBuyer.lua
 Actions\WhisperColors.lua
 Reminders\XpBuffs.lua
@@ -99,5 +101,6 @@ ShareWindow.lua
 Farm\Page.lua
 Auction\Page.lua
 Auction\Today.lua
+Professions\Spots.lua
 Professions\Today.lua
 Showcase.lua

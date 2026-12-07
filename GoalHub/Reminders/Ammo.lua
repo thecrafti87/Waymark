@@ -53,6 +53,8 @@ local function side()
   return nil
 end
 
+Ammo.side = side
+
 -- Pfeile oder Kugeln, je nach angelegter Munition; gemerkt, weil der Platz bei 0 Schuss leer sein kann
 local function wantedKind()
   local rec = record()
@@ -286,8 +288,10 @@ local function better(a, b)
   return a.name < b.name
 end
 
-local function compute()
-  local vendors = allVendors()
+-- Misst eine Liste von Orten gegen die Position des Spielers (0.23.0: gemeinsam für Munition, Trainer und Händler, siehe Places.lua).
+-- vendors: Einträge { id, name | de/en, map, x, y (0 bis 100), f, confirmed, mapName, mitte }; accept(v) sagt, ob einer in Frage kommt;
+-- decorate(row, v) trägt weitere Felder in die Zeile ein. Liefert { list (nächster zuerst), nearest, zone, noPlace }.
+function Ammo.measure(vendors, accept, decorate)
   local zones = zoneGraph(vendors)
   -- zuerst nur die eigene Liste: eine gelernte Teilkarte (Höhle) darf das umgebende Gebiet nicht verdrängen
   local zone, gameMap, px, py = playerPlace(data().zones)
@@ -306,14 +310,11 @@ local function compute()
     return result
   end
   local near = depths(zones, zone)
-  local mine, kind = side(), wantedKind()
   local found, lowest = {}, nil
   for _, v in ipairs(vendors) do
     local onHere = v.confirmed and v.map == here
     local depth = onHere and 0 or near[v.area or v.map]
-    local usable = v.f == "N" or (mine ~= nil and v.f == mine)
-    local fits = not kind or v[kind] == true
-    if depth and usable and fits and type(v.x) == "number" and type(v.y) == "number" then
+    if depth and accept(v) and type(v.x) == "number" and type(v.y) == "number" then
       -- Die eigene Liste nutzt ihre Kartennummern (im eigenen Gebiet gilt die des Spiels); gemerkte tragen schon die echte
       local map = (not v.confirmed and v.map == zone) and gameMap or v.map
       local zoneName = Ammo.zoneName(map)
@@ -322,8 +323,11 @@ local function compute()
       end
       local row = {
         id = v.id, name = vendorName(v), map = map, x = v.x / 100, y = v.y / 100,
-        depth = depth, zone = zoneName, arrows = v.arrows, bullets = v.bullets, questie = v.questie, confirmed = v.confirmed,
+        depth = depth, zone = zoneName, questie = v.questie, confirmed = v.confirmed, mitte = v.mitte,
       }
+      if decorate then
+        decorate(row, v)
+      end
       -- gemessen wird nur auf derselben Karte (sonst passen die Koordinaten nicht zusammen)
       local fromX, fromY, on = px, py, gameMap
       if onHere then
@@ -355,6 +359,15 @@ local function compute()
   return result
 end
 
+local function compute()
+  local mine, kind = side(), wantedKind()
+  return Ammo.measure(allVendors(), function(v)
+    return (v.f == "N" or (mine ~= nil and v.f == mine)) and (not kind or v[kind] == true)
+  end, function(row, v)
+    row.arrows, row.bullets = v.arrows, v.bullets
+  end)
+end
+
 -- Liest Position und Händler neu. Im Kampf und für andere Klassen: nichts (liefert nil).
 function Ammo.refresh()
   if ns.inCombat() then
@@ -381,6 +394,9 @@ end
 
 -- "Brachland (52.3, 21.0)": Gebiet mit Koordinaten, damit man den Händler auch ohne Kartenpunkt findet
 function Ammo.placeText(row)
+  if row.mitte then
+    return string.format("%s (%s)", row.zone, L.placeMid) -- nur das Gebiet ist bekannt, nicht die genaue Stelle
+  end
   return string.format("%s (%s)", row.zone, Ammo.coordText(row))
 end
 
@@ -394,6 +410,8 @@ local function wayText(row)
   end
   return nil
 end
+
+Ammo.wayText = wayText
 
 -- Der Satz hinter der Erinnerung und im Chat (oder nil)
 function Ammo.sentence(result)
@@ -414,7 +432,7 @@ function Ammo.sentence(result)
 end
 
 local function ref(row)
-  return { kind = "vendor", id = row.id }
+  return { kind = row.refKind or "vendor", id = row.id }
 end
 
 -- Zustand des Knopfes "Auf Karte zeigen" zu einem Händler; nil, wenn die Spielfassung keinen Kartenpunkt kann
@@ -452,9 +470,11 @@ end
 
 -- Eine kompakte Zeile je Händler (Art "place"): Name, Gebiet mit Koordinaten, Weg und Sortiment stehen gleich da, ohne Klick und ohne Tooltip.
 -- Der Kartenpunkt ist ein kleiner Knopf in der Zeile; Rechtsklick vergisst den Händler (Hinweis darunter in der Liste).
-local function placeEntry(row, title, nearest)
+-- o (0.23.0, Trainer und Händler außer Munition): { sells = Zusatztext rechts, icon, tip = weitere Tooltipzeilen, ammo = false }
+local function placeEntry(row, title, nearest, o)
+  o = o or {}
   local state = Ammo.buttonState(row)
-  local sells = sellsText(row)
+  local sells = o.sells or (not o.generic and sellsText(row)) or nil
   local where = { Ammo.placeText(row) }
   where[#where + 1] = wayText(row)
   local line = table.concat(where, " · ")
@@ -464,12 +484,20 @@ local function placeEntry(row, title, nearest)
   if row.questie then
     tip[#tip + 1] = L.ammoFromQuestie
   end
+  if row.mitte then
+    tip[#tip + 1] = L.placeTipMid
+  end
   tip[#tip + 1] = state and L.ammoCardWhy or L.ammoNoPoint
-  tip[#tip + 1] = L.ammoForgetHint
   local entry = {
-    kind = "place", icon = ICON, ammo = true, vendor = row.id, vendorName = row.name, title = title, where = line .. " · " .. sells .. tail, reason = "",
-    cardSub = line .. tail, cardValue = sells, highlight = nearest == true, tip = tip,
+    kind = "place", icon = o.icon or ICON, title = title, where = line .. (sells and (" · " .. sells) or "") .. tail, reason = "",
+    cardSub = line .. tail, cardValue = sells or "", highlight = nearest == true, tip = tip,
   }
+  if o.generic then
+    entry.placeRow = true -- Trainer, Händler und Gebiete aus Places.lua: kein Rechtsklick-Vergessen
+  else
+    entry.ammo, entry.vendor, entry.vendorName = true, row.id, row.name
+    tip[#tip + 1] = L.ammoForgetHint
+  end
   if state then
     entry.action = function()
       Ammo.toggle(row)
@@ -478,6 +506,7 @@ local function placeEntry(row, title, nearest)
   end
   return entry
 end
+Ammo.placeEntry = placeEntry
 
 -- Zeichnet eine Händlerzeile (Hub.fillRow ruft das für Art "place" auf): zwei Zeilen, Sortiment rechts (Dunkel) oder am Zeilenende, Kartenknopf klein
 function Ammo.fill(row, entry)

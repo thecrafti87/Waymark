@@ -399,7 +399,22 @@ function Win.toShopping()
     say(err or "goalErrParam")
     return nil, err
   end
-  say(added > 0 and "supMsgShop" or "supMsgShopNone", added)
+  -- 0.23.0: kennt GoalHub einen Händler für etwas von der Liste, steht er gleich in der Meldung (Places.lua)
+  local itemName, sentence
+  if added > 0 and ns.Places and ns.Shopping and ns.Shopping.list and not ns.inCombat() then
+    for _, item in ipairs(ns.Shopping.list()) do
+      sentence = ns.Places.vendorSentence(item.id)
+      if sentence then
+        itemName = Supply.itemName(item.id)
+        break
+      end
+    end
+  end
+  if sentence then
+    say("supMsgShopAt", added, itemName, sentence)
+  else
+    say(added > 0 and "supMsgShop" or "supMsgShopNone", added)
+  end
   return added
 end
 
