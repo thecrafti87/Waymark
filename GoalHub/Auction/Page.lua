@@ -20,7 +20,7 @@ local kit = Hub.kit
 
 local makeText, newButton, setButtonText, attachTip = kit.makeText, kit.newButton, kit.setButtonText, kit.attachTip
 
-local Page = { cache = nil, allSpots = false, allSessions = false }
+local Page = { cache = nil, allSpots = true, allSessions = true } -- 0.22.0: Farmplätze und Sitzungen stehen von Anfang an ganz da ("Weniger zeigen" klappt zu)
 ns.GoldPage = Page
 
 local ui = {}
@@ -399,10 +399,15 @@ local function spotEntries(entries)
       sub = string.format(L.goldSpotFew, ns.Farm.durationText(r.seconds), minutesNeeded())
     end
     local good = r.enough and r.perHour ~= nil
+    -- 0.22.0: die gespeicherte Position steht in der Zeile (Karten-Koordinaten wie im Spiel), nicht nur hinter dem Knopf "Auf Karte zeigen"
+    local hasPos = type(r.mx) == "number" and type(r.my) == "number" and not r.other
+    if hasPos then
+      sub = string.format(L.goldSpotPos, string.format("%.1f, %.1f", r.mx * 100, r.my * 100)) .. " · " .. sub
+    end
     local entry = {
       kind = "gold", icon = SPOT_ICON, title = counted and string.format(L.goldSpotTitle, rank, r.name) or r.name, -- Gebiet und Teilgebiet gehören dem Spiel
       where = good and rateText(r.perHour) or "", reason = sub, cardValue = good and rateText(r.perHour) or nil, cardSub = sub,
-      bar = (good and best > 0) and math.max(0, r.perHour) / best or nil, tip = spotTip(r),
+      bar = (good and best > 0) and math.max(0, r.perHour) / best or nil, tip = spotTip(r), subLines = hasPos and 2 or nil,
     }
     if ns.Waypoint and not r.other then
       -- 0.17.0: "Auf Karte zeigen" (zweiter Klick: Kartenpunkt entfernen); ohne gespeicherten Ort ausgegraut mit einem Satz dazu

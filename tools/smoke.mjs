@@ -2962,9 +2962,7 @@ function ablaufG8_FensterStand(env) {
   ok("G8: Karte mit Titel, Prozent und Zusammenfassung", /Raidbereit/.test(rowText(card, "title")) && /\d+ %/.test(rowText(card, "where")) && rowText(card, "reason").length > 5, [rowText(card, "title"), rowText(card, "where"), rowText(card, "reason")]);
   ok("G8: Balken hat Breite im Rahmen (mindestens 1, höchstens die Breite des Balkens)", env.ev(`ns.Hub.ui.rows[${card}].bar._w`) >= 1 && env.ev(`ns.Hub.ui.rows[${card}].bar._w`) <= env.ev(`ns.Hub.ui.rows[${card}].barObj._w`));
   const before = env.ev("#ns.Hub.entries()");
-  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
-  const after = env.ev("#ns.Hub.entries()");
-  ok("G8: Klick klappt die Schritte auf", after > before, [before, after]);
+  ok("G8: das Ziel ist von Anfang an offen, die Schritte stehen ohne Klick da", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'step' then return true end end return false end)()") === true);
   const steps = env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'step' then t[#t+1] = { e.step.title, e.isNext, e.step.done } end end return t end)()");
   ok("G8: genau ein Schritt ist 'der nächste', die erledigten sind erledigt", steps.filter((x) => x[1]).length === 1 && steps.every((x) => !(x[1] && x[2])), steps);
   const nextRow = focus(env, "e.kind == 'step' and e.isNext");
@@ -2973,7 +2971,7 @@ function ablaufG8_FensterStand(env) {
   ok("G8: spätere Schritte der Questreihe stehen eingeklappt als 'danach noch N Schritte'", laterNote === null || /danach noch \d+ Schritte/.test(laterNote), laterNote);
   card = focus(env, "e.kind == 'goal'");
   env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
-  same("G8: erneuter Klick klappt zu", env.ev("#ns.Hub.entries()"), before);
+  ok("G8: Klick klappt die Schritte zu", env.ev("#ns.Hub.entries()") < before, [before, env.ev("#ns.Hub.entries()")]);
   card = focus(env, "e.kind == 'goal'"); // nach dem Zuklappen kann sich der Anfang der Liste verschoben haben
   // Tooltips der Karte und ihrer Schaltflächen (in "nothing" gibt es keinen GameTooltip)
   if (!nothing) {
@@ -3262,7 +3260,7 @@ function korrekturK6_Gruppen(env) {
   env.openWin();
   env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
   const row = focus(env, "e.kind == 'goal'");
-  env.exec(`local r = ns.Hub.ui.rows[${row}] r._scripts.OnClick(r)`);
+  env.exec(`local r = ns.Hub.ui.rows[${row}] if not r.entry.open then r._scripts.OnClick(r) end`);
   same("K6: im Fenster sind alle vier Gruppen-Schritte als 'dran' hervorgehoben", env.ev("(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'step' and e.isNext and e.step.kind == 'quest' then n = n + 1 end end return n end)()"), 4);
   env.clean("K6");
 }
@@ -3841,13 +3839,15 @@ function ablaufP10_FensterHeute(env) {
   env.exec("ns.Hub.scrollTo(1000)");
   ok("P10: ganz unten steht 'So schätze ich die Zeit'", env.ev("(function() local e = ns.Hub.entries() return e[#e].kind == 'note' end)()") === true);
   const restRow = focus(env, "e.kind == 'restheading'");
-  same("P10: 'Passt heute nicht mehr hinein' ist eingeklappt", [rowText(restRow, "title"), env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return true end end return false end)()")], [caps("Passt heute nicht mehr hinein", "PASST HEUTE NICHT MEHR HINEIN"), false]);
-  env.exec(`local r = ns.Hub.ui.rows[${restRow}] r._scripts.OnClick(r)`);
+  ok("DIR Plan: 'Später' (Passt heute nicht mehr hinein) ist von Anfang an offen, die Zeilen stehen ohne Klick da", /PASST HEUTE NICHT MEHR HINEIN|Passt heute nicht mehr hinein/.test(rowText(restRow, "title")) && env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return true end end return false end)()") === true);
   const restItem = env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return e.candidate.restReason end end return nil end)()");
   ok("P10: aufgeklappt stehen die Zeilen mit Grund 'dauert etwa N Minuten'", /^dauert etwa \d+ Minuten$/.test(restItem), restItem);
   const restRow2 = focus(env, "e.kind == 'restheading'");
   env.exec(`local r = ns.Hub.ui.rows[${restRow2}] r._scripts.OnClick(r)`);
   same("P10: zuklappen", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return true end end return false end)()"), false);
+  const restRow3 = focus(env, "e.kind == 'restheading'");
+  env.exec(`local r = ns.Hub.ui.rows[${restRow3}] r._scripts.OnClick(r)`);
+  same("P10: wieder aufklappen", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'restitem' then return true end end return false end)()"), true);
 
   // Tracker bedienen
   env.exec(`ns.Planner.start(${JSON.stringify(env.ev("ns.Planner.plan().items[1].key"))})`);
@@ -4141,7 +4141,7 @@ function korrekturK34_Minuten(env) {
   env.exec("ns.Hub.ui.frame:Show()");
   // Schritt-Zeile: Minuten über minutesText (1 Minute, nicht '1 Minuten')
   const card = focus(env, "e.kind == 'goal'");
-  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  env.exec(`local r = ns.Hub.ui.rows[${card}] if not r.entry.open then r._scripts.OnClick(r) end`);
   const stepRow = focus(env, "e.kind == 'step'");
   ok("K4: Schritt-Zeile nennt die Minuten korrekt ('etwa 45 Minuten' bei 1 Stufe)", /^etwa \d+ Minuten$/.test(env.ev(`ns.Hub.ui.rows[${stepRow}].where:GetText()`)), env.ev(`ns.Hub.ui.rows[${stepRow}].where:GetText()`));
   env.exec("ns.Goals.defs.altlevel.evaluate = function() return { progress = 0.5, steps = { { key = 'k', title = 'Kurzer Schritt', kind = 'level', benefit = 10, estMinutes = 1 } } } end ns.Goals.invalidate() ns.Hub.refresh()");
@@ -10276,6 +10276,7 @@ function ablaufB1_Zauberbuch(env) {
   same("B1 der aktive Reiter (Heute) leuchtet, die anderen nicht", [e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabTreasures:IsEnabled()")], [false, true, true]);
   e.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
   same("B1 Klick auf Stand wechselt den Reiter, die Überschrift der Spalte folgt", [e.ev("ns.Hub.ui.tabStock:IsEnabled()"), e.ev("ns.Hub.ui.tabToday:IsEnabled()"), e.ev("ns.Hub.ui.pageTitle:GetText()")], [false, true, "Stand"]);
+  e.exec("for n = 1, 30 do local hit = false for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'goal' and r.entry.open then r._scripts.OnClick(r) hit = true break end end if not hit then break end end");
   same("B1 Überschriften als farbige Abschnittsbalken (Stand: Deine Ziele grün, Munition kaufen ocker; Charaktere folgen darunter)", e.ev(`(function() local out = {} for _, row in ipairs(ns.Hub.ui.rows) do if row:IsShown() and row.entry and row.entry.kind == "heading" then out[#out + 1] = { row.entry.tone, row.section:IsShown() } end end return out end)()`),
     [["green", true], ["ochre", true]]);
   same("B1 Zierlinien unter beiden Überschriften: schlichte Goldlinie, 1 hoch, läuft zu den Enden aus (kein Atlas); die Bedienhinweise stehen im Tooltip des Fragezeichens neben der Überschrift",
@@ -16160,7 +16161,7 @@ function ablaufL2b_Hub(env) {
   const uid = env.ev(`(function() local g = ns.Library.add("mount40") return g.uid end)()`);
   env.exec("ns.Hub.refresh()");
   const card = focus(env, `e.kind == 'goal' and e.entry.uid == ${JSON.stringify(uid)}`);
-  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  env.exec(`local r = ns.Hub.ui.rows[${card}] if not r.entry.open then r._scripts.OnClick(r) end`);
   const stepRows = () => env.ev(`(function() local out = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == "step" then out[#out + 1] = { key = e.step.key, next = e.isNext, blocked = e.step.blocked or false, manual = e.step.manual or false } end end return out end)()`);
   same("L2 Hub Stufe 30: alle drei Schritte stehen da, der erste ist dran, die gesperrten nicht", stepRows(),
     [{ key: "level", next: true, blocked: false, manual: false }, { key: "learn", next: false, blocked: "Braucht noch Stufe 40", manual: true }, { key: "buy", next: false, blocked: "Braucht noch Stufe 40", manual: true }]);
@@ -16344,7 +16345,7 @@ function ablaufL3b_VonHand(env) {
   env.openWin("stock");
   env.exec("ns.Hub.ui.frame:Show() ns.Goals.invalidate() ns.Hub.refresh()");
   const card = focus(env, `e.kind == 'goal' and e.entry.uid == ${JSON.stringify(lv.uid)}`);
-  env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+  env.exec(`local r = ns.Hub.ui.rows[${card}] if not r.entry.open then r._scripts.OnClick(r) end`);
   const hint = env.ev(`(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == "note" and e.text == ns.L.guideClickHint then n = n + 1 end end return n end)()`);
   same("L3 Hub: über den Schritten steht einmal 'Klick auf einen Schritt, um ihn von Hand abzuhaken.'", [hint, env.ev("ns.L.guideClickHint")], [1, "Klick auf einen Schritt, um ihn von Hand abzuhaken."]);
   const row = () => focus(env, "e.kind == 'step' and e.step.key == 's'");
@@ -16386,7 +16387,7 @@ function ablaufL3c_HubUngeordnet(env) {
   env.exec("ns.Hub.ui.frame:Show() ns.Goals.invalidate() ns.Hub.refresh()");
   for (const uid of [free.uid, ord.uid]) {
     const card = focus(env, `e.kind == 'goal' and e.entry.uid == ${JSON.stringify(uid)}`);
-    env.exec(`local r = ns.Hub.ui.rows[${card}] r._scripts.OnClick(r)`);
+    env.exec(`local r = ns.Hub.ui.rows[${card}] if not r.entry.open then r._scripts.OnClick(r) end`);
   }
   const nextOf = (uid) => env.ev(`(function() local out = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == "step" and e.uid == ${JSON.stringify(uid)} then out[#out + 1] = e.isNext end end return out end)()`);
   same("L3 Hub ohne ordered: beide offenen Schritte sind hervorgehoben", nextOf(free.uid), [true, true]);
@@ -16754,9 +16755,11 @@ function ablaufP123_Dropdaten(env) {
   const rowIndex = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'items'");
   ok("P123 Ziel-Detail: die Zeile des Ziels ist da", rowIndex > 0, rowIndex);
   const notes = () => env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text then t[#t + 1] = e.text end end return t end)()").filter((t) => /Dropchance|Fällt bei/.test(t));
-  same("P123 Ziel-Detail: zugeklappt steht noch keine Zeile da", notes(), []);
+  same("P123 Ziel-Detail: das Ziel ist von Anfang an offen, die Dropzeile steht ohne Klick da", notes(), ["Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
   env.exec(`local r = ns.Hub.ui.rows[${rowIndex}] r._scripts.OnClick(r, "LeftButton")`);
-  same("P123 Ziel-Detail: aufgeklappt steht die Dropzeile da", notes(), ["Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
+  same("P123 Ziel-Detail: zugeklappt steht keine Zeile mehr da", notes(), []);
+  env.exec(`local r = ns.Hub.ui.rows[${rowIndex}] r._scripts.OnClick(r, "LeftButton")`);
+  same("P123 Ziel-Detail: erneut aufgeklappt steht die Dropzeile da", notes(), ["Dropchance laut AtlasLoot: 41 % (Grubenwächter)"]);
   env.exec("ns.db.settings.dropInfo = false");
   env.exec("ns.Hub.refresh()");
   same("P123 Ziel-Detail: bei ausgeschalteter Einstellung fehlt sie", notes(), []);
@@ -16980,7 +16983,7 @@ function ablaufP130_WieLangeNoch(env) {
   env.advance(1);
   const goldRow = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'gold'");
   ok("P130 Fenster: das Gold-Ziel hat eine Zeile", goldRow > 0, goldRow);
-  env.exec(`local r = ns.Hub.ui.rows[${goldRow}] r._scripts.OnClick(r, "LeftButton")`);
+  env.exec(`local r = ns.Hub.ui.rows[${goldRow}] if not r.entry.open then r._scripts.OnClick(r, "LeftButton") end`);
   const notes = () => env.ev("(function() local t = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' and e.text then t[#t + 1] = e.text end end return t end)()").filter((t) => /noch etwa|Noch keine Schätzung/.test(t));
   ok("P130 Fenster: aufgeklappt steht die Restzeit mit der Grundlage als Hinweis da", notes().some((t) => /^noch etwa 4,5 Std\. \(3 Abende\) · Grundlage: 4 Farm-Sitzungen/.test(t)), notes());
   const reason = env.ev(`ns.Hub.ui.rows[${goldRow}].reason:GetText()`);
@@ -17386,7 +17389,7 @@ function ablaufP140_Ausruestung(env) {
   env.exec("ns.Hub.show() ns.Hub.setTab('stock')");
   env.advance(1);
   env.exec(`(function() for i, e in ipairs(ns.Hub.entries()) do if e.kind == "goal" and e.entry.goal.id == "gearset" then ns.Hub.scrollTo(i - 1) return end end end)()`);
-  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.goal.id == "gearset" then r._scripts.OnClick(r, "LeftButton") return end end end)()`);
+  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "goal" and r.entry.entry.goal.id == "gearset" then if not r.entry.open then r._scripts.OnClick(r, "LeftButton") end return end end end)()`);
   const editRows = env.ev(`(function() local n = 0 for _, e in ipairs(ns.Hub.entries()) do if e.kind == "gearedit" then n = n + 1 end end return n end)()`);
   same("P140 aufgeklappt: unter dem Set steht der Knopf 'Set bearbeiten'", editRows, 1);
   env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "gearedit" then r.hide._scripts.OnClick(r.hide) return end end end)()`);
@@ -19059,20 +19062,20 @@ function ablaufP160_Luecken(env) {
     ns.Farm.changed()`);
   const spotRows = () => env.ev(`(function() local out = {} local seen = false for _, e in ipairs(ns.GoldPage.collect({})) do if e.kind == "heading" and string.find(string.lower(e.text), "farmpl", 1, true) then seen = true elseif e.kind == "heading" then seen = false end if seen and e.kind == "gold" then out[#out + 1] = { e.title, e.actionText or false } end end return out end)()`);
   let sr = spotRows();
-  same("P160 Deine Farmplätze: zehn Plätze und eine Zeile mit dem Knopf 'Alle zeigen'", [sr.length, sr[sr.length - 1][1]], [11, "Alle zeigen"]);
+  ok("P160 Deine Farmplätze: alle stehen von Anfang an da, der Knopf bietet 'Weniger zeigen'", sr.length > 11 && sr[sr.length - 1][1] === "Weniger zeigen", [sr.length, sr[sr.length - 1][1]]);
   env.exec(`for _, e in ipairs(ns.GoldPage.collect({})) do if e.action and not e.today and (e.actionText == "Alle zeigen" or e.actionText == "Weniger zeigen") then e.action() break end end`);
   sr = spotRows();
-  same("P160 'Alle zeigen' klappt die ganze Liste auf und bietet 'Weniger zeigen'", [sr.length > 11, sr[sr.length - 1][1]], [true, "Weniger zeigen"]);
+  same("P160 'Weniger zeigen' klappt auf zehn Plätze zu und bietet 'Alle zeigen'", [sr.length, sr[sr.length - 1][1]], [11, "Alle zeigen"]);
   env.exec(`for _, e in ipairs(ns.GoldPage.collect({})) do if e.action and not e.today and (e.actionText == "Alle zeigen" or e.actionText == "Weniger zeigen") then e.action() break end end`);
-  same("P160 'Weniger zeigen' klappt wieder zu", spotRows().length, 11);
+  ok("P160 'Alle zeigen' klappt die ganze Liste wieder auf", spotRows().length > 11, spotRows().length);
   // 0.16.2: 'Deine Sitzungen' ist die einzige Liste der Sitzungen: zehn Zeilen, dann 'Alle zeigen' (keine Sitzung ist nur in einer Liste im anderen Reiter zu erreichen)
   env.exec(`local f = ns.db.chars[ns.charKey()].farm for i = 1, 10 do f.sessions[#f.sessions + 1] = { id = "x" .. i, state = "ended", started = time() - i * 3600, day = ns.dayKey(time() - i * 3600), acc = 600, coins = 1000, vendor = 0, spent = 0, loot = {}, zone = "Feralas", name = "Runde " .. i } end ns.Farm.changed()`);
   const sessRows = () => env.ev(`(function() local out = {} for _, e in ipairs(ns.GoldPage.collect({})) do if e.sessionId then out[#out + 1] = e.title elseif e.kind == "gold" and e.title and (string.find(e.title, "Sitzungen", 1, true)) then out[#out + 1] = "#" .. (e.actionText or "") end end return out end)()`);
   let sl = sessRows();
-  same("P160 Deine Sitzungen: zehn Sitzungen und die Zeile mit dem Knopf 'Alle zeigen'", [sl.filter((t) => !t.startsWith("#")).length, sl.filter((t) => t.startsWith("#"))], [10, ["#Alle zeigen"]]);
-  env.exec(`ns.GoldPage.allSessions = true`);
-  same("P160 Deine Sitzungen mit 'Alle zeigen': alle (und 'Weniger zeigen')", [sessRows().filter((t) => !t.startsWith("#")).length, sessRows().filter((t) => t.startsWith("#"))], [env.ev("#ns.Farm.list()"), ["#Weniger zeigen"]]);
+  same("P160 Deine Sitzungen: alle stehen von Anfang an da (und 'Weniger zeigen')", [sl.filter((t) => !t.startsWith("#")).length, sl.filter((t) => t.startsWith("#"))], [env.ev("#ns.Farm.list()"), ["#Weniger zeigen"]]);
   env.exec(`ns.GoldPage.allSessions = false`);
+  same("P160 Deine Sitzungen mit 'Weniger zeigen': zehn und 'Alle zeigen'", [sessRows().filter((t) => !t.startsWith("#")).length, sessRows().filter((t) => t.startsWith("#"))], [10, ["#Alle zeigen"]]);
+  env.exec(`ns.GoldPage.allSessions = true`);
   // Breite: der Wert der Zeilen hat eine breite Spalte (Gold pro Stunde mit "pro Std." ganz sichtbar)
   env.exec("ns.Hub.show() ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
   env.advance(1);
@@ -20061,21 +20064,20 @@ function ablaufMUN_Gleiches(env) {
     // Alte Fassung: keine Kartenfunktionen. Nichts bricht, es steht höchstens ein Hinweis da.
     env.openWin("stock");
     same("MUN alt: Name und Ort aus dem Gebietsnamen, kein Knopf, Hinweis", [munCard(env, "where"), munCard(env, "action"), munCard(env, "reason")],
-      ["Brachland · Pfeile · noch nicht bestätigt", null, "Kartenpunkt geht in dieser Spielfassung nicht."]);
+      ["Brachland (80.0, 31.0) · Pfeile", null, ""]);
     env.slash("/goalhub munition");
-    ok("MUN alt: der Befehl nennt Händler und Hinweis", /Händler in deinem Gebiet: Goblinhandel, Brachland\./.test(env.chat()) && /Kartenpunkt geht in dieser Spielfassung nicht/.test(env.chat()), env.chat());
+    ok("MUN alt: der Befehl nennt Händler und Hinweis", /Händler in deinem Gebiet: Goblinhandel, Brachland \(80\.0, 31\.0\)\./.test(env.chat()) && /Kartenpunkt geht in dieser Spielfassung nicht/.test(env.chat()), env.chat());
     env.clean("MUN alt");
     return;
   }
-  const text = "Nächster Händler: Nordhandel, Brachland, etwa 610 Meter Richtung Norden.";
+  const text = "Nächster Händler: Nordhandel, Brachland (52.0, 21.0), etwa 610 Meter Richtung Norden.";
   same("MUN gleiches Gebiet: die Erinnerung nennt den nächsten Händler mit Ort, Entfernung und Richtung", munReminder(env), `Deine Munition ist knapp: noch 150. ${text}`);
   same("MUN falsche Fraktion ausgeschlossen, Nachbargebiet dabei, zwei Gebiete weiter nicht", env.ev("(function() local o = {} for _, v in ipairs(ns.Ammo.last.list) do o[#o + 1] = v.id end return o end)()"), [1, 3, 4]);
   env.openWin("stock");
-  same("MUN Reiter Stand: Überschrift, nächster Händler, 'Weitere'", munEntries(env), ["H", "Nächster Händler: Nordhandel", "Weitere Händler in der Nähe: 2"]);
-  same("MUN die Karte nennt Ort, Weg und Sortiment", munCard(env, "where"), "Brachland · etwa 610 Meter Richtung Norden · Pfeile und Kugeln · noch nicht bestätigt");
-  env.exec("for _, e in ipairs(ns.Hub.entries()) do if e.ammoAll then e.action() return end end");
-  same("MUN aufgeklappt: alle, nach Entfernung", munEntries(env).slice(3), ["Goblinhandel", "Durotarhandel"]);
-  same("MUN anderes Gebiet: ohne Meter", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.vendor == 4 then return e.where end end end)()"), "Durotar · Kugeln · noch nicht bestätigt");
+  same("MUN Reiter Stand: Überschrift, nächster Händler und alle weiteren sofort, ohne Klick", munEntries(env), ["H", "Nächster Händler: Nordhandel", "Goblinhandel", "Durotarhandel"]);
+  same("MUN die Zeile nennt Gebiet, Koordinaten, Weg und Sortiment", munCard(env, "where"), "Brachland (52.0, 21.0) · etwa 610 Meter Richtung Norden · Pfeile und Kugeln");
+  same("MUN die Zeile ist die kompakte Art 'place'", munCard(env, "kind"), "place");
+  same("MUN anderes Gebiet: ohne Meter", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.vendor == 4 then return e.where end end end)()"), "Durotar (50.0, 50.0) · Kugeln");
   munClick(env);
   same("MUN Knopf: Kartenpunkt am Händler", env.ev("Mock.userWaypoint"), { map: 1413, x: 0.52, y: 0.21 });
   same("MUN danach heißt der Knopf 'Kartenpunkt entfernen'", munCard(env, "actionText"), "Kartenpunkt entfernen");
@@ -20104,9 +20106,9 @@ function ablaufMUN_Gleiches(env) {
 function ablaufMUN_AnderesGebiet(env) {
   munSetup(env);
   env.exec(`${MUN_ONLY_OTHER} ns.Upkeep.check()`);
-  same("MUN nur in anderem Gebiet: 'im Gebiet', ohne Meter", munReminder(env), "Deine Munition ist knapp: noch 150. Händler in der Nähe: Durotarhandel, im Gebiet Durotar.");
+  same("MUN nur in anderem Gebiet: 'im Gebiet', ohne Meter", munReminder(env), "Deine Munition ist knapp: noch 150. Händler in der Nähe: Durotarhandel, im Gebiet Durotar (50.0, 50.0).");
   env.exec("table.remove(ns.VendorData.list, 1) ns.Upkeep.check()");
-  same("MUN auch zwei Gebiete weiter wird gefunden, wenn näher niemand ist", munReminder(env), "Deine Munition ist knapp: noch 150. Händler in der Nähe: Stadthandel, im Gebiet Orgrimmar.");
+  same("MUN auch zwei Gebiete weiter wird gefunden, wenn näher niemand ist", munReminder(env), "Deine Munition ist knapp: noch 150. Händler in der Nähe: Stadthandel, im Gebiet Orgrimmar (50.0, 50.0).");
   env.exec("ns.VendorData.list = {} ns.Upkeep.check()");
   same("MUN gar niemand: nur die alte Erinnerung", munReminder(env), "Deine Munition ist knapp: noch 150.");
   env.openWin("stock");
@@ -20128,6 +20130,91 @@ function ablaufMUN_KeinJaeger(env) {
   env.clean("MUN kein Jäger");
 }
 
+
+// ---------------------------------------------------------------------------
+// 0.22.0 Direkte Listen: was man sehen will, steht ohne Klick da
+// ---------------------------------------------------------------------------
+function ablaufDIR_Haendlerliste(env) {
+  munSetup(env);
+  const modern = env.variant === "modern";
+  env.openWin("stock");
+  const rows = () => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.ammo and e.kind == 'place' then o[#o + 1] = { e.title, e.where, e.highlight == true, e.action ~= nil, ns.Hub.entryHeight(e) } end end return o end)()");
+  const list = rows();
+  same("DIR Händler: alle drei stehen ohne Klick da", list.length, 3);
+  ok("DIR Händler: jede Zeile nennt Gebiet und Koordinaten (eine Nachkommastelle)", list.every((r) => /\(\d+\.\d, \d+\.\d\)/.test(r[1])), list);
+  ok("DIR Händler: der nächste steht oben und ist hervorgehoben, die anderen nicht", list[0][2] === true && list[1][2] === false && list[2][2] === false && (!modern || /Nordhandel/.test(list[0][0])), list);
+  ok("DIR Händler: die Zeile ist deutlich niedriger als eine 54er-Karte", list.every((r) => r[4] < 54 && r[4] >= 30), list.map((r) => r[4]));
+  ok("DIR Händler: es gibt keinen Knopf 'Alle zeigen' mehr", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.ammo and (e.ammoAll or e.actionText == 'Alle zeigen') then return true end end return false end)()") === false);
+  ok("DIR Händler: der Rechtsklick-Hinweis steht als Zeile in der Liste, nicht nur im Tooltip", /Rechtsklick: diesen Händler vergessen/.test(munNotes(env)), munNotes(env));
+  env.exec("for i, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' then ns.Hub.scrollTo(i - 1) break end end");
+  const drawn = env.ev("(function() local o = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'place' then o[#o + 1] = { r.title:GetText(), r.where:GetText() } end end return o end)()");
+  ok("DIR Händler: die gezeichneten Zeilen tragen Name und Gebiet mit Koordinaten", drawn.length === 3 && drawn.every((d) => d[0] && /\(\d+\.\d, \d+\.\d\)/.test(d[1])), drawn);
+  if (modern) {
+    ok("DIR Händler: der nächste nennt die Entfernung, die anderen im selben Gebiet auch (Meter und Richtung)", /etwa \d+ Meter Richtung/.test(list[0][1]), list[0][1]);
+    ok("DIR Händler: jede Zeile mit Kartenpunkt hat den kleinen Knopf", list.every((r) => r[3] === true), list);
+  }
+  // Rechtsklick fragt weiter, ob der Händler vergessen werden soll
+  env.exec("for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'place' then r:GetScript('OnClick')(r, 'RightButton') return end end");
+  same("DIR Händler: Rechtsklick auf die Zeile fragt zuerst", env.ev("ns.Hub.ui.confirm:IsShown()"), true);
+  env.exec("ns.Hub.ui.confirmNo:GetScript('OnClick')(ns.Hub.ui.confirmNo, 'LeftButton')");
+  // Im Kampf: keine Händlerliste
+  env.exec("Mock.setCombat(true)");
+  same("DIR Händler: im Kampf keine Zeilen", env.ev("(function() local e = {} ns.Ammo.entries(e) local n = 0 for _, x in ipairs(e) do if x.kind == 'place' then n = n + 1 end end return n end)()"), 0);
+  env.exec("Mock.setCombat(false)");
+  env.advance(3);
+  env.clean("DIR Händlerliste");
+}
+
+function ablaufDIR_Veredelt(env) {
+  if (env.variant !== "modern") return;
+  env.boot({ opts: {}, look: "refined" });
+  env.advance(2);
+  barOff(env);
+  env.exec(`ns.db.goals = {} ns.Goals.invalidate() ${MUN_DATA} Mock.world.ammo = 150 Mock.closeMerchant() Mock.openMerchant({}) Mock.closeMerchant()`);
+  env.advance(70);
+  env.openWin("stock");
+  same("DIR Veredelt: das Aussehen gilt", env.ev("ns.Theme.refined()"), true);
+  env.exec("for i, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' then ns.Hub.scrollTo(i - 1) break end end");
+  const rows = env.ev("(function() local o = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'place' then o[#o + 1] = { r.title:GetText(), r.nowBg ~= nil and r.nowBg:IsShown() or false, r.show:IsShown(), r:GetHeight() } end end return o end)()");
+  ok("DIR Veredelt: drei Händlerzeilen ohne Klick, nur die erste hervorgehoben, jede mit Kartenknopf", rows.length === 3 && rows[0][1] === true && rows[1][1] === false && rows[2][1] === false && rows.every((r) => r[2] === true), rows);
+  ok("DIR Veredelt: die Zeilen sind niedriger als eine Karte (54)", rows.every((r) => r[3] < 54), rows.map((r) => r[3]));
+  env.clean("DIR Veredelt");
+}
+
+function ablaufDIR_Aufklapper(env) {
+  env.boot({ opts: {} });
+  env.advance(2);
+  barOff(env);
+  const KEY = env.ev("ns.charKey()");
+  // vier Ziele: die ersten drei zeigen ihre Schritte gleich, das vierte erst auf Klick
+  setGoals(env, [{ id: "raidready", char: KEY }, { id: "gold", char: "*", target: 100000 }, { id: "gold", char: "*", target: 200000 }, { id: "gold", char: "*", target: 300000 }]);
+  env.openWin("stock");
+  const open = () => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'goal' then o[#o + 1] = e.open end end return o end)()");
+  same("DIR Ziele: die ersten drei sind offen, das vierte zu", open(), [true, true, true, false]);
+  ok("DIR Ziele: die Schritte des ersten stehen ohne Klick da", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'step' then return true end end return false end)()") === true);
+  const goalRow = (n) => env.ev(`(function() local k = 0 for i, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'goal' then k = k + 1 if k == ${n} then return i end end end end)()`);
+  env.exec("ns.Hub.scrollTo(0)");
+  env.exec(`local r = ns.Hub.ui.rows[${goalRow(1)}] r._scripts.OnClick(r)`);
+  same("DIR Ziele: Zuklappen bleibt möglich und hält", open()[0], false);
+  env.exec(`local r = ns.Hub.ui.rows[${goalRow(1)}] r._scripts.OnClick(r)`);
+  same("DIR Ziele: erneuter Klick öffnet wieder", open()[0], true);
+  env.clean("DIR Aufklapper");
+}
+
+function ablaufDIR_Schritthinweise(env) {
+  env.boot({ opts: {} });
+  env.advance(2);
+  barOff(env);
+  const KEY = env.ev("ns.charKey()");
+  setGoals(env, [{ id: "raidready", char: KEY }]);
+  env.openWin("stock");
+  const hints = env.ev("(function() local o = {} for i, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'step' then o[#o + 1] = { r.entry.isNext == true, r.entry.step.done == true, r.entry.step.hint ~= nil and r.entry.step.hint ~= '', r.reason:GetText() } end end return o end)()");
+  ok("DIR Schritte: es gibt offene Schritte, die nicht 'dran' sind", hints.some((h) => !h[0] && !h[1]), hints);
+  ok("DIR Schritte: jeder offene Schritt mit Hinweis zeigt ihn in der Zeile, nicht nur der nächste", hints.filter((h) => !h[1] && h[2]).length > 0 && hints.filter((h) => !h[1] && h[2]).every((h) => h[3].length > 5), hints);
+  ok("DIR Schritte: ein nicht-nächster offener Schritt zeigt seinen Hinweis", hints.some((h) => !h[0] && !h[1] && h[2] && h[3].length > 5), hints);
+  env.clean("DIR Schritthinweise");
+}
+
 function ablaufMUN_Kampf(env) {
   munSetup(env);
   env.exec("Mock.setCombat(true) Mock.clearChat() Mock.reads = 0");
@@ -20147,20 +20234,20 @@ function ablaufMUN_OhneFunktionen(env) {
   if (env.variant !== "modern") return;
   // ohne Kartengröße: Richtung, keine Meter
   munSetup(env, { noMapSize: true });
-  same("MUN ohne Kartengröße: Richtung ohne Meter", munReminder(env), "Deine Munition ist knapp: noch 150. Nächster Händler: Nordhandel, Brachland, Richtung Norden.");
+  same("MUN ohne Kartengröße: Richtung ohne Meter", munReminder(env), "Deine Munition ist knapp: noch 150. Nächster Händler: Nordhandel, Brachland (52.0, 21.0), Richtung Norden.");
   // ohne Position: Name und Ort
   env.exec("Mock.mapSecret = true ns.Upkeep.check()");
-  ok("MUN geheime Position: Name und Ort, ohne Weg", /Händler in deinem Gebiet: [^,]+, Brachland\.$/.test(munReminder(env)), munReminder(env));
+  ok("MUN geheime Position: Name und Ort, ohne Weg", /Händler in deinem Gebiet: [^,]+, Brachland \(80\.0, 31\.0\)\.$/.test(munReminder(env)), munReminder(env));
   // ohne Kartenpunkt: kein Knopf, ein Hinweis
   env.exec("Mock.mapSecret = false C_Map.SetUserWaypoint = nil ns.Upkeep.check()");
   env.openWin("stock");
-  same("MUN ohne Kartenpunkt: kein Knopf, Hinweis auf der Karte", [munCard(env, "action"), munCard(env, "reason")], [null, "Kartenpunkt geht in dieser Spielfassung nicht."]);
+  same("MUN ohne Kartenpunkt: kein Knopf, der Hinweis steht als Zeile in der Liste", [munCard(env, "action"), munNotes(env).includes("Kartenpunkt geht in dieser Spielfassung nicht.")], [null, true]);
   env.clearChat();
   env.slash("/goalhub munition");
   ok("MUN ohne Kartenpunkt: Befehl nennt Händler und Hinweis", /Nordhandel/.test(env.chat()) && /Kartenpunkt geht in dieser Spielfassung nicht/.test(env.chat()), env.chat());
   // ganz ohne Karten-Schnittstelle: der Gebietsname des Spiels reicht für Name und Ort
   env.exec("C_Map = nil Mock.zone = 'Brachland' ns.Upkeep.check()");
-  ok("MUN ohne C_Map: Händler im Gebiet mit Namen aus der eigenen Liste", /Händler in deinem Gebiet: [^,]+, Brachland\.$/.test(munReminder(env)), munReminder(env));
+  ok("MUN ohne C_Map: Händler im Gebiet mit Namen aus der eigenen Liste", /Händler in deinem Gebiet: [^,]+, Brachland \(80\.0, 31\.0\)\.$/.test(munReminder(env)), munReminder(env));
   env.clean("MUN ohne Funktionen");
 }
 
@@ -20210,7 +20297,7 @@ function ablaufMUN_Questie(env) {
     ns.Upkeep.check()`);
   same("MUN Questie: füllt die Lücke (eigene Fraktion), nichts wird gespeichert",
     [munReminder(env), env.ev("string.find(Mock.json(GoalHubDB), 'Questiehandel', 1, true) == nil")],
-    ["Deine Munition ist knapp: noch 150. Nächster Händler: Questiehandel, Brachland, etwa 610 Meter Richtung Süden.", true]);
+    ["Deine Munition ist knapp: noch 150. Nächster Händler: Questiehandel, Brachland (52.0, 41.0), etwa 610 Meter Richtung Süden.", true]);
   env.clean("MUN Questie");
 }
 
@@ -20346,7 +20433,7 @@ function ablaufMEM_Vergessen(env) {
   memVisit(env, 901, "Pfeilmann");
   env.exec("Mock.world.ammo = 150 ns.Upkeep.check()");
   env.openWin("stock");
-  const rightClick = () => env.exec("for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.vendor == 901 and r.entry.kind == 'gold' then r:GetScript('OnClick')(r, 'RightButton') return end end error('Zeile fehlt')");
+  const rightClick = () => env.exec("for i, e in ipairs(ns.Hub.entries()) do if e.vendor == 901 then ns.Hub.scrollTo(i - 1) break end end for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.vendor == 901 and r.entry.kind == 'place' then r:GetScript('OnClick')(r, 'RightButton') return end end error('Zeile fehlt')");
   ok("MEM der Tooltip erklärt den Rechtsklick", env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.vendor == 901 then return table.concat(e.tip, ' | ') end end return '' end)()").includes("Rechtsklick: diesen Händler vergessen."));
   rightClick();
   same("MEM Rechtsklick fragt erst, noch ist nichts weg", [env.ev("ns.Hub.ui.confirm:IsShown()"), memStored(env).length], [true, 1]);
@@ -20908,6 +20995,7 @@ function ablaufP170_KarteFarmplatz(env) {
   env.exec("ns.Hub.show()");
   const key = "Brachland|Die Kreuzung";
   same("P170 Gold: die Zeile des Platzes hat den Knopf 'Auf Karte zeigen' (aktiv, denn der Ort ist gespeichert)", p170SpotRow(env, key), [true, "Auf Karte zeigen", true]);
+  ok("DIR Gold: der Farmplatz nennt seine gespeicherte Position gleich in der Zeile", /Position \d+\.\d, \d+\.\d/.test(env.ev(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.spotKey == ${JSON.stringify(key)} then return e.reason end end return "" end)()`)));
   p170ClickSpot(env, key);
   const w = env.ev("Mock.userWaypoint");
   ok("P170 Gold: der Klick setzt den Punkt auf den gespeicherten Mittelpunkt", w && w.map === 1413 && Math.abs(w.x - 0.5) < 0.1, w);
@@ -20982,6 +21070,7 @@ function ablaufP170_Besorgen(env) {
   ok("P170 Heute: eine Zeile je Gegenstand in 'Besorgen'", row !== undefined && row[0] === "gold", e);
   const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, en.where, table.concat(en.tip, ' | ') } end end end)()");
   ok("P170 Zeile: 'Für: ...', 'Liegt bei: ... Twink ...' und Weg stehen darin", /Für: /.test(info[0]) && /Twink/.test(info[0]) && /Auktionshaus/.test(info[2]), info);
+  ok("DIR Besorgen: der Weg steht als ganzer Satz in der Zeile (nicht nur das Wort rechts)", /Auktionshaus/.test(info[0]) && info[0].length > info[1].length, info[0]);
   ok("P170 Zeile: Datenalter des anderen Charakters (vor 3 Tagen)", /vor 3 Tagen/.test(info[0]), info[0]);
   same("P170 Zeile rechts: Fehlmenge und der Weg in einem Wort", info[1], "3 fehlen · Auktionshaus");
   ok("P170 Tooltip nennt gebraucht, vorhanden und fehlt sowie das Verschieben per Post", /Gebraucht: 20/.test(info[2]) && /per Post/.test(info[2]), info[2]);
@@ -21503,7 +21592,7 @@ function ablaufP170_GutachtenZeile(env) {
   make(env, { id: "items", span: "long", param: 7001, target: 20 });
   p170NeedEntries(env);
   const info = env.ev("(function() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 7001 then return { en.reason, table.concat(en.tip, ' | ') } end end end)()");
-  ok("P170 N7: die Unterzeile nennt zuerst 'Liegt bei', dann 'Für'; der lange Weg-Satz steht nur im Tooltip", info[0].indexOf("Liegt bei") >= 0 && info[0].indexOf("Liegt bei") < info[0].indexOf("Für:") && !/Auktionshaus:/.test(info[0]) && /Auktionshaus:/.test(info[1]), info);
+  ok("P170 N7 (0.22.0): die Unterzeile nennt zuerst den Weg als ganzen Satz, dann 'Liegt bei', dann 'Für'; der Tooltip wiederholt ihn", info[0].indexOf("Auktionshaus:") === 0 && info[0].indexOf("Auktionshaus:") < info[0].indexOf("Liegt bei") && info[0].indexOf("Liegt bei") < info[0].indexOf("Für:") && /Auktionshaus:/.test(info[1]), info);
   ok("P170 N8: der Tooltip sagt, dass Vorrat und Sammelziel zusammengezählt werden", /Vorräte und Sammelziele/.test(info[1]), info[1]);
   same("P170 N5: der Satz zum fehlenden Ort sagt 'beim nächsten Farmen'", /beim nächsten Farmen/.test(env.ev("ns.L.wpNoPlace")), true);
   env.clean("P170 Gutachten Zeile");
@@ -22049,6 +22138,10 @@ const PLAN = [
   [ablaufP170_GutachtenKarte, BOTH], // 0.17.0 nach dem Gutachten: Rückfrage vor dem Ersetzen eines fremden Kartenpunkts
   [ablaufP170_GutachtenZeile, BOTH], // 0.17.0 nach dem Gutachten: Unterzeile von Besorgen, Texte
   [ablaufMUN_Gleiches, BOTH],
+  [ablaufDIR_Haendlerliste, BOTH],
+  [ablaufDIR_Veredelt, BOTH],
+  [ablaufDIR_Aufklapper, BOTH],
+  [ablaufDIR_Schritthinweise, BOTH],
   [ablaufMUN_AnderesGebiet, BOTH],
   [ablaufMUN_KeinJaeger, BOTH],
   [ablaufMUN_Kampf, BOTH],

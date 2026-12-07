@@ -30,7 +30,8 @@ local LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT -- so viel Platz hat die Liste; die Z
 local ROW_POOL = 12 -- so viele Zeilen werden höchstens gleichzeitig gezeigt (kurze Zeilen wie Überschriften brauchen wenig Platz)
 local NOTE_WIDTH = 430 -- Breite der Hinweiszeilen
 -- Feste Höhen je Art der Zeile (alles andere: ROW_HEIGHT; Hinweise und Schritte rechnen sich aus dem Text)
-local KIND_HEIGHT = { loot = 40, heading = 26, restheading = 26, carryall = 30, gearedit = 30, wowlink = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34 }
+local KIND_HEIGHT = { loot = 40, heading = 26, restheading = 26, carryall = 30, gearedit = 30, wowlink = 30, addgoal = 30, gostand = 30, budget = 30, more = 22, role = 34, place = 36 }
+local GOALS_OPEN = 3 -- 0.22.0: so viele Ziele im Reiter Stand zeigen ihre Schritte von Anfang an
 local STEP_HEIGHT = 40 -- ein Schritt eines Ziels; mit Hinweis ROW_HEIGHT
 -- Dunkel (0.8.1): Zeilen sind Karten mit Symbol; ihre Höhe wächst mit dem Text (Titel bis 2, Grund bis 3 Zeilen, siehe bookFit).
 -- build() stellt die Werte für das Buch ein (schmalere Zeilen, mehr Abstand zu den Seitenrändern).
@@ -52,7 +53,7 @@ local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom 
 local sizeMarkTabs, refreshBudgetBar -- "Veredelt": gebaut weiter unten bei build()
 
 local state = {
-  tab = "today", offset = 0, restOpen = false, entries = {}, searchText = nil, forgetKey = nil,
+  tab = "today", offset = 0, restOpen = true, -- 0.22.0: "Später" ist von Anfang an offen (Zuklappen bleibt möglich) entries = {}, searchText = nil, forgetKey = nil,
   expanded = {}, confirmStart = nil, seedNote = false, confirmMode = "forget", confirmGoal = nil, goalSearch = nil,
 }
 
@@ -721,7 +722,13 @@ local function collect()
     for _, e in ipairs(list) do
       if Hub.goalMatches(e, needle, goalSettings.hideDone == true) then
         shown = shown + 1
-        entries[#entries + 1] = { kind = "goal", entry = e }
+        -- 0.22.0: die ersten GOALS_OPEN Ziele zeigen ihre Schritte gleich; wer ein Ziel angeklickt hat (true/false), behält seine Wahl
+        local chosen = state.expanded[Hub.goalKey(e)]
+        local open = chosen
+        if open == nil then
+          open = shown <= GOALS_OPEN
+        end
+        entries[#entries + 1] = { kind = "goal", entry = e, open = open }
         if e.stale then
           entries[#entries + 1] = { kind = "note",
             text = string.format(L.staleGoal, Hub.ageText(e.lastSeen, "ageNeverSeen"), e.charName or "?") }
@@ -729,7 +736,7 @@ local function collect()
         if e.result.note then
           entries[#entries + 1] = { kind = "note", text = L[e.result.note] }
         end
-        if state.expanded[Hub.goalKey(e)] then
+        if open then
           if e.goal.id == "guide" then
             entries[#entries + 1] = { kind = "note", text = L.guideClickHint } -- 0.12.0 (Fassung 2): wo man einen Schritt abhakt
           end
@@ -1300,7 +1307,7 @@ end
 local STEP_DONE_ICON = "Interface\\RAIDFRAME\\ReadyCheck-Ready" -- Annahme, im Spiel prüfen: diese Texturen gibt es
 local STEP_OPEN_ICON = "Interface\\RAIDFRAME\\ReadyCheck-NotReady"
 
--- Der Zweittext eines Schritts: beim Schritt, der dran ist, sein Hinweis; bei einem gesperrten Schritt (0.12.0), was ihm noch fehlt
+-- Der Zweittext eines Schritts: bei jedem offenen Schritt sein Hinweis; bei einem gesperrten Schritt (0.12.0), was ihm noch fehlt
 local function stepSubText(entry)
   local step = entry and entry.step
   if not step then
@@ -1309,7 +1316,8 @@ local function stepSubText(entry)
   if step.blocked then
     return step.blocked
   end
-  if entry.isNext and type(step.hint) == "string" and step.hint ~= "" then
+  -- 0.22.0: der Hinweis steht bei jedem offenen Schritt, nicht nur beim nächsten (erledigte brauchen ihn nicht mehr)
+  if not step.done and type(step.hint) == "string" and step.hint ~= "" then
     return step.hint
   end
   return nil
@@ -1528,7 +1536,7 @@ end
 
 -- Dunkel: Arten von Zeilen mit Unterlage (eine Karte: etwas hellere Fläche mit feiner Goldlinie, row.card) und mit
 -- wachsender Höhe (bookLayout)
-local PLATE_KINDS = { loot = true, ctype = true, gold = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
+local PLATE_KINDS = { loot = true, ctype = true, gold = true, place = true, find = true, shop = true, plan = true, restitem = true, remind = true, char = true, goal = true, carry = true, active = true }
 
 -- Platz, den die sichtbaren Schaltflächen rechts in der Zeile brauchen (0 ohne Schaltflächen)
 local function buttonSpan(row)
@@ -1669,8 +1677,14 @@ local function bookLayout(row, entry)
   local title = row.title:GetText()
   local hasTitle = type(title) == "string" and title ~= ""
   local sub = row.cardSub or joinParts(row.where:GetText(), row.reason:GetText())
+  local compact = entry.kind == "place" -- 0.22.0: Händlerzeile, niedriger als eine Karte (Symbol 24)
+  if compact then
+    row.icon:SetSize(24, 24)
+    row.icon:ClearAllPoints()
+    row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 4, -4)
+  end
   row.title:ClearAllPoints()
-  row.title:SetPoint("TOPLEFT", row, "TOPLEFT", x, -BOOK_TITLE_Y)
+  row.title:SetPoint("TOPLEFT", row, "TOPLEFT", x, compact and -3 or -BOOK_TITLE_Y)
   row.title:SetWidth(free)
   row.title:SetHeight(16)
   pcall(row.title.SetWordWrap, row.title, false)
@@ -1680,7 +1694,7 @@ local function bookLayout(row, entry)
   if hasTitle then
     -- 0.16.1: entry.subLines (2 oder 3): der Satz "warum" bricht um und wird nie abgeschnitten ("Was farme ich heute?")
     local lines = entry.subLines or 1
-    row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x, -BOOK_SUB_Y)
+    row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x, compact and -19 or -BOOK_SUB_Y)
     row.sub:SetHeight(12 * lines)
     pcall(row.sub.SetWordWrap, row.sub, lines > 1)
     pcall(row.sub.SetMaxLines, row.sub, lines)
@@ -1718,6 +1732,9 @@ local function bookLayout(row, entry)
     row.barObj:SetProgress(row.barObj.goalhubProgress or 0, row.barObj.goalhubDone)
   end
   row.rule:SetShown(true)
+  if compact then
+    return KIND_HEIGHT.place
+  end
   return BOOK_CARD_H + 12 * ((hasTitle and entry.subLines or 1) - 1)
 end
 
@@ -1771,7 +1788,7 @@ end
 -- "Veredelt": der Hauptknopf einer Zeile ist rot (Wieder aufnehmen und die Zeile, die jetzt dran ist), diese Zeile ist zart rot unterlegt
 -- und hat links eine rote Kante. Zeilen werden wiederverwendet: darum wird beides bei jedem Füllen neu gesetzt.
 local function refinedRow(row, entry)
-  local now = entry.now == true
+  local now = entry.now == true or entry.highlight == true -- 0.22.0: der nächste Händler leuchtet wie die Zeile, die dran ist
   local kind = (now or entry.kind == "carry") and "primary" or "quiet"
   if row.show.goalhubKind ~= kind then
     row.show.goalhubKind = kind
@@ -1843,6 +1860,8 @@ local function fillRow(row, entry)
     ns.FarmPage.fill(row, entry)
   elseif entry.kind == "gold" then
     ns.GoldPage.fill(row, entry)
+  elseif entry.kind == "place" then
+    ns.Ammo.fill(row, entry) -- 0.22.0: kompakte Händlerzeile
   else
     fillMoreRow(row, entry)
   end
@@ -1936,6 +1955,8 @@ local function rowTooltip(row)
     return ns.FarmPage.tooltip(entry)
   elseif entry.kind == "gold" then
     return ns.GoldPage.tooltip(entry)
+  elseif entry.kind == "place" then
+    return entry.tip -- 0.22.0: alles Wichtige steht schon in der Zeile; der Tooltip wiederholt es mit Quelle und Rechtsklick
   elseif entry.kind == "budget" then
     return Hub.budgetTip()
   elseif entry.kind == "carry" then
@@ -2103,6 +2124,12 @@ local function buildRow(index)
       ns.GoldPage.onButton(entry)
       return
     end
+    if entry.kind == "place" then
+      if entry.action then
+        entry.action()
+      end
+      return
+    end
     if entry.kind == "addgoal" then
       if ns.GoalWizard then
         ns.GoalWizard.openLibrary()
@@ -2268,7 +2295,7 @@ local function buildRow(index)
     end
     if row.hideMode == "gold" then
       return L.goldTipShow
-    elseif row.hideMode == "goldgo" then
+    elseif row.hideMode == "goldgo" or row.hideMode == "place" then
       return (row.entry and row.entry.actionTip) or L.goldTipGo
     elseif row.hideMode == "carry" then
       return L.tipResume
@@ -2341,7 +2368,7 @@ local function buildRow(index)
           return
         end
         local key = Hub.goalKey(entry.entry)
-        state.expanded[key] = not state.expanded[key] or nil
+        state.expanded[key] = not entry.open -- 0.22.0: true = auf, false = zu (nil = Standard: die ersten Ziele offen)
         Hub.refresh()
       elseif entry and entry.kind == "step" then
         -- 0.12.0: ein Schritt "von Hand" (Anleitung): der Klick hakt ihn ab oder öffnet ihn wieder; gesperrte Schritte reagieren nicht
@@ -2368,7 +2395,7 @@ local function buildRow(index)
         Hub.refresh()
       elseif entry and entry.kind == "loot" then
         ns.FarmPage.onClick(entry, button)
-      elseif entry and entry.kind == "gold" and entry.vendor and button == "RightButton" then
+      elseif entry and (entry.kind == "gold" or entry.kind == "place") and entry.vendor and button == "RightButton" then
         if not ns.inCombat() then
           Hub.askForgetVendor(entry.vendor, entry.vendorName)
         end
@@ -4289,6 +4316,7 @@ local function build()
     ROW_HEIGHT, REASON_HEIGHT = BOOK_CARD_H, 30
     STEP_HEIGHT = 24
     KIND_HEIGHT.loot, KIND_HEIGHT.role = BOOK_CARD_H, BOOK_CARD_H
+    KIND_HEIGHT.place = 34 -- Händlerzeile: Titel und eine Zeile darunter
     LIST_HEIGHT = ROW_COUNT * ROW_HEIGHT
     LIST_TOP = BOOK_LIST_END + LIST_HEIGHT -- die Liste beginnt je nach Einleitungszeile (refresh)
     TEXT_X = 4 + Skin.METRIC.iconCard + Skin.METRIC.gap

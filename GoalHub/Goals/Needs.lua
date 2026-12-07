@@ -527,8 +527,9 @@ end
 local function rowEntry(row, withGoals)
   local value = (row.lack > 0) and string.format(L.needLack, row.lack) or string.format(L.needMove, row.toMove)
   value = value .. " · " .. row.way.short -- rechts: Menge und der Weg in einem Wort; der ganze Satz steht in der Unterzeile und im Tooltip
-  -- Unterzeile: zuerst wo es liegt, dann wofür; der Weg steht rechts und im Tooltip (so bricht nichts mitten im Wort ab)
-  local parts = {}
+  -- Unterzeile (0.22.0): zuerst der Weg als ganzer Satz (nicht nur das Wort rechts), dann wo es liegt, dann wofür; zwei Zeilen, nichts bricht
+  -- mitten im Wort ab
+  local parts = { cutWords(row.way.text, 90) }
   local at = placesText(row.places, ns.charKey())
   if at ~= "" then
     parts[#parts + 1] = cutWords(string.format(L.needAt, at), 70)
@@ -553,7 +554,7 @@ local function rowEntry(row, withGoals)
   tip[#tip + 1] = L.needTipBasis
   local entry = {
     kind = "gold", icon = Compat.itemIcon(row.id) or ICON, title = name, -- der Name gehört dem Spiel
-    where = value, reason = sub, cardValue = value, cardSub = sub, needItem = row.id, tip = tip,
+    where = value, reason = sub, cardValue = value, cardSub = sub, needItem = row.id, tip = tip, subLines = 2,
   }
   if row.onShop and ns.Shopping and ns.Shopping.remove then
     entry.action = function()

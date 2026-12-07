@@ -10,7 +10,7 @@ local ADDON, ns = ...
 local Compat = ns.Compat
 local L = ns.L
 
-local Ammo = { open = false, last = nil }
+local Ammo = { last = nil }
 ns.Ammo = Ammo
 
 local YARD = 0.9144 -- Meter
@@ -374,6 +374,16 @@ function Ammo.refresh()
   return Ammo.last
 end
 
+-- Spielkoordinaten wie auf der Karte im Spiel: "52.3, 21.0" (eine Nachkommastelle)
+function Ammo.coordText(row)
+  return string.format("%.1f, %.1f", row.x * 100, row.y * 100)
+end
+
+-- "Brachland (52.3, 21.0)": Gebiet mit Koordinaten, damit man den Händler auch ohne Kartenpunkt findet
+function Ammo.placeText(row)
+  return string.format("%s (%s)", row.zone, Ammo.coordText(row))
+end
+
 -- "etwa 340 Meter Nordosten", "Richtung Nordosten" oder "im Gebiet Brachland" ... als eigener Satzteil für die Karten
 local function wayText(row)
   if row.meters then
@@ -392,15 +402,15 @@ function Ammo.sentence(result)
     return nil
   end
   if row.meters then
-    return string.format(L.ammoNearestMeters, row.name, row.zone, row.meters, L[row.direction])
+    return string.format(L.ammoNearestMeters, row.name, Ammo.placeText(row), row.meters, L[row.direction])
   end
   if row.direction then
-    return string.format(L.ammoNearestDirection, row.name, row.zone, L[row.direction])
+    return string.format(L.ammoNearestDirection, row.name, Ammo.placeText(row), L[row.direction])
   end
   if row.depth == 0 then
-    return string.format(L.ammoNearestHere, row.name, row.zone)
+    return string.format(L.ammoNearestHere, row.name, Ammo.placeText(row))
   end
-  return string.format(L.ammoNearestZone, row.name, row.zone)
+  return string.format(L.ammoNearestZone, row.name, Ammo.placeText(row))
 end
 
 local function ref(row)
@@ -440,20 +450,25 @@ local function sellsText(row)
   return row.arrows and L.ammoSellsArrows or L.ammoSellsBullets
 end
 
-local function card(row, title)
-  local parts = { row.zone }
-  parts[#parts + 1] = wayText(row)
-  parts[#parts + 1] = sellsText(row)
-  if row.questie then
-    parts[#parts + 1] = L.ammoFromQuestie
-  end
-  parts[#parts + 1] = row.confirmed and L.ammoConfirmed or L.ammoUnconfirmed
-  local where = table.concat(parts, " · ")
+-- Eine kompakte Zeile je Händler (Art "place"): Name, Gebiet mit Koordinaten, Weg und Sortiment stehen gleich da, ohne Klick und ohne Tooltip.
+-- Der Kartenpunkt ist ein kleiner Knopf in der Zeile; Rechtsklick vergisst den Händler (Hinweis darunter in der Liste).
+local function placeEntry(row, title, nearest)
   local state = Ammo.buttonState(row)
-  local why = state and L.ammoCardWhy or L.ammoNoPoint
+  local sells = sellsText(row)
+  local where = { Ammo.placeText(row) }
+  where[#where + 1] = wayText(row)
+  local line = table.concat(where, " · ")
+  -- nur das Gute steht in der Zeile ("im Spiel bestätigt"); "noch nicht bestätigt" ist der Normalfall und steht im Tooltip
+  local tail = row.confirmed and (" · " .. L.ammoConfirmed) or ""
+  local tip = { title, line, sells, row.confirmed and L.ammoConfirmed or L.ammoUnconfirmed }
+  if row.questie then
+    tip[#tip + 1] = L.ammoFromQuestie
+  end
+  tip[#tip + 1] = state and L.ammoCardWhy or L.ammoNoPoint
+  tip[#tip + 1] = L.ammoForgetHint
   local entry = {
-    kind = "gold", icon = ICON, ammo = true, vendor = row.id, title = title, where = where, reason = why, cardSub = where,
-    subLines = 2, tip = { title, where, why, L.ammoForgetHint }, vendorName = row.name,
+    kind = "place", icon = ICON, ammo = true, vendor = row.id, vendorName = row.name, title = title, where = line .. " · " .. sells .. tail, reason = "",
+    cardSub = line .. tail, cardValue = sells, highlight = nearest == true, tip = tip,
   }
   if state then
     entry.action = function()
@@ -462,6 +477,37 @@ local function card(row, title)
     entry.actionText, entry.actionTip, entry.actionDisabled = state.text, state.tip, not state.enabled
   end
   return entry
+end
+
+-- Zeichnet eine Händlerzeile (Hub.fillRow ruft das für Art "place" auf): zwei Zeilen, Sortiment rechts (Dunkel) oder am Zeilenende, Kartenknopf klein
+function Ammo.fill(row, entry)
+  local Theme, Hub = ns.Theme, ns.Hub
+  row.icon:Show()
+  row.icon:SetTexture(entry.icon or ICON)
+  Hub.placeButtons(row, "default")
+  row.title:SetText(entry.title) -- Name aus dem Spiel
+  row.where:SetText(entry.where or "")
+  row.reason:SetText("")
+  local hasButton = entry.action ~= nil
+  local width = hasButton and 340 or 440
+  row.title:SetWidth(width)
+  row.where:SetWidth(width)
+  pcall(row.where.SetMaxLines, row.where, 1)
+  if Theme.book() then
+    row.cardValue, row.cardSub, row.cardValueW = entry.cardValue, entry.cardSub, 130
+  end -- ohne Buch-Aussehen steht das Sortiment am Ende der zweiten Zeile (entry.where)
+  if hasButton then
+    row.show:ClearAllPoints()
+    row.show:SetWidth(120)
+    row.show:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    row.show.goalhubOffset = 0
+    Hub.kit.setButtonText(row.show, entry.actionText)
+    row.show:Show()
+    if entry.actionDisabled then
+      ns.Compat.callMethod(row.show, "SetEnabled", false)
+    end
+  end
+  row.hideMode = "place"
 end
 
 -- Der Abschnitt "Munition kaufen" (Reiter Heute und Stand). Nur für Jäger, nie im Kampf.
@@ -487,28 +533,17 @@ function Ammo.entries(entries)
     entries[#entries + 1] = { kind = "note", text = L.ammoNone }
     return
   end
-  entries[#entries + 1] = card(nearest, string.format(
+  entries[#entries + 1] = placeEntry(nearest, string.format(
     -- "Nächster" nur mit gemessener Entfernung: ohne Position und in anderen Gebieten weiß niemand, wer wirklich der nächste ist
-    nearest.distance and L.ammoCardNearest or (nearest.depth == 0 and L.ammoCardHere or L.ammoCardNear), nearest.name))
-  local others = math.min(#result.list - 1, MAX_LISTED)
-  if others > 0 then
-    local title = string.format(L.ammoAllTitle, others)
-    entries[#entries + 1] = {
-      kind = "gold", icon = ICON, ammo = true, ammoAll = true, title = title, where = L.ammoAllWhy, reason = "", cardSub = L.ammoAllWhy,
-      tip = { title, L.ammoAllWhy },
-      action = function()
-        Ammo.open = not Ammo.open
-        ns.Hub.refresh()
-      end,
-      actionText = Ammo.open and L.ammoBtnLess or L.ammoBtnAll, actionTip = L.ammoAllWhy,
-    }
-    if Ammo.open then
-      for i = 2, others + 1 do
-        entries[#entries + 1] = card(result.list[i], result.list[i].name)
-      end
-    end
+    nearest.distance and L.ammoCardNearest or (nearest.depth == 0 and L.ammoCardHere or L.ammoCardNear), nearest.name), true)
+  -- 0.22.0: alle weiteren Händler stehen gleich darunter (keine Schaltfläche "Alle zeigen" mehr)
+  for i = 2, math.min(#result.list, MAX_LISTED + 1) do
+    entries[#entries + 1] = placeEntry(result.list[i], result.list[i].name, false)
   end
-  entries[#entries + 1] = { kind = "note", text = L.ammoUnchecked }
+  if not Ammo.buttonState(nearest) then
+    entries[#entries + 1] = { kind = "note", text = L.ammoNoPoint } -- ohne Kartenfunktion: der Grund steht in der Liste, nicht nur im Tooltip
+  end
+  entries[#entries + 1] = { kind = "note", text = L.ammoForgetHint .. " " .. L.ammoUnchecked }
 end
 
 -- /goalhub munition | ammo
