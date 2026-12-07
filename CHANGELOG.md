@@ -4,6 +4,14 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.22.0 – 07.12.2026 – Direkte Listen statt Klicks
+
+- Munitionshändler stehen als kompakte Liste da, alle auf einmal: Name, Gebiet mit Koordinaten, Entfernung und Richtung, was er verkauft. Der nächste steht oben und ist hervorgehoben. Der Kartenpunkt ist nur noch ein kleiner Knopf in der Zeile; der Knopf „Alle zeigen“ ist weg.
+- Die Erinnerung „Munition“ nennt Gebiet und Koordinaten des nächsten Händlers.
+- Von Anfang an offen: „Später“ im Plan, die Schritte der ersten drei Ziele im Reiter Stand, alle Farmplätze und Sitzungen im Reiter Gold. Zuklappen geht weiter.
+- Mehr steht direkt in der Zeile statt im Tooltip: der Weg beim Besorgen als ganzer Satz, die Position eines Farmplatzes, bei Beruf skillen ein Hinweis, wenn ein Händler das Rezept verkauft. Hinweise stehen bei jedem offenen Ziel-Schritt, nicht nur beim nächsten.
+- Nur außerhalb des Spiels geprüft.
+
 ## 0.21.1 – 07.12.2026 – Sammel- und Bastelliste direkt im Reiter Heute
 
 - Im Reiter Heute steht unter „Besorgen“ jetzt die Karte „Neue Sammel- und Bastelliste“ mit dem Knopf „Liste anlegen“. Bisher fand man die Liste nur über „Ziel hinzufügen“ im Reiter Stand.
