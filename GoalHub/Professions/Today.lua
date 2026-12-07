@@ -113,7 +113,9 @@ function Today.sentence(r)
   for _, a in ipairs(r.alts or {}) do
     alts[#alts + 1] = stepName(a)
   end
-  return where, join({ reason, #alts > 0 and string.format(L.routeAlts, table.concat(alts, ", ")) or nil, trainText(r.train) })
+  -- 0.22.0: ein Rezept vom Händler bekommt einen eigenen Satz (nicht nur das Wort im Hauptsatz); die Stadt des Trainers steht in trainText
+  local vendor = (step.src == "vendor" and (why.key == "routeLearnOrange" or why.key == "routeLearnYellow")) and L.routeAtVendor or nil
+  return where, join({ reason, vendor, #alts > 0 and string.format(L.routeAlts, table.concat(alts, ", ")) or nil, trainText(r.train) })
 end
 
 -- Der Charakter und sein Eintrag: nil im Kampf oder ohne gespeicherten Charakter
@@ -154,7 +156,7 @@ local function entryFor(rec, key, r)
     kind = "gold", icon = ICONS[key], today = true, which = "route", subLines = 3, routeKey = key,
     title = string.format(L.routeTitle, professionName(rec, key) or key, r.rank),
     where = where, reason = reason, cardSub = join({ where, reason }),
-    tip = { string.format(L.routeTitle, professionName(rec, key) or key, r.rank), where, L.routeTipWhy },
+    tip = { string.format(L.routeTitle, professionName(rec, key) or key, r.rank), where, reason ~= "" and reason or nil, L.routeTipWhy },
   }
   if r.step and r.step.kind == "zone" and ns.Waypoint then
     local place = { key = "route:" .. key, map = r.step.map, mx = 0.5, my = 0.5 }
