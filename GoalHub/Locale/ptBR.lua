@@ -2454,6 +2454,9 @@ local pt = {
   supMsgShopAt = "Ingredientes na lista de compras: %d. Para %s: %s",
   diagPlaces = "Instrutores e vendedores",
   placeCount = "%d instrutores e %d vendedores conhecidos, confirmados no jogo: %d instrutores, %d vendedores.",
+  spotTitle = "Local de farm: %s",
+  spotGets = "rende: %s (nível da área %d–%d)",
+  spotLevel = "nível da área %d–%d",
 }
 
 ns.addLanguage("pt", "Português", pt)

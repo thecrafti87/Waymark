@@ -197,6 +197,13 @@ local function placeEntries(rec, key, r)
   if #out == 0 and r.train then
     out = Places.trainerEntries(key, professionName(rec, key))
   end
+  -- Farmspots (Professions/Spots.lua): die drei besten Gebiete für den Rang, ohne das Gebiet, das der Schritt schon zeigt
+  if ns.Spots then
+    local skip = step.kind == "zone" and #out > 0 and step.map or nil
+    for _, spot in ipairs(ns.Spots.entries(key, professionName(rec, key), r.rank, rec.level, skip)) do
+      out[#out + 1] = spot
+    end
+  end
   return out
 end
 

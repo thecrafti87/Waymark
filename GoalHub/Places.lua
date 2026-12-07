@@ -138,6 +138,8 @@ local function measured(cands)
   return result
 end
 
+Places.measure = measured -- für Professions/Spots.lua
+
 ---------------------------------------------------------------------------
 -- Abfragen
 ---------------------------------------------------------------------------

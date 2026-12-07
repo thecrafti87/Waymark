@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -21788,7 +21788,8 @@ function ablaufROUTE_Berufe(env) {
 // ---------------------------------------------------------------------------
 // 0.23.0 Orte: Trainer, Händler und Gebiete stehen direkt in der Liste (Places.lua)
 // ---------------------------------------------------------------------------
-const plcRows = (env) => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' and e.placeRow then o[#o + 1] = { e.title, e.where, e.actionText or false, e.highlight == true, e.cardSub } end end return o end)()");
+const plcRows = (env) => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' and e.placeRow and not string.find(e.title, 'Farmspot', 1, true) then o[#o + 1] = { e.title, e.where, e.actionText or false, e.highlight == true, e.cardSub } end end return o end)()");
+const plcSpots = (env) => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' and e.placeRow and string.find(e.title, 'Farmspot', 1, true) then o[#o + 1] = { e.title, e.where, e.actionText or false, e.highlight == true } end end return o end)()");
 const plcToday = (env) => { env.exec("ns.Hub.show() ns.Hub.setTab('today') ns.Hub.scrollTo(0)"); env.advance(1); return plcRows(env); };
 const plcNotes = (env) => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' then o[#o + 1] = e.text end end return table.concat(o, '\\n') end)()");
 const plcSetup = (env, profs, seen) => {
@@ -21939,6 +21940,49 @@ function ablaufPLC_OhneQuestie(env) {
   same("PLC ohne Questie: Bridges.itemVendors liefert nil", env.ev("ns.Bridges.itemVendors(2321) == nil"), true);
   same("PLC keine Händler für unbekannte Waren", env.ev("(function() return { ns.Places.hasVendor(99999), #ns.Places.vendors(99999).list } end)()"), [false, 0]);
   env.clean("PLC ohne Questie");
+}
+
+
+// Farmspots fürs Berufe-Leveln (Professions/Spots.lua): die drei besten Gebiete je Beruf, direkt als Zeilen
+function ablaufSPOT_Farmspots(env) {
+  const modern = env.variant === "modern";
+  plcSetup(env, `{ { name = "Kürschnerei", rank = 120, id = 393 } }`);
+  env.exec(`Mock.defineItem(2319, { name = "Mittleres Leder", classID = 7 }) Mock.defineItem(4234, { name = "Schweres Leder", classID = 7 })`);
+  plcToday(env);
+  let spots = plcSpots(env);
+  ok("SPOT Kürschnerei Rang 120: höchstens drei Spots, ohne Klick da, mit Gebiet, was man bekommt und Gebietsstufe", spots.length >= 1 && spots.length <= 3 && spots.every((r) => r[0] === "Farmspot: Kürschnerei" && /\(Gebietsmitte\)/.test(r[1]) && /Gebietsstufe \d+–\d+/.test(r[1]) && /Leder/.test(r[1])), spots);
+  ok("SPOT passend zum Rang und zur Stufe: nichts unter Tierstufe 25 (Rang 120 geteilt durch 5 = 24), nichts über Stufe 17, keine Horde-Gebiete", spots.every((r) => !/Dämmerwald|Brachland|Silberwald|Eschental|Westfall|Elwynn/.test(r[1])), spots);
+  if (modern) {
+    ok("SPOT der nächste ist hervorgehoben und hat den Kartenknopf", spots[0][3] === true && spots[0][2] === "Auf Karte zeigen", spots);
+    env.exec("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' and e.title == 'Farmspot: Kürschnerei' and e.action then e.action() return end end end)()");
+    env.advance(1);
+    same("SPOT Kartenknopf: erster Klick setzt den Punkt", env.ev("ns.Waypoint.current() ~= nil"), true);
+    env.exec("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' and e.title == 'Farmspot: Kürschnerei' and e.action then e.action() return end end end)()");
+    env.advance(1);
+    same("SPOT Kartenknopf: zweiter Klick entfernt ihn", env.ev("ns.Waypoint.current() == nil"), true);
+  }
+  ok("SPOT der Satz 'selbst zusammengestellt, ungeprüft' steht darunter", /selbst zusammengestellt/.test(plcNotes(env)));
+  // Horde sieht andere Gebiete
+  env.exec("Mock.world.player.faction = 'Horde' ns.db.chars[ns.charKey()].faction = 'Horde' Mock.playerMap = { map = 1413, x = 0.5, y = 0.5 }");
+  plcToday(env);
+  ok("SPOT Horde: keine Allianz-Gebiete", plcSpots(env).every((r) => !/Rotkammgebirge|Westfall|Loch Modan|Dun Morogh/.test(r[1])), plcSpots(env));
+  // Angeln, Kochen, Lederverarbeitung
+  for (const [prof, id, name, rank, rx] of [["Angeln", 356, "Angeln", 30, /Gebietsstufe/], ["Kochen", 185, "Kochen", 100, /Bärenfleisch|Gegenstand|Fleisch|fisch|Gebietsstufe/i], ["Lederverarbeitung", 165, "Lederverarbeitung", 50, /Leder/]]) {
+    env.exec("Mock.world.player.faction = 'Alliance' Mock.playerMap = { map = 1429, x = 0.5, y = 0.5 } Mock.defineItem(2318, { name = 'Leichtes Leder', classID = 7 }) Mock.defineItem(3173, { name = 'Bärenfleisch', classID = 7 })");
+    env.exec(`local rec = ns.db.chars[ns.charKey()] rec.faction = "Alliance" rec.level = 14 rec.professions = { { name = "${name}", rank = ${rank}, id = ${id}, secondary = true } } ns.Goals.invalidate()`);
+    plcToday(env);
+    const sp = plcSpots(env);
+    ok(`SPOT ${prof} Rang ${rank}: ein bis drei Spots mit Gebiet und Inhalt`, sp.length >= 1 && sp.length <= 3 && sp.every((r) => r[0] === `Farmspot: ${name}` && rx.test(r[1])), sp);
+  }
+  // Im Kampf nichts
+  env.exec("Mock.setCombat(true)");
+  same("SPOT im Kampf: keine Spots", env.ev("#ns.Spots.entries('skinning', 'Kürschnerei', 120, 14)"), 0);
+  env.exec("Mock.setCombat(false)");
+  // Zahlen je Beruf (Rang 1 bis 300 in 25er-Schritten, höchster Wert) und Fraktion für den Bericht
+  const nums = env.ev("(function() local o = {} for _, key in ipairs({ 'skinning', 'fishing', 'cooking', 'leatherworking' }) do for _, f in ipairs({ 'A', 'H' }) do local best = 0 for rank = 1, 299, 25 do best = math.max(best, ns.Spots.count(key, rank, 60, f)) end o[#o + 1] = key .. f .. best end end return o end)()");
+  ok("SPOT Zahlen je Beruf und Fraktion (höchste Zahl über alle Ränge)", nums.length === 8 && nums.every((n) => !/[AH]0$/.test(n)), nums);
+  if (process.env.WM_NUMS && modern) console.log("SPOTZAHLEN", nums.join(" "));
+  env.clean("SPOT Farmspots");
 }
 
 // Skillrouten: der Abschnitt "Beruf skillen" im Reiter Heute, der Satz im Berufsziel
@@ -22307,6 +22351,7 @@ const PLAN = [
   [ablaufMUN_Daten, BOTH],
   [ablaufROUTE_Berufe, BOTH],
   [ablaufROUTE_Anzeige, BOTH],
+  [ablaufSPOT_Farmspots, BOTH],
   [ablaufPLC_Trainer, BOTH],
   [ablaufPLC_Gebiet, BOTH],
   [ablaufPLC_Rezepthaendler, BOTH],

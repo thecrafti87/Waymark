@@ -101,5 +101,6 @@ ShareWindow.lua
 Farm\Page.lua
 Auction\Page.lua
 Auction\Today.lua
+Professions\Spots.lua
 Professions\Today.lua
 Showcase.lua

@@ -2441,6 +2441,9 @@ local de = {
   supMsgShopAt = "Zutaten auf der Einkaufsliste: %d. Für %s: %s",
   diagPlaces = "Lehrer und Händler",
   placeCount = "%d Lehrer und %d Händler bekannt, im Spiel bestätigt: %d Lehrer, %d Händler.",
+  spotTitle = "Farmspot: %s",
+  spotGets = "bringt: %s (Gebietsstufe %d–%d)",
+  spotLevel = "Gebietsstufe %d–%d",
 }
 
 local en = {
@@ -4878,6 +4881,9 @@ local en = {
   supMsgShopAt = "Ingredients on the shopping list: %d. For %s: %s",
   diagPlaces = "Trainers and vendors",
   placeCount = "%d trainers and %d vendors known, confirmed in game: %d trainers, %d vendors.",
+  spotTitle = "Farming spot: %s",
+  spotGets = "yields: %s (area level %d–%d)",
+  spotLevel = "area level %d–%d",
 }
 
 ns.texts = { de = de, en = en }
