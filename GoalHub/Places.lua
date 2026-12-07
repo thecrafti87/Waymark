@@ -261,8 +261,16 @@ function Places.trainerEntries(key, profName)
   return Places.toEntries(Places.trainers(key, profName), { icon = ICON_TRAINER })
 end
 
+-- Name nur zum Anzeigen: ein noch nicht geladener Name setzt nicht das Merkzeichen "Gegenstand fehlt noch" (das bremst sonst den Planer)
+function Places.displayName(itemID)
+  local pending = Compat.pendingDetails
+  local name = ns.Supply and ns.Supply.itemName(itemID) or tostring(itemID)
+  Compat.pendingDetails = pending
+  return name
+end
+
 function Places.vendorEntries(itemID)
-  return Places.toEntries(Places.vendors(itemID), { icon = ICON_VENDOR, sells = string.format(L.placeSells, ns.Supply and ns.Supply.itemName(itemID) or tostring(itemID)) })
+  return Places.toEntries(Places.vendors(itemID), { icon = ICON_VENDOR, sells = string.format(L.placeSells, Places.displayName(itemID)) })
 end
 
 function Places.recipeEntries(recipe)

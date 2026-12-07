@@ -35,7 +35,7 @@ local function inList(list, value)
 end
 
 local function itemName(id)
-  return ns.Supply and ns.Supply.itemName(id) or tostring(id)
+  return Places.displayName(id)
 end
 
 -- Zutaten (Gegenstandsnummern) der Rezepte, die zum Rang passen (ab dem Lernrang bis kurz vor grau)
