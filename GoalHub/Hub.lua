@@ -53,7 +53,7 @@ local MINIMAP_RADIUS = 80 -- Annahme, im Spiel prüfen: Abstand des Knopfes vom 
 local sizeMarkTabs, refreshBudgetBar -- "Veredelt": gebaut weiter unten bei build()
 
 local state = {
-  tab = "today", offset = 0, restOpen = true, -- 0.22.0: "Später" ist von Anfang an offen (Zuklappen bleibt möglich) entries = {}, searchText = nil, forgetKey = nil,
+  tab = "today", offset = 0, restOpen = true, entries = {}, searchText = nil, forgetKey = nil, -- 0.22.0: restOpen: "Später" ist von Anfang an offen (Zuklappen bleibt möglich)
   expanded = {}, confirmStart = nil, seedNote = false, confirmMode = "forget", confirmGoal = nil, goalSearch = nil,
 }
 
