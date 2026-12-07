@@ -4,6 +4,15 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.23.0 – 07.12.2026 – Trainer, Händler und Farmspots fürs Berufe-Leveln
+
+- Bei „Beruf skillen“ stehen jetzt direkt darunter: der Trainer, bei Rezepten vom Händler der Händler, und die drei besten Farmspots für deinen aktuellen Rang (Kürschnerei, Angeln, Kochen, Lederverarbeitung), passend zu Stufe und Fraktion, der nächste zuerst. Jede Zeile hat einen kleinen Kartenknopf, um den Punkt auf der Karte zu setzen.
+- Beim Besorgen und in der Sammel- und Bastelliste steht bei Dingen, die ein bekannter Händler verkauft, der Händler mit Ort direkt in der Zeile.
+- GoalHub lernt im Spiel: Jeder Händler und Trainer, dessen Fenster du öffnest, wird kontoweit mit Name und genauem Ort gemerkt und gilt dann als „im Spiel bestätigt“. Mit Questie kommen weitere Händler dazu.
+- Ehrlich gesagt: Ohne Besuch kennt GoalHub Trainer und Handwerkswaren-Händler nur als Stadt (Kartenpunkt Stadtmitte) und Farmspots nur als Gebiet (Kartenpunkt Gebietsmitte). Rezepthändler kommen nur aus deinen Besuchen.
+- `/gh diagnose` zählt bekannte und gemerkte Trainer und Händler.
+- Nur außerhalb des Spiels geprüft.
+
 ## 0.22.0 – 07.12.2026 – Direkte Listen statt Klicks
 
 - Munitionshändler stehen als kompakte Liste da, alle auf einmal: Name, Gebiet mit Koordinaten, Entfernung und Richtung, was er verkauft. Der nächste steht oben und ist hervorgehoben. Der Kartenpunkt ist nur noch ein kleiner Knopf in der Zeile; der Knopf „Alle zeigen“ ist weg.
