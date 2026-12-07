@@ -373,6 +373,25 @@ function Compat.merchantItemID(index)
   return okID and num(direct) or nil
 end
 
+-- Die Namen der Angebote im offenen Trainerfenster (höchstens 80; nur Text) oder nil. Annahme, im Spiel prüfen: GetNumTrainerServices() und
+-- GetTrainerServiceInfo(index) liefern die Anzahl und als ersten Wert den Namen.
+function Compat.trainerServiceNames()
+  local ok, count = try("GetNumTrainerServices")
+  count = ok and num(count) or nil
+  if not count then
+    return nil
+  end
+  local names = {}
+  for index = 1, math.min(count, 80) do
+    local okInfo, name = try("GetTrainerServiceInfo", index)
+    name = okInfo and str(name) or nil
+    if name and name ~= "" then
+      names[#names + 1] = name
+    end
+  end
+  return names
+end
+
 -- Klasse und Unterklasse eines Gegenstands oder nil. Annahme, im Spiel prüfen: GetItemInfoInstant liefert beide an sechster und
 -- siebter Stelle, auch bevor der Gegenstand geladen ist.
 function Compat.itemClass(id)

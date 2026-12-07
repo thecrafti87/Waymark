@@ -286,6 +286,16 @@ local function stepAmmo()
   add("ammo:vendors", "open", L.diagAmmo .. ": " .. string.format(L.ammoCount, ns.Ammo.counts()))
 end
 
+-- Lehrer und Händler für Handwerk (Places.lua): wie viele bekannt, wie viele beim Besuch im Spiel bestätigt
+local function stepPlaces()
+  if not ns.Places then
+    add("places:known", "missing", L.diagAddonNotLoaded)
+    return
+  end
+  local c = ns.Places.counts()
+  add("places:known", "open", L.diagPlaces .. ": " .. string.format(L.placeCount, c.trainers, c.vendors, c.trainersSeen, c.vendorsSeen))
+end
+
 -- Automatischer Munitionskauf: der letzte Besuch oder der Grund, warum nichts gekauft wurde
 local function stepAmmoBuy()
   if not ns.AmmoBuyer then
@@ -369,6 +379,7 @@ local STEPS = {
   { "pawn", stepPawn },
   { "drops", stepDrops },
   { "ammo", stepAmmo },
+  { "places", stepPlaces },
   { "ammoBuy", stepAmmoBuy },
   { "stats", stepItemStats },
   { "events", stepEvents },

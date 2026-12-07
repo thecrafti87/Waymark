@@ -289,7 +289,8 @@ local function wayFor(row, skills)
   if gather and gather.can then
     return { key = "gather", short = L.needWayGatherShort, text = string.format(L.needWayGather, L[ns.Materials.PROFESSION_KEYS[gather.prof]], gather.skill) }
   end
-  if ns.Shopping and ns.Shopping.get and ns.Shopping.get(row.id) then
+  if (ns.Shopping and ns.Shopping.get and ns.Shopping.get(row.id)) or (ns.Places and ns.Places.hasVendor(row.id)) then
+    -- 0.23.0: auch ein bekannter Händler zählt (Places.lua); der Satz mit dem Ort entsteht beim Zeichnen (rowEntry), damit die Entfernung stimmt
     return { key = "vendor", short = L.needWayVendorShort, text = L.needWayVendor }
   end
   local price = Supply.priceInfo(row.id)
@@ -529,7 +530,14 @@ local function rowEntry(row, withGoals)
   value = value .. " · " .. row.way.short -- rechts: Menge und der Weg in einem Wort; der ganze Satz steht in der Unterzeile und im Tooltip
   -- Unterzeile (0.22.0): zuerst der Weg als ganzer Satz (nicht nur das Wort rechts), dann wo es liegt, dann wofür; zwei Zeilen, nichts bricht
   -- mitten im Wort ab
-  local parts = { cutWords(row.way.text, 90) }
+  local wayText, placeLines, wayMax = row.way.text, nil, 90
+  if row.way.key == "vendor" and ns.Places then
+    local sentence, lines = ns.Places.vendorSentence(row.id)
+    if sentence then
+      wayText, placeLines, wayMax = sentence, lines, 140 -- der Händler mit Ort steht direkt in der Zeile
+    end
+  end
+  local parts = { cutWords(wayText, wayMax) }
   local at = placesText(row.places, ns.charKey())
   if at ~= "" then
     parts[#parts + 1] = cutWords(string.format(L.needAt, at), 70)
@@ -550,7 +558,10 @@ local function rowEntry(row, withGoals)
   else
     tip[#tip + 1] = L.needNowhere
   end
-  tip[#tip + 1] = row.way.text
+  tip[#tip + 1] = wayText
+  for _, line in ipairs(placeLines or {}) do
+    tip[#tip + 1] = line
+  end
   tip[#tip + 1] = L.needTipBasis
   local entry = {
     kind = "gold", icon = Compat.itemIcon(row.id) or ICON, title = name, -- der Name gehört dem Spiel

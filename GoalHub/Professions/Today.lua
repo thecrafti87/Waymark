@@ -2,8 +2,9 @@ local ADDON, ns = ...
 
 -- "Beruf skillen" (Reiter Heute): je Beruf, den der eingeloggte Charakter hat (Kürschnerei, Lederverarbeitung, Kochen, Angeln), eine Karte mit dem besten
 -- nächsten Schritt aus Professions/Route.lua. Dazu der Satz für den Schritt "Nächster Schritt" im Berufsziel (Goals/Profession.lua).
--- Gelesen wird nur Gespeichertes (Berufsrang, Stufe, Fraktion, gemerkte Rezepte) und die aktuelle Karte (nie im Kampf). Der Wegpunkt ist die Gebietsmitte:
--- die Daten kennen nur das Gebiet, keine Koordinaten.
+-- Gelesen wird nur Gespeichertes (Berufsrang, Stufe, Fraktion, gemerkte Rezepte) und die aktuelle Karte (nie im Kampf).
+-- 0.23.0: Unter jeder Karte stehen die Orte direkt als Zeilen (Art "place", Places.lua): der nächste Trainer, bei einem Rezept vom Händler dieser Händler,
+-- bei einem Angel- oder Kürschnerschritt das Gebiet (Kartenpunkt = Gebietsmitte), bei einer Zutat vom Händler der Händler. Höchstens drei je Karte.
 
 local Compat = ns.Compat
 local L = ns.L
@@ -158,17 +159,45 @@ local function entryFor(rec, key, r)
     where = where, reason = reason, cardSub = join({ where, reason }),
     tip = { string.format(L.routeTitle, professionName(rec, key) or key, r.rank), where, reason ~= "" and reason or nil, L.routeTipWhy },
   }
-  if r.step and r.step.kind == "zone" and ns.Waypoint then
-    local place = { key = "route:" .. key, map = r.step.map, mx = 0.5, my = 0.5 }
-    local state = ns.Waypoint.spotState(place)
-    entry.action = function()
-      ns.Waypoint.toggleSpot(place, zoneName(place.map))
-      Hub.refresh()
-    end
-    entry.actionText, entry.actionDisabled = state.text, not state.enabled
-    entry.actionTip = state.enabled and L.routeTipZone or state.tip
-  end
   return entry
+end
+
+-- Die Orte zu einem Schritt als Zeilen (höchstens drei): Gebiet beim Angeln und Kürschnern, sonst Rezept-Trainer oder Rezept-Händler, sonst der Händler
+-- einer Zutat, und beim Trainerhinweis die Trainer des Berufs
+local function placeEntries(rec, key, r)
+  local Places = ns.Places
+  if not Places or not r.step then
+    return {}
+  end
+  local step, why = r.step, r.why or {}
+  local out = {}
+  if r.train and r.train.state == "blocked" then
+    out = Places.trainerEntries(key, professionName(rec, key)) -- am Rangende geht es nicht weiter, bevor man trainiert hat: der Trainer zuerst
+  end
+  if #out > 0 then
+    return out
+  end
+  if step.kind == "zone" then
+    out = Places.zoneEntries(step.map, key == "fishing" and L.placeAreaFish or L.placeAreaSkin)
+  elseif why.key == "routeLearnOrange" or why.key == "routeLearnYellow" then
+    if step.src == "vendor" then
+      out = Places.recipeEntries(step)
+    elseif step.src == "trainer" then
+      out = Places.trainerEntries(key, professionName(rec, key))
+    end
+  else
+    for _, m in ipairs(step.mats or {}) do
+      local item = ns.ProfessionRouteData.items[m.id]
+      if item and item.kind == "vendor" then
+        out = Places.vendorEntries(m.id)
+        break
+      end
+    end
+  end
+  if #out == 0 and r.train then
+    out = Places.trainerEntries(key, professionName(rec, key))
+  end
+  return out
 end
 
 -- Der Abschnitt im Reiter Heute: nur, wenn der Charakter einen der vier Berufe hat
@@ -183,6 +212,7 @@ function Today.collect(entries)
       local r = Today.resultFor(key)
       if r then
         cards[#cards + 1] = entryFor(rec, key, r)
+        cards[#cards].places = placeEntries(rec, key, r)
         assumed = assumed or r.assumed == true
         unknownFaction = unknownFaction or r.factionUnknown == true
       end
@@ -193,8 +223,17 @@ function Today.collect(entries)
   end
   entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.routeHead, L.routeHeadCaps) }
   Hub.explainNote(entries, L.routeExplain)
+  local shown = false
   for _, entry in ipairs(cards) do
     entries[#entries + 1] = entry
+    for _, place in ipairs(entry.places or {}) do
+      entries[#entries + 1] = place
+      shown = true
+    end
+    entry.places = nil
+  end
+  if shown then
+    entries[#entries + 1] = { kind = "note", text = L.placeUnchecked }
   end
   local note = join({ assumed and L.routeAssumed or nil, unknownFaction and L.routeFactionUnknown or nil })
   if note ~= "" then

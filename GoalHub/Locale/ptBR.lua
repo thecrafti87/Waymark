@@ -2099,7 +2099,6 @@ local pt = {
   routeAtVendor = "Um vendedor vende a receita (o GoalHub ainda não sabe onde).",
   routeAssumed = "Reunido de memória, não verificado no jogo.",
   routeFactionUnknown = "O GoalHub ainda não conhece sua facção, então as sugestões podem ser para o outro lado.",
-  routeTipZone = "Coloca um marcador no mapa no meio da zona.",
   routeTipWhy = "A sugestão se baseia no seu rank de profissão, no seu nível, na sua facção e na zona em que você está.",
   todayTitleSupply = "Para o seu estoque “%s”",
   todayReagentDated = "%s abre %s – faltam %d %s para %d %s.",
@@ -2442,6 +2441,19 @@ local pt = {
   ammoWhyLimit = "o limite é baixo demais para um lote",
   ammoWhyFailed = "o jogo recusou a compra",
   ammoWhyStopped = "interrompido",
+  placeMid = "centro da área",
+  placeTipMid = "O GoalHub só conhece aqui a área, não o local exato. Visite o vendedor ou o instrutor uma vez e o GoalHub memoriza onde ele está.",
+  placeTrainerOf = "Instrutor de %s",
+  placeVendorGoods = "Vendedor de materiais de ofício",
+  placeSells = "vende: %s",
+  placeSellsRecipe = "vende a receita",
+  placeAreaFish = "Área de pesca",
+  placeAreaSkin = "Área de esfolamento",
+  placeUnchecked = "Os locais foram reunidos por nós, ainda são aproximados (muitas vezes só o centro da cidade ou da área) e não foram conferidos no jogo. O GoalHub aprende sozinho cada vendedor e instrutor que você visita, com o local exato.",
+  needWayVendorAt = "Comprar do vendedor: em %s, %s.",
+  supMsgShopAt = "Ingredientes na lista de compras: %d. Para %s: %s",
+  diagPlaces = "Instrutores e vendedores",
+  placeCount = "%d instrutores e %d vendedores conhecidos, confirmados no jogo: %d instrutores, %d vendedores.",
 }
 
 ns.addLanguage("pt", "Português", pt)

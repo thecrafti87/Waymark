@@ -2086,7 +2086,6 @@ local de = {
   routeAtVendor = "Das Rezept verkauft ein Händler (wo genau, weiß GoalHub noch nicht).",
   routeAssumed = "Aus dem Gedächtnis zusammengestellt, im Spiel nicht geprüft.",
   routeFactionUnknown = "Deine Fraktion ist GoalHub noch nicht bekannt, die Vorschläge können für die andere Seite sein.",
-  routeTipZone = "Setzt einen Kartenpunkt in die Mitte des Gebiets.",
   routeTipWhy = "Der Vorschlag beruht auf deinem Berufsrang, deiner Stufe, deiner Fraktion und dem Gebiet, in dem du stehst.",
   todayTitleSupply = "Für deinen Vorrat „%s“",
   todayReagentDated = "%s öffnet %s – dir fehlen %d %s für %d %s.",
@@ -2429,6 +2428,19 @@ local de = {
   -- 0.17.0 Reservierung
   needReserveToday = "Für dein Ziel „%s“ zurückgehalten, bis es heute geschafft ist.",
   needReserveHeld = "Für deine Ziele zurückgehalten: %d Stück.",
+  placeMid = "Gebietsmitte",
+  placeTipMid = "GoalHub kennt hier nur das Gebiet, nicht die genaue Stelle. Besuchst du den Händler oder Lehrer einmal, merkt sich GoalHub, wo er steht.",
+  placeTrainerOf = "Lehrer für %s",
+  placeVendorGoods = "Händler für Handwerkswaren",
+  placeSells = "verkauft: %s",
+  placeSellsRecipe = "verkauft das Rezept",
+  placeAreaFish = "Angelgebiet",
+  placeAreaSkin = "Gebiet zum Kürschnern",
+  placeUnchecked = "Die Orte sind selbst zusammengestellt, noch grob (oft nur die Stadt- oder Gebietsmitte) und im Spiel nicht geprüft. Jeden Händler und Lehrer, den du besuchst, lernt GoalHub selbst und merkt sich seinen genauen Ort.",
+  needWayVendorAt = "Beim Händler kaufen: bei %s, %s.",
+  supMsgShopAt = "Zutaten auf der Einkaufsliste: %d. Für %s: %s",
+  diagPlaces = "Lehrer und Händler",
+  placeCount = "%d Lehrer und %d Händler bekannt, im Spiel bestätigt: %d Lehrer, %d Händler.",
 }
 
 local en = {
@@ -4511,7 +4523,6 @@ local en = {
   routeAtVendor = "A vendor sells the recipe (GoalHub does not know where yet).",
   routeAssumed = "Put together from memory, not checked in the game.",
   routeFactionUnknown = "GoalHub does not know your faction yet, so the suggestions may be for the other side.",
-  routeTipZone = "Sets a map pin in the middle of the zone.",
   routeTipWhy = "The suggestion is based on your profession rank, your level, your faction and the zone you are in.",
   todayTitleSupply = "For your supply \"%s\"",
   todayReagentDated = "%s opens %s – you are missing %d %s for %d %s.",
@@ -4854,6 +4865,19 @@ local en = {
   -- 0.17.0 Reservierung
   needReserveToday = "Held back for your goal \"%s\" until you have reached it today.",
   needReserveHeld = "Held back for your goals: %d.",
+  placeMid = "area centre",
+  placeTipMid = "Here GoalHub only knows the area, not the exact spot. Visit the vendor or trainer once and GoalHub remembers where they stand.",
+  placeTrainerOf = "Trainer for %s",
+  placeVendorGoods = "Crafting supplies vendor",
+  placeSells = "sells: %s",
+  placeSellsRecipe = "sells the recipe",
+  placeAreaFish = "Fishing area",
+  placeAreaSkin = "Skinning area",
+  placeUnchecked = "We compiled these places ourselves: they are still rough (often only the middle of the city or area) and not checked in game. GoalHub learns every vendor and trainer you visit and remembers their exact spot.",
+  needWayVendorAt = "Buy it from a vendor: at %s, %s.",
+  supMsgShopAt = "Ingredients on the shopping list: %d. For %s: %s",
+  diagPlaces = "Trainers and vendors",
+  placeCount = "%d trainers and %d vendors known, confirmed in game: %d trainers, %d vendors.",
 }
 
 ns.texts = { de = de, en = en }

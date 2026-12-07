@@ -1203,7 +1203,7 @@ M.defaultEvents = {
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "MAIL_INBOX_UPDATE", "MAIL_SHOW",
   "MAIL_CLOSED", "SKILL_LINES_CHANGED", "UPDATE_FACTION", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE",
   "TRADE_SKILL_CLOSE", "PLAYER_LOGOUT", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUEST_LOG_UPDATE", "QUEST_DATA_LOAD_RESULT", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
-  "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO", "UPDATE_INVENTORY_DURABILITY",
+  "MERCHANT_SHOW", "MERCHANT_CLOSED", "TRAINER_SHOW", "TRAINER_CLOSED", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "UPDATE_INSTANCE_INFO", "UPDATE_INVENTORY_DURABILITY",
   "PLAYER_XP_UPDATE", "SPELLS_CHANGED", "PLAYER_PVP_KILLS_CHANGED",
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
   "UNIT_MODEL_CHANGED", -- 0.8.0 (3D-Modell im Buch)
@@ -1300,6 +1300,18 @@ function M.openMerchant(items, keepOthers)
   W.merchant = items or {}
   if MerchantFrame then MerchantFrame._shown = true end
   M.fire("MERCHANT_SHOW")
+end
+
+-- Trainer (0.23.0): services = { "Name des Angebots", ... }
+function M.openTrainer(services)
+  W.trainerOpen = true
+  W.trainerServices = services or {}
+  M.fire("TRAINER_SHOW")
+end
+
+function M.closeTrainer()
+  W.trainerOpen = false
+  M.fire("TRAINER_CLOSED")
 end
 
 function M.closeMerchant()
@@ -1750,6 +1762,8 @@ function M.installMerchantAndMail(opts)
     MerchantFrame._shown, BankFrame._shown, MailFrame._shown = false, false, false
     SendMailFrame._shown, TradeFrame._shown, AuctionFrame._shown = false, false, false
   end
+  function GetNumTrainerServices() read() return W.trainerOpen and #W.trainerServices or 0 end
+  function GetTrainerServiceInfo(i) read() return W.trainerOpen and W.trainerServices[i] or nil end
   function GetMerchantNumItems() read() return W.merchantOpen and #W.merchant or 0 end
   function GetMerchantItemLink(i)
     read()

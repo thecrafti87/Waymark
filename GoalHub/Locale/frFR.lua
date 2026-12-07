@@ -2099,7 +2099,6 @@ local fr = {
   routeAtVendor = "Un marchand vend la recette (où exactement, GoalHub ne le sait pas encore).",
   routeAssumed = "Établi de mémoire, non vérifié en jeu.",
   routeFactionUnknown = "GoalHub ne connaît pas encore ta faction : les suggestions peuvent concerner l'autre camp.",
-  routeTipZone = "Place un repère sur la carte au milieu de la zone.",
   routeTipWhy = "La suggestion repose sur ton rang de métier, ton niveau, ta faction et la zone où tu te trouves.",
   todayTitleSupply = "Pour ta réserve « %s »",
   todayReagentDated = "%s ouvre %s – il te manque %d %s pour %d %s.",
@@ -2442,6 +2441,19 @@ local fr = {
   ammoWhyLimit = "la limite est trop basse pour un lot",
   ammoWhyFailed = "le jeu a refusé l'achat",
   ammoWhyStopped = "interrompu",
+  placeMid = "centre de la zone",
+  placeTipMid = "GoalHub ne connaît ici que la zone, pas l'endroit exact. Visite le marchand ou le maître une fois : GoalHub retiendra où il se trouve.",
+  placeTrainerOf = "Maître de %s",
+  placeVendorGoods = "Marchand de fournitures d'artisanat",
+  placeSells = "vend : %s",
+  placeSellsRecipe = "vend la recette",
+  placeAreaFish = "Zone de pêche",
+  placeAreaSkin = "Zone de dépeçage",
+  placeUnchecked = "Les lieux sont compilés par nos soins, encore approximatifs (souvent seulement le centre de la ville ou de la zone) et non vérifiés en jeu. GoalHub apprend lui-même chaque marchand et chaque maître que tu visites, avec son lieu exact.",
+  needWayVendorAt = "À acheter chez le marchand : chez %s, %s.",
+  supMsgShopAt = "Ingrédients sur la liste de courses : %d. Pour %s : %s",
+  diagPlaces = "Maîtres et marchands",
+  placeCount = "%d maîtres et %d marchands connus, confirmés en jeu : %d maîtres, %d marchands.",
 }
 
 ns.addLanguage("fr", "Français", fr)

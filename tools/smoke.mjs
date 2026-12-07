@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -21784,6 +21784,163 @@ function ablaufROUTE_Berufe(env) {
   env.clean("ROUTE Berufe");
 }
 
+
+// ---------------------------------------------------------------------------
+// 0.23.0 Orte: Trainer, Händler und Gebiete stehen direkt in der Liste (Places.lua)
+// ---------------------------------------------------------------------------
+const plcRows = (env) => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' and e.placeRow then o[#o + 1] = { e.title, e.where, e.actionText or false, e.highlight == true, e.cardSub } end end return o end)()");
+const plcToday = (env) => { env.exec("ns.Hub.show() ns.Hub.setTab('today') ns.Hub.scrollTo(0)"); env.advance(1); return plcRows(env); };
+const plcNotes = (env) => env.ev("(function() local o = {} for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'note' then o[#o + 1] = e.text end end return table.concat(o, '\\n') end)()");
+const plcSetup = (env, profs, seen) => {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  env.exec(`Mock.world.player.faction = 'Alliance' local rec = ns.db.chars[ns.charKey()] rec.level = 14 rec.faction = "Alliance" rec.professions = ${profs} rec.recipesSeen = ${seen || "{}"}
+    Mock.playerMap = { map = 1429, x = 0.5, y = 0.5 } ns.db.goals = {} ns.Goals.invalidate()`);
+};
+const plcNpc = (id, name) => `Mock.units = {} Mock.units.npc = { guid = "Creature-0-1-1-1-${id}-0000ABCDEF", name = ${JSON.stringify(name)} }`;
+
+function ablaufPLC_Trainer(env) {
+  plcSetup(env, `{ { name = "Angeln", rank = 75, id = 356, secondary = true } }`);
+  let rows = plcToday(env);
+  ok("PLC Beruf skillen: der Trainer steht ohne Klick als Zeile da, mit Gebiet (nur die Stadt ist bekannt) und Kartenknopf", rows.length >= 1 && rows.every((r) => r[0] === "Lehrer für Angeln" && /\(Gebietsmitte\)/.test(r[1])) && (env.variant !== "modern" || (rows.length === 1 && /Sturmwind/.test(rows[0][1]) && rows[0][2] === "Auf Karte zeigen")), rows);
+  ok("PLC Beruf skillen: der Satz 'selbst zusammengestellt, ungeprüft' steht unter der Liste", /selbst zusammengestellt/.test(plcNotes(env)), plcNotes(env));
+  same("PLC Zahlen: 20 Lehrer und 6 Händler in der eigenen Liste (10 Allianz, 10 Horde; Händler 3 und 3)", env.ev("(function() local a, h, v = 0, 0, ns.PlaceData.vendors local function n(l) local x = { A = 0, H = 0 } for _, e in ipairs(l) do x[e.f] = x[e.f] + 1 end return x end local t = n(ns.PlaceData.trainers) local vv = n(v) return { #ns.PlaceData.trainers, t.A, t.H, #v, vv.A, vv.H } end)()"), [20, 10, 10, 6, 3, 3]);
+  ok("PLC alle Einträge sind ungeprüft und tragen keine erfundene NPC-Nummer", env.ev("(function() for _, l in ipairs({ ns.PlaceData.trainers, ns.PlaceData.vendors }) do for _, e in ipairs(l) do if e.sicher ~= false or e.id ~= nil or e.mitte ~= true then return false end end end return ns.PlaceData.checked == false end)()") === true);
+  // Im Spiel besucht: der Trainer wird gelernt und geht vor
+  env.exec(`Mock.playerMap = { map = 1453, x = 0.52, y = 0.30 } ${plcNpc(5493, "Arnold Prüfer")} Mock.openTrainer({ "Geselle Angeln", "Experte Angeln" })`);
+  env.advance(1);
+  env.exec("Mock.closeTrainer()");
+  if (env.variant !== "modern") {
+    same("PLC alt (ohne Position): nichts wird gemerkt", env.ev("next(ns.db.placesSeen) == nil"), true);
+    env.clean("PLC Trainer alt");
+    return;
+  }
+  same("PLC Trainer gelernt: NPC-Nummer, Name, Ort, Beruf, Fraktion", env.ev("(function() local e = ns.db.placesSeen[5493] return e and { e.name, e.map, e.x, e.y, e.prof, e.A == true, e.H == true } or false end)()"), ["Arnold Prüfer", 1453, 52, 30, "fishing", true, false]);
+  env.exec("Mock.playerMap = { map = 1429, x = 0.5, y = 0.5 }");
+  rows = plcToday(env);
+  ok("PLC gelernter Trainer geht vor: Name, genaue Koordinaten, 'im Spiel bestätigt'; die Stadtmitte entfällt", rows.length === 1 && rows[0][0] === "Arnold Prüfer" && /\(52\.0, 30\.0\)/.test(rows[0][1]) && /im Spiel bestätigt/.test(rows[0][1]) && !/Gebietsmitte/.test(rows[0][1]), rows);
+  // ein Trainer anderer Berufe wird nicht gemerkt, im Kampf auch nichts
+  env.exec(`${plcNpc(5000, "Alchimist")} Mock.openTrainer({ "Lehrling Alchemie" })`);
+  env.advance(1);
+  env.exec("Mock.closeTrainer() Mock.setCombat(true)");
+  env.exec(`${plcNpc(5001, "Kampfkoch")} Mock.openTrainer({ "Geselle Kochkunst" })`);
+  env.advance(1);
+  env.exec("Mock.closeTrainer()");
+  same("PLC andere Berufe und der Kampf: nichts wird gemerkt", env.ev("(function() local n = 0 for _ in pairs(ns.db.placesSeen) do n = n + 1 end return n end)()"), 1);
+  same("PLC im Kampf: keine Orte (Places liefert nichts, die Liste ist leer)", env.ev("(function() local e = {} ns.RouteToday.collect(e) return { #e, #ns.Places.trainers('fishing', 'Angeln').list } end)()"), [0, 0]);
+  env.exec("Mock.setCombat(false)");
+  same("PLC Diagnose: Zahlen für Lehrer und Händler", env.ev("(function() for _, l in ipairs(ns.Diagnose.run(true)) do if l.id == 'places:known' then return l.detail end end return '' end)()"), "Lehrer und Händler: 21 Lehrer und 6 Händler bekannt, im Spiel bestätigt: 1 Lehrer, 0 Händler.");
+  env.clean("PLC Trainer");
+}
+
+function ablaufPLC_Gebiet(env) {
+  plcSetup(env, `{ { name = "Angeln", rank = 30, id = 356, secondary = true } }`);
+  const rows = plcToday(env);
+  ok("PLC Sammelschritt: das Gebiet steht als Zeile da (Gebietsmitte, Kartenknopf), ohne Klick", rows.length === 1 && rows[0][0] === "Angelgebiet" && /\(Gebietsmitte\)/.test(rows[0][1]) && (env.variant !== "modern" || rows[0][2] === "Auf Karte zeigen"), rows);
+  ok("PLC Sammelschritt: im eigenen Gebiet steht die Entfernung dabei", env.ev("Mock.mapSize == nil") === true || /Meter|Richtung|Mitte/.test(rows[0][1]), rows);
+  env.exec("(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == 'place' and e.action then e.action() return end end end)()");
+  env.advance(1);
+  ok("PLC Sammelschritt: der Knopf setzt den Kartenpunkt", env.ev("ns.Waypoint.current() ~= nil") === true || env.ev("ns.Waypoint.available()") === false);
+  env.clean("PLC Gebiet");
+}
+
+function ablaufPLC_Rezepthaendler(env) {
+  plcSetup(env, `{ { name = "Kochen", rank = 160, id = 185, secondary = true } }`);
+  // Der Schritt "Rezept beim Händler" ist fest vorgegeben (die Wahl der Route prüfen die ROUTE-Tests)
+  env.exec(`ns.PlaceTest = ns.ProfessionRoute.next ns.ProfessionRoute.next = function(beruf, ctx)
+      return { beruf = "cooking", rank = 160, assumed = true, alts = {},
+        step = { kind = "recipe", name = "Schwerer Krokiliskeintopf", de = "Schwerer Krokiliskeintopf", en = "Heavy Crocolisk Stew", src = "vendor", mats = {}, sicher = false },
+        why = { key = "routeLearnOrange", vals = {} } }
+    end
+    Mock.defineItem(3001, { name = "Rezept: Schwerer Krokiliskeintopf", classID = 9, subclassID = 3 })`);
+  same("PLC Rezepthändler vorher unbekannt: keine Zeile, der Satz 'wo genau weiß GoalHub noch nicht' bleibt", [plcToday(env).length, /wo genau, weiß GoalHub noch nicht/.test(env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.which == 'route' then return e.reason end end return '' end)()"))], [0, true]);
+  if (env.variant !== "modern") {
+    env.clean("PLC Rezepthändler alt");
+    return;
+  }
+  env.exec(`Mock.playerMap = { map = 1453, x = 0.40, y = 0.30 } ${plcNpc(2000, "Rezept-Rolf")} Mock.openMerchant({ { id = 3001, price = 10 } })`);
+  env.advance(1);
+  env.exec("Mock.closeMerchant() Mock.playerMap = { map = 1429, x = 0.5, y = 0.5 }");
+  const rows = plcToday(env);
+  ok("PLC Rezepthändler: der besuchte Händler steht als Zeile da (Name, Koordinaten, 'verkauft das Rezept')", rows.length === 1 && rows[0][0] === "Rezept-Rolf" && /\(40\.0, 30\.0\)/.test(rows[0][1]) && /verkauft das Rezept/.test(rows[0][1]), rows);
+  same("PLC Händler gelernt: nur die Nummer der Ware wird gespeichert", env.ev("ns.db.placesSeen[2000].items"), [3001]);
+  // Rezept beim Trainer: der Trainer des Berufs
+  env.exec(`ns.ProfessionRoute.next = function(beruf, ctx)
+      return { beruf = "cooking", rank = 160, assumed = true, alts = {},
+        step = { kind = "recipe", name = "Gekochte Muscheln", de = "Gekochte Muscheln", en = "Boiled Clams", src = "trainer", mats = {}, sicher = false },
+        why = { key = "routeLearnOrange", vals = {} } }
+    end`);
+  const trainer = plcToday(env);
+  ok("PLC Rezept beim Trainer: die Zeile zeigt den nächsten Kochlehrer", trainer.length === 1 && /Lehrer für Koch/.test(trainer[0][0]) && /Sturmwind/.test(trainer[0][1]), trainer);
+  env.exec("ns.ProfessionRoute.next = ns.PlaceTest");
+  env.clean("PLC Rezepthändler");
+}
+
+function ablaufPLC_Besorgen(env) {
+  p170NeedsEnv(env);
+  env.exec(`Mock.world.player.faction = 'Alliance' Mock.playerMap = { map = 1429, x = 0.5, y = 0.5 }
+    Mock.defineItem(2321, { name = "Feiner Faden", quality = 1, stack = 20, classID = 7 }) ns.Goals.invalidate() ns.Needs.invalidate()`);
+  make(env, { id: "items", span: "long", param: 2321, target: 5 });
+  const info = () => env.ev("(function() ns.Needs.invalidate() ns.Hub.show() ns.Hub.setTab('today') ns.Hub.refresh() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 2321 then return { en.reason, table.concat(en.tip, ' | ') } end end return false end)()");
+  let line = info();
+  ok("PLC Besorgen: bei Feinem Faden steht der Händler mit Gebiet in der Zeile", line && /Beim Händler kaufen: bei Händler für Handwerkswaren, Sturmwind \(Gebietsmitte\)/.test(line[0]), line);
+  same("PLC Besorgen: der Weg ist 'Händler'", env.ev("(function() for _, r in ipairs(ns.Needs.collect().rows) do if r.id == 2321 then return r.way.key end end end)()"), "vendor");
+  if (env.variant !== "modern") {
+    env.clean("PLC Besorgen alt");
+    return;
+  }
+  // Besuch im Spiel: der gelernte Händler geht vor
+  env.exec(`Mock.playerMap = { map = 1453, x = 0.58, y = 0.62 } ${plcNpc(1234, "Faden-Frieda")} Mock.openMerchant({ { id = 2321, price = 5 }, { id = 7777, price = 5 } })`);
+  env.advance(1);
+  env.exec("Mock.closeMerchant() Mock.playerMap = { map = 1429, x = 0.5, y = 0.5 }");
+  line = info();
+  ok("PLC Besorgen: der besuchte Händler steht mit Name und genauem Ort in der Zeile und geht vor", line && /bei Faden-Frieda, Sturmwind \(58\.0, 62\.0\)/.test(line[0]) && !/Gebietsmitte/.test(line[0]), line);
+  ok("PLC Besorgen: der Tooltip nennt den Ort ebenfalls", line && /Faden-Frieda: Sturmwind \(58\.0, 62\.0\)/.test(line[1]), line);
+  same("PLC Händler gelernt: nur Handwerkswaren-Nummern, der Rest nicht", env.ev("ns.db.placesSeen[1234].items"), [2321]);
+  // Obergrenze der gemerkten Händler
+  env.exec("for i = 1, 160 do ns.db.placesSeen[100000 + i] = { name = 'x', map = 1, x = 1, y = 1, items = { 1 } } end");
+  env.exec(`Mock.playerMap = { map = 1453, x = 0.1, y = 0.1 } ${plcNpc(1235, "Zu-Viel")} Mock.openMerchant({ { id = 2321, price = 5 } })`);
+  env.advance(1);
+  env.exec("Mock.closeMerchant()");
+  same("PLC Obergrenze: bei vollem Speicher wird kein neuer Händler mehr gemerkt", env.ev("ns.db.placesSeen[1235] == nil"), true);
+  env.clean("PLC Besorgen");
+}
+
+function ablaufPLC_Questie(env) {
+  if (env.variant !== "modern") return;
+  p170NeedsEnv(env);
+  env.exec(`Mock.world.player.faction = 'Alliance' Mock.playerMap = { map = 1429, x = 0.5, y = 0.5 }
+    Mock.defineItem(2321, { name = "Feiner Faden", quality = 1, stack = 20, classID = 7 })
+    Mock.addAddon("Questie") Questie = { started = true }
+    local npc = { [77] = { name = "Questiehandel", friendlyToFaction = "A", spawns = { [17] = { { 40, 60 } } } }, [78] = { name = "Feindhandel", friendlyToFaction = "H", spawns = { [17] = { { 41, 61 } } } } }
+    QuestieLoader = { _modules = { QuestieDB = {
+      QueryItemSingle = function(id, key) if key == "vendors" and id == 2321 then return { 77, 78 } end end,
+      QueryNPCSingle = function(id, key) return npc[id] and npc[id][key] end },
+      ZoneDB = { GetUiMapIdByAreaId = function(self, area) if area == 17 then return 1429 end end } } }
+    ns.Goals.invalidate() ns.Needs.invalidate()`);
+  make(env, { id: "items", span: "long", param: 2321, target: 5 });
+  const line = env.ev("(function() ns.Needs.invalidate() ns.Hub.show() ns.Hub.setTab('today') ns.Hub.refresh() for _, en in ipairs(ns.Hub.entries()) do if en.needItem == 2321 then return en.reason end end return false end)()");
+  ok("PLC Questie: der Händler aus Questie (eigene Fraktion) ist der nächste, der der anderen Seite fehlt", line && /bei Questiehandel, Wald von Elwynn|bei Questiehandel, Elwynn/.test(line) && !/Feindhandel/.test(line), line);
+  ok("PLC Questie: nichts davon wird gespeichert", env.ev("string.find(Mock.json(GoalHubDB), 'Questiehandel', 1, true) == nil") === true);
+  env.clean("PLC Questie");
+}
+
+function ablaufPLC_OhneQuestie(env) {
+  p170NeedsEnv(env);
+  env.exec(`Mock.world.player.faction = 'Horde' Mock.playerMap = { map = 1411, x = 0.5, y = 0.5 }
+    Mock.defineItem(2321, { name = "Feiner Faden", quality = 1, stack = 20, classID = 7 }) ns.Goals.invalidate() ns.Needs.invalidate()`);
+  if (env.variant !== "modern") {
+    same("PLC alt ohne Questie: Bridges.itemVendors liefert nil", env.ev("ns.Bridges.itemVendors(2321) == nil"), true);
+    env.clean("PLC ohne Questie alt");
+    return;
+  }
+  same("PLC ohne Questie: es läuft, die Daten tragen (Orgrimmar liegt neben Durotar)", env.ev("(function() local r = ns.Places.vendors(2321) return { #r.list, r.nearest and r.nearest.zone or false, r.nearest and r.nearest.mitte or false } end)()"), [1, "Orgrimmar", true]);
+  same("PLC ohne Questie: Bridges.itemVendors liefert nil", env.ev("ns.Bridges.itemVendors(2321) == nil"), true);
+  same("PLC keine Händler für unbekannte Waren", env.ev("(function() return { ns.Places.hasVendor(99999), #ns.Places.vendors(99999).list } end)()"), [false, 0]);
+  env.clean("PLC ohne Questie");
+}
+
 // Skillrouten: der Abschnitt "Beruf skillen" im Reiter Heute, der Satz im Berufsziel
 function ablaufROUTE_Anzeige(env) {
   env.boot();
@@ -21807,8 +21964,8 @@ function ablaufROUTE_Anzeige(env) {
   ok("ROUTE Heute: Angeln Rang 75: Trainerhinweis steht in der Begründung", /Bei Rang 75 ist Schluss: Lerne die Stufe Geselle beim Trainer \(Sturmwind, Eisenschmiede, Darnassus\)\./.test(cards[0][6]), cards[0][6]);
   ok("ROUTE Heute: Kochen: bekanntes orangenes Rezept, mit Zutaten", /^Stelle Kojotensteak her: Es ist noch orange/.test(cards[1][2]) && /Zutaten: 1x Kojotenfleisch\./.test(cards[1][6]), cards[1]);
   ok("ROUTE Heute: Annahme steht als Zeile dahinter", entries.some((e) => e[0] === "note" && /Aus dem Gedächtnis zusammengestellt, im Spiel nicht geprüft/.test(e[1])), entries.filter((e) => e[0] === "note"));
-  ok("ROUTE Heute: Karte Angeln hat einen Wegpunkt-Knopf, Kochen keinen", cards[0][5] !== false && cards[1][5] === false, [cards[0][5], cards[1][5]]);
-  env.exec(`(function() for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.routeKey == "fishing" then r.entry.action() return end end end)()`);
+  ok("ROUTE Heute: die Karten selbst haben keinen Knopf mehr, der Ort steht darunter als Zeile mit Kartenknopf (0.23.0)", cards[0][5] === false && cards[1][5] === false && entries.some((e) => e[0] === "place" && (env.variant !== "modern" || e[5] !== false)), entries.filter((e) => e[0] === "place"));
+  env.exec(`(function() for _, e in ipairs(ns.Hub.entries()) do if e.kind == "place" and e.action then e.action() return end end end)()`);
   env.advance(1);
   ok("ROUTE Heute: der Knopf setzt den Kartenpunkt über Actions/Waypoint.lua", env.ev("ns.Waypoint.current() ~= nil") === true || env.ev("Mock.waypointSet ~= nil") === true || env.ev("ns.Waypoint.available()") === false);
   // Berufsziel: Nächster Schritt
@@ -22150,6 +22307,12 @@ const PLAN = [
   [ablaufMUN_Daten, BOTH],
   [ablaufROUTE_Berufe, BOTH],
   [ablaufROUTE_Anzeige, BOTH],
+  [ablaufPLC_Trainer, BOTH],
+  [ablaufPLC_Gebiet, BOTH],
+  [ablaufPLC_Rezepthaendler, BOTH],
+  [ablaufPLC_Besorgen, BOTH],
+  [ablaufPLC_Questie, BOTH],
+  [ablaufPLC_OhneQuestie, BOTH],
   [ablaufMUN_FremderPunkt, BOTH],
   [ablaufMEM_Merken, BOTH],
   [ablaufMEM_KampfUndRueckfall, BOTH],
