@@ -25,6 +25,7 @@ Skin.lua
 Core.lua
 Diagnose.lua
 Snapshot.lua
+XpSources.lua
 Auction\Prices.lua
 Auction\Materials.lua
 Treasures\Engine.lua

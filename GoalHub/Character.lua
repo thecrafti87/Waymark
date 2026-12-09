@@ -54,6 +54,8 @@ local function inCombat()
 end
 
 -- Zahl mit der Tausendertrennung der gewählten Sprache (L.thousandsSeparator): 12340 wird "12.340" bzw. "12,340"
+local xpTipLines -- weiter unten (0.24.0)
+
 local function formatNumber(value)
   local text = string.format("%d", math.floor(value + 0.5))
   local separator = L.thousandsSeparator
@@ -356,7 +358,7 @@ function Page.build(parent)
   ui.name:SetWidth(W)
   pcall(ui.name.SetWordWrap, ui.name, false)
   pcall(ui.name.SetMaxLines, ui.name, 1)
-  y = y + 22
+  y = y + 20
   ui.level = CreateFrame("Frame", nil, parent)
   ui.level:SetSize(W, 16)
   ui.level:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
@@ -377,7 +379,7 @@ function Page.build(parent)
     local r, g, b = Theme.classColor(token)
     Compat.solidColor(self.dot, r, g, b)
   end
-  y = y + 18
+  y = y + 17
   -- Erfahrungsbalken (Gold) mit Erholung (Blau)
   ui.xp = Theme.bar(parent, W, 12)
   ui.xp:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
@@ -391,22 +393,36 @@ function Page.build(parent)
   ui.xpHit:SetAllPoints(ui.xp)
   ui.xpHit:EnableMouse(true)
   Hub.kit.attachTip(ui.xpHit, function()
-    return { ui.xpTip or L.bookXpTip }
+    return xpTipLines()
   end)
-  y = y + 15
+  y = y + 14
   ui.xpText = Theme.text(parent, "note")
   ui.xpText:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.xpText:SetWidth(W)
   pcall(ui.xpText.SetWordWrap, ui.xpText, false)
   pcall(ui.xpText.SetMaxLines, ui.xpText, 1)
-  y = y + 15
+  y = y + 12
+  -- 0.24.0: Woher kommt die Erfahrung? Eine Zeile direkt unter dem Balken (Quests, Kills, Entdecken, Sonstiges); Tooltip mit Zahlen
+  ui.xpSplit = Theme.text(parent, "note")
+  ui.xpSplit:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
+  ui.xpSplit:SetWidth(W)
+  pcall(ui.xpSplit.SetWordWrap, ui.xpSplit, false)
+  pcall(ui.xpSplit.SetMaxLines, ui.xpSplit, 1)
+  ui.xpSplitHit = CreateFrame("Frame", nil, parent)
+  ui.xpSplitHit:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
+  ui.xpSplitHit:SetSize(W, 12)
+  ui.xpSplitHit:EnableMouse(true)
+  Hub.kit.attachTip(ui.xpSplitHit, function()
+    return xpTipLines()
+  end)
+  y = y + 12
   -- EXP-Buffs
   ui.buffHead = Skin.section(parent, "", nil, "green")
   ui.buffHead:SetPoint("TOPLEFT", parent, "TOPLEFT", X0, -y)
   ui.buffHead:SetWidth(W)
-  ui.buffHead:SetHeight(20)
+  ui.buffHead:SetHeight(16)
   ui.buffHead:Hide()
-  ui.buffTop = y + 23 -- Ende der letzten Zeile: y + 23 + 3 * 22 = 398 von 410
+  ui.buffTop = y + 18 -- Ende der letzten Zeile: 398 von 410 (0.24.0: Herkunftszeile 12 dazu, dafür Name, Stufe, Balken, Text und Buff-Kopf etwas enger)
   for index = 1, MAX_BUFF_ROWS do
     ui.buffRows[index] = buildBuffRow(parent, index)
   end
@@ -486,11 +502,66 @@ local function fillBuffs()
   end
 end
 
+-- 0.24.0: Herkunft der Erfahrung (Quests, Kills, Entdecken, Sonstiges), gemessen in XpSources.lua
+local function splitLine(which)
+  local totals = ns.XpSources and ns.XpSources.totals(which)
+  if not totals then
+    return nil
+  end
+  local pct = ns.XpSources.percents(totals)
+  return totals, pct
+end
+
+xpTipLines = function()
+  local lines = { ui.xpTip or L.bookXpTip }
+  local total = splitLine("total")
+  if total then
+    lines[#lines + 1] = " "
+    lines[#lines + 1] = L.bookXpSrcHead
+    local session = splitLine("session")
+    local function row(label, t)
+      return string.format(label, formatNumber(t.sum), formatNumber(t.quests), formatNumber(t.kills), formatNumber(t.discover), formatNumber(t.other))
+    end
+    lines[#lines + 1] = row(L.bookXpSrcTotal, total)
+    if session then
+      lines[#lines + 1] = row(L.bookXpSrcSession, session)
+    end
+    if total.since and total.since > 0 and total.sum > 0 then
+      local okDate, text = pcall(_G.date, "%x", total.since)
+      if okDate and type(text) == "string" then
+        lines[#lines + 1] = string.format(L.bookXpSrcSince, text)
+      end
+    end
+    lines[#lines + 1] = L.bookXpSrcNote
+  end
+  return lines
+end
+
+Page.xpTipLines = function()
+  return xpTipLines()
+end
+
+local function fillExperienceSplit(atMax)
+  if atMax or not ns.XpSources then
+    ui.xpSplit:SetText("")
+    ui.xpSplitHit:Hide()
+    return
+  end
+  ui.xpSplitHit:Show()
+  local totals, pct = splitLine("total")
+  if pct then
+    ui.xpSplit:SetText(string.format(L.bookXpSplit, pct.quests, pct.kills, pct.discover, pct.other))
+  else
+    ui.xpSplit:SetText(L.bookXpSplitNone)
+  end
+end
+
 local function fillExperience()
   local xp, xpMax = Compat.experience()
   local level, maxLevel = Compat.playerLevel(), Compat.maxLevel()
   local atMax = level ~= nil and maxLevel ~= nil and level >= maxLevel
   ui.xpRest:Hide()
+  fillExperienceSplit(atMax)
   if atMax then
     ui.xp:Hide()
     ui.xpHit:Hide()
