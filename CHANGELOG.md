@@ -4,6 +4,15 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.24.0 – 09.12.2026 – Woher deine Erfahrung kommt
+
+- Unter dem Erfahrungsbalken im Charakter-Reiter steht jetzt, woher deine Erfahrung kommt: Quests, Kills, Entdecken und Sonstiges, jeweils in Prozent.
+- Beim Draufzeigen siehst du die genauen Zahlen, einmal insgesamt und einmal für diese Sitzung, und seit wann GoalHub mitzählt. Gezählt wird ab dieser Fassung.
+- Kill-Erfahrung zählt erst nach dem Kampf: Im Kampf liest GoalHub nichts.
+- Die Charakterseite ist an ein paar Stellen etwas enger gesetzt, damit alles Platz hat.
+- `/gh diagnose` nennt die Summen.
+- Nur außerhalb des Spiels geprüft.
+
 ## 0.23.0 – 07.12.2026 – Trainer, Händler und Farmspots fürs Berufe-Leveln
 
 - Bei „Beruf skillen“ stehen jetzt direkt darunter: der Trainer, bei Rezepten vom Händler der Händler, und die drei besten Farmspots für deinen aktuellen Rang (Kürschnerei, Angeln, Kochen, Lederverarbeitung), passend zu Stufe und Fraktion, der nächste zuerst. Jede Zeile hat einen kleinen Kartenknopf, um den Punkt auf der Karte zu setzen.
