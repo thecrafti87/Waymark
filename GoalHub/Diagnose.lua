@@ -336,6 +336,15 @@ local function stepEvents()
   end
 end
 
+-- 0.24.0: EP-Herkunft (Summen insgesamt und dieser Sitzung)
+local function stepXpSources()
+  if ns.XpSources then
+    add("xp:sources", "open", ns.XpSources.summary())
+  else
+    add("xp:sources", "missing", "XpSources")
+  end
+end
+
 local function stepErrors()
   local labels = {}
   for label in pairs(ns.lastErrors) do
@@ -383,6 +392,7 @@ local STEPS = {
   { "ammoBuy", stepAmmoBuy },
   { "stats", stepItemStats },
   { "events", stepEvents },
+  { "xpsources", stepXpSources },
   { "showcase", stepShowcase },
   { "errors", stepErrors },
 }

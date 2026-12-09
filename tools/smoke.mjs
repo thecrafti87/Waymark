@@ -984,7 +984,7 @@ function zusatzStatisch() {
   same("toc: Lizenz", tocHeaders["X-License"], "All Rights Reserved");
   same("toc: SavedVariables", tocHeaders["SavedVariables"], "GoalHubDB");
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
-  const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
+  const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "XpSources.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
     "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
@@ -10430,6 +10430,94 @@ function ablaufB4_LeisteBuch(env) {
   same("B4 Leiste: Abschnitte als farbige Balken, Text bleibt in der Zeile (Heute, Langfristig)", heads, [["FÜR HEUTE", "FÜR HEUTE"], ["LANGFRISTIG", "LANGFRISTIG"]]);
   same("B4 Leiste: Breite wie bisher (260), Symbole mit schlichtem Rand (kein Atlas-Rahmen)", [e.ev("ns.GoalBar.ui.frame._w"), e.ev("ns.GoalBar.ui.rows[2].icon.goalhubBookRim"), e.ev("ns.GoalBar.ui.rows[2].icon.goalhubBorder._atlas")], [260, true, null]);
   e.clean("B4");
+}
+
+// 0.24.0: EP-Herkunft am Erfahrungsbalken (XpSources.lua, Character.lua): Quests, Kills, Entdecken, Sonstiges
+function ablaufX24_EpHerkunft(env) {
+  const P = "ns.CharacterPage.ui";
+  const tot = (e, which = "total") => e.ev(`ns.XpSources.totals(${JSON.stringify(which)})`);
+  const setXp = (e, level, xp, xpMax) => e.exec(`Mock.world.player.level = ${level} Mock.world.player.xp = ${xp} Mock.world.player.xpMax = ${xpMax}`);
+  const e = bookEnv(env.variant, "Mock.renderAids()");
+  e.exec("ns.Hub.show()");
+  // keine Daten
+  setXp(e, 40, 250, 1000);
+  e.fire("PLAYER_XP_UPDATE");
+  e.advance(2);
+  e.exec("ns.CharacterPage.refresh()");
+  const none = tot(e);
+  same("X24 keine Daten: alles 0, Zeile nennt den nächsten Schritt", [none.sum, e.ev(`${P}.xpSplit:GetText()`), e.ev(`${P}.xpSplitHit:IsShown()`)], [0, e.ev("ns.L.bookXpSplitNone"), true]);
+  // Kampf: nichts lesen, danach Kill
+  e.exec("Mock.setCombat(true)");
+  setXp(e, 40, 300, 1000);
+  e.fire("PLAYER_XP_UPDATE");
+  e.advance(2);
+  same("X24 im Kampf wird nichts gezählt", tot(e).sum, 0);
+  e.exec("Mock.setCombat(false)");
+  e.advance(2);
+  same("X24 nach dem Kampf: +50 sind Kills", [tot(e).kills, tot(e).sum], [50, 50]);
+  e.exec("if not ns.Hub.ui.frame:IsShown() then ns.Hub.show() end"); // der Kampf hat das Fenster geschlossen
+  // Questabgabe mit EP-Argument
+  setXp(e, 40, 400, 1000);
+  e.fire("QUEST_TURNED_IN", 123, 100, 500);
+  e.fire("PLAYER_XP_UPDATE");
+  e.advance(2);
+  same("X24 Questabgabe: +100 sind Quest-EP", [tot(e).quests, tot(e).kills], [100, 50]);
+  // Stufenaufstieg bei Questabgabe: Rest der alten Stufe plus neue EP; 60 Quest laut Ereignis, der Rest ist Sonstiges
+  setXp(e, 40, 950, 1000);
+  e.fire("PLAYER_XP_UPDATE");
+  e.advance(20);
+  const before = tot(e);
+  setXp(e, 41, 30, 1100);
+  e.fire("QUEST_TURNED_IN", 124, 60, 0);
+  e.fire("PLAYER_LEVEL_UP");
+  e.advance(2);
+  const lvl = tot(e);
+  same("X24 Stufenaufstieg: 50 (Rest) + 30 = 80; 60 Quest, 20 Sonstiges", [lvl.quests - before.quests, lvl.other - before.other, lvl.sum - before.sum], [60, 20, 80]);
+  // Entdecken
+  e.advance(20);
+  const b2 = tot(e);
+  e.fire("ZONE_CHANGED_NEW_AREA");
+  setXp(e, 41, 55, 1100);
+  e.fire("PLAYER_XP_UPDATE");
+  e.advance(2);
+  same("X24 Gebietswechsel ohne Kampf und Quest: +25 sind Entdecken", tot(e).discover - b2.discover, 25);
+  // Rest
+  e.advance(20);
+  setXp(e, 41, 65, 1100);
+  e.fire("PLAYER_XP_UPDATE");
+  e.advance(2);
+  same("X24 sonst: +10 sind Sonstiges", tot(e).other - b2.other, 10);
+  const fin = tot(e);
+  const sess = tot(e, "session");
+  same("X24 diese Sitzung zählt dasselbe wie insgesamt (frischer Charakter)", [sess.quests, sess.kills, sess.discover, sess.other], [fin.quests, fin.kills, fin.discover, fin.other]);
+  const pct = e.ev("ns.XpSources.percents(ns.XpSources.totals('total'))");
+  same("X24 Prozent ergeben zusammen 100", pct.quests + pct.kills + pct.discover + pct.other, 100);
+  e.exec("ns.CharacterPage.refresh()");
+  const line = e.ev(`${P}.xpSplit:GetText()`);
+  ok("X24 Zeile unter dem Balken nennt alle vier Herkünfte mit Prozent", /Quests \d+ %/.test(line) && /Kills \d+ %/.test(line) && /Entdecken \d+ %/.test(line) && /Sonstiges \d+ %/.test(line), line);
+  const tip = e.ev("ns.CharacterPage.xpTipLines()").join("\n");
+  ok("X24 Tooltip: Insgesamt, Diese Sitzung, Messbeginn, Hinweis zum Kampf", /Insgesamt/.test(tip) && /Diese Sitzung/.test(tip) && /seit dem/.test(tip) && /nach dem Kampf/.test(tip), tip);
+  // Platz: die Zeile liegt unter dem Erfahrungstext und über dem Buff-Kopf, nichts überlappt, alles im Buch (410)
+  const geo = e.ev(`{ -${P}.xpSplit._points[1].y - -${P}.xpText._points[1].y, ${P}.buffTop - -${P}.xpSplit._points[1].y, ${P}.buffTop + 3 * ns.Skin.METRIC.compact }`);
+  ok("X24 Platz: Herkunftszeile mindestens 12 unter dem Text, Buffs mindestens 12 darunter, Ende mit 12 Punkt Luft (398 von 410)", geo[0] >= 12 && geo[1] >= 12 && geo[2] <= 398, geo);
+  // Diagnose
+  e.exec("ns.Diagnose.run()");
+  ok("X24 Diagnose hat eine Zeile mit den Summen", JSON.stringify(e.ev("ns.Diagnose.run()")).includes("xp:sources"), "");
+  // Höchststufe: ausgeblendet
+  e.exec("function GetMaxPlayerLevel() return 41 end ns.CharacterPage.refresh()");
+  same("X24 Höchststufe: Herkunftszeile leer und ohne Tooltip-Fläche", [e.ev(`${P}.xpSplit:GetText()`), e.ev(`${P}.xpSplitHit:IsShown()`)], ["", false]);
+  e.clean("X24 EP-Herkunft");
+  // geheime Werte: nichts gezählt, kein Fehler
+  const s = new Env(env.variant);
+  s.boot({ look: "book", opts: { secrets: true } });
+  s.advance(2);
+  s.exec("ns.Hub.show()");
+  s.fire("PLAYER_XP_UPDATE");
+  s.fire("QUEST_TURNED_IN", 1, 100, 0);
+  s.advance(3);
+  s.exec("ns.CharacterPage.refresh()");
+  same("X24 geheime Werte: nichts gezählt", tot(s).sum, 0);
+  s.clean("X24 geheime Werte");
 }
 
 // 0.8.0: Seite "Dein Charakter" (Character.lua): 3D-Modell, Ausrüstungsplätze, Schatz-Pfeile, Erfahrung, EXP-Buffs
@@ -22273,6 +22361,7 @@ const PLAN = [
   [ablaufB3_Effekte, BOTH],
   [ablaufB4_LeisteBuch, BOTH],
   [ablaufB5_Charakterseite, [...BOTH, "nothing"]],
+  [ablaufX24_EpHerkunft, BOTH],
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],
