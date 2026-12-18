@@ -1,14 +1,14 @@
 # Stand Waymark (im Spiel: GoalHub) – 18.12.2026
 
 Ziel: WoW-Addon für World of Warcraft: Forever (Interface 16001), das Ziele, Farmrunden und Taschen in einem Fenster bündelt.
-Version: 0.29.0 ist im Spiel installiert. Spieltest: Benni meldet am 18.12.2026 über die Zentrale „Funktioniert“. Was er getestet hat, ist nicht im Einzelnen bestätigt.
+Version: 0.29.0 ist im Spiel installiert. Benni hat am 18.12.2026 (über die Zentrale) bestätigt, dass er den Ruf-Rechner und die Zahlen am Bedarf- und Gier-Knopf im Spiel gesehen hat. Ob die Zahlen stimmen, ist nicht bestätigt.
 Zweig: `feat/0.7.0-modern-warm` (Hauptordner), 0.29.0 lokal zusammengeführt. Nichts gepusht.
 
 ## Läuft
 - Nichts.
 
 ## Nächste Schritte
-1. Im Spiel einzeln bestätigen: AV-Zahl nach einem Match, Gegnerzahl nach Kämpfen, Abgaben, Bedarf/Gier im Kampf. Hilfe: `/goalhub diagnose`, Zeilen `bg:runs`, `rep:gains`, `loot:rolls`.
+1. Noch offen im Spiel: Stimmen die Zahlen (AV nach einem Match, Gegner, Abgaben)? Zählt Bedarf/Gier auch im Kampf? Hilfe: `/goalhub diagnose`, Zeilen `bg:runs`, `rep:gains`, `loot:rolls`.
 
 ## Offen für Benni
 - Nichts.
