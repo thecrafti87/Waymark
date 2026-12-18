@@ -1,18 +1,17 @@
 # Stand Waymark (im Spiel: GoalHub) – 18.12.2026
 
 Ziel: WoW-Addon für World of Warcraft: Forever (Interface 16001), das Ziele, Farmrunden und Taschen in einem Fenster bündelt.
-Version: 0.29.0 ist im Spiel installiert (Spieltest offen).
-Zweig: `feat/0.7.0-modern-warm` (Hauptordner) steht auf 0.27.0. 0.28.0 und 0.29.0 liegen zusammen auf `claude/ruf-rechner` (Worktree `av-bis-ehrfuerchtig`). Nichts gepusht.
+Version: 0.29.0 ist im Spiel installiert. Spieltest: Benni meldet am 18.12.2026 über die Zentrale „Funktioniert“. Was er getestet hat, ist nicht im Einzelnen bestätigt.
+Zweig: `feat/0.7.0-modern-warm` (Hauptordner), 0.29.0 lokal zusammengeführt. Nichts gepusht.
 
 ## Läuft
 - Nichts.
 
 ## Nächste Schritte
-1. Benni testet 0.26.0 bis 0.29.0 im Spiel.
-2. Nach dem Test `/goalhub diagnose` ansehen: `bg:runs`, `rep:gains`, `loot:rolls`.
+1. Im Spiel einzeln bestätigen: AV-Zahl nach einem Match, Gegnerzahl nach Kämpfen, Abgaben, Bedarf/Gier im Kampf. Hilfe: `/goalhub diagnose`, Zeilen `bg:runs`, `rep:gains`, `loot:rolls`.
 
 ## Offen für Benni
-- Okay, 0.28.0 und 0.29.0 lokal in den Hauptzweig zusammenzuführen (kein Push).
+- Nichts.
 
 ## Entscheidungen
 - Startwerte je Match sind Richtwerte aus Spielerberichten (Alteractal 900, Warsongschlucht 70, Arathibecken 80), keine amtlichen Werte. Darkspear-Inseln: kein Wert bekannt, also keine Matchzahl vor dem ersten eigenen Match.
