@@ -2991,6 +2991,14 @@ local function toggleWhisper()
   Hub.refreshMenu()
 end
 
+-- 0.29.0: Würfelzähler am Würfelfenster (Einstellung ns.db.settings.lootRolls, siehe LootRolls.lua); wirkt sofort
+local function toggleLootRolls()
+  if ns.LootRolls then
+    ns.LootRolls.set(not ns.LootRolls.enabled())
+  end
+  Hub.refreshMenu()
+end
+
 local function toggleMinimap()
   local minimap = settings().minimap
   minimap.hide = not minimap.hide
@@ -3477,6 +3485,7 @@ local function buildRefinedMenu()
   set.obsolete = checkRow(more, "obsolete", toggleObsolete, "setObsoleteTip")
   set.effects = checkRow(more, "effects", toggleEffects, "setEffectsTip")
   set.whisper = checkRow(more, "whisper", toggleWhisper, nil)
+  set.lootRolls = checkRow(more, "lootRolls", toggleLootRolls, nil)
   panel:Hide()
   showSettingsPage(1)
 end
@@ -3484,7 +3493,7 @@ end
 -- Die Sätze und Überschriften, die es nur im Fenster von "Veredelt" gibt
 local function refreshRefinedMenu(set)
   set.pageTabs[1].goalhubLabel:SetText(L.setPageWindow)
-  set.pageTabs[2].goalhubLabel:SetText(string.format(L.setPageHelps, #REMINDERS + #ACTS + 5))
+  set.pageTabs[2].goalhubLabel:SetText(string.format(L.setPageHelps, #REMINDERS + #ACTS + 6))
   set.toolsHeading:SetText(L.setTools)
   set.roleLabel:SetText(L.setRoleLabel) -- hier kurzer Name, der Satz steht wie bei allen anderen darunter
   set.whys.language:SetText(L.menuLanguageTip)
@@ -3569,6 +3578,11 @@ function Hub.refreshMenu()
     set.labels.whisper:SetText(L.setWhisper)
     setChecked(set.whisper, ns.WhisperColors ~= nil and ns.WhisperColors.enabled())
     set.whys.whisper:SetText(L.setWhisperWhy)
+  end
+  if set.lootRolls then
+    set.labels.lootRolls:SetText(L.setLoot)
+    setChecked(set.lootRolls, ns.LootRolls ~= nil and ns.LootRolls.enabled())
+    set.whys.lootRolls:SetText(L.setLootWhy)
   end
   setButtonText(set.goalsButton, L.gsOpen)
   -- 0.16.2: die Rolle der Bewertung stellst du nur noch bei "Deine Charaktere" im Reiter Stand ein; hier steht der Verweis dorthin

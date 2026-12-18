@@ -2570,6 +2570,23 @@ local pt = {
   spotTitle = "Local de farm: %s",
   spotGets = "rende: %s (nível da área %d–%d)",
   spotLevel = "nível da área %d–%d",
+  -- Contador de dados (0.29.0)
+  setLoot = "Contador de dados",
+  setLootWhy = "Mostra na janela de dados quantos escolheram Necessidade e Ganância.",
+  helpLoot = "/goalhub roll: mostra se o contador de dados está ligado e os últimos sorteios com os nomes.",
+  lootCounts = "Necessidade %s · Ganância %s",
+  lootTipNeed = "Necessidade (%d)",
+  lootTipGreed = "Ganância (%d)",
+  lootTipTransmog = "Transmogrificação (%d)",
+  lootTipPass = "Passaram (%d)",
+  lootTipOpen = "Ainda não escolheram (%d)",
+  lootAmbiguous = "Dois itens iguais estão sendo sorteados ao mesmo tempo. Aí o GoalHub não consegue dizer com certeza qual número pertence a qual janela e por isso não mostra nada errado.",
+  lootMoreNames = "+%d outros",
+  lootNobody = "ninguém",
+  lootCmdOn = "Contador de dados: ligado. Ele mostra na janela de dados quantas pessoas escolheram Necessidade e quantas Ganância. Aponte para um botão e veja os nomes. Para isso o GoalHub lê a lista de dados também em combate, nada além disso.",
+  lootCmdOff = "Contador de dados: desligado. Você pode ligá-lo de novo nas configurações.",
+  lootCmdNone = "Desde o início, o GoalHub não viu nenhum sorteio. Assim que seu grupo sortear itens, os últimos sorteios aparecem aqui com os nomes.",
+  lootCmdLine = "%s: Necessidade %d (%s) · Ganância %d (%s)",
 }
 
 ns.addLanguage("pt", "Português", pt)

@@ -538,6 +538,7 @@ local function showHelp()
   ns.print(L.helpTell)
   ns.print(L.helpAtlas)
   ns.print(L.helpBg)
+  ns.print(L.helpLoot)
   ns.print(L.helpHelp)
 end
 
@@ -570,6 +571,9 @@ function ns.handleSlash(message)
   elseif word == "av" or word == "alterac" or word == "bg" or word == "schlachtfeld" or word == "battleground" then
     -- 0.27.0: wie viele Matches (Schlachtfelder mit eigenem Ruf) noch bis Ehrfürchtig fehlen; im Kampf liest es nichts
     ns.Battlegrounds.command()
+  elseif word == "wurf" or word == "wuerfel" or word == "würfel" or word == "loot" or word == "roll" then
+    -- 0.29.0: ob der Würfelzähler an ist und die letzten Würfe dieser Sitzung (liest nichts vom Spiel, geht auch im Kampf)
+    ns.LootRolls.command()
   elseif word == "ziel" or word == "goal" then
     -- Öffnet den Ablauf "Ziel hinzufügen" (drei Schritte)
     ns.GoalWizard.open()

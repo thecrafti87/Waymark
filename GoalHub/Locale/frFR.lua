@@ -2570,6 +2570,23 @@ local fr = {
   spotTitle = "Lieu de farm : %s",
   spotGets = "donne : %s (niveau de la zone %d–%d)",
   spotLevel = "niveau de la zone %d–%d",
+  -- Compteur de jets (0.29.0)
+  setLoot = "Compteur de jets",
+  setLootWhy = "Montre sur la fenêtre de jet combien ont choisi Besoin et Cupidité.",
+  helpLoot = "/goalhub roll : montre si le compteur de jets est activé, et les derniers jets avec les noms.",
+  lootCounts = "Besoin %s · Cupidité %s",
+  lootTipNeed = "Besoin (%d)",
+  lootTipGreed = "Cupidité (%d)",
+  lootTipTransmog = "Transmogrification (%d)",
+  lootTipPass = "Ont passé (%d)",
+  lootTipOpen = "Pas encore choisi (%d)",
+  lootAmbiguous = "Deux objets identiques sont tirés au sort en même temps. GoalHub ne peut alors pas dire avec certitude quel nombre va avec quelle fenêtre, et n'affiche donc rien de faux.",
+  lootMoreNames = "+%d autres",
+  lootNobody = "personne",
+  lootCmdOn = "Compteur de jets : activé. Il montre sur la fenêtre de jet combien ont choisi Besoin et combien Cupidité. Pointe un bouton pour voir les noms. Pour cela, GoalHub lit aussi la liste des jets en combat, rien d'autre.",
+  lootCmdOff = "Compteur de jets : désactivé. Tu peux le réactiver dans les réglages.",
+  lootCmdNone = "Depuis le démarrage, GoalHub n'a vu aucun jet. Dès que ton groupe tire au sort du butin, les derniers jets apparaissent ici avec les noms.",
+  lootCmdLine = "%s : Besoin %d (%s) · Cupidité %d (%s)",
 }
 
 ns.addLanguage("fr", "Français", fr)

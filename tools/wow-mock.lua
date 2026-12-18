@@ -821,8 +821,11 @@ local function installTooltip(tip)
   tip._calls = {}
   function tip:SetOwner(owner, anchor)
     self._calls[#self._calls + 1] = "SetOwner"
+    self._ownerObj = owner
     if M.capture then self._owner, self._anchorMode = owner, anchor end
   end
+  function tip:GetOwner() return self._ownerObj end
+  function tip:IsOwned(frame) return self._ownerObj == frame end
   function tip:AddLine(text, r, g, b, wrap)
     self._calls[#self._calls + 1] = "AddLine:" .. tostring(text)
     self._added = self._added or {}
@@ -1210,6 +1213,7 @@ M.defaultEvents = {
   "UNIT_AURA", "PLAYER_UPDATE_RESTING", "PLAYER_DEAD", -- 0.7.1 (EXP-Buffs)
   "UNIT_MODEL_CHANGED", -- 0.8.0 (3D-Modell im Buch)
   "CHAT_MSG_LOOT", -- 0.9.0 (Farm-Sitzung)
+  "START_LOOT_ROLL", "LOOT_HISTORY_UPDATE_DROP", "CANCEL_LOOT_ROLL", "LOOT_ROLLS_COMPLETE", -- 0.29.0 (Würfelzähler)
   "LOOT_OPENED", "LOOT_CLOSED", -- 0.12.2 (Gegnertypen der Farm-Sitzung)
   "ZONE_CHANGED_NEW_AREA", -- 0.9.2 (Gebiete der Farm-Sitzung)
   "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", -- 0.16.0 (Farmplätze)
@@ -2848,6 +2852,71 @@ local function installProfessionsList()
   end
 end
 
+-- 0.29.0 (Würfelzähler): C_LootHistory, GetLootRollItemLink und die Würfelfenster GroupLootFrame1 bis 4 mit NeedButton und GreedButton.
+-- Mock.loot.encounters = { { encounterID = 1, drops = { { lootListKey = 1, itemHyperlink = "...", winner = nil, allPassed = false,
+--   rollInfos = { { playerName = "Anna", playerClass = "MAGE", state = 0 }, ... } } } } }
+-- Mock.loot.links[rollID] = Gegenstandslink; Mock.loot.secret = true macht Gegenstandslink und Zustände geheim.
+-- Mock.lootReads zählt die Lesezugriffe auf die Würfelliste (sie zählen NICHT in Mock.reads: dieses Lesen ist im Kampf erlaubt).
+local function installLoot()
+  Enum = Enum or {}
+  Enum.EncounterLootDropRollState = { NeedMainSpec = 0, NeedOffSpec = 1, Transmog = 2, Greed = 3, NoRoll = 4, Pass = 5 }
+  M.loot = { encounters = {}, links = {}, secret = false }
+  M.lootReads = 0
+  local function view(drop)
+    if not M.loot.secret then return drop end
+    local copy = {}
+    for k, v in pairs(drop) do copy[k] = v end
+    copy.itemHyperlink = M.secret()
+    copy.rollInfos = {}
+    for i, roll in ipairs(drop.rollInfos or {}) do
+      local r = {}
+      for k, v in pairs(roll) do r[k] = v end
+      r.state = M.secret()
+      copy.rollInfos[i] = r
+    end
+    return copy
+  end
+  C_LootHistory = {
+    GetAllEncounterInfos = function()
+      M.lootReads = M.lootReads + 1
+      local out = {}
+      for _, e in ipairs(M.loot.encounters) do out[#out + 1] = { encounterName = "Boss", encounterID = e.encounterID, startTime = 0, duration = 60 } end
+      return out
+    end,
+    GetSortedDropsForEncounter = function(id)
+      M.lootReads = M.lootReads + 1
+      for _, e in ipairs(M.loot.encounters) do
+        if e.encounterID == id then
+          local out = {}
+          for _, d in ipairs(e.drops) do out[#out + 1] = view(d) end
+          return out
+        end
+      end
+      return nil
+    end,
+    GetSortedInfoForDrop = function(id, key)
+      M.lootReads = M.lootReads + 1
+      for _, e in ipairs(M.loot.encounters) do
+        if e.encounterID == id then
+          for _, d in ipairs(e.drops) do if d.lootListKey == key then return view(d) end end
+        end
+      end
+      return nil
+    end,
+  }
+  function GetLootRollItemLink(rollID)
+    M.lootReads = M.lootReads + 1
+    return M.loot.links[rollID]
+  end
+  NUM_GROUP_LOOT_FRAMES = 4
+  for i = 1, 4 do
+    local f = createFrame("Frame", "GroupLootFrame" .. i, UIParent)
+    f._shown = false
+    f.NeedButton = createFrame("Button", "GroupLootFrame" .. i .. "NeedButton", f)
+    f.GreedButton = createFrame("Button", "GroupLootFrame" .. i .. "GreedButton", f)
+  end
+end
+
 local function installIssecret()
   function issecretvalue(v) return secretSet[v] == true end
 end
@@ -3158,5 +3227,6 @@ function M.setup(variant, opts)
     for _, e in ipairs({ "UI_INFO_MESSAGE", "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE" }) do M.knownEvents[e] = nil end
     if opts.profApi == "professions" then installProfessionsList() end
   end
+  installLoot()
 end
 

@@ -88,6 +88,7 @@ Reminders\AmmoMemory.lua
 Places.lua
 Actions\AmmoBuyer.lua
 Actions\WhisperColors.lua
+LootRolls.lua
 Reminders\XpBuffs.lua
 Timing.lua
 Planner.lua
