@@ -13,6 +13,8 @@ local ADDON, ns = ...
 -- Die Zeitachse ist die Online-Zeit des Charakters (bei Konto-Zielen aller Charaktere): ein Zähler, den dieses Modul selbst führt
 -- (ns.db.online[Charakter] = Sekunden, jede Minute fortgeschrieben, nie größer als 2 Minuten je Schritt), kein Spiel-Zähler.
 -- Nur außerhalb des Kampfes: Die Ziele werden im Kampf gar nicht ausgewertet (Goals.list), darum entsteht dort auch kein Messpunkt.
+-- 0.27.0: Ruf-Ziele bei einem Schlachtfeld-Ruf (Alteractal, Warsongschlucht, Arathibecken, Darkspear-Inseln) zählen stattdessen die Matches
+--   bis zur Ziel-Stufe (Goals/Battlegrounds.lua): info = { source = "bg", count (kann fehlen), missing, avg, runs, estimate, target }. Sie hat keine "hours".
 -- Eine Schätzung braucht mindestens 15 Minuten Daten und einen echten Zuwachs; sonst gibt es keine Zahl (nur den Hinweis im Tooltip).
 
 local Compat = ns.Compat
@@ -284,6 +286,12 @@ function Eta.forEntry(entry)
   local value, remaining, real = measureOf(result, goal)
   if ELIGIBLE[goal.id] and not result.unavailable and not result.done and value then
     if remaining > 0 then
+      if goal.id == "reputation" and ns.Battlegrounds then
+        local okBg, bg = ns.safe("eta:bg", ns.Battlegrounds.forGoal, goal, result)
+        if okBg and type(bg) == "table" then
+          info = bg
+        end
+      end
       -- Die Farm-Sitzungen gehören dem eingeloggten Charakter: nur für sein Ziel oder ein Konto-Ziel ("*") zählen sie
       local farmOk = real and (goal.char == "*" or goal.char == ns.charKey())
       if farmOk and (goal.id == "gold" or goal.id == "goldfarm") then
@@ -334,8 +342,62 @@ function Eta.evenings(hours)
   return math.max(1, math.ceil(hours / Eta.eveningHours() - 0.001))
 end
 
+-- Schlachtfeld-Ruf (0.27.0): "noch ca. 42 AVs bis Ehrfürchtig". Alteractal zählt AVs, die anderen Schlachtfelder "Matches".
+-- Solange weniger als 3 eigene Matches gemessen sind, steht "(Schätzung)" dahinter, kompakt "(geschätzt)". Ohne Richtwert und ohne eigenes
+-- Match (Darkspear-Inseln) gibt es keine Matchzahl, nur die fehlenden Rufpunkte.
+local function bgShortText(info, compact)
+  local text
+  if not info.count then
+    if compact or not info.target then
+      return string.format(L.bgNoGuessCompact, ns.formatNumber(info.missing))
+    end
+    return string.format(L.bgNoGuess, ns.formatNumber(info.missing), Goals.standingName(info.target))
+  end
+  local one = info.count == 1
+  local av = info.bg == "av"
+  if compact or not info.target then
+    if av then
+      text = string.format(one and L.avShortCompactOne or L.avShortCompact, info.count)
+    else
+      text = string.format(one and L.bgShortCompactOne or L.bgShortCompact, info.count)
+    end
+  elseif one then
+    text = string.format(av and L.avShortOne or L.bgShortOne, Goals.standingName(info.target))
+  else
+    text = string.format(av and L.avShort or L.bgShort, info.count, Goals.standingName(info.target))
+  end
+  if info.estimate then
+    text = text .. " " .. (compact and L.bgEstimateCompact or L.bgEstimate)
+  end
+  return text
+end
+
+-- Die Zeilen für den Tooltip beim Schlachtfeld-Ruf: Kurzzeile, aktueller Ruf, Grundlage (eigener Schnitt oder Richtwert), Hinweis zu Marken
+local function bgTipLines(info)
+  local lines = { bgShortText(info) }
+  lines[#lines + 1] = string.format(L.bgTipNow, info.nowText or "?", ns.formatNumber(info.missing))
+  local name = ns.Battlegrounds and ns.Battlegrounds.nameOf(info.bg) or ""
+  if info.runs == 0 then
+    if info.avg then
+      lines[#lines + 1] = string.format(L.bgTipDefault, ns.formatNumber(info.avg), name)
+    else
+      lines[#lines + 1] = L.bgTipNoDefault
+    end
+  else
+    lines[#lines + 1] = string.format(info.runs == 1 and L.bgTipAverageOne or L.bgTipAverage, ns.formatNumber(info.avg), name, info.runs)
+    if info.estimate then
+      lines[#lines + 1] = info.runs == 1 and L.bgTipFewOne or string.format(L.bgTipFew, info.runs)
+    end
+  end
+  lines[#lines + 1] = L.bgTipTokens
+  return lines
+end
+
 -- Die kurze Zeile für Leiste und Fensterzeile: "noch etwa 2 Std. (1 Abend)", nil ohne Schätzung. compact: ohne die Klammer mit den Abenden
 function Eta.shortText(info, compact)
+  if type(info) == "table" and info.source == "bg" and isNumber(info.missing) then
+    return bgShortText(info, compact)
+  end
   if type(info) ~= "table" or info.nodata or not isNumber(info.hours) then
     return nil
   end
@@ -355,6 +417,9 @@ function Eta.tipLines(info)
   local lines = {}
   if type(info) ~= "table" then
     return lines
+  end
+  if info.source == "bg" and isNumber(info.missing) then
+    return bgTipLines(info)
   end
   if info.nodata then
     lines[1] = L.etaNone

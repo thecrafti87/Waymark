@@ -2877,7 +2877,8 @@ local function installFarm()
     end
     return unpack_(out)
   end
-  function IsInInstance() read() return maybeSecret(M.inInstance), M.instanceType end
+  -- Nur der Ort, kein Inhalt: Schlachtfeld-Ruf fragt ihn bei jedem Ladebildschirm (0.27.0); darum zählt er nicht zu den Lesezugriffen von Y1
+  function IsInInstance() M.instanceReads = (M.instanceReads or 0) + 1 return maybeSecret(M.inInstance), M.instanceType end
   function GetRealZoneText() read() return M.zone end
   -- 0.16.0 (Farmplätze, Konkurrenz): Teilgebiet, Namensplaketten und Einheiten-Merkmale.
   -- M.subzone: Name des Teilgebiets. M.units[einheit] kennt zusätzlich player, party, raid, dead, tapped (alles true/false) und secretFlags (Merkmale geheim).

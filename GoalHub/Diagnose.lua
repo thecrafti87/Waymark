@@ -345,6 +345,15 @@ local function stepXpSources()
   end
 end
 
+-- 0.27.0: Schlachtfeld-Ruf (Läufe, Schnitt, offener Lauf)
+local function stepBattlegrounds()
+  if ns.Battlegrounds then
+    add("bg:runs", "open", ns.Battlegrounds.summary())
+  else
+    add("bg:runs", "missing", "Battlegrounds")
+  end
+end
+
 local function stepErrors()
   local labels = {}
   for label in pairs(ns.lastErrors) do
@@ -393,6 +402,7 @@ local STEPS = {
   { "stats", stepItemStats },
   { "events", stepEvents },
   { "xpsources", stepXpSources },
+  { "battlegrounds", stepBattlegrounds },
   { "showcase", stepShowcase },
   { "errors", stepErrors },
 }

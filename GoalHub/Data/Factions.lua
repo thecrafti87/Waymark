@@ -61,6 +61,8 @@ add(890, "Alliance", "pvp", "facName890", { "facWayWarsong" })
 add(889, "Horde", "pvp", "facName889", { "facWayWarsong" })
 add(509, "Alliance", "pvp", "facName509", { "facWayArathi" })
 add(510, "Horde", "pvp", "facName510", { "facWayArathi" })
+add(2799, "Alliance", "pvp", "facName2799", { "facWayDarkspear" })
+add(2798, "Horde", "pvp", "facName2798", { "facWayDarkspear" })
 
 -- Name der Fraktion in der gewählten Sprache
 function Factions.name(entry)

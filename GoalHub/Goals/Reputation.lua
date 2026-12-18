@@ -102,6 +102,27 @@ local function standingText(faction)
   return standingName(faction.standing)
 end
 
+Goals.repStandingText = standingText
+
+-- Punkte bis zum Beginn der Ziel-Stufe (0.27.0): der Rest der aktuellen Stufe plus die ganzen Stufen dazwischen.
+-- value, max und standing sind im Spiel absolut über alle Stufen. 0, wenn die Stufe schon erreicht ist; nil, wenn etwas nicht lesbar ist.
+function Goals.repMissing(faction, target)
+  if type(faction) ~= "table" or type(target) ~= "number" or type(faction.standing) ~= "number" then
+    return nil
+  end
+  if faction.standing >= target then
+    return 0
+  end
+  if type(faction.value) ~= "number" or type(faction.max) ~= "number" then
+    return nil
+  end
+  local missing = math.max(0, faction.max - faction.value)
+  for stage = faction.standing + 1, target - 1 do
+    missing = missing + (STAGE_SIZE[stage] or 0)
+  end
+  return missing
+end
+
 local function evaluate(goal, ctx)
   local rec = ctx.chars[goal.char]
   if type(rec) ~= "table" then

@@ -1560,6 +1560,25 @@ function Compat.reputations()
   return out
 end
 
+-- Eine Fraktion nach ihrer Nummer (0.27.0, Schlachtfeld-Ruf): erst einzeln gefragt, sonst in der Liste des Ruffensters gesucht.
+-- Liefert { name, factionID, standing [, value, min, max] } oder nil. value/min/max sind im Spiel absolut über alle Stufen
+-- (Neutral beginnt bei 0, das Ende von Neutral liegt bei 3000). Liest nichts im Kampf: das ist Sache des Aufrufers.
+function Compat.faction(id)
+  if type(id) ~= "number" then
+    return nil
+  end
+  local entry = readFactionByID(id)
+  if entry then
+    return entry
+  end
+  for _, faction in ipairs(Compat.reputations() or {}) do
+    if faction.factionID == id then
+      return faction
+    end
+  end
+  return nil
+end
+
 ---------------------------------------------------------------------------
 -- Meine Ziele (0.6.0)
 ---------------------------------------------------------------------------

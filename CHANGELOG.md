@@ -4,6 +4,15 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.27.0 – 18.12.2026 – Wie viele Schlachtfelder noch bis Ehrfürchtig?
+
+- Hast du ein Ruf-Ziel für Alteractal, Warsongschlucht, Arathibecken oder die neuen Darkspear-Inseln, steht dort, wo sonst die Restzeit steht, zum Beispiel „noch ca. 42 AVs bis Ehrfürchtig“. Beim Alteractal zählt GoalHub AVs, bei den anderen „Matches“. Die Zahl erscheint in der Leiste, im Fenster und im Tooltip, dort mit dem aktuellen Ruf und der Rechnung dahinter.
+- GoalHub misst selbst: Es merkt sich deinen Ruf beim Betreten eines Schlachtfelds und rechnet beim Verlassen aus, wie viel Ruf das Match gebracht hat. Gerechnet wird mit dem Schnitt deiner letzten 10 Matches je Schlachtfeld. Ein /reload mitten im Match schadet nicht, im Kampf liest GoalHub nichts.
+- Bis du drei eigene Matches hast, ist die Zahl eine Schätzung und steht mit „(Schätzung)“ da. Bis zum ersten Match nimmt GoalHub einen groben Richtwert: Alteractal 900 Ruf, Warsongschlucht 70, Arathibecken 80. Das sind Richtwerte aus Spielerberichten und eigenen Schätzungen, keine amtlichen Werte. Für die Darkspear-Inseln gibt es keinen Richtwert: Dort steht bis zum ersten Match nur, wie viel Ruf noch fehlt.
+- Ruf aus abgegebenen Marken ist nicht eingerechnet; damit geht es schneller. Nach jedem Match schreibt GoalHub eine Zeile in den Chat.
+- Neu: `/goalhub av` (auch `/gh bg`) zeigt je Schlachtfeld deiner Seite eine Zeile mit Ruf und fehlenden Matches. Hast du noch kein Ziel dafür, steht darunter, wie du eins anlegst. Die beiden Darkspear-Fraktionen lassen sich jetzt als Ziel wählen. Alle Texte gibt es in allen sechs Sprachen.
+- Nur außerhalb des Spiels geprüft. Ob das Spiel den Ruf beim Betreten und Verlassen eines Schlachtfelds wie erwartet liefert, steht noch aus.
+
 ## 0.26.0 – 16.12.2026 – Veredelt als Feldbuch und neue Farmansicht
 
 - Die fünf Reiter haben im Standardaussehen „Veredelt“ eine gemeinsame Kopfzeile mit Symbolen und lesbaren Namen. Ziele, Einstellungen und Nebenfenster greifen die Farben von Tannengrün, Pergament und Messing auf. Die anderen drei Aussehen bleiben wählbar.
