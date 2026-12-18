@@ -215,6 +215,7 @@ Compat.apiList = {
   { "reagentLink", single = "GetTradeSkillReagentItemLink" },
   { "questDone", modern = "C_QuestLog.IsQuestFlaggedCompleted", alt = "IsQuestFlaggedCompleted" },
   { "questTitle", single = "C_QuestLog.GetTitleForQuestID" },
+  { "questWindow", single = "GetNumQuestItems" },
   { "questRepeatable", single = "C_QuestLog.IsRepeatableQuest" },
   { "itemUnique", single = "C_Item.GetItemUniquenessByID" },
   { "onQuest", modern = "C_QuestLog.IsOnQuest", alt = "GetQuestLogIndexByID" },
@@ -714,6 +715,40 @@ function Compat.questTitle(questID)
     return nil
   end
   return str(title)
+end
+
+-- Das offene Fenster eines Questgebers (0.28.0, Ruf-Rechner): { questID (kann fehlen), title (kann fehlen), items = { { id, count, name } } }.
+-- items sind die verlangten Gegenstände ("Abgabe"). nil, wenn das Spiel die Funktionen nicht hat. Nur für den Aufrufer außerhalb des Kampfs.
+-- Annahme, im Spiel prüfen: GetQuestID() und GetTitleText() liefern die Nummer und den Titel der Quest im Fenster; GetNumQuestItems() zählt die
+-- verlangten Gegenstände nur im Fenster "Quest in Arbeit" (QUEST_PROGRESS); GetQuestItemInfo("required", i) liefert Name, Symbol, Anzahl,
+-- Qualität, benutzbar und (wie in Retail) die Gegenstandsnummer an sechster Stelle, sonst liefert GetQuestItemLink("required", i) den Link.
+function Compat.questWindow()
+  local okN, count = try("GetNumQuestItems")
+  local okT, title = try("GetTitleText")
+  local okI, questID = try("GetQuestID")
+  if okN == nil and okT == nil and okI == nil then
+    return nil
+  end
+  local out = { items = {} }
+  questID = okI and num(questID) or nil
+  out.questID = (questID and questID > 0) and questID or nil
+  title = okT and str(title) or nil
+  out.title = (title and title ~= "") and title or nil
+  count = okN and num(count) or 0
+  for index = 1, math.min(count, 6) do
+    local r = pack(try("GetQuestItemInfo", "required", index))
+    if r[1] then
+      local name, amount, id = str(r[2]), num(r[4]), num(r[7])
+      if not id then
+        local okLink, link = try("GetQuestItemLink", "required", index)
+        id = okLink and idFromLink(link) or nil
+      end
+      if id and amount and amount > 0 then
+        out.items[#out.items + 1] = { id = id, count = amount, name = name }
+      end
+    end
+  end
+  return out
 end
 
 -- Hat der Charakter diese Quest gerade im Log? (0.8.1 nach Prüfung, Live-Frage vor jedem "nicht mehr im Log") true/false oder nil = unbekannt

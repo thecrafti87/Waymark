@@ -207,33 +207,15 @@ local function buildInfo(rec, factionID, faction, missing, target)
   return info
 end
 
--- Für Goals/Eta.lua: die Schätzung zu einem Ruf-Ziel, oder nil (anderes Ziel, kein Schlachtfeld, nicht lesbar: dann läuft Eta wie bisher)
+-- Für Goals/Eta.lua: die Schätzung zu einem Ruf-Ziel, oder nil (anderes Ziel, kein Schlachtfeld, nicht lesbar: dann läuft Eta wie bisher).
+-- Die Rechnung, wie viel Ruf fehlt, steht in Goals.repGoalState (Goals/Reputation.lua) und gilt auch für den Ruf-Rechner (Goals/RepGains.lua).
 function Battlegrounds.forGoal(goal, result)
-  if type(goal) ~= "table" or goal.id ~= "reputation" or type(result) ~= "table" or not BY_FACTION[goal.param] then
+  if type(goal) ~= "table" or not BY_FACTION[goal.param] then
     return nil
   end
-  local rec = ns.db and type(ns.db.chars) == "table" and ns.db.chars[goal.char] or nil
-  if type(rec) ~= "table" or type(rec.reputations) ~= "table" then
+  local rec, faction, missing, target = Goals.repGoalState(goal, result)
+  if not rec then
     return nil
-  end
-  local faction
-  for _, entry in ipairs(rec.reputations) do
-    if type(entry) == "table" and entry.factionID == goal.param then
-      faction = entry
-      break
-    end
-  end
-  if not faction then
-    return nil
-  end
-  local missing, target
-  if goal.span == "today" or goal.mode == "points" then
-    if isNumber(result.current) and isNumber(result.target) then
-      missing = result.target - result.current
-    end
-  else
-    target = isNumber(result.target) and result.target or nil
-    missing = Goals.repMissing and Goals.repMissing(faction, target) or nil
   end
   return buildInfo(rec, goal.param, faction, missing, target)
 end

@@ -354,6 +354,15 @@ local function stepBattlegrounds()
   end
 end
 
+-- 0.28.0: Ruf-Rechner (gemessene Gegner und Abgaben, offenes Messfenster)
+local function stepRepGains()
+  if ns.RepGains then
+    add("rep:gains", "open", ns.RepGains.summary())
+  else
+    add("rep:gains", "missing", "RepGains")
+  end
+end
+
 local function stepErrors()
   local labels = {}
   for label in pairs(ns.lastErrors) do
@@ -403,6 +412,7 @@ local STEPS = {
   { "events", stepEvents },
   { "xpsources", stepXpSources },
   { "battlegrounds", stepBattlegrounds },
+  { "repgains", stepRepGains },
   { "showcase", stepShowcase },
   { "errors", stepErrors },
 }

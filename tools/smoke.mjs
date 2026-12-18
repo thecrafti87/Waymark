@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.27.0");
+  same("Version", env.ev("ns.version"), "0.28.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.27\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.28\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "XpSources.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9276,7 +9276,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.27.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.28.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9442,7 +9442,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.27.0", env.ev("ns.version"), "0.27.0");
+  same("E1 Version 0.28.0", env.ev("ns.version"), "0.28.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9937,7 +9937,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.27.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.28.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -10813,6 +10813,388 @@ function ablaufX27_Schlachtfelder(env) {
   s.clean("X27 geheime Werte");
   env.clean("X27 Schlachtfeld-Ruf");
 }
+
+// 0.28.0: Ruf-Rechner (Goals/RepGains.lua): "noch ca. 299 Gegner bis Freundlich" und "noch 108× Eisenerz" bei jeder Fraktion außer den Schlachtfeldern.
+// Alle erwarteten Zahlen sind von Hand gerechnet (siehe die Kommentare). Neutral 0 / 3000; Stufen 5, 6, 7 haben 6000, 12000, 21000 Punkte (Reputation.lua).
+function ablaufX28_RufRechner(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const fac = (id, extra = {}) => ({ name: `Fraktion${id}`, factionID: id, standing: 4, value: 0, min: 0, max: 3000, ...extra });
+  const setReps = (list) => {
+    env.exec(`Mock.world.reputations = ${luaLit(list)} Mock.world.reputationsById = {} for _, f in ipairs(Mock.world.reputations) do Mock.world.reputationsById[f.factionID] = f end`);
+    env.fire("UPDATE_FACTION");
+    env.advance(2);
+  };
+  const settle = () => { env.fire("UPDATE_FACTION"); env.advance(2); }; // das Spiel meldet geänderten Ruf: Bestand von GoalHub zieht nach
+  const addVal = (id, plus) => env.exec(`Mock.world.reputationsById[${id}].value = Mock.world.reputationsById[${id}].value + ${plus}`);
+  const setVal = (id, value) => { env.exec(`Mock.world.reputationsById[${id}].value = ${value}`); settle(); };
+  const setStage = (id, standing, value, min, max) => { env.exec(`local f = Mock.world.reputationsById[${id}] f.standing = ${standing} f.value = ${value} f.min = ${min} f.max = ${max}`); settle(); };
+  const refresh = () => env.exec("ns.Goals.invalidate()");
+  const stage = (id, target = 8) => make(env, { id: "reputation", span: "long", param: id, target }).goal;
+  const SN = (n) => env.ev(`ns.Goals.standingName(${n})`);
+  const resetAll = () => {
+    setReps([fac(576), fac(529), fac(609, { value: 100 }), fac(729)]);
+    env.exec("ns.db.chars[ns.charKey()].repGains = nil ns.RepGains.forgetMemory() ns.db.goals = {} ns.Goals.invalidate()");
+    settle();
+  };
+  // Ein Kampf: early Ereignisse im Kampf, late Ereignisse nach dem Kampfende, mid läuft nach dem Kampfende
+  const fight = (gains, early, late = 0, mid = null) => {
+    env.exec("Mock.setCombat(true)");
+    for (let i = 0; i < early; i++) env.fire("CHAT_MSG_COMBAT_FACTION", "Ruf erhöht", 1);
+    for (const [id, plus] of Object.entries(gains)) addVal(id, plus);
+    env.fire("UPDATE_FACTION");
+    env.exec("Mock.setCombat(false)");
+    for (let i = 0; i < late; i++) env.fire("CHAT_MSG_COMBAT_FACTION", "Ruf erhöht", 1);
+    if (mid) mid();
+    env.advance(4);
+    settle();
+    refresh();
+  };
+  const dialog = (q, event = "QUEST_PROGRESS") => { env.exec(`Mock.questWindow = ${luaLit(q)}`); env.fire(event); };
+  const turnIn = (questID) => env.fire("QUEST_TURNED_IN", questID, 0, 0);
+  // Eine Abgabe: Fenster mit den Gegenständen, danach das Belohnungsfenster, Ruf dazu, abgeben
+  const hand = (q, gain) => {
+    dialog(q);
+    dialog({ ...q, items: [] }, "QUEST_COMPLETE");
+    addVal(529, gain);
+    turnIn(q.questID);
+    env.advance(3);
+    settle();
+    refresh();
+  };
+  const kills = (id) => env.ev(`(function() local r = ns.db.chars[ns.charKey()].repGains local l = type(r) == "table" and type(r.kills) == "table" and r.kills[${id}] or {} local o = {} for _, x in ipairs(l) do o[#o + 1] = { gain = x.gain, n = x.n, standing = x.standing } end return o end)()`);
+  const quest = (faction, q) => env.ev(`(function() local r = ns.db.chars[ns.charKey()].repGains local t = type(r) == "table" and type(r.turnins) == "table" and r.turnins[${faction}] local e = type(t) == "table" and t[${q}] if type(e) ~= "table" then return false end return { gain = e.gain, times = e.times, title = e.title, items = e.items } end)()`);
+  const info = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == ${JSON.stringify(uid)} then
+    local i = ns.Eta.forEntry(e)
+    if not i then return false end
+    local short, tip, compact = ns.Eta.display(e)
+    return { short = short or false, compact = compact or false, tip = tip or {}, source = i.source or false,
+      killCount = i.kills and i.kills.count or false, killN = i.kills and i.kills.n or false, killEstimate = i.kills and i.kills.estimate or false,
+      turnRounds = i.turn and i.turn.rounds or false, turnEnough = i.turn and i.turn.enough or false }
+  end end return nil end)()`);
+  const has = (a, text) => a.tip.some((t) => t === text);
+  const LEARN = "GoalHub kennt die Zahl nach deinen ersten Gegnern oder nach zwei gleichen Abgaben.";
+
+  env.exec("Mock.defineItem(21377, { name = 'Federn-Test' }) Mock.defineItem(21383, { name = 'Perlen-Test' }) Mock.defineItem(7777, { name = 'Eisenerz-Test' })");
+  setReps([fac(576), fac(529), fac(609, { value: 100 }), fac(729)]);
+
+  // --- Ohne Messung bleibt es bei der Zeitschätzung, der Tooltip nennt, wann GoalHub die Zahl kennt ---
+  const g5 = stage(529, 5), g8 = stage(529, 8);
+  ok("X28 Ziele Freundlich und Ehrfürchtig bei Fraktion 529 angelegt", g5 && g8, [g5, g8]);
+  refresh();
+  let a = info(g5.uid);
+  same("X28 ohne Messung: Quelle nicht 'rep'", a && a.source !== "rep", true);
+  ok("X28 ohne Messung: der Tooltip nennt, wann GoalHub die Zahl kennt", has(a, LEARN), a.tip);
+
+  // --- Ein Gegner: +10 Ruf, 1 Ereignis ---
+  fight({ 529: 10 }, 1);
+  same("X28 ein Gegner: ein Eintrag (Ruf 10, 1 Gegner, Stufe Neutral)", kills(529), [{ gain: 10, n: 1, standing: 4 }]);
+  a = info(g5.uid);
+  // fehlend 3000 - 10 = 2990, Schnitt 10 -> 299 Gegner, unter 10 Gegnern: Schätzung
+  same("X28 ein Gegner: 299 Gegner (2990 / 10), Schätzung", [a.short, a.compact, a.source, a.killCount, a.killN, a.killEstimate], [`noch ca. 299 Gegner bis ${SN(5)} (Schätzung)`, "noch ca. 299 Gegner (geschätzt)", "rep", 299, 1, true]);
+  ok("X28 Tooltip (ein Gegner): Weg, Grundlage, Hinweis, Satz zur Obergrenze", has(a, "Mit Gegnern: noch ca. 299 Gegner.") && has(a, "10 Ruf pro Gegner, gemessen an 1 Gegner.")
+    && has(a, "Erst 1 Gegner gemessen, die Zahl kann noch springen.") && a.tip.some((t) => /^Manche Gegner geben nur bis zu einer bestimmten Stufe Ruf/.test(t)), a.tip);
+
+  // --- Drei Gegner: ein Ereignis im Kampf, zwei erst nach dem Kampfende gemeldet ---
+  fight({ 529: 30 }, 1, 2);
+  same("X28 drei Gegner (ein Ereignis im Kampf, zwei danach): ein Eintrag mit n = 3", kills(529)[1], { gain: 30, n: 3, standing: 4 });
+  a = info(g5.uid);
+  // Summe 40 an 4 Gegnern = 10 je Gegner; fehlend 3000 - 40 = 2960 -> 296
+  same("X28 vier Gegner gemessen: 296 Gegner", [a.killCount, a.killN], [296, 4]);
+
+  // --- Zwei Fraktionen verändert (eine steigt, eine sinkt): 4 Ereignisse / 2 = 2 Gegner ---
+  fight({ 529: 20, 609: -10 }, 4);
+  same("X28 zweite Fraktion sinkt: 4 Ereignisse / 2 Fraktionen = 2 Gegner", kills(529)[2], { gain: 20, n: 2, standing: 4 });
+  same("X28 die sinkende Fraktion bekommt keinen Eintrag", kills(609), []);
+  a = info(g5.uid);
+  // Summe 60 an 6 Gegnern = 10; fehlend 3000 - 60 = 2940 -> 294
+  same("X28 sechs Gegner gemessen: 294 Gegner", [a.killCount, a.killN], [294, 6]);
+
+  // --- Unpassende Anzahl: 3 Ereignisse bei 2 veränderten Fraktionen -> verworfen ---
+  fight({ 529: 10, 609: 5 }, 3);
+  same("X28 3 Ereignisse bei 2 Fraktionen: der Kampf wird verworfen", [kills(529).length, kills(609).length], [3, 0]);
+  // --- Ruf ohne Ereignis (zum Beispiel ein Gegenstand): nichts gemessen ---
+  fight({ 529: 10 }, 0);
+  same("X28 Ruf ohne Ereignis: nichts gemessen", kills(529).length, 3);
+  // --- Ab 10 gemessenen Gegnern keine Schätzung mehr ---
+  fight({ 529: 70 }, 7);
+  a = info(g5.uid);
+  // Ruf jetzt 10+30+20+10+10+70 = 150; Summe der Einträge 130 an 13 Gegnern = 10; fehlend 2850 -> 285
+  same("X28 13 Gegner gemessen: 285 Gegner, keine Schätzung mehr", [a.short, a.compact, a.killCount, a.killN, a.killEstimate], [`noch ca. 285 Gegner bis ${SN(5)}`, "noch ca. 285 Gegner", 285, 13, false]);
+  ok("X28 Tooltip (13 Gegner): Schnitt und Grundlage, kein Hinweis auf wenige Gegner", has(a, "Im Schnitt 10 Ruf pro Gegner, gemessen an 13 Gegnern.") && !a.tip.some((t) => /^Erst /.test(t)), a.tip);
+
+  // --- Im Kampf wird nichts gelesen ---
+  const before = kills(529).length;
+  env.exec("Mock.setCombat(true) Mock.reads = 0 Mock.instanceReads = 0");
+  for (let i = 0; i < 3; i++) env.fire("CHAT_MSG_COMBAT_FACTION", "Ruf erhöht", 1);
+  env.exec("Mock.questWindow = { questID = 9, title = 'Kampf', items = { { id = 7777, count = 1, name = 'Eisenerz-Test' } } }");
+  env.fire("UPDATE_FACTION");
+  env.fire("QUEST_PROGRESS");
+  env.fire("QUEST_COMPLETE");
+  env.fire("QUEST_TURNED_IN", 9, 0, 0);
+  same("X28 im Kampf: kein einziges Lesen (Schnittstellen und Ort)", env.ev("{ Mock.reads, Mock.instanceReads }"), [0, 0]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(4);
+  env.exec("Mock.questWindow = nil");
+  same("X28 nach dem Kampf mit Abgabe im Fenster: nichts als Kill gewertet", kills(529).length, before);
+
+  // --- Stufenwechsel im Kampf: der Eintrag zählt zur Stufe davor (Stufe vor dem Kampf) ---
+  setVal(529, 2990);
+  env.exec("Mock.setCombat(true)");
+  env.fire("CHAT_MSG_COMBAT_FACTION", "Ruf erhöht", 1);
+  env.exec("local f = Mock.world.reputationsById[529] f.value = 3010 f.standing = 5 f.min = 3000 f.max = 9000");
+  env.fire("UPDATE_FACTION");
+  env.exec("Mock.setCombat(false)");
+  env.advance(4);
+  settle();
+  refresh();
+  same("X28 Stufenwechsel im Kampf: Ruf 20, zählt zur Stufe davor (Neutral)", kills(529)[kills(529).length - 1], { gain: 20, n: 1, standing: 4 });
+  a = info(g8.uid);
+  // Freundlich 3010 / 9000 (absolut): Rest 5990 + Wohlwollend 12000 + Respektvoll 21000 = 38990. Auf Freundlich noch nichts gemessen:
+  // Einträge der Stufe davor: 150 + 10 + 20 = 180? Ruf-Summe aller Einträge: 10+30+20+70+20 = 150 an 1+3+2+7+1 = 14 Gegnern = 10,714; 38990 / 10,714 = 3639,07 -> 3640
+  same("X28 neue Stufe ohne eigene Messung: Einträge der Stufe davor, Schätzung", [a.short, a.killN, a.killEstimate], [`noch ca. 3640 Gegner bis ${SN(8)} (Schätzung)`, 14, true]);
+  ok("X28 Tooltip: Schnitt 10,7 und der Hinweis auf die Stufe davor", has(a, "Im Schnitt 10,7 Ruf pro Gegner, gemessen an 14 Gegnern.") && a.tip.some((t) => /^Auf dieser Stufe hast du noch keine Gegner gemessen/.test(t)), a.tip);
+  same("X28 Ziel Freundlich ist erreicht: keine Gegnerzahl mehr", info(g5.uid).source !== "rep", true);
+
+  // --- Obergrenze der Gegner (Holzschlundfeste 576: bis Respektvoll) und der feste Richtwert für Abgaben ---
+  resetAll();
+  const t8 = stage(576, 8), t7 = stage(576, 7);
+  fight({ 576: 10 }, 1);
+  a = info(t8.uid);
+  // Ziel Ehrfürchtig, Ruf 10: fehlend 2990 + 6000 + 12000 + 21000 = 41990. Gegner nur bis Respektvoll: (2990 + 6000 + 12000 + 21000 - 21000) -> 20990 / 10 = 2099.
+  // Abgabe: 50 Ruf je 5 Stück: 41990 / 50 = 839,8 -> 840 Abgaben -> 4200 Stück, nichts in den Taschen
+  same("X28 Ziel über der Obergrenze: Gegner nur bis Respektvoll (2099)", [a.short.startsWith(`noch ca. 2099 Gegner bis ${SN(7)}`), a.killCount, a.turnRounds], [true, 2099, 840]);
+  ok("X28 Tooltip (Obergrenze): Satz zur Obergrenze, beide Wege, Richtwert mit Quelle", has(a, `Gegner geben nur bis ${SN(7)} Ruf. Danach geht es nur mit Abgaben oder Quests weiter.`)
+    && has(a, "Mit Abgaben: noch 4200× Federn-Test.") && has(a, "Das sind 840 Abgaben mit je 50 Ruf.") && has(a, "Federn-Test: 4200 nötig, 0 in den Taschen, 4200 fehlen.")
+    && has(a, "Perlen-Test: 4200 nötig, 0 in den Taschen, 4200 fehlen.") && a.tip.some((t) => /^Gerechnet mit 50 Ruf je Abgabe\. Das ist ein Richtwert aus Spielerseiten \(wow-pro\.com, Stand Dez\. 2026\)/.test(t)), a.tip);
+  a = info(t7.uid);
+  same("X28 Ziel genau an der Obergrenze: 2099 Gegner? fehlend bis Respektvoll = 2990 + 6000 + 12000 = 20990 -> 2099, kein Satz zur Obergrenze", [a.killCount, a.tip.some((t) => /^Gegner geben nur bis/.test(t))], [2099, false]);
+  setStage(576, 6, 10000, 9000, 21000);
+  a = info(t8.uid);
+  // Wohlwollend 10000 / 21000: bis Respektvoll 11000 -> 1100 Gegner (Einträge der Stufe davor: Schätzung); bis Ehrfürchtig 11000 + 21000 = 32000 / 50 = 640 Abgaben
+  same("X28 Stufe 6: noch 1100 Gegner bis Respektvoll, 640 Abgaben bis Ehrfürchtig", [a.killCount, a.turnRounds, a.killEstimate], [1100, 640, true]);
+  setStage(576, 7, 25000, 21000, 42000);
+  a = info(t8.uid);
+  // Respektvoll 25000 / 42000: Gegner geben keinen Ruf mehr. Fehlend 42000 - 25000 = 17000 / 50 = 340 Abgaben -> 1700 Stück
+  same("X28 Stufe 7 (Obergrenze erreicht): keine Gegnerzahl, nur Abgaben (340)", [a.killCount, a.turnRounds, a.short], [false, 340, `noch 1700× Federn-Test bis ${SN(8)} (Schätzung)`]);
+  ok("X28 Stufe 7: der Tooltip sagt, dass Gegner keinen Ruf mehr geben", has(a, `Gegner geben ab ${SN(7)} keinen Ruf mehr. Weiter geht es nur mit Abgaben oder Quests.`), a.tip);
+  same("X28 Ziel Respektvoll bei Stufe 7: erreicht, keine Rufzahl", info(t7.uid).source !== "rep", true);
+  // Genug Federn in den Taschen: 1700 Stück
+  env.exec("Mock.put(0, 20, 21377, 1700)");
+  refresh();
+  a = info(t8.uid);
+  same("X28 genug Federn in den Taschen: 'genug in den Taschen: noch 340 Abgaben'", [a.short, a.compact, a.turnEnough], [`genug in den Taschen: noch 340 Abgaben bis ${SN(8)} (Schätzung)`, "genug in den Taschen: noch 340 Abgaben (geschätzt)", true]);
+  env.exec("Mock.removeItem(0, 20)");
+  refresh();
+
+  // --- Abgaben am Questgeber (Fraktion 529) ---
+  resetAll();
+  const q5 = stage(529, 5);
+  const Q1 = { questID: 5001, title: "Lieferung", items: [{ id: 7777, count: 5, name: "Eisenerz-Test" }] };
+  env.exec("Mock.put(0, 20, 7777, 12)");
+  hand(Q1, 100);
+  same("X28 erste Abgabe: gemerkt mit Ruf 100 (das Belohnungsfenster löscht die Gegenstände nicht)", quest(529, 5001), { gain: 100, times: 1, title: "Lieferung", items: [{ id: 7777, count: 5, name: "Eisenerz-Test" }] });
+  a = info(q5.uid);
+  same("X28 eine einzige Abgabe: noch keine Zahl", a.source !== "rep", true);
+  hand(Q1, 120);
+  same("X28 zweite Abgabe: Ruf der letzten Abgabe, 2 Abgaben", quest(529, 5001), { gain: 120, times: 2, title: "Lieferung", items: [{ id: 7777, count: 5, name: "Eisenerz-Test" }] });
+  a = info(q5.uid);
+  // Ruf 220, fehlend 2780 / 120 = 23,17 -> 24 Abgaben -> 120 Stück; in den Taschen 12 -> 108 fehlen
+  same("X28 wiederholbare Abgabe: aufgerundet 24 Abgaben, 120 Stück, minus 12 in den Taschen = 108", [a.short, a.compact, a.turnRounds], [`noch 108× Eisenerz-Test bis ${SN(5)}`, "noch 108× Eisenerz-Test", 24]);
+  ok("X28 Tooltip (Abgabe): Weg, Runden, Taschenbestand, Quelle der Zahl, Hinweis zu den Gegnern", has(a, "Mit Abgaben: noch 108× Eisenerz-Test.") && has(a, "Das sind 24 Abgaben mit je 120 Ruf.")
+    && has(a, "Eisenerz-Test: 120 nötig, 12 in den Taschen, 108 fehlen.") && has(a, "Eine Abgabe von „Lieferung“ bringt 120 Ruf, so hast du es zuletzt gemessen.") && has(a, "Wie viele Gegner es sind, weiß GoalHub nach deinen ersten Gegnern."), a.tip);
+  hand({ questID: 5002, title: "Einmalig", items: [{ id: 7777, count: 1, name: "Eisenerz-Test" }] }, 500);
+  same("X28 einmalige Quest: gemerkt, aber nur 1 Abgabe", quest(529, 5002).times, 1);
+  a = info(q5.uid);
+  // Ruf 720, fehlend 2280 / 120 = 19 genau -> 19 Abgaben -> 95 Stück, minus 12 = 83; die einmalige Quest zählt nie
+  same("X28 einmalige Quest wird nie angezeigt: 19 Abgaben (genau), 83 Stück", [a.short, a.turnRounds], [`noch 83× Eisenerz-Test bis ${SN(5)}`, 19]);
+  env.exec("Mock.removeItem(0, 20) Mock.put(0, 20, 7777, 200)");
+  refresh();
+  a = info(q5.uid);
+  same("X28 genug in den Taschen (200 für 95): 'noch 19 Abgaben'", [a.short, a.compact, a.turnEnough], [`genug in den Taschen: noch 19 Abgaben bis ${SN(5)}`, "genug in den Taschen: noch 19 Abgaben", true]);
+  setVal(529, 2900);
+  a = info(q5.uid);
+  // fehlend 100 / 120 -> 1 Abgabe
+  same("X28 genug in den Taschen, Einzahl: 'noch 1 Abgabe'", [a.short, a.compact], [`genug in den Taschen: noch 1 Abgabe bis ${SN(5)}`, "genug in den Taschen: noch 1 Abgabe"]);
+  env.exec("Mock.removeItem(0, 20) Mock.put(0, 20, 7777, 12)");
+  // Zwei Abgaben vor einem Lesen: nicht eindeutig, nur die Zahl der Abgaben steigt
+  setVal(529, 1000);
+  dialog(Q1);
+  env.fire("QUEST_COMPLETE");
+  addVal(529, 240);
+  turnIn(5001);
+  turnIn(5001);
+  env.advance(3);
+  settle();
+  same("X28 zwei Abgaben vor einem Lesen: nur die Zahl steigt (2 -> 4), Ruf bleibt 120, die andere Quest bleibt unberührt", [quest(529, 5001).times, quest(529, 5001).gain, quest(529, 5002).times, quest(529, 5002).gain], [4, 120, 1, 500]);
+  // Abgabe ohne Ruf: Wert 0, keine Zahl
+  setVal(529, 1240);
+  hand(Q1, 0);
+  same("X28 Abgabe ohne Ruf: Wert 0, 5 Abgaben", [quest(529, 5001).gain, quest(529, 5001).times], [0, 5]);
+  a = info(q5.uid);
+  same("X28 Abgabe mit Ruf 0 ergibt keine Zahl", a.source !== "rep", true);
+  // Gegenstandsnummer nur über den Link
+  env.exec("Mock.questItemNoID = true");
+  hand({ questID: 5004, title: "Nur Link", items: [{ id: 7777, count: 2, name: "Eisenerz-Test" }] }, 10);
+  env.exec("Mock.questItemNoID = nil");
+  same("X28 Gegenstandsnummer aus dem Link", quest(529, 5004) && quest(529, 5004).items, [{ id: 7777, count: 2, name: "Eisenerz-Test" }]);
+  // Eine Abgabe im Messfenster eines Kampfs: kein Kill-Eintrag
+  const kb = kills(529).length;
+  fight({ 529: 10 }, 1, 0, () => turnIn(5003));
+  same("X28 Abgabe im Messfenster eines Kampfs: kein Kill-Eintrag", kills(529).length, kb);
+  env.exec("Mock.removeItem(0, 20)");
+
+  // --- Schlachtfeld: nicht gemessen; Schlachtfeld-Fraktionen bleiben bei 0.27.0 ---
+  resetAll();
+  env.exec("Mock.inInstance = true Mock.instanceType = 'pvp'");
+  fight({ 529: 10 }, 1);
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none'");
+  same("X28 im Schlachtfeld wird nicht gemessen", kills(529), []);
+  fight({ 729: 50 }, 1);
+  same("X28 Schlachtfeld-Fraktion (729) wird nie als Gegner-Ruf gemessen", kills(729), []);
+  const bg = stage(729);
+  refresh();
+  a = info(bg.uid);
+  // Alteractal wie in 0.27.0: Ruf 50, fehlend 42000 - 50 = 41950 / Richtwert 900 = 46,6 -> 47 AVs
+  same("X28 Schlachtfeld-Ziel bleibt bei der Rechnung aus 0.27.0", [a.short, a.source, has(a, LEARN)], ["noch ca. 47 AVs bis Ehrfürchtig (Schätzung)", "bg", false]);
+
+  // --- Ziele 'heute' und in Punkten ---
+  resetAll();
+  const today = make(env, { id: "reputation", span: "today", param: 529, target: 100 }).goal;
+  const pts = make(env, { id: "reputation", span: "long", mode: "points", param: 529, target: 500 }).goal;
+  ok("X28 Ziele 'heute' und Punkte angelegt", today && pts, [today, pts]);
+  fight({ 529: 10 }, 1);
+  // heute: 100 - 10 = 90 / 10 = 9; Punkte: 500 - 10 = 490 / 10 = 49
+  same("X28 Ziel 'heute' (100 Ruf): noch ca. 9 Gegner", [info(today.uid).killCount, info(today.uid).short], [9, "noch ca. 9 Gegner (Schätzung)"]);
+  same("X28 Ziel in Punkten (500): noch ca. 49 Gegner", info(pts.uid).killCount, 49);
+
+  // --- Anderer Charakter: eigene Daten, kein Abzug der Taschen ---
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "WARRIOR", level = 30, seen = { reputations = 1 },
+    reputations = { { name = "Fraktion529", factionID = 529, standing = 4, value = 0, min = 0, max = 3000 } },
+    repGains = { kills = { [529] = { { gain = 50, n = 5, standing = 4, at = 100 } } },
+      turnins = { [529] = { [7001] = { title = "Fremd", items = { { id = 7777, count = 5, name = "Eisenerz-Test" } }, gain = 100, times = 2, at = 50 } } } } }
+    table.insert(ns.db.goals, { id = "reputation", char = "Zweit-Testrealm", span = "long", param = 529, target = 5, uid = "gZweit1", created = 1 })
+    ns.Goals.invalidate()`);
+  a = info("gZweit1");
+  // Schnitt 50 / 5 = 10, fehlend 3000 -> 300 Gegner (5 gemessen: Schätzung); Abgabe: 3000 / 100 = 30 Runden = 150 Stück ohne Taschenabzug
+  same("X28 anderer Charakter: Zahl aus seinen Daten", [a && a.killCount, a && a.turnRounds], [300, 30]);
+  ok("X28 anderer Charakter: der Tooltip zieht keine Taschen ab", a && has(a, "Eisenerz-Test: 150 nötig."), a && a.tip);
+  env.exec("ns.db.chars['Zweit-Testrealm'] = nil for i = #ns.db.goals, 1, -1 do if ns.db.goals[i].uid == 'gZweit1' then table.remove(ns.db.goals, i) end end ns.Goals.invalidate()");
+
+  // --- /reload zwischen Kämpfen ---
+  resetAll();
+  stage(529, 5);
+  fight({ 529: 10 }, 1);
+  env.exec("ns.RepGains.forgetMemory()");
+  fight({ 529: 10 }, 1);
+  same("X28 /reload ohne Stand im Speicher: der Kampf danach wird nicht geraten", kills(529).length, 1);
+  env.exec("ns.RepGains.forgetMemory()");
+  env.fire("PLAYER_ENTERING_WORLD", false, true);
+  env.advance(4);
+  fight({ 529: 10 }, 1);
+  same("X28 /reload: nach dem Start liest GoalHub den Stand und misst den nächsten Kampf", kills(529).length, 2);
+
+  // --- Beschädigte Daten und schreibgeschützte Daten ---
+  for (const bad of ["5", "'x'", "{ kills = 7, turnins = 'x' }", "{ kills = { [529] = 'x' }, turnins = { [529] = 3 } }",
+    "{ kills = { [529] = { 5, 'a', { gain = 'x', n = 1 }, { gain = -4, n = 1 }, { gain = 0 / 0, n = 1 }, { gain = 3, n = 0 } } } }",
+    "{ turnins = { [529] = { [1] = 5, [2] = { gain = 'x', times = {} }, [3] = { gain = 10, times = 5, items = 'y' }, [4] = { gain = 10, times = 5, items = { 7, { id = 'a' } } } } } }"]) {
+    env.exec(`ns.db.chars[ns.charKey()].repGains = ${bad} ns.Goals.invalidate()`);
+    const good = env.ev("(function() return (pcall(function() ns.RepGains.summary() ns.RepGains.command() for _, e in ipairs(ns.Goals.list()) do ns.Eta.display(e) end end)) end)()");
+    same(`X28 beschädigte Daten (${bad.slice(0, 40)}): kein Fehler`, good, true);
+  }
+  env.exec("ns.db.chars[ns.charKey()].repGains = 5");
+  fight({ 529: 10 }, 1);
+  same("X28 beschädigte Daten werden beim nächsten Kampf repariert", kills(529), [{ gain: 10, n: 1, standing: 4 }]);
+  env.exec("ns.db.chars[ns.charKey()].repGains = nil ns.dbReadOnly = true");
+  fight({ 529: 10 }, 1);
+  same("X28 Datenbank nur lesbar: nichts geschrieben", env.ev("ns.db.chars[ns.charKey()].repGains == nil"), true);
+  env.exec("ns.dbReadOnly = false");
+
+  // --- Befehl, Hilfe, Diagnose ---
+  resetAll();
+  stage(529, 5);
+  stage(609, 5);
+  fight({ 529: 10 }, 1);
+  env.clearChat();
+  env.slash("/goalhub ruf");
+  const cmd = env.chat();
+  ok("X28 /goalhub ruf: eine Zeile je Ruf-Ziel, mit Zahl und ohne", /Fraktion529: .*noch ca\. 299 Gegner bis .*\(Schätzung\)/.test(cmd) && /Fraktion609: .*noch keine Zahl/.test(cmd), cmd);
+  env.clearChat();
+  env.slash("/gh rep");
+  const cmd2 = env.chat();
+  env.clearChat();
+  env.slash("/goalhub reputation");
+  same("X28 /gh rep und /goalhub reputation tun dasselbe", [cmd2, env.chat()], [cmd, cmd]);
+  env.exec("Mock.setCombat(true)");
+  env.clearChat();
+  env.slash("/goalhub ruf");
+  ok("X28 /goalhub ruf im Kampf: nur der Hinweis, keine Zahlen", !/Gegner/.test(env.chat()) && env.chat().length > 0, env.chat());
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  env.exec("ns.db.goals = {} ns.Goals.invalidate()");
+  env.clearChat();
+  env.slash("/goalhub ruf");
+  ok("X28 /goalhub ruf ohne Ruf-Ziel: ein Satz, wie man eins anlegt", /Du hast noch kein Ziel „Ruf verbessern“\. Leg mit \/goalhub ziel eins an/.test(env.chat()), env.chat());
+  env.clearChat();
+  env.slash("/goalhub hilfe");
+  ok("X28 Hilfe nennt /goalhub ruf", /\/goalhub ruf:/.test(env.chat()), env.chat());
+  env.clearChat();
+  ok("X28 Diagnose hat die Zeile rep:gains", JSON.stringify(env.ev("ns.Diagnose.run()")).includes("rep:gains"), "");
+
+  // --- Englisch ---
+  resetAll();
+  const e5 = stage(529, 5);
+  fight({ 529: 10 }, 1);
+  env.exec("ns.setLanguage('en')");
+  const friendly = SN(5);
+  a = info(e5.uid);
+  same("X28 Englisch: Gegner, Schätzung", [a.short, a.compact], [`about 299 enemies to ${friendly} (estimate)`, "about 299 enemies left (estimated)"]);
+  ok("X28 Englisch: Tooltip", a.tip.some((t) => t === "10 reputation per enemy, measured over 1 enemy."), a.tip);
+  env.exec("ns.setLanguage('de')");
+  refresh();
+
+  // --- Leiste und Fenster ---
+  env.exec("ns.db.settings.goals.bar = true ns.GoalBar.applySettings()");
+  env.advance(2);
+  const barText = env.ev(`(function() local out = {} for _, r in ipairs(ns.GoalBar.ui.rows or {}) do for _, key in ipairs({ "detail", "text", "info" }) do local fs = r[key] if fs and fs.GetText and fs:GetText() then out[#out + 1] = fs:GetText() end end end return out end)()`);
+  ok("X28 Leiste: das Ruf-Ziel zeigt die Gegnerzahl", barText.some((t) => /noch ca\. 299 Gegner/.test(t)), barText);
+  env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+  env.openWin();
+  env.exec("ns.Hub.ui.tabStock._scripts.OnClick(ns.Hub.ui.tabStock)");
+  const row = focus(env, "e.kind == 'goal' and e.entry.goal.id == 'reputation'");
+  ok("X28 Fenster: das Ruf-Ziel hat eine Zeile", row > 0, row);
+  const winText = env.ev(`(function() local r = ns.Hub.ui.rows[${row}] local out = {} for _, key in ipairs({ "title", "sub", "reason" }) do local fs = r[key] if fs and fs.GetText then out[#out + 1] = fs:GetText() or "" end end return out end)()`);
+  ok("X28 Fenster: die Zeile des Ruf-Ziels trägt die Gegnerzahl", winText.some((t) => /noch ca\. 299 Gegner/.test(t)), winText);
+  env.exec("if ns.Hub.ui.frame then ns.Hub.ui.frame:Hide() end");
+  env.clean("X28 Ruf-Rechner");
+
+  // --- Fehlende Schnittstellen ---
+  const m = new Env(env.variant);
+  m.boot();
+  m.advance(2);
+  m.exec("GetNumQuestItems = nil GetQuestItemInfo = nil GetQuestItemLink = nil GetTitleText = nil GetQuestID = nil");
+  m.exec("Mock.questWindow = { questID = 5, title = 'x', items = {} } Mock.fire('QUEST_PROGRESS') Mock.fire('QUEST_TURNED_IN', 5, 0, 0)");
+  m.advance(3);
+  m.exec("Mock.setCombat(true) Mock.fire('CHAT_MSG_COMBAT_FACTION', 'x', 1) Mock.setCombat(false)");
+  m.exec("GetNumFactions = nil GetFactionInfo = nil GetFactionInfoByID = nil C_Reputation = nil");
+  m.exec("Mock.setCombat(true) Mock.fire('CHAT_MSG_COMBAT_FACTION', 'x', 1) Mock.setCombat(false)");
+  m.advance(4);
+  m.exec("ns.RepGains.command() ns.RepGains.summary() ns.Goals.invalidate()");
+  m.clean("X28 fehlende Schnittstellen");
+
+  // --- Geheime Werte ---
+  const s = new Env(env.variant);
+  s.boot({ opts: { secrets: true } });
+  s.advance(2);
+  s.exec("Mock.setCombat(true) Mock.fire('CHAT_MSG_COMBAT_FACTION', 'x', 1) Mock.fire('QUEST_PROGRESS') Mock.fire('QUEST_TURNED_IN', 3, 0, 0) Mock.setCombat(false)");
+  s.advance(4);
+  s.exec("Mock.questWindow = { questID = 5, title = 'x', items = { { id = 7777, count = 2, name = 'E' } } } Mock.fire('QUEST_PROGRESS') Mock.fire('QUEST_TURNED_IN', 5, 0, 0)");
+  s.advance(4);
+  s.exec("ns.RepGains.command() ns.RepGains.summary() ns.Goals.invalidate()");
+  s.clean("X28 geheime Werte");
+}
+
 
 // 0.8.0: Seite "Dein Charakter" (Character.lua): 3D-Modell, Ausrüstungsplätze, Schatz-Pfeile, Erfahrung, EXP-Buffs
 function ablaufB5_Charakterseite(env) {
@@ -14503,7 +14885,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.27.0", "0.27.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.28.0", "0.28.0"]);
   env.clean("G6");
 }
 
@@ -17297,7 +17679,7 @@ function ablaufP130_WieLangeNoch(env) {
   refresh();
   const r1 = eta(rep.uid);
   same("P130 Ruf: 600 Punkte in 20 Minuten Spielzeit, 2400 fehlen: gut 1,3 Stunden", [samples(rep.uid), r1.source, Math.round(r1.hours * 100) / 100, r1.short], [2, "progress", 1.33, "noch etwa 1,5 Std. (1 Abend)"]);
-  ok("P130 Ruf: der Tooltip nennt die Grundlage mit der Spielzeit", r1.tip.some((t) => /^Grundlage: dein Fortschritt der letzten 20 Min\. Spielzeit$/.test(t)) && /Nur geschätzt/.test(r1.tip[r1.tip.length - 1]), r1.tip);
+  ok("P130 Ruf: der Tooltip nennt die Grundlage mit der Spielzeit", r1.tip.some((t) => /^Grundlage: dein Fortschritt der letzten 20 Min\. Spielzeit$/.test(t)) && r1.tip.some((t) => /^Nur geschätzt/.test(t)), r1.tip);
   env.exec("ns.db.settings.goals.eveningHours = 1");
   same("P130 Ruf: Abendlänge 1 Stunde", eta(rep.uid).short, "noch etwa 1,5 Std. (2 Abende)");
   env.exec("ns.db.settings.goals.eveningHours = 2");
@@ -18522,7 +18904,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.27.0", env.ev("ns.version"), "0.27.0");
+  same("P151: Version 0.28.0", env.ev("ns.version"), "0.28.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
@@ -22002,7 +22384,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.27\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.28\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
@@ -22905,6 +23287,7 @@ const PLAN = [
   [ablaufB5_Charakterseite, [...BOTH, "nothing"]],
   [ablaufX24_EpHerkunft, BOTH],
   [ablaufX27_Schlachtfelder, BOTH],
+  [ablaufX28_RufRechner, BOTH],
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],

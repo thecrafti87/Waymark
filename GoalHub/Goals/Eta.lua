@@ -15,6 +15,9 @@ local ADDON, ns = ...
 -- Nur außerhalb des Kampfes: Die Ziele werden im Kampf gar nicht ausgewertet (Goals.list), darum entsteht dort auch kein Messpunkt.
 -- 0.27.0: Ruf-Ziele bei einem Schlachtfeld-Ruf (Alteractal, Warsongschlucht, Arathibecken, Darkspear-Inseln) zählen stattdessen die Matches
 --   bis zur Ziel-Stufe (Goals/Battlegrounds.lua): info = { source = "bg", count (kann fehlen), missing, avg, runs, estimate, target }. Sie hat keine "hours".
+-- 0.28.0: Ruf-Ziele bei allen anderen Fraktionen zählen, sobald GoalHub etwas gemessen hat, Gegner und/oder Gegenstände einer wiederholbaren Abgabe
+--   (Goals/RepGains.lua): info = { source = "rep", missing, target, kills, turn, last, ... }, ebenfalls ohne "hours". Ohne Messung bleibt es bei der Zeitschätzung
+--   (info.repHint = true: der Tooltip sagt dann, wann GoalHub die Zahl kennt).
 -- Eine Schätzung braucht mindestens 15 Minuten Daten und einen echten Zuwachs; sonst gibt es keine Zahl (nur den Hinweis im Tooltip).
 
 local Compat = ns.Compat
@@ -292,6 +295,13 @@ function Eta.forEntry(entry)
           info = bg
         end
       end
+      -- 0.28.0: jede andere Fraktion, bei der GoalHub Gegner oder Abgaben gemessen hat
+      if goal.id == "reputation" and not info and ns.RepGains then
+        local okRep, rep = ns.safe("eta:rep", ns.RepGains.forGoal, goal, result)
+        if okRep and type(rep) == "table" then
+          info = rep
+        end
+      end
       -- Die Farm-Sitzungen gehören dem eingeloggten Charakter: nur für sein Ziel oder ein Konto-Ziel ("*") zählen sie
       local farmOk = real and (goal.char == "*" or goal.char == ns.charKey())
       if farmOk and (goal.id == "gold" or goal.id == "goldfarm") then
@@ -300,6 +310,9 @@ function Eta.forEntry(entry)
         info = itemInfo(goal.param, remaining)
       end
       info = info or progressInfo(goal, value, remaining) or { nodata = true }
+      if goal.id == "reputation" and info.source ~= "bg" and info.source ~= "rep" and ns.RepGains then
+        info.repHint = true -- der Tooltip nennt, wann GoalHub die Zahl der Gegner oder Abgaben kennt
+      end
       if goal.id == "items" and type(goal.param) == "number" then
         local price = select(1, Compat.auctionPrice(goal.param))
         if isNumber(price) and price > 0 then
@@ -398,6 +411,9 @@ function Eta.shortText(info, compact)
   if type(info) == "table" and info.source == "bg" and isNumber(info.missing) then
     return bgShortText(info, compact)
   end
+  if type(info) == "table" and info.source == "rep" and isNumber(info.missing) and ns.RepGains then
+    return ns.RepGains.shortText(info, compact)
+  end
   if type(info) ~= "table" or info.nodata or not isNumber(info.hours) then
     return nil
   end
@@ -421,6 +437,9 @@ function Eta.tipLines(info)
   if info.source == "bg" and isNumber(info.missing) then
     return bgTipLines(info)
   end
+  if info.source == "rep" and isNumber(info.missing) and ns.RepGains then
+    return ns.RepGains.tipLines(info)
+  end
   if info.nodata then
     lines[1] = L.etaNone
   else
@@ -441,6 +460,9 @@ function Eta.tipLines(info)
   end
   if not info.nodata then
     lines[#lines + 1] = L.etaEstimated
+  end
+  if info.repHint then
+    lines[#lines + 1] = L.repTipLearn
   end
   return lines
 end

@@ -1218,6 +1218,7 @@ M.defaultEvents = {
   "UI_INFO_MESSAGE", "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE", -- 0.17.0 (soziale Ziele; in "alt" gibt es sie nicht)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
   "REPLICATE_ITEM_LIST_UPDATE", -- 0.17.2 (Schnell-Scan über den Komplettabzug)
+  "CHAT_MSG_COMBAT_FACTION", "QUEST_PROGRESS", "QUEST_COMPLETE", -- 0.28.0 (Ruf-Rechner)
 }
 
 function M.link(id)
@@ -2880,6 +2881,24 @@ local function installFarm()
   -- Nur der Ort, kein Inhalt: Schlachtfeld-Ruf fragt ihn bei jedem Ladebildschirm (0.27.0); darum zählt er nicht zu den Lesezugriffen von Y1
   function IsInInstance() M.instanceReads = (M.instanceReads or 0) + 1 return maybeSecret(M.inInstance), M.instanceType end
   function GetRealZoneText() read() return M.zone end
+  -- 0.28.0 (Ruf-Rechner): das offene Fenster eines Questgebers. M.questWindow = { questID, title, items = { { id, count, name } } } oder nil (kein Fenster).
+  -- Wie in Retail liefert GetQuestItemInfo("required", i) Name, Symbol, Anzahl, Qualität, benutzbar, Gegenstandsnummer.
+  function GetQuestID() read() local w = M.questWindow return w and w.questID or 0 end
+  function GetTitleText() read() local w = M.questWindow return w and w.title or "" end
+  function GetNumQuestItems() read() local w = M.questWindow return w and #(w.items or {}) or 0 end
+  function GetQuestItemInfo(kind, i)
+    read()
+    local w = M.questWindow
+    local item = kind == "required" and w and w.items and w.items[i] or nil
+    if not item then return nil end
+    return item.name, 100000 + item.id, item.count, 1, true, (not M.questItemNoID) and item.id or nil
+  end
+  function GetQuestItemLink(kind, i)
+    read()
+    local w = M.questWindow
+    local item = kind == "required" and w and w.items and w.items[i] or nil
+    return item and M.link(item.id) or nil
+  end
   -- 0.16.0 (Farmplätze, Konkurrenz): Teilgebiet, Namensplaketten und Einheiten-Merkmale.
   -- M.subzone: Name des Teilgebiets. M.units[einheit] kennt zusätzlich player, party, raid, dead, tapped (alles true/false) und secretFlags (Merkmale geheim).
   -- M.plates = Liste von Einheitsnamen ("nameplate1" ...), die als Plaketten sichtbar sind (deren Daten stehen in M.units). M.platesMissing: es gibt

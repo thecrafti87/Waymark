@@ -64,6 +64,26 @@ add(510, "Horde", "pvp", "facName510", { "facWayArathi" })
 add(2799, "Alliance", "pvp", "facName2799", { "facWayDarkspear" })
 add(2798, "Horde", "pvp", "facName2798", { "facWayDarkspear" })
 
+-- Ruf-Rechner (0.28.0, Goals/RepGains.lua): zwei freie Felder je Fraktion, beide nur dort gesetzt, wo es einen Beleg gibt. Alles andere misst GoalHub selbst.
+--   killCap: die Stufe (1 bis 8), ab der Gegner keinen Ruf mehr geben. Ab dort rechnet die Gegnerzahl nicht weiter.
+--   guide: ein fester Richtwert für eine wiederholbare Abgabe: gain = Ruf je Abgabe, routes = die gleichwertigen Wege (je Weg die abzugebenden Gegenstände).
+--          Er gilt nur als Schätzung, bis GoalHub zwei gleiche Abgaben selbst gemessen hat.
+-- Quelle: wow-pro.com, Stand Dez. 2026 (Holzschlundfeste: 5 Federn oder 5 Perlen geben 50 Ruf; Gegner geben bis Respektvoll Ruf).
+-- Für Forever nicht im Spiel geprüft.
+local function extra(id, fields)
+  local entry = Factions.byId[id]
+  if entry then
+    for key, value in pairs(fields) do
+      entry[key] = value
+    end
+  end
+end
+
+extra(576, {
+  killCap = 7,
+  guide = { gain = 50, routes = { { items = { { id = 21377, count = 5 } } }, { items = { { id = 21383, count = 5 } } } } },
+})
+
 -- Name der Fraktion in der gewählten Sprache
 function Factions.name(entry)
   return L[entry.name]

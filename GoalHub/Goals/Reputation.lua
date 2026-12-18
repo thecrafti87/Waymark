@@ -123,6 +123,43 @@ function Goals.repMissing(faction, target)
   return missing
 end
 
+-- Für die Rechnung "wie viel Ruf fehlt noch" (0.27.0 Schlachtfelder, 0.28.0 Gegner und Abgaben): der Datensatz des Charakters, die Fraktion
+-- aus dem Bestand, die fehlenden Rufpunkte und die Ziel-Stufe (nil bei den Zielen "heute" und in Punkten). Liest nichts live: alles kommt aus dem
+-- Bestand und aus dem Ergebnis des Ziels. nil, wenn das Ziel nicht passt oder der Ruf nicht lesbar ist.
+-- Bei "heute" und in Punkten ist es Ziel minus Stand aus dem Ergebnis, sonst der Rest bis zum Beginn der Ziel-Stufe (Goals.repMissing).
+function Goals.repGoalState(goal, result)
+  if type(goal) ~= "table" or goal.id ~= "reputation" or type(result) ~= "table" then
+    return nil
+  end
+  local rec = ns.db and type(ns.db.chars) == "table" and ns.db.chars[goal.char] or nil
+  if type(rec) ~= "table" or type(rec.reputations) ~= "table" then
+    return nil
+  end
+  local faction
+  for _, entry in ipairs(rec.reputations) do
+    if type(entry) == "table" and entry.factionID == goal.param then
+      faction = entry
+      break
+    end
+  end
+  if not faction then
+    return nil
+  end
+  local isNumber = function(value)
+    return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+  end
+  local missing, target
+  if goal.span == "today" or goal.mode == "points" then
+    if isNumber(result.current) and isNumber(result.target) then
+      missing = result.target - result.current
+    end
+  else
+    target = isNumber(result.target) and result.target or nil
+    missing = Goals.repMissing(faction, target)
+  end
+  return rec, faction, missing, target
+end
+
 local function evaluate(goal, ctx)
   local rec = ctx.chars[goal.char]
   if type(rec) ~= "table" then

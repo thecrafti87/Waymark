@@ -4,6 +4,16 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.28.0 – 18.12.2026 – Ruf-Rechner: wie viele Gegner oder Abgaben noch fehlen?
+
+- Hast du ein Ruf-Ziel (außer bei den Schlachtfeldern), steht dort, wo sonst die Restzeit steht, zum Beispiel „noch ca. 299 Gegner bis Freundlich“ oder „noch 108× Eisenerz bis Freundlich“. Die Zahl erscheint in der Leiste, im Fenster, im Tooltip und beim Teilen, dort mit dem aktuellen Ruf und der Rechnung dahinter.
+- GoalHub misst selbst. Gegner: Nach jedem Kampf rechnet es aus, wie viel Ruf dazugekommen ist und für wie viele Gegner, und merkt sich je Fraktion die letzten 20 Kämpfe. Abgaben: Gibst du dieselbe Quest mit denselben Gegenständen zum zweiten Mal ab, merkt sich GoalHub, wie viel Ruf eine Abgabe bringt und was dafür nötig ist. Einmalige Quests zeigt es nie an. Was in deinen Taschen liegt, wird abgezogen; reicht es schon, steht dort „genug in den Taschen: noch N Abgaben“.
+- Im Kampf liest GoalHub nichts: Es zählt nur die Ereignisse und liest den Ruf erst kurz nach dem Kampf. Ist die Zahl der Ereignisse unklar (zum Beispiel eine zweite Fraktion fällt gleichzeitig), wirft GoalHub den Kampf lieber weg, als zu raten. In Schlachtfeldern wird nicht gemessen.
+- Bis zu 10 gemessenen Gegnern steht „(Schätzung)“ dabei. Ohne Messung bleibt die Restzeit stehen; der Tooltip sagt dann, dass GoalHub die Zahl nach den ersten Gegnern oder zwei gleichen Abgaben kennt.
+- Holzschlundfeste: Dort gibt ein fester Richtwert 50 Ruf für 5 Federn oder 5 Perlen (aus Spielerseiten, wow-pro.com, Stand Dez. 2026, kein amtlicher Wert); eigene Messungen gehen vor. Gegner geben dort nur bis Respektvoll Ruf, darüber rechnet GoalHub nur mit Abgaben und sagt das im Tooltip.
+- Neu: `/goalhub ruf` (auch `/gh rep`, `/goalhub reputation`) zeigt je Ruf-Ziel eine Zeile mit Stufe und Kurztext. Hast du noch kein Ziel, steht dort, wie du eins anlegst. Alle Texte gibt es in allen sechs Sprachen.
+- Nur außerhalb des Spiels geprüft. Ob das Spiel die Ruf-Ereignisse im Kampf und das Abgabefenster der Quests (Gegenstände und Quest-Nummer) so liefert wie angenommen, steht noch aus.
+
 ## 0.27.0 – 18.12.2026 – Wie viele Schlachtfelder noch bis Ehrfürchtig?
 
 - Hast du ein Ruf-Ziel für Alteractal, Warsongschlucht, Arathibecken oder die neuen Darkspear-Inseln, steht dort, wo sonst die Restzeit steht, zum Beispiel „noch ca. 42 AVs bis Ehrfürchtig“. Beim Alteractal zählt GoalHub AVs, bei den anderen „Matches“. Die Zahl erscheint in der Leiste, im Fenster und im Tooltip, dort mit dem aktuellen Ruf und der Rechnung dahinter.
