@@ -31,6 +31,9 @@ local DIRECTIONS = { "dirN", "dirNE", "dirE", "dirSE", "dirS", "dirSW", "dirW", 
 
 local atan2 = math.atan2 or math.atan
 
+-- Die beiden Sorten für die gezielte Händlersuche in der Farmansicht.
+Ammo.supplyID = { arrows = 11285, bullets = 11284 }
+
 local function record()
   local key = ns.charKey()
   return key and ns.db and ns.db.chars[key] or nil

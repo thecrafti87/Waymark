@@ -1,12 +1,15 @@
 // Beispiel-Charaktere und Fenster des Simulators. Die Beispieldaten kommen aus dem gemeinsamen Kern (wie im Spiegel).
-import { sampleWorld, sampleCharacter, sampleObsolete, sampleGoals } from "../spiegel-kern.mjs";
+import { sampleWorld, sampleCharacter, sampleObsolete, sampleGoals, sampleFarmSupplies } from "../spiegel-kern.mjs";
 
 function farmData(env) {
   env.exec(`
     Mock.defineItem(9001, { name = "Wolfsfell", quality = 1, sellPrice = 200 })
     Mock.defineItem(9002, { name = "Mondstein", quality = 3, sellPrice = 5000 })
     Mock.defineItem(9007, { name = "Leinenstoff", quality = 1, sellPrice = 55 })
-    Mock.enableAuctionator({ [9002] = 18000 })
+    Mock.defineItem(9004, { name = "Zerrissener Lappen", quality = 0, sellPrice = 30 })
+    Mock.defineItem(9005, { name = "Glitzernder Staub", quality = 2, sellPrice = 0 })
+    Mock.defineItem(9006, { name = "Runenverziertes Amulett der Ahnen", quality = 4, sellPrice = 12000 })
+    Mock.enableAuctionator({ [9002] = 18000, [9006] = 450000 })
     local f = ns.db.chars[ns.charKey()].farm or { sessions = {} } ns.db.chars[ns.charKey()].farm = f
     local function past(id, name, zone, started, secs, coins, vendor, loot)
       f.sessions[#f.sessions + 1] = { id = id, name = name, zone = zone, started = started, day = "2026-11-18", state = "ended", acc = secs, coins = coins, vendor = vendor, spent = 0, loot = loot or {} }
@@ -14,10 +17,11 @@ function farmData(env) {
     past("p1", "Gnomeregan Runde", "Gnomeregan", 1795000000, 5400, 72000, 310000)
     past("p2", "Feralas Kräuter", "Feralas", 1795160000, 7200, 15000, 88000)
     ns.Farm.start()
-    Mock.world.player.money = Mock.world.player.money + 63400 Mock.fire("PLAYER_MONEY")`);
+    Mock.world.player.money = Mock.world.player.money + 66100 Mock.fire("PLAYER_MONEY")`);
   env.advance(1);
-  for (const [id, n] of [[9002, 2], [9001, 24], [9007, 41]]) env.exec(`Mock.fire("CHAT_MSG_LOOT", Mock.lootText(${id}, ${n}))`);
-  env.exec("Mock.skipTime(1800)");
+  for (const [id, n] of [[9006, 1], [9002, 5], [9001, 46], [9007, 83], [9004, 34], [9005, 3]]) env.exec(`Mock.fire("CHAT_MSG_LOOT", Mock.lootText(${id}, ${n}))`);
+  env.exec('Mock.world.player.money = Mock.world.player.money - 4000 Mock.fire("PLAYER_MONEY") Mock.skipTime(5326)');
+  sampleFarmSupplies(env);
 }
 
 export const WORLDS = [
@@ -36,7 +40,7 @@ export const WORLDS = [
     } },
   { id: "leer", label: "Frisch, ohne Ziele", why: "So sieht jemand GoalHub beim ersten Mal.",
     build(env) { sampleWorld(env); env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.GoalBar.refresh()"); } },
-  { id: "farm", label: "Beim Farmen", why: "Eine laufende Farm-Sitzung mit Beute und zwei früheren.",
+  { id: "farm", label: "Beim Farmen", why: "Auf Stufe 60 mit Beute, freien Plätzen, Pfeilvorrat und einem Beispielhändler.",
     build(env) { sampleWorld(env); sampleGoals(env); sampleCharacter(env); farmData(env); } },
 ];
 

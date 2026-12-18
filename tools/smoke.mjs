@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.24.0");
+  same("Version", env.ev("ns.version"), "0.26.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.24\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.26\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "XpSources.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9180,7 +9180,7 @@ function ablaufT4_AussehenEinstellung(env) {
   const texts = () => e.ev(`{ ${set}.lookLabel:GetText(), ns.Hub.buttonText(${set}.look.refined), ns.Hub.buttonText(${set}.look.book), ns.Hub.buttonText(${set}.look.warm), ns.Hub.buttonText(${set}.look.classic), ${set}.lookWhy:GetText() }`);
   let t = texts();
   same("T4 deutsch: Beschriftungen", t.slice(0, 5), ["Aussehen", "Veredelt (Standard)", "Dunkel", "Modern warm", "Klassisch"]);
-  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Veredelt \(Standard\): Pergament, Gold und Leder/.test(t[5]) && /Dunkel: ruhige dunkle Fläche mit Goldlinien/.test(t[5]) && /Gold und Bronze/.test(t[5]) && /\/reload/.test(t[5]) && !/Zauberbuch/.test(t[5]), t[5]);
+  ok("T4 deutsch: der Satz sagt, wofür das ist und dass der Wechsel nach /reload gilt", /Veredelt \(Standard\) zeigt Waldgrün und Pergament/.test(t[5]) && /Dunkel feine Goldlinien/.test(t[5]) && /Klassisch/.test(t[5]) && /Gold und Bronze/.test(t[5]) && /\/reload/.test(t[5]) && !/Zauberbuch/.test(t[5]), t[5]);
   same("T4 Veredelt ist gewählt", [e.ev(`ns.Hub.isSelected(${set}.look.refined)`), e.ev(`ns.Hub.isSelected(${set}.look.book)`), e.ev(`ns.Hub.isSelected(${set}.look.warm)`), e.ev(`ns.Hub.isSelected(${set}.look.classic)`)], [true, false, false, false]);
   e.exec(`${set}.look.classic._scripts.OnClick(${set}.look.classic)`);
   same("T4 Wechsel auf Klassisch wird gespeichert, Auswahl zeigt es", [e.ev("ns.db.settings.look"), e.ev(`ns.Hub.isSelected(${set}.look.classic)`), e.ev(`ns.Hub.isSelected(${set}.look.refined)`)], ["classic", true, false]);
@@ -9195,7 +9195,7 @@ function ablaufT4_AussehenEinstellung(env) {
   e.exec("ns.db.settings.look = 'book' ns.Theme.forget() ns.setLanguage('en')");
   t = texts();
   same("T4 englisch: Beschriftungen", t.slice(0, 5), ["Appearance", "Refined (default)", "Dark", "Modern warm", "Classic"]);
-  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[5]) && /gold and bronze/.test(t[5]) && /Refined \(default\)/.test(t[5]) && !/Spellbook/.test(t[5]), t[5]);
+  ok("T4 englisch: der Satz nennt /reload", /\/reload/.test(t[5]) && /gold and bronze/.test(t[5]) && /Refined \(default\) uses forest green and parchment/.test(t[5]) && /Dark uses gold lines/.test(t[5]) && /Classic/.test(t[5]) && !/Spellbook/.test(t[5]), t[5]);
   e.exec("ns.setLanguage('de')");
   e.clean("T4");
 }
@@ -9276,7 +9276,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.24.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.26.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9442,7 +9442,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.24.0", env.ev("ns.version"), "0.24.0");
+  same("E1 Version 0.26.0", env.ev("ns.version"), "0.26.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9937,7 +9937,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.24.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.26.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -11889,6 +11889,7 @@ function ablaufF4_NeuladenAusloggen(env) {
   same("F4 /reload: die Sitzung läuft weiter, Geld und Beute sind noch da", [reloaded.ev("ns.Farm.current().state"), farmStats(reloaded).coins, reloaded.ev("ns.Farm.current().loot[9001].count")], ["running", 700, 2]);
   ok("F4 /reload: die Uhr läuft über die Zeitstempel weiter (605 Sekunden)", Math.abs(farmStats(reloaded).seconds - 605) <= 5, farmStats(reloaded).seconds);
   same("F4 /reload: das kleine Fenster ist wieder da", reloaded.ev("ns.FarmTiny.ui.frame:IsShown()"), true);
+  ok("F4 /reload: die laufende Runde hat sofort einen frischen Messpunkt", reloaded.ev("(function() local v = ns.FarmSupplies.current(ns.Farm.current()) return v and v.bags and #v.bags.points == 1 and not v.bags.seconds end)()"));
   reloaded.clean("F4 Neuladen");
   // Ausloggen: Das letzte Lebenszeichen steht beim PLAYER_LOGOUT; zwei Stunden später eingeloggt
   env.fire("PLAYER_LOGOUT");
@@ -11945,7 +11946,7 @@ function ablaufF5_Reiter(env) {
   ok("F5 Kachel Verkauf beim Händler: Tooltip nennt auch frühere Dinge", /auch Dinge, die du schon vorher hattest\./.test(tipOf("ns.FarmPage.ui.tiles[3]")));
   ok("F5 die Zusammenfassung steht in der größten Schrift der Seite (mindestens 16 Punkt)", env.ev("(function() local f = _G[ns.FarmPage.ui.summary._inherits] if type(f) == 'table' and f.GetFont then return select(2, f:GetFont()) or 0 end return ns.FarmPage.ui.summary._inherits == 'GameFontNormalLarge' and 16 or 0 end)()") >= 16, env.ev("ns.FarmPage.ui.summary._inherits"));
   // Beute: sortiert nach Wert, mit Quelle als Wort
-  env.exec("ns.Hub.refresh() ns.Hub.scrollTo(1)"); // 0.9.2: der Kopf ist höher (zwei Kacheln mehr); die Überschrift blättert aus dem Bild
+  env.exec("ns.Hub.refresh() for i,e in ipairs(ns.Hub.entries()) do if e.kind == 'loot' then ns.Hub.scrollTo(i-1) break end end"); // Händlerhinweis und Überschrift aus dem Bild blättern
   const kinds = tab();
   ok("F5 die Liste hat den Abschnitt Beute mit Beute-Karten und darunter den Verweis auf Gold (Sitzungen, Gegnertypen, Auswertung)", kinds.filter((k) => k === "loot").length === 3 && !kinds.includes("fsession") && !kinds.includes("ctype"), kinds);
   const lootTitles = env.ev("(function() local t = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == 'loot' then t[#t + 1] = { r.title:GetText(), r.where:GetText() } end end return t end)()");
@@ -14208,7 +14209,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.24.0", "0.24.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.26.0", "0.26.0"]);
   env.clean("G6");
 }
 
@@ -18227,7 +18228,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.24.0", env.ev("ns.version"), "0.24.0");
+  same("P151: Version 0.26.0", env.ev("ns.version"), "0.26.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
@@ -20589,6 +20590,213 @@ const abBought = (env) => abObj(env.ev("(function() local o = {} for _, b in ipa
 const abMoney = (env) => env.ev("Mock.world.player.money");
 const abLast = (env) => env.ev("(function() local l = ns.AmmoBuyer.last return l and { l.bought, l.reason or false } or false end)()");
 
+// Farmvorräte in der laufenden Sitzung (0.25.0). Das Testtempo ergibt 12 min Platz und 38 min Pfeile.
+const fpStart = (env) => {
+  memSetup(env);
+  abReset(env, { config: "{ enabled = false }" });
+  env.exec("Mock.freeSlots = { [0]=6, 0, 12, 0, 0, 0 } Mock.world.equipped[0] = 11285 Mock.world.ammo = 220");
+};
+const fpStats = (env) => env.ev("(function() local v = ns.FarmSupplies.current(ns.Farm.current()) if not v then return false end return { v.bags and v.bags.amount or false, v.bags and v.bags.seconds or false, v.ammo and v.ammo.amount or false, v.ammo and v.ammo.seconds or false } end)()");
+const fpVisit = (env) => env.ev("(function() for _, e in ipairs(ns.Hub.entries()) do if e.farmSupply then return { e.kind, e.title or e.text, e.action ~= nil } end end return false end)()");
+// Veredelt 0.26.0 nutzt bewusst ein eigenes Layout. Die älteren Abläufe testen die drei bisherigen Varianten.
+function ablaufJ260_Feldbuch(env) {
+  env.boot({ opts: {}, look: "refined" });
+  env.advance(2);
+  barOff(env);
+  const j = "ns.FarmJournal.ui", m = "ns.FarmTiny.ui", h = "ns.Hub.ui";
+  const click = (expr, key = "LeftButton") => env.exec('local b = '+expr+' b._scripts.OnClick(b,"'+key+'")');
+  const get = (...v) => env.ev("{" + v.join(",") + "}");
+  env.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language='de' ns.setLanguage('de') ns.Hub.show()");
+  same("J260 Heute mit Kompass, Zeit und passender Seitenleiste", get(h+".win.crest._texture",h+".budgetBar:IsShown()","ns.Fieldbook.ui.frame:IsShown()",h+".leftPage:IsShown()",h+".sheet:IsShown()"),
+    ["Interface\\AddOns\\GoalHub\\Media\\kompass", true,true,false,true]);
+  click(h+".tabStock");
+  same("J260 Charakter und Zielknopf unter Stand", get(h+".leftPage:IsShown()",h+".addDirect:IsShown()","ns.Fieldbook.ui.frame:IsShown()",h+".tabStock.goalhubMark.rule:IsShown()",h+".tabToday.goalhubMark.rule:IsShown()"),[true,true,false,true,false]);
+  click(h+".tabFarm");
+  same("J260 Ohne Runde ist der Startknopf erreichbar",get(h+".fieldActive","ns.FarmPage.ui.start:IsShown()",h+".sheet:IsShown()"),[false,true,true]);
+  env.exec("ns.db.settings.farm.spend = false ns.db.settings.farm.tiny=true ns.db.settings.farm.tinyCollapsed=false");
+  click("ns.FarmPage.ui.start");
+  env.exec("ns.FarmTiny.refreshNow()");
+  same("J260 Start öffnet das Journal, noch keine Hochrechnung",get(h+".fieldActive",h+".sheet:IsShown()",j+".frame:IsShown()",j+".rate:GetText()",j+".empty:IsShown()",m+".compact.frame:IsShown()"),[true,false,true,"Rate ab 1 min",true,true]);
+  env.exec(`
+    local s=ns.Farm.current()
+    s.coins, s.vendor, s.spent, s.acc, s.loot = 50000, 20000, 10000, 3600, {}
+    s.loot[1]={ id=1,name="Edelstein",quality=4,unit=40000,src="vendor",count=2,sold=1 }
+    s.loot[2]={ id=2,name="Stoff",quality=1,unit=100,src="vendor",count=50,sold=0 }
+    for i=3,10 do s.loot[i]={id=i,name="Fund "..i,quality=0,count=1,sold=0,unit=0,src="none"} end
+    ns.Farm.invalidate() ns.Hub.refresh() ns.FarmTiny.refreshNow()`);
+  const summary = () => env.ev("(function() local s=ns.FarmJournal.summary(ns.Farm.current()) return {s.cash,s.total,s.stats.lootValue,s.excluded,s.stats.total} end)()");
+  same("J260 nur unverkaufte Beute, Ausgaben genau einmal, Auswertungsoption bleibt", summary(),[60000,105000,45000,false,115000]);
+  same("J260 Groß und klein gleich, sechs Zeilen, erster Fund wertvollster",get(j+".rate:GetText()",m+".compact.rate:GetText()",j+".rows[1].entry.item.id",j+".compare:IsShown()",j+".down:IsShown()",j+".rows[6].source:GetText()"),["10,50 G / h","10,50 G / h",1,true,true,"Preis offen"]);
+  click(j+".compare");
+  same("J260 nur die Stundenrate ändert sich",summary(),[60000,105000,45000,true,115000]);
+  same("J260 kein Mehrfachabzug, kein Speichern oder Ignorieren",get(j+".rate:GetText()",m+".compact.rate:GetText()","ns.Farm.current().loot[1].count","ns.Farm.settings().spend"),["6,50 G / h","6,50 G / h",2,false]);
+  const journalTip = area => env.ev("(function() Mock.clearTip() local b=ns.FarmJournal.ui."+area+" b._scripts.OnEnter(b) local t=table.concat(Mock.tipCalls(),'|') b._scripts.OnLeave(b) return t end)()");
+  ok("J260 der Hinweis nennt die Vergleichsrate mit dem Fund statt des Stückpreises",journalTip("rateInfo").includes("Mit 1× Edelstein wären es 10,50 G / h."));
+  env.exec("ns.setLanguage('ru') ns.FarmTiny.refreshNow()");
+  const fontTest = () => env.ev("(function() local j=ns.FarmJournal.ui for _,fs in ipairs({j.rate,j.headline,j.main.goalhubLabel,ns.FarmTiny.ui.compact.rate}) do if fs._fontPath~=ns.Theme.fontFile(fs.fieldFont) then return false end end return true end)()");
+  ok("J260 dynamische und feste Texte wechseln zur kyrillischen Schrift",fontTest());
+  env.exec("ns.setLanguage('de') ns.FarmTiny.refreshNow()");
+  ok("J260 die Schrift wechselt ohne Neuladen zurück",fontTest());
+  click(j+".compare");
+  click(j+".byCount");
+  same("J260 nach Menge sortieren",env.ev(j+".rows[1].entry.item.id"),2);
+  click(j+".down");
+  same("J260 blättern und letzte Zeile zeigen", get("ns.Hub.offset()",j+".rows[6].entry.item.id"), [4,10]);
+  click(j+".quality[3]");
+  same("J260 Qualitätsfilter setzt Scrollposition zurück, Summen bleiben",get("ns.Hub.offset()",j+".rows[2].frame:IsShown()",j+".rate:GetText()"),[0,false,"10,50 G / h"]);
+  click(j+".quality[1]");
+  click(j+".grey");
+  same("J260 Graues ist ausgeblendet",env.ev("#"+j+".list"),2);
+  click(j+".grey");
+  click(j+".rows[1].frame","RightButton");
+  same("J260 Rechtsklick öffnet das Beutemenü",env.ev("ns.FarmPage.ui.menu.frame:IsShown()"),true);
+  env.exec("ns.FarmPage.ui.menu.frame:Hide() ns.FarmPage.ui.menu.catcher:Hide()");
+  click(j+".main");
+  same("J260 die Pause stoppt die Messung",get("ns.Farm.current().state",j+".main:GetText()",j+".map:IsShown()"),["paused","Weiter",false]);
+  ok("J260 der Pausenhinweis erklärt die Abrechnung",journalTip("supplyInfo").includes("Verkäufe"));
+  click(m+".compact.pause");
+  same("J260 aus Mini weiter und zurück in die große Ansicht",get("ns.Farm.current().state",j+".main:GetText()"),["running","Pause"]);
+  click(j+".tiny");
+  same("J260 Mini öffnet ohne überlagertes Hauptfenster",get(h+".frame:IsShown()",m+".frame:IsShown()",m+".frame:GetWidth()",m+".frame:GetHeight()"),[false,true,338,235]);
+  click(m+".compact.more");
+  same("J260 Ausführliche Ansicht mit Gebieten",get(m+".body:IsShown()",m+".compact.frame:IsShown()",m+".compact.back:IsShown()"),[true,false,true]);
+  ok("J260 die Details kennzeichnen die Rate vor Kosten",env.ev(m+".goldHour.label:GetText()").includes("vor Kosten"));
+  click(m+".compact.back");
+  click(m+".fold");
+  same("J260 Einzeiler ohne doppelte Oberfläche",get(m+".line:IsShown()",m+".compact.frame:IsShown()",m+".compact.zone:IsShown()"),[true,false,false]);
+  const savedLine = env.ev(m+".line:GetText()");
+  env.exec("Mock.setCombat(true) ns.FarmTiny.tick()");
+  same("J260 eingeklappt bleibt im Kampf der Live-Wert erhalten",env.ev(m+".line:GetText()"),savedLine);
+  env.exec("Mock.setCombat(false)");
+  env.advance(0.1);
+  click(m+".fold");
+  click(m+".compact.large");
+  same("J260 Zurück ins Hauptfenster",get(h+".frame:IsShown()",m+".frame:IsShown()",h+".fieldActive"),[true,false,true]);
+  env.exec("ns.FarmPage.state.scope='all' ns.Hub.refresh()");
+  same("J260 Mehrere Sitzungen ohne Live-Felder",get(h+".fieldActive",h+".sheet:IsShown()",j+".frame:IsShown()"),[false,true,false]);
+  env.exec("ns.FarmPage.back() ns.Hub.setTab('farm') ns.Hub.refresh()");
+  click(j+".compare");
+  env.exec("ns.Farm.current().loot[1].sold=2 ns.Farm.invalidate() ns.Hub.refresh()");
+  same("J260 verkaufte Beute wird nicht noch einmal abgezogen",get(j+".compare:IsShown()",j+".rate:GetText()"),[false,"6,50 G / h"]);
+  env.exec("Mock.setCombat(true)");
+  const reads=env.reads();
+  env.exec("ns.FarmJournal.tick() ns.Fieldbook.tick() ns.Hub.refresh() ns.FarmJournal.miniClock(ns.FarmTiny.ui)");
+  click(j+".finish");
+  same("J260 kein Lesen und kein Beenden im Kampf",[env.reads(),env.ev("ns.Farm.current().state")],[reads,"running"]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  env.exec("ns.Hub.openTab('farm')");
+  click(j+".finish");
+  same("J260 beenden gibt den Reiter wieder frei",get(h+".fieldActive",h+".sheet:IsShown()","ns.Farm.current()==nil"),[false,true,true]);
+  env.clean("J260 Feldbuch");
+}
+
+function ablaufFP_Zeiten(env) {
+  fpStart(env);
+  env.exec("ns.Farm.start()");
+  same("FP Anfang zählt normale Taschen, nicht Köcherplätze", fpStats(env), [6, false, 220, false]);
+  env.exec("Mock.skipTime(180) Mock.world.ammo = 205 Mock.freeSlots[0] = 5 ns.Farm.probe()");
+  same("FP einmaliger Rückgang reicht nicht", fpStats(env), [5, false, 205, false]);
+  env.exec("Mock.skipTime(180) Mock.world.ammo = 190 Mock.freeSlots[0] = 4 ns.Farm.probe()");
+  same("FP getrennte Schätzungen aus aktiver Zeit", fpStats(env), [4, 720, 190, 2280]);
+  env.openWin("farm");
+  env.exec("ns.FarmTiny.refreshNow()");
+  const tiles = () => env.ev("(function() local t=ns.FarmPage.ui.tiles return { t[6]:IsShown(),t[6].name:GetText(),t[6].value:GetText(),t[7]:IsShown(),t[7].name:GetText(),t[7].value:GetText() } end)()");
+  const bagTime = LOOK === "classic" || LOOK === "warm" ? "~12 min" : "Voll in ca. 12 min";
+  same("FP beide Werte direkt im Reiter", tiles(), [true,"Taschen · 4 frei",bagTime,true,"Pfeile · 190","Noch ca. 38 min"]);
+  same("FP das kleine Fenster nennt beide Restzeiten", env.ev("{ ns.FarmTiny.ui.space:GetText(),ns.FarmTiny.ui.ammo:GetText() }"), ["Taschen · 4 frei  ·  Voll in ca. 12 min", "Pfeile · 190  ·  Noch ca. 38 min"]);
+  same("FP kürzere Restzeit hervorgehoben",env.ev("ns.FarmSupplies.tiles(ns.Farm.current())[1].first"),true);
+  env.exec("ns.FarmPage.state.scope='all' ns.Hub.refresh()");
+  same("FP keine Vorräte in einer Gesamtauswertung", [tiles()[0],tiles()[3],fpVisit(env)], [false,false,false]);
+  env.exec("ns.FarmPage.state.scope='this' ns.Farm.pause() ns.Hub.refresh() Mock.skipTime(7200)");
+  same("FP Pause ohne aktive Anzeige", [fpStats(env),tiles()[0],tiles()[3]], [false,false,false]);
+  env.exec("ns.Farm.resume() ns.Hub.refresh()");
+  same("FP zwei Stunden Pause verzerren das Tempo nicht",tiles().filter((v,i)=>i===2||i===5),[bagTime,"Noch ca. 38 min"]);
+  env.exec("Mock.world.ammo = 1000 ns.Farm.probe()");
+  same("FP Nachkauf setzt nur Munitionsschätzung zurück",fpStats(env).slice(2),[1000,false]);
+  ok("FP Platzprognose bleibt nach Nachkauf erhalten",fpStats(env)[1]>=720);
+  env.exec("Mock.freeSlots[0] = 9 ns.Farm.probe()");
+  same("FP Aufräumen setzt Platzmessung zurück",fpStats(env).slice(0,2),[9,false]);
+  env.exec("Mock.setCombat(true) Mock.world.ammo = 800");
+  const reads = env.reads();
+  env.exec("ns.Farm.probe() ns.FarmSupplies.sample(ns.Farm.current()) ns.AmmoMemory.nearestStock('arrows') ns.FarmSupplies.tiles(ns.Farm.current())");
+  same("FP kein Lesen im Kampf, letzter Stand bleibt", [env.reads(),fpStats(env)[2]],[reads,1000]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(1);
+  same("FP nach dem Kampf aktualisiert",fpStats(env)[2],800);
+  env.exec("Mock.world.equipped[18]=7002 Mock.world.equipped[0]=11284 Mock.world.ammo=300 ns.Farm.probe() ns.Hub.show() ns.Hub.setTab('farm') ns.Hub.refresh()");
+  same("FP Sortenwechsel startet eigene Messung", [tiles()[4],fpStats(env)[3]],["Kugeln · 300",false]);
+  env.exec("Mock.freeSlots[0] = 0 Mock.world.ammo=0 ns.Farm.probe() ns.Hub.refresh()");
+  same("FP voller Rucksack und leere Munition", [tiles()[2],tiles()[5]],["Taschen voll","Aufgebraucht"]);
+  env.exec("Mock.freeSlots[0]=4 Mock.world.ammo=190 ns.Farm.reset(ns.Farm.current().id) ns.Hub.refresh()");
+  same("FP neue Messreihe nach Zurücksetzen",fpStats(env),[4,false,190,false]);
+  env.exec("ns.db.chars[ns.charKey()].class='WARRIOR' ns.Farm.probe() ns.Hub.refresh()");
+  same("FP andere Klasse sieht nur ihre Taschen", [tiles()[0],tiles()[3],fpVisit(env)],[true,false,false]);
+  env.exec("ns.Farm.stop() ns.Hub.refresh()");
+  same("FP keine Anzeige nach dem Ende", [fpStats(env),tiles()[0],tiles()[3]], [false,false,false]);
+  env.clean("FP Zeiten");
+}
+
+function ablaufFP_Messfenster(env) {
+  fpStart(env);
+  env.exec("ns.Farm.start() Mock.world.ammo=210 Mock.freeSlots[0]=5 ns.Farm.probe()");
+  env.exec("Mock.freeSlots[0]=4 Mock.fire('PLAYER_ENTERING_WORLD',false,false)");
+  same("FP Gebietswechsel erzeugt keine zusätzliche Messung", fpStats(env)[0], 5);
+  env.openWin("farm");
+  ok("FP der Start erklärt die Messung direkt im Reiter",env.ev("(function() for _,e in ipairs(ns.Hub.entries()) do if e.text==ns.L.farmSupplyWait then return true end end return false end)()"));
+  env.exec("Mock.skipTime(60) Mock.world.ammo=200 Mock.freeSlots[0]=4 ns.Farm.probe() Mock.skipTime(60) Mock.world.ammo=190 Mock.freeSlots[0]=3 ns.Farm.probe()");
+  same("FP auch bei zwei Abnahmen erst nach drei Minuten schätzen",fpStats(env),[3,false,190,false]);
+  env.exec("Mock.skipTime(60) ns.Farm.probe()");
+  const [free, spaceTime, ammo, ammoTime] = fpStats(env);
+  ok("FP mehrere Änderungen am Start bilden nur einen Messpunkt",free===3 && ammo===190 && spaceTime>=270 && spaceTime<278 && ammoTime>=1710 && ammoTime<1760,fpStats(env));
+  env.exec("Mock.skipTime(601) ns.Farm.probe()");
+  same("FP nach zehn Minuten ohne Veränderung keine veraltete Schätzung",fpStats(env),[3,false,190,false]);
+  env.exec("Mock.world.ammo=130 Mock.put(2,1,11285,130) Mock.put(2,2,2512,200) ns.Farm.probe()");
+  same("FP bei gleichem Bestand in Platz und Taschen nicht doppelt zählen, keine Ersatzsorte",fpStats(env)[2],130);
+  env.exec("Mock.setCombat(true) ns.Farm.pause() ns.Farm.resume() Mock.setCombat(false)");
+  env.advance(1);
+  env.exec("Mock.world.ammo=100 Mock.world.equipped[0]=2512 ns.Farm.probe()");
+  same("FP Wechsel der Sorte übernimmt keine alte Schätzung",fpStats(env).slice(2),[200,false]);
+  env.exec("Mock.world.equipped[0]=nil Mock.world.ammo=nil ns.Farm.probe()");
+  same("FP leerer Munitionsplatz wird ausdrücklich benannt",env.ev("ns.FarmSupplies.tiles(ns.Farm.current())[2].value"),"Nicht angelegt");
+  env.exec("Mock.freeFamily[0]=false ns.Farm.probe()");
+  same("FP keine falsche Platzangabe bei unklarer Taschenart",fpStats(env)[0],false);
+  env.exec("ns.Farm.stop()");
+  env.clean("FP Messfenster");
+}
+
+function ablaufFP_Haendler(env) {
+  fpStart(env);
+  env.exec("Mock.playerMap = { map=1413, x=0.52, y=0.31 } ns.Farm.start()");
+  memVisit(env, 910, "Einfache Ware");
+  env.openWin("farm");
+  same("FP keine Behauptung über die Sorte aus einer allgemeinen Händlerliste", fpVisit(env)[0],"note");
+  if (env.variant === "modern") {
+    env.exec("Mock.playerMap.y=0.47");
+    memVisit(env,911,"Fernhandel",abStock([11285]));
+    env.exec("Mock.playerMap.y=0.36");
+    memVisit(env,912,"Nahhandel",abStock([11285,11284]));
+    env.exec("Mock.playerMap.y=0.31 ns.Hub.refresh()");
+    same("FP nächste bestätigte Sorte im Farm-Reiter, kein automatischer Kartenpunkt", [fpVisit(env),env.ev("Mock.userWaypoint")],[["place","Gezackter Pfeil · zuletzt bei Nahhandel gesehen",true],null]);
+    env.exec("for _,e in ipairs(ns.Hub.entries()) do if e.farmSupply then e.action() break end end");
+    same("FP freiwilliger Kartenpunkt beim passenden Händler",env.ev("Mock.userWaypoint"),{map:1413,x:0.52,y:0.36});
+    env.exec("for _,e in ipairs(ns.Hub.entries()) do if e.farmSupply then e.action() break end end");
+    same("FP erneuter Klick nimmt den Kartenpunkt zurück",env.ev("Mock.userWaypoint"),null);
+    env.exec("ns.Hub.setTab('today')");
+    same("FP kein zusätzlicher Eintrag unter Heute",fpVisit(env),false);
+    env.exec("ns.Hub.setTab('farm') Mock.playerMap.y=0.36");
+    memVisit(env,912,"Nahhandel",abStock([2512]));
+    env.exec("Mock.playerMap.y=0.31 ns.Hub.refresh()");
+    ok("FP zuletzt nur schwache Ware: anderer Händler",fpVisit(env)[1].includes("Fernhandel"),fpVisit(env));
+    env.exec("ns.AmmoMemory.forget(911) ns.Hub.refresh()");
+    same("FP vergessene Händler verschwinden auch im Farm-Reiter",fpVisit(env)[0],"note");
+    memVisit(env,915,"Ausverkauft","{ { id = 11285, price = 100, quantity = 20, available = 0 } }");
+    env.exec("ns.Hub.refresh()");
+    same("FP ausverkauft zählt nicht als verfügbare Sorte",fpVisit(env)[0],"note");
+  }
+  env.clean("FP Händler");
+}
+
 function ablaufAB_Passend(env) {
   munSetup(env);
   abReset(env);
@@ -20613,12 +20821,36 @@ function ablaufAB_Passend(env) {
 
 function ablaufAB_Beste(env) {
   munSetup(env);
-  abReset(env, { level: 30 });
+  abReset(env, { level: 39 });
   abVisit(env, AB_ARROWS);
-  same("AB Stufe 30: die höchste nutzbare (Rasiermesserpfeile, Stufe 25), Stufe 40 und 61 übersprungen", Object.keys(abBought(env)), ["3030"]);
+  same("AB unter Stufe 40: kein automatischer Kauf", [abBought(env), abMoney(env), abLast(env)], [{}, 123456, [0, "noOffer"]]);
+  abReset(env, { level: 40 });
+  abVisit(env, AB_ARROWS);
+  same("AB genau Stufe 40: Gezackter Pfeil", abBought(env), { 11285: 3800 });
   abReset(env, { level: 60 });
-  abVisit(env, [18042, 2512]);
-  same("AB Stufe 60: Stufe 61 übersprungen, Stufe 1 wird gekauft", Object.keys(abBought(env)), ["2512"]);
+  env.exec("Mock.items[3030].minLevel = 39 Mock.items[3030].ilvl = 99");
+  abVisit(env, [18042, 3030, 2515, 2512]);
+  same("AB Stufe 60: keine schwache Ersatzware, auch nicht bei hoher Gegenstandsstufe", [abBought(env), abMoney(env), abLast(env)], [{}, 123456, [0, "noOffer"]]);
+  ok("AB Diagnose erklärt die Untergrenze", env.ev("ns.AmmoBuyer.lastText()").includes("40"));
+  abReset(env, { weapon: 7002 });
+  abVisit(env, [3033, 2519, 11285]);
+  same("AB Kugeln unter Stufe 40 und falsche Sorte: kein Kauf", [abBought(env), abMoney(env)], [{}, 123456]);
+  abReset(env);
+  env.exec("Mock.items[11285].minLevel = nil");
+  abVisit(env, [11285, 3030]);
+  same("AB ohne Stufenangabe kein Kauf", [abBought(env), abMoney(env)], [{}, 123456]);
+  abReset(env);
+  env.exec("Mock.items[18042].minLevel = 40 Mock.items[18042].ilvl = 40");
+  abVisit(env, [18042, 11285]);
+  same("AB bei gleichen Stufen bevorzugt der Käufer den Gezackten Pfeil", abBought(env), { 11285: 3800 });
+  abReset(env);
+  env.exec("Mock.items[18042].minLevel = 55");
+  abVisit(env, [11285, 18042, 2515]);
+  same("AB ein höheres nutzbares Angebot bleibt erste Wahl", abBought(env), { 18042: 3800 });
+  abReset(env, { config: "{ maxCopper = 100 }" });
+  env.exec("Mock.items[18042].minLevel = 55 Mock.openMerchant({ { id = 11285, price = 100, quantity = 20 }, { id = 18042, price = 200, quantity = 20 } })");
+  env.advance(8);
+  same("AB nur die beste Sorte: kein Ausweichen bei zu kleinem Budget", [abBought(env), abLast(env)], [{}, [0, "limit"]]);
   abReset(env, { level: 5 });
   abVisit(env, [3030, 11285, 18042]);
   same("AB nur zu hohe Munition: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "noOffer"]]);
@@ -20626,8 +20858,13 @@ function ablaufAB_Beste(env) {
   abReset(env);
   env.exec("Mock.openMerchant({ { id = 11285, price = 100, quantity = 20, extended = true }, { id = 3030, price = 100, quantity = 20, available = 0 }, { id = 2512, price = 100, quantity = 20 } })");
   env.advance(8);
-  // Die alte Fassung kennt den Vorrat nicht: das Spiel verweigert den Kauf der ausverkauften Ware, GoalHub meldet keinen Erfolg
-  same("AB Sondertausch und Ausverkauftes werden übergangen", env.variant === "modern" ? Object.keys(abBought(env)) : [abBought(env), /Munition gekauft|Bought ammo/.test(env.chat())], env.variant === "modern" ? ["2512"] : [{}, false]);
+  same("AB kein Sondertausch und kein Ersatz unter Stufe 40", [abBought(env), abLast(env)], [{}, [0, "noOffer"]]);
+  for (const reason of ["available = 0", "usable = false"]) {
+    abReset(env);
+    env.exec(`Mock.openMerchant({ { id = 11285, price = 100, quantity = 20, ${reason} }, { id = 3030, price = 5, quantity = 20 } })`);
+    env.advance(8);
+    same(`AB kein Kauf bei ${reason}`, [abBought(env), abMoney(env), abLast(env)], [{}, 123456, [0, "noOffer"]]);
+  }
   env.clean("AB beste");
 }
 
@@ -20640,45 +20877,49 @@ function ablaufAB_Voll(env) {
   same("AB voller Köcher und voller Munitionsplatz: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "full"]]);
   // Teilweise voll: es wird nur die Lücke gefüllt (Munitionsplatz 150 von 200, ein Köcherplatz frei: 50 + 200 = 250 -> 12 Bündel = 240)
   abReset(env);
-  env.exec("Mock.world.equipped[0] = 2512 Mock.world.ammo = 150 for slot = 1, 17 do Mock.put(2, slot, 2512, 200) end");
-  abVisit(env, [2512]);
-  same("AB Teilweise voll: nur die Lücke (vorhandene Munition abgezogen)", abBought(env), { 2512: 240 });
+  env.exec("Mock.world.equipped[0] = 11285 Mock.world.ammo = 150 for slot = 1, 17 do Mock.put(2, slot, 11285, 200) end");
+  abVisit(env, [11285]);
+  same("AB Teilweise voll: nur die Lücke (vorhandene Munition abgezogen)", abBought(env), { 11285: 240 });
+  abReset(env);
+  env.exec("Mock.world.equipped[0] = 2512 Mock.world.ammo = 20 for slot = 1, 17 do Mock.put(2, slot, 2512, 20) end");
+  abVisit(env, AB_ARROWS);
+  same("AB angebrochene Stapel anderer Sorten lassen sich nicht mit Gezackten Pfeilen auffüllen", abBought(env), { 11285: 200 });
   // Ohne Köcher: normale Taschen voll -> kein Kauf
   abReset(env, { quiver: false });
   env.exec("Mock.world.equipped[0] = 2512 Mock.world.ammo = 200 for slot = 1, 16 do Mock.put(0, slot, 7777, 1) end for slot = 1, 8 do Mock.put(1, slot, 7777, 1) end");
-  abVisit(env, [2512]);
+  abVisit(env, [11285]);
   same("AB volle Taschen ohne Köcher: kein Kauf", [abBought(env), abLast(env)], [{}, [0, "full"]]);
   // Ohne Köcher, Platz in den Taschen: höchstens ein Stapel (200) zusätzlich zum Munitionsplatz
   abReset(env, { quiver: false });
-  abVisit(env, [2512]);
-  same("AB ohne Köcher: Munitionsplatz plus höchstens ein Stapel", abBought(env), { 2512: 400 });
+  abVisit(env, [11285]);
+  same("AB ohne Köcher: Munitionsplatz plus höchstens ein Stapel", abBought(env), { 11285: 400 });
   // Ein Köcher der falschen Art zählt nicht (Beutel für Kugeln, Bogen in der Hand)
   abReset(env);
   env.exec("Mock.freeFamily = { [2] = 2 }");
-  abVisit(env, [2512]);
-  same("AB Beutel der falschen Art: nur Munitionsplatz plus ein Stapel in den Taschen", abBought(env), { 2512: 400 });
+  abVisit(env, [11285]);
+  same("AB Beutel der falschen Art: nur Munitionsplatz plus ein Stapel in den Taschen", abBought(env), { 11285: 400 });
   env.clean("AB voll");
 }
 
 function ablaufAB_Grenzen(env) {
   munSetup(env);
   abReset(env, { config: "{ maxCopper = 1000 }" });
-  abVisit(env, [2512]);
-  same("AB Höchstgrenze je Besuch: genau 1000 Kupfer ausgegeben (10 Bündel = 200 Stück)", [abBought(env), abMoney(env)], [{ 2512: 200 }, 123456 - 1000]);
+  abVisit(env, [11285]);
+  same("AB Höchstgrenze je Besuch: genau 1000 Kupfer ausgegeben (10 Bündel = 200 Stück)", [abBought(env), abMoney(env)], [{ 11285: 200 }, 123456 - 1000]);
   ok("AB Höchstgrenze wird gemeldet", /Höchstgrenze|spending limit/.test(env.chat()), env.chat());
   same("AB Ergebnis meldet Begrenzung", env.ev("ns.AmmoBuyer.last.limited"), true);
   abReset(env, { config: "{ percent = 1 }" });
-  abVisit(env, [2512]);
-  same("AB Prozentgrenze: 1 % von 123456 = 1234 Kupfer -> 12 Bündel", [abBought(env), abMoney(env)], [{ 2512: 240 }, 123456 - 1200]);
+  abVisit(env, [11285]);
+  same("AB Prozentgrenze: 1 % von 123456 = 1234 Kupfer -> 12 Bündel", [abBought(env), abMoney(env)], [{ 11285: 240 }, 123456 - 1200]);
   abReset(env, { money: 6000 });
-  abVisit(env, [2512]);
-  same("AB Rücklage: von 6000 Kupfer bleiben mindestens 5000", [abBought(env), abMoney(env)], [{ 2512: 200 }, 5000]);
+  abVisit(env, [11285]);
+  same("AB Rücklage: von 6000 Kupfer bleiben mindestens 5000", [abBought(env), abMoney(env)], [{ 11285: 200 }, 5000]);
   abReset(env, { money: 5050 });
-  abVisit(env, [2512]);
+  abVisit(env, [11285]);
   same("AB Rücklage: nach Abzug reicht es nicht für ein Bündel -> kein Kauf", [abBought(env), abMoney(env), abLast(env)], [{}, 5050, [0, "noMoney"]]);
   ok("AB zu wenig Geld: eine Meldung", /Zu wenig Gold|Not enough gold/.test(env.chat()), env.chat());
   abReset(env, { money: 0 });
-  abVisit(env, [2512]);
+  abVisit(env, [11285]);
   same("AB kein Geld: kein Kauf", [abBought(env), abMoney(env)], [{}, 0]);
   // Eigene Grenzen werden geprüft: Unsinn fällt auf die Standardwerte zurück
   abReset(env, { config: "{ maxCopper = 'viel', percent = -5, reserve = 0 / 0 }" });
@@ -20725,6 +20966,13 @@ function ablaufAB_Keiner(env) {
   env.advance(5);
   same("AB Fenster mitten im Kauf zu: sofort Schluss", abBought(env), { 11285: part2 });
   same("AB danach läuft nichts weiter", env.ev("ns.AmmoBuyer.busy"), false);
+  abReset(env);
+  env.exec("Mock.openMerchant(" + abStock([11285, 2512]) + ")");
+  env.advance(0.85);
+  const before = abBought(env)[11285];
+  env.exec("Mock.items[11285].minLevel = 39");
+  env.advance(5);
+  same("AB Stufenprüfung vor jedem Kauf: bei geänderten Daten kein weiterer Stapel", [abBought(env), env.ev("ns.AmmoBuyer.last.stopped")], [{ 11285: before }, true]);
   env.clean("AB keiner");
 }
 
@@ -20773,7 +21021,7 @@ function ablaufAB_Einstellung(env) {
   abReset(env);
   env.exec("Mock.world.ammo = 150 ns.Upkeep.check() ns.Hub.refresh()");
   env.openWin("stock");
-  ok("AB Abschnitt: Hinweis auf den Selbstkauf", /automatisch nachgekauft|bought automatically/.test(munNotes(env)), munNotes(env));
+  ok("AB Abschnitt: Hinweis auf den Selbstkauf ab Stufe 40", /automatisch nachgekauft|bought automatically/.test(munNotes(env)) && munNotes(env).includes("40"), munNotes(env));
   env.exec("ns.AmmoBuyer.set('enabled', false) ns.Reminders.invalidate() ns.Ammo.refresh() ns.Hub.refresh()"); env.openWin("stock");
   ok("AB Abschnitt: ausgeschaltet, kein Hinweis", !/automatisch nachgekauft|bought automatically/.test(munNotes(env)), munNotes(env));
   env.clean("AB Einstellung");
@@ -21460,7 +21708,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.24\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.26\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
@@ -22455,6 +22703,10 @@ const PLAN = [
   [ablaufMEM_NeueKarte, BOTH],
   [ablaufMEM_Vergessen, BOTH],
   [ablaufMEM_AlterStand, BOTH],
+  [ablaufJ260_Feldbuch, BOTH],
+  [ablaufFP_Zeiten, BOTH],
+  [ablaufFP_Messfenster, BOTH],
+  [ablaufFP_Haendler, BOTH],
   [ablaufAB_Passend, BOTH],
   [ablaufAB_Beste, BOTH],
   [ablaufAB_Voll, BOTH],

@@ -68,7 +68,7 @@ local function formatNumber(value)
 end
 
 local function bookShown()
-  return Hub.ui.frame ~= nil and Hub.ui.frame:IsShown()
+  return Hub.ui.frame ~= nil and Hub.ui.frame:IsShown() and (not Theme.refined() or Hub.currentTab() == "stock")
 end
 
 ---------------------------------------------------------------------------

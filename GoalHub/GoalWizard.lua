@@ -25,7 +25,7 @@ ns.GoalWizard = Wizard
 local ui = {}
 Wizard.ui = ui
 
-local WIN_W, WIN_H = 500, 616 -- 0.14.0: die elfte Kachel (Ausrüstungsset) braucht eine Zeile mehr
+local WIN_W, WIN_H = 500, 660 -- sieben Kachelreihen mit Abstand zur Fußleiste
 local LIB_W = 820 -- 0.12.0: auf der Seite "Fertige Ziele" ist das Fenster breiter (Gruppen, Liste, Vorschau nebeneinander)
 local LIB_LEFT_W, LIB_MID_X, LIB_MID_W, LIB_RIGHT_X = 160, 170, 330, 512
 local LIB_ROWS = 12 -- 0.15.0: mit rund 100 Zielen im Katalog sind es zwölf Zeilen je Seite (vorher acht)
@@ -2276,13 +2276,16 @@ local function build()
   end)
   ui.title = win.title
   ui.stepText = makeText(frame, "note")
+  ui.stepText:SetWidth(125)
+  ui.stepText:SetJustifyH("RIGHT")
+  pcall(ui.stepText.SetWordWrap, ui.stepText, false)
   if Theme.refined() then
     ui.stepText.goalhubSurface = "leather" -- steht in der Kopfleiste aus Leder, nicht auf dem Pergament darunter
     Theme.setFont(ui.stepText, "note")
     Theme.textColor(ui.stepText, "muted")
   end
   if warm then
-    ui.stepText:SetPoint("RIGHT", frame, "TOPRIGHT", -30, -13)
+    ui.stepText:SetPoint("RIGHT", frame, "TOPRIGHT", -40, -15)
   else
     ui.stepText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -14)
   end

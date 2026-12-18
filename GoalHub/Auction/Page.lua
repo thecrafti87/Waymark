@@ -245,7 +245,11 @@ end
 -- Ausbeute: heute, 7 Tage, insgesamt
 local function dashEntries(entries)
   local Farm = ns.Farm
-  entries[#entries + 1] = { kind = "heading", tone = "green", text = Hub.headingText(L.goldHeadDash, L.goldHeadDashCaps) }
+  local heading = Hub.headingText(L.goldHeadDash, L.goldHeadDashCaps)
+  if Theme.refined() then
+    heading = heading .. " · " .. (Farm.settings().spend and L.fbReportNet or L.fbReportGross)
+  end
+  entries[#entries + 1] = { kind = "heading", tone = "green", text = heading }
   Hub.explainNote(entries, L.goldDashExplain)
   if #Farm.list() == 0 then
     entries[#entries + 1] = {
@@ -713,7 +717,7 @@ function Page.build(page)
   pcall(ui.note.SetMaxLines, ui.note, 3)
   -- 0.10.1 nach Prüfung (Aussehen Dunkel): solange der Knopf aus ist, steht ein kurzer Satz sichtbar darunter, warum (der Tooltip sagt mehr)
   ui.offNote = makeText(h, "note")
-  ui.offNote:SetWidth(160)
+  ui.offNote:SetWidth(Theme.refined() and Hub.layout().rowW or 160)
   ui.offNote:SetJustifyH("RIGHT")
   pcall(ui.offNote.SetWordWrap, ui.offNote, true)
   pcall(ui.offNote.SetMaxLines, ui.offNote, 2)

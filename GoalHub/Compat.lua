@@ -86,7 +86,7 @@ Compat.flag = flag
 
 -- Wie flag, aber ein fehlender Wert (nil) bleibt "unbekannt" (nil). Für "gebunden": nur echtes true/false zählt.
 function Compat.knownFlag(v)
-  if v == nil or isSecret(v) then
+  if isSecret(v) or v == nil then
     return nil
   end
   if v == true or v == 1 then
@@ -329,8 +329,8 @@ function Compat.itemInfo(bag, slot)
 end
 
 -- Eine Ware beim Händler: { name, price, stackSize, available, purchasable, usable, extendedCost, itemID, link } oder nil.
--- Lesewege, neu zuerst: C_MerchantFrame.GetItemInfo (Tabelle), sonst GetMerchantItemInfo (nur Name, Preis und Menge:
--- seine Reihenfolge ist je Client verschieden). extendedCost: true/false, oder nil, wenn es sich nicht sicher sagen lässt.
+-- Lesewege, neu zuerst: C_MerchantFrame.GetItemInfo (Tabelle), sonst GetMerchantItemInfo (zwei bekannte Reihenfolgen).
+-- extendedCost: true/false, oder nil, wenn es sich nicht sicher sagen lässt.
 -- Zusätzlich gilt GetMerchantItemCostInfo(index) > 0 als Sondertausch (Marken, Ehre ...), auch wenn die Tabelle etwas anderes sagt.
 -- Annahme, im Spiel prüfen: Namen und Reihenfolge der Felder
 function Compat.merchantItem(index)
@@ -349,6 +349,17 @@ function Compat.merchantItem(index)
     end
     -- info[1] ist das "geklappt" von try; Stellen 1, 3, 4 des Spiels sind Name, Preis, Menge je Kauf
     out.name, out.price, out.stackSize = str(info[2]), num(info[4]), num(info[5])
+    -- Sieben oder acht Rückgaben plus das Ergebnis von pcall. Die neuere Variante fügt vor "nutzbar" ein Feld ein.
+    if info.n == 8 or info.n == 9 then
+      out.available = num(info[6])
+      out.usable = Compat.knownFlag(info[info.n - 1])
+      if Compat.knownFlag(info[info.n]) == true then
+        out.extendedCost = true
+      end
+      if info.n == 9 then
+        out.purchasable = Compat.knownFlag(info[7])
+      end
+    end
   end
   local okCost, costs = try("GetMerchantItemCostInfo", index)
   costs = okCost and num(costs) or nil

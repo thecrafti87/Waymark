@@ -2880,6 +2880,9 @@ function Farm.probe()
   if not s or s.state ~= "running" or ns.inCombat() then
     return
   end
+  if ns.FarmSupplies then
+    ns.safe("farm:supplies", ns.FarmSupplies.sample, s)
+  end
   Farm.spotNow()
   local spot = currentSpot(s)
   if not spot then

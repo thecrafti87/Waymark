@@ -47,6 +47,16 @@ for (const { id } of s.options().windows) {
   s.act({ type: "reset" });
 }
 
+s.act({ type: "world", value: "farm" });
+check(clickOn("Mock.ns.Hub.ui.tabFarm"), "Farmbeispiel über den Reiter geöffnet");
+const forecast = ev("(function() local t = Mock.ns.FarmJournal.ui.meters return { t[1].time:GetText(), t[2].time:GetText() } end)()");
+check(forecast[0] === "~12 min" && forecast[1] === "~38 min", "Farmbeispiel rechnet mit sechs Minuten Verbrauch", forecast.join(" / "));
+const supplyButton = "Mock.ns.FarmJournal.ui.map";
+check(!ev("Mock.userWaypoint") && clickOn(supplyButton) && ev("Mock.userWaypoint and Mock.userWaypoint.map") === 1413, "Kartenpunkt beim Beispielhändler nur nach Klick");
+check(clickOn(supplyButton) && !ev("Mock.userWaypoint"), "Zweiter Klick entfernt den eigenen Händlerpunkt");
+check(s.frame().messages.length === 0, "Farmsitzung ohne Simulatorfehler");
+s.act({ type: "reset" });
+
 for (const { key } of s.looks.looks) {
   s.act({ type: "look", value: key });
   f = s.frame();

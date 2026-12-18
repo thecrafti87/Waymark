@@ -285,9 +285,9 @@ local function build()
   end)
   -- Kopf: Symbol (Klick öffnet den Reiter Farmen), Titel, Einklappen
   local center = Theme.book() and ui.parts.headCenter or -13 -- Mitte der Kopfleiste: Symbol, Titel und Knöpfe sitzen auf einer Linie
-  ui.bag = Theme.icon(frame, 20, BAG_ICON)
+  ui.bag = Theme.refined() and ns.Fieldbook.icon(frame, "kompass", 9, -center - 10, 20, 20) or Theme.icon(frame, 20, BAG_ICON)
   local bagX = 9
-  ui.bag:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX, center + 10)
+  if not Theme.refined() then ui.bag:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX, center + 10) end
   ui.bagButton = CreateFrame("Button", nil, frame)
   ui.bagButton:SetSize(22, 22)
   ui.bagButton:SetPoint("TOPLEFT", frame, "TOPLEFT", bagX - 1, center + 11)
@@ -379,6 +379,13 @@ local function build()
   end
   ui.coins = moneyRow(158, "farmTipTileCoins")
   ui.vendor = moneyRow(176, "farmTipTileVendor")
+  ui.space, ui.ammo = Theme.text(body, "line"), Theme.text(body, "line")
+  for _, line in ipairs({ ui.space, ui.ammo }) do
+    line:SetWidth(LIST_W)
+    pcall(line.SetWordWrap, line, true)
+    pcall(line.SetMaxLines, line, 2)
+    line:Hide()
+  end
   -- Trennlinie zwischen Zahlenblock und Liste (Dunkel: eine schlichte Goldlinie, die zu den Enden ausläuft; Tiny.layout verankert sie)
   if Theme.book() then
     ui.divider = Skin.divider(body, WIDTH - 2 * PAD, 6)
@@ -520,6 +527,10 @@ function Tiny.layout()
   ui.parts.title:SetShown(not folded)
   ui.line:SetShown(folded)
   ui.fold.setText(folded and (Theme.warm() and Theme.NEXT or "+") or (Theme.warm() and Theme.PREV or "-"))
+  if Theme.refined() then
+    if ns.FarmJournal.mini(ui, folded) then return end
+    ui.frame:SetWidth(WIDTH)
+  end
   if folded then
     ui.frame:SetHeight(FOLDED_HEIGHT)
     return
@@ -528,6 +539,20 @@ function Tiny.layout()
   local withVendor = (stats.vendor or 0) > 0
   ui.vendor:SetShown(withVendor)
   local listTop = (withVendor and 200 or 182) + (ui.divider and 4 or 0) -- Dunkel: Platz für die feine Trennlinie zwischen Zahlenblock und Liste
+  local tiles = ns.FarmSupplies.tiles(ui.session)
+  for i, line in ipairs({ ui.space, ui.ammo }) do
+    local tile = tiles[i]
+    line:SetShown(tile ~= nil)
+    if tile then
+      line:SetText(tile.label .. "  ·  " .. tile.value)
+      Theme.textColor(line, tile.first and "farmPause" or "text")
+      local height = math.min(34, math.max(16, math.ceil(line:GetStringHeight() or 0)))
+      line:SetHeight(height)
+      line:ClearAllPoints()
+      line:SetPoint("TOPLEFT", ui.body, "TOPLEFT", PAD, -(listTop - (ui.divider and 10 or 5)))
+      listTop = listTop + height + 2
+    end
+  end
   if ui.divider then
     ui.divider:ClearAllPoints()
     ui.divider:SetPoint("TOPLEFT", ui.body, "TOPLEFT", PAD, -(listTop - 9))
@@ -573,8 +598,19 @@ local function writeClock(s)
   end
   ui.clock:SetText(ns.Farm.clockHMS(seconds))
   local estimated = (stats.lootValue or 0) > 0 -- 0.11.1: mit Beutewert ist die Rate geschätzt (eingeklappt ein "~" davor, im Block steht es dabei)
-  ui.line:SetText(string.format(L.farmTinyLine, rate and ((estimated and "~" or "") .. ns.Farm.shortMoney(rate)) or L.farmDash, ns.Farm.shortMoney(stats.total or 0), ns.Farm.clockText(seconds)))
-  ui.goldHour.label:SetText(estimated and string.format(L.farmWinGoldHourEst, L.farmWinGoldHour) or L.farmWinGoldHour)
+  if Theme.refined() and settings().tinyCollapsed and s.state ~= "ended" then
+    if ns.inCombat() then return end -- letzten Wert halten, nicht zur alten Bruttorate springen
+    local live = ns.FarmJournal.summary(s)
+    ui.line:SetText(string.format(L.farmTinyLine, live.rate and ("~" .. ns.Farm.shortMoney(live.rate)) or L.farmDash, ns.Farm.shortMoney(live.total), ns.Farm.clockText(seconds)))
+  else
+    ui.line:SetText(string.format(L.farmTinyLine, rate and ((estimated and "~" or "") .. ns.Farm.shortMoney(rate)) or L.farmDash, ns.Farm.shortMoney(stats.total or 0), ns.Farm.clockText(seconds)))
+  end
+  if Theme.refined() then
+    local cost = settings().spend and L.fbReportNet or L.fbReportGross
+    ui.goldHour.label:SetText(string.format(L.fbDetailRate, estimated and "~" or "", cost))
+  else
+    ui.goldHour.label:SetText(estimated and string.format(L.farmWinGoldHourEst, L.farmWinGoldHour) or L.farmWinGoldHour)
+  end
   if rate then
     setMoney(ui.goldHour, rate, true)
     ui.itemsHour.value:SetText(ns.formatNumber(itemRate))
@@ -630,7 +666,11 @@ local function writeLoot(s)
       else
         row.count:SetText(item.count > 1 and string.format(L.farmWinCount, item.count) or "")
       end
-      row.money.set(item.value, item.value >= 10000) -- ab 1 Gold ohne Kupfer, damit nichts umbricht
+      if Theme.refined() and (item.pending or (item.value == 0 and (item.src == "none" or item.src == nil))) then
+        row.money.text:SetText(L.farmDash)
+      else
+        row.money.set(item.value, item.value >= 10000) -- ab 1 Gold ohne Kupfer, damit nichts umbricht
+      end
       local source = (not item.pending) and SOURCE[item.src or ""] or nil
       row.src:SetText(item.pending and "…" or (source and L[source[2]] or ""))
       Theme.textColor(row.src, source and source[3] or "farmSrcVendor")
@@ -745,7 +785,7 @@ function Tiny.update()
     Compat.callMethod(ui.pause, "SetEnabled", live)
     Compat.callMethod(ui.reset, "SetEnabled", live)
     Tiny.layout()
-    if not inCombat then
+    if not inCombat and ui.body:IsShown() then
       Tiny.drawList(s) -- nur die Liste liest die Zahlen der Sitzung
     end
   end
@@ -756,6 +796,10 @@ end
 function Tiny.tick()
   local s = ui.session
   if not ui.frame or not s or not ui.frame:IsShown() then
+    return
+  end
+  if Theme.refined() and ui.compact and ui.compact.frame:IsShown() then
+    ns.FarmJournal.miniClock(ui)
     return
   end
   writeClock(s)

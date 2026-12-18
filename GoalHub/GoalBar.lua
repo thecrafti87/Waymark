@@ -1194,6 +1194,7 @@ function Bar.applyTexts()
     setButtonText(ui.collapse, narrow and "+" or "-")
   end
   ui.title:SetShown(not narrow)
+  if ui.crest then ui.crest:SetShown(not narrow) end
   ui.add:SetShown(not narrow)
   ui.close:SetShown(not narrow)
   ui.gear:SetShown(not narrow)
@@ -1231,7 +1232,10 @@ local function build()
   ui.title = book and Theme.text(ui.header, "window", true) or makeText(ui.header, "window")
   local center = book and ui.win.headCenter or nil -- 0.10.1 Feinschliff: Mitte der Kopfleiste (Titel und Knöpfe auf einer Linie)
   if center then
-    ui.title:SetPoint("LEFT", frame, "TOPLEFT", warm and 10 or 8, center)
+    if Theme.refined() then
+      ui.crest = ns.Fieldbook.icon(ui.header, "kompass", 9, -center - 10, 20, 20)
+    end
+    ui.title:SetPoint("LEFT", frame, "TOPLEFT", ui.crest and 34 or (warm and 10 or 8), center)
   else
     ui.title:SetPoint("LEFT", ui.header, "LEFT", warm and 10 or 8, 0)
   end

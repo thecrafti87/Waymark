@@ -1030,6 +1030,8 @@ function frameMethods:SetBackdrop(info) if M.capture then self._bd = info or fal
 function frameMethods:SetBackdropColor(r, g, b, a) if M.capture then self._bdColor = colorOf(r, g, b, a) end end
 function frameMethods:SetBackdropBorderColor(r, g, b, a) if M.capture then self._bdBorder = colorOf(r, g, b, a) end end
 function frameMethods:SetTextColor(r, g, b, a) self._textColor = colorOf(r, g, b, a) end
+function frameMethods:SetShadowColor(r, g, b, a) if M.capture then self._shadowColor = colorOf(r, g, b, a) end end
+function frameMethods:SetShadowOffset(x, y) if M.capture then self._shadowOffset = {x, y} end end
 function frameMethods:SetJustifyH(value) if M.capture then self._justifyH = value end end
 function frameMethods:SetJustifyV(value) if M.capture then self._justifyV = value end end
 function frameMethods:SetFont(path, size, flags) self._fontPath, self._fontSize, self._fontFlags = path, size, flags return true end
@@ -1145,7 +1147,7 @@ function M.dumpUI(onlyVisible)
     local font = o._fontObject
     if font or o._fontPath then
       node.font = { path = o._fontPath or (font and font.path), size = o._fontSize or (font and font.size), color = font and font.color, name = font and font.name, flags = o._fontFlags,
-        shadow = font and font.shadowColor, shadowOffset = font and font.shadowOffset }
+        shadow = o._shadowColor or (font and font.shadowColor), shadowOffset = o._shadowOffset or (font and font.shadowOffset) }
     end
     if (not o._points or #o._points == 0) and not o._allPoints and type(o._parent) == "table" and o._parent._scrollChild == o then
       -- Scroll-Kind ohne Anker: oben links im ScrollFrame (nimmt dessen Größe nur, wenn es selbst keine hat; Spiegel zeichnet es beschnitten)

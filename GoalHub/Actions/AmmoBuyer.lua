@@ -5,7 +5,7 @@ local ADDON, ns = ...
 -- hat sie ausdrücklich gewünscht (siehe unten "auto"). Darum gelten enge Sicherungen:
 --   * nie im Kampf, nie ohne Waffe oder bei unklarer Munitionsart, nie für Nicht-Jäger
 --   * je Besuch höchstens "maxCopper" und höchstens "percent" Prozent des Geldes; danach bleibt mindestens "reserve" übrig
---   * nur Munition, die der Charakter mit seiner Stufe benutzen kann; nie Sondertausch (Marken, Ehre ...)
+--   * nur nutzbare Munition ab benötigter Stufe 40 (Gezackter Pfeil oder besser), nie Sondertausch
 --   * in Stapeln, höchstens zwei Käufe je 0,1 Sekunden; bricht ab, sobald das Händlerfenster zugeht, ein Kampf beginnt
 --     oder ein anderes Fenster aufgeht (Act.sessionGuard)
 --   * vor jedem Kauf werden Angebot und Geld live noch einmal gelesen
@@ -33,6 +33,8 @@ local PER_BATCH = 2 -- Käufe je Schub
 local MAX_ITEMS = 200
 local MAX_CHUNKS = 40
 local NO_QUIVER_STACKS = 1 -- ohne Köcher oder Beutel: höchstens so viele Stapel in den normalen Taschen
+local MIN_AMMO_LEVEL = 40 -- benötigte Charakterstufe der Ware, nicht ihre Gegenstandsstufe
+local JAGGED_ARROW = Ammo.supplyID.arrows
 local PROJECTILE_CLASS = 6
 local WEAPON_CLASS = 2
 local ARROW, BULLET = 2, 3
@@ -190,6 +192,7 @@ local function wantedKind()
   end
   return kind
 end
+Buyer.wantedKind = wantedKind
 
 local function ammoKindOf(id)
   local classID, subclassID = Compat.itemClass(id)
@@ -199,7 +202,24 @@ local function ammoKindOf(id)
   return subclassID == ARROW and "arrows" or subclassID == BULLET and "bullets" or nil
 end
 
--- Die beste kaufbare Munition der Art, die diese Stufe benutzen kann, oder nil
+-- Die Untergrenze gilt auch bei knappem Vorrat oder kleinem Budget. Fehlende Stufen sind kein Kaufgrund.
+local function eligible(data, details, level)
+  local required = details and details.minLevel
+  return required and required >= MIN_AMMO_LEVEL and level and required <= level
+    and data.extendedCost == false and data.purchasable ~= false and data.usable ~= false and data.available ~= 0
+end
+
+-- Erst die höchste nutzbare Stufe, dann die Gegenstandsstufe. Bei Gleichstand den Gezackten Pfeil bevorzugen.
+local function better(offer, best)
+  if offer.minLevel ~= best.minLevel then
+    return offer.minLevel > best.minLevel
+  end
+  if offer.itemLevel ~= best.itemLevel then
+    return offer.itemLevel > best.itemLevel
+  end
+  return offer.id == JAGGED_ARROW and best.id ~= JAGGED_ARROW
+end
+
 local function bestOffer(kind, level)
   local ok, count = Compat.try("GetMerchantNumItems")
   count = ok and Compat.num(count) or nil
@@ -210,15 +230,12 @@ local function bestOffer(kind, level)
     if id and ammoKindOf(id) == kind then
       local details = Compat.itemDetails(id)
       local bundle, stack = data.stackSize, details and details.stackCount
-      local buyable = details and details.minLevel and stack and stack >= 1 and bundle and bundle >= 1
-        and data.price and data.price > 0 and data.extendedCost == false and data.purchasable ~= false
-        and (data.available == nil or data.available ~= 0)
-      if buyable and details.minLevel <= level then
+      if eligible(data, details, level) and stack and stack >= 1 and bundle and bundle >= 1 and data.price and data.price > 0 then
         local offer = {
           index = index, id = id, name = details.name, minLevel = details.minLevel, itemLevel = details.itemLevel or 0,
           price = data.price, bundle = bundle, stack = stack, available = data.available,
         }
-        if not best or offer.minLevel > best.minLevel or (offer.minLevel == best.minLevel and offer.itemLevel > best.itemLevel) then
+        if not best or better(offer, best) then
           best = offer
         end
       end
@@ -235,7 +252,8 @@ local function familyHas(family, kind)
 end
 
 -- Platz in einer Tasche für Munition dieser Art (Stück) und wie viel davon schon darin liegt; nil, wenn etwas unlesbar ist
-local function bagRoom(bag, kind, stack)
+local function bagRoom(bag, kind, offer)
+  local stack = offer.stack
   local slots = Compat.numSlots(bag)
   if not slots then
     return nil
@@ -248,7 +266,10 @@ local function bagRoom(bag, kind, stack)
     elseif ammoKindOf(info.id) == kind then
       local count = info.count or stack
       have = have + count
-      room = room + math.max(0, stack - count)
+      -- Andere Sorten lassen sich nicht mit der gewählten Ware stapeln.
+      if info.id == offer.id then
+        room = room + math.max(0, stack - count)
+      end
     end
   end
   return room, have
@@ -256,7 +277,8 @@ end
 
 -- Wie viel Munition noch hineinpasst (Stück): Munitionsplatz + passender Köcher bzw. Beutel; ohne einen solchen
 -- höchstens NO_QUIVER_STACKS Stapel in den normalen Taschen. Bereits vorhandene Munition ist abgezogen. nil = unlesbar.
-local function roomFor(kind, stack)
+local function roomFor(kind, offer)
+  local stack = offer.stack
   local room = 0
   local ammoID, ammoCount = Compat.ammoEquipped()
   if not ammoID then
@@ -264,7 +286,7 @@ local function roomFor(kind, stack)
   end
   if ammoID == 0 then
     room = stack
-  elseif ammoKindOf(ammoID) == kind then
+  elseif ammoID == offer.id then
     room = math.max(0, stack - ammoCount)
   end
   local special, normalRoom, normalHave = false, 0, 0
@@ -274,14 +296,14 @@ local function roomFor(kind, stack)
     if family == nil then
       -- Taschenart unbekannt: diese Tasche zählt nicht (lieber zu wenig als zu viel kaufen)
     elseif family ~= 0 and familyHas(family, kind) then
-      local bagRoomValue = bagRoom(bag, kind, stack)
+      local bagRoomValue = bagRoom(bag, kind, offer)
       if not bagRoomValue then
         return nil
       end
       special = true
       room = room + bagRoomValue
     elseif family == 0 then
-      local r, have = bagRoom(bag, kind, stack)
+      local r, have = bagRoom(bag, kind, offer)
       if not r then
         return nil
       end
@@ -324,7 +346,7 @@ function Buyer.plan()
   if not offer then
     return nil, "noOffer"
   end
-  local room = roomFor(kind, offer.stack)
+  local room = roomFor(kind, offer)
   if not room then
     return nil, "unreadable"
   end
@@ -372,7 +394,7 @@ local function finish(plan, state, completed)
   -- Das Spiel meldet Bestand und Geld erst einen Augenblick später. Hat der Kauf weder Munition gebracht noch Geld gekostet (Vorrat leer, Spiel lehnte ab),
   -- steht kein Erfolg im Chat. Verdient der Spieler nebenbei Geld (Plunder-Verkauf), zählt der Munitionsbestand: erst beides zusammen sagt "abgelehnt".
   ns.after(0.5, function()
-    if state.bought > 0 then
+    if state.bought > 0 and not ns.inCombat() then
       local now, count = Compat.copper(), Compat.itemCount(plan.offer.id)
       local gotAmmo = count ~= nil and plan.have ~= nil and count > plan.have
       local paid = now ~= nil and plan.money ~= nil and plan.money - now >= state.spent / 2
@@ -427,7 +449,10 @@ function Buyer.run()
   local started = ns.safe("ammobuy:batch", Act.batch, "ammoBuy", nil, plan.chunks, PER_BATCH, guard, function(units)
     -- Vor jedem Kauf live prüfen: dasselbe Angebot, derselbe Preis, Höchstgrenze und Rücklage
     local live = Compat.merchantItem(offer.index)
-    if not live or live.itemID ~= offer.id or live.price ~= offer.price or live.stackSize ~= offer.bundle or live.extendedCost ~= false then
+    if not live or live.itemID ~= offer.id or live.price ~= offer.price or live.stackSize ~= offer.bundle
+      or wantedKind() ~= plan.kind
+      or not eligible(live, Compat.itemDetails(offer.id), Compat.playerLevel()) then
+      state.offerChanged = true
       return "stop"
     end
     local cost = offer.price * math.ceil(units / offer.bundle)
@@ -444,7 +469,8 @@ function Buyer.run()
     state.spent = state.spent + cost
     return nil
   end, function(completed)
-    finish(plan, state, completed)
+    -- Act.batch wertet ein freiwilliges "stop" als abgeschlossen. Hier war der Einkauf aber unvollständig.
+    finish(plan, state, completed and not state.offerChanged)
   end)
   Act.clicking = previous
   if not started then

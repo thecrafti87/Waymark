@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fengari from "fengari";
+import { addonTexture } from "./spiegel-medien.mjs";
 
 const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari;
 
@@ -168,6 +169,33 @@ export function sampleWorld(env) {
     ns.db.raidNames = { ["Geschmolzener Kern"] = true }
     ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "MAGE", level = 20, money = 1000, seen = { bags = time() } }
     ns.Goals.invalidate()`);
+}
+
+// Sechs Minuten einer Beispielrunde. Die Zeiten und die Händlerzeile berechnet der echte Addon-Code.
+export function sampleFarmSupplies(env) {
+  env.exec(`
+    local rec = ns.db.chars[ns.charKey()]
+    rec.class, rec.level, Mock.world.player.level = "HUNTER", 60, 60
+    GetMaxPlayerLevel = function() return 60 end
+    ns.XpBuffs.check()
+    ns.Hub.markIntroSeen("farm")
+    Mock.defineItem(7301, { name = "Jagdbogen", classID = 2, subclassID = 2, equipLoc = "INVTYPE_RANGED" })
+    Mock.defineItem(11285, { name = "Gezackter Pfeil", classID = 6, subclassID = 2, minLevel = 40, stack = 200 })
+    Mock.world.equipped[18], Mock.world.equipped[0] = 7301, 11285
+    Mock.freeSlots = { [0] = 6, 0, 0, 0, 0, 0 }
+    Mock.world.ammo = 220
+    Mock.units.npc = { guid = "Creature-0-1-1-1-990001-0000ABCDEF", name = "Beispielhandel" }
+    Mock.playerMap = { map = 1413, x = 0.52, y = 0.36 }
+    Mock.openMerchant({ { id = 11285, price = 100, quantity = 20 } })
+    Mock.closeMerchant()
+    Mock.units.npc = nil
+    Mock.playerMap.y = 0.31
+    for i = 0, 2 do
+      if i > 0 then Mock.skipTime(180) end
+      Mock.world.ammo, Mock.freeSlots[0] = 220 - 15 * i, 6 - i
+      ns.FarmSupplies.sample(ns.Farm.current())
+    end
+    ns.FarmTiny.refreshNow()`);
 }
 
 // Beispieldaten für die Seite "Dein Charakter" im Zauberbuch: Stufe 34, Erholung, ein paar Gegenstände, ein besserer Fund für die Schultern
@@ -823,6 +851,8 @@ export function renderStage(dump, opts = {}) {
         css = `background:linear-gradient(${dir},${rgba(c1)},${rgba(c2)})`;
       } else if (n.color) {
         css = `background:${rgba(n.color)}`;
+      } else if ((realTex = addonTexture(n.texture))) {
+        css = realTex;
       } else if (n.texture != null && GFX.active && !(typeof n.texture === "string" && /WHITE8X8/i.test(n.texture)) && (realTex = GFX.textureCss(n.texture, n.texCoord, n.vertex, r, n.desat))) {
         css = realTex.css;
         desatDone = true;

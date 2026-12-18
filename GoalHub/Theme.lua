@@ -184,32 +184,34 @@ local function hex(code, a)
 end
 
 local REFINED = derive(BOOK, {
-  bgTop = hex("2a1a10"), bgBottom = hex("150d08"), popupBg = hex("21140c"), surface = hex("2a1a10"), surfaceBottom = hex("150d08"), headBg = hex("2a1a10"),
-  border = hex("8d7035"), outline = hex("000000"),
-  title = hex("f2cd6a"), accent = hex("f2cd6a"), text = hex("f0e2bc"), plain = hex("f0e2bc"), body2 = hex("f0e2bc"),
-  muted = hex("c3b08a"), detail = hex("c3b08a"), soft = hex("c3b08a"), dim = hex("c3b08a"),
-  barBg = hex("0d0804"), barEdge = hex("8d7035"), barFrom = hex("a8741c"), barTo = hex("f2c75a"), restFrom = hex("3b78c8"), restTo = hex("6aa8ee"),
+  woodTop = hex("443022"), woodBottom = hex("241912"), pine = hex("102921"), pineLight = hex("29483d"),
+  mint = hex("90d7b1"), amber = hex("ffbd69"), coin = hex("ffdc91"), tealInk = hex("0a5048"), paperInk = hex("352516"),
+  bgTop = hex("244337"), bgBottom = hex("0d211d"), popupBg = hex("10241e"), surface = hex("203e34"), surfaceBottom = hex("0e201c"), headBg = hex("30231b"),
+  border = hex("957248"), outline = hex("000000"),
+  title = hex("ffdc96"), accent = hex("ffcf74"), text = hex("fff2d6"), plain = hex("fff2d6"), body2 = hex("fff2d6"),
+  muted = hex("c3d4c9"), detail = hex("c7d6ca"), soft = hex("d5ddc9"), dim = hex("b6c8ba"),
+  barBg = hex("0a1914"), barEdge = hex("957248"), barFrom = hex("508771"), barTo = hex("99d9b8"), restFrom = hex("3b78c8"), restTo = hex("6aa8ee"),
   doneText = hex("a2dc7c"), hint = hex("ffc766"), live = hex("9accff"), error = hex("ff8f7a"),
-  btnTop = hex("9c2f1f"), btnBottom = hex("611509"), btnText = hex("ffe9a8"),
-  quietTop = hex("4a3218"), quietBottom = hex("2c1d0e"), quietText = hex("f6e3ac"),
-  quietOffTop = hex("33241a"), quietOffBottom = hex("261a12"), quietOffText = hex("c3b08a"),
-  primTop = hex("9c2f1f"), primBottom = hex("611509"), primText = hex("ffe9a8"),
+  btnTop = hex("a94023"), btnBottom = hex("642411"), btnText = hex("fff4d5"),
+  quietTop = hex("385044"), quietBottom = hex("192e27"), quietText = hex("fff0c8"),
+  quietOffTop = hex("2d4039"), quietOffBottom = hex("1b2b26"), quietOffText = hex("bec9bc"),
+  primTop = hex("a94023"), primBottom = hex("642411"), primText = hex("fff4d5"),
   btnOffTop = hex("5a4a40"), btnOffBottom = hex("3d322a"), btnOffText = hex("f0e2bc"),
-  selTop = hex("f2d073"), selBottom = hex("cc9c33"), selText = hex("201303"),
-  symTop = hex("4a3218"), symBottom = hex("2c1d0e"), symGlyph = hex("ffe9a8"), symOffGlyph = hex("c3b08a"),
-  goldEdge = hex("e7c76e"), goldTop = hex("f2d073"), goldBottom = hex("cc9c33"),
+  selTop = hex("f6da9c"), selBottom = hex("c49450"), selText = hex("28180a"),
+  symTop = hex("473226"), symBottom = hex("261c17"), symGlyph = hex("ffdc96"), symOffGlyph = hex("c3b08a"),
+  goldEdge = hex("d6ac6c"), goldTop = hex("f2d073"), goldBottom = hex("cc9c33"),
   card = c(0.906, 0.780, 0.431, 0.06), cardBorder = c(0.906, 0.780, 0.431, 0.28), hover = c(0.906, 0.780, 0.431, 0.10), rowLine = c(0.906, 0.780, 0.431, 0.22),
-  bandBg = hex("4a3115"), headText = hex("f2cd6a"), headMuted = hex("c3b08a"), markToday = hex("f2cd6a"), markLong = hex("c3b08a"),
-  tileName = hex("f0e2bc"), tileNameOff = hex("c3b08a"), tileWhy = hex("c3b08a"), tileWhyOff = hex("c3b08a"), valueText = hex("f0e2bc"),
-  whereText = hex("c3b08a"), noteText = hex("c3b08a"), toastCaption = hex("f2cd6a"), toastText = hex("f0e2bc"), bandText = hex("f2cd6a"),
+  bandBg = hex("193d32"), headText = hex("ffda96"), headMuted = hex("c0d3c7"), markToday = hex("f2cd6a"), markLong = hex("c3b08a"),
+  tileName = hex("f0e2bc"), tileNameOff = hex("c3b08a"), tileWhy = hex("c0d3c7"), tileWhyOff = hex("c3b08a"), valueText = hex("f0e2bc"),
+  whereText = hex("c0d3c7"), noteText = hex("c0d3c7"), toastCaption = hex("ffd792"), toastText = hex("f0e2bc"), bandText = hex("ffdb91"),
   inputBg = c(0.05, 0.03, 0.02, 0.90), sliderBg = c(0.05, 0.03, 0.02, 0.70), sliderThumb = hex("b8923f"),
   flatBox = c(0.05, 0.03, 0.02, 0.90), flatInput = c(0.05, 0.03, 0.02, 0.90),
-  farmRun = hex("a2dc7c"), farmPause = hex("ffc766"), farmEnd = hex("c3b08a"), farmSrcVendor = hex("c3b08a"), farmSrcAuction = hex("9accff"), farmSrcOwn = hex("f2cd6a"),
+  farmRun = hex("a6e59b"), farmPause = hex("ffc268"), farmEnd = hex("c3b08a"), farmSrcVendor = hex("c3b08a"), farmSrcAuction = hex("9accff"), farmSrcOwn = hex("f2cd6a"),
   listTrack = c(0, 0, 0, 0.35), listThumb = hex("b8923f"), listAlt = c(0.906, 0.780, 0.431, 0.06), listLine = c(0.906, 0.780, 0.431, 0.25),
   -- Rahmen, Pergament und Lesezeichen (nur "Veredelt")
-  frameGold = hex("b8923f"), frameInner = hex("5f4a22"), corner = hex("e7c76e"),
-  sheetTop = hex("e9dab2"), sheetBottom = hex("d9c492"), sheetEdge = hex("7a5c26"), sheetLight = hex("efe2bf"), sheetLine = hex("b4975a"),
-  tabIdle = hex("23160c"), tabIdleEdge = hex("6b5325"), tabOnTop = hex("f0e2bc"), tabOnBottom = hex("e9dab2"), tabOnEdge = hex("d8b256"), tabOnText = hex("4a1d0c"),
+  frameGold = hex("bf9256"), frameInner = hex("5e4328"), corner = hex("f1cf88"),
+  sheetTop = hex("fdf2d4"), sheetBottom = hex("e7cfa3"), sheetEdge = hex("896334"), sheetLight = hex("fff8de"), sheetLine = hex("c5a16b"),
+  tabIdle = hex("312219"), tabIdleEdge = hex("62482d"), tabOnTop = hex("483221"), tabOnBottom = hex("583e23"), tabOnEdge = hex("f9ca71"), tabOnText = hex("ffe09c"),
   nowFill = c(0.612, 0.184, 0.122, 0.20), nowEdge = hex("9c2f1f"),
 })
 
@@ -653,17 +655,17 @@ local BOOK_KINDS = {
 
 -- "Veredelt": Fensterüberschriften in Morpheus, Zeilentitel und Knöpfe in Friz Quadrata, nichts kleiner als 11,5; was hier fehlt, gilt wie in "Dunkel"
 local REFINED_KINDS = {
-  window = { MORPHEUS, 17, "title", nil, FRIZ },
+  window = { FRIZ, 16, "title", nil, FRIZ },
   section = { FRIZ, 12, "title" },
   note = { ARIAL, 11.5, "muted" },
   intro = { ARIAL, 12, "muted" },
-  rowTitle = { FRIZ, 12.5, "text" },
+  rowTitle = { FRIZ, 13, "text" },
   band = { FRIZ, 12, "bandText", "GameFontNormal", nil, "dark" },
   bandCount = { ARIAL, 11.5, "bandText", "GameFontHighlightSmall", nil, "dark" },
   bookHead = { FRIZ, 13, "headText", "GameFontNormal", nil, "dark" },
-  headNote = { MORPHEUS, 17, "title", "GameFontNormal", FRIZ },
-  display = { MORPHEUS, 26, "title", nil, FRIZ },
-  displaySmall = { MORPHEUS, 18, "title", nil, FRIZ },
+  headNote = { FRIZ, 16, "title", "GameFontNormal", FRIZ },
+  display = { FRIZ, 22, "title", nil, FRIZ },
+  displaySmall = { FRIZ, 17, "title", nil, FRIZ },
   btn = { FRIZ, 11.5, "quietText" },
   btnSmall = { ARIAL, 11.5, "quietText" }, -- schmale Knöpfe (Leiste, "?"): Arial Narrow, damit nichts abgeschnitten wird
 }
@@ -946,7 +948,11 @@ function Theme.window(frame, opts)
         parts.head:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -headIn, -headIn)
         parts.head:SetHeight(paper and (HEAD - headIn + 1) or (HEAD - 1))
         if paper then
-          fill(parts.head, "headBg", 1)
+          if refined then
+        gradient(parts.head, "VERTICAL", "woodBottom", "woodTop")
+      else
+        fill(parts.head, "headBg", 1)
+      end
         else
           gradient(parts.head, "VERTICAL", "sheenBottom", "sheenTop")
         end
@@ -1071,19 +1077,18 @@ end
 -- Symbolknopf (0.10.1 Feinschliff, Skin.symbolize): quadratisch, dezenter dunkelbrauner Grund mit Goldrand, Symbol in Gold. In Ruhe zurückhaltend
 -- (Deckkraft Skin.SYMBOL_REST), voll sichtbar, wenn die Maus über der Zeile oder dem Knopf ist (button.goalhubHot); ein gesetzter Favoriten-Stern
 -- ist immer voll sichtbar. Hover heller, gedrückt dunkler, ausgeschaltet blass.
--- "Veredelt": Lesezeichen (Reiter des Hauptfensters und der Einstellungen). Das offene ist aus Pergament mit dunkler Schrift und ragt höher.
+-- "Veredelt": Lesezeichen (Reiter des Hauptfensters und der Einstellungen). Die helle Linie und die Raute markieren den aktiven Reiter.
 local function paintMarkTab(button, active, hover)
   local mark = button.goalhubMark
+  mark.face:SetShown(active or hover)
+  mark.rule:SetShown(active)
+  mark.diamond:SetShown(active)
   gradient(mark.face, "VERTICAL", active and "tabOnBottom" or "tabIdle", active and "tabOnTop" or "tabIdle", (hover and not active) and 1.4 or 1)
-  for _, edge in ipairs(mark.edges) do
-    fill(edge, active and "tabOnEdge" or "tabIdleEdge")
-  end
   Theme.textColor(button.goalhubLabel, active and "tabOnText" or (hover and "text" or "muted"))
-  -- offen steht dunkle Schrift auf Pergament: dann ohne Schatten
   Compat.callMethod(button.goalhubLabel, "SetShadowColor", 0, 0, 0, active and 0 or 1)
   if button.goalhubTabIcon then
     button.goalhubTabIcon:SetAlpha((active or hover) and 1 or 0.7)
-    pcall(button.goalhubTabIcon.SetDesaturated, button.goalhubTabIcon, not (active or hover))
+    pcall(button.goalhubTabIcon.SetDesaturated, button.goalhubTabIcon, false)
   end
   if button.goalhubTabHeights then
     button:SetHeight(button.goalhubTabHeights[active and 2 or 1])
@@ -1148,6 +1153,9 @@ local function paintBookButton(button, kind, enabled, hover, down, selected)
   end
   local label = button.goalhubLabel
   Theme.textColor(label, textRole)
+  if Theme.refined() then
+    Compat.callMethod(label, "SetShadowColor", 0, 0, 0, (selected and not primary) and 0 or 0.65)
+  end
   label:ClearAllPoints()
   label:SetPoint("LEFT", button, "LEFT", 4, down and -1 or 0)
   label:SetPoint("RIGHT", button, "RIGHT", -4, down and -1 or 0)
@@ -1249,19 +1257,16 @@ local function buildWarmButton(button, width, height, kind)
     local face = newTex(button, "BACKGROUND", -3)
     face:SetPoint("TOPLEFT", button, "TOPLEFT", px, -px)
     face:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -px, 0)
-    local edges = {}
-    for _, spec in ipairs({ { "TOPLEFT", "TOPRIGHT", false }, { "TOPLEFT", "BOTTOMLEFT", true }, { "TOPRIGHT", "BOTTOMRIGHT", true } }) do
-      local edge = newTex(button, "BORDER", 0)
-      edge:SetPoint(spec[1], button, spec[1], 0, 0)
-      edge:SetPoint(spec[2], button, spec[2], 0, 0)
-      if spec[3] then
-        edge:SetWidth(px)
-      else
-        edge:SetHeight(px)
-      end
-      edges[#edges + 1] = edge
-    end
-    button.goalhubMark = { face = face, edges = edges }
+    local rule = newTex(button, "BORDER", 1)
+    rule:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    rule:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+    rule:SetHeight(3)
+    fill(rule, "tabOnEdge")
+    local diamond = newTex(button, "OVERLAY", 2)
+    diamond:SetSize(14, 14)
+    diamond:SetPoint("CENTER", button, "BOTTOM", 0, 1)
+    diamond:SetTexture(Theme.MEDIA .. "raute-an")
+    button.goalhubMark = { face = face, rule = rule, diamond = diamond }
   elseif kind == "card" then
     button.goalhubFace = newTex(button, "BACKGROUND", -4)
     button.goalhubFace:SetAllPoints(button)
@@ -1306,7 +1311,7 @@ local function buildWarmButton(button, width, height, kind)
   do
     local label
     if kind == "marktab" then
-      label = Theme.text(button, "btn")
+      label = Theme.text(button, "rowTitle")
       label:SetJustifyH("CENTER")
       label:SetPoint("LEFT", button, "LEFT", 6, 0)
       label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
@@ -1539,7 +1544,7 @@ function Theme.markSelected(button, selected)
     if button.goalhubKind == "card" then
       Theme.select(button, selected)
     end
-    if button.goalhubFace then
+    if button.goalhubFace or button.goalhubMark then
       paintButton(button)
     end
   elseif button.goalhubBg then

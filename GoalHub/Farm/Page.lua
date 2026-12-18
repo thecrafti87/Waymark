@@ -102,9 +102,19 @@ end
 ---------------------------------------------------------------------------
 
 function Page.collect(entries)
-  local stats, _, session = Page.data()
+  local stats, _, session, isCurrent = Page.data()
   local viewing = stats ~= nil
   if viewing then
+    if isCurrent and scope() == "this" then
+      local vendor = ns.FarmSupplies.vendorEntry(session)
+      if vendor then entries[#entries + 1] = vendor end
+      for _, tile in ipairs(ns.FarmSupplies.tiles(session)) do
+        if tile.learning then
+          entries[#entries + 1] = { kind = "note", text = L.farmSupplyWait }
+          break
+        end
+      end
+    end
     local list = {}
     for _, item in ipairs(stats.items) do
       if shown(item) then
@@ -164,6 +174,8 @@ local function sourceWord(item)
   end
   return L[SOURCE_KEYS[item.src or "none"] or "farmSrcNone"]
 end
+
+Page.sourceWord = sourceWord
 
 local function fillLoot(row, entry)
   local item = entry.item
@@ -547,9 +559,11 @@ function Page.refreshSettings()
     return
   end
   p.heading:SetText(Hub.headingText(L.farmSetHeading, L.farmSetHeadingCaps))
+  local journal = Theme.refined() and {tiny = "fbSmallWhy", spend = "fbCostSetting", tips = "fbTipsWhy"}
   for _, entry in ipairs(CHECKS) do
     p.labels[entry[1]]:SetText(L[entry[2]])
-    p.whys[entry[1]]:SetText(L[entry[3]])
+    local help = journal and journal[entry[1]] or entry[3]
+    p.whys[entry[1]]:SetText(L[help])
     local value = set()[entry[1]]
     if value == nil then
       value = entry[4]
@@ -796,6 +810,9 @@ local function setQuality(value)
   Hub.refresh()
 end
 
+-- Die beiden Darstellungen teilen alle Aktionen und denselben Sitzungszustand.
+Page.controls = { start = startSession, main = mainButton, finish = endButton, recalc = recalcClick, quality = setQuality }
+
 function Page.build(page)
   local layout = Hub.layout()
   local h = CreateFrame("Frame", nil, page)
@@ -829,7 +846,7 @@ function Page.build(page)
   end)
   ui.tiles = {}
   local tileW = math.floor((layout.rowW - 12) / 3)
-  for index = 1, 5 do
+  for index = 1, 7 do
     local tile = CreateFrame("Frame", nil, h)
     tile:SetSize(tileW, 34)
     if Theme.book() then
@@ -855,6 +872,7 @@ function Page.build(page)
     pcall(tile.value.SetMaxLines, tile.value, 1)
     tile:EnableMouse(true)
     attachTip(tile, function()
+      if index >= 6 then return L.farmSupplyWait end
       return L[({ "farmTipTileCoins", "farmTipTileLoot", "farmTipTileVendor", "farmTipTileItems", "farmTipTileItemsHour" })[index]]
     end)
     ui.tiles[index] = tile
@@ -1026,17 +1044,33 @@ function Page.layout(top)
   ui.summaryTip:SetHeight(sumH)
   local y = sumH + 4
   local tileW = math.floor((rowW - 12) / 3)
+  -- Die Vorräte teilen sich die zweite Zeile mit Stückzahl und Rate. Die Beuteliste behält ihre Höhe.
+  local supply = isCurrent and not all and ns.FarmSupplies.tiles(session) or {}
+  local cols = 2 + #supply
+  local secondW = math.floor((rowW + 6) / cols) - 6
   for index, tile in ipairs(ui.tiles) do
-    tile.name:SetText(L[({ "farmTileCoins", "farmTileLoot", "farmTileVendor", "farmTileItems", "farmTileItemsHour" })[index]])
+    local extra = supply[index - 5]
+    local show = index <= 5 or extra ~= nil
+    tile:SetShown(show)
+    tile.card.setShown(show)
+    if index <= 5 then
+      tile.name:SetText(L[({ "farmTileCoins", "farmTileLoot", "farmTileVendor", "farmTileItems", "farmTileItemsHour" })[index]])
+    elseif extra then
+      tile.name:SetText(extra.label)
+      tile.value:SetText(extra.value)
+      Theme.textColor(tile.value, extra.first and "farmPause" or "text")
+    end
     if index <= 3 then
       place(tile, (index - 1) * (tileW + 6), y)
-    else
-      -- zweite Reihe: zwei breitere Kacheln
-      local half = math.floor((rowW - 6) / 2)
-      tile:SetSize(half, 34)
-      tile.name:SetWidth(half - 14)
-      tile.value:SetWidth(half - 14)
-      place(tile, (index - 4) * (half + 6), y + 38)
+    elseif show then
+      tile:SetSize(secondW, 34)
+      tile.name:SetWidth(secondW - 14)
+      tile.value:SetWidth(secondW - 14)
+      -- Besonders bei Stundenwerten passt der volle Satz im klassischen Fenster nicht immer.
+      if extra and extra.seconds and extra.seconds >= 60 and Theme.textWidth(tile.value, 0) > secondW - 14 then
+        tile.value:SetText("~" .. Farm.durationText(extra.seconds))
+      end
+      place(tile, (index - 4) * (secondW + 6), y + 38)
     end
   end
   y = y + 34 + 4 + 38

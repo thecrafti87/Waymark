@@ -4,6 +4,26 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.26.0 – 16.12.2026 – Veredelt als Feldbuch und neue Farmansicht
+
+- Die fünf Reiter haben im Standardaussehen „Veredelt“ eine gemeinsame Kopfzeile mit Symbolen und lesbaren Namen. Ziele, Einstellungen und Nebenfenster greifen die Farben von Tannengrün, Pergament und Messing auf. Die anderen drei Aussehen bleiben wählbar.
+- Während einer Farmrunde siehst du die geschätzte Goldrate nach Kosten, die Änderung im Geldbeutel und den Wert unverkaufter Beute getrennt. Beuteliste, Vorräte und der optionale Weg zum Händler stehen nebeneinander. In der Pause siehst du Einnahmen und Ausgaben.
+- Bei einem besonders wertvollen Einzelfund kannst du die Stundenrate zum Vergleich ohne ein Exemplar anzeigen. Die Beuteliste und die Gesamtsumme bleiben gleich.
+- Im kleinen Farmfenster siehst du die Rate, die Laufzeit und die voraussichtliche Restzeit deiner Vorräte. „Details“ öffnet die ausführliche Ansicht, „Groß“ führt zurück zu „Farmen“.
+- Die neue Darstellung ist im Simulator geprüft. Der Test in WoW Forever steht aus.
+
+## 0.25.0 – 15.12.2026 – Wie lange kann ich noch farmen?
+
+- In „Farmen“ und im kleinen Farmfenster siehst du während der Runde freie Taschenplätze und als Jäger den Vorrat deiner angelegten Munition. Nach mindestens drei Minuten und zwei Rückgängen pro Wert erscheint die geschätzte Restzeit.
+- Im Reiter „Farmen“ siehst du den nächsten besuchten Händler, bei dem du den Gezackten Pfeil oder die entsprechenden Kugeln für Stufe 40 gesehen hast. Du kannst ihn auf der Karte markieren.
+- Im Kampf bleibt der letzte Stand stehen. Die Schätzung und die Händlererkennung sind nur außerhalb des Spiels geprüft.
+
+## 0.24.1 – 15.12.2026 – Automatischer Munitionskauf ab Stufe 40
+
+- GoalHub kauft nur die beste nutzbare Munition, die mindestens Stufe 40 erfordert. Bei gleicher benötigter Stufe und Gegenstandsstufe hat „Gezackter Pfeil“ Vorrang.
+- Hat der Händler nur schwächere Sorten oder reicht das Budget für die beste Sorte nicht, bleibt das Gold bei dir. Angefangene Stapel anderer Sorten bleiben unberührt.
+- Nur außerhalb des Spiels geprüft.
+
 ## 0.24.0 – 09.12.2026 – Woher deine Erfahrung kommt
 
 - Unter dem Erfahrungsbalken im Charakter-Reiter steht jetzt, woher deine Erfahrung kommt: Quests, Kills, Entdecken und Sonstiges, jeweils in Prozent.

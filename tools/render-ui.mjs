@@ -33,7 +33,7 @@ import { REFERENCES } from "./spiegel-referenz.mjs";
 import { comparisonHtml, pngSize } from "./spiegel-vergleich.mjs";
 import {
   root, LOCALES, readLooks, configure, richLook, SCREEN, VERSION, luaLit, Env, localEpoch, setTime, make, sceneWarnings, warn,
-  sampleWorld, sampleCharacter, sampleObsolete, sampleGoals, esc, num, renderStage, CSS, SCENE_BG,
+  sampleWorld, sampleCharacter, sampleObsolete, sampleGoals, sampleFarmSupplies, esc, num, renderStage, CSS, SCENE_BG,
 } from "./spiegel-kern.mjs";
 
 const args = process.argv.slice(2);
@@ -441,7 +441,7 @@ const SCENES = [
   },
   {
     id: "farm",
-    title: "Reiter Farmen und kleines Fenster (0.9.0)",
+    title: "Farmen mit Restzeiten für Taschen und Munition (0.25.0)",
     intro: "Der Reiter Farmen im Hauptfenster: leer (Startknopf und Satz), mit laufender Sitzung (Zusammenfassung, Kacheln, Beute mit Wert und Quelle, Filter), mit früheren Sitzungen und angeklickter Sitzung, dazu das kleine Fenster „Farm-Sitzung“. Beispieldaten.",
     build(env) {
       env.boot();
@@ -501,7 +501,8 @@ const SCENES = [
         end
         Mock.units.target = nil`);
       env.exec(`Mock.world.player.money = Mock.world.player.money - 4000 Mock.fire("PLAYER_MONEY")`);
-      env.exec("Mock.skipTime(5520)");
+      env.exec("Mock.skipTime(5160)");
+      sampleFarmSupplies(env);
       env.advance(1);
       env.exec("ns.Hub.setTab('farm') ns.Farm.changed()");
       env.advance(1);

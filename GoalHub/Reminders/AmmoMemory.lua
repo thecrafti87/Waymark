@@ -109,19 +109,29 @@ local function ammoKind(id)
   return Ammo.kindByItem[id] -- ohne Gegenstands-Info: nur die bekannte Munition
 end
 
--- Welche Munition liegt im offenen Händlerfenster? arrows, bullets
+-- Die allgemeinen Merker bleiben wie bisher bestehen. Für die Farmansicht merken wir zusätzlich je Fraktion,
+-- welche konkrete Sorte beim letzten Besuch für Geld im Angebot war. Aus "Pfeile" allein folgt das nie.
 local function merchantStock()
   local ok, count = Compat.try("GetMerchantNumItems")
   count = ok and Compat.num(count) or nil
-  local found = {}
+  local found, stock = {}, {}
+  local complete = count and count > 0 and count <= MAX_ITEMS
   for index = 1, math.min(count or 0, MAX_ITEMS) do
     local id = Compat.merchantItemID(index)
+    if not id then complete = false end
     local kind = id and ammoKind(id)
     if kind then
       found[kind] = true
+      if id == Ammo.supplyID[kind] then
+        local item = Compat.merchantItem(index)
+        if item and item.itemID == id and item.price and item.price > 0 and item.extendedCost == false
+          and item.available ~= 0 and item.purchasable ~= false then
+          stock[kind] = id
+        end
+      end
     end
   end
-  return found.arrows, found.bullets
+  return found.arrows, found.bullets, (complete or next(stock)) and stock or nil
 end
 
 local function side()
@@ -135,8 +145,8 @@ function Memory.learn()
   if ns.inCombat() or type(ns.db) ~= "table" then
     return
   end
-  local arrows, bullets = merchantStock()
-  if not (arrows or bullets) then
+  local arrows, bullets, stock = merchantStock()
+  if not (arrows or bullets or stock) then
     return
   end
   local id, name = merchantUnit()
@@ -146,6 +156,14 @@ function Memory.learn()
   end
   local list = area("vendorsSeen")
   local old = valid(list[id]) and list[id] or nil
+  local prior = old and type(old.stock) == "table" and old.stock[mine]
+  if not (arrows or bullets) then
+    if prior and stock then
+      old.stock[mine] = nil
+      changed()
+    end
+    return
+  end
   local map, x, y = Compat.playerMapPosition()
   if map then
     x, y = math.floor(x * 1000 + 0.5) / 10, math.floor(y * 1000 + 0.5) / 10
@@ -163,6 +181,13 @@ function Memory.learn()
   entry.arrows = (entry.arrows or arrows) and true or false
   entry.bullets = (entry.bullets or bullets) and true or false
   entry[mine] = true
+  if stock then
+    if type(entry.stock) ~= "table" then entry.stock = {} end
+    if type(prior) ~= "table" or prior.arrows ~= stock.arrows or prior.bullets ~= stock.bullets then
+      different = true
+    end
+    entry.stock[mine] = stock
+  end
   entry.seen = (type(time) == "function") and time() or 0
   list[id] = entry
   area("vendorsForgotten")[id] = nil
@@ -171,6 +196,25 @@ function Memory.learn()
   end
   if different then
     changed()
+  end
+end
+
+-- Nur besuchte Händler mit der konkreten Sorte. Erst filtern, dann die Entfernung bestimmen:
+-- ein näherer Händler mit Anfängerware darf den passenden Händler in der Nachbarzone nicht verdrängen.
+function Memory.nearestStock(kind)
+  if ns.inCombat() or not Ammo.supplyID[kind] then return nil end
+  local mine, vendors = side(), {}
+  if not mine then return nil end
+  for id, v in pairs(Memory.seen()) do
+    local stock = type(v.stock) == "table" and v.stock[mine]
+    if v[mine] and type(stock) == "table" and stock[kind] == Ammo.supplyID[kind] and not Memory.isForgotten(id) then
+      vendors[#vendors + 1] = {
+        id = id, name = v.name, map = v.map, mapName = v.mapName, x = v.x, y = v.y, confirmed = true,
+      }
+    end
+  end
+  if #vendors > 0 then
+    return Ammo.measure(vendors, function() return true end).nearest
   end
 end
 

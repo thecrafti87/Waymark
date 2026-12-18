@@ -1,26 +1,30 @@
 # GoalHub
 
-Addon für World of Warcraft: Forever. Ein Hub, der bewertet statt nur zu sammeln.
+GoalHub 0.26.0 für World of Warcraft Forever bringt deine Ziele und deine Farmrunden in einem Fenster zusammen.
 
-- **Heute:** die beste Reihenfolge für dein Zeitbudget.
-- **Schätze:** was du schon besitzt und noch nicht nutzt.
-- **Stand:** wo du stehst und was dir fehlt.
+- **Heute** zeigt die nächsten Aufgaben, Berufe und die Sammel- und Bastelliste.
+- **Stand** zeigt deinen Charakter, Fortschritte und offene Ziele.
+- **Schätze** macht ungenutzte Dinge aus deinem Besitz sichtbar.
+- **Farmen** startet und verwaltet Farmrunden. Im Aussehen „Veredelt“ siehst du während einer Runde die Beute, Vorräte und den geschätzten Ertrag pro Stunde nach Kosten. Der Wert unverkaufter Beute ist eine Schätzung. „Ohne Fund rechnen“ ändert nur den Vergleichswert pro Stunde. „Kleines Fenster“ behält die wichtigsten Werte im Blick.
+- **Gold** hilft dir, Preise, Orte und frühere Runden zu vergleichen. Achte beim Vergleich darauf, ob Kosten bereits abgezogen sind.
 
-GoalHub läuft neben RestedXP, Questie und Auctionator und liest sie nur zur Laufzeit, wenn sie installiert sind. Es liefert keine fremden Daten mit.
+GoalHub kann RestedXP, Questie und Auctionator zur Laufzeit lesen, wenn sie installiert sind. Es liefert keine fremden Daten mit.
 
-**Stand:** 0.5.0 – die Reiter „Heute“, „Schätze“ und „Stand“ sind gebaut, dazu Hilfen beim Händler, am Briefkasten und an der Bank sowie Erinnerungen. Bisher nur außerhalb des Spiels geprüft, im Spiel noch nicht getestet. Siehe [CHANGELOG.md](CHANGELOG.md).
+Die neue Darstellung wurde außerhalb des Spiels geprüft. Mit `npm run simulator` kannst du sie in der Beispielrunde ausprobieren. Weitere Änderungen stehen im [Changelog](CHANGELOG.md).
 
 ---
 
-Addon for World of Warcraft: Forever. A hub that ranks instead of just listing.
+GoalHub 0.26.0 for World of Warcraft Forever brings your goals and farming sessions together in one window.
 
-- **Today:** the best order of things to do for the time you have.
-- **Treasures:** what you already own and do not use yet.
-- **Status:** where you stand and what is missing.
+- **Today** shows your next tasks, professions and gathering and crafting list.
+- **Status** shows your character, progress and remaining goals.
+- **Treasures** helps you find things you own but have yet to use.
+- **Farming** starts and manages sessions. In the Refined theme, you can see your loot, supplies and estimated hourly return after expenses during a session. Unsold loot is valued at an estimated price. Excluding a single valuable drop changes only the comparison rate. The small window keeps the essential numbers in view.
+- **Gold** helps you compare prices, locations and earlier sessions. Check whether expenses are included when comparing rates.
 
-GoalHub runs alongside RestedXP, Questie and Auctionator and only reads them at runtime when they are installed. It ships no third-party data.
+GoalHub can read RestedXP, Questie and Auctionator at runtime if installed. It ships no third-party data.
 
-**Status:** 0.5.0 – the “Today”, “Treasures” and “Status” tabs are built, plus helpers at vendors, the mailbox and the bank, and reminders. Checked outside the game only, not yet tested in game.
+The new design has been checked outside the game. Run `npm run simulator` to try the sample session. See the [changelog](CHANGELOG.md) for other changes.
 
 ## Lizenz / License
 

@@ -1677,6 +1677,8 @@ local function bookLayout(row, entry)
   local title = row.title:GetText()
   local hasTitle = type(title) == "string" and title ~= ""
   local sub = row.cardSub or joinParts(row.where:GetText(), row.reason:GetText())
+  local lineH = Theme.refined() and 14 or 12
+  local extra = lineH * ((hasTitle and entry.subLines or 1) - 1)
   local compact = entry.kind == "place" -- 0.22.0: Händlerzeile, niedriger als eine Karte (Symbol 24)
   if compact then
     row.icon:SetSize(24, 24)
@@ -1695,7 +1697,7 @@ local function bookLayout(row, entry)
     -- 0.16.1: entry.subLines (2 oder 3): der Satz "warum" bricht um und wird nie abgeschnitten ("Was farme ich heute?")
     local lines = entry.subLines or 1
     row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", x, compact and -19 or -BOOK_SUB_Y)
-    row.sub:SetHeight(12 * lines)
+    row.sub:SetHeight(lineH * lines)
     pcall(row.sub.SetWordWrap, row.sub, lines > 1)
     pcall(row.sub.SetMaxLines, row.sub, lines)
     Theme.setFont(row.sub, "note")
@@ -1725,7 +1727,7 @@ local function bookLayout(row, entry)
     -- der Fortschritt als dünner Balken unter dem Zweittext, so breit wie der Text (0.16.0: auch Gold pro Stunde im Vergleich, entry.bar)
     row.barObj:ClearAllPoints()
     -- 0.11.1: Zweitzeile endet bei 34, der Balken (4 hoch) beginnt bei 38: 4 Punkt Abstand
-    row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", x, -(BOOK_CARD_H - 6))
+    row.barObj:SetPoint("TOPLEFT", row, "TOPLEFT", x, -(BOOK_CARD_H + extra - 6))
     row.barObj:SetSize(free, 4)
     row.barObj.inner = free - 2
     row.barObj.fill:SetHeight(2)
@@ -1735,7 +1737,7 @@ local function bookLayout(row, entry)
   if compact then
     return KIND_HEIGHT.place
   end
-  return BOOK_CARD_H + 12 * ((hasTitle and entry.subLines or 1) - 1)
+  return BOOK_CARD_H + extra
 end
 
 -- Dunkel: ein Schritt eines Ziels als kompakte Zeile (22 hoch, mit Hinweis 44): Symbol 18, Titel, die Zeit rechts als Wert
@@ -1749,7 +1751,8 @@ local function bookCompact(row, entry)
   row.where:Hide()
   row.reason:Hide()
   row.icon:ClearAllPoints()
-  row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 8, -2)
+  row.icon:SetSize(16, 16)
+  row.icon:SetPoint("TOPLEFT", row, "TOPLEFT", 7, -3)
   row.title:ClearAllPoints()
   row.title:SetPoint("TOPLEFT", row, "TOPLEFT", x, -3)
   row.title:SetWidth(free)
@@ -2470,7 +2473,7 @@ local function entryHeight(entry)
   else
     height = KIND_HEIGHT[kind] or ROW_HEIGHT
     if entry.subLines and Theme.book() and PLATE_KINDS[kind] then
-      height = BOOK_CARD_H + 12 * (entry.subLines - 1) -- 0.16.1: mehrzeilige Karte (bookLayout), damit die Höhe schon vor dem Zeichnen stimmt
+      height = BOOK_CARD_H + (Theme.refined() and 14 or 12) * (entry.subLines - 1) -- 0.16.1: mehrzeilige Karte (bookLayout), damit die Höhe schon vor dem Zeichnen stimmt
     end
   end
   entry.height = height
@@ -2492,6 +2495,7 @@ end
 
 -- Der größte Anfang der Liste, bei dem der letzte Eintrag noch ganz zu sehen ist
 local function maxOffset()
+  if ui.fieldActive then return ns.FarmJournal.maxOffset() end
   local total, used, count = #state.entries, 0, 0
   for index = total, 1, -1 do
     local height = entryHeight(state.entries[index])
@@ -2508,6 +2512,10 @@ local function maxOffset()
 end
 
 function Hub.renderRows()
+  if ui.fieldActive then
+    state.fit = ns.FarmJournal.renderRows(state.offset)
+    return
+  end
   local y, stop = 0, false
   state.fit = 0
   for i = 1, ROW_POOL do
@@ -2668,6 +2676,7 @@ function Hub.applyTexts()
   setButtonText(ui.tabToday, L.tabToday)
   setButtonText(ui.tabTreasures, L.tabTreasures)
   setButtonText(ui.tabStock, L.tabStock)
+  if ui.addDirect then setButtonText(ui.addDirect, L.btnAddGoal) end
   setButtonText(ui.tabFarm, L.tabFarm)
   setButtonText(ui.tabGold, L.tabGold)
   if Theme.refined() then
@@ -2710,8 +2719,18 @@ function Hub.refresh()
   local entries, hints = collect()
   state.entries = entries
   state.hintLines = hints
+  if Theme.refined() then
+    ui.fieldActive = ns.Fieldbook.refresh(state.tab, entries)
+  end
   if state.offset > maxOffset() then
     state.offset = maxOffset()
+  end
+  if ui.fieldActive then
+    ns.FarmPage.hideHeader()
+    ns.GoldPage.hideHeader()
+    Hub.renderRows()
+    Hub.refreshMenu()
+    return
   end
   ui.intro:SetText(Hub.introText())
   -- Reiter Heute: die Zeitknoepfe stehen direkt unter der Einleitung (Hoehe aus der Texthoehe), keine Leerflaeche dazwischen
@@ -2806,7 +2825,7 @@ function Hub.refresh()
   end
   Hub.renderRows()
   Hub.refreshMenu()
-  if ui.leftPage and ns.CharacterPage then
+  if ui.leftPage and ui.leftPage:IsShown() and ns.CharacterPage then
     ns.safe("hub:character", ns.CharacterPage.refresh)
   end
 end
@@ -4203,7 +4222,7 @@ end
 
 -- "Veredelt": fünf Lesezeichen im Kopf (Symbol und Name), unten bündig mit der Kopfleiste; das offene ist höher und aus Pergament.
 local TAB_ORDER = { { "tabToday", "today" }, { "tabStock", "stock" }, { "tabTreasures", "treasures" }, { "tabFarm", "farm" }, { "tabGold", "gold" } }
-local TAB_SPACE = 472 -- von der Faltkante bis vor den Schriftzug "GoalHub"
+local TAB_SPACE = 574
 
 local function placeMarkTabs(frame)
   local previous
@@ -4212,10 +4231,10 @@ local function placeMarkTabs(frame)
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetSize(18, 18)
     icon:SetPoint("LEFT", button, "LEFT", 8, 0)
-    pcall(icon.SetTexture, icon, Skin.TAB_ICONS[pair[2]])
-    pcall(icon.SetTexCoord, icon, 0.08, 0.92, 0.08, 0.92)
+    local symbols = { today = "today", stock = "char", treasures = "loot", farm = "farm", gold = "gold" }
+    icon:SetTexture(Theme.MEDIA .. "zeichen-" .. symbols[pair[2]])
     button.goalhubTabIcon = icon
-    button.goalhubTabHeights = { 35, 42 }
+    button.goalhubTabHeights = { 62, 62 }
     button.goalhubLabel:ClearAllPoints()
     button.goalhubLabel:SetPoint("LEFT", button, "LEFT", 30, 0)
     button.goalhubLabel:SetPoint("RIGHT", button, "RIGHT", -6, 0)
@@ -4223,7 +4242,7 @@ local function placeMarkTabs(frame)
     if previous then
       button:SetPoint("BOTTOMLEFT", previous, "BOTTOMRIGHT", 3, 0)
     else
-      button:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", Skin.GEO.FOLD + 8, -Skin.GEO.HEAD)
+      button:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 203, -Skin.GEO.HEAD)
     end
     previous = button
     Skin.raise(button, frame)
@@ -4236,10 +4255,10 @@ function sizeMarkTabs() -- (oben angekündigt)
   local widths, total = {}, 0
   for i, pair in ipairs(TAB_ORDER) do
     local label = ui[pair[1]].goalhubLabel
-    widths[i] = (label and Theme.textWidth(label, 50) or 50) + 46
+    widths[i] = math.max(100, (label and Theme.textWidth(label, 50) or 50) + 54)
     total = total + widths[i]
   end
-  local factor = math.min(1, (TAB_SPACE - 12) / total)
+  local factor = (TAB_SPACE - 12) / total
   for i, pair in ipairs(TAB_ORDER) do
     ui[pair[1]]:SetWidth(math.floor(widths[i] * factor))
   end
@@ -4486,6 +4505,9 @@ local function build()
   attachTip(ui.hideDoneBox, function()
     return L.gsHideDoneWhy
   end)
+  if refined then
+    ui.addDirect = ns.Fieldbook.button(ui.filterBar, ROW_W - 151, 0, 151, 23, function() ns.GoalWizard.open() end, "primary")
+  end
   ui.filterBar:Hide()
 
   for i = 1, ROW_POOL do
@@ -4542,7 +4564,9 @@ local function build()
     if waitedFarm >= 1 then
       waitedFarm = 0
       if state.tab == "farm" and ns.FarmPage then
-        ns.safe("hub:farmtick", ns.FarmPage.updateHeader)
+        ns.safe("hub:farmtick", ui.fieldActive and ns.FarmJournal.tick or ns.FarmPage.updateHeader)
+      elseif Theme.refined() and not ns.inCombat() then
+        ns.Fieldbook.tick()
       end
     end
   end)
@@ -4603,7 +4627,7 @@ function Hub.show()
   if justBuilt and Theme.book() and ui.frame.goalhubFadeIn then
     ui.frame.goalhubFadeIn()
   end
-  if ui.leftPage and ns.CharacterPage then
+  if ui.leftPage and ns.CharacterPage and not Theme.refined() then
     ns.CharacterPage.onShow() -- das Modell erscheint erst jetzt (SetUnit nach OnShow)
   end
   if ui.win and ui.win.portrait then
