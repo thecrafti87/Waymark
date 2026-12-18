@@ -4,6 +4,14 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.29.0 – 18.12.2026 – Wie viele würfeln Bedarf, wie viele Gier?
+
+- Am Würfelfenster des Spiels steht jetzt am Bedarf-Knopf und am Gier-Knopf eine kleine Zahl: so viele aus deiner Gruppe haben das schon gewählt. Mit der Maus auf dem Knopf siehst du die Namen, dazu wer gepasst und wer noch nicht gewählt hat.
+- Das geht auch im Kampf. Dafür liest GoalHub nur die Würfelliste und die Würfelfenster des Spiels, sonst weiterhin nichts. Hält das Spiel die Werte im Kampf zurück, steht keine Zahl da, und GoalHub liest nach dem Kampf neu.
+- Werden zwei gleiche Gegenstände gleichzeitig ausgewürfelt und GoalHub kann sie nicht sicher trennen, steht ein „?“ statt einer falschen Zahl da.
+- Neu: `/goalhub wurf` (auch `/gh loot`, `/gh roll`) zeigt die letzten fünf Würfe dieser Sitzung mit Namen. Ein- und ausschalten kannst du den Würfelzähler im Aussehen „Veredelt“ unter Einstellungen, „Erinnerungen & Hilfen“. Alle Texte gibt es in allen sechs Sprachen.
+- Nur außerhalb des Spiels geprüft. Ob Forever die Wahl der anderen live meldet und die Würfelfenster so heißen wie angenommen, steht noch aus. `/goalhub diagnose` zeigt in der Zeile `loot:rolls`, woran es liegt.
+
 ## 0.28.0 – 18.12.2026 – Ruf-Rechner: wie viele Gegner oder Abgaben noch fehlen?
 
 - Hast du ein Ruf-Ziel (außer bei den Schlachtfeldern), steht dort, wo sonst die Restzeit steht, zum Beispiel „noch ca. 299 Gegner bis Freundlich“ oder „noch 108× Eisenerz bis Freundlich“. Die Zahl erscheint in der Leiste, im Fenster, im Tooltip und beim Teilen, dort mit dem aktuellen Ruf und der Rechnung dahinter.

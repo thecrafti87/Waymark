@@ -2594,6 +2594,23 @@ local de = {
   spotTitle = "Farmspot: %s",
   spotGets = "bringt: %s (Gebietsstufe %d–%d)",
   spotLevel = "Gebietsstufe %d–%d",
+  -- Würfelzähler (0.29.0)
+  setLoot = "Würfelzähler",
+  setLootWhy = "Zeigt am Würfelfenster, wie viele Bedarf und Gier gewählt haben.",
+  helpLoot = "/goalhub wurf: zeigt, ob der Würfelzähler an ist, und die letzten Würfe mit den Namen.",
+  lootCounts = "Bedarf %s · Gier %s",
+  lootTipNeed = "Bedarf (%d)",
+  lootTipGreed = "Gier (%d)",
+  lootTipTransmog = "Transmogrifikation (%d)",
+  lootTipPass = "Gepasst (%d)",
+  lootTipOpen = "Noch nicht gewählt (%d)",
+  lootAmbiguous = "Zwei gleiche Gegenstände werden gleichzeitig ausgewürfelt. Dann kann GoalHub nicht sicher sagen, welche Zahl zu welchem Fenster gehört, und zeigt nichts Falsches.",
+  lootMoreNames = "+%d weitere",
+  lootNobody = "niemand",
+  lootCmdOn = "Würfelzähler: an. Er zeigt am Würfelfenster, wie viele Bedarf und wie viele Gier gewählt haben. Zeig mit der Maus auf einen Knopf, dann siehst du die Namen. Dafür liest GoalHub auch im Kampf die Würfelliste, sonst nichts.",
+  lootCmdOff = "Würfelzähler: aus. Du kannst ihn in den Einstellungen wieder einschalten.",
+  lootCmdNone = "Seit dem Start hat GoalHub noch keinen Wurf gesehen. Sobald deine Gruppe um Beute würfelt, stehen die letzten Würfe hier mit den Namen.",
+  lootCmdLine = "%s: Bedarf %d (%s) · Gier %d (%s)",
 }
 
 local en = {
@@ -5184,6 +5201,23 @@ local en = {
   spotTitle = "Farming spot: %s",
   spotGets = "yields: %s (area level %d–%d)",
   spotLevel = "area level %d–%d",
+  -- Roll counter (0.29.0)
+  setLoot = "Roll counter",
+  setLootWhy = "Shows at the roll window how many chose Need and Greed.",
+  helpLoot = "/goalhub roll: shows whether the roll counter is on, and the latest rolls with the names.",
+  lootCounts = "Need %s · Greed %s",
+  lootTipNeed = "Need (%d)",
+  lootTipGreed = "Greed (%d)",
+  lootTipTransmog = "Transmog (%d)",
+  lootTipPass = "Passed (%d)",
+  lootTipOpen = "Not chosen yet (%d)",
+  lootAmbiguous = "Two identical items are being rolled for at the same time. GoalHub then cannot tell for sure which number belongs to which window, so it shows nothing wrong.",
+  lootMoreNames = "+%d more",
+  lootNobody = "nobody",
+  lootCmdOn = "Roll counter: on. It shows at the roll window how many chose Need and how many chose Greed. Point at a button to see the names. For this GoalHub also reads the roll list during combat, nothing else.",
+  lootCmdOff = "Roll counter: off. You can turn it back on in the settings.",
+  lootCmdNone = "GoalHub has not seen any roll since the start. As soon as your group rolls for loot, the latest rolls appear here with the names.",
+  lootCmdLine = "%s: Need %d (%s) · Greed %d (%s)",
 }
 
 ns.texts = { de = de, en = en }

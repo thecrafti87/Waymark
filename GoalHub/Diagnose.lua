@@ -363,6 +363,16 @@ local function stepRepGains()
   end
 end
 
+-- 0.29.0: Würfelzähler (Schnittstelle da, Fenster, Knöpfe, Zuordnungen, geheime Werte gesehen)
+local function stepLootRolls()
+  if ns.LootRolls then
+    local text, api = ns.LootRolls.summary()
+    add("loot:rolls", api and "open" or "missing", text)
+  else
+    add("loot:rolls", "missing", "LootRolls")
+  end
+end
+
 local function stepErrors()
   local labels = {}
   for label in pairs(ns.lastErrors) do
@@ -413,6 +423,7 @@ local STEPS = {
   { "xpsources", stepXpSources },
   { "battlegrounds", stepBattlegrounds },
   { "repgains", stepRepGains },
+  { "lootrolls", stepLootRolls },
   { "showcase", stepShowcase },
   { "errors", stepErrors },
 }

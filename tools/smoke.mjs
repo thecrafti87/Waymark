@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.28.0");
+  same("Version", env.ev("ns.version"), "0.29.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.28\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.29\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "XpSources.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9230,7 +9230,7 @@ function ablaufV1_Veredelt(env) {
     out.count = #out.checks
     return out end)()`);
   same("V1 20 Häkchen, 6 Knöpfe, kein Satz fehlt", [info.count, info.buttons, Array.isArray(info.empty) ? info.empty : Object.values(info.empty)], [20, 6, []]);
-  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (17)"]);
+  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (18)"]);
   e.exec("local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
   same("V1 zweites Lesezeichen zeigt die zweite Seite", e.ev("{ ns.Hub.ui.settings.pages[1]:IsShown(), ns.Hub.ui.settings.pages[2]:IsShown() }"), [false, true]);
   for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
@@ -9276,7 +9276,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.28.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.29.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9442,7 +9442,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.28.0", env.ev("ns.version"), "0.28.0");
+  same("E1 Version 0.29.0", env.ev("ns.version"), "0.29.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9937,7 +9937,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.28.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.29.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -11193,6 +11193,336 @@ function ablaufX28_RufRechner(env) {
   s.advance(4);
   s.exec("ns.RepGains.command() ns.RepGains.summary() ns.Goals.invalidate()");
   s.clean("X28 geheime Werte");
+}
+
+// 0.29.0: Würfelzähler (LootRolls.lua): am Würfelfenster steht live, wie viele Bedarf und wie viele Gier gewählt haben; Tooltip mit Namen
+function ablaufX29_Wuerfelzaehler(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const ITEM = (id) => `|cff0070dd|Hitem:${id}::::::::80:::::|h[Ding ${id}]|h|r`;
+  const roll = (playerName, playerClass, state) => ({ playerName, playerClass, state });
+  const drop = (lootListKey, itemID, rollInfos, extra = {}) => ({ lootListKey, itemHyperlink: ITEM(itemID), allPassed: false, rollInfos, ...extra });
+  const setLoot = (encounters) => env.exec(`Mock.loot.encounters = ${luaLit(encounters)}`);
+  const showFrame = (i, rollID, itemID) => env.exec(`GroupLootFrame${i}.rollID = ${rollID} GroupLootFrame${i}._shown = true Mock.loot.links[${rollID}] = ${JSON.stringify(ITEM(itemID))}`);
+  const hideFrame = (i) => env.exec(`GroupLootFrame${i}._shown = false`);
+  const hideAll = () => { for (let i = 1; i <= 4; i++) hideFrame(i); env.fire("CANCEL_LOOT_ROLL", 1); env.advance(0.5); };
+  const num = (i, btn) => env.ev(`(function() local b = GroupLootFrame${i}.${btn}Button local fs = type(b) == "table" and b._fontStrings and b._fontStrings[1] if not fs or not fs._shown then return false end return fs._text end)()`);
+  const both = (i) => [num(i, "Need"), num(i, "Greed")];
+  const line = (i) => env.ev(`(function() local f = GroupLootFrame${i} local fs = f._fontStrings and f._fontStrings[1] if not fs or not fs._shown then return false end return fs._text end)()`);
+  const change = () => { env.fire("LOOT_HISTORY_UPDATE_DROP", 1, 1); env.advance(0.3); };
+  const hover = (i, btn, prep = "") => env.ev(`(function() GameTooltip._added = nil GameTooltip._calls = {} local b = GroupLootFrame${i}.${btn}Button ${prep} b._scripts.OnEnter(b) return { added = GameTooltip._added or {}, calls = GameTooltip._calls } end)()`);
+  const leave = (i, btn) => env.ev(`(function() GameTooltip._calls = {} local b = GroupLootFrame${i}.${btn}Button b._scripts.OnLeave(b) return GameTooltip._calls end)()`);
+  const diag = () => env.ev("(function() ns.Diagnose.run(true) for _, l in ipairs(ns.db.diagnose.lines) do if l.id == 'loot:rolls' then return l end end return false end)()");
+  const lootReads = () => env.ev("Mock.lootReads");
+  // Wie oft hat LootRolls einen Lauf vorgemerkt (ns.schedule "lootRolls")? Ohne offenes Fenster darf keine Kette von Zeitgebern laufen.
+  env.exec("Mock.lootSched = 0 local original = ns.schedule ns.schedule = function(name, ...) if name == 'lootRolls' then Mock.lootSched = Mock.lootSched + 1 end return original(name, ...) end");
+  const timers = () => env.ev("Mock.lootSched");
+  const OPEN = 4, NEED = 0, OFFSPEC = 1, TRANSMOG = 2, GREED = 3, PASS = 5;
+
+  // --- Die Zahlen stehen live an den Knöpfen ---
+  const base = [
+    roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", OFFSPEC), roll("Cara", "HUNTER", GREED),
+    roll("Dan", "PRIEST", OPEN), roll("Eva", "PRIEST", PASS), roll("Finn", "PRIEST", TRANSMOG),
+  ];
+  setLoot([{ encounterID: 1, drops: [drop(1, 6001, base)] }]);
+  same("X29 ohne Würfelfenster: keine Zahl, kein Lesen der Würfelliste", [both(1), lootReads()], [[false, false], 0]);
+  env.advance(5);
+  const idle = timers();
+  showFrame(1, 11, 6001);
+  env.fire("START_LOOT_ROLL", 11, 30000);
+  env.advance(3.5);
+  same("X29 Bedarf (Haupt- und Nebenwahl) = 2, Gier = 1; Transmog, Passen und offen zählen nicht", both(1), ["2", "1"]);
+  ok("X29 solange das Fenster offen ist, läuft jede Sekunde ein Lauf", timers() >= idle + 3, [timers(), idle]);
+  // Der Tooltip des Spiels bleibt, die Namen kommen darunter
+  let tip = hover(1, "Need", `GameTooltip:SetOwner(b, "ANCHOR_RIGHT") GameTooltip:AddLine("Bedarf")`);
+  same("X29 Tooltip: die Zeile des Spiels bleibt, darunter Bedarf, Gier, Transmog, Passen und offen mit Namen (Klassenfarbe)", tip.added,
+    ["Bedarf", " ", "Bedarf (2)", "|cff69ccf0Anna|r, |cffc79c6eBob|r", "Gier (1)", "|cffabd473Cara|r", "Transmogrifikation (1)", "Finn", "Gepasst (1)", "Eva", "Noch nicht gewählt (1)", "Dan"]);
+  ok("X29 Tooltip des Spiels wird ergänzt, nicht ersetzt: kein ClearLines, kein zweites SetOwner, am Ende Show", !tip.calls.includes("ClearLines") && tip.calls.filter((c) => c === "SetOwner").length === 1 && tip.calls[tip.calls.length - 1] === "Show", tip.calls);
+  same("X29 Verlassen des Knopfs: der Tooltip des Spiels wird nicht von uns versteckt", leave(1, "Need"), []);
+  tip = hover(1, "Greed", `GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")`);
+  ok("X29 zeigt das Spiel keinen eigenen Tooltip, macht GoalHub einen auf (SetOwner am Knopf) und versteckt ihn beim Verlassen",
+    tip.calls[1] === "SetOwner" && tip.added[0] === "Bedarf (2)" && leave(1, "Greed").includes("Hide"), tip);
+
+  // --- Wechsel der Wahl ---
+  setLoot([{ encounterID: 1, drops: [drop(1, 6001, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", OFFSPEC), roll("Cara", "HUNTER", NEED), roll("Dan", "PRIEST", GREED), roll("Eva", "PRIEST", GREED), roll("Finn", "PRIEST", GREED)])] }]);
+  change();
+  same("X29 Wechsel der Wahl: Bedarf 3, Gier 3", both(1), ["3", "3"]);
+  setLoot([{ encounterID: 1, drops: [drop(1, 6001, [roll("Anna", "MAGE", GREED), roll("Bob", "WARRIOR", GREED)])] }]);
+  change();
+  same("X29 alle auf Gier: Bedarf 0 wird auch angezeigt", both(1), ["0", "2"]);
+  setLoot([{ encounterID: 1, drops: [drop(1, 6001, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", OFFSPEC), roll("Cara", "HUNTER", GREED), roll("Dan", "PRIEST", OPEN), roll("Eva", "PRIEST", OPEN)])] }]);
+  change();
+  same("X29 zurück: Bedarf 2, Gier 1", both(1), ["2", "1"]);
+
+  // --- Im Kampf: die Würfelliste wird gelesen, sonst nichts ---
+  env.exec("Mock.setCombat(true)");
+  env.advance(1.5);
+  env.exec("Mock.reads = 0 Mock.lootReads = 0");
+  setLoot([{ encounterID: 1, drops: [drop(1, 6001, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", GREED), roll("Cara", "HUNTER", GREED), roll("Dan", "PRIEST", OPEN)])] }]);
+  change();
+  env.advance(2.5);
+  same("X29 im Kampf: die Zahlen laufen weiter (Bedarf 1, Gier 2)", both(1), ["1", "2"]);
+  tip = hover(1, "Need", `GameTooltip:SetOwner(b, "ANCHOR_RIGHT")`);
+  ok("X29 im Kampf: auch der Tooltip mit Namen funktioniert", tip.added.includes("Bedarf (1)") && tip.added.includes("Gier (2)"), tip.added);
+  same("X29 im Kampf: die Würfelliste wurde gelesen, alle anderen Lesezugriffe bleiben bei 0", [env.ev("Mock.lootReads") > 0, env.ev("Mock.reads")], [true, 0]);
+
+  // --- Geheime Werte im Kampf, Nachlesen nach dem Kampf ---
+  env.exec("Mock.loot.secret = true");
+  change();
+  same("X29 geheime Werte im Kampf: keine Zahl (nichts geraten)", both(1), [false, false]);
+  env.exec("Mock.loot.secret = false Mock.setCombat(false)");
+  env.advance(0.5);
+  ok("X29 geheime Werte gesehen: kein Fehler, die Diagnose sagt 'secret=yes'", /secret=yes/.test(diag().detail), diag());
+  same("X29 nach dem Kampf wird neu gelesen: Bedarf 1, Gier 2 sind wieder da", both(1), ["1", "2"]);
+
+  // --- Wurf vorbei ---
+  setLoot([{ encounterID: 1, drops: [drop(1, 6001, [roll("Anna", "MAGE", NEED)], { winner: { playerName: "Anna" } })] }]);
+  change();
+  same("X29 Wurf vorbei (Gewinner steht fest): keine Zahlen mehr", both(1), [false, false]);
+  setLoot([{ encounterID: 1, drops: [drop(1, 6001, [roll("Anna", "MAGE", PASS)], { allPassed: true })] }]);
+  change();
+  same("X29 alle haben gepasst: keine Zahlen", both(1), [false, false]);
+  hideAll();
+  same("X29 Fenster zu: keine Zahlen, nichts offen", both(1), [false, false]);
+  env.advance(3);
+  env.exec("Mock.lootSched = 0");
+  env.advance(5);
+  same("X29 ohne offenes Fenster läuft kein Zeitgeber mehr", timers(), 0);
+  const readsBefore = lootReads();
+  env.exec("ns.LootRolls.refresh()");
+  same("X29 refresh ohne offenes Fenster: kein Lesen der Liste, kein neuer Zeitgeber", [lootReads(), timers()], [readsBefore, 0]);
+  env.fire("START_LOOT_ROLL", 99, 30000);
+  env.advance(5);
+  same("X29 START_LOOT_ROLL ohne Fenster: nur der eine Nachlauf, keine Kette", timers(), 1);
+
+  // --- Wiederverwendeter Rahmen: neue rollID verwirft die alten Zahlen sofort ---
+  setLoot([{ encounterID: 2, drops: [drop(7, 6003, [roll("Anna", "MAGE", NEED)]), drop(8, 6004, [roll("Bob", "WARRIOR", NEED), roll("Cara", "HUNTER", NEED), roll("Dan", "PRIEST", NEED), roll("Eva", "PRIEST", GREED)])] }]);
+  showFrame(1, 41, 6003);
+  env.fire("START_LOOT_ROLL", 41, 30000);
+  env.advance(0.5);
+  same("X29 Rahmen mit Wurf 41: Bedarf 1, Gier 0", both(1), ["1", "0"]);
+  showFrame(1, 42, 6004);
+  env.fire("START_LOOT_ROLL", 42, 30000);
+  same("X29 Rahmen wiederverwendet (rollID 42): sofort die Zahlen des neuen Wurfs, nicht die alten", both(1), ["3", "1"]);
+  hideAll();
+
+  // --- Zwei gleiche Gegenstände gleichzeitig ---
+  const dropA = (key, rolls, extra = {}) => drop(key, 6005, rolls, extra);
+  setLoot([{ encounterID: 3, drops: [dropA(1, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", NEED)]), dropA(2, [roll("Cara", "HUNTER", GREED)])] }]);
+  showFrame(1, 51, 6005);
+  showFrame(2, 52, 6005);
+  env.fire("START_LOOT_ROLL", 52, 30000);
+  env.advance(0.5);
+  same("X29 zwei gleiche Gegenstände mit verschiedenen Zahlen: an beiden Fenstern '?', nie geraten", [both(1), both(2)], [["?", "?"], ["?", "?"]]);
+  tip = hover(1, "Need", `GameTooltip:SetOwner(b, "ANCHOR_RIGHT")`);
+  same("X29 Tooltip sagt, dass zwei gleiche Gegenstände gleichzeitig ausgewürfelt werden", tip.added, [" ", "Zwei gleiche Gegenstände werden gleichzeitig ausgewürfelt. Dann kann GoalHub nicht sicher sagen, welche Zahl zu welchem Fenster gehört, und zeigt nichts Falsches."]);
+  setLoot([{ encounterID: 3, drops: [dropA(1, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", GREED)]), dropA(2, [roll("Cara", "HUNTER", NEED), roll("Dan", "PRIEST", GREED)])] }]);
+  change();
+  same("X29 gleiche Zahlen bei allen Kandidaten: beide Fenster zeigen die Zahl", [both(1), both(2)], [["1", "1"], ["1", "1"]]);
+  tip = hover(2, "Greed", `GameTooltip:SetOwner(b, "ANCHOR_RIGHT")`);
+  ok("X29 gleiche Zahlen, aber andere Namen: der Tooltip nennt keine Namen, nur den Hinweis", tip.added.length === 2 && /Zwei gleiche Gegenstände/.test(tip.added[1]), tip.added);
+  setLoot([{ encounterID: 3, drops: [dropA(1, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", GREED)]), dropA(2, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", GREED)])] }]);
+  change();
+  tip = hover(2, "Greed", `GameTooltip:SetOwner(b, "ANCHOR_RIGHT")`);
+  ok("X29 gleiche Zahlen und gleiche Namen: Namen im Tooltip", tip.added.includes("Bedarf (1)") && tip.added.includes("Gier (1)"), tip.added);
+  setLoot([{ encounterID: 3, drops: [dropA(1, [roll("Anna", "MAGE", NEED)]), dropA(2, [roll("Anna", "MAGE", NEED)]), dropA(3, [roll("Anna", "MAGE", NEED)])] }]);
+  change();
+  same("X29 mehr Beuten als Fenster (3 zu 2): '?'", [both(1), both(2)], [["?", "?"], ["?", "?"]]);
+  hideFrame(2);
+  setLoot([{ encounterID: 3, drops: [dropA(1, [roll("Anna", "MAGE", NEED)]), dropA(2, [roll("Bob", "WARRIOR", NEED), roll("Cara", "HUNTER", NEED)])] }]);
+  change();
+  same("X29 ein Fenster, zwei laufende Beuten desselben Gegenstands: '?'", both(1), ["?", "?"]);
+  setLoot([{ encounterID: 3, drops: [dropA(1, [roll("Anna", "MAGE", NEED)]), dropA(2, [roll("Bob", "WARRIOR", NEED), roll("Cara", "HUNTER", NEED)], { winner: { playerName: "Bob" } })] }]);
+  change();
+  same("X29 die zweite Beute ist entschieden: ein Fenster, eine Beute, jetzt eindeutig", both(1), ["1", "0"]);
+  hideAll();
+
+  // --- Eine eindeutige Zuordnung wird bis zum Ende des Wurfs gemerkt ---
+  setLoot([{ encounterID: 4, drops: [drop(1, 6006, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", NEED)])] }]);
+  showFrame(1, 61, 6006);
+  env.fire("START_LOOT_ROLL", 61, 30000);
+  env.advance(0.5);
+  same("X29 eindeutig: Bedarf 2", both(1), ["2", "0"]);
+  setLoot([{ encounterID: 4, drops: [drop(1, 6006, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", NEED)])] }, { encounterID: 5, drops: [drop(1, 6006, [roll("Cara", "HUNTER", GREED)])] }]);
+  change();
+  same("X29 eine zweite gleiche Beute taucht auf: das Fenster bleibt bei seiner gemerkten Beute (Bedarf 2, Gier 0)", both(1), ["2", "0"]);
+  hideAll();
+
+  // --- Sonst nichts geraten: Gegenstand des Fensters unbekannt, Beute nicht in der Liste ---
+  setLoot([{ encounterID: 6, drops: [drop(1, 6007, [roll("Anna", "MAGE", NEED)])] }]);
+  showFrame(1, 71, 6008);
+  env.fire("START_LOOT_ROLL", 71, 30000);
+  env.advance(0.5);
+  same("X29 andere Gegenstandsnummer als jede laufende Beute: keine Zahl", both(1), [false, false]);
+  env.exec("Mock.loot.links[71] = nil");
+  env.advance(1.5);
+  same("X29 Gegenstand des Fensters nicht lesbar: keine Zahl", both(1), [false, false]);
+  hideAll();
+
+  // --- Rückfall ohne Liste aller Begegnungen: nur die Beute aus dem Ereignis ---
+  setLoot([{ encounterID: 9, drops: [drop(3, 6009, [roll("Anna", "MAGE", GREED)])] }]);
+  env.exec("Mock.keepAll = C_LootHistory.GetAllEncounterInfos C_LootHistory.GetAllEncounterInfos = nil");
+  showFrame(1, 81, 6009);
+  env.fire("LOOT_HISTORY_UPDATE_DROP", 9, 3);
+  env.advance(0.3);
+  same("X29 ohne GetAllEncounterInfos: die vom Ereignis genannte Beute reicht", both(1), ["0", "1"]);
+  env.exec("C_LootHistory.GetAllEncounterInfos = Mock.keepAll");
+  hideAll();
+
+  // --- Befehl: letzte Würfe nur aus dem Speicher ---
+  env.exec("ns.db.settings.lootRolls = nil");
+  for (let n = 1; n <= 7; n++) {
+    setLoot([{ encounterID: 20 + n, drops: [drop(1, 6100 + n, [roll(`Neu${n}`, "MAGE", NEED), roll("Alt", "MAGE", GREED)])] }]);
+    showFrame(1, 100 + n, 6100 + n);
+    env.fire("START_LOOT_ROLL", 100 + n, 30000);
+    env.advance(0.5);
+  }
+  hideAll();
+  env.exec("Mock.lootReads = 0");
+  env.clearChat();
+  env.slash("/goalhub wurf");
+  const out = env.chat().trim().split("\n");
+  same("X29 /gh wurf: Zustand und genau die letzten 5 Würfe, neuester zuerst, mit Namen", [out.length, out[0]], [6, "GoalHub: Würfelzähler: an. Er zeigt am Würfelfenster, wie viele Bedarf und wie viele Gier gewählt haben. Zeig mit der Maus auf einen Knopf, dann siehst du die Namen. Dafür liest GoalHub auch im Kampf die Würfelliste, sonst nichts."]);
+  ok("X29 /gh wurf: Zeile mit Gegenstand, Bedarf- und Gier-Namen", /^GoalHub: .*\[Ding 6107\].*: Bedarf 1 \(Neu7\) · Gier 1 \(Alt\)$/.test(out[1]) && /\[Ding 6103\]/.test(out[5]), out);
+  same("X29 /gh wurf liest nichts vom Spiel", lootReads(), 0);
+  for (const word of ["loot", "roll", "würfel", "wuerfel"]) {
+    env.clearChat();
+    env.slash(`/gh ${word}`);
+    ok(`X29 /gh ${word} ist dasselbe`, /Würfelzähler: an/.test(env.chat()), env.chat());
+  }
+  env.clearChat();
+  env.slash("/goalhub hilfe");
+  ok("X29 Hilfe nennt /goalhub wurf", /\/goalhub wurf: zeigt, ob der Würfelzähler an ist/.test(env.chat()), env.chat());
+
+  // --- Diagnose ---
+  showFrame(1, 120, 6107);
+  env.fire("START_LOOT_ROLL", 120, 30000);
+  env.advance(0.5);
+  let d = diag();
+  ok("X29 Diagnose loot:rolls: Schnittstelle da, Fenster, Knöpfe, Haken, Zuordnung", d && d.status === "open" && /api=yes frames=4 open=1 buttons=yes hooks=yes mapped=1 ambiguous=0 secret=yes/.test(d.detail), d);
+  hideAll();
+
+  // --- Einstellung aus ---
+  setLoot([{ encounterID: 30, drops: [drop(1, 6200, [roll("Anna", "MAGE", NEED)])] }]);
+  showFrame(1, 131, 6200);
+  env.fire("START_LOOT_ROLL", 131, 30000);
+  env.advance(0.5);
+  same("X29 vor dem Ausschalten: Zahl da", both(1), ["1", "0"]);
+  env.exec("ns.LootRolls.set(false)");
+  same("X29 Würfelzähler aus: Zahlen sofort weg, Einstellung gespeichert", [both(1), env.ev("ns.db.settings.lootRolls"), env.ev("ns.LootRolls.enabled()")], [[false, false], false, false]);
+  env.exec("Mock.lootReads = 0 Mock.lootSched = 0");
+  env.fire("START_LOOT_ROLL", 131, 30000);
+  env.fire("LOOT_HISTORY_UPDATE_DROP", 30, 1);
+  env.fire("PLAYER_REGEN_ENABLED");
+  env.advance(3);
+  same("X29 Würfelzähler aus: Ereignisse lesen nichts, kein Zeitgeber", [lootReads(), timers()], [0, 0]);
+  tip = hover(1, "Need", `GameTooltip:SetOwner(b, "ANCHOR_RIGHT")`);
+  same("X29 Würfelzähler aus: der Tooltip bleibt unverändert", tip.added, []);
+  env.clearChat();
+  env.slash("/goalhub wurf");
+  ok("X29 /gh wurf sagt, dass er aus ist", /Würfelzähler: aus\. Du kannst ihn in den Einstellungen wieder einschalten\./.test(env.chat()), env.chat());
+  env.exec("ns.LootRolls.set(true)");
+  same("X29 wieder an: die Zahlen kommen zurück", both(1), ["1", "0"]);
+  hideAll();
+
+  // --- Fehlende Schnittstelle ---
+  showFrame(1, 141, 6200);
+  env.exec("Mock.keepApi = C_LootHistory C_LootHistory = nil");
+  env.fire("START_LOOT_ROLL", 141, 30000);
+  env.advance(1.5);
+  same("X29 ohne C_LootHistory: keine Zahl, kein Fehler", both(1), [false, false]);
+  d = diag();
+  ok("X29 Diagnose ohne Schnittstelle: 'missing', api=no", d && d.status === "missing" && /api=no/.test(d.detail), d);
+  env.exec("C_LootHistory = Mock.keepApi GetLootRollItemLink = nil");
+  env.advance(1.5);
+  same("X29 ohne GetLootRollItemLink: keine Zahl, kein Fehler", both(1), [false, false]);
+  hideAll();
+  env.clean("X29 Würfelzähler");
+
+  // --- Englisch ---
+  env.exec("ns.setLanguage('en')");
+  env.clearChat();
+  env.slash("/goalhub roll");
+  ok("X29 Englisch: Befehl", /Roll counter: on\. It shows at the roll window/.test(env.chat()) && /Need 1 \(Neu7\) · Greed 1 \(Alt\)/.test(env.chat()), env.chat());
+  env.exec("ns.setLanguage('de')");
+
+  // --- Fenster ohne Knöpfe (Zeile am Rahmen), ohne HookScript, ohne Rahmen ---
+  const e2 = new Env(env.variant);
+  e2.boot();
+  e2.advance(2);
+  barOff(e2);
+  e2.exec("Mock.missingMethods = { ['Button:HookScript'] = true }");
+  e2.exec(`Mock.loot.encounters = ${luaLit([{ encounterID: 1, drops: [drop(1, 6300, [roll("Anna", "MAGE", NEED), roll("Bob", "WARRIOR", GREED)])] }])}`);
+  e2.exec("GroupLootFrame1.NeedButton = nil GroupLootFrame1.GreedButton = nil");
+  e2.exec(`GroupLootFrame1.rollID = 5 GroupLootFrame1._shown = true Mock.loot.links[5] = ${JSON.stringify(ITEM(6300))}`);
+  e2.exec(`GroupLootFrame2.rollID = 6 GroupLootFrame2._shown = true Mock.loot.links[6] = ${JSON.stringify(ITEM(6300))}`);
+  e2.exec("Mock.loot.encounters = { { encounterID = 1, drops = { Mock.loot.encounters[1].drops[1] } } }");
+  e2.fire("START_LOOT_ROLL", 5, 30000);
+  e2.advance(0.5);
+  const lineOf = (i) => e2.ev(`(function() local f = GroupLootFrame${i} local fs = f._fontStrings and f._fontStrings[1] if not fs or not fs._shown then return false end return fs._text end)()`);
+  same("X29 Fenster ohne Knöpfe: eine Zeile am Rahmen ('Bedarf 1 · Gier 1'); zwei Fenster, eine Beute: '?'", [lineOf(1), e2.ev("GroupLootFrame1._fontStrings ~= nil")], ["Bedarf ? · Gier ?", true]);
+  e2.exec("GroupLootFrame2._shown = false");
+  e2.advance(1.5);
+  same("X29 jetzt eindeutig: 'Bedarf 1 · Gier 1' am Rahmen", lineOf(1), "Bedarf 1 · Gier 1");
+  e2.exec("GroupLootFrame2.NeedButton = nil GroupLootFrame3._shown = false");
+  d = e2.ev("(function() ns.Diagnose.run(true) for _, l in ipairs(ns.db.diagnose.lines) do if l.id == 'loot:rolls' then return l end end return false end)()");
+  ok("X29 Diagnose: ohne HookScript hooks=no, ein Fenster offen", /open=1 buttons=\w+ hooks=no/.test(d.detail), d);
+  // Rahmen mit Knöpfen, aber ohne HookScript: die Zahlen stehen, nur der Tooltip fehlt
+  e2.exec(`GroupLootFrame3.rollID = 7 GroupLootFrame3._shown = true Mock.loot.links[7] = ${JSON.stringify(ITEM(6301))}`);
+  e2.exec(`Mock.loot.encounters = { { encounterID = 2, drops = { ${luaLit(drop(1, 6301, [roll("Anna", "MAGE", NEED)]))} } } }`);
+  e2.fire("START_LOOT_ROLL", 7, 30000);
+  e2.advance(0.5);
+  same("X29 ohne HookScript: die Zahl steht trotzdem, der Tooltip bleibt aus", [e2.ev(`GroupLootFrame3.NeedButton._fontStrings[1]._text`), e2.ev("GroupLootFrame3.NeedButton._scripts.OnEnter == nil")], ["1", true]);
+  // gar keine Würfelfenster
+  e2.exec("GroupLootFrame1 = nil GroupLootFrame2 = nil GroupLootFrame3 = nil GroupLootFrame4 = nil");
+  e2.fire("START_LOOT_ROLL", 8, 30000);
+  e2.advance(2);
+  d = e2.ev("(function() ns.Diagnose.run(true) for _, l in ipairs(ns.db.diagnose.lines) do if l.id == 'loot:rolls' then return l end end return false end)()");
+  ok("X29 ohne Würfelfenster: kein Fehler, frames=0", /frames=0 open=0/.test(d.detail), d);
+  // ohne Enum: feste Zahlen als Rückfall; ohne Ereignis LOOT_ROLLS_COMPLETE: kein Fehler
+  e2.exec("Enum.EncounterLootDropRollState = nil");
+  e2.exec("GroupLootFrame1 = Mock.frames[1]");
+  e2.exec("ns.LootRolls.refresh()");
+  // frischer Start: erklärender Satz ohne Würfe
+  const e3 = new Env(env.variant);
+  e3.boot({ before: "Mock.knownEvents.LOOT_ROLLS_COMPLETE = nil" });
+  e3.advance(2);
+  barOff(e3);
+  e3.clearChat();
+  e3.slash("/goalhub wurf");
+  same("X29 /gh wurf ohne Würfe: Zustand und ein erklärender Satz", e3.chat().trim().split("\n"), ["GoalHub: Würfelzähler: an. Er zeigt am Würfelfenster, wie viele Bedarf und wie viele Gier gewählt haben. Zeig mit der Maus auf einen Knopf, dann siehst du die Namen. Dafür liest GoalHub auch im Kampf die Würfelliste, sonst nichts.", "GoalHub: Seit dem Start hat GoalHub noch keinen Wurf gesehen. Sobald deine Gruppe um Beute würfelt, stehen die letzten Würfe hier mit den Namen."]);
+  same("X29 ohne das Ereignis LOOT_ROLLS_COMPLETE: Zähler läuft, Diagnose meldet es als fehlend", e3.ev("ns.Snapshot.eventStatus.LOOT_ROLLS_COMPLETE"), false);
+  e3.clean("X29 ohne LOOT_ROLLS_COMPLETE");
+  e2.clean("X29 Fenster ohne Knöpfe, Haken, Rahmen");
+
+  // --- Einstellung im Fenster ---
+  const m = neuerMock(env.variant, null);
+  m.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de') ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton)");
+  const S = "ns.Hub.ui.settings";
+  same("X29 Einstellung: Name und Satz stehen da", m.ev(`{ ${S}.labels.lootRolls:GetText(), ${S}.whys.lootRolls:GetText() }`), ["Würfelzähler", "Zeigt am Würfelfenster, wie viele Bedarf und Gier gewählt haben."]);
+  same("X29 Einstellung: Standard an, ohne gespeicherten Wert", [m.ev(`${S}.lootRolls:GetChecked()`), m.ev("ns.db.settings.lootRolls == nil")], [true, true]);
+  m.exec(`${S}.lootRolls._scripts.OnClick(${S}.lootRolls)`);
+  same("X29 Klick schaltet sofort ab", m.ev(`{ ns.LootRolls.enabled(), ns.db.settings.lootRolls, ${S}.lootRolls:GetChecked() }`), [false, false, false]);
+  m.exec(`${S}.lootRolls._scripts.OnClick(${S}.lootRolls)`);
+  same("X29 Klick schaltet wieder an", m.ev("ns.LootRolls.enabled()"), true);
+  for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
+    m.exec(`ns.setLanguage("${lang}") ns.Hub.refreshMenu()`);
+    ok(`X29 Einstellung (${lang}) hat Name und Satz`, m.ev(`${S}.labels.lootRolls:GetText()`) !== "" && m.ev(`${S}.whys.lootRolls:GetText()`) !== "", lang);
+    const h = m.ev("ns.Hub.ui.menu._h");
+    ok(`X29 Einstellungen (${lang}) bleiben samt Rahmen in 768 Punkten`, h + 32 <= 768, h);
+  }
+  m.exec("ns.setLanguage('de') ns.Hub.ui.menu:Hide()");
+  m.clean("X29 Einstellung");
+
+  // --- Texte in allen Sprachen: Muster mit Platzhaltern ---
+  for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
+    env.exec(`ns.setLanguage("${lang}")`);
+    const texts = env.ev("{ ns.L.lootCounts, ns.L.lootCmdLine, ns.L.lootTipNeed, ns.L.lootMoreNames }");
+    ok(`X29 Texte (${lang}) vorhanden mit Platzhaltern`, texts.every((t) => typeof t === "string" && t.length > 0 && !/^\[/.test(t)) && /%s/.test(texts[0]) && /%d/.test(texts[1]) && /%d/.test(texts[2]), texts);
+  }
+  env.exec("ns.setLanguage('de')");
+  env.clean("X29 Würfelzähler gesamt");
 }
 
 
@@ -14885,7 +15215,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.28.0", "0.28.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.29.0", "0.29.0"]);
   env.clean("G6");
 }
 
@@ -18904,7 +19234,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.28.0", env.ev("ns.version"), "0.28.0");
+  same("P151: Version 0.29.0", env.ev("ns.version"), "0.29.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
@@ -22384,7 +22714,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.28\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.29\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
@@ -23288,6 +23618,7 @@ const PLAN = [
   [ablaufX24_EpHerkunft, BOTH],
   [ablaufX27_Schlachtfelder, BOTH],
   [ablaufX28_RufRechner, BOTH],
+  [ablaufX29_Wuerfelzaehler, BOTH],
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],

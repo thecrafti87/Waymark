@@ -2607,6 +2607,23 @@ local es = {
   spotTitle = "Zona de farmeo: %s",
   spotGets = "da: %s (nivel de la zona %d–%d)",
   spotLevel = "nivel de la zona %d–%d",
+  -- Contador de dados (0.29.0)
+  setLoot = "Contador de dados",
+  setLootWhy = "Muestra en la ventana de dados cuántos eligieron Necesidad y Codicia.",
+  helpLoot = "/goalhub roll: muestra si el contador de dados está activado y las últimas tiradas con los nombres.",
+  lootCounts = "Necesidad %s · Codicia %s",
+  lootTipNeed = "Necesidad (%d)",
+  lootTipGreed = "Codicia (%d)",
+  lootTipTransmog = "Transmogrificación (%d)",
+  lootTipPass = "Han pasado (%d)",
+  lootTipOpen = "Aún sin elegir (%d)",
+  lootAmbiguous = "Se están tirando los dados por dos objetos iguales a la vez. Entonces GoalHub no puede decir con seguridad qué número corresponde a qué ventana, y no muestra nada incorrecto.",
+  lootMoreNames = "+%d más",
+  lootNobody = "nadie",
+  lootCmdOn = "Contador de dados: activado. Muestra en la ventana de dados cuántos han elegido Necesidad y cuántos Codicia. Apunta a un botón para ver los nombres. Para ello GoalHub lee también en combate la lista de dados, nada más.",
+  lootCmdOff = "Contador de dados: desactivado. Puedes volver a activarlo en los ajustes.",
+  lootCmdNone = "Desde el inicio, GoalHub no ha visto ninguna tirada. En cuanto tu grupo tire los dados por botín, las últimas tiradas aparecerán aquí con los nombres.",
+  lootCmdLine = "%s: Necesidad %d (%s) · Codicia %d (%s)",
 }
 
 ns.addLanguage("es", "Español", es)

@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.28.0"
+ns.version = "0.29.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -539,6 +539,7 @@ local function showHelp()
   ns.print(L.helpAtlas)
   ns.print(L.helpBg)
   ns.print(L.helpRep)
+  ns.print(L.helpLoot)
   ns.print(L.helpHelp)
 end
 
@@ -574,6 +575,9 @@ function ns.handleSlash(message)
   elseif word == "ruf" or word == "rep" or word == "reputation" then
     -- 0.28.0: wie viele Gegner oder Abgaben bis zum Ziel bei jedem Ruf-Ziel noch fehlen; im Kampf liest es nichts
     ns.RepGains.command()
+  elseif word == "wurf" or word == "wuerfel" or word == "würfel" or word == "loot" or word == "roll" then
+    -- 0.29.0: ob der Würfelzähler an ist und die letzten Würfe dieser Sitzung (liest nichts vom Spiel, geht auch im Kampf)
+    ns.LootRolls.command()
   elseif word == "ziel" or word == "goal" then
     -- Öffnet den Ablauf "Ziel hinzufügen" (drei Schritte)
     ns.GoalWizard.open()
