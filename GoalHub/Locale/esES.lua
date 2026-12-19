@@ -2610,6 +2610,14 @@ local es = {
   -- Contador de dados (0.29.0)
   setLoot = "Contador de dados",
   setLootWhy = "Muestra en la ventana de dados cuántos eligieron Necesidad y Codicia.",
+  -- Proponer objetivo de reputación (0.30.0)
+  setRepOffer = "Proponer objetivo de reputación",
+  setRepOfferWhy = "Pregunta una vez por facción si GoalHub debe crear el objetivo.",
+  repOfferAsk = "¿Crear el objetivo de reputación hasta %s? Así la cifra estará siempre en tu barra.",
+  repOfferYes = "Crear objetivo",
+  repOfferNo = "No, gracias",
+  repOfferDone = "Objetivo creado: %s",
+  repOfferLater = "De acuerdo, GoalHub no vuelve a preguntar por %s. Con /goalhub goal creas el objetivo de reputación cuando quieras.",
   helpLoot = "/goalhub roll: muestra si el contador de dados está activado y las últimas tiradas con los nombres.",
   lootCounts = "Necesidad %s · Codicia %s",
   lootTipNeed = "Necesidad (%d)",

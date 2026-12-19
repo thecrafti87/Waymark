@@ -354,6 +354,9 @@ local function finishKill()
   local rec = myRec()
   if type(rec) == "table" and evaluateKill(rec, w, before, cur) > 0 then
     invalidate()
+    if ns.RepOffer then
+      ns.safe("repoffer:kills", ns.RepOffer.consider, nil, "kills") -- 0.30.0: Ruf-Ziel vorschlagen (Goals/RepOffer.lua)
+    end
   end
 end
 
@@ -396,6 +399,9 @@ local function finishTurns()
       end
     end
     invalidate()
+    if ns.RepOffer then
+      ns.safe("repoffer:turn", ns.RepOffer.consider, nil, "turn") -- 0.30.0: Ruf-Ziel vorschlagen (Goals/RepOffer.lua)
+    end
   end
   if win == nil then
     base = cur

@@ -2610,6 +2610,14 @@ local fr = {
   -- Compteur de jets (0.29.0)
   setLoot = "Compteur de jets",
   setLootWhy = "Montre sur la fenêtre de jet combien ont choisi Besoin et Cupidité.",
+  -- Proposer un objectif de réputation (0.30.0)
+  setRepOffer = "Proposer un objectif de réputation",
+  setRepOfferWhy = "Demande une fois par faction si GoalHub peut créer l'objectif.",
+  repOfferAsk = "Créer l'objectif de réputation jusqu'à %s ? Le chiffre sera alors toujours dans ta barre.",
+  repOfferYes = "Créer l'objectif",
+  repOfferNo = "Non merci",
+  repOfferDone = "Objectif créé : %s",
+  repOfferLater = "D'accord, GoalHub ne redemande pas pour %s. Avec /goalhub goal, tu crées l'objectif de réputation quand tu veux.",
   helpLoot = "/goalhub roll : montre si le compteur de jets est activé, et les derniers jets avec les noms.",
   lootCounts = "Besoin %s · Cupidité %s",
   lootTipNeed = "Besoin (%d)",

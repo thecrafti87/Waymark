@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "XpSources.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Goals/RepOffer.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9230,7 +9230,7 @@ function ablaufV1_Veredelt(env) {
     out.count = #out.checks
     return out end)()`);
   same("V1 20 Häkchen, 6 Knöpfe, kein Satz fehlt", [info.count, info.buttons, Array.isArray(info.empty) ? info.empty : Object.values(info.empty)], [20, 6, []]);
-  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (18)"]);
+  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (19)"]);
   e.exec("local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
   same("V1 zweites Lesezeichen zeigt die zweite Seite", e.ev("{ ns.Hub.ui.settings.pages[1]:IsShown(), ns.Hub.ui.settings.pages[2]:IsShown() }"), [false, true]);
   for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
@@ -11523,6 +11523,405 @@ function ablaufX29_Wuerfelzaehler(env) {
   }
   env.exec("ns.setLanguage('de')");
   env.clean("X29 Würfelzähler gesamt");
+}
+
+
+// 0.30.0: Ruf-Ziel mit einem Klick (Goals/RepOffer.lua): jeder Auslöser, Schwellen, Klick, Nein, Ablauf, nur einmal, vorhandenes Ziel, Ehrfürchtig,
+// Kampf, Schlachtfeld, zwei Fraktionen, Einstellung, schreibgeschützt, beschädigte Daten, Fehler beim Anlegen, sechs Sprachen, vier Aussehen
+function ablaufX31_RufZielVorschlag(env) {
+  const FACT = (id, extra = {}) => ({ name: `Fraktion${id}`, factionID: id, standing: 4, value: 0, min: 0, max: 3000, ...extra });
+  const REC = "ns.db.chars[ns.charKey()]";
+  const LANGS = ["de", "en", "fr", "es", "ru", "pt"];
+  // Alles Nötige für eine Umgebung e (mit Mock.renderAids(): echte Textmaße und Anker)
+  const kit = (e) => {
+    const k = {};
+    k.setReps = (list) => {
+      e.exec(`Mock.world.reputations = ${luaLit(list)} Mock.world.reputationsById = {} for _, f in ipairs(Mock.world.reputations) do Mock.world.reputationsById[f.factionID] = f end`);
+      e.fire("UPDATE_FACTION");
+      e.advance(2);
+    };
+    k.settle = () => { e.fire("UPDATE_FACTION"); e.advance(2); };
+    k.addVal = (id, plus) => e.exec(`Mock.world.reputationsById[${id}].value = Mock.world.reputationsById[${id}].value + ${plus}`);
+    k.reset = () => {
+      e.exec(`ns.RepOffer.set(false) ns.RepOffer.set(true) ns.dbReadOnly = false Mock.setCombat(false) Mock.inInstance = false Mock.instanceType = 'none'`);
+      k.setReps([FACT(529), FACT(576), FACT(609), FACT(729), FACT(889)]);
+      e.exec(`${REC}.repOffer = nil ${REC}.repGains = nil ${REC}.bg = nil ns.db.goals = {} ns.Goals.invalidate()`);
+      e.advance(1);
+      e.clearChat();
+    };
+    k.field = () => e.ev(`(function() local u = ns.RepOffer.ui if not u or not u.frame:IsShown() then return false end
+      local function t(b) return b.goalhubLabel and b.goalhubLabel:GetText() or b:GetText() end
+      return { title = u.title:GetText(), calc = u.calc:IsShown() and u.calc:GetText() or false, ask = u.ask:GetText(), yes = t(u.yes), no = t(u.no) } end)()`);
+    k.shown = () => e.ev("ns.RepOffer.ui ~= nil and ns.RepOffer.ui.frame:IsShown() == true");
+    k.click = (which) => e.exec(`local b = ns.RepOffer.ui.${which} b._scripts.OnClick(b)`);
+    k.asked = () => e.ev(`(function() local t = ${REC}.repOffer local o = {} if type(t) == "table" then for key in pairs(t) do o[#o + 1] = key end end table.sort(o) return o end)()`);
+    k.goals = (id) => e.ev(`(function() local o = {} for _, g in ipairs(ns.db.goals) do if g.id == "reputation" and g.param == ${id} then o[#o + 1] = { span = g.span, target = g.target } end end return o end)()`);
+    k.queue = () => e.ev("#ns.RepOffer.queue");
+    k.kills = (id, n, gain = 100) => e.exec(`${REC}.repGains = { kills = { [${id}] = { { gain = ${gain}, n = ${n}, standing = 4, at = 1 } } }, turnins = {} }`);
+    k.turns = (id, times) => e.exec(`${REC}.repGains = { kills = {}, turnins = { [${id}] = { [9001] = { title = "Federn", items = { { id = 21377, count = 5, name = "Federn-Test" } }, gain = 50, times = ${times}, at = 5 } } } }`);
+    k.runs = (id, n) => e.exec(`local list = {} for i = 1, ${n} do list[i] = { gain = 900, at = i } end ${REC}.bg = { runs = { [${id}] = list } }`);
+    k.consider = (id, reason) => { e.exec(`ns.RepOffer.consider(${id === null ? "nil" : id}, "${reason}")`); e.advance(3); };
+    k.SN = (n = 8) => e.ev(`ns.Goals.standingName(${n})`);
+    k.ask = () => e.ev(`string.format(ns.L.repOfferAsk, ns.Goals.standingName(8))`);
+    k.diag = () => e.ev("(function() ns.Diagnose.run(true) for _, l in ipairs(ns.db.diagnose.lines) do if l.id == 'rep:offer' then return l end end return false end)()");
+    return k;
+  };
+
+  env.boot({ before: "Mock.renderAids()" });
+  env.advance(2);
+  barOff(env);
+  env.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de')");
+  env.exec(D101_GEOM);
+  env.exec("Mock.defineItem(21377, { name = 'Federn-Test' }) Mock.defineItem(7777, { name = 'Eisenerz-Test' })");
+  const k = kit(env);
+  const SN8 = () => k.SN(8);
+  k.reset();
+
+  // --- Ausgangslage: kein Feld, Diagnosezeile ---
+  same("X31 am Anfang: kein Feld, nichts gefragt, Diagnosezeile", [k.shown(), k.asked(), k.diag().detail], [false, [], "enabled=true asked=0 queue=0 visible=false"]);
+
+  // --- Gegner: Schwelle 9 / 10 ---
+  k.kills(529, 9);
+  k.consider(null, "kills");
+  same("X31 9 gemessene Gegner: noch keine Frage", [k.shown(), k.asked(), k.queue()], [false, [], 0]);
+  k.kills(529, 10);
+  k.consider(null, "kills");
+  same("X31 10 gemessene Gegner: das Feld steht mit Name, Rechnung, Satz und beiden Knöpfen", k.field(), {
+    title: "Fraktion529", calc: `noch ca. 4200 Gegner bis ${SN8()}`, ask: `Ruf-Ziel bis ${SN8()} anlegen? Dann steht die Zahl immer in deiner Leiste.`, yes: "Als Ziel anlegen", no: "Nein danke" });
+  same("X31 gefragt ist gemerkt, die Diagnose zeigt es", [k.asked(), k.diag().detail], [[529], "enabled=true asked=1 queue=0 visible=true"]);
+  k.click("no");
+  same("X31 Nein danke: zu, kein Ziel, ein Satz im Chat mit dem Weg", [k.shown(), k.goals(529), /GoalHub fragt bei Fraktion529 nicht noch einmal\. Mit \/goalhub ziel legst du das Ruf-Ziel jederzeit an\./.test(env.chat())], [false, [], true]);
+  k.consider(null, "kills");
+  k.consider(529, "kills");
+  same("X31 nach Nein danke wird nicht noch einmal gefragt", [k.shown(), k.queue(), k.asked()], [false, 0, [529]]);
+
+  // --- Abgaben: Schwelle 1 / 2 ---
+  k.reset();
+  k.turns(529, 1);
+  k.consider(null, "turn");
+  same("X31 eine Abgabe: noch keine Frage", [k.shown(), k.asked()], [false, []]);
+  k.turns(529, 2);
+  k.consider(null, "turn");
+  const t = k.field();
+  ok("X31 zwei gleiche Abgaben: das Feld steht mit der Rechnung der Abgabe", t && t.title === "Fraktion529" && /^noch 4200× Federn-Test bis /.test(t.calc), t);
+  k.click("no");
+
+  // --- Schlachtfeld-Match: kein eigener Lauf / ein Lauf ---
+  k.reset();
+  k.runs(729, 0);
+  k.consider(729, "match");
+  same("X31 ohne gemessenes Match: keine Frage", [k.shown(), k.asked()], [false, []]);
+  k.runs(729, 1);
+  k.consider(729, "match");
+  const m = k.field();
+  ok("X31 ein gemessenes Match: das Feld steht mit der AV-Zahl", m && m.title === "Fraktion729" && m.calc === `noch ca. 47 AVs bis ${SN8()} (Schätzung)`, m);
+  k.click("no");
+  // ein Auslöser, dessen Schwelle nicht erreicht ist, fragt nicht: Match-Aufruf bei einer Fraktion ohne Schlachtfeld, unbekannter Grund
+  k.reset();
+  k.kills(529, 10);
+  k.consider(529, "match");
+  k.consider(529, "unbekannt");
+  same("X31 falscher Auslöser für diese Fraktion: keine Frage", [k.shown(), k.asked()], [false, []]);
+
+  // --- Klick auf "Als Ziel anlegen": genau ein Ziel, kurze Meldung, die Zahl steht in der Leiste ---
+  k.reset();
+  k.kills(529, 10);
+  env.exec("ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh()");
+  k.consider(null, "kills");
+  ok("X31 vor dem Klick gibt es kein Ziel", k.shown() && k.goals(529).length === 0);
+  k.click("yes");
+  env.advance(1);
+  env.exec("ns.GoalBar.refresh()");
+  same("X31 Klick: genau ein langfristiges Ziel Ehrfürchtig, Feld zu", [k.goals(529), k.shown()], [[{ span: "long", target: 8 }], false]);
+  same("X31 Klick: kurze Meldung mit dem Namen", env.ev("ns.Toast.noteUi.frame:IsShown() and ns.Toast.noteUi.text:GetText()"), "Ruf-Ziel angelegt: Fraktion529");
+  const bar = env.ev(`(function() local out = {} for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.detail:IsShown() then out[#out + 1] = r.detail:GetText() or "" end end return out end)()`);
+  ok("X31 Klick: das Ziel steht mit seiner Zahl in der Leiste", bar.some((x) => /noch ca\. 4200 Gegner/.test(x)), bar);
+  env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+  k.consider(null, "kills");
+  same("X31 nach dem Klick keine zweite Frage und kein zweites Ziel", [k.shown(), k.goals(529).length], [false, 1]);
+
+  // --- Ablauf nach 30 Sekunden ---
+  k.reset();
+  k.kills(529, 10);
+  k.consider(null, "kills");
+  env.advance(26);
+  ok("X31 nach etwa 29 Sekunden ist das Feld noch da", k.shown());
+  env.advance(3);
+  same("X31 nach 30 Sekunden schließt es sich selbst: Satz im Chat, kein Ziel, gemerkt", [k.shown(), /nicht noch einmal/.test(env.chat()), k.goals(529), k.asked()], [false, true, [], [529]]);
+  k.consider(null, "kills");
+  same("X31 nach dem Ablauf wird nicht noch einmal gefragt", k.shown(), false);
+
+  // --- Nur einmal, auch nach /reload ---
+  env.fire("PLAYER_ENTERING_WORLD", false, true);
+  env.advance(4);
+  k.consider(null, "kills");
+  same("X31 nach /reload (gespeichert) nicht noch einmal", [k.shown(), k.queue(), k.asked()], [false, 0, [529]]);
+  ok("X31 gespeichert wird je Charakter und Fraktion eine Zeit", env.ev(`type(${REC}.repOffer[529]) == "number"`));
+
+  // --- Schon vorhandenes Ziel, Ehrfürchtig, unlesbarer Ruf ---
+  k.reset();
+  k.kills(529, 10);
+  env.exec(`ns.Goals.create({ id = "reputation", span = "long", param = 529, target = 5 }) ns.Goals.invalidate()`);
+  k.consider(null, "kills");
+  same("X31 es gibt schon ein langfristiges Ruf-Ziel für die Fraktion: keine Frage", [k.shown(), k.asked()], [false, []]);
+  k.reset();
+  k.kills(529, 10);
+  env.exec(`ns.Goals.create({ id = "reputation", span = "today", param = 529, target = 100 }) ns.Goals.invalidate()`);
+  k.consider(null, "kills");
+  ok("X31 ein Heute-Ziel zählt nicht als langfristiges: es wird gefragt", k.shown(), k.field());
+  k.click("no");
+  k.reset();
+  k.setReps([FACT(529, { standing: 8, value: 42000, min: 42000, max: 43000 }), FACT(609)]);
+  k.kills(529, 10);
+  k.consider(null, "kills");
+  same("X31 schon Ehrfürchtig: keine Frage", [k.shown(), k.asked()], [false, []]);
+  k.setReps([FACT(609)]);
+  k.consider(null, "kills");
+  same("X31 Ruf der Fraktion nicht lesbar (fehlt im Bestand): keine Frage, nicht gemerkt", [k.shown(), k.asked()], [false, []]);
+  k.setReps([FACT(609), FACT(529)]);
+  k.consider(529, "kills");
+  ok("X31 wird der Ruf wieder lesbar, kommt die Frage beim nächsten Auslöser", k.shown());
+  k.click("no");
+
+  // --- Kampf: davor, währenddessen ---
+  k.reset();
+  k.kills(529, 10);
+  env.exec("Mock.setCombat(true)");
+  k.consider(null, "kills");
+  same("X31 im Kampf bleibt das Feld zu, nichts gemerkt", [k.shown(), k.asked()], [false, []]);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("X31 nach dem Kampf kommt das Feld", [k.shown(), k.asked()], [true, [529]]);
+  env.exec("Mock.setCombat(true)");
+  same("X31 Kampfbeginn: das offene Feld verschwindet", [k.shown(), k.asked()], [false, [529]]);
+  env.advance(40);
+  env.exec("Mock.setCombat(false)");
+  env.advance(2);
+  same("X31 nach dem Kampf wieder da, nur einmal gefragt (kein Satz im Chat, kein zweiter Eintrag)", [k.shown(), k.asked(), env.chat() === ""], [true, [529], true]);
+  env.advance(26);
+  ok("X31 die 30 Sekunden zählen nach dem Kampf neu", k.shown());
+  env.advance(5);
+  same("X31 danach schließt es sich selbst", k.shown(), false);
+
+  // --- Beim Zeigen werden alle Bedingungen neu geprüft: wer in der Wartezeit ein Ziel anlegt oder abschaltet, wird nicht mehr gefragt ---
+  k.reset();
+  k.kills(529, 10);
+  env.exec("ns.RepOffer.consider(nil, 'kills')");
+  env.exec(`ns.Goals.create({ id = "reputation", span = "long", param = 529, target = 6 }) ns.Goals.invalidate()`);
+  env.advance(3);
+  same("X31 Ziel in der Wartezeit von Hand angelegt: keine Frage, nicht gemerkt, Warteschlange leer", [k.shown(), k.asked(), k.queue()], [false, [], 0]);
+  k.reset();
+  k.kills(529, 10);
+  env.exec("ns.RepOffer.consider(nil, 'kills') ns.db.settings.repOffer = false");
+  env.advance(3);
+  same("X31 Einstellung in der Wartezeit ausgeschaltet: keine Frage", [k.shown(), k.asked(), k.queue()], [false, [], 0]);
+  env.exec("ns.db.settings.repOffer = nil");
+
+  // --- Im Schlachtfeld wartet das Feld ---
+  k.reset();
+  k.kills(529, 10);
+  env.exec("Mock.inInstance = true Mock.instanceType = 'pvp'");
+  k.consider(null, "kills");
+  same("X31 im Schlachtfeld bleibt das Feld zu, die Frage wartet", [k.shown(), k.queue(), k.asked()], [false, 1, []]);
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none'");
+  env.fire("PLAYER_ENTERING_WORLD", false, false);
+  env.advance(3);
+  same("X31 draußen angekommen: das Feld kommt", [k.shown(), k.queue(), k.asked()], [true, 0, [529]]);
+  env.exec("Mock.inInstance = true Mock.instanceType = 'pvp'");
+  env.fire("PLAYER_ENTERING_WORLD", false, false);
+  same("X31 wieder ins Schlachtfeld: das offene Feld weicht", [k.shown(), k.queue(), k.asked()], [false, 1, [529]]);
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none'");
+  env.fire("PLAYER_ENTERING_WORLD", false, false);
+  env.advance(3);
+  same("X31 und kommt danach wieder, ohne zweite Frage", [k.shown(), k.asked()], [true, [529]]);
+  k.click("no");
+
+  // --- Echte Auslöser: Match, Gegner, Abgaben ---
+  k.reset();
+  k.setReps([FACT(529), FACT(609), FACT(729), FACT(889), FACT(510), FACT(2798)]);
+  const enter = () => { env.exec("Mock.inInstance = true Mock.instanceType = 'pvp'"); env.fire("PLAYER_ENTERING_WORLD", false, false); };
+  const leave = () => { env.exec("Mock.inInstance = false Mock.instanceType = 'none'"); env.fire("PLAYER_ENTERING_WORLD", false, false); env.advance(4); };
+  enter();
+  k.addVal(729, 1000);
+  leave();
+  k.settle();
+  ok("X31 echtes Match im Alteractal: das Feld steht", k.shown() && k.field().title === "Fraktion729", k.field());
+  ok("X31 echtes Match: die Rechnung steht im Feld", /^noch ca\. \d+ AVs bis /.test(k.field().calc || ""), k.field());
+  k.click("no");
+  const fight = (gains, n) => {
+    env.exec("Mock.setCombat(true)");
+    for (let i = 0; i < n; i++) env.fire("CHAT_MSG_COMBAT_FACTION", "Ruf erhöht", 1);
+    for (const [id, plus] of Object.entries(gains)) k.addVal(id, plus);
+    env.fire("UPDATE_FACTION");
+    env.exec("Mock.setCombat(false)");
+    env.advance(4);
+    k.settle();
+  };
+  for (let i = 0; i < 9; i++) fight({ 609: 10 }, 1);
+  same("X31 echte Gegner: nach 9 Kämpfen noch keine Frage", [k.shown(), k.asked()], [false, [729]]);
+  fight({ 609: 10 }, 1);
+  ok("X31 echte Gegner: nach dem zehnten Gegner steht das Feld", k.shown() && k.field().title === "Fraktion609", k.field());
+  k.click("no");
+  const dialog = (q, event = "QUEST_PROGRESS") => { env.exec(`Mock.questWindow = ${luaLit(q)}`); env.fire(event); };
+  const hand = (q, gain) => {
+    dialog(q);
+    dialog({ ...q, items: [] }, "QUEST_COMPLETE");
+    k.addVal(529, gain);
+    env.fire("QUEST_TURNED_IN", q.questID, 0, 0);
+    env.advance(4);
+    k.settle();
+  };
+  const Q1 = { questID: 5001, title: "Lieferung", items: [{ id: 7777, count: 5, name: "Eisenerz-Test" }] };
+  hand(Q1, 100);
+  same("X31 echte Abgabe: nach der ersten noch keine Frage", [k.shown(), k.asked()], [false, [609, 729]]);
+  hand(Q1, 120);
+  ok("X31 echte Abgabe: nach der zweiten steht das Feld mit Eisenerz", k.shown() && k.field().title === "Fraktion529" && /Eisenerz-Test/.test(k.field().calc || ""), k.field());
+  k.click("no");
+
+  // --- Zwei Fraktionen nacheinander, keine doppelt ---
+  k.reset();
+  env.exec(`${REC}.repGains = { kills = { [529] = { { gain = 100, n = 10, standing = 4, at = 1 } }, [609] = { { gain = 100, n = 12, standing = 4, at = 1 } } }, turnins = {} }`);
+  k.consider(null, "kills");
+  same("X31 zwei Fraktionen: die erste steht da, die zweite wartet", [k.field().title, k.queue(), k.asked()], ["Fraktion529", 1, [529]]);
+  k.consider(609, "kills");
+  k.consider(529, "kills");
+  same("X31 dieselben Auslöser noch einmal: keine doppelte Frage in der Warteschlange", [k.queue(), k.field().title], [1, "Fraktion529"]);
+  k.click("no");
+  same("X31 nach der Antwort kommt die zweite sofort", [k.field().title, k.queue(), k.asked()], ["Fraktion609", 0, [529, 609]]);
+  k.click("yes");
+  same("X31 beide beantwortet: nur für die zweite ein Ziel", [k.shown(), k.goals(529), k.goals(609)], [false, [], [{ span: "long", target: 8 }]]);
+
+  // --- Fehler von Goals.create ---
+  k.reset();
+  k.kills(529, 10);
+  env.exec("Mock.origCreate = ns.Goals.create ns.Goals.create = function(f) if f.dryRun then return Mock.origCreate(f) end return nil, 'goalErrNoValue' end");
+  k.consider(null, "kills");
+  k.click("yes");
+  same("X31 Anlegen schlägt fehl: der verständliche Text steht in der Meldung, kein Ziel", [env.ev("ns.Toast.noteUi.text:GetText()"), k.goals(529), k.shown()], [env.ev("ns.Goals.errorText('goalErrNoValue')"), [], false]);
+  env.exec("ns.Goals.create = function(f) if f.dryRun then return nil, 'goalErrKind' end return Mock.origCreate(f) end");
+  k.reset();
+  k.kills(529, 10);
+  k.consider(null, "kills");
+  same("X31 Goals.create lehnt (dryRun) ab: keine Frage, nicht gemerkt", [k.shown(), k.asked()], [false, []]);
+  env.exec("ns.Goals.create = Mock.origCreate");
+
+  // --- Einstellung aus, schreibgeschützt, beschädigte Daten ---
+  k.reset();
+  k.kills(529, 10);
+  env.exec("ns.RepOffer.set(false)");
+  k.consider(null, "kills");
+  same("X31 Einstellung aus: keine Frage, Diagnose zeigt enabled=false", [k.shown(), k.asked(), k.diag().detail], [false, [], "enabled=false asked=0 queue=0 visible=false"]);
+  env.exec("ns.RepOffer.set(true)");
+  k.consider(null, "kills");
+  ok("X31 wieder an: die Frage kommt", k.shown());
+  env.exec("ns.RepOffer.set(false)");
+  same("X31 Ausschalten schließt ein offenes Feld und leert die Warteschlange", [k.shown(), k.queue(), env.ev("ns.db.settings.repOffer")], [false, 0, false]);
+  env.exec("ns.RepOffer.set(true)");
+  k.reset();
+  k.kills(529, 10);
+  env.exec("ns.dbReadOnly = true");
+  k.consider(null, "kills");
+  same("X31 schreibgeschützter Speicher: keine Frage, nichts geschrieben", [k.shown(), env.ev(`${REC}.repOffer == nil`)], [false, true]);
+  env.exec("ns.dbReadOnly = false");
+  k.reset();
+  env.exec(`${REC}.repOffer = "kaputt" ${REC}.repGains = { kills = "x", turnins = 5 } ${REC}.bg = 3`);
+  for (const [id, why] of [[null, "kills"], [529, "kills"], [null, "turn"], [729, "match"]]) k.consider(id, why);
+  same("X31 beschädigte Daten: kein Fehler, keine Frage", [k.shown(), k.asked()], [false, []]);
+  env.exec(`${REC}.repGains = { kills = { [529] = { "x", { gain = "a", n = 10 }, { gain = 100, n = 10, standing = 4, at = 1 } } }, turnins = { [529] = "x" } }`);
+  k.consider(null, "kills");
+  same("X31 beschädigte Daten mit einem gültigen Eintrag: Frage, der Speicher wird repariert", [k.shown(), k.asked()], [true, [529]]);
+  k.click("no");
+  k.reset();
+  env.exec(`${REC}.repGains = { kills = { [529] = { { gain = 100, n = 10, standing = 4, at = 1 } } } }`);
+  k.setReps([FACT(609), { name: "Kaputt", factionID: 529, standing: "x", value: 0 }]);
+  k.consider(null, "kills");
+  same("X31 Stufe nicht lesbar (Text statt Zahl): keine Frage", [k.shown(), k.asked()], [false, []]);
+
+  // --- Texte in allen sechs Sprachen: Muster, Länge, passen ins Feld; Sprachwechsel bei offenem Feld ---
+  k.reset();
+  k.kills(529, 10);
+  k.consider(null, "kills");
+  let previous = null;
+  for (const lang of LANGS) {
+    env.exec(`ns.setLanguage("${lang}")`);
+    const f = k.field();
+    same(`X31 Sprachumstellung (${lang}): das offene Feld zeigt sofort die neuen Texte`, [f.ask, f.yes, f.no], [k.ask(), env.ev("ns.L.repOfferYes"), env.ev("ns.L.repOfferNo")]);
+    if (previous) ok(`X31 Sprachumstellung (${lang}): kein alter Text bleibt stehen`, f.ask !== previous.ask && f.yes !== previous.yes, [f, previous]);
+    previous = f;
+    const bad = env.ev(`Mock.checkInner(ns.RepOffer.ui.frame, ns.RepOffer.ui.frame, { x1 = 0, x2 = ns.RepOffer.ui.frame._w, y1 = 0, y2 = ns.RepOffer.ui.frame._h })`);
+    same(`X31 (${lang}) Texte und Knöpfe liegen im Feld`, bad, []);
+    const g = env.ev(`(function() local u = ns.RepOffer.ui local t, c, a, y, n = Mock.rectOf(u.title), Mock.rectOf(u.calc), Mock.textRectOf(u.ask), Mock.rectOf(u.yes), Mock.rectOf(u.no)
+      local cr = Mock.textRectOf(u.calc) return { calcBottom = cr.y + cr.h, askTop = a.y, askBottom = a.y + a.h, yesTop = y.y, noTop = n.y, titleBottom = t.y + t.h, calcTop = cr.y, lines = u.ask:GetStringHeight(), yesRight = y.x + y.w, noLeft = n.x } end)()`);
+    ok(`X31 (${lang}) Titel, Rechnung, Satz und Knöpfe überdecken sich nicht`, g.titleBottom <= g.calcTop + 1 && g.calcBottom <= g.askTop + 1 && g.askBottom <= g.yesTop + 1 && g.yesRight <= g.noLeft, g);
+    ok(`X31 (${lang}) der Satz hat höchstens drei Zeilen`, g.lines <= 3 * 15, g);
+    const texts = env.ev("{ ns.L.repOfferAsk, ns.L.repOfferDone, ns.L.repOfferLater, ns.L.setRepOffer, ns.L.setRepOfferWhy }");
+    ok(`X31 Texte (${lang}) vorhanden mit Platzhaltern`, texts.every((x) => typeof x === "string" && x.length > 0 && !/^\[/.test(x)) && /%s/.test(texts[0]) && /%s/.test(texts[1]) && /%s/.test(texts[2]), texts);
+    ok(`X31 Einstellung (${lang}): Name und Satz sind kurz (Satz höchstens 70 Zeichen)`, texts[3].length <= 40 && texts[4].length <= 70, [texts[3].length, texts[4].length]);
+    // die Meldung nach dem Anlegen passt mit jedem Namen des Katalogs in eine Zeile des Meldungsfelds
+    const longest = env.ev(`(function() local best, w = "", 0 for _, entry in ipairs(ns.Factions.list) do local n = ns.Factions.name(entry) local t = string.format(ns.L.repOfferDone, n) if ns.textLength(t) > w then best, w = t, ns.textLength(t) end end return best end)()`);
+    env.exec(`ns.Toast.note(${JSON.stringify(longest)})`);
+    env.advance(5);
+    const fit = env.ev(`(function() local fs = ns.Toast.noteUi.text return { w = fs:GetStringWidth(), room = fs._w } end)()`);
+    ok(`X31 Meldung (${lang}) passt mit dem längsten Katalognamen in eine Zeile`, fit.w <= fit.room, [longest, fit]);
+  }
+  env.exec("ns.setLanguage('de')");
+  k.click("no");
+
+  // --- Einstellung im Fenster (Veredelt, Seite "Erinnerungen & Hilfen") ---
+  const m2 = neuerMock(env.variant, null, { before: "Mock.renderAids()" });
+  m2.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de') ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton) local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
+  const S = "ns.Hub.ui.settings";
+  same("X31 Einstellung: Name und Satz stehen da", m2.ev(`{ ${S}.labels.repOffer:GetText(), ${S}.whys.repOffer:GetText() }`), ["Ruf-Ziel vorschlagen", "Fragt einmal je Fraktion, ob GoalHub das Ruf-Ziel anlegen soll."]);
+  same("X31 Einstellung: Standard an, Zähler am Lesezeichen 19", [m2.ev(`${S}.repOffer:GetChecked()`), m2.ev("ns.db.settings.repOffer == nil"), m2.ev(`${S}.pageTabs[2].goalhubLabel:GetText()`)], [true, true, "Erinnerungen & Hilfen (19)"]);
+  m2.exec(`${S}.repOffer._scripts.OnClick(${S}.repOffer)`);
+  same("X31 Klick schaltet ab: gespeichert, Haken aus", m2.ev(`{ ns.RepOffer.enabled(), ns.db.settings.repOffer, ${S}.repOffer:GetChecked() }`), [false, false, false]);
+  m2.exec(`${S}.repOffer._scripts.OnClick(${S}.repOffer)`);
+  same("X31 Klick schaltet wieder an", m2.ev("ns.RepOffer.enabled()"), true);
+  const rec2 = "ns.db.chars[ns.charKey()]";
+  m2.exec(`Mock.world.reputations = ${luaLit([FACT(529)])} Mock.world.reputationsById = { [529] = Mock.world.reputations[1] } Mock.fire("UPDATE_FACTION") Mock.advance(2) ${rec2}.repGains = { kills = { [529] = { { gain = 100, n = 10, standing = 4, at = 1 } } } } ns.RepOffer.consider(nil, "kills") Mock.advance(3)`);
+  ok("X31 Fenster: ein offenes Feld wird mit dem Haken geschlossen", m2.ev("ns.RepOffer.ui.frame:IsShown()") === true);
+  m2.exec(`${S}.repOffer._scripts.OnClick(${S}.repOffer)`);
+  same("X31 Fenster: Haken aus schließt das offene Feld", m2.ev("ns.RepOffer.ui.frame:IsShown()"), false);
+  for (const lang of LANGS) {
+    m2.exec(`ns.setLanguage("${lang}") ns.Hub.refreshMenu()`);
+    ok(`X31 Einstellung (${lang}) hat Name und Satz`, m2.ev(`${S}.labels.repOffer:GetText()`) !== "" && m2.ev(`${S}.whys.repOffer:GetText()`) !== "");
+    const h = m2.ev("ns.Hub.ui.menu._h");
+    ok(`X31 Einstellungen (${lang}) bleiben samt Rahmen in 768 Punkten`, h + 32 <= 768, h);
+  }
+  m2.exec("ns.setLanguage('de') ns.Hub.ui.menu:Hide()");
+  m2.clean("X31 Einstellung");
+
+  // --- Alle vier Aussehen: Feld, Anordnung zu den anderen Meldungen, Klick ---
+  for (const look of [null, "book", "warm", "classic"]) {
+    const e = neuerMock(env.variant, look, { before: "Mock.renderAids()" });
+    const tag = `X31 ${look ?? "refined"}`;
+    e.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de')");
+    e.exec(D101_GEOM);
+    barOff(e);
+    const kk = kit(e);
+    kk.setReps([FACT(529), FACT(609)]);
+    e.exec(`${REC}.repGains = { kills = { [529] = { { gain = 100, n = 10, standing = 4, at = 1 } } } }`);
+    // die anderen Meldungen sichtbar machen: Hinweis, "Ziel erreicht", kleine Meldung
+    e.exec(`ns.Toast.note("Eine kleine Meldung") ns.Toast.goal("Ziel erreicht: Probe", "Probe")`);
+    kk.consider(null, "kills");
+    ok(`${tag}: das Feld steht (Aussehen ${e.ev("ns.Theme.look()")})`, kk.shown(), kk.field());
+    same(`${tag}: Rahmenname und Rahmenart`, e.ev("{ ns.RepOffer.ui.frame:GetName(), ns.RepOffer.ui.frame._strata }"), ["GoalHubRepOffer", "HIGH"]);
+    const rects = e.ev(`(function() local out = {} local function put(name, f) if f and f:IsShown() then local r = Mock.rectOf(f) out[name] = { x = r.x, y = r.y, w = r.w, h = r.h } end end
+      put("offer", ns.RepOffer.ui.frame) put("note", ns.Toast.noteUi.frame) put("goal", ns.Toast.goalUi.frame) put("toast", _G.GoalHubToast)
+      out.toast = out.toast or { x = 683 - 190, y = 90, w = 380, h = 44 } return out end)()`);
+    const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const other of ["note", "goal", "toast"]) {
+      ok(`${tag}: das Feld überlappt die Meldung '${other}' nicht`, rects[other] && !meet(rects.offer, rects[other]), [rects.offer, rects[other]]);
+    }
+    ok(`${tag}: das Feld liegt oben in der Mitte (waagerecht mittig, obere Hälfte)`, Math.abs(rects.offer.x + rects.offer.w / 2 - 683) < 1 && rects.offer.y < 384, rects.offer);
+    same(`${tag}: Texte und Knöpfe liegen im Feld`, e.ev(`Mock.checkInner(ns.RepOffer.ui.frame, ns.RepOffer.ui.frame, { x1 = 0, x2 = ns.RepOffer.ui.frame._w, y1 = 0, y2 = ns.RepOffer.ui.frame._h })`), []);
+    same(`${tag}: kein Fang der Tastatur`, e.ev("{ ns.RepOffer.ui.frame._keyboard == true, ns.RepOffer.ui.frame._scripts.OnKeyDown ~= nil }"), [false, false]);
+    kk.click("yes");
+    same(`${tag}: Klick legt genau ein Ziel an, Feld zu`, [kk.goals(529), kk.shown()], [[{ span: "long", target: 8 }], false]);
+    e.clean(tag);
+  }
+
+  env.clean("X31 Ruf-Ziel vorschlagen gesamt");
 }
 
 
@@ -23619,6 +24018,7 @@ const PLAN = [
   [ablaufX27_Schlachtfelder, BOTH],
   [ablaufX28_RufRechner, BOTH],
   [ablaufX29_Wuerfelzaehler, BOTH],
+  [ablaufX31_RufZielVorschlag, BOTH],
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],

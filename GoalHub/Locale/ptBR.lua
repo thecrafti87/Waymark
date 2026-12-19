@@ -2610,6 +2610,14 @@ local pt = {
   -- Contador de dados (0.29.0)
   setLoot = "Contador de dados",
   setLootWhy = "Mostra na janela de dados quantos escolheram Necessidade e Ganância.",
+  -- Sugerir meta de reputação (0.30.0)
+  setRepOffer = "Sugerir meta de reputação",
+  setRepOfferWhy = "Pergunta uma vez por facção se o GoalHub deve criar a meta.",
+  repOfferAsk = "Criar a meta de reputação até %s? Assim o número fica sempre na sua barra.",
+  repOfferYes = "Criar meta",
+  repOfferNo = "Não, obrigado",
+  repOfferDone = "Meta criada: %s",
+  repOfferLater = "Tudo bem, o GoalHub não pergunta de novo sobre %s. Com /goalhub goal você cria a meta de reputação quando quiser.",
   helpLoot = "/goalhub roll: mostra se o contador de dados está ligado e os últimos sorteios com os nomes.",
   lootCounts = "Necessidade %s · Ganância %s",
   lootTipNeed = "Necessidade (%d)",

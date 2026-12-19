@@ -295,6 +295,10 @@ local function report(rec, factionID, gain)
   else
     ns.print(string.format(L.bgRunDone, Battlegrounds.name(bg), ns.formatNumber(gain), standing))
   end
+  -- 0.30.0: nach einem gemessenen Match einmal fragen, ob GoalHub das Ruf-Ziel anlegen soll (Goals/RepOffer.lua); stört die Messung nie
+  if ns.RepOffer then
+    ns.safe("repoffer:match", ns.RepOffer.consider, factionID, "match")
+  end
 end
 
 -- Gleicht den gespeicherten Lauf mit der Wirklichkeit ab. Ohne Gedächtnis: alles wird aus dem Speicher, dem Ort und dem Ruf neu beurteilt,
