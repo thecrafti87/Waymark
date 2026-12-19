@@ -373,6 +373,15 @@ local function stepLootRolls()
   end
 end
 
+-- 0.30.0: Ruf-Ziel vorschlagen (an, wie oft gefragt, Warteschlange, Feld zu sehen)
+local function stepRepOffer()
+  if ns.RepOffer then
+    add("rep:offer", "open", ns.RepOffer.summary())
+  else
+    add("rep:offer", "missing", "RepOffer")
+  end
+end
+
 local function stepErrors()
   local labels = {}
   for label in pairs(ns.lastErrors) do
@@ -424,6 +433,7 @@ local STEPS = {
   { "battlegrounds", stepBattlegrounds },
   { "repgains", stepRepGains },
   { "lootrolls", stepLootRolls },
+  { "repoffer", stepRepOffer },
   { "showcase", stepShowcase },
   { "errors", stepErrors },
 }

@@ -2615,6 +2615,14 @@ local de = {
   -- Würfelzähler (0.29.0)
   setLoot = "Würfelzähler",
   setLootWhy = "Zeigt am Würfelfenster, wie viele Bedarf und Gier gewählt haben.",
+  -- Ruf-Ziel vorschlagen (0.30.0)
+  setRepOffer = "Ruf-Ziel vorschlagen",
+  setRepOfferWhy = "Fragt einmal je Fraktion, ob GoalHub das Ruf-Ziel anlegen soll.",
+  repOfferAsk = "Ruf-Ziel bis %s anlegen? Dann steht die Zahl immer in deiner Leiste.",
+  repOfferYes = "Als Ziel anlegen",
+  repOfferNo = "Nein danke",
+  repOfferDone = "Ruf-Ziel angelegt: %s",
+  repOfferLater = "Alles klar, GoalHub fragt bei %s nicht noch einmal. Mit /goalhub ziel legst du das Ruf-Ziel jederzeit an.",
   helpLoot = "/goalhub wurf: zeigt, ob der Würfelzähler an ist, und die letzten Würfe mit den Namen.",
   lootCounts = "Bedarf %s · Gier %s",
   lootTipNeed = "Bedarf (%d)",
@@ -5240,6 +5248,14 @@ local en = {
   -- Roll counter (0.29.0)
   setLoot = "Roll counter",
   setLootWhy = "Shows at the roll window how many chose Need and Greed.",
+  -- Suggest reputation goal (0.30.0)
+  setRepOffer = "Suggest reputation goal",
+  setRepOfferWhy = "Asks once per faction whether GoalHub should set the reputation goal.",
+  repOfferAsk = "Set a reputation goal up to %s? Then the number is always in your bar.",
+  repOfferYes = "Set as goal",
+  repOfferNo = "No thanks",
+  repOfferDone = "Reputation goal set: %s",
+  repOfferLater = "Okay, GoalHub won't ask again for %s. You can set the reputation goal any time with /goalhub goal.",
   helpLoot = "/goalhub roll: shows whether the roll counter is on, and the latest rolls with the names.",
   lootCounts = "Need %s · Greed %s",
   lootTipNeed = "Need (%d)",

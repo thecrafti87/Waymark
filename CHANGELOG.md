@@ -4,6 +4,14 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.30.0 – 19.12.2026 – Marken zählen mit, Ruf-Ziel mit einem Klick
+
+- Beim Schlachtfeld-Ruf rechnet GoalHub jetzt die Marken in deinen Taschen mit: „noch ca. 42 AVs bis Ehrfürchtig (mit Marken 38)“. Reichen sie ganz, steht dort „genug Marken in den Taschen“ und wie viele Abgaben es noch sind. Der Tooltip zeigt die Rechnung.
+- Wie viel Ruf eine Abgabe bringt, misst GoalHub selbst: Gib dieselben Marken zweimal außerhalb des Schlachtfelds ab, jeweils mit kurzem Abstand. Gibt es mehrere Abgaben, zählt die mit dem meisten Ruf, nie alle zusammen. Marken aus künftigen Matches sind nicht eingerechnet.
+- Ruf-Ziel mit einem Klick: Nach einem Schlachtfeld, nach 10 gemessenen Ruf-Gegnern oder nach zwei gleichen Abgaben fragt GoalHub einmal je Fraktion, ob es das Ziel bis Ehrfürchtig anlegen soll. Danach steht die Zahl in deiner Leiste. Im Kampf und im Schlachtfeld bleibt die Frage zu und kommt danach.
+- Abschalten kannst du die Frage im Aussehen „Veredelt“ unter Einstellungen, „Erinnerungen & Hilfen“, „Ruf-Ziel vorschlagen“. Alle Texte gibt es in allen sechs Sprachen.
+- Nur außerhalb des Spiels geprüft. Offen ist vor allem, ob Marken in Forever Gegenstände sind. Sind sie eine Währung, rechnet GoalHub sie noch nicht mit; `/goalhub diagnose` zeigt das in der Zeile `rep:gains` bei `currencies`.
+
 ## 0.29.0 – 18.12.2026 – Wie viele würfeln Bedarf, wie viele Gier?
 
 - Am Würfelfenster des Spiels steht jetzt am Bedarf-Knopf und am Gier-Knopf eine kleine Zahl: so viele aus deiner Gruppe haben das schon gewählt. Mit der Maus auf dem Knopf siehst du die Namen, dazu wer gepasst und wer noch nicht gewählt hat.
