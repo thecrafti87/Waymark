@@ -382,6 +382,15 @@ local function stepRepOffer()
   end
 end
 
+-- 0.31.0: Klippen-Hilfe für Jäger (an, Jäger, Zauber, Schnittstellen, Klippen, Taste, Begleiter)
+local function stepPetCliff()
+  if ns.PetCliff then
+    add("pet:cliff", "open", ns.PetCliff.summary())
+  else
+    add("pet:cliff", "missing", "PetCliff")
+  end
+end
+
 local function stepErrors()
   local labels = {}
   for label in pairs(ns.lastErrors) do
@@ -434,6 +443,7 @@ local STEPS = {
   { "repgains", stepRepGains },
   { "lootrolls", stepLootRolls },
   { "repoffer", stepRepOffer },
+  { "petcliff", stepPetCliff },
   { "showcase", stepShowcase },
   { "errors", stepErrors },
 }

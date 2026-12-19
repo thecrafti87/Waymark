@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.30.0"
+ns.version = "0.31.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -411,6 +411,7 @@ local function defaults()
     recipes = {}, -- 0.16.1: Rezepte aus dem eigenen Berufsfenster (siehe Snapshot.lua, readers.recipeBook), kontoweit, höchstens 1500
     vendorsSeen = {}, -- beim Besuch gemerkte Munitionshändler (Reminders/AmmoMemory.lua), kontoweit
     vendorsForgotten = {}, -- vom Spieler vergessene Händler
+    petCliffs = {}, -- 0.31.0: gemerkte Klippen { map, x, y, zone, at } (PetCliff.lua), kontoweit, höchstens 100
     shopping = {},
     dismissed = {},
     chars = {},
@@ -540,6 +541,7 @@ local function showHelp()
   ns.print(L.helpBg)
   ns.print(L.helpRep)
   ns.print(L.helpLoot)
+  ns.print(L.helpCliff)
   ns.print(L.helpHelp)
 end
 
@@ -578,6 +580,9 @@ function ns.handleSlash(message)
   elseif word == "wurf" or word == "wuerfel" or word == "würfel" or word == "loot" or word == "roll" then
     -- 0.29.0: ob der Würfelzähler an ist und die letzten Würfe dieser Sitzung (liest nichts vom Spiel, geht auch im Kampf)
     ns.LootRolls.command()
+  elseif word == "klippe" or word == "cliff" then
+    -- 0.31.0: Klippen-Hilfe für Jäger (PetCliff.lua): Zustand, Klippe merken oder vergessen, an oder aus
+    ns.PetCliff.command(string.match(tostring(message or ""), "^%s*%S+%s+(%S+)"))
   elseif word == "ziel" or word == "goal" then
     -- Öffnet den Ablauf "Ziel hinzufügen" (drei Schritte)
     ns.GoalWizard.open()
@@ -640,6 +645,8 @@ function ns.applyBindingNames()
   _G.BINDING_NAME_GOALHUB_HUB = L.bindingHub
   _G.BINDING_NAME_GOALHUB_BAR = L.bindingBar
   _G.BINDING_NAME_GOALHUB_FARM = L.bindingFarm
+  -- 0.31.0: die Taste für den Knopf "Begleiter freigeben oder rufen" (Bindings.xml, PetCliff.lua)
+  _G["BINDING_NAME_CLICK GoalHubPetButton:LeftButton"] = L.bindingPet
 end
 
 -- Was eine Taste auslöst. Läuft geschützt; im Kampf öffnet das Fenster nicht (Hub.toggle prüft das selbst).

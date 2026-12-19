@@ -409,7 +409,8 @@ local ALLOWED = {
   Button = union(FRAME, list([[SetText GetText SetNormalFontObject SetHighlightFontObject SetDisabledFontObject
     SetFontString GetFontString RegisterForClicks Click SetNormalTexture SetPushedTexture SetHighlightTexture
     SetDisabledTexture GetNormalTexture GetPushedTexture GetHighlightTexture GetDisabledTexture Enable Disable
-    IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetMotionScriptsWhileDisabled]])),
+    IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetMotionScriptsWhileDisabled
+    SetAttribute GetAttribute]])),
   FontString = union(REGION, list([[SetText GetText SetFont SetFontObject SetJustifyH SetJustifyV SetTextColor
     SetShadowColor SetShadowOffset SetWordWrap SetMaxLines SetNonSpaceWrap GetStringWidth GetStringHeight GetFont
     SetSpacing SetFormattedText GetUnboundedStringWidth GetWrappedWidth]])),
@@ -426,7 +427,7 @@ local ALLOWED = {
     SetFontString GetFontString RegisterForClicks Click SetNormalTexture SetPushedTexture SetHighlightTexture
     SetDisabledTexture GetNormalTexture GetPushedTexture GetHighlightTexture GetDisabledTexture Enable Disable
     IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetChecked GetChecked
-    SetCheckedTexture GetCheckedTexture SetDisabledCheckedTexture]])),
+    SetCheckedTexture GetCheckedTexture SetDisabledCheckedTexture SetAttribute GetAttribute]])),
   EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HasFocus HighlightText SetCursorPosition SetAutoFocus SetFontObject
     SetMaxLetters SetTextInsets Insert SetMultiLine]])),
   AnimationGroup = list([[CreateAnimation Play Stop Pause IsPlaying SetToFinalAlpha SetLooping SetScript]]),
@@ -512,6 +513,17 @@ function frameMethods:RegisterEvent(event)
   end
   self._events[event] = true
 end
+
+-- 0.31.0 (Klippen-Hilfe): Attribute sicherer Knöpfe. Im Kampf dürfen sie nicht gesetzt werden (das Spiel sperrt es); jeder Aufruf wird gezählt.
+function frameMethods:SetAttribute(key, value)
+  self._attrs = self._attrs or {}
+  self._attrs[key] = value
+  M.attrCalls = (M.attrCalls or 0) + 1
+  if self._secure and W.inCombat then
+    violation("SetAttribute im Kampf an " .. tostring(self._name))
+  end
+end
+function frameMethods:GetAttribute(key) return self._attrs and self._attrs[key] end
 
 function frameMethods:UnregisterEvent(event) self._events[event] = nil end
 function frameMethods:UnregisterAllEvents() self._events = {} end
@@ -889,6 +901,11 @@ local function createFrame(kind, name, parent, template)
     error("CreateFrame: unbekannte Frame-Art PlayerModel", 2)
   end
   local frame = newObject(kind, name)
+  if type(template) == "string" and string.find(template, "Secure", 1, true) then
+    frame._secure = true
+    M.secureFrames = (M.secureFrames or 0) + 1
+    if W.inCombat then violation("Sicheren Knopf im Kampf angelegt: " .. tostring(name)) end
+  end
   frame._backdrop = type(template) == "string" and string.find(template, "BackdropTemplate", 1, true) ~= nil
   frame._parent = parent
   M.frames[#M.frames + 1] = frame
@@ -1919,7 +1936,8 @@ end
 -- Aufrufe, die GoalHub NIE machen darf: jeder Aufruf ist ein Verstoß
 function M.installForbidden()
   for _, name in ipairs({ "SendMail", "DeleteCursorItem", "DeleteInboxItem", "TakeInboxItem", "TakeInboxMoney",
-    "AutoLootMailItem", "PickupPlayerMoney", "SetSendMailMoney", "SetSendMailCOD", "AcceptTrade", "InitiateTrade" }) do
+    "AutoLootMailItem", "PickupPlayerMoney", "SetSendMailMoney", "SetSendMailCOD", "AcceptTrade", "InitiateTrade",
+    "PetAbandon", "PetDismiss" }) do
     _G[name] = function(...)
       if M.playerAction and M["real" .. name] then
         return M["real" .. name](...) -- der Spieler selbst klickt (Probelauf), nicht GoalHub
@@ -2976,7 +2994,7 @@ local function installFarm()
   -- C_NamePlate nicht; M.platesSecret: die Liste ist geheim. M.cvars: Einstellungen für GetCVar. M.freeSlots: Antwort von GetContainerNumFreeSlots je Tasche.
   M.subzone, M.plates, M.platesMissing, M.platesSecret, M.cvars, M.freeSlots = "", {}, false, false, { nameplateShowEnemies = "1" }, {}
   function GetSubZoneText() read() return M.subzone end
-  function UnitExists(unit) read() return M.units[unit] ~= nil end
+  function UnitExists(unit) if unit == "pet" then M.cliffReads = (M.cliffReads or 0) + 1 else read() end return M.units[unit] ~= nil end
   local function flagOf(unit, key)
     local u = M.units[unit]
     if u and u.secretFlags then return M.secret() end
@@ -2985,7 +3003,7 @@ local function installFarm()
   function UnitIsPlayer(unit) read() return flagOf(unit, "player") end
   function UnitInParty(unit) read() return flagOf(unit, "party") end
   function UnitInRaid(unit) read() local u = M.units[unit] if u and u.raid then return 0 end return nil end
-  function UnitIsDead(unit) read() return flagOf(unit, "dead") end
+  function UnitIsDead(unit) if unit == "pet" then M.cliffReads = (M.cliffReads or 0) + 1 else read() end return flagOf(unit, "dead") end
   function UnitIsTapDenied(unit) read() return flagOf(unit, "tapped") end
   function UnitIsUnit(a, b)
     read()
@@ -3113,6 +3131,32 @@ local function installSocialApi(variant, opts)
   end
 end
 
+-- 0.31.0 (Klippen-Hilfe für Jäger): Fallen, Reiten, Flug, Schwimmen, Tastenbelegung. Die Lesezugriffe des Wächters zählen in M.cliffReads (nicht in
+-- M.reads: der Wächter läuft bei Jägern im Takt, Tests mit "0 Lesezugriffe" über Zeitfenster bleiben so aussagekräftig; im Kampf muss M.cliffReads trotzdem stehen).
+-- M.falling / M.mounted / M.onTaxi / M.flying / M.swimming (true/false/"secret"), M.bindings = { [aktion] = { taste1, taste2 } }, M.noCliffApi: die Funktionen fehlen.
+local function installCliff(opts)
+  M.falling, M.mounted, M.onTaxi, M.flying, M.swimming = false, false, false, false, false
+  M.bindings, M.cliffReads = {}, 0
+  if opts.noCliffApi then return end
+  local function flagOfCliff(v)
+    M.cliffReads = (M.cliffReads or 0) + 1
+    if v == "secret" then return M.secret() end
+    return v == true
+  end
+  function IsFalling() return flagOfCliff(M.falling) end
+  function IsMounted() return flagOfCliff(M.mounted) end
+  function UnitOnTaxi() return flagOfCliff(M.onTaxi) end
+  function IsFlying() return flagOfCliff(M.flying) end
+  function IsSwimming() return flagOfCliff(M.swimming) end
+  function GetBindingKey(action)
+    M.cliffReads = (M.cliffReads or 0) + 1
+    local keys = M.bindings[action]
+    if not keys then return nil end
+    return keys[1], keys[2]
+  end
+  function GetBindingText(key) return "<" .. tostring(key) .. ">" end
+end
+
 function M.setup(variant, opts)
   opts = opts or {}
   M.variant, M.opts = variant, opts
@@ -3188,6 +3232,7 @@ function M.setup(variant, opts)
     return font
   end
   M.installForbidden()
+  if variant ~= "nothing" then installCliff(opts) end
   M.installMerchantAndMail(opts)
   installIssecret()
   installFarm()

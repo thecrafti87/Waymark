@@ -3007,6 +3007,14 @@ local function toggleRepOffer()
   Hub.refreshMenu()
 end
 
+-- 0.31.0: Klippen-Hilfe für Jäger (Einstellung ns.db.settings.petCliff, siehe PetCliff.lua); Ausschalten schließt ein offenes Feld, die Taste bleibt nutzbar
+local function togglePetCliff()
+  if ns.PetCliff then
+    ns.PetCliff.set(not ns.PetCliff.enabled())
+  end
+  Hub.refreshMenu()
+end
+
 local function toggleMinimap()
   local minimap = settings().minimap
   minimap.hide = not minimap.hide
@@ -3442,6 +3450,7 @@ local function buildRefinedMenu()
   end
   -- 0.30.0: Ruf-Ziel vorschlagen steht unter den Erinnerungen (die Spalte rechts ist schon voll, die Seite muss in 768 Punkte passen)
   set.repOffer = checkRow(reminders, "repOffer", toggleRepOffer, nil)
+  set.petCliff = checkRow(reminders, "petCliff", togglePetCliff, nil)
   local wideW = SET_W - 3 * SET_PAD - narrow
   local helpSheet = sheet(2, 2 * SET_PAD + narrow, wideW)
   local colW = math.floor((wideW - 48) / 2)
@@ -3503,7 +3512,7 @@ end
 -- Die Sätze und Überschriften, die es nur im Fenster von "Veredelt" gibt
 local function refreshRefinedMenu(set)
   set.pageTabs[1].goalhubLabel:SetText(L.setPageWindow)
-  set.pageTabs[2].goalhubLabel:SetText(string.format(L.setPageHelps, #REMINDERS + #ACTS + 7))
+  set.pageTabs[2].goalhubLabel:SetText(string.format(L.setPageHelps, #REMINDERS + #ACTS + 8))
   set.toolsHeading:SetText(L.setTools)
   set.roleLabel:SetText(L.setRoleLabel) -- hier kurzer Name, der Satz steht wie bei allen anderen darunter
   set.whys.language:SetText(L.menuLanguageTip)
@@ -3598,6 +3607,11 @@ function Hub.refreshMenu()
     set.labels.repOffer:SetText(L.setRepOffer)
     setChecked(set.repOffer, ns.RepOffer ~= nil and ns.RepOffer.enabled())
     set.whys.repOffer:SetText(L.setRepOfferWhy)
+  end
+  if set.petCliff then
+    set.labels.petCliff:SetText(L.setPetCliff)
+    setChecked(set.petCliff, ns.PetCliff ~= nil and ns.PetCliff.enabled())
+    set.whys.petCliff:SetText(L.setPetCliffWhy)
   end
   setButtonText(set.goalsButton, L.gsOpen)
   -- 0.16.2: die Rolle der Bewertung stellst du nur noch bei "Deine Charaktere" im Reiter Stand ein; hier steht der Verweis dorthin

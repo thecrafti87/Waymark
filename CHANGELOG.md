@@ -4,6 +4,16 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.31.0 – 19.12.2026 – Klippen-Hilfe für Jäger
+
+- Springst du mit Begleiter von einer Klippe, läuft er sonst den langen Weg außen herum und zieht Gegner. Dafür gibt es jetzt eine Taste: Sie gibt dein Tier frei, ruft es zurück oder belebt es wieder, wenn es tot ist. Im Kampf gibt sie es nicht frei.
+- Die Taste belegst du einmal selbst: Tastenbelegung des Spiels, Gruppe GoalHub, „Begleiter freigeben oder rufen“.
+- Klippen merken: Nach einem tiefen Sprung mit Begleiter fragt GoalHub, ob es die Absprungstelle merken soll. Kommst du mit Begleiter wieder in die Nähe, steht dort „Klippe voraus“ und die Taste.
+- Nach der Landung erinnert dich GoalHub, wenn dein Tier noch weg ist.
+- GoalHub kennt keine Höhe. Der Hinweis kann deshalb auch unten am Fuß einer Klippe kommen. „Stelle vergessen“ löscht sie wieder.
+- `/goalhub klippe` zeigt den Zustand; „merken“, „weg“, „an“ oder „aus“ dahinter steuert die Hilfe. Im Aussehen „Veredelt“ gibt es dafür auch einen Schalter unter „Erinnerungen & Hilfen“.
+- Nur außerhalb des Spiels geprüft. `/goalhub diagnose` zeigt in der Zeile `pet:cliff`, ob das Spiel Zauber, Sturz und Position meldet.
+
 ## 0.30.0 – 19.12.2026 – Marken zählen mit, Ruf-Ziel mit einem Klick
 
 - Beim Schlachtfeld-Ruf rechnet GoalHub jetzt die Marken in deinen Taschen mit: „noch ca. 42 AVs bis Ehrfürchtig (mit Marken 38)“. Reichen sie ganz, steht dort „genug Marken in den Taschen“ und wie viele Abgaben es noch sind. Der Tooltip zeigt die Rechnung.

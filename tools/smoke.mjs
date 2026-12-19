@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.30.0");
+  same("Version", env.ev("ns.version"), "0.31.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.30\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.31\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "XpSources.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Goals/RepOffer.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Goals/RepOffer.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "PetCliff.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -8582,14 +8582,14 @@ function ablaufB6_Tasten(env) {
   if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   const xml = fs.readFileSync(path.join(addonDir, "Bindings.xml"), "utf8");
   const bindings = [...xml.matchAll(/<Binding\s+name="([^"]+)"(?:\s+header="([^"]+)")?[^>]*>([\s\S]*?)<\/Binding>/g)].map((m) => ({ name: m[1], header: m[2] ?? null, body: m[3].trim() }));
-  same("B6 Bindings.xml: drei Tastenbelegungen (Fenster, Leiste, Farm-Sitzung), die Überschrift GOALHUB nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["GOALHUB_HUB", "GOALHUB"], ["GOALHUB_BAR", null], ["GOALHUB_FARM", null]]);
+  same("B6 Bindings.xml: vier Tastenbelegungen (Fenster, Leiste, Farm-Sitzung, Begleiter-Knopf), die Überschrift GOALHUB nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["GOALHUB_HUB", "GOALHUB"], ["GOALHUB_BAR", null], ["GOALHUB_FARM", null], ["CLICK GoalHubPetButton:LeftButton", null]]);
   same("B6 Bindings.xml: Überschrift und Namen kommen aus Locale.lua (Deutsch)", [env.ev("BINDING_HEADER_GOALHUB"), env.ev("BINDING_NAME_GOALHUB_HUB"), env.ev("BINDING_NAME_GOALHUB_BAR")], ["GoalHub", "GoalHub öffnen", "Leiste „Meine Ziele“ ein/aus"]);
   if (!nothing) {
     env.exec("ns.setLanguage('en')");
     same("B6 Bindings.xml: bei Sprachwechsel mit", [env.ev("BINDING_HEADER_GOALHUB"), env.ev("BINDING_NAME_GOALHUB_HUB"), env.ev("BINDING_NAME_GOALHUB_BAR")], ["GoalHub", "Open GoalHub", "Toggle the \"My goals\" bar"]);
     env.exec("ns.setLanguage('de')");
   }
-  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von GoalHub.runBinding", bindings.every((b) => /^GoalHub\.runBinding\("(hub|bar|farm)"\)$/.test(b.body)), bindings.map((b) => b.body));
+  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von GoalHub.runBinding (der CLICK-Eintrag klickt den Knopf und hat keinen Inhalt)", bindings.every((b) => (b.name.startsWith("CLICK ") ? b.body === "" : /^GoalHub\.runBinding\("(hub|bar|farm)"\)$/.test(b.body))), bindings.map((b) => b.body));
   // Die Tastenbelegung ausführen
   const run = (body) => env.exec(`local f = loadstring(${JSON.stringify(body)}) f()`);
   run(bindings[0].body);
@@ -9230,7 +9230,7 @@ function ablaufV1_Veredelt(env) {
     out.count = #out.checks
     return out end)()`);
   same("V1 20 Häkchen, 6 Knöpfe, kein Satz fehlt", [info.count, info.buttons, Array.isArray(info.empty) ? info.empty : Object.values(info.empty)], [20, 6, []]);
-  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (19)"]);
+  same("V1 Lesezeichen mit Namen und Zahl", e.ev("{ ns.Hub.ui.settings.pageTabs[1].goalhubLabel:GetText(), ns.Hub.ui.settings.pageTabs[2].goalhubLabel:GetText() }"), ["Fenster & Bewertung", "Erinnerungen & Hilfen (20)"]);
   e.exec("local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
   same("V1 zweites Lesezeichen zeigt die zweite Seite", e.ev("{ ns.Hub.ui.settings.pages[1]:IsShown(), ns.Hub.ui.settings.pages[2]:IsShown() }"), [false, true]);
   for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
@@ -9276,7 +9276,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.30.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.31.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9442,7 +9442,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.30.0", env.ev("ns.version"), "0.30.0");
+  same("E1 Version 0.31.0", env.ev("ns.version"), "0.31.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9937,7 +9937,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.30.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.31.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -10560,7 +10560,7 @@ function ablaufX27_Schlachtfelder(env) {
   refresh();
   let a = info(av.uid);
   same("X27 ohne eigenen Lauf: 47 AVs (42000 / 900) als Schätzung", [a.short, a.compact, a.count, a.runs, a.avg, a.source], ["noch ca. 47 AVs bis Ehrfürchtig (Schätzung)", "noch ca. 47 AVs (geschätzt)", 47, 0, 900, "bg"]);
-  ok("X27 Tooltip: Kurzzeile, aktueller Ruf, Richtwert, Hinweis zu Marken (0.30.0: noch nichts gemessen, 'Gib Marken zweimal ab')", a.tip.length === 4 && /^Aktueller Ruf: Neutral 0 \/ 3\.000\. Bis zum Ziel fehlen 42\.000 Ruf\.$/.test(a.tip[1]) && /900 Ruf pro Match \(Alteractal\)\. Das ist ein grober Richtwert, kein amtlicher Wert/.test(a.tip[2]) && a.tip[3] === "Gib Marken zweimal ab, dann rechnet GoalHub sie mit ein.", a.tip);
+  ok("X27 Tooltip: Kurzzeile, aktueller Ruf, Richtwert, Hinweis zu Marken (0.31.0: noch nichts gemessen, 'Gib Marken zweimal ab')", a.tip.length === 4 && /^Aktueller Ruf: Neutral 0 \/ 3\.000\. Bis zum Ziel fehlen 42\.000 Ruf\.$/.test(a.tip[1]) && /900 Ruf pro Match \(Alteractal\)\. Das ist ein grober Richtwert, kein amtlicher Wert/.test(a.tip[2]) && a.tip[3] === "Gib Marken zweimal ab, dann rechnet GoalHub sie mit ein.", a.tip);
 
   // --- Schlachtfeld ohne Ruf-Zuwachs und Instanzen zählen nicht ---
   run({});
@@ -12267,7 +12267,7 @@ function ablaufX31_RufZielVorschlag(env) {
   m2.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de') ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton) local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
   const S = "ns.Hub.ui.settings";
   same("X31 Einstellung: Name und Satz stehen da", m2.ev(`{ ${S}.labels.repOffer:GetText(), ${S}.whys.repOffer:GetText() }`), ["Ruf-Ziel vorschlagen", "Fragt einmal je Fraktion, ob GoalHub das Ruf-Ziel anlegen soll."]);
-  same("X31 Einstellung: Standard an, Zähler am Lesezeichen 19", [m2.ev(`${S}.repOffer:GetChecked()`), m2.ev("ns.db.settings.repOffer == nil"), m2.ev(`${S}.pageTabs[2].goalhubLabel:GetText()`)], [true, true, "Erinnerungen & Hilfen (19)"]);
+  same("X31 Einstellung: Standard an, Zähler am Lesezeichen 19", [m2.ev(`${S}.repOffer:GetChecked()`), m2.ev("ns.db.settings.repOffer == nil"), m2.ev(`${S}.pageTabs[2].goalhubLabel:GetText()`)], [true, true, "Erinnerungen & Hilfen (20)"]);
   m2.exec(`${S}.repOffer._scripts.OnClick(${S}.repOffer)`);
   same("X31 Klick schaltet ab: gespeichert, Haken aus", m2.ev(`{ ns.RepOffer.enabled(), ns.db.settings.repOffer, ${S}.repOffer:GetChecked() }`), [false, false, false]);
   m2.exec(`${S}.repOffer._scripts.OnClick(${S}.repOffer)`);
@@ -12317,6 +12317,552 @@ function ablaufX31_RufZielVorschlag(env) {
   }
 
   env.clean("X31 Ruf-Ziel vorschlagen gesamt");
+}
+
+
+// 0.31.0: Klippen-Hilfe für Jäger (PetCliff.lua): ein Knopf für "Begleiter freigeben oder rufen", Klippen merken und warnen, Erinnerung nach der Landung
+function ablaufX32_KlippenHilfe(env) {
+  const LANGS = ["de", "en", "fr", "es", "ru", "pt"];
+  const KEY = "CLICK GoalHubPetButton:LeftButton";
+  const NAMES = "Mock.spellNames[2641] = 'Tier freigeben' Mock.spellNames[883] = 'Tier rufen' Mock.spellNames[982] = 'Tier wiederbeleben'";
+  const MAP = 1413; // 10000 x 6700 Yard im Mock: 0,001 in x sind 10 Yard
+  const C0 = { x: 0.52, y: 0.31 };
+  const at = (dxYards) => ({ x: +(C0.x + dxYards / 10000).toFixed(6), y: C0.y });
+  const MACRO = "/cast [@pet,dead] Tier wiederbeleben; [pet,nocombat] Tier freigeben; [nopet] Tier rufen";
+  const fresh = (look = null, bootOpts = {}) => {
+    const e = neuerMock(env.variant, look, { before: `Mock.renderAids() ${NAMES}`, ...bootOpts });
+    e.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de')");
+    e.exec(D101_GEOM);
+    barOff(e);
+    return e;
+  };
+  const modern = env.variant === "modern"; // die Karten-Schnittstelle gibt es nur in der neuen Fassung
+  const kit = (e) => {
+    const k = {};
+    k.pos = (p, map = MAP) => e.exec(`Mock.playerMap = { map = ${map}, x = ${p.x}, y = ${p.y} }`);
+    k.pet = (state) => e.exec(`Mock.units.pet = ${state === "alive" ? "{}" : state === "dead" ? "{ dead = true }" : "nil"}`);
+    k.cliffs = (list) => e.exec(`ns.db.petCliffs = ${luaLit(list.map((c) => ({ map: MAP, x: c.x, y: c.y, zone: "Test", at: 1 })))}`);
+    k.n = () => e.ev("ns.PetCliff.count()");
+    k.saved = () => e.ev("(function() local o = {} for _, c in ipairs(ns.db.petCliffs) do o[#o + 1] = { c.map, c.x, c.y } end return o end)()");
+    // Ein Sturz: "secs" Sekunden fallen, dann auf "land" (und Begleiter "petDuring") wechseln und landen
+    k.fall = (secs, land, petDuring = "alive") => {
+      e.exec("Mock.falling = true");
+      e.advance(secs);
+      k.pos(land);
+      k.pet(petDuring);
+      e.exec("Mock.falling = false");
+    };
+    k.cur = () => e.ev("(function() local c = ns.PetCliff.current if not c then return false end return c.kind end)()");
+    k.shown = () => e.ev("ns.PetCliff.ui ~= nil and ns.PetCliff.ui.frame:IsShown() == true");
+    k.texts = () => e.ev(`(function() local u = ns.PetCliff.ui if not u or not u.frame:IsShown() then return false end
+      local function t(b) return b.goalhubLabel and b.goalhubLabel:GetText() or b:GetText() end
+      return { text = u.text:GetText(), hint = u.hint:IsShown() and u.hint:GetText() or false, yes = u.yes:IsShown() and t(u.yes) or false, no = u.no:IsShown() and t(u.no) or false, forget = u.forget:IsShown() and t(u.forget) or false } end)()`);
+    k.click = (which) => e.exec(`local b = ns.PetCliff.ui.${which} b._scripts.OnClick(b)`);
+    k.ticks = () => e.ev("ns.PetCliff.ticks");
+    k.start = () => { k.pos(C0); k.pet("alive"); e.advance(3); }; // Begleiter da, Position gelesen
+    return k;
+  };
+
+  // --- Der Knopf: Makrotext, fehlende Namen, SPELLS_CHANGED, nie PetAbandon ---
+  env.boot({ before: "Mock.renderAids()" });
+  env.advance(2);
+  barOff(env);
+  same("X32 Knopf: er ist da, ein sicherer Knopf, vom Typ Makro (ohne Zaubernamen noch leer)", env.ev("(function() local b = _G.GoalHubPetButton return { b ~= nil, b and b._secure == true, b and b:GetAttribute('type'), b and b:GetAttribute('macrotext') } end)()"), [true, true, "macro", ""]);
+  env.exec(`${NAMES} Mock.fire("SPELLS_CHANGED")`);
+  same("X32 Knopf: nach SPELLS_CHANGED steht das Makro genau so da", env.ev("GoalHubPetButton:GetAttribute('macrotext')"), MACRO);
+  const calls = env.ev("Mock.attrCalls");
+  env.exec('Mock.fire("SPELLS_CHANGED") Mock.fire("SPELLS_CHANGED")');
+  same("X32 Knopf: unveränderter Text setzt nichts neu", env.ev("Mock.attrCalls"), calls);
+  ok("X32 Knopf: kürzer als 255 Zeichen", MACRO.length < 255);
+  env.exec("Mock.spellNames[982] = nil Mock.fire('SPELLS_CHANGED')");
+  same("X32 Knopf: fehlt Wiederbeleben, entfällt nur dieser Teil", env.ev("GoalHubPetButton:GetAttribute('macrotext')"), "/cast [pet,nocombat] Tier freigeben; [nopet] Tier rufen");
+  env.exec("Mock.spellNames[883] = nil Mock.fire('SPELLS_CHANGED')");
+  same("X32 Knopf: fehlt Rufen, bleibt das Makro leer", env.ev("GoalHubPetButton:GetAttribute('macrotext')"), "");
+  env.exec("Mock.spellNames[883] = 'Tier rufen' Mock.spellNames[2641] = 'Frei; /run x' Mock.fire('SPELLS_CHANGED')");
+  same("X32 Knopf: ein Name mit Semikolon macht das Makro leer (es wird nie etwas eingeschleust)", env.ev("GoalHubPetButton:GetAttribute('macrotext')"), "");
+  env.exec(`${NAMES} Mock.spellNames[982] = 'Tier wiederbeleben' Mock.fire("SPELLS_CHANGED")`);
+  same("X32 Knopf: Namen wieder da, Makro wieder voll", env.ev("GoalHubPetButton:GetAttribute('macrotext')"), MACRO);
+  const addonText = fs.readdirSync(addonDir, { recursive: true }).filter((f) => /\.(lua|xml|toc)$/.test(String(f))).map((f) => fs.readFileSync(path.join(addonDir, String(f)), "utf8")).join("\n");
+  ok("X32 nirgends im Addon steht ein Aufruf, der das Tier für immer weggibt (PetAbandon, PetDismiss)", !/petabandon|petdismiss/i.test(addonText));
+  ok("X32 ... und auch nicht im Makro", !/abandon|dismiss/i.test(env.ev("GoalHubPetButton:GetAttribute('macrotext')")));
+  same("X32 Verbotene Aufrufe: keiner", env.ev("Mock.forbidden"), []);
+  same("X32 Tastenname in allen Sprachen vorhanden", LANGS.map((l) => { env.exec(`ns.setLanguage('${l}')`); return env.ev(`_G["BINDING_NAME_${KEY}"]`) !== ""; }), LANGS.map(() => true));
+  env.exec("ns.setLanguage('de')");
+  same("X32 Tastenname deutsch", env.ev(`_G["BINDING_NAME_${KEY}"]`), "Begleiter freigeben oder rufen");
+  same("X32 keine Taste vorbelegt", env.ev(`Mock.bindings["${KEY}"] == nil`), true);
+  env.clean("X32 Knopf");
+
+  // --- Knopf im Kampf: beim Laden keine Anlage, danach sofort ---
+  {
+    const e = neuerMock(env.variant, null, { before: `${NAMES} Mock.setLockdown(true)` });
+    same("X32 Kampf beim Laden: der Knopf wird nicht im Kampf angelegt", [e.ev("_G.GoalHubPetButton == nil"), e.ev("Mock.status().violations")], [true, 0]);
+    e.exec("Mock.setCombat(false)");
+    e.advance(1);
+    same("X32 nach dem Kampf ist der Knopf da und gefüllt", e.ev("_G.GoalHubPetButton ~= nil and GoalHubPetButton:GetAttribute('macrotext')"), MACRO);
+    e.exec("Mock.setCombat(true) Mock.spellNames[883] = 'Anderes' Mock.fire('SPELLS_CHANGED')");
+    same("X32 SPELLS_CHANGED im Kampf: unverändert, bis der Kampf endet", e.ev("GoalHubPetButton:GetAttribute('macrotext')"), MACRO);
+    e.exec("Mock.setCombat(false)");
+    e.advance(1);
+    same("X32 ...dann wird nachgezogen", e.ev("GoalHubPetButton:GetAttribute('macrotext')"), "/cast [@pet,dead] Tier wiederbeleben; [pet,nocombat] Tier freigeben; [nopet] Anderes");
+    e.clean("X32 Knopf im Kampf");
+  }
+
+  // --- Nichtjäger: kein Takt, kein Text ---
+  {
+    const e = fresh();
+    e.exec("Mock.world.player.class = 'WARRIOR' ns.PetCliff.hunter = nil ns.PetCliff.refreshClass() ns.PetCliff.evaluate()");
+    const k = kit(e);
+    const before = k.ticks();
+    e.advance(5);
+    same("X32 Nichtjäger: kein Takt läuft, keine Meldung", [k.ticks() - before, e.ev("ns.PetCliff.running"), k.shown()], [0, false, false]);
+    e.clearChat();
+    e.exec("ns.handleSlash('klippe')");
+    ok("X32 Nichtjäger: /goalhub klippe sagt in einem Satz, dass die Hilfe nur für Jäger ist", /nur für Jäger/.test(e.chat()), e.chat());
+    e.clean("X32 Nichtjäger");
+  }
+
+  // --- Takt: nur ein Takt, Instanz, Kampf, Einstellung aus ---
+  {
+    const e = fresh();
+    const k = kit(e);
+    k.start();
+    const t0 = k.ticks();
+    e.advance(3);
+    const per3 = k.ticks() - t0;
+    ok("X32 Takt: etwa alle 0,25 Sekunden (ein Takt, nicht zwei)", per3 >= 8 && per3 <= 12, per3);
+    e.exec("for i = 1, 5 do Mock.fire('PLAYER_ENTERING_WORLD') ns.PetCliff.evaluate() ns.PetCliff.set(true) end");
+    const t1 = k.ticks();
+    e.advance(3);
+    const per3b = k.ticks() - t1;
+    ok("X32 Takt: nach wiederholtem Start läuft trotzdem nur ein Takt", per3b >= 8 && per3b <= 12, per3b);
+    // Kampf: nichts wird gelesen
+    e.exec("Mock.setCombat(true)");
+    const reads = e.ev("{ Mock.reads, Mock.cliffReads }");
+    const t2 = k.ticks();
+    e.advance(5);
+    same("X32 Kampf: im Kampf liest GoalHub nichts (keine Lesezugriffe, kein Takt)", [e.ev("{ Mock.reads, Mock.cliffReads }"), k.ticks() - t2, e.ev("ns.PetCliff.running")], [reads, 0, false]);
+    e.exec("Mock.setCombat(false)");
+    e.advance(2);
+    same("X32 nach dem Kampf läuft der Takt wieder", e.ev("ns.PetCliff.running"), true);
+    // Instanz
+    e.exec("Mock.inInstance = true Mock.instanceType = 'party' Mock.fire('PLAYER_ENTERING_WORLD')");
+    const t3 = k.ticks();
+    e.advance(5);
+    same("X32 Instanz: der Takt hält an, nichts wird gezeigt", [e.ev("ns.PetCliff.running"), k.ticks() - t3, k.shown()], [false, 0, false]);
+    e.exec("Mock.inInstance = false Mock.instanceType = 'none' Mock.fire('PLAYER_ENTERING_WORLD')");
+    e.advance(1);
+    same("X32 draußen läuft der Takt wieder", e.ev("ns.PetCliff.running"), true);
+    // Einstellung aus
+    e.exec("ns.PetCliff.set(false)");
+    const t4 = k.ticks();
+    e.advance(5);
+    same("X32 Einstellung aus: kein Takt mehr, der Knopf bleibt nutzbar", [e.ev("ns.PetCliff.running"), k.ticks() - t4, e.ev("GoalHubPetButton:GetAttribute('macrotext')") === MACRO, e.ev("ns.db.settings.petCliff")], [false, 0, true, false]);
+    e.exec("ns.PetCliff.set(true)");
+    e.advance(1);
+    same("X32 Einstellung wieder an: der Takt läuft", e.ev("ns.PetCliff.running"), true);
+    e.clean("X32 Takt");
+  }
+
+  if (modern) {
+    // --- Beritten weg und zurück: nach mehr als 2 Minuten warnt die Klippe wieder, vorher nicht; wer stehen bleibt, wird nicht noch einmal gewarnt ---
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.cliffs([C0]);
+      k.start();
+      same("X32 an der Klippe: Warnung", k.cur(), "warn");
+      const ride = (secs) => { e.exec("Mock.mounted = true"); k.pet(null); e.advance(secs); e.exec("Mock.mounted = false"); k.pet("alive"); e.advance(3); };
+      const s1 = e.ev("ns.PetCliff.shows");
+      ride(60);
+      same("X32 nach einer Minute beritten zurück: noch keine zweite Warnung", e.ev("ns.PetCliff.shows"), s1);
+      ride(130);
+      same("X32 nach über 2 Minuten beritten zurück: die Warnung kommt wieder", [e.ev("ns.PetCliff.shows"), k.cur()], [s1 + 1, "warn"]);
+      e.advance(200);
+      same("X32 wer dort stehen bleibt, wird nicht noch einmal gewarnt", [e.ev("ns.PetCliff.shows"), k.shown()], [s1 + 1, false]);
+      e.clean("X32 beritten zurück");
+    }
+
+    // --- Es fehlen Nebenfunktionen (Fliegen, Schwimmen, Flug): die Hilfe geht trotzdem ---
+    {
+      const e = fresh();
+      e.exec("IsFlying, IsSwimming, UnitOnTaxi = nil, nil, nil");
+      const k = kit(e);
+      k.start();
+      k.fall(2.0, { x: C0.x, y: C0.y + 0.02 });
+      e.advance(2);
+      same("X32 ohne IsFlying, IsSwimming, UnitOnTaxi: die Frage kommt trotzdem", k.cur(), "ask");
+      e.clean("X32 Nebenfunktionen fehlen");
+    }
+
+    // --- Kurzer Sprung: nichts ---
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      k.fall(1.0, at(5));
+      e.advance(4);
+      same("X32 kurzer Sprung (1 Sekunde): keine Frage, nichts gemerkt", [k.shown(), k.n()], [false, 0]);
+      e.clean("X32 kurzer Sprung");
+    }
+
+    // --- Tiefer Sturz mit Begleiter: einmal fragen; Merken speichert die Absprungstelle ---
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      k.fall(2.0, { x: C0.x, y: C0.y + 0.02 });
+      e.advance(0.5);
+      same("X32 Sturz: in der ersten Sekunde nach der Landung noch kein Feld", k.shown(), false);
+      e.advance(1.5);
+      same("X32 Sturz mit Begleiter: das Feld fragt, ob die Klippe gemerkt werden soll", k.texts(), {
+        text: "Diese Klippe merken? Dann erinnert dich GoalHub hier nächstes Mal rechtzeitig, dein Tier freizugeben.", hint: false, yes: "Merken", no: "Nein danke", forget: false });
+      const shows = e.ev("ns.PetCliff.shows");
+      e.advance(3);
+      same("X32 ... und fragt nur einmal", e.ev("ns.PetCliff.shows"), shows);
+      k.click("yes");
+      same("X32 Merken: gespeichert ist die Absprungstelle, nicht die Landestelle", [k.saved(), k.shown()], [[[MAP, C0.x, C0.y]], false]);
+      e.advance(2);
+      same("X32 ... und direkt danach kommt keine Warnung", k.shown(), false);
+      e.clean("X32 Merken");
+    }
+
+    // --- Nein danke: an dieser Stelle nicht noch einmal fragen ---
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      k.fall(2.0, at(-200));
+      e.advance(2);
+      same("X32 Nein: das Feld fragt", k.cur(), "ask");
+      k.click("no");
+      same("X32 Nein: zu, nichts gemerkt", [k.shown(), k.n()], [false, 0]);
+      k.start();
+      k.fall(2.0, at(-200));
+      e.advance(3);
+      same("X32 Nein: am gleichen Ort wird in dieser Sitzung nicht mehr gefragt", [k.shown(), k.n()], [false, 0]);
+      k.pos({ x: C0.x, y: C0.y + 0.1 });
+      e.advance(3);
+      k.fall(2.0, { x: C0.x, y: C0.y + 0.12 });
+      e.advance(2);
+      same("X32 anderer Ort: fragt wieder", k.cur(), "ask");
+      e.advance(21);
+      same("X32 nach 20 Sekunden schließt das Feld von selbst (kein Merken)", [k.shown(), k.n()], [false, 0]);
+      e.clean("X32 Nein");
+    }
+
+    // --- Warnung bei 29 und 31 Yard, Wiederbewaffnung erst nach über 60 Yard ---
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.cliffs([C0]);
+      k.pet("alive");
+      k.pos(at(100));
+      e.advance(3);
+      k.pos(at(31));
+      e.advance(3);
+      same("X32 Warnung: bei 31 Yard noch nicht", k.shown(), false);
+      k.pos(at(29));
+      e.advance(3);
+      same("X32 Warnung: bei 29 Yard mit Tier und ohne Taste: Satz, Hinweis auf die Tastenbelegung, Knopf 'Stelle vergessen'", k.texts(), {
+        text: "Klippe voraus: Erst Tier freigeben, dann springen.", hint: "Noch keine Taste belegt: Tastenbelegung des Spiels, Gruppe GoalHub.", yes: false, no: false, forget: "Stelle vergessen" });
+      same("X32 Warnung: Rahmenname", e.ev("ns.PetCliff.ui.frame:GetName()"), "GoalHubPetCliff");
+      e.exec(`Mock.bindings["${KEY}"] = { "F" }`);
+      k.pos(at(100));
+      e.advance(3);
+      same("X32 Warnung: über 60 Yard weg: das Feld ist zu", k.shown(), false);
+      k.pos(at(29));
+      e.advance(3);
+      same("X32 Warnung: nach über 60 Yard weg warnt es wieder, jetzt mit der Taste", k.texts().hint, "Taste: <F>");
+      e.advance(13);
+      same("X32 Warnung: nach 12 Sekunden zu", k.shown(), false);
+      e.advance(3);
+      same("X32 Warnung: dicht dran bleiben: keine zweite Warnung", k.shown(), false);
+      k.pos(at(45));
+      e.advance(3);
+      k.pos(at(29));
+      e.advance(3);
+      same("X32 Warnung: zwischen 30 und 60 Yard wird nicht neu bewaffnet", k.shown(), false);
+      k.pos(at(80));
+      e.advance(3);
+      k.pos(at(29));
+      e.advance(3);
+      same("X32 Warnung: erst über 60 Yard weg, dann wieder da: warnt", k.cur(), "warn");
+      k.pet("none");
+      e.advance(2);
+      same("X32 Warnung: ohne Tier verschwindet sie", k.shown(), false);
+      e.clean("X32 Warnung");
+    }
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.cliffs([C0]);
+      k.pet("alive");
+      k.pos(at(100));
+      e.advance(3);
+      k.pos(at(29), 1411);
+      e.advance(3);
+      same("X32 Warnung: andere Karte, gleiche Zahlen: nichts", k.shown(), false);
+      k.pos(at(29));
+      e.advance(3);
+      e.clearChat();
+      k.click("forget");
+      same("X32 Stelle vergessen: genau diese Klippe ist weg, Feld zu", [k.n(), k.shown()], [0, false]);
+      e.clean("X32 vergessen");
+    }
+    // Nach einer Landung nebenan wird nicht gleich gewarnt
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.cliffs([C0]);
+      k.pet("alive");
+      k.pos(at(31));
+      e.advance(3);
+      k.fall(2.0, at(29));
+      e.advance(3);
+      ok("X32 nach der Landung neben einer gemerkten Klippe keine Warnung (höchstens die Frage)", k.cur() !== "warn", k.cur());
+      if (k.cur() === "ask") k.click("no");
+      e.advance(3);
+      same("X32 ... auch danach nicht", k.shown(), false);
+      e.clean("X32 keine falsche Warnung");
+    }
+
+    // --- Erinnerung nach der Landung ---
+    {
+      const e = fresh();
+      const k = kit(e);
+      e.exec(`Mock.bindings["${KEY}"] = { "F" }`);
+      k.start();
+      k.fall(2.0, { x: C0.x, y: C0.y + 0.02 }, "none");
+      e.advance(1.6);
+      same("X32 Landung ohne Tier: nach einer Sekunde nennt das Feld den Zauber zum Rufen und die Taste", k.texts(), {
+        text: "Dein Begleiter ist noch weg: Tier rufen.", hint: "Taste: <F>", yes: false, no: false, forget: false });
+      k.pet("alive");
+      e.advance(1.5);
+      same("X32 Tier wieder da: die Erinnerung verschwindet, danach kommt die Frage zur Klippe (die Landung ging vor)", k.cur(), "ask");
+      k.click("no");
+      e.clean("X32 Erinnerung");
+    }
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      k.fall(2.0, { x: C0.x, y: C0.y + 0.02 }, "none");
+      e.advance(0.2);
+      k.pet("alive");
+      e.advance(2);
+      same("X32 Tier kommt von selbst zurück: keine Erinnerung (nur die Frage)", k.cur(), "ask");
+      e.clean("X32 Tier kommt zurück");
+    }
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      k.fall(2.0, { x: C0.x, y: C0.y + 0.02 }, "dead");
+      e.advance(1.6);
+      same("X32 Tier tot: das Feld nennt Wiederbeleben", k.texts().text, "Dein Begleiter ist tot: Tier wiederbeleben.");
+      e.exec("Mock.setCombat(true)");
+      same("X32 Kampf schließt das Feld", k.shown(), false);
+      e.exec("Mock.setCombat(false)");
+      e.clean("X32 Tier tot");
+    }
+    {
+      // Sturz endet im Kampf: die Frage kommt nach dem Kampf
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      e.exec("Mock.falling = true");
+      e.advance(2);
+      e.exec("Mock.setCombat(true)");
+      k.pos({ x: C0.x, y: C0.y + 0.02 });
+      e.exec("Mock.falling = false");
+      e.advance(3);
+      same("X32 Sturz endet im Kampf: während des Kampfs kein Feld", [k.shown()], [false]);
+      e.exec("Mock.setCombat(false)");
+      e.advance(3);
+      same("X32 ... nach dem Kampf kommt die Frage", k.cur(), "ask");
+      e.clean("X32 Sturz im Kampf");
+    }
+    // Reiten, Fliegen, Schwimmen, Flug: nichts
+    for (const state of ["mounted", "flying", "swimming", "onTaxi"]) {
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      e.exec(`Mock.${state} = true`);
+      k.fall(2.5, { x: C0.x, y: C0.y + 0.02 });
+      e.advance(4);
+      same(`X32 ${state}: keine Frage, keine Meldung`, [k.shown(), k.n()], [false, 0]);
+      e.clean(`X32 ${state}`);
+    }
+    // Geheimer Wert
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      e.exec("Mock.falling = 'secret'");
+      e.advance(4);
+      same("X32 geheimer Wert beim Fallen: nichts passiert", [k.shown(), k.n()], [false, 0]);
+      e.exec("Mock.falling = false Mock.mounted = 'secret'");
+      k.fall(2.5, { x: C0.x, y: C0.y + 0.02 });
+      e.advance(4);
+      same("X32 geheimer Wert bei Reiten: nichts passiert", [k.shown(), k.n()], [false, 0]);
+      e.clean("X32 geheim");
+    }
+    // Nur lesen, kaputte Daten
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.start();
+      e.exec("ns.dbReadOnly = true");
+      k.fall(2.0, { x: C0.x, y: C0.y + 0.02 });
+      e.advance(3);
+      same("X32 nur lesen: keine Frage, nichts gespeichert", [k.shown(), k.n()], [false, 0]);
+      e.exec("ns.dbReadOnly = false");
+      e.clean("X32 nur lesen");
+    }
+    {
+      const e = fresh();
+      const k = kit(e);
+      e.exec(`ns.db.petCliffs = { 5, "x", { map = "a" }, { map = ${MAP}, x = 2, y = 0 }, { map = ${MAP}, x = ${C0.x}, y = ${C0.y} } }`);
+      same("X32 kaputte Einträge: nur der gültige zählt", k.n(), 1);
+      e.exec('ns.db.petCliffs = "kaputt"');
+      same("X32 kaputte Liste: keine Klippen, kein Fehler", k.n(), 0);
+      k.pet("alive");
+      k.pos(C0);
+      e.advance(3);
+      e.clearChat();
+      e.exec("ns.handleSlash('klippe merken')");
+      same("X32 /goalhub klippe merken: legt eine saubere Liste an und speichert die Stelle", [k.saved(), /Klippe/.test(e.chat())], [[[MAP, C0.x, C0.y]], true]);
+      e.exec("ns.handleSlash('klippe merken')");
+      ok("X32 ... am gleichen Ort ein zweites Mal: nur ein Hinweis", k.n() === 1 && /schon/.test(e.chat()), e.chat());
+      e.exec("for i = 1, 105 do ns.db.petCliffs[#ns.db.petCliffs + 1] = { map = 1, x = 0.1, y = 0.1, at = i } end ns.handleSlash('klippe weg') ns.handleSlash('klippe merken')");
+      ok("X32 höchstens 100 Klippen (die ältesten fallen weg)", k.n() <= 100, k.n());
+      e.clean("X32 Daten");
+    }
+    // Befehl
+    {
+      const e = fresh();
+      const k = kit(e);
+      k.cliffs([C0, at(500)]);
+      k.pos(at(10));
+      k.pet("alive");
+      e.advance(3);
+      e.clearChat();
+      e.exec("ns.handleSlash('klippe')");
+      const chat = e.chat();
+      ok("X32 /goalhub klippe: Zustand, Anzahl, Taste und der Hinweis zur Höhe", /Klippen-Hilfe: an/.test(chat) && /Gemerkte Klippen: 2/.test(chat) && /Noch keine Taste/.test(chat) && /keine Höhe/.test(chat), chat);
+      e.exec("ns.handleSlash('cliff remove')");
+      same("X32 /goalhub cliff remove: vergisst die nächste Klippe in 60 Yard", k.n(), 1);
+      e.exec("ns.handleSlash('klippe weg')");
+      same("X32 ... die zweite ist zu weit weg: bleibt", k.n(), 1);
+      e.exec("ns.handleSlash('klippe aus')");
+      same("X32 klippe aus", [e.ev("ns.PetCliff.enabled()"), e.ev("ns.PetCliff.running")], [false, false]);
+      e.exec("ns.handleSlash('cliff on')");
+      same("X32 cliff on", [e.ev("ns.PetCliff.enabled()"), e.ev("ns.PetCliff.running")], [true, true]);
+      e.exec("Mock.setCombat(true)");
+      e.clearChat();
+      e.exec("ns.handleSlash('klippe')");
+      ok("X32 im Kampf: nur ein Satz", /Kampf/.test(e.chat()), e.chat());
+      e.exec("Mock.setCombat(false)");
+      e.clean("X32 Befehl");
+    }
+  }
+
+  // --- Diagnose ---
+  {
+    const e = fresh();
+    e.exec("ns.Diagnose.run(true)");
+    const line = e.ev("(function() for _, l in ipairs(ns.db.diagnose.lines) do if l.id == 'pet:cliff' then return l end end return false end)()");
+    ok("X32 Diagnose: Zeile pet:cliff mit Einstellung, Jäger, Zaubern, Schnittstellen, Klippen, Taste, Begleiter", line && /^enabled=true hunter=true spells=Tier freigeben\/Tier rufen\/Tier wiederbeleben falling=yes pos=(yes|no) cliffs=0 key=- pet=no$/.test(line.detail), line);
+    e.clean("X32 Diagnose");
+  }
+  // --- Fehlende Schnittstellen ---
+  {
+    const e = fresh(null, { opts: { noCliffApi: true } });
+    const k = kit(e);
+    e.advance(5);
+    same("X32 ohne Schnittstellen (Fallen, Reiten ...): nichts passiert, kein Fehler", [k.shown(), k.n()], [false, 0]);
+    e.exec("ns.handleSlash('klippe')");
+    e.clean("X32 fehlende Schnittstellen");
+  }
+
+  // --- Einstellung im Fenster ---
+  {
+    const m2 = neuerMock(env.variant, null, { before: "Mock.renderAids()" });
+    m2.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de') ns.Hub.show() ns.Hub.ui.menuButton._scripts.OnClick(ns.Hub.ui.menuButton) local t = ns.Hub.ui.settings.pageTabs[2] t._scripts.OnClick(t)");
+    const S = "ns.Hub.ui.settings";
+    same("X32 Einstellung: Name und Satz", m2.ev(`{ ${S}.labels.petCliff:GetText(), ${S}.whys.petCliff:GetText() }`), ["Klippen-Hilfe für Jäger", "Erinnert dich, dein Tier vor dem Sprung freizugeben."]);
+    same("X32 Einstellung: Standard an, Zähler am Lesezeichen 20", [m2.ev(`${S}.petCliff:GetChecked()`), m2.ev("ns.db.settings.petCliff == nil"), m2.ev(`${S}.pageTabs[2].goalhubLabel:GetText()`)], [true, true, "Erinnerungen & Hilfen (20)"]);
+    m2.exec(`${S}.petCliff._scripts.OnClick(${S}.petCliff)`);
+    same("X32 Klick schaltet ab: gespeichert, Haken aus, Takt aus", m2.ev(`{ ns.PetCliff.enabled(), ns.db.settings.petCliff, ${S}.petCliff:GetChecked(), ns.PetCliff.running }`), [false, false, false, false]);
+    m2.exec(`${S}.petCliff._scripts.OnClick(${S}.petCliff)`);
+    same("X32 Klick schaltet wieder an", m2.ev("ns.PetCliff.enabled()"), true);
+    for (const lang of LANGS) {
+      m2.exec(`ns.setLanguage("${lang}") ns.Hub.refreshMenu()`);
+      ok(`X32 Einstellung (${lang}) hat Name und Satz`, m2.ev(`${S}.labels.petCliff:GetText()`) !== "" && m2.ev(`${S}.whys.petCliff:GetText()`) !== "");
+      ok(`X32 Einstellungen (${lang}) bleiben samt Rahmen in 768 Punkten`, m2.ev("ns.Hub.ui.menu._h") + 32 <= 768, m2.ev("ns.Hub.ui.menu._h"));
+    }
+    m2.exec("ns.setLanguage('de') ns.Hub.ui.menu:Hide()");
+    m2.clean("X32 Einstellung");
+  }
+
+  // --- Alle sechs Sprachen und alle vier Aussehen: Feld, Anordnung, Passen, /reload ---
+  if (modern) {
+    for (const look of [null, "book", "warm", "classic"]) {
+      const e = fresh(look);
+      const k = kit(e);
+      const tag = `X32 ${look ?? "refined"}`;
+      e.exec(`Mock.bindings["${KEY}"] = { "F" }`);
+      k.cliffs([C0]);
+      k.pet("alive");
+      k.pos(at(100));
+      e.advance(3);
+      e.exec(`ns.Toast.note("Eine kleine Meldung") ns.Toast.goal("Ziel erreicht: Probe", "Probe")`);
+      k.pos(at(29));
+      e.advance(3);
+      ok(`${tag}: die Warnung steht`, k.cur() === "warn", k.cur());
+      same(`${tag}: Rahmenname und Rahmenart`, e.ev("{ ns.PetCliff.ui.frame:GetName(), ns.PetCliff.ui.frame._strata }"), ["GoalHubPetCliff", "HIGH"]);
+      const rects = e.ev(`(function() local out = {} local function put(name, f) if f and f:IsShown() then local r = Mock.rectOf(f) out[name] = { x = r.x, y = r.y, w = r.w, h = r.h } end end
+        put("cliff", ns.PetCliff.ui.frame) put("note", ns.Toast.noteUi.frame) put("goal", ns.Toast.goalUi.frame) put("toast", _G.GoalHubToast)
+        out.toast = out.toast or { x = 683 - 190, y = 90, w = 380, h = 44 } return out end)()`);
+      const meet = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      for (const other of ["note", "goal", "toast"]) {
+        ok(`${tag}: das Feld überlappt die Meldung '${other}' nicht`, rects[other] && !meet(rects.cliff, rects[other]), [rects.cliff, rects[other]]);
+      }
+      ok(`${tag}: das Feld liegt waagerecht mittig, unter dem Feld des Ruf-Ziels`, Math.abs(rects.cliff.x + rects.cliff.w / 2 - 683) < 1 && rects.cliff.y >= 384 + 90 - 1, rects.cliff);
+      same(`${tag}: Texte und Knöpfe liegen im Feld`, e.ev(`Mock.checkInner(ns.PetCliff.ui.frame, ns.PetCliff.ui.frame, { x1 = 0, x2 = ns.PetCliff.ui.frame._w, y1 = 0, y2 = ns.PetCliff.ui.frame._h })`), []);
+      same(`${tag}: kein Fang der Tastatur`, e.ev("{ ns.PetCliff.ui.frame._keyboard == true, ns.PetCliff.ui.frame._scripts.OnKeyDown ~= nil }"), [false, false]);
+      // Sprachen: das offene Feld wird neu beschriftet und alles passt
+      for (const lang of LANGS) {
+        e.exec(`ns.setLanguage("${lang}")`);
+        const fit = e.ev(`(function() local u = ns.PetCliff.ui return { text = u.text:GetText(), hint = u.hint:GetText(), forget = u.forget.goalhubLabel and u.forget.goalhubLabel:GetText() or u.forget:GetText(), h = u.frame._h, inner = Mock.checkInner(u.frame, u.frame, { x1 = 0, x2 = u.frame._w, y1 = 0, y2 = u.frame._h }) } end)()`);
+        ok(`${tag} (${lang}): das offene Feld ist neu beschriftet, nichts ragt heraus`, fit.text !== "" && fit.hint !== "" && fit.forget !== "" && fit.inner.length === 0 && fit.h <= 140, fit);
+        if (lang !== "de") ok(`${tag} (${lang}): Text nicht mehr deutsch`, fit.text !== "Klippe voraus: Erst Tier freigeben, dann springen.", fit.text);
+      }
+      e.exec("ns.setLanguage('de')");
+      // Frage in allen Sprachen: eine neue Szene
+      e.exec("ns.PetCliff.set(false) ns.PetCliff.set(true) ns.db.petCliffs = {}");
+      k.start();
+      k.fall(2.0, { x: C0.x, y: C0.y + 0.1 });
+      e.advance(2);
+      ok(`${tag}: die Frage steht`, k.cur() === "ask", k.cur());
+      for (const lang of LANGS) {
+        e.exec(`ns.setLanguage("${lang}")`);
+        const fit = e.ev(`(function() local u = ns.PetCliff.ui if not u.frame:IsShown() then return false end local function t(b) return b.goalhubLabel and b.goalhubLabel:GetText() or b:GetText() end
+          return { text = u.text:GetText(), yes = t(u.yes), no = t(u.no), h = u.frame._h, inner = Mock.checkInner(u.frame, u.frame, { x1 = 0, x2 = u.frame._w, y1 = 0, y2 = u.frame._h }) } end)()`);
+        ok(`${tag} (${lang}): die Frage mit beiden Knöpfen passt ins Feld`, fit && fit.inner.length === 0 && fit.yes !== "" && fit.no !== "" && fit.h <= 140, fit);
+      }
+      e.exec("ns.setLanguage('de')");
+      k.click("yes");
+      same(`${tag}: Klick auf Merken speichert die Absprungstelle`, k.n(), 1);
+      // /reload: der Knopf steht wieder, die gemerkten Klippen bleiben
+      e.exec("Mock.fire('PLAYER_ENTERING_WORLD')");
+      e.advance(2);
+      same(`${tag}: nach /reload: Klippe bleibt, Knopf mit Makro`, [k.n(), e.ev("GoalHubPetButton:GetAttribute('macrotext')") === MACRO], [1, true]);
+      e.clean(tag);
+    }
+  }
+
+  env.clean("X32 Klippen-Hilfe für Jäger gesamt");
 }
 
 
@@ -16009,7 +16555,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.30.0", "0.30.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.31.0", "0.31.0"]);
   env.clean("G6");
 }
 
@@ -20028,7 +20574,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.30.0", env.ev("ns.version"), "0.30.0");
+  same("P151: Version 0.31.0", env.ev("ns.version"), "0.31.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
@@ -23508,7 +24054,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.30\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.31\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
@@ -24415,6 +24961,7 @@ const PLAN = [
   [ablaufX29_Wuerfelzaehler, BOTH],
   [ablaufX30_Marken, BOTH],
   [ablaufX31_RufZielVorschlag, BOTH],
+  [ablaufX32_KlippenHilfe, BOTH],
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],

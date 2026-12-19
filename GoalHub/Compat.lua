@@ -286,6 +286,15 @@ Compat.apiList = {
   { "unitIsPlayer", single = "UnitIsPlayer" },
   { "unitTapDenied", single = "UnitIsTapDenied" },
   { "freeSlots", modern = "C_Container.GetContainerNumFreeSlots", alt = "GetContainerNumFreeSlots" },
+  { "isFalling", single = "IsFalling" }, -- 0.31.0 (Klippen-Hilfe für Jäger)
+  { "isMounted", single = "IsMounted" },
+  { "onTaxi", single = "UnitOnTaxi" },
+  { "isFlying", single = "IsFlying" },
+  { "isSwimming", single = "IsSwimming" },
+  { "deadOrGhost", single = "UnitIsDeadOrGhost" },
+  { "unitExists", single = "UnitExists" },
+  { "bindingKey", single = "GetBindingKey" },
+  { "mapSize", single = "C_Map.GetMapWorldSize" },
 }
 
 ---------------------------------------------------------------------------
@@ -2154,4 +2163,101 @@ function Compat.inventoryEmptyTexture(slotName)
     return tex
   end
   return nil
+end
+
+---------------------------------------------------------------------------
+-- Klippen-Hilfe für Jäger (0.31.0, PetCliff.lua)
+---------------------------------------------------------------------------
+
+-- Fällt der Spieler gerade? true/false, nil ohne Schnittstelle oder bei geheimem Wert. Annahme, im Spiel prüfen: IsFalling() gibt es in Forever.
+function Compat.isFalling()
+  return readPresent("IsFalling")
+end
+
+-- Zustände des Spielers, in denen die Klippen-Hilfe nichts tut. Annahme, im Spiel prüfen: alle fünf Funktionen gibt es in Forever.
+local PLAYER_STATES = {
+  mounted = { "IsMounted" },
+  taxi = { "UnitOnTaxi", "player" },
+  flying = { "IsFlying" },
+  swimming = { "IsSwimming" },
+  dead = { "UnitIsDeadOrGhost", "player" },
+}
+local STATE_ORDER = { "dead", "mounted", "taxi", "flying", "swimming" }
+
+-- Ein Zustand des Spielers ("mounted", "taxi", "flying", "swimming", "dead"): true/false, nil wenn unbekannt (scheitert, geheim). Gibt es die Funktion
+-- im Spiel gar nicht, gilt der Zustand als nicht zutreffend: sonst bliebe die ganze Hilfe wegen einer fehlenden Nebenfunktion still aus.
+function Compat.playerState(kind)
+  local call = PLAYER_STATES[kind]
+  if not call then
+    return nil
+  end
+  if not Compat.has(call[1]) then
+    return false
+  end
+  return readPresent(call[1], call[2])
+end
+
+-- Hindert etwas die Klippen-Hilfe? Liefert den ersten zutreffenden Zustand (Text), "unknown" wenn einer nicht lesbar ist (und keiner zutrifft),
+-- sonst nil (alles frei).
+function Compat.travelBlock()
+  local unknown = false
+  for _, kind in ipairs(STATE_ORDER) do
+    local value = Compat.playerState(kind)
+    if value == true then
+      return kind
+    elseif value == nil then
+      unknown = true
+    end
+  end
+  return unknown and "unknown" or nil
+end
+
+-- Der Begleiter: "alive", "dead", "none" (keiner) oder nil (nicht lesbar). Annahme, im Spiel prüfen: UnitExists("pet") und UnitIsDead("pet")
+-- antworten auch für einen toten Begleiter (er "gibt es" dann noch).
+function Compat.petState()
+  local exists = readPresent("UnitExists", "pet")
+  if exists == nil then
+    return nil
+  end
+  if not exists then
+    return "none"
+  end
+  local dead = readPresent("UnitIsDead", "pet")
+  if dead == nil then
+    return nil
+  end
+  return dead and "dead" or "alive"
+end
+
+-- Klassen-Kennung des Spielers ("HUNTER" ...) oder nil
+function Compat.classToken()
+  local ok, _, token = try("UnitClass", "player")
+  token = ok and str(token) or nil
+  if token == "" then
+    return nil
+  end
+  return token
+end
+
+-- Die erste Taste einer Tastenbelegung (Name wie "CLICK GoalHubPetButton:LeftButton") als lesbarer Text, oder nil ohne Taste.
+-- Zweiter Wert: die Taste so, wie das Spiel sie nennt. Annahme, im Spiel prüfen: GetBindingKey(name) liefert die Tasten, GetBindingText(taste)
+-- den lesbaren Namen; fehlt er, gilt der Name der Taste.
+function Compat.bindingKey(action)
+  local ok, first, second = try("GetBindingKey", action)
+  if not ok then
+    return nil
+  end
+  local key = str(first)
+  if not key or key == "" then
+    key = str(second)
+  end
+  if not key or key == "" then
+    return nil
+  end
+  local okText, text = try("GetBindingText", key)
+  text = okText and str(text) or nil
+  if not text or text == "" then
+    text = key
+  end
+  return text, key
 end
