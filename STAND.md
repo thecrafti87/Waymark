@@ -2,7 +2,7 @@
 
 Ziel: WoW-Addon für World of Warcraft: Forever (Interface 16001), das Ziele, Farmrunden und Taschen in einem Fenster bündelt.
 Version: 0.30.0 ist im Spiel installiert (Marken beim Schlachtfeld-Ruf, Ruf-Ziel mit einem Klick), Spieltest offen. Ruf-Rechner und Würfelzahlen aus 0.29.0 hat Benni am 18.12.2026 im Spiel gesehen, ob die Zahlen stimmen, ist nicht bestätigt.
-Zweig: `feat/0.7.0-modern-warm` (Hauptordner) und `main` stehen auf 0.30.0, beide auf GitHub (privates Repo).
+Zweig: `feat/0.7.0-modern-warm` (Hauptordner) und `main` stehen auf 0.30.0, beide auf GitHub. Das Repo ist seit 19.12.2026 öffentlich, Release v0.30.0 (Vorabversion) mit ZIP: https://github.com/thecrafti87/Waymark/releases/tag/v0.30.0. ZIP immer über PowerShell bauen (`npm run package`), in Git Bash entsteht keine echte ZIP-Datei.
 
 ## Läuft
 - Nichts.
