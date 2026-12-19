@@ -2955,6 +2955,8 @@ local function installFarm()
   function GetQuestID() read() local w = M.questWindow return w and w.questID or 0 end
   function GetTitleText() read() local w = M.questWindow return w and w.title or "" end
   function GetNumQuestItems() read() local w = M.questWindow return w and #(w.items or {}) or 0 end
+  -- 0.30.0 (Marken): Zahl der Währungen im Fenster. M.questWindow.currencies (Vorgabe 0)
+  function GetNumQuestCurrencies() read() local w = M.questWindow return w and w.currencies or 0 end
   function GetQuestItemInfo(kind, i)
     read()
     local w = M.questWindow

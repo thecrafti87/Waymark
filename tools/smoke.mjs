@@ -10560,7 +10560,7 @@ function ablaufX27_Schlachtfelder(env) {
   refresh();
   let a = info(av.uid);
   same("X27 ohne eigenen Lauf: 47 AVs (42000 / 900) als Schätzung", [a.short, a.compact, a.count, a.runs, a.avg, a.source], ["noch ca. 47 AVs bis Ehrfürchtig (Schätzung)", "noch ca. 47 AVs (geschätzt)", 47, 0, 900, "bg"]);
-  ok("X27 Tooltip: Kurzzeile, aktueller Ruf, Richtwert, Hinweis zu Marken", a.tip.length === 4 && /^Aktueller Ruf: Neutral 0 \/ 3\.000\. Bis zum Ziel fehlen 42\.000 Ruf\.$/.test(a.tip[1]) && /900 Ruf pro Match \(Alteractal\)\. Das ist ein grober Richtwert, kein amtlicher Wert/.test(a.tip[2]) && /Marken ist nicht eingerechnet/.test(a.tip[3]), a.tip);
+  ok("X27 Tooltip: Kurzzeile, aktueller Ruf, Richtwert, Hinweis zu Marken (0.30.0: noch nichts gemessen, 'Gib Marken zweimal ab')", a.tip.length === 4 && /^Aktueller Ruf: Neutral 0 \/ 3\.000\. Bis zum Ziel fehlen 42\.000 Ruf\.$/.test(a.tip[1]) && /900 Ruf pro Match \(Alteractal\)\. Das ist ein grober Richtwert, kein amtlicher Wert/.test(a.tip[2]) && a.tip[3] === "Gib Marken zweimal ab, dann rechnet GoalHub sie mit ein.", a.tip);
 
   // --- Schlachtfeld ohne Ruf-Zuwachs und Instanzen zählen nicht ---
   run({});
@@ -10729,7 +10729,7 @@ function ablaufX27_Schlachtfelder(env) {
   env.exec("ns.setLanguage('en')");
   const exalted = env.ev("ns.Goals.standingName(8)");
   same("X27 Englisch: AVs und Matches, Schätzung", [info(av.uid).short, info(av.uid).compact, /^about \d+ matches to .+ \(estimate\)$/.test(info(wsg.uid).short)], [`about 47 AVs to ${exalted} (estimate)`, "about 47 AVs left (estimated)", true]);
-  ok("X27 Englisch: Tooltip mit dem Namen des Schlachtfelds", info(wsg.uid).tip.some((t) => /^Calculated with 70 reputation per match \(Warsong Gulch\)\./.test(t)) && info(wsg.uid).tip.some((t) => /marks is not included|turned-in marks/.test(t)), info(wsg.uid).tip);
+  ok("X27 Englisch: Tooltip mit dem Namen des Schlachtfelds", info(wsg.uid).tip.some((t) => /^Calculated with 70 reputation per match \(Warsong Gulch\)\./.test(t)) && info(wsg.uid).tip.some((t) => t === "Turn in marks twice, then GoalHub counts them in."), info(wsg.uid).tip);
   env.exec("ns.setLanguage('de')");
   refresh();
 
@@ -11193,6 +11193,401 @@ function ablaufX28_RufRechner(env) {
   s.advance(4);
   s.exec("ns.RepGains.command() ns.RepGains.summary() ns.Goals.invalidate()");
   s.clean("X28 geheime Werte");
+}
+
+// 0.30.0: Marken beim Schlachtfeld-Ruf (Goals/Battlegrounds.lua, Messen in Goals/RepGains.lua): "noch ca. 47 AVs bis Ehrfürchtig (mit Marken 46)".
+// Erwartete Zahlen von Hand gerechnet. Alteractal Neutral 0 / 3000 (Horde, Fraktion 729): bis Ehrfürchtig fehlen 42000; ohne eigenes Match der Richtwert 900.
+function ablaufX30_Marken(env) {
+  env.boot();
+  env.advance(2);
+  barOff(env);
+  const FAC = { av: 729, wsg: 889, ab: 510, di: 2798 };
+  const fac = (id, extra = {}) => ({ name: `Fraktion${id}`, factionID: id, standing: 4, value: 0, min: 0, max: 3000, ...extra });
+  const setReps = (list) => {
+    env.exec(`Mock.world.reputations = ${luaLit(list)} Mock.world.reputationsById = {} for _, f in ipairs(Mock.world.reputations) do Mock.world.reputationsById[f.factionID] = f end`);
+    env.fire("UPDATE_FACTION");
+    env.advance(2);
+  };
+  const settle = () => { env.fire("UPDATE_FACTION"); env.advance(2); };
+  const addVal = (id, plus) => env.exec(`Mock.world.reputationsById[${id}].value = Mock.world.reputationsById[${id}].value + ${plus}`);
+  const setVal = (id, value) => { env.exec(`Mock.world.reputationsById[${id}].value = ${value}`); settle(); };
+  const setStage = (id, standing, value, min, max) => { env.exec(`local f = Mock.world.reputationsById[${id}] f.standing = ${standing} f.value = ${value} f.min = ${min} f.max = ${max}`); settle(); };
+  const refresh = () => env.exec("ns.Goals.invalidate()");
+  const stage = (id, target = 8) => make(env, { id: "reputation", span: "long", param: id, target }).goal;
+  const enter = () => { env.exec("Mock.inInstance = true Mock.instanceType = 'pvp'"); env.fire("PLAYER_ENTERING_WORLD", false, false); };
+  const leave = (wait = 4) => { env.exec("Mock.inInstance = false Mock.instanceType = 'none'"); env.fire("PLAYER_ENTERING_WORLD", false, false); env.advance(wait); };
+  const run = (gains) => { enter(); for (const [id, plus] of Object.entries(gains)) addVal(id, plus); leave(); settle(); };
+  const runs = (id) => env.ev(`(function() local r = ns.db.chars[ns.charKey()].bg local l = type(r) == "table" and type(r.runs) == "table" and r.runs[${id}] or {} local o = {} for _, x in ipairs(l) do o[#o + 1] = x.gain end return o end)()`);
+  // Die Taschen: { Gegenstandsnummer: Anzahl }; das Spiel meldet die Änderung, GoalHub zieht von selbst nach
+  const setBag = (items) => {
+    env.exec("for slot = 20, 26 do Mock.removeItem(0, slot) end");
+    let slot = 20;
+    for (const [id, count] of Object.entries(items)) env.exec(`Mock.put(0, ${slot++}, ${id}, ${count})`);
+    env.fire("BAG_UPDATE_DELAYED");
+    env.advance(2);
+  };
+  const info = (uid) => env.ev(`(function() for _, e in ipairs(ns.Goals.list()) do if e.uid == ${JSON.stringify(uid)} then
+    local i = ns.Eta.forEntry(e)
+    if not i then return false end
+    local short, tip, compact = ns.Eta.display(e)
+    local m = i.marks
+    return { short = short or false, compact = compact or false, tip = tip or {}, source = i.source or false, count = i.count or false,
+      measured = i.marksMeasured or false, hasShort = i.marksShort and true or false,
+      marks = m and { rounds = m.rounds, gain = m.gain, rep = m.rep, rest = m.rest, count = m.count or false, enough = m.enough, known = m.known, title = m.title or false } or false }
+  end end return nil end)()`);
+  const quest = (faction, q) => env.ev(`(function() local r = ns.db.chars[ns.charKey()].repGains local t = type(r) == "table" and type(r.turnins) == "table" and r.turnins[${faction}] local e = type(t) == "table" and t[${q}] if type(e) ~= "table" then return false end return { gain = e.gain, times = e.times } end)()`);
+  const dialog = (q, event = "QUEST_PROGRESS") => { env.exec(`Mock.questWindow = ${luaLit(q)}`); env.fire(event); };
+  // Eine Abgabe am Questgeber: Fenster mit den Gegenständen, Belohnungsfenster, Ruf dazu, abgeben
+  const hand = (q, gain, faction = 729, doRefresh = false) => {
+    dialog(q);
+    dialog({ ...q, items: [] }, "QUEST_COMPLETE");
+    addVal(faction, gain);
+    env.fire("QUEST_TURNED_IN", q.questID, 0, 0);
+    env.advance(3);
+    settle();
+    if (doRefresh) refresh();
+  };
+  const SN8 = env.ev("ns.Goals.standingName(8)");
+  const NOW0 = "Aktueller Ruf: Neutral 0 / 3.000. Bis zum Ziel fehlen 42.000 Ruf.";
+  const DEFAULT900 = "Gerechnet mit 900 Ruf pro Match (Alteractal). Das ist ein grober Richtwert, kein amtlicher Wert: Nach deinem ersten Match rechnet GoalHub mit deinem eigenen Schnitt.";
+  const LEARN = "Gib Marken zweimal ab, dann rechnet GoalHub sie mit ein.";
+  const FUTURE = "Marken aus weiteren Matches sind nicht eingerechnet.";
+  const Q1 = { questID: 6001, title: "Alteractal-Marken", items: [{ id: 20560, count: 3, name: "Alterac-Marke" }] };
+  const Q2 = { questID: 6002, title: "Mehr Marken", items: [{ id: 20560, count: 5, name: "Alterac-Marke" }] };
+  const resetAll = () => {
+    env.exec("Mock.inInstance = false Mock.instanceType = 'none' Mock.questWindow = nil");
+    setReps([fac(729), fac(889), fac(510), fac(2798), fac(529)]);
+    env.exec("ns.db.chars[ns.charKey()].repGains = nil ns.db.chars[ns.charKey()].bg = nil ns.RepGains.forgetMemory() ns.db.goals = {} ns.Goals.invalidate()");
+    setBag({});
+    settle();
+  };
+  env.exec("Mock.defineItem(20558, { name = 'Warsong-Marke' }) Mock.defineItem(20560, { name = 'Alterac-Marke' }) Mock.defineItem(7777, { name = 'Eisenerz-Test' })");
+  resetAll();
+  const av = stage(FAC.av);
+  ok("X30 Ziel Ehrfürchtig bei Fraktion 729 angelegt", av && typeof av.uid === "string", av);
+  refresh();
+
+  // --- Noch nichts gemessen: der Tooltip sagt, wie GoalHub die Marken lernt ---
+  let a = info(av.uid);
+  same("X30 noch nichts gemessen: die Zahl bleibt wie in 0.27.0", [a.short, a.compact, a.marks, a.measured], [`noch ca. 47 AVs bis ${SN8} (Schätzung)`, "noch ca. 47 AVs (geschätzt)", false, false]);
+  same("X30 noch nichts gemessen: Tooltip mit dem Satz 'Gib Marken zweimal ab'", [a.tip.length, a.tip[3]], [4, LEARN]);
+
+  // --- Eine Abgabe: noch keine Zahl, zwei Abgaben: gemessen ---
+  setBag({ 20560: 7 });
+  hand(Q1, 500);
+  same("X30 erste Abgabe gemerkt (außerhalb des Schlachtfelds, Ruf 500)", quest(729, 6001), { gain: 500, times: 1 });
+  setVal(729, 0);
+  refresh();
+  a = info(av.uid);
+  same("X30 eine einzige Abgabe: noch keine Marken-Rechnung", [a.short, a.marks, a.tip[a.tip.length - 1]], [`noch ca. 47 AVs bis ${SN8} (Schätzung)`, false, LEARN]);
+  hand(Q1, 500); // ohne refresh: GoalHub frischt nach der Abgabe selbst auf
+  same("X30 zweite Abgabe: Ruf 500, 2 Abgaben", quest(729, 6001), { gain: 500, times: 2 });
+  a = info(av.uid);
+  // Ruf 500: fehlend 41500, Richtwert 900 -> 47 (46,1). 7 Marken / 3 = 2 Runden = 1000 Ruf, Rest 40500 / 900 = 45 genau
+  same("X30 zwei Abgaben, 7 Marken in den Taschen: 2 Runden, 1000 Ruf, 'mit Marken 45'", [a.short, a.compact, a.marks.rounds, a.marks.rep, a.marks.rest, a.marks.count, a.marks.known], [`noch ca. 47 AVs bis ${SN8} (Schätzung, mit Marken 45)`, "noch ca. 47 AVs (geschätzt, mit Marken 45)", 2, 1000, 40500, 45, true]);
+  same("X30 Tooltip (Marken da): Zeilen in dieser Reihenfolge", a.tip.slice(1), [
+    "Aktueller Ruf: Neutral 500 / 3.000. Bis zum Ziel fehlen 41.500 Ruf.", DEFAULT900,
+    "In deinen Taschen: Alterac-Marke (7).", "Damit kannst du 2 Abgaben machen, je 500 Ruf, zusammen 1.000 Ruf.",
+    `Danach: noch ca. 45 AVs bis ${SN8} (Schätzung).`, FUTURE]);
+  same("X30 Diagnose-Zählung: eine gemessene Schlachtfeld-Abgabe", env.ev("ns.RepGains.summary()").includes("bgturnins=1"), true);
+
+  // --- Taschen ändern sich: die Anzeige zieht ohne Zutun nach (kein refresh) ---
+  setVal(729, 0);
+  refresh();
+  setBag({ 20560: 12 });
+  a = info(av.uid);
+  // 12 / 3 = 4 Runden = 2000, Rest 40000 / 900 = 44,4 -> 45 (fehlend 42000 -> 47)
+  same("X30 Taschen geändert (12 Marken): sofort 4 Runden, 'mit Marken 45'", [a.short, a.marks.rounds], [`noch ca. 47 AVs bis ${SN8} (Schätzung, mit Marken 45)`, 4]);
+  setBag({ 20560: 5 });
+  a = info(av.uid);
+  // 5 / 3 = 1 Runde = 500, Rest 41500 / 900 = 46,1 -> 47: gleiche Zahl wie ohne Marken, keine Klammer
+  same("X30 Marken ändern die Zahl nicht (1 Runde): keine Klammer, aber der Tooltip nennt die Marken", [a.short, a.marks.count, a.tip[3]], [`noch ca. 47 AVs bis ${SN8} (Schätzung)`, 47, "In deinen Taschen: Alterac-Marke (5)."]);
+  setBag({ 20560: 2 });
+  a = info(av.uid);
+  same("X30 zu wenig Marken (2 von 3): Zahl wie ohne Marken, der Tooltip sagt, was fehlt", [a.short, a.marks, a.hasShort, a.tip.slice(3)], [`noch ca. 47 AVs bis ${SN8} (Schätzung)`, false, true,
+    ["Für eine Abgabe brauchst du 3× Alterac-Marke, in den Taschen: Alterac-Marke (2). Das reicht noch nicht.", FUTURE]]);
+  setBag({});
+  a = info(av.uid);
+  same("X30 keine Marken in den Taschen: 'in den Taschen: (0)'", [a.marks, a.tip[3]], [false, "Für eine Abgabe brauchst du 3× Alterac-Marke, in den Taschen: Alterac-Marke (0). Das reicht noch nicht."]);
+
+  // --- Genug Marken, Deckelung, Einzahl ---
+  setBag({ 20560: 252 });
+  a = info(av.uid);
+  // 252 / 3 = 84 Runden, nötig ceil(42000 / 500) = 84: genau genug
+  same("X30 genau genug (252 Marken = 84 Runden = 42000)", [a.short, a.compact, a.marks.enough, a.marks.rounds, a.marks.rest], [`genug Marken in den Taschen: noch 84 Abgaben bis ${SN8}`, "genug Marken in den Taschen: noch 84 Abgaben", true, 84, 0]);
+  same("X30 Tooltip (genug)", a.tip.slice(3), ["In deinen Taschen: Alterac-Marke (252).", "Damit kannst du 84 Abgaben machen, je 500 Ruf, zusammen 42.000 Ruf.", "Das reicht bis zum Ziel.", FUTURE]);
+  setBag({ 20560: 600 });
+  a = info(av.uid);
+  same("X30 weit mehr als nötig (600 Marken): auf 84 Runden gedeckelt", [a.marks.rounds, a.marks.rep, a.short], [84, 42000, `genug Marken in den Taschen: noch 84 Abgaben bis ${SN8}`]);
+  setBag({ 20560: 251 });
+  a = info(av.uid);
+  // 251 / 3 = 83 Runden = 41500, Rest 500 / 900 -> mindestens 1
+  same("X30 knapp zu wenig (251 Marken): Rest 500, mindestens 1 AV", [a.marks.rounds, a.marks.rest, a.marks.enough, a.short], [83, 500, false, `noch ca. 47 AVs bis ${SN8} (Schätzung, mit Marken 1)`]);
+  setStage(729, 7, 41600, 21000, 42000);
+  setBag({ 20560: 3 });
+  refresh();
+  a = info(av.uid);
+  // Respektvoll 41600 / 42000: fehlend 400; 1 Runde = 500 >= 400: genug, 1 Abgabe
+  same("X30 Einzahl: 'genug Marken in den Taschen: noch 1 Abgabe'", [a.short, a.compact], [`genug Marken in den Taschen: noch 1 Abgabe bis ${SN8}`, "genug Marken in den Taschen: noch 1 Abgabe"]);
+  setStage(729, 4, 0, 0, 3000);
+
+  // --- Mehrere Quests mit denselben Marken: nur die beste, nie beide zusammen ---
+  hand(Q2, 900);
+  hand(Q2, 900);
+  setVal(729, 0);
+  same("X30 zweite Quest zweimal abgegeben (Ruf 900 je 5 Marken)", quest(729, 6002), { gain: 900, times: 2 });
+  setBag({ 20560: 7 });
+  a = info(av.uid);
+  // Q1: 7 / 3 = 2 Runden = 1000; Q2: 7 / 5 = 1 Runde = 900 -> Q1; Rest 41000 / 900 = 45,6 -> 46
+  same("X30 zwei Quests, 7 Marken: Q1 gewinnt (1000 vor 900), nicht 1900", [a.marks.rep, a.marks.title, a.short], [1000, "Alteractal-Marken", `noch ca. 47 AVs bis ${SN8} (Schätzung, mit Marken 46)`]);
+  setBag({ 20560: 15 });
+  a = info(av.uid);
+  // Q1: 15 / 3 = 5 Runden = 2500; Q2: 15 / 5 = 3 Runden = 2700 -> Q2; Rest 39300 / 900 = 43,7 -> 44
+  same("X30 zwei Quests, 15 Marken: Q2 gewinnt (2700 vor 2500)", [a.marks.rep, a.marks.title, a.marks.count, a.tip[4]], [2700, "Mehr Marken", 44, "Damit kannst du 3 Abgaben machen, je 900 Ruf, zusammen 2.700 Ruf."]);
+
+  // --- Eine Quest mit mehreren Markenarten (Warsongschlucht, Richtwert 70): die knappste Art begrenzt ---
+  const QW = { questID: 6010, title: "Gemischte Marken", items: [{ id: 20558, count: 3, name: "Warsong-Marke" }, { id: 20560, count: 2, name: "Alterac-Marke" }] };
+  const wsg = stage(FAC.wsg);
+  hand(QW, 105, FAC.wsg);
+  hand(QW, 105, FAC.wsg);
+  setVal(FAC.wsg, 0);
+  setBag({ 20558: 10, 20560: 5 });
+  a = info(wsg.uid);
+  // 10 / 3 = 3 und 5 / 2 = 2 -> 2 Runden = 210; fehlend 42000 / 70 = 600; Rest 41790 / 70 = 597 genau
+  same("X30 zwei Markenarten: die knappste begrenzt (2 Runden), 'mit Marken 597'", [a.short, a.compact, a.marks.rounds, a.marks.known], [`noch ca. 600 Matches bis ${SN8} (Schätzung, mit Marken 597)`, "noch ca. 600 Matches (geschätzt, mit Marken 597)", 2, true]);
+  ok("X30 Tooltip (zwei Markenarten): beide Gegenstände mit Bestand", a.tip.includes("In deinen Taschen: Warsong-Marke (10), Alterac-Marke (5)."), a.tip);
+
+  // --- Gegenstände, die keine Schlachtfeld-Marken sind: 'Abgaben' statt 'Marken' ---
+  const ab = stage(FAC.ab);
+  const QA = { questID: 6020, title: "Erzlieferung", items: [{ id: 7777, count: 4, name: "Eisenerz-Test" }] };
+  hand(QA, 80, FAC.ab);
+  hand(QA, 80, FAC.ab);
+  setVal(FAC.ab, 0);
+  setBag({ 7777: 9 });
+  a = info(ab.uid);
+  // 9 / 4 = 2 Runden = 160; fehlend 42000 / 80 = 525; Rest 41840 / 80 = 523 genau
+  same("X30 Gegenstand ohne Marken-Nummer: 'mit Abgaben 523'", [a.short, a.compact, a.marks.known], [`noch ca. 525 Matches bis ${SN8} (Schätzung, mit Abgaben 523)`, "noch ca. 525 Matches (geschätzt, mit Abgaben 523)", false]);
+  setBag({ 7777: 2100 });
+  a = info(ab.uid);
+  // 2100 / 4 = 525 Runden à 80 = 42000 genau
+  same("X30 genug Abgaben (andere Gegenstände): die Fassung ohne das Wort Marken", [a.short, a.compact], [`genug in den Taschen: noch 525 Abgaben bis ${SN8}`, "genug in den Taschen: noch 525 Abgaben"]);
+
+  // --- Ohne Schnitt (Darkspear-Inseln): fehlende Rufpunkte, auch mit Marken ---
+  const di = stage(FAC.di);
+  const QD = { questID: 6030, title: "Inselmarken", items: [{ id: 20558, count: 1, name: "Warsong-Marke" }] };
+  hand(QD, 600, FAC.di);
+  hand(QD, 600, FAC.di);
+  setVal(FAC.di, 0);
+  setBag({ 20558: 4 });
+  a = info(di.uid);
+  // 4 Runden = 2400; fehlend 42000, Rest 39600; keine Matchzahl
+  same("X30 kein Schnitt: 'noch 42.000 Ruf bis Ehrfürchtig (mit Marken 39.600)'", [a.short, a.compact, a.count, a.marks.count, a.marks.rest], [`noch 42.000 Ruf bis ${SN8} (mit Marken 39.600)`, "noch 42.000 Ruf (mit Marken 39.600)", false, false, 39600]);
+  same("X30 Tooltip (kein Schnitt)", a.tip.slice(1), [NOW0, "Für dieses Schlachtfeld gibt es noch keinen Richtwert. Nach deinem ersten Match rechnet GoalHub die Zahl der Matches aus.",
+    "In deinen Taschen: Warsong-Marke (4).", "Damit kannst du 4 Abgaben machen, je 600 Ruf, zusammen 2.400 Ruf.", `Danach: noch 39.600 Ruf bis ${SN8}.`, FUTURE]);
+  setBag({ 20558: 100 });
+  a = info(di.uid);
+  same("X30 kein Schnitt, genug (100 Marken, 70 Runden nötig)", [a.short, a.marks.rounds], [`genug Marken in den Taschen: noch 70 Abgaben bis ${SN8}`, 70]);
+  // Ziele "heute" und in Punkten (ohne Stufe): kein "bis"
+  const pts = make(env, { id: "reputation", span: "long", mode: "points", param: FAC.av, target: 3000 }).goal;
+  setBag({ 20560: 12 });
+  a = info(pts.uid);
+  // Ziel 3000 Punkte: fehlend 3000 / 900 = 3,3 -> 4 AVs; 12 Marken / 3 = 4 Runden (nötig ceil(3000/500) = 6) = 2000, Rest 1000 / 900 -> 2
+  // (Q2 mit 12 / 5 = 2 Runden = 1800 ist schlechter)
+  same("X30 Ziel in Punkten: ohne 'bis', mit Marken", [a.short, a.marks.rounds, a.marks.rest], ["noch ca. 4 AVs (Schätzung, mit Marken 2)", 4, 1000]);
+
+  // --- Match-Messung unverändert; die Zeile nach dem Match nutzt denselben Kurztext ---
+  same("X30 Abgaben außerhalb zählen nie als Lauf: noch kein Lauf", runs(FAC.av), []);
+  setVal(FAC.av, 0);
+  setBag({ 20560: 7 });
+  env.clearChat();
+  run({ 729: 1000 });
+  same("X30 ein Lauf von +1000 gemessen (wie in 0.27.0)", runs(FAC.av), [1000]);
+  // Ruf 1000, fehlend 41000, Schnitt 1000 -> 41; Marken: Q1 2 Runden = 1000, Rest 40000 / 1000 = 40
+  const chat = env.chat();
+  ok("X30 Zeile nach dem Match: derselbe Kurztext mit Marken", chat.includes(`Alteractal vorbei: +1.000 Ruf (Neutral 1.000 / 3.000), noch ca. 41 AVs bis ${SN8} (Schätzung, mit Marken 40).`), chat);
+  setVal(FAC.av, 0);
+  env.clearChat();
+  env.slash("/goalhub av");
+  const cmd = env.chat();
+  ok("X30 /gh av: die Zeile für Alteractal trägt dieselben Marken", /Alteractal: Neutral 0 \/ 3\.000 · noch ca. 42 AVs bis .* \(Schätzung, mit Marken 41\)/.test(cmd), cmd);
+  setVal(FAC.av, 0);
+
+  // --- Leiste und Fenster ---
+  env.exec("ns.db.settings.goals.bar = true ns.GoalBar.applySettings() ns.GoalBar.refresh()");
+  const barLines = env.ev(`(function() local out = {} for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.detail:IsShown() then out[#out + 1] = r.detail:GetText() or "" end end return out end)()`);
+  // nach dem Lauf: Schnitt 1000 (1 Match, noch Schätzung): 42 AVs, mit Marken (7 Marken = 2 Runden = 1000 Ruf) 41; in der Leiste die kurze Fassung
+  ok("X30 Leiste: die Zeile des Alteractal-Ziels trägt 'mit Marken' (kurze Fassung)", barLines.some((t) => /noch ca\. 42 AVs \(geschätzt, mit Marken 41\)$/.test(t)), barLines);
+  env.exec("ns.db.settings.goals.bar = false ns.GoalBar.applySettings()");
+  env.openWin("stock");
+  env.advance(1);
+  const row = focus(env, "e.kind == 'goal' and e.entry.goal.param == 729");
+  ok("X30 Fenster: das Alteractal-Ziel hat eine Zeile", row > 0, row);
+  const reason = env.ev(`ns.Hub.ui.rows[${row}].reason:GetText()`);
+  ok("X30 Fenster: die Zeile trägt 'mit Marken'", /noch ca\. 42 AVs bis .* \(Schätzung, mit Marken 41\)$/.test(reason), reason);
+  env.exec("ns.Hub.ui.frame:Hide()");
+
+  // --- Abgabe im Schlachtfeld zählt nicht und zerstört nichts ---
+  env.exec("Mock.inInstance = true Mock.instanceType = 'pvp'");
+  hand(Q1, 700);
+  same("X30 Abgabe im Schlachtfeld: die gemessene Abgabe bleibt unverändert (Ruf 500, 2 Abgaben)", quest(729, 6001), { gain: 500, times: 2 });
+  hand(Q1, 40, 529);
+  same("X30 Abgabe im Schlachtfeld, Ruf nur bei einer anderen Fraktion: die Schlachtfeld-Abgabe wird nicht auf 0 gesetzt", [quest(729, 6001), quest(529, 6001)], [{ gain: 500, times: 2 }, { gain: 40, times: 1 }]);
+  dialog(Q1);
+  dialog({ ...Q1, items: [] }, "QUEST_COMPLETE");
+  env.fire("QUEST_TURNED_IN", 6001, 0, 0);
+  env.fire("QUEST_TURNED_IN", 6001, 0, 0);
+  env.advance(3);
+  settle();
+  same("X30 zwei Abgaben vor dem Lesen im Schlachtfeld: die Zahl der Schlachtfeld-Abgabe steigt nicht", quest(729, 6001), { gain: 500, times: 2 });
+  env.exec("Mock.inInstance = false Mock.instanceType = 'none'");
+  setVal(FAC.av, 0);
+  a = info(av.uid);
+  ok("X30 danach rechnet GoalHub mit den alten Werten weiter", a.marks && a.marks.gain === 500, a.marks);
+  // Der Ort ist nicht lesbar: auch dann nicht speichern
+  env.exec("Mock.keepII = IsInInstance IsInInstance = nil");
+  hand(Q1, 700);
+  env.exec("IsInInstance = Mock.keepII");
+  same("X30 Ort nicht lesbar: nichts an der Schlachtfeld-Abgabe geändert", quest(729, 6001), { gain: 500, times: 2 });
+  // Zwei Abgaben vor dem Lesen außerhalb: die Zahl steigt auch bei der Schlachtfeld-Fraktion
+  dialog(Q1);
+  dialog({ ...Q1, items: [] }, "QUEST_COMPLETE");
+  env.fire("QUEST_TURNED_IN", 6001, 0, 0);
+  env.fire("QUEST_TURNED_IN", 6001, 0, 0);
+  env.advance(3);
+  settle();
+  same("X30 zwei Abgaben vor dem Lesen außerhalb: die Zahl steigt (2 -> 4), Ruf bleibt", quest(729, 6001), { gain: 500, times: 4 });
+
+  // --- Kampf liest nichts ---
+  setBag({ 20560: 7 });
+  env.exec("ns.GoalHub_e = nil for _, e in ipairs(ns.Goals.list()) do if e.uid == " + JSON.stringify(av.uid) + " then ns.GoalHub_e = e end end");
+  env.exec("Mock.setCombat(true) Mock.reads = 0 Mock.instanceReads = 0");
+  env.exec("ns.GoalHub_r = ns.Battlegrounds.forGoal(ns.GoalHub_e.goal, ns.GoalHub_e.result)");
+  env.exec("ns.Battlegrounds.command() ns.Eta.display(ns.GoalHub_e)");
+  env.exec("Mock.questWindow = { questID = 6001, title = 'Kampf', items = { { id = 20560, count = 3, name = 'Alterac-Marke' } } }");
+  env.fire("QUEST_PROGRESS");
+  env.fire("QUEST_COMPLETE");
+  env.fire("QUEST_TURNED_IN", 6001, 0, 0);
+  same("X30 im Kampf: kein einziges Lesen (Schnittstellen, Taschen und Ort)", env.ev("{ Mock.reads, Mock.instanceReads }"), [0, 0]);
+  same("X30 im Kampf: die Rechnung ohne Marken-Anzeige", env.ev("ns.GoalHub_r and ns.GoalHub_r.marks == nil"), true);
+  env.exec("Mock.setCombat(false) Mock.questWindow = nil");
+  env.advance(4);
+
+  // --- Unlesbare Anzahl: diese Abgabe wird ausgelassen ---
+  const QX = { questID: 6040, title: "Unlesbar", items: [{ id: 7777, count: 1, name: "Eisenerz-Test" }] };
+  hand(QX, 5000);
+  hand(QX, 5000);
+  setVal(FAC.av, 0);
+  setBag({ 20560: 7, 7777: 10 });
+  a = info(av.uid);
+  // lesbar: 10 Runden, nötig ceil(42000 / 5000) = 9 -> 9 Runden = 45000 -> genug
+  same("X30 lesbar: die Abgabe mit dem meisten Ruf gewinnt (9 Runden à 5000 reichen)", [a.marks.enough, a.marks.rounds], [true, 9]);
+  env.exec("ns.keepCount = ns.Compat.itemCount ns.Compat.itemCount = function(id) if id == 7777 then return nil end return ns.keepCount(id) end");
+  refresh();
+  a = info(av.uid);
+  // Schnitt 1000 (ein Lauf): fehlend 42000 -> 42; Q1 (7 Marken = 2 Runden = 1000): Rest 41000 -> 41
+  same("X30 Anzahl eines Gegenstands nicht lesbar: nur diese Abgabe fällt weg (Q1 bleibt)", [a.marks.rep, a.marks.title, a.short], [1000, "Alteractal-Marken", `noch ca. 42 AVs bis ${SN8} (Schätzung, mit Marken 41)`]);
+  env.exec("ns.Compat.itemCount = function() return nil end");
+  refresh();
+  a = info(av.uid);
+  same("X30 Taschen gar nicht lesbar: keine Marken-Rechnung, kein Fehler, keine Hinweiszeile", [a.short, a.marks, a.hasShort, a.measured, a.tip.length], [`noch ca. 42 AVs bis ${SN8} (Schätzung)`, false, false, true, 4]);
+  env.exec("ns.Compat.itemCount = ns.keepCount");
+  refresh();
+
+  // --- Anderer Charakter: keine Taschen, dafür ein Hinweis ---
+  env.exec(`ns.db.chars["Zweit-Testrealm"] = { name = "Zweit", realm = "Testrealm", faction = "Horde", class = "WARRIOR", level = 30, seen = { reputations = 1 },
+    reputations = { { name = "Fraktion729", factionID = 729, standing = 4, value = 0, min = 0, max = 3000 } },
+    repGains = { turnins = { [729] = { [7001] = { title = "Fremd", items = { { id = 20560, count = 3, name = "Alterac-Marke" } }, gain = 500, times = 2, at = 50 } } } } }
+    table.insert(ns.db.goals, { id = "reputation", char = "Zweit-Testrealm", span = "long", param = 729, target = 8, uid = "gZweit30", created = 1 })
+    ns.Goals.invalidate()`);
+  setBag({ 20560: 252 });
+  a = info("gZweit30");
+  same("X30 anderer Charakter: die Taschen des eingeloggten zählen nicht (Zahl wie ohne Marken)", [a && a.short, a && a.marks], [`noch ca. 47 AVs bis ${SN8} (Schätzung)`, false]);
+  same("X30 anderer Charakter: der Tooltip nennt den Grund", a && a.tip[a.tip.length - 1], "Marken in den Taschen rechnet GoalHub nur beim eingeloggten Charakter ein.");
+  env.exec("ns.db.chars['Zweit-Testrealm'] = nil for i = #ns.db.goals, 1, -1 do if ns.db.goals[i].uid == 'gZweit30' then table.remove(ns.db.goals, i) end end ns.Goals.invalidate()");
+
+  // --- Alle sechs Sprachen ---
+  setBag({ 20560: 7 });
+  refresh();
+  const LANGS = {
+    en: ["about 42 AVs left (estimated, with marks 41)", "enough marks in your bags: 47 turn-ins left"],
+    fr: ["encore env. 42 AV (estimé, avec les marques : 41)", "assez de marques dans les sacs : encore 47 remises"],
+    es: ["aún aprox. 42 AV (estimado, con las marcas: 41)", "hay marcas de sobra en tus bolsas: aún 47 entregas"],
+    ru: ["ещё примерно 42 АВ (оценочно, со знаками: 41)", "знаков в сумках хватает: ещё сдач: 47"],
+    pt: ["ainda cerca de 42 AVs (estimado, com as marcas: 41)", "marcas suficientes nas bolsas: ainda 47 entregas"],
+    de: ["noch ca. 42 AVs (geschätzt, mit Marken 41)", "genug Marken in den Taschen: noch 47 Abgaben"],
+  };
+  // Stand hier: Schnitt 1000 (ein Lauf) -> 42 AVs; 7 Marken -> Q1 2 Runden = 1000 -> Rest 41000 -> 41. 252 Marken: Q2 (900 Ruf je 5 Marken) gewinnt:
+  // 252 / 5 = 50 Runden, nötig ceil(42000 / 900) = 47 -> genug mit 47 Abgaben (Q1 brächte nur 84 * 500 = 42000 mit 84 Abgaben, aber Q2 hat mehr Ruf)
+  const got = {};
+  for (const code of Object.keys(LANGS)) {
+    env.exec(`ns.setLanguage('${code}')`);
+    setVal(FAC.av, 0);
+    setBag({ 20560: 7 });
+    refresh();
+    const first = info(av.uid).compact;
+    setBag({ 20560: 252 });
+    got[code] = [first, info(av.uid).compact];
+  }
+  env.exec("ns.setLanguage('de')");
+  same("X30 alle sechs Sprachen: Marken-Klammer und 'genug'", got, LANGS);
+  ok("X30 Englisch: Tooltip ohne deutsche Reste", (() => { env.exec("ns.setLanguage('en')"); refresh(); const t = info(av.uid).tip; env.exec("ns.setLanguage('de')"); return t.includes("In your bags: Alterac-Marke (252).") && t.includes("Marks from further matches are not included."); })(), "");
+  refresh();
+  setBag({});
+
+  // --- Diagnose: Währungen und gemessene Schlachtfeld-Abgaben ---
+  env.exec("ns.RepGains.forgetMemory()");
+  ok("X30 Diagnose vor dem ersten Fenster: currencies=? und die Zahl der Schlachtfeld-Abgaben", /currencies=\? bgturnins=\d+$/.test(env.ev("ns.RepGains.summary()")), env.ev("ns.RepGains.summary()"));
+  dialog({ questID: 6050, title: "Währung", items: [], currencies: 2 });
+  ok("X30 Diagnose: zuletzt gesehene Währungszahl (currencies=2)", /currencies=2 bgturnins=\d+$/.test(env.ev("ns.RepGains.summary()")), env.ev("ns.RepGains.summary()"));
+  env.exec("Mock.questWindow = nil");
+  const diagText = JSON.stringify(env.ev("ns.Diagnose.run()"));
+  ok("X30 Diagnose hat die Zeile rep:gains mit currencies und bgturnins", diagText.includes("rep:gains") && diagText.includes("currencies=") && diagText.includes("bgturnins="), "");
+
+  // --- Beschädigte Daten ---
+  for (const bad of ["5", "{ turnins = 'x' }", "{ turnins = { [729] = 3 } }",
+    "{ turnins = { [729] = { [1] = 5, [2] = { gain = 'x', times = {} }, [3] = { gain = 10, times = 5, items = 'y' }, [4] = { gain = 10, times = 5, items = { 7, { id = 'a' }, { id = 20560, count = 0 }, { id = 20560, count = 'x' } } } } } }",
+    "{ turnins = { [729] = { [5] = { gain = 0 / 0, times = 3, items = { { id = 20560, count = 1 } } }, [6] = { gain = 1e308 * 10, times = 3, items = { { id = 20560, count = 1 } } }, [7] = { gain = -5, times = 3, items = { { id = 20560, count = 1 } } } } } }"]) {
+    env.exec(`ns.db.chars[ns.charKey()].repGains = ${bad} ns.Goals.invalidate()`);
+    const good = env.ev("(function() return (pcall(function() ns.RepGains.summary() ns.Battlegrounds.command() for _, e in ipairs(ns.Goals.list()) do ns.Eta.display(e) end end)) end)()");
+    same(`X30 beschädigte Daten (${bad.slice(0, 40)}): kein Fehler`, good, true);
+  }
+  env.exec("ns.db.chars[ns.charKey()].repGains = 5");
+  setBag({ 20560: 7 });
+  hand(Q1, 500);
+  hand(Q1, 500);
+  same("X30 beschädigte Daten werden bei der nächsten Abgabe repariert", quest(729, 6001), { gain: 500, times: 2 });
+
+  // --- Datenbank nur lesbar: nichts geschrieben ---
+  env.exec("ns.db.chars[ns.charKey()].repGains = nil ns.dbReadOnly = true");
+  hand(Q1, 500);
+  same("X30 Datenbank nur lesbar: nichts geschrieben", env.ev("ns.db.chars[ns.charKey()].repGains == nil"), true);
+  env.exec("ns.dbReadOnly = false");
+
+  // --- Außerhalb: eine Abgabe, die bei der Schlachtfeld-Fraktion keinen Ruf bringt, setzt sie auf 0 (wie bei jeder anderen Fraktion) ---
+  resetAll();
+  setBag({ 20560: 7 });
+  hand(Q1, 500);
+  hand(Q1, 500);
+  hand(Q1, 40, 529);
+  same("X30 außerhalb: Abgabe ohne Ruf bei 729 setzt den Wert auf 0 (3 Abgaben)", [quest(729, 6001), quest(529, 6001)], [{ gain: 0, times: 3 }, { gain: 40, times: 1 }]);
+  env.clean("X30 Marken");
+
+  // --- Fehlende Schnittstellen und geheime Werte ---
+  const m = new Env(env.variant);
+  m.boot();
+  m.advance(2);
+  m.exec("GetNumQuestCurrencies = nil GetNumQuestItems = nil GetQuestItemInfo = nil GetTitleText = nil GetQuestID = nil if C_Item then C_Item.GetItemCount = nil end GetItemCount = nil IsInInstance = nil");
+  m.exec("Mock.questWindow = { questID = 5, title = 'x', items = {} } Mock.fire('QUEST_PROGRESS') Mock.fire('QUEST_TURNED_IN', 5, 0, 0)");
+  m.advance(3);
+  m.exec("ns.RepGains.summary() ns.Battlegrounds.command() ns.Goals.invalidate()");
+  m.clean("X30 fehlende Schnittstellen");
+  const s = new Env(env.variant);
+  s.boot({ opts: { secrets: true } });
+  s.advance(2);
+  s.exec("Mock.questWindow = { questID = 5, title = 'x', items = { { id = 20560, count = 2, name = 'E' } } } Mock.fire('QUEST_PROGRESS') Mock.fire('QUEST_TURNED_IN', 5, 0, 0)");
+  s.advance(4);
+  s.exec("ns.RepGains.summary() ns.Battlegrounds.command() ns.Goals.invalidate()");
+  s.clean("X30 geheime Werte");
 }
 
 // 0.29.0: Würfelzähler (LootRolls.lua): am Würfelfenster steht live, wie viele Bedarf und wie viele Gier gewählt haben; Tooltip mit Namen
@@ -23619,6 +24014,7 @@ const PLAN = [
   [ablaufX27_Schlachtfelder, BOTH],
   [ablaufX28_RufRechner, BOTH],
   [ablaufX29_Wuerfelzaehler, BOTH],
+  [ablaufX30_Marken, BOTH],
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],

@@ -13,6 +13,9 @@ local ADDON, ns = ...
 --    und den Ruf; nach QUEST_TURNED_IN wird der Zuwachs bestimmt. Erst wenn dieselbe Quest mindestens 2-mal abgegeben wurde, gilt sie als wiederholbar und wird
 --    angezeigt, einmalige Quests kommen nie in die Rechnung. Es zählt der Ruf der letzten Abgabe (Rufboni ändern sich), nie ein Schnitt mit anderen Quests. Zwei
 --    Abgaben vor einem Lesen sind nicht eindeutig: dann zählt nur die Zahl der Abgaben hoch, der Ruf wird nicht geraten.
+-- 0.30.0: Auch Schlachtfeld-Marken werden so gemessen (Goals/Battlegrounds.lua rechnet sie ein), aber NUR, wenn die Abgabe außerhalb eines Schlachtfelds war
+--    (am Kampfmeister in der Stadt): Im Schlachtfeld wird der Ruf der Schlachtfeld-Fraktionen weder gespeichert noch verändert, ist der Ort nicht lesbar, ebenso nicht.
+--    Gegner werden bei Schlachtfeld-Fraktionen weiter nicht gemessen.
 -- Gespeichert wird je Charakter: rec.repGains = { kills = { [Fraktion] = { { gain, n, standing, at }, ... höchstens 20 } },
 --   turnins = { [Fraktion] = { [Questnummer] = { title, items = { { id, count, name } }, gain, times, at } } } höchstens 12 Quests je Fraktion }.
 -- Gemessenes geht vor dem festen Richtwert des Katalogs (Data/Factions.lua, Feld guide). Beschädigte Daten ergeben nie einen Fehler; ns.dbReadOnly wird beachtet.
@@ -151,6 +154,11 @@ local function turninsOf(rec, factionID)
   return out
 end
 
+-- Für Goals/Battlegrounds.lua (0.30.0): die wiederholbaren, gemessenen Abgaben einer Fraktion, die zuletzt abgegebene zuerst
+function RepGains.turnins(rec, factionID)
+  return turninsOf(rec, factionID)
+end
+
 local function addKill(rec, factionID, gain, n, standing)
   local data = store(rec)
   if not data then
@@ -205,14 +213,14 @@ local function addTurnin(rec, factionID, questID, title, items, gain)
 end
 
 -- Eine Quest wurde abgegeben, ohne dass der Ruf eindeutig zuzuordnen ist: nur die Zahl der Abgaben steigt (bei jeder Fraktion, die die Quest schon kennt)
-local function bumpTimes(rec, questID)
+local function bumpTimes(rec, questID, bgAllowed)
   local data = store(rec)
   if not data then
     return
   end
-  for _, quests in pairs(data.turnins) do
+  for factionID, quests in pairs(data.turnins) do
     local entry = type(quests) == "table" and quests[questID] or nil
-    if type(entry) == "table" then
+    if type(entry) == "table" and (bgAllowed or not isBattleground(factionID)) then
       entry.times = (isNumber(entry.times) and entry.times or 0) + 1
     end
   end
@@ -220,21 +228,24 @@ end
 
 -- Eine eindeutig bestimmte Abgabe: rose = { [Fraktion] = Zuwachs }. Hat eine Fraktion diese Quest schon, ist diesmal aber nicht gestiegen
 -- (zum Beispiel ihre Obergrenze erreicht), zählt die Abgabe mit 0 Ruf: so bleibt kein veralteter Wert stehen.
-local function recordTurn(rec, pending, rose)
+-- bgAllowed (0.30.0): die Abgabe war sicher außerhalb eines Schlachtfelds. Sonst bleiben die Schlachtfeld-Fraktionen unberührt (nichts gespeichert, nichts auf 0).
+local function recordTurn(rec, pending, rose, bgAllowed)
   local data = store(rec)
   if not data then
     return
   end
   for factionID, quests in pairs(data.turnins) do
     local entry = type(quests) == "table" and quests[pending.questID] or nil
-    if type(entry) == "table" and rose[factionID] == nil then
+    if type(entry) == "table" and rose[factionID] == nil and (bgAllowed or not isBattleground(factionID)) then
       entry.gain = 0
       entry.times = (isNumber(entry.times) and entry.times or 0) + 1
       entry.at = stamp()
     end
   end
   for factionID, gain in pairs(rose) do
-    addTurnin(rec, factionID, pending.questID, pending.title, pending.items, gain)
+    if bgAllowed or not isBattleground(factionID) then
+      addTurnin(rec, factionID, pending.questID, pending.title, pending.items, gain)
+    end
   end
 end
 
@@ -264,10 +275,24 @@ local function readReps()
   return out
 end
 
+-- Ist der Spieler SICHER außerhalb eines Schlachtfelds? (0.30.0) true nur, wenn das Spiel den Ort nennt und er kein Schlachtfeld ist; unbekannt ist false.
+-- Annahme, im Spiel prüfen: Marken gibt man am Kampfmeister in einer Stadt ab, dort liefert IsInInstance() false. Nie im Kampf aufrufen.
+local function outsideBattleground()
+  local inside, kind = Compat.inInstance()
+  if inside == nil then
+    return false
+  end
+  if inside == false then
+    return true
+  end
+  return type(kind) == "string" and kind ~= "pvp"
+end
+
 local win -- das Messfenster eines Kampfs: { events, ended, turnedIn, dirty }
 local base -- der letzte gelesene Stand ({ [Nummer] = { value, standing } }); nil, solange es keinen gibt
 local dialogs = {} -- offene oder zuletzt gesehene Fenster von Questgebern: [Questnummer oder Titel] = { questID, title, items, base, at }
-local pendingTurns = {} -- Abgaben, deren Ruf noch nicht gelesen ist
+local pendingTurns = {} -- Abgaben, deren Ruf noch nicht gelesen ist (outside = sicher außerhalb eines Schlachtfelds beim Ereignis)
+local lastCurrencies -- die Zahl der Währungen im zuletzt gesehenen Fenster eines Questgebers (nur für die Diagnose), nil = noch keins gesehen
 
 local function invalidate()
   if Goals.invalidate then
@@ -377,22 +402,24 @@ local function finishTurns()
   end
   local rec = (not ns.dbReadOnly) and myRec() or nil
   if type(rec) == "table" then
+    local outside = outsideBattleground() -- beim Lesen, dazu beim Ereignis (pending.outside): beides muss stimmen
     if #list == 1 then
       local pending = list[1]
       local before = pending.base or base
+      local bgAllowed = outside and pending.outside == true
       if before then
         local rose = {}
         for id, now in pairs(cur) do
           local was = before[id]
-          if was and now.value > was.value and not isBattleground(id) then
+          if was and now.value > was.value and (bgAllowed or not isBattleground(id)) then
             rose[id] = now.value - was.value
           end
         end
-        recordTurn(rec, pending, rose)
+        recordTurn(rec, pending, rose, bgAllowed)
       end
     else
       for _, pending in ipairs(list) do
-        bumpTimes(rec, pending.questID) -- nicht eindeutig: der Ruf wird nicht geraten
+        bumpTimes(rec, pending.questID, outside and pending.outside == true) -- nicht eindeutig: der Ruf wird nicht geraten
       end
     end
     invalidate()
@@ -411,6 +438,7 @@ local function onDialog()
   if type(info) ~= "table" then
     return
   end
+  lastCurrencies = isNumber(info.currencies) and info.currencies or nil -- nur für die Diagnose (0.30.0)
   local key = info.questID or info.title
   if key == nil then
     return
@@ -512,13 +540,14 @@ function handlers.QUEST_TURNED_IN(questID)
   dialogs[id] = nil
   pendingTurns[#pendingTurns + 1] = {
     questID = id, title = (found and found.title) or Compat.questTitle(id), items = found and found.items or {}, base = found and found.base or nil,
+    outside = outsideBattleground(),
   }
   ns.schedule("repGainsTurn", TURN_DELAY, finishTurns)
 end
 
 -- Wie nach /reload: das Gedächtnis im Speicher ist leer (nur für den Probelauf; die gespeicherten Daten bleiben)
 function RepGains.forgetMemory()
-  win, base, dialogs, pendingTurns = nil, nil, {}, {}
+  win, base, dialogs, pendingTurns, lastCurrencies = nil, nil, {}, {}, nil
 end
 
 ns.addHook("enterWorld", function(start)
@@ -567,6 +596,11 @@ local function itemName(item)
     return details.name
   end
   return string.format(L.repItemUnknown, item.id)
+end
+
+-- Anzeigename eines Gegenstands { id, name } (für Goals/Battlegrounds.lua)
+function RepGains.itemLabel(item)
+  return itemName(item)
 end
 
 -- Eine Abgabe-Route: wie viele Runden bis zum Ziel, was dafür nötig ist, was in den Taschen liegt. haveKnown = die Taschen sind lesbar (nur beim eingeloggten Charakter).
@@ -863,8 +897,18 @@ function RepGains.summary()
       end
     end
   end
-  return string.format("kills factions=%d entries=%d | turnins factions=%d quests=%d repeatable=%d | window=%s pending=%d base=%s",
-    killFactions, killEntries, questFactions, quests, repeatable, win and "yes" or "no", #pendingTurns, base and "yes" or "no")
+  -- 0.30.0: gemessene Schlachtfeld-Abgaben (wiederholbar) und die Zahl der Währungen im letzten Fenster ("?" = noch keins gesehen oder nicht lesbar)
+  local bgTurnins = 0
+  if data and type(data.turnins) == "table" then
+    for id in pairs(data.turnins) do
+      if isBattleground(id) then
+        bgTurnins = bgTurnins + #turninsOf(rec, id)
+      end
+    end
+  end
+  return string.format("kills factions=%d entries=%d | turnins factions=%d quests=%d repeatable=%d | window=%s pending=%d base=%s | currencies=%s bgturnins=%d",
+    killFactions, killEntries, questFactions, quests, repeatable, win and "yes" or "no", #pendingTurns, base and "yes" or "no",
+    lastCurrencies ~= nil and tostring(lastCurrencies) or "?", bgTurnins)
 end
 
 ---------------------------------------------------------------------------

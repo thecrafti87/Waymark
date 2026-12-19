@@ -358,34 +358,88 @@ end
 -- Schlachtfeld-Ruf (0.27.0): "noch ca. 42 AVs bis Ehrfürchtig". Alteractal zählt AVs, die anderen Schlachtfelder "Matches".
 -- Solange weniger als 3 eigene Matches gemessen sind, steht "(Schätzung)" dahinter, kompakt "(geschätzt)". Ohne Richtwert und ohne eigenes
 -- Match (Darkspear-Inseln) gibt es keine Matchzahl, nur die fehlenden Rufpunkte.
-local function bgShortText(info, compact)
-  local text
-  if not info.count then
+-- 0.30.0: Hat der eingeloggte Charakter Marken in den Taschen (info.marks, Goals/Battlegrounds.lua), steht dahinter "(mit Marken 38)", bei Abgaben, die keine
+-- Schlachtfeld-Marken sind, "(mit Abgaben 38)". Die Schätzung wandert in dieselbe Klammer: "(Schätzung, mit Marken 38)". Ändert sich die Zahl durch die
+-- Marken nicht, gibt es keine Klammer. Reichen die Marken ganz: "genug Marken in den Taschen: noch 3 Abgaben bis Ehrfürchtig".
+
+-- Der Text ohne Schätzung und ohne Marken für eine Zahl von Matches (count) bzw. fehlende Rufpunkte (missing, wenn es keine Matchzahl gibt)
+local function bgPlainText(info, compact, count, missing)
+  if not count then
     if compact or not info.target then
-      return string.format(L.bgNoGuessCompact, ns.formatNumber(info.missing))
+      return string.format(L.bgNoGuessCompact, ns.formatNumber(missing))
     end
-    return string.format(L.bgNoGuess, ns.formatNumber(info.missing), Goals.standingName(info.target))
+    return string.format(L.bgNoGuess, ns.formatNumber(missing), Goals.standingName(info.target))
   end
-  local one = info.count == 1
+  local one = count == 1
   local av = info.bg == "av"
   if compact or not info.target then
     if av then
-      text = string.format(one and L.avShortCompactOne or L.avShortCompact, info.count)
-    else
-      text = string.format(one and L.bgShortCompactOne or L.bgShortCompact, info.count)
+      return string.format(one and L.avShortCompactOne or L.avShortCompact, count)
     end
-  elseif one then
-    text = string.format(av and L.avShortOne or L.bgShortOne, Goals.standingName(info.target))
-  else
-    text = string.format(av and L.avShort or L.bgShort, info.count, Goals.standingName(info.target))
+    return string.format(one and L.bgShortCompactOne or L.bgShortCompact, count)
   end
-  if info.estimate then
+  if one then
+    return string.format(av and L.avShortOne or L.bgShortOne, Goals.standingName(info.target))
+  end
+  return string.format(av and L.avShort or L.bgShort, count, Goals.standingName(info.target))
+end
+
+-- "genug Marken in den Taschen: noch 3 Abgaben bis Ehrfürchtig" (bei anderen Gegenständen "genug in den Taschen: ...")
+local function bgEnoughText(info, compact, marks)
+  local one = marks.rounds == 1
+  local withTarget = not compact and info.target ~= nil
+  if marks.known then
+    if withTarget then
+      return one and string.format(L.bgMarksEnoughOne, Goals.standingName(info.target)) or string.format(L.bgMarksEnough, marks.rounds, Goals.standingName(info.target))
+    end
+    return one and L.bgMarksEnoughCompactOne or string.format(L.bgMarksEnoughCompact, marks.rounds)
+  end
+  if withTarget then
+    return one and string.format(L.repEnoughShortOne, Goals.standingName(info.target)) or string.format(L.repEnoughShort, marks.rounds, Goals.standingName(info.target))
+  end
+  return one and L.repEnoughCompactOne or string.format(L.repEnoughCompact, marks.rounds)
+end
+
+-- Die kurze Zeile eines Schlachtfeld-Ziels (siehe oben); compact: ohne "bis <Stufe>"
+local function bgShortText(info, compact)
+  local marks = info.marks
+  if marks and marks.enough then
+    return bgEnoughText(info, compact, marks)
+  end
+  local text = bgPlainText(info, compact, info.count, info.missing)
+  local est = info.estimate and info.count ~= nil
+  -- Die Zahl nach den Marken: Matches, sonst fehlende Rufpunkte. Gleiche Zahl wie ohne Marken: keine Klammer.
+  local changed = marks and ((info.count and marks.count ~= info.count) or (not info.count and marks.rest ~= info.missing))
+  if changed then
+    local value = ns.formatNumber(info.count and marks.count or marks.rest)
+    local suffix
+    if marks.known then
+      suffix = est and (compact and L.bgMarksSuffixCompactEst or L.bgMarksSuffixEst) or L.bgMarksSuffix
+    else
+      suffix = est and (compact and L.bgTurnSuffixCompactEst or L.bgTurnSuffixEst) or L.bgTurnSuffix
+    end
+    return text .. " " .. string.format(suffix, value)
+  end
+  if est then
     text = text .. " " .. (compact and L.bgEstimateCompact or L.bgEstimate)
   end
   return text
 end
 
--- Die Zeilen für den Tooltip beim Schlachtfeld-Ruf: Kurzzeile, aktueller Ruf, Grundlage (eigener Schnitt oder Richtwert), Hinweis zu Marken
+-- "Name (12), Name2 (3)" aus Zeilen { name, have }
+local function bgItemsText(rows, withCount)
+  local parts = {}
+  for _, row in ipairs(rows) do
+    if withCount then
+      parts[#parts + 1] = string.format("%d× %s", row.count, row.name)
+    else
+      parts[#parts + 1] = string.format("%s (%d)", row.name, row.have)
+    end
+  end
+  return table.concat(parts, ", ")
+end
+
+-- Die Zeilen für den Tooltip beim Schlachtfeld-Ruf: Kurzzeile, aktueller Ruf, Grundlage (eigener Schnitt oder Richtwert), dann je nach Lage die Marken
 local function bgTipLines(info)
   local lines = { bgShortText(info) }
   lines[#lines + 1] = string.format(L.bgTipNow, info.nowText or "?", ns.formatNumber(info.missing))
@@ -402,7 +456,33 @@ local function bgTipLines(info)
       lines[#lines + 1] = info.runs == 1 and L.bgTipFewOne or string.format(L.bgTipFew, info.runs)
     end
   end
-  lines[#lines + 1] = L.bgTipTokens
+  local marks = info.marks
+  if marks then
+    -- (a) Marken in den Taschen
+    lines[#lines + 1] = string.format(L.bgTipMarksBags, bgItemsText(marks.items, false))
+    if marks.rounds == 1 then
+      lines[#lines + 1] = string.format(L.bgTipMarksRoundsOne, ns.formatNumber(marks.rep))
+    else
+      lines[#lines + 1] = string.format(L.bgTipMarksRounds, marks.rounds, ns.formatNumber(marks.gain), ns.formatNumber(marks.rep))
+    end
+    if marks.enough then
+      lines[#lines + 1] = L.bgTipMarksEnough
+    else
+      -- Was danach bleibt, in derselben Schreibweise wie die Kurzzeile (ohne Marken-Klammer)
+      local after = { bg = info.bg, target = info.target, estimate = info.estimate }
+      lines[#lines + 1] = string.format(L.bgTipMarksAfter, bgPlainText(after, false, marks.count, marks.rest) .. ((info.estimate and marks.count) and (" " .. L.bgEstimate) or ""))
+    end
+    lines[#lines + 1] = L.bgTipMarksFuture
+  elseif info.marksShort then
+    -- (b) eine Abgabe ist bekannt, aber es sind zu wenige Marken in den Taschen
+    lines[#lines + 1] = string.format(L.bgTipMarksShort, bgItemsText(info.marksShort.items, true), bgItemsText(info.marksShort.items, false))
+    lines[#lines + 1] = L.bgTipMarksFuture
+  elseif not info.useBags then
+    lines[#lines + 1] = L.bgTipMarksOther
+  elseif not info.marksMeasured then
+    -- (c) noch nichts gemessen
+    lines[#lines + 1] = L.bgTipMarksLearn
+  end
   return lines
 end
 

@@ -717,8 +717,10 @@ function Compat.questTitle(questID)
   return str(title)
 end
 
--- Das offene Fenster eines Questgebers (0.28.0, Ruf-Rechner): { questID (kann fehlen), title (kann fehlen), items = { { id, count, name } } }.
+-- Das offene Fenster eines Questgebers (0.28.0, Ruf-Rechner): { questID (kann fehlen), title (kann fehlen), items = { { id, count, name } }, currencies (kann fehlen) }.
 -- items sind die verlangten Gegenstände ("Abgabe"). nil, wenn das Spiel die Funktionen nicht hat. Nur für den Aufrufer außerhalb des Kampfs.
+-- currencies (0.30.0): Zahl der Währungen, die das Fenster zeigt. Annahme, im Spiel prüfen: GetNumQuestCurrencies() zählt sie wie in Retail. Sind die
+-- Marken in Forever eine Währung statt ein Gegenstand, bleibt items leer und diese Zahl steht über 0 (nur für die Diagnose, GoalHub rechnet keine Währungen).
 -- Annahme, im Spiel prüfen: GetQuestID() und GetTitleText() liefern die Nummer und den Titel der Quest im Fenster; GetNumQuestItems() zählt die
 -- verlangten Gegenstände nur im Fenster "Quest in Arbeit" (QUEST_PROGRESS); GetQuestItemInfo("required", i) liefert Name, Symbol, Anzahl,
 -- Qualität, benutzbar und (wie in Retail) die Gegenstandsnummer an sechster Stelle, sonst liefert GetQuestItemLink("required", i) den Link.
@@ -735,6 +737,8 @@ function Compat.questWindow()
   title = okT and str(title) or nil
   out.title = (title and title ~= "") and title or nil
   count = okN and num(count) or 0
+  local okC, currencies = try("GetNumQuestCurrencies")
+  out.currencies = okC and num(currencies) or nil
   for index = 1, math.min(count, 6) do
     local r = pack(try("GetQuestItemInfo", "required", index))
     if r[1] then

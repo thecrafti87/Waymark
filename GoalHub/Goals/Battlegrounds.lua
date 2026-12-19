@@ -10,6 +10,9 @@ local ADDON, ns = ...
 -- wird bei dieser Fraktion nicht gemessen. Ruf aus abgegebenen Marken außerhalb des Schlachtfelds zählt nie mit.
 -- Gespeichert wird je Charakter: rec.bg = { runs = { [Fraktionsnummer] = { { gain =, at = }, ... höchstens die letzten 10 } },
 -- open = { values = { [Fraktionsnummer] = Ruf }, at = Zeit } }. "open" übersteht /reload und Verbindungsabbruch.
+-- Marken (0.30.0): Hat der Charakter eine Abgabe von Marken (Gegenstände gegen Ruf, Goals/RepGains.lua misst sie, sobald dieselbe Abgabe zweimal
+-- außerhalb eines Schlachtfelds gemacht wurde), rechnet GoalHub zusätzlich, was mit den Marken IN DEN TASCHEN übrig bleibt (info.marks). Nur für den
+-- eingeloggten Charakter; künftige Marken aus weiteren Matches zählen nicht. Es gibt keinen festen Richtwert für Marken: nur Gemessenes.
 -- Im Kampf liest GoalHub nichts. Ein Lauf, dessen Abschluss nicht lesbar ist, wird bis zu 5 mal im Abstand von 3 Sekunden neu versucht.
 
 local Compat = ns.Compat
@@ -41,6 +44,10 @@ local BG = {
   { key = "di", nameKey = "bgNameDi", factions = { Horde = 2798, Alliance = 2799 }, default = nil },
 }
 Battlegrounds.LIST = BG
+
+-- Die Gegenstandsnummern der Schlachtfeld-Marken (Classic-Werte: Warsong, Arathi, Alterac). Annahme, im Spiel prüfen: In Forever sind es dieselben Nummern.
+-- Gegenstände, die nicht dazugehören, heißen in den Texten "Abgaben" statt "Marken".
+local MARK_IDS = { [20558] = true, [20559] = true, [20560] = true }
 
 local BY_FACTION = {}
 for _, bg in ipairs(BG) do
@@ -189,9 +196,62 @@ end
 -- Rechnung
 ---------------------------------------------------------------------------
 
+-- Was die Marken in den Taschen bringen (nur für den eingeloggten Charakter). Je gemessener Abgabe: mögliche Runden = der kleinste Wert aus Taschenbestand
+-- geteilt durch die Menge je Runde über alle Gegenstände, höchstens so viele, wie bis zum Ziel nötig sind. Es zählt die Abgabe mit dem meisten Ruf, nie
+-- mehrere zusammen (sie können dieselben Marken brauchen). Liefert info.marks (oder nil), ob es überhaupt eine gemessene Abgabe gibt, und bei zu
+-- wenig Marken die zuletzt gemessene Abgabe mit Taschenbestand (für den Tooltip). Eine nicht lesbare Anzahl lässt diese Abgabe aus.
+local function marksOf(rec, factionID, missing, avg)
+  local RepGains = ns.RepGains
+  local list = RepGains and RepGains.turnins and RepGains.turnins(rec, factionID) or {}
+  if #list == 0 then
+    return nil, false, nil
+  end
+  if ns.inCombat() then
+    return nil, true, nil
+  end
+  local best, shortOf
+  for _, turn in ipairs(list) do
+    local rounds, rows, readable = nil, {}, true
+    for _, item in ipairs(turn.items) do
+      local have = Compat.itemCount(item.id)
+      if not isNumber(have) then
+        readable = false
+        break
+      end
+      local possible = math.floor(have / item.count)
+      rounds = rounds and math.min(rounds, possible) or possible
+      rows[#rows + 1] = { id = item.id, name = RepGains.itemLabel(item), count = item.count, have = have }
+    end
+    if readable and rounds then
+      shortOf = shortOf or { title = turn.title, gain = turn.gain, items = rows }
+      rounds = math.min(rounds, math.max(1, math.ceil(missing / turn.gain - 1e-9)))
+      local rep = rounds * turn.gain
+      if rounds > 0 and (best == nil or rep > best.rep) then
+        local known = true
+        for _, row in ipairs(rows) do
+          if not MARK_IDS[row.id] then
+            known = false
+          end
+        end
+        best = { rounds = rounds, gain = turn.gain, rep = rep, items = rows, title = turn.title, known = known }
+      end
+    end
+  end
+  if not best then
+    return nil, true, shortOf
+  end
+  best.rest = math.max(0, missing - best.rep)
+  best.enough = best.rest == 0
+  if avg and best.rest > 0 then
+    best.count = math.max(1, math.ceil(best.rest / avg))
+  end
+  return best, true, nil
+end
+
 -- Wie viele Matches noch fehlen. faction = die Fraktion aus dem Bestand (mit value, max, standing), missing = fehlende Rufpunkte,
 -- target = Ziel-Stufe oder nil (Ziele "heute" und in Punkten). Ohne Richtwert und ohne eigenes Match steht keine Zahl da (count = nil).
-local function buildInfo(rec, factionID, faction, missing, target)
+-- useBags: der eingeloggte Charakter (nur dann sind die Marken in den Taschen bekannt und werden eingerechnet).
+local function buildInfo(rec, factionID, faction, missing, target, useBags)
   local bg = BY_FACTION[factionID]
   if not bg or not isNumber(missing) or missing <= 0 then
     return nil
@@ -200,9 +260,13 @@ local function buildInfo(rec, factionID, faction, missing, target)
   local info = {
     source = "bg", bg = bg.key, faction = factionID, missing = missing, avg = avg, runs = runs, target = target,
     estimate = runs < FEW_RUNS, nowText = Goals.repStandingText and type(faction) == "table" and Goals.repStandingText(faction) or nil,
+    useBags = useBags == true,
   }
   if avg then
     info.count = math.max(1, math.ceil(missing / avg))
+  end
+  if useBags then
+    info.marks, info.marksMeasured, info.marksShort = marksOf(rec, factionID, missing, avg)
   end
   return info
 end
@@ -217,7 +281,7 @@ function Battlegrounds.forGoal(goal, result)
   if not rec then
     return nil
   end
-  return buildInfo(rec, goal.param, faction, missing, target)
+  return buildInfo(rec, goal.param, faction, missing, target, goal.char == ns.charKey())
 end
 
 -- Die Rechnung bis Ehrfürchtig für eine Fraktion der eigenen Seite (für /gh av und die Zeile nach dem Match)
@@ -226,7 +290,7 @@ local function untilExalted(rec, factionID, faction)
   if not isNumber(missing) or missing <= 0 then
     return nil
   end
-  return buildInfo(rec, factionID, faction, missing, MAX_STANDING)
+  return buildInfo(rec, factionID, faction, missing, MAX_STANDING, true)
 end
 
 ---------------------------------------------------------------------------
