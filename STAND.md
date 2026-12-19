@@ -2,7 +2,7 @@
 
 Ziel: WoW-Addon für World of Warcraft: Forever (Interface 16001), das Ziele, Farmrunden und Taschen in einem Fenster bündelt.
 Version: 0.30.0 ist im Spiel installiert (Marken beim Schlachtfeld-Ruf, Ruf-Ziel mit einem Klick), Spieltest offen. Ruf-Rechner und Würfelzahlen aus 0.29.0 hat Benni am 18.12.2026 im Spiel gesehen, ob die Zahlen stimmen, ist nicht bestätigt.
-Zweig: `feat/0.7.0-modern-warm` (Hauptordner) und `main` stehen auf 0.29.0, beide auf GitHub (privates Repo). 0.30.0 liegt auf `claude/marken-einklick` (Worktree `av-bis-ehrfuerchtig`), nicht zusammengeführt, nicht gepusht.
+Zweig: `feat/0.7.0-modern-warm` (Hauptordner) und `main` stehen auf 0.30.0, beide auf GitHub (privates Repo).
 
 ## Läuft
 - Nichts.
@@ -12,7 +12,7 @@ Zweig: `feat/0.7.0-modern-warm` (Hauptordner) und `main` stehen auf 0.29.0, beid
 2. Danach `/goalhub diagnose` ansehen: `rep:gains` (`currencies` über 0 heißt: Marken sind eine Währung, dann fehlt die Rechnung noch), `rep:offer`, `bg:runs`, `loot:rolls`.
 
 ## Offen für Benni
-- Okay, 0.30.0 in den Arbeitszweig und `main` zusammenzuführen und zu pushen.
+- Nichts.
 
 ## Entscheidungen
 - Startwerte je Match sind Richtwerte aus Spielerberichten (Alteractal 900, Warsongschlucht 70, Arathibecken 80), keine amtlichen Werte. Darkspear-Inseln: kein Wert bekannt, also keine Matchzahl vor dem ersten eigenen Match.
