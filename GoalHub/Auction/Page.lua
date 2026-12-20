@@ -4,7 +4,7 @@ local ADDON, ns = ...
 -- Liste des Hauptfensters. Seit 0.16.2 (ein Reiter, eine Frage): Deine Ausbeute, Deine Farmplätze, Gegnertypen, Beste Zeiten, Deine Sitzungen (die einzige Liste
 -- der Sitzungen) und "Das kannst du farmen" (Markt). "Das hast du schon" ist als "Wertvolles" in den Reiter Schätze umgezogen (Treasures/Valuables.lua, alle Charaktere);
 -- hier steht der Verweis darauf. Die Zeilen sind Karten der Art "gold" (gezeichnet von Hub.lua mit Hilfe dieser Datei). Gerechnet wird nur aus den gespeicherten Daten
--- (Preisspeicher, Taschen, Bank, Berufe, Farm-Sitzungen); im Kampf öffnet das Hauptfenster nicht. GoalHub kauft, bietet und verkauft nie.
+-- (Preisspeicher, Taschen, Bank, Berufe, Farm-Sitzungen); im Kampf öffnet das Hauptfenster nicht. GoalHub kauft und bietet nie und stellt nur auf deinen Klick ein.
 -- Jede Zahl sagt, woher sie kommt (Tooltip): Preisquelle, Alter, Abzug.
 -- 0.11.1: Alle Stückwerte kommen aus der einen Bewertung Prices.value (eigener Preis, graue Qualität Händlerpreis, sonst das Größere aus Marktpreis
 -- mal 0,95 und Händlerpreis): dieselbe wie in der Farm-Sitzung und im Farmfenster. Die Werte der Sitzungen sind zwischengespeichert.

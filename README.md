@@ -1,6 +1,6 @@
 # GoalHub
 
-GoalHub 0.31.0 für World of Warcraft Forever bringt deine Ziele und deine Farmrunden in einem Fenster zusammen.
+GoalHub 0.32.0 für World of Warcraft Forever bringt deine Ziele und deine Farmrunden in einem Fenster zusammen.
 
 - **Heute** zeigt die nächsten Aufgaben, Berufe und die Sammel- und Bastelliste.
 - **Stand** zeigt deinen Charakter, Fortschritte und offene Ziele.
@@ -14,7 +14,7 @@ Die neue Darstellung wurde außerhalb des Spiels geprüft. Mit `npm run simulato
 
 ---
 
-GoalHub 0.31.0 for World of Warcraft Forever brings your goals and farming sessions together in one window.
+GoalHub 0.32.0 for World of Warcraft Forever brings your goals and farming sessions together in one window.
 
 - **Today** shows your next tasks, professions and gathering and crafting list.
 - **Status** shows your character, progress and remaining goals.

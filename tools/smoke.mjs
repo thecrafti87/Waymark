@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.31.0");
+  same("Version", env.ev("ns.version"), "0.32.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.31\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.32\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "XpSources.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Goals/RepOffer.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "PetCliff.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Auction/Sell.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Goals/RepOffer.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "PetCliff.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/SellWindow.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -8582,14 +8582,14 @@ function ablaufB6_Tasten(env) {
   if (nothing) env.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
   const xml = fs.readFileSync(path.join(addonDir, "Bindings.xml"), "utf8");
   const bindings = [...xml.matchAll(/<Binding\s+name="([^"]+)"(?:\s+header="([^"]+)")?[^>]*>([\s\S]*?)<\/Binding>/g)].map((m) => ({ name: m[1], header: m[2] ?? null, body: m[3].trim() }));
-  same("B6 Bindings.xml: vier Tastenbelegungen (Fenster, Leiste, Farm-Sitzung, Begleiter-Knopf), die Überschrift GOALHUB nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["GOALHUB_HUB", "GOALHUB"], ["GOALHUB_BAR", null], ["GOALHUB_FARM", null], ["CLICK GoalHubPetButton:LeftButton", null]]);
+  same("B6 Bindings.xml: fünf Tastenbelegungen (Fenster, Leiste, Farm-Sitzung, Nächsten Posten einstellen, Begleiter-Knopf), die Überschrift GOALHUB nur am ersten Eintrag", bindings.map((b) => [b.name, b.header]), [["GOALHUB_HUB", "GOALHUB"], ["GOALHUB_BAR", null], ["GOALHUB_FARM", null], ["GOALHUB_SELL", null], ["CLICK GoalHubPetButton:LeftButton", null]]);
   same("B6 Bindings.xml: Überschrift und Namen kommen aus Locale.lua (Deutsch)", [env.ev("BINDING_HEADER_GOALHUB"), env.ev("BINDING_NAME_GOALHUB_HUB"), env.ev("BINDING_NAME_GOALHUB_BAR")], ["GoalHub", "GoalHub öffnen", "Leiste „Meine Ziele“ ein/aus"]);
   if (!nothing) {
     env.exec("ns.setLanguage('en')");
     same("B6 Bindings.xml: bei Sprachwechsel mit", [env.ev("BINDING_HEADER_GOALHUB"), env.ev("BINDING_NAME_GOALHUB_HUB"), env.ev("BINDING_NAME_GOALHUB_BAR")], ["GoalHub", "Open GoalHub", "Toggle the \"My goals\" bar"]);
     env.exec("ns.setLanguage('de')");
   }
-  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von GoalHub.runBinding (der CLICK-Eintrag klickt den Knopf und hat keinen Inhalt)", bindings.every((b) => (b.name.startsWith("CLICK ") ? b.body === "" : /^GoalHub\.runBinding\("(hub|bar|farm)"\)$/.test(b.body))), bindings.map((b) => b.body));
+  ok("B6 Bindings.xml: keine Textstellen im Code, nur Aufrufe von GoalHub.runBinding (der CLICK-Eintrag klickt den Knopf und hat keinen Inhalt)", bindings.every((b) => (b.name.startsWith("CLICK ") ? b.body === "" : /^GoalHub\.runBinding\("(hub|bar|farm|sell)"\)$/.test(b.body))), bindings.map((b) => b.body));
   // Die Tastenbelegung ausführen
   const run = (body) => env.exec(`local f = loadstring(${JSON.stringify(body)}) f()`);
   run(bindings[0].body);
@@ -9276,7 +9276,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.31.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.32.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9442,7 +9442,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.31.0", env.ev("ns.version"), "0.31.0");
+  same("E1 Version 0.32.0", env.ev("ns.version"), "0.32.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9937,7 +9937,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.31.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.32.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -16555,7 +16555,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.31.0", "0.31.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.32.0", "0.32.0"]);
   env.clean("G6");
 }
 
@@ -20574,7 +20574,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.31.0", env.ev("ns.version"), "0.31.0");
+  same("P151: Version 0.32.0", env.ev("ns.version"), "0.32.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
@@ -24054,7 +24054,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.31\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.32\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
@@ -24705,6 +24705,823 @@ function ablaufROUTE_Anzeige(env) {
   env.clean("ROUTE Anzeige");
 }
 
+// X33-BEGIN
+// X33 (0.32.0): Schnell verkaufen. Fertige Verkaufsliste am Auktionshaus, Gruppen und Ausnahmen, Verkaufsschutz, Preisregel, Einstellen nur im Klick oder Tastendruck.
+function x33Kit(env) {
+  const LANGS = ["de", "en", "fr", "es", "ru", "pt"];
+  const ITEMS = `local d = Mock.defineItem
+    d(7001, { name = "Leinenstoff", quality = 1, classID = 7, subclassID = 5, sellPrice = 100, stack = 200 })
+    d(7002, { name = "Friedensblume", quality = 1, classID = 7, subclassID = 9, sellPrice = 50, stack = 200 })
+    d(7003, { name = "Kupfererz", quality = 1, classID = 7, subclassID = 7, sellPrice = 80, stack = 200 })
+    d(7004, { name = "Leichtes Leder", quality = 1, classID = 7, subclassID = 6, sellPrice = 100, stack = 200 })
+    d(7005, { name = "Schimmernder Zunder", quality = 1, classID = 7, subclassID = 12, sellPrice = 500, stack = 200 })
+    d(7006, { name = "Rezept: Heiltrank", quality = 2, classID = 9, subclassID = 6, sellPrice = 1000 })
+    d(7007, { name = "Grüne Axt", quality = 2, classID = 2, subclassID = 1, sellPrice = 800, equipLoc = "INVTYPE_WEAPON", ilvl = 20 })
+    d(7008, { name = "Blaues Schild", quality = 3, classID = 4, subclassID = 6, sellPrice = 1000, equipLoc = "INVTYPE_SHIELD", ilvl = 30 })
+    d(7009, { name = "Epischer Helm", quality = 4, classID = 4, subclassID = 1, sellPrice = 3000, equipLoc = "INVTYPE_HEAD", ilvl = 40 })
+    d(7010, { name = "Heiltrank", quality = 1, classID = 0, subclassID = 1, sellPrice = 100, stack = 20 })
+    d(7011, { name = "Hübsche Muschel", quality = 1, classID = 15, subclassID = 0, sellPrice = 50, stack = 20 })
+    d(7012, { name = "Graue Scherbe", quality = 0, classID = 15, subclassID = 0, sellPrice = 30, stack = 20 })
+    d(7013, { name = "Gebundener Ring", quality = 3, classID = 4, subclassID = 0, sellPrice = 500, equipLoc = "INVTYPE_FINGER", ilvl = 30 })
+    d(7014, { name = "Zerknitterter Aufruf", quality = 2, classID = 15, subclassID = 0, sellPrice = 100, startsQuest = 901 })
+    d(7015, { name = "Billiger Faden", quality = 1, classID = 7, subclassID = 5, sellPrice = 10, stack = 200 })
+    d(7016, { name = "Unbekannter Fund", quality = 1, classID = 7, subclassID = 0, sellPrice = 100, stack = 200 })
+    d(7017, { name = "Fehlender Stoff", quality = 1, classID = 7, subclassID = 5, sellPrice = 100, stack = 200 })
+    d(7018, { name = "Gesperrter Stoff", quality = 1, classID = 7, subclassID = 5, sellPrice = 100, stack = 200 })`;
+  const done = (e, tag) => {
+    e.clean(tag);
+    try { for (const label of e.ev("Mock.unknownProtected")) protectedUnknown.add(label); } catch { /* nichts */ }
+    lua.lua_close(e.L);
+    const at = allEnvs.indexOf(e);
+    if (at >= 0) allEnvs.splice(at, 1);
+  };
+  const nn = (r) => [r[0], r[1] ?? null];
+  const CLEAR = "for b = 0, 4 do for s = 1, 40 do Mock.removeItem(b, s) end end";
+  // Taschen: ein Platz je Gegenstand (Beutel 0); 7013 gebunden, 7014 startet eine Quest, 7012 grau
+  const BAGS = `Mock.put(0, 1, 7001, 40) Mock.put(0, 2, 7002, 20) Mock.put(0, 3, 7003, 15) Mock.put(0, 4, 7004, 10) Mock.put(0, 5, 7005, 8)
+    Mock.put(0, 6, 7006, 1) Mock.put(0, 7, 7007, 1) Mock.put(0, 8, 7008, 1) Mock.put(0, 9, 7009, 1) Mock.put(0, 10, 7010, 12) Mock.put(0, 11, 7011, 5)
+    Mock.put(0, 12, 7012, 3) Mock.put(0, 13, 7013, 1, { bound = true }) Mock.put(0, 14, 7014, 1) Mock.put(0, 15, 7015, 3) Mock.put(0, 16, 7016, 4)`;
+  const SMALL = "Mock.put(0, 1, 7001, 40) Mock.put(0, 2, 7002, 20)";
+  // Preise je Stück beim Scan (7016 und 7017 haben keinen Preis)
+  const PRICES = { 7001: 400, 7002: 300, 7003: 250, 7004: 150, 7005: 550, 7006: 20000, 7007: 5000, 7008: 9000, 7009: 50000, 7010: 1000, 7011: 500, 7015: 20 };
+  const COMMODITY = { 7001: true, 7002: true, 7003: true, 7004: true, 7005: true, 7010: true, 7011: true, 7015: true, 7016: true, 7017: true, 7018: true };
+  const OFFERS = { 7001: [[3, 300], [4, 380], [1000, 390]], 7002: [[200, 290], [100, 295]], 7007: [[1, 6000], [1, 5900]], 7003: [[100, 240]] };
+  const ahOpts = (extra = {}) => ({ commodity: COMMODITY, offers: OFFERS, copper: true, ...extra });
+  const fresh = (look = null, o = {}) => {
+    const e = neuerMock(env.variant, look, { before: "Mock.renderAids()" });
+    e.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de')");
+    barOff(e);
+    e.exec(ITEMS);
+    e.exec(CLEAR);
+    e.exec(o.bags === undefined ? BAGS : o.bags);
+    if (o.prices !== false) e.exec(`ns.Prices.commit(${luaLit({ ...PRICES, ...(o.price || {}) })}, {}, time(), 7)`);
+    e.exec(`Mock.installSellAuctionHouse(${luaLit(ahOpts(o.ah || {}))})`);
+    if (o.open !== false) {
+      e.exec("Mock.openAuction()");
+      e.advance(1);
+    }
+    return e;
+  };
+  const list = (e) => e.ev(`(function() local o = {} for _, x in ipairs(ns.Sell.list().items) do o[#o + 1] = { x.id, x.count, x.price, x.net } end return o end)()`);
+  const ids = (e) => list(e).map((r) => r[0]);
+  const excl = (e) => e.ev(`(function() local o = {} for _, x in ipairs(ns.Sell.list().excluded) do o[#o + 1] = { x.id, x.reason } end return o end)()`);
+  const reasons = (e) => Object.fromEntries(excl(e));
+  const phase = (e) => e.ev("ns.Sell.st.phase");
+  const btn = (e) => { const r = e.ev("(function() local s = ns.Sell.buttonState() return { s.key, s.enabled == true, s.action } end)()"); return [r[0], r[1], r[2] ?? null]; };
+  const bigText = (e) => e.ev("ns.Hub.buttonText(ns.SellWindow.ui.big)");
+  const click = (e) => e.exec("local b = ns.SellWindow.ui.big b._scripts.OnClick(b)");
+  const calls = (e) => e.ev("{ Mock.sell.postCalls, Mock.sell.hwViolations, Mock.sell.rejected, #Mock.sell.posts, #Mock.sell.searches }");
+  const posts = (e) => e.ev("(function() local o = {} for _, p in ipairs(Mock.sell.posts) do o[#o + 1] = { p.id, p.qty, p.price, p.duration } end return o end)()");
+  const plan = (e) => e.ev("(function() local p = ns.Sell.plan() if not p then return false end return { id = p.entry.id, kind = p.kind, price = p.price, qty = p.qty, maxQty = p.maxQty, reason = p.reason, note = p.note, cheapest = p.cheapest } end)()");
+  const open = (e) => {
+    e.exec("ns.SellWindow.open()");
+    e.advance(0.1);
+  };
+  // Fenster offen, Preis da
+  const ready = (e, secs = 0.4) => {
+    open(e);
+    e.advance(secs);
+  };
+  const noErrors = (e, tag) => same(`${tag}: keine Lua-Fehler`, e.ev("Mock.luaErrors"), []);
+  const noViolations = (e, tag) => same(`${tag}: keine verbotenen Aufrufe`, e.ev("Mock.violations"), []);
+  const settingsPage = (e) => {
+    e.exec("local w = ns.SellWindow w.state.page = 'settings' w.applySize() w.render()");
+  };
+  const mainPage = (e) => {
+    e.exec("local w = ns.SellWindow w.state.page = 'main' w.applySize() w.render()");
+  };
+  return { LANGS, ITEMS, CLEAR, BAGS, SMALL, PRICES, COMMODITY, OFFERS, ahOpts, fresh, done, nn, list, ids, excl, reasons, phase, btn, bigText, click, calls, posts, plan, open, ready, noErrors, noViolations, settingsPage, mainPage };
+}
+
+// X33: Liste, Gruppen, Ausnahmen, Verkaufsschutz, Ablauf mit Kupfer und Silber, Gegenstände, Vorrat
+function ablaufX33_SchnellVerkaufen(env) {
+  const { LANGS, ITEMS, CLEAR, BAGS, SMALL, PRICES, COMMODITY, OFFERS, ahOpts, fresh, done, nn, list, ids, excl, reasons, phase, btn, bigText, click, calls, posts, plan, open, ready, noErrors, noViolations, settingsPage, mainPage } = x33Kit(env);
+
+  // ---------------------------------------------------------------------
+  // 1: die Liste aus den Taschen: Gruppen, Vorgaben, was nie dabei ist
+  // ---------------------------------------------------------------------
+  {
+    const e = fresh();
+    ok("X33 Sell und das Fenster sind da", e.ev("type(ns.Sell) == 'table' and type(ns.SellWindow) == 'table'") === true);
+    same("X33 Vorgaben: Handwerkswaren, Rezepte und grüne Ausrüstung an, blau, episch, Verbrauchsgüter und der Rest aus", e.ev("ns.Sell.config().groups"),
+      { cloth: true, herb: true, ore: true, leather: true, trade: true, recipe: true, green: true, blue: false, epic: false, consumable: false, other: false });
+    same("X33 Vorgaben der Schutzwerte", e.ev("(function() local c = ns.Sell.config() return { c.margin, c.earlierPct, c.minTotal, c.duration, c.undercut } end)()"), [20, 70, 1000, 2, "below"]);
+    ok("X33 ohne Änderung steht nichts in den gespeicherten Daten", e.ev("ns.db.settings.sell == nil") === true);
+    same("X33 die Liste: sortiert nach Erlös (nach Abzug), Menge, Preis je Stück", list(e), [[7006, 1, 20000, 19000], [7001, 40, 400, 15200], [7002, 20, 300, 5700], [7007, 1, 5000, 4750], [7003, 15, 250, 3562], [7004, 10, 150, 1425]]);
+    same("X33 Summe der Liste", e.ev("ns.Sell.list().total"), 49637);
+    same("X33 nicht dabei: Gruppe aus, Händlerpreis zu nah, zu wenig für den Posten, kein Preis", reasons(e), { 7008: "group", 7009: "group", 7010: "group", 7011: "group", 7005: "vendor", 7015: "lot", 7016: "noprice" });
+    const all = new Set([...ids(e), ...excl(e).map((r) => r[0])]);
+    ok("X33 gebunden, grau und Quest-Starter sind nie dabei und stehen auch nicht unter 'Nicht dabei'", !all.has(7012) && !all.has(7013) && !all.has(7014), [...all]);
+    same("X33 jeder Ausschluss hat einen Satz (nicht leer, kein Platzhalter übrig)", e.ev(`(function() local bad = {} for _, x in ipairs(ns.Sell.list().excluded) do local t = ns.Sell.reasonText(x) if type(t) ~= "string" or t == "" or t:find("%%[sd]") then bad[#bad + 1] = x.id end end return bad end)()`), []);
+    same("X33 das Feld am Auktionshaus zeigt 'Schnell verkaufen (6)'", e.ev("ns.Hub.buttonText(ns.Scan.dock.sellButton)"), "Schnell verkaufen (6)");
+    noErrors(e, "X33 Liste");
+    done(e, "X33 Liste");
+  }
+
+  // 2: Gruppen ein- und ausschalten, Ausnahmen je Gegenstand, eigener Mindestpreis
+  {
+    const e = fresh();
+    e.exec("ns.Sell.setGroup('blue', true)");
+    ok("X33 Gruppe blau an: das blaue Schild kommt in die Liste", ids(e).includes(7008) && !reasons(e)[7008]);
+    same("X33 die Einstellung liegt kontoweit unter settings.sell.groups", e.ev("ns.db.settings.sell.groups"), { blue: true });
+    e.exec("ns.Sell.setGroup('green', false)");
+    same("X33 Gruppe grün aus: die grüne Axt fällt heraus, Grund 'group'", [ids(e).includes(7007), reasons(e)[7007]], [false, "group"]);
+    e.exec("ns.Sell.setGroup('other', true)");
+    ok("X33 Gruppe 'Alles andere' an: die Muschel kommt in die Liste", ids(e).includes(7011));
+    e.exec("ns.Sell.setGroup('green', true) ns.Sell.setGroup('blue', false) ns.Sell.setGroup('other', false)");
+    same("X33 zurückgeschaltet: wieder die Vorgabe-Liste", ids(e), [7006, 7001, 7002, 7007, 7003, 7004]);
+    same("X33 eine unbekannte Gruppe wird abgelehnt", e.ev("{ ns.Sell.setGroup('unsinn', true) }"), [false, "value"]);
+    // Ausnahmen
+    e.exec("ns.Sell.setItem(7010, 'always')");
+    ok("X33 'immer anbieten' holt den Heiltrank trotz ausgeschalteter Gruppe in die Liste", ids(e).includes(7010));
+    e.exec("ns.Sell.setItem(7005, 'always')");
+    same("X33 'immer anbieten' hebt nur die Gruppe auf, nicht den Verkaufsschutz (Zunder bleibt draußen)", [ids(e).includes(7005), reasons(e)[7005]], [false, "vendor"]);
+    e.exec("ns.Sell.setItem(7001, 'never')");
+    same("X33 'nie anbieten': Leinenstoff fällt heraus, Grund 'never'", [ids(e).includes(7001), reasons(e)[7001]], [false, "never"]);
+    same("X33 jede Ausnahme steht in den gespeicherten Daten", e.ev("(function() local i = ns.db.settings.sell.items return { i[7010].mode, i[7005].mode, i[7001].mode } end)()"), ["always", "always", "never"]);
+    e.exec("ns.Sell.setItem(7001, 'group')");
+    ok("X33 'nach Gruppe' nimmt die Ausnahme wieder weg", ids(e).includes(7001) && e.ev("ns.db.settings.sell.items[7001] == nil") === true);
+    same("X33 Umschalten reihum: nach Gruppe, immer, nie, nach Gruppe", e.ev("(function() local o = {} for i = 1, 4 do ns.Sell.cycleItem(7003) local r = ns.Sell.config().items[7003] o[i] = r and r.mode or 'group' end return o end)()"), ["always", "never", "group", "always"]);
+    e.exec("ns.Sell.setItem(7003, 'group')");
+    // eigener Mindestpreis je Stück: Grenzwerte
+    e.exec("ns.Sell.setItem(7002, 'group', 301)");
+    same("X33 Mindestpreis 301 bei Preis 300: draußen, Grund 'min'", [ids(e).includes(7002), reasons(e)[7002]], [false, "min"]);
+    e.exec("ns.Sell.setItem(7002, 'group', 300)");
+    ok("X33 Mindestpreis 300 bei Preis 300: dabei (gleich zählt als genug)", ids(e).includes(7002));
+    e.exec("ns.Sell.setMin(7002, 0)");
+    ok("X33 Mindestpreis 0 nimmt ihn wieder weg", e.ev("ns.db.settings.sell.items[7002] == nil") === true && ids(e).includes(7002));
+    e.exec("ns.Sell.setItem(7002, 'never', 500) ns.Sell.setMin(7002, 700)");
+    same("X33 der Mindestpreis ändert nur den Preis, die Art der Ausnahme bleibt", e.ev("{ ns.Sell.config().items[7002].mode, ns.Sell.config().items[7002].min }"), ["never", 700]);
+    e.exec("ns.Sell.setItem(7002, 'group')");
+    noErrors(e, "X33 Ausnahmen");
+    done(e, "X33 Ausnahmen");
+  }
+
+  // 3: der Verkaufsschutz, jeder Grund einzeln, mit Grenzwerten (gerechnet in ganzen Kupfern)
+  {
+    const e = fresh();
+    const P = (vendor, min, price, qty, cfg) => e.ev(`{ ns.Sell.protect(1, ${vendor}, ${min}, ${price}, ${qty}, { margin = ${cfg.margin ?? 20}, earlierPct = ${cfg.earlier ?? 0}, minTotal = ${cfg.lot ?? 0} }) }`);
+    // a) Mindestpreis
+    same("X33 Schutz a) Preis 499 unter Mindestpreis 500: 'min'", P(0, 500, 499, 10, {}), ["min", 500]);
+    same("X33 Schutz a) Preis 500 bei Mindestpreis 500: in Ordnung", P(0, 500, 500, 10, {}), []);
+    // b) Händlerpreis: nach 5 % Abzug mindestens X % mehr
+    same("X33 Schutz b) Händler 100, 20 %: Preis 126 reicht nicht (126 * 0,95 = 119,7 < 120)", P(100, "nil", 126, 10, {}), ["vendor", 100]);
+    same("X33 Schutz b) Händler 100, 20 %: Preis 127 reicht (120,65)", P(100, "nil", 127, 10, {}), []);
+    same("X33 Schutz b) mit 0 %: Preis 105 reicht nicht, 106 reicht", [P(100, "nil", 105, 10, { margin: 0 })[0], P(100, "nil", 106, 10, { margin: 0 })[0] ?? null], ["vendor", null]);
+    same("X33 Schutz b) mit 200 %: Preis 315 reicht nicht, 316 reicht", [P(100, "nil", 315, 10, { margin: 200 })[0], P(100, "nil", 316, 10, { margin: 200 })[0] ?? null], ["vendor", null]);
+    same("X33 Schutz b) ohne Händlerpreis (0) gibt es diese Prüfung nicht", P(0, "nil", 1, 10, {}), []);
+    // d) ganzer Posten
+    same("X33 Schutz d) Grenze 10 Silber: 10 Stück zu 100 bringen 950 (zu wenig), Erlös steht im Bezug", P(0, "nil", 100, 10, { lot: 1000 }), ["lot", 950]);
+    same("X33 Schutz d) 11 Stück zu 100 bringen 1045: in Ordnung", P(0, "nil", 100, 11, { lot: 1000 }), []);
+    same("X33 Schutz d) Grenze 0 schaltet die Prüfung aus", P(0, "nil", 1, 1, { lot: 0 }), []);
+    // erste zutreffende Regel gilt: min vor Händler vor früher vor Posten
+    same("X33 Schutz: trifft mehr als ein Grund zu, gilt der erste (min vor vendor)", P(100, 1000, 50, 1, { lot: 1000 }), ["min", 1000]);
+    same("X33 Schutz: ohne Preis 'noprice'", e.ev("{ ns.Sell.protect(1, 100, nil, nil, 1, ns.Sell.config()) }"), ["noprice"]);
+    // c) früherer Preis aus den eigenen Scans (Tage mit Verlauf); mit nur einem Scan gibt es nichts zu vergleichen
+    same("X33 Schutz c) mit nur einem Scan-Tag gibt es keinen früheren Preis", e.ev("ns.Prices.earlierMean(7001) == nil"), true);
+    e.exec(`Mock.skipTime(86400) ns.Prices.commit({ [7001] = 1000, [7002] = 300 }, {}, time(), 7)
+      Mock.skipTime(86400) ns.Prices.commit({ [7001] = 699, [7002] = 300 }, {}, time(), 7)`);
+    same("X33 Schutz c) früherer Preis = Mittel der Tage davor (400 und 1000 ergeben 700)", e.ev("ns.Prices.earlierMean(7001)"), 700);
+    e.exec("ns.Sell.invalidate()");
+    same("X33 Schutz c) Preis 699 liegt unter 70 % von 700 (490)? nein, darüber: der Leinenstoff bleibt in der Liste", ids(e).includes(7001), true);
+    e.exec("ns.Prices.commit({ [7001] = 489, [7002] = 300 }, {}, time(), 7)");
+    same("X33 Schutz c) 489 liegt unter 490: draußen, Grund 'earlier'", reasons(e)[7001], "earlier");
+    e.exec("ns.Prices.commit({ [7001] = 491, [7002] = 300 }, {}, time(), 7)");
+    ok("X33 Schutz c) 491 liegt darüber: wieder dabei", ids(e).includes(7001) && !reasons(e)[7001]);
+    e.exec("ns.Prices.commit({ [7001] = 100, [7002] = 300 }, {}, time(), 7) ns.Sell.set('earlierPct', 0)");
+    ok("X33 Schutz c) Wert 0 schaltet die Prüfung aus (der Preis 100 fällt dann nur beim Händlerpreis durch, nicht als 'earlier')", reasons(e)[7001] !== "earlier", reasons(e)[7001]);
+    // Werte begrenzen
+    e.exec("ns.Sell.set('margin', 999) ns.Sell.set('earlierPct', 500) ns.Sell.set('minTotal', -5) ns.Sell.set('duration', 9)");
+    same("X33 die Werte werden auf ihren Bereich begrenzt (200, 100, 0, 3)", e.ev("(function() local c = ns.Sell.config() return { c.margin, c.earlierPct, c.minTotal, c.duration } end)()"), [200, 100, 0, 3]);
+    e.exec("ns.Sell.set('margin', 'abc') ns.Sell.set('undercut', 'quatsch')");
+    same("X33 Unsinn fällt auf die Vorgabe zurück", e.ev("(function() local c = ns.Sell.config() return { c.margin, c.undercut } end)()"), [20, "below"]);
+    noErrors(e, "X33 Schutz");
+    done(e, "X33 Schutz");
+  }
+
+  // 4: nie dabei: Vorrat, Ziel, "besser als dein Gegenstand", gesperrt; Varianten; zusammengelegte Stapel
+  {
+    const e = fresh(null, { bags: `${SMALL} Mock.put(0, 3, 7001, 10) Mock.put(0, 4, 7007, 1) Mock.put(0, 5, 7007, 1, { ilvl = 25 }) Mock.put(0, 6, 7018, 5, { locked = true })` });
+    same("X33 zwei Stapel mit gleichem ItemKey werden zusammengelegt (40 + 10)", list(e).find((r) => r[0] === 7001), [7001, 50, 400, 19000]);
+    same("X33 Varianten (andere Gegenstandsstufe) bleiben getrennte Einträge", e.ev(`(function() local o = {} for _, x in ipairs(ns.Sell.list().items) do if x.id == 7007 then o[#o + 1] = x.ks end end table.sort(o) return o end)()`), ["7007:20:0:0", "7007:25:0:0"]);
+    same("X33 ein nur gesperrter Stapel steht unter 'Nicht dabei' (gesperrt)", reasons(e)[7018], "locked");
+    e.exec(`local me = ns.charKey()
+      ns.Treasures.shared = function() local s = { keep = { [7002] = true }, upgradeFinds = { [7007] = me }, reserveFor = function(id) if id == 7001 then return 15 end return 0 end } return s, { shared = s } end
+      ns.Sell.invalidate()`);
+    same("X33 'Material' (Regel keep) und 'bessere Ausrüstung' (upgrade) halten Gegenstände zurück", [reasons(e)[7002], reasons(e)[7007]], ["keep", "upgrade"]);
+    same("X33 nur der Überschuss über Vorrat/Ziel zählt (50 - 15 = 35)", list(e).find((r) => r[0] === 7001)?.[1], 35);
+    e.exec("local s = { reserveFor = function(id) if id == 7001 then return 50 end return 0 end } ns.Treasures.shared = function() return s, { shared = s } end ns.Sell.invalidate()");
+    same("X33 braucht der Vorrat alles, steht der Gegenstand unter 'Nicht dabei' (reserve)", [ids(e).includes(7001), reasons(e)[7001]], [false, "reserve"]);
+    ok("X33 der echte Weg liefert eine Tabelle (Treasures.shared)", e.ev("(function() local e2 = ns.Treasures.shared return type(e2) == 'function' end)()") === true);
+    noErrors(e, "X33 Ausschlüsse");
+    done(e, "X33 Ausschlüsse");
+    const real = fresh(null, { bags: SMALL });
+    ok("X33 Treasures.shared() mit den echten Regeln: Tabelle mit keep und reserveFor", real.ev("(function() local s, c = ns.Treasures.shared() return type(s) == 'table' and type(s.keep) == 'table' and type(s.reserveFor) == 'function' end)()") === true);
+    done(real, "X33 Treasures.shared");
+  }
+
+  // 5: ohne frischen Scan keine Liste, das Fenster sagt den nächsten Schritt
+  {
+    const e = fresh(null, { prices: false, bags: SMALL });
+    same("X33 ohne frischen Scan: leere Liste, noScan", e.ev("{ ns.Sell.list().noScan == true, ns.Sell.list().count }"), [true, 0]);
+    e.exec("ns.SellWindow.open()");
+    ok("X33 ohne Scan nennt das Fenster 'Preise scannen' als ersten Schritt", /Preise scannen/.test(e.ev("ns.SellWindow.ui.status:GetText()")), e.ev("ns.SellWindow.ui.status:GetText()"));
+    same("X33 ohne Scan: der große Knopf ist aus und sagt, was fehlt", [btn(e)[1], bigText(e)], [false, "Nichts zu verkaufen"]);
+    same("X33 ohne Scan: das Feld am Auktionshaus zeigt 'Schnell verkaufen (0)'", e.ev("ns.Hub.buttonText(ns.Scan.dock.sellButton)"), "Schnell verkaufen (0)");
+    same("X33 ohne Scan geht keine Suche raus", calls(e)[4], 0);
+    done(e, "X33 ohne Scan");
+  }
+
+  // ---------------------------------------------------------------------
+  // 6: der Ablauf mit Kupfer: suchen, Preis, Einstellen, bestätigt, weiter, Taste
+  // ---------------------------------------------------------------------
+  {
+    const e = fresh(null, { bags: SMALL });
+    open(e);
+    same("X33 Fenster offen: genau eine Suche, für den ersten Posten (Leinenstoff, Ware)", e.ev("{ #Mock.sell.searches, Mock.sell.searches[1].id, Mock.sell.searches[1].kind }"), [1, 7001, "commodity"]);
+    same("X33 vor der Antwort: Knopf aus mit Grund 'Preis wird geprüft …'", [phase(e), btn(e)[1], bigText(e)], ["searching", false, "Preis wird geprüft …"]);
+    e.exec("local b = ns.SellWindow.ui.big b._scripts.OnClick(b)");
+    same("X33 ein Klick auf den ausgegrauten Knopf stellt nichts ein (doppelt abgesichert)", calls(e), [0, 0, 0, 0, 1]);
+    e.advance(0.4);
+    same("X33 Antwort da: Lockangebot (3 Stück zu 300) übersprungen, entscheidend sind 390, knapp darunter 389, ganze Menge 40", plan(e), { id: 7001, kind: "commodity", price: 389, qty: 40, maxQty: 40, cheapest: 300 });
+    same("X33 Fenster: Knopf 'Einstellen und weiter', an", [phase(e), btn(e), bigText(e)], ["ready", ["sellPost", true, "post"], "Einstellen und weiter"]);
+    same("X33 Fenster: Menge und Preis stehen schon im Feld", [e.ev("ns.SellWindow.ui.qtyEdit:GetText()"), e.ev("ns.AmmoBuyer.parseMoney(ns.SellWindow.ui.priceEdit:GetText())")], ["40", 389]);
+    ok("X33 Fenster: günstigstes Angebot und Erlös stehen da", /Günstigstes/.test(e.ev("ns.SellWindow.ui.cheapest:GetText()")) && /Erlös/.test(e.ev("ns.SellWindow.ui.net:GetText()")), [e.ev("ns.SellWindow.ui.cheapest:GetText()"), e.ev("ns.SellWindow.ui.net:GetText()")]);
+    ok("X33 Fenster: die Liste nennt 'N Posten, zusammen etwa X'", /^2 Posten, zusammen etwa/.test(e.ev("ns.SellWindow.ui.listHead:GetText()")), e.ev("ns.SellWindow.ui.listHead:GetText()"));
+    // aus einem Zeitgeber heraus stellt nichts ein
+    e.exec("ns.Sell.post()");
+    same("X33 Sell.post ohne Klick tut nichts (Act.clicking fehlt)", calls(e).slice(0, 4), [0, 0, 0, 0]);
+    e.exec("C_Timer.After(0.1, function() ns.Act.click(function() ns.Sell.post() end)() end)");
+    e.advance(0.5);
+    same("X33 selbst ein Klick-Rahmen im Zeitgeber ist kein Hardware-Ereignis: der Mock zählt die Verletzung, es wird nichts eingestellt", [calls(e)[0] >= 1, calls(e)[1] >= 1, calls(e)[3]], [true, true, 0]);
+    e.exec("Mock.violations = {} Mock.sell.postCalls, Mock.sell.hwViolations = 0, 0 ns.Sell.st.phase = 'ready' ns.Sell.st.posting = nil");
+    // der echte Klick
+    click(e);
+    same("X33 Klick: ein Aufruf, im Hardware-Ereignis, Kupfer-Preis ohne Ablehnung", calls(e).slice(0, 3), [1, 0, 0]);
+    same("X33 Klick: genau die geplanten Werte gehen raus (Ware, 24 Stunden, 40 Stück, 389)", e.ev("{ ns.Sell.diag.lastCall.kind, ns.Sell.diag.lastCall.qty, ns.Sell.diag.lastCall.price }"), ["commodity", 40, 389]);
+    same("X33 danach wartet GoalHub auf die Bestätigung: Knopf aus, 'Wird eingestellt …'", [phase(e), bigText(e)], ["posting", "Wird eingestellt …"]);
+    click(e);
+    e.exec("Mock.hw(function() ns.runBinding('sell') end)");
+    same("X33 Doppelklick und Taste stellen nie zweimal ein", [calls(e).slice(0, 2), e.ev("ns.Sell.diag.doubleClicks")], [[1, 0], 2]);
+    ok("X33 solange eingestellt wird, startet kein Scan", e.ev("{ ns.Scan.canStart() }")[0] === false);
+    e.advance(0.35);
+    same("X33 Bestätigung: genau ein Posten ist eingestellt (Leinenstoff, 40, 389, 24 h)", posts(e), [[7001, 40, 389, 2]]);
+    same("X33 danach: 1 Posten gezählt, die Taschen sind leer von Leinenstoff", e.ev("{ ns.Sell.stats.posted, ns.Sell.stats.qty, ns.Sell.stats.gross, #ns.Sell.list().items }"), [1, 40, 15560, 1]);
+    same("X33 nächster Posten wird von selbst abgefragt (Friedensblume), noch nichts eingestellt", [e.ev("Mock.sell.searches[2].id"), calls(e)[0]], [7002, 1]);
+    ok("X33 das Fenster nennt, was schon eingestellt ist", /Schon eingestellt: 1 Posten/.test(e.ev("ns.SellWindow.ui.status:GetText()")), e.ev("ns.SellWindow.ui.status:GetText()"));
+    e.advance(0.4);
+    same("X33 zweiter Posten: Preis knapp unter 290 (die ersten 200 Stück sind mehr als 3 %)", plan(e), { id: 7002, kind: "commodity", price: 289, qty: 20, maxQty: 20, cheapest: 290 });
+    e.exec("Mock.hw(function() ns.runBinding('sell') end)");
+    same("X33 Taste 'Nächsten Posten einstellen': derselbe Weg, im Tastendruck", calls(e).slice(0, 3), [2, 0, 0]);
+    e.advance(0.4);
+    same("X33 beide eingestellt", posts(e), [[7001, 40, 389, 2], [7002, 20, 289, 2]]);
+    same("X33 danach ist nichts mehr zu verkaufen: Knopf aus, Satz im Fenster", [btn(e), bigText(e)], [["sellNoItem", false, null], "Nichts zu verkaufen"]);
+    noErrors(e, "X33 Ablauf");
+    noViolations(e, "X33 Ablauf");
+    done(e, "X33 Ablauf Kupfer");
+  }
+
+  // 7: nur ganzes Silber, wenn das Spiel kein Kupfer annimmt
+  for (const variant of ["no copper", "no function"]) {
+    const e = fresh(null, { bags: SMALL, ah: variant === "no copper" ? { copper: false } : { copper: true, supportsCopperFunction: false } });
+    ready(e);
+    same(`X33 Silber (${variant}): 390 knapp darunter heißt 300 (ganzes Silber, abgerundet)`, plan(e).price, 300);
+    e.exec("ns.Sell.setInputPrice(1234)");
+    same(`X33 Silber (${variant}): getippte 1234 werden zu 1200`, plan(e).price, 1200);
+    e.exec("ns.Sell.setInputPrice(50)");
+    same(`X33 Silber (${variant}): mindestens 1 Silber`, plan(e).price, 100);
+    e.exec("ns.Sell.setInputPrice(1234)");
+    click(e);
+    e.advance(0.4);
+    same(`X33 Silber (${variant}): eingestellt zu 1200, vom Spiel nicht abgelehnt`, [calls(e)[2], posts(e)], [0, [[7001, 40, 1200, 2]]]);
+    done(e, `X33 Silber ${variant}`);
+  }
+  {
+    // der Mock lehnt Kupfer ohne Unterstützung still ab: so würde ein Fehler im Runden auffallen
+    const e = fresh(null, { bags: SMALL, ah: { copper: false } });
+    e.exec("local loc = ItemLocation:CreateFromBagAndSlot(0, 1) Mock.hw(function() C_AuctionHouse.PostCommodity(loc, 2, 1, 150) end)");
+    same("X33 Prüfung des Mocks: ein Betrag mit Kupferanteil wird ohne Kupfer-Unterstützung still abgelehnt", [calls(e)[2], calls(e)[3]], [1, 0]);
+    e.exec("local loc = ItemLocation:CreateFromBagAndSlot(0, 1) C_AuctionHouse.PostCommodity(loc, 2, 1, 100)");
+    same("X33 Prüfung des Mocks: Einstellen ohne Hardware-Ereignis wird gezählt und ausgeführt nie", [calls(e)[1], e.ev("#Mock.violations")], [1, 1]);
+    e.exec("Mock.violations = {}");
+    done(e, "X33 Mock-Prüfung");
+  }
+
+  // 10: Gegenstände (keine Waren), Varianten, Auswahl in der Liste
+  {
+    const e = fresh(null, { bags: "Mock.put(0, 1, 7007, 1) Mock.put(0, 2, 7007, 1, { ilvl = 25 })", ah: { offers: { ...OFFERS, 7007: [[1, 6000], [1, 5900], [1, 4000, false, 30], [1, 7000, false, 25]] } } });
+    open(e);
+    e.advance(0.4);
+    same("X33 Ausrüstung: Suche mit Stufe 0 (so verlangt es das Spiel), keine falsche Suche", e.ev("{ Mock.sell.searches[1].kind, Mock.sell.searches[1].id, Mock.sell.searches[1].level, Mock.sell.badSellSearch or 0 }"), ["item", 7007, 0, 0]);
+    same("X33 Gegenstand: Preis aus dem Sofortkauf (5900), Lockregel, knapp darunter, genau 1 Stück", plan(e), { id: 7007, kind: "item", price: 5899, qty: 1, maxQty: 1, cheapest: 5900 });
+    e.exec("local ks = ns.Sell.list().items[2].ks ns.Sell.select(ks)");
+    e.advance(0.4);
+    same("X33 zweite Variante (Stufe 25): nur ihr eigenes Angebot (7000) zählt, nicht die billigeren der anderen Stufen", [e.ev("Mock.sell.searches[#Mock.sell.searches].level"), phase(e), plan(e).price, plan(e).cheapest], [0, "ready", 6999, 7000]);
+    click(e);
+    e.advance(0.4);
+    same("X33 Gegenstand eingestellt: ein Stück, Preis wie geplant", [posts(e), e.ev("Mock.sell.posts[1].id")], [[[7007, 1, 6999, 2]], 7007]);
+    same("X33 nur die gewählte Variante ist weg, die andere bleibt in der Liste", e.ev("{ #ns.Sell.list().items, ns.Sell.list().items[1].ks }"), [1, "7007:20:0:0"]);
+    done(e, "X33 Gegenstand");
+    // nennt das Spiel die Variante einer Zeile nicht, nimmt GoalHub keinen fremden Preis
+    const u = fresh(null, { bags: "Mock.put(0, 1, 7007, 1)" });
+    u.exec("local old = C_AuctionHouse.GetItemSearchResultInfo C_AuctionHouse.GetItemSearchResultInfo = function(k, i) local r = old(k, i) if r then r.itemKey = nil end return r end");
+    ready(u);
+    same("X33 Ausrüstung ohne lesbare Variante: 'Nochmal prüfen', kein Preis", [phase(u), plan(u)], ["stale", false]);
+    done(u, "X33 Variante unlesbar");
+    // ein Rezept ist keine Ausrüstung: es geht über die gewöhnliche Suche
+    const r = fresh(null, { bags: "Mock.put(0, 1, 7006, 1)", ah: { offers: { 7006: [[1, 21000]] } } });
+    ready(r);
+    same("X33 Rezept: Preis kommt über die gewöhnliche Suche", [phase(r), plan(r).price, r.ev("Mock.sell.badSellSearch or 0")], ["ready", 20999, 0]);
+    done(r, "X33 Rezept");
+  }
+
+  // 11: Vorrat beim Einstellen, Reserve wird nie mit eingestellt
+  {
+    const e = fresh(null, { bags: SMALL });
+    e.exec("local s = { reserveFor = function(id) if id == 7001 then return 15 end return 0 end } ns.Treasures.shared = function() return s, { shared = s } end ns.Sell.invalidate()");
+    ready(e);
+    same("X33 Reserve 15 von 40: geplant sind höchstens 25", [plan(e).qty, plan(e).maxQty], [25, 25]);
+    click(e);
+    e.advance(0.4);
+    same("X33 eingestellt werden nur die 25, die 15 bleiben in den Taschen", [posts(e), e.ev("(function() local n = 0 for s = 1, 40 do local i = ns.Compat.itemInfo(0, s) if i and i.id == 7001 then n = n + i.count end end return n end)()")], [[[7001, 25, 389, 2]], 15]);
+    done(e, "X33 Reserve");
+  }
+
+  env.clean("ablaufX33_SchnellVerkaufen");
+}
+
+// X33b: Preisregel, Schutz mit dem Preis von jetzt, Prüfungen beim Klick
+function ablaufX33b_Preisregel(env) {
+  const { LANGS, ITEMS, CLEAR, BAGS, SMALL, PRICES, COMMODITY, OFFERS, ahOpts, fresh, done, nn, list, ids, excl, reasons, phase, btn, bigText, click, calls, posts, plan, open, ready, noErrors, noViolations, settingsPage, mainPage } = x33Kit(env);
+
+  // 8: die Preisregel
+  {
+    const e = fresh(null, { bags: SMALL });
+    const S = (offers, total, cfg = "") => nn(e.ev(`(function() local entry = { id = 7001, price = 400 } local p, n = ns.Sell.suggest(entry, ${luaLit(offers.map(([q, p, o]) => ({ qty: q, price: p, own: o === true })))}, ${total}, ${cfg || "nil"}) return { p, n } end)()`));
+    same("X33 Preisregel: ein Angebot: knapp darunter", S([[1000, 500]], 1000), [499, null]);
+    same("X33 Preisregel: Lockangebot (3 von 1007) wird übersprungen", S([[3, 300], [4, 380], [1000, 390]], 1007), [389, null]);
+    same("X33 Preisregel: 3 % genau erreicht: das erste Angebot gilt", S([[3, 300], [97, 390]], 100), [299, null]);
+    same("X33 Preisregel: 2 von 100 sind unter 3 %: das zweite gilt", S([[2, 300], [98, 390]], 100), [389, null]);
+    same("X33 Preisregel: höchstens das dritte Angebot gilt", S([[1, 100], [1, 200], [1, 300], [997, 400]], 1000), [299, null]);
+    same("X33 Preisregel: das eigene Angebot entscheidet: gleicher Preis", S([[500, 390, true]], 500), [390, "own"]);
+    same("X33 Preisregel: ein eigenes Lockangebot entscheidet nicht (das nächste gilt)", S([[3, 300, true], [900, 390]], 903), [389, null]);
+    same("X33 Preisregel 'Gleicher Preis'", S([[500, 390]], 500, "{ undercut = 'equal' }"), [390, "equal"]);
+    same("X33 Preisregel: ohne Angebot gilt der Preis aus dem Scan, mit Hinweis", S([], 0), [400, "none"]);
+    e.exec("ns.Prices.commit({ [7001] = 400 }, {}, time(), 7)");
+    done(e, "X33 Preisregel");
+    const s = fresh(null, { bags: SMALL, ah: { copper: false } });
+    const T = (offers, total) => nn(s.ev(`(function() local entry = { id = 7001, price = 400 } local p, n = ns.Sell.suggest(entry, ${luaLit(offers.map(([q, p]) => ({ qty: q, price: p, own: false })))}, ${total}) return { p, n } end)()`));
+    same("X33 Preisregel in ganzem Silber: knapp unter 390 sind 300", T([[500, 390]], 500), [300, null]);
+    same("X33 Preisregel in ganzem Silber: knapp unter 450 sind 400", T([[500, 450]], 500), [400, null]);
+    same("X33 Preisregel in ganzem Silber: nie unter 1 Silber", T([[500, 50]], 500), [100, null]);
+    done(s, "X33 Preisregel Silber");
+  }
+
+  // 9: Verkaufsschutz mit dem Preis von jetzt
+  {
+    const e = fresh(null, { bags: SMALL, ah: { offers: { 7001: [[100, 99]], 7002: OFFERS[7002] } } });
+    open(e);
+    e.advance(0.4);
+    same("X33 Preis von jetzt zu niedrig (98 bei Händler 100): nichts wird eingestellt, GoalHub geht zum nächsten Posten", [calls(e).slice(0, 4), e.ev("Mock.sell.searches[2] and Mock.sell.searches[2].id")], [[0, 0, 0, 0], 7002]);
+    same("X33 der Posten steht jetzt unter 'Nicht dabei' mit Grund 'live'", [ids(e), reasons(e)[7001]], [[7002], "live"]);
+    ok("X33 der Satz sagt, dass der Preis gerade geprüft wurde", /^Gerade im Auktionshaus geprüft: /.test(e.ev("(function() for _, x in ipairs(ns.Sell.list().excluded) do if x.id == 7001 then return ns.Sell.reasonText(x) end end end)()")));
+    same("X33 Diagnose merkt sich den Grund", e.ev("ns.Sell.diag.lastDrop.reason"), "vendor");
+    e.advance(0.4);
+    click(e);
+    e.advance(0.4);
+    same("X33 danach wird nur der andere Posten eingestellt", posts(e), [[7002, 20, 289, 2]]);
+    done(e, "X33 Schutz live");
+  }
+  {
+    // ein selbst getippter Preis unter dem Schutz wird nicht eingestellt, das Fenster sagt warum
+    const e = fresh(null, { bags: SMALL });
+    ready(e);
+    e.exec("ns.Sell.setInputPrice(50)");
+    same("X33 getippter Preis 50 unter dem Händlerschutz: Plan mit Grund, Knopf aus", [plan(e).reason, btn(e)[0], btn(e)[1]], ["vendor", "sellBlocked", false]);
+    e.exec("ns.SellWindow.render()");
+    same("X33 das Fenster sagt es mit Satz und Knopftext", [bigText(e), /^Nicht eingestellt: /.test(e.ev("ns.SellWindow.ui.hint:GetText()"))], ["Unter dem Verkaufsschutz", true]);
+    click(e);
+    same("X33 Klick: nichts wird eingestellt", [calls(e).slice(0, 4), e.ev("ns.Sell.diag.lastRefusal")], [[0, 0, 0, 0], "sellBlocked"]);
+    // über die Eingabefelder: ein erlaubter Preis und weniger Menge
+    e.exec(`local u = ns.SellWindow.ui u.priceEdit:SetText('1g') u.priceEdit._scripts.OnTextChanged(u.priceEdit, true)
+      u.qtyEdit:SetText('12') u.qtyEdit._scripts.OnTextChanged(u.qtyEdit, true)`);
+    same("X33 über die Felder getippt: 1g und 12 Stück", plan(e).price + "/" + plan(e).qty, "10000/12");
+    click(e);
+    e.advance(0.4);
+    same("X33 eingestellt wird genau, was im Feld steht", posts(e), [[7001, 12, 10000, 2]]);
+    same("X33 28 Stück bleiben übrig und der Posten ist wieder dran (neue Suche)", [list(e)[0], e.ev("Mock.sell.searches[#Mock.sell.searches].id")], [[7001, 28, 400, 10640], 7001]);
+    done(e, "X33 getippter Preis");
+  }
+
+  // 12: was beim Klick geprüft wird: Taschen, Menge, Auktionshaus, Kampf, Scan
+  {
+    const e = fresh(null, { bags: SMALL });
+    ready(e);
+    e.exec("Mock.removeItem(0, 1)");
+    click(e);
+    same("X33 der Gegenstand liegt nicht mehr da: nichts eingestellt, Grund 'sellMoved', Liste neu gelesen", [calls(e).slice(0, 4), e.ev("ns.Sell.diag.lastRefusal"), ids(e)], [[0, 0, 0, 0], "sellMoved", [7002]]);
+    done(e, "X33 Klick Gegenstand weg");
+    const q = fresh(null, { bags: SMALL });
+    ready(q);
+    q.exec("Mock.put(0, 1, 7001, 10)");
+    click(q);
+    same("X33 weniger Stück als geplant: nichts eingestellt, Grund 'sellQty'", [calls(q).slice(0, 4), q.ev("ns.Sell.diag.lastRefusal")], [[0, 0, 0, 0], "sellQty"]);
+    done(q, "X33 Klick Menge");
+    const b = fresh(null, { bags: SMALL });
+    ready(b);
+    b.exec("Mock.put(0, 1, 7001, 40, { bound = true })");
+    click(b);
+    same("X33 inzwischen gebunden: nichts eingestellt", [calls(b).slice(0, 4), b.ev("ns.Sell.diag.lastRefusal")], [[0, 0, 0, 0], "sellMoved"]);
+    done(b, "X33 Klick gebunden");
+    // Kampf
+    const c = fresh(null, { bags: SMALL });
+    ready(c);
+    const before = calls(c)[4];
+    c.exec("Mock.setCombat(true)");
+    same("X33 Kampf: das Fenster schließt, die Liste ist leer, die Suche läuft nicht weiter", [c.ev("ns.SellWindow.isOpen()"), c.ev("#ns.Sell.list().items"), phase(c)], [false, 0, "idle"]);
+    c.exec("local b = ns.SellWindow.ui.big b._scripts.OnClick(b) ns.Sell.query()");
+    same("X33 Kampf: weder Klick noch Abfrage tun etwas", [calls(c).slice(0, 4), calls(c)[4]], [[0, 0, 0, 0], before]);
+    c.exec("Mock.setCombat(false)");
+    c.exec("ns.SellWindow.open()");
+    c.advance(0.5);
+    same("X33 nach dem Kampf geht es weiter", [ids(c), phase(c)], [[7001, 7002], "ready"]);
+    noViolations(c, "X33 Kampf");
+    done(c, "X33 Kampf");
+    // Auktionshaus zu
+    const a = fresh(null, { bags: SMALL });
+    ready(a);
+    a.exec("Mock.closeAuction()");
+    same("X33 Auktionshaus zu: Knopf aus 'Öffne zuerst das Auktionshaus'", [phase(a), btn(a), bigText(a)], ["idle", ["sellNeedAH", false, null], "Öffne zuerst das Auktionshaus"]);
+    a.exec("local b = ns.SellWindow.ui.big b._scripts.OnClick(b)");
+    same("X33 Auktionshaus zu: ein Klick stellt nichts ein", calls(a).slice(0, 4), [0, 0, 0, 0]);
+    done(a, "X33 AH zu");
+    // Scan läuft
+    const s = fresh(null, { bags: SMALL });
+    s.exec("local b = ns.Scan.dock.button b._scripts.OnClick(b)");
+    s.advance(0.1);
+    same("X33 Scan läuft: Knopf aus 'Der Scan läuft noch', keine eigene Suche", [btn(s)[0], s.ev("#Mock.sell.searches")], ["sellScanRunning", 0]);
+    s.exec("ns.SellWindow.open()");
+    s.advance(0.5);
+    same("X33 Scan läuft: auch nach dem Öffnen keine Suche", s.ev("#Mock.sell.searches"), 0);
+    s.exec("ns.Scan.cancel()");
+    done(s, "X33 Scan läuft");
+    // eigene Suche läuft: kein Scan-Start, und sie gilt nicht als fremde Störung
+    const t = fresh(null, { bags: SMALL });
+    ready(t);
+    t.exec("ns.Sell.setInputPrice(1000)");
+    t.exec("ns.Sell.st.phase = 'searching' ns.Sell.st.search = { id = 7001, kind = 'commodity', key = {}, serial = 1, startedAt = GetTime() }");
+    same("X33 während Schnell verkaufen wartet, startet kein Scan (mit Satz)", t.ev("{ ns.Scan.canStart() }"), [false, "sellScanBlocked"]);
+    done(t, "X33 Scan gesperrt");
+  }
+
+  env.clean("ablaufX33b_Preisregel");
+}
+
+// X33c: keine Antwort, alter Preis, Bestätigung, Fehler, Drossel
+function ablaufX33c_Fehlerfaelle(env) {
+  const { LANGS, ITEMS, CLEAR, BAGS, SMALL, PRICES, COMMODITY, OFFERS, ahOpts, fresh, done, nn, list, ids, excl, reasons, phase, btn, bigText, click, calls, posts, plan, open, ready, noErrors, noViolations, settingsPage, mainPage } = x33Kit(env);
+
+  // 13: keine Antwort, alter Preis, Bestätigung, Fehler, keine Rückmeldung
+  {
+    const e = fresh(null, { bags: SMALL, ah: { answer: "silent" } });
+    open(e);
+    e.advance(9);
+    same("X33 keine Antwort nach 8 Sekunden: 'Nochmal prüfen', nichts eingestellt", [phase(e), btn(e), bigText(e), calls(e).slice(0, 4)], ["stale", ["sellRecheck", true, "recheck"], "Nochmal prüfen", [0, 0, 0, 0]]);
+    ok("X33 das Fenster erklärt es", /Keine Antwort/.test(e.ev("ns.SellWindow.ui.status:GetText()")), e.ev("ns.SellWindow.ui.status:GetText()"));
+    e.exec("Mock.sell.answer = 'auto'");
+    click(e);
+    same("X33 'Nochmal prüfen' schickt eine neue Suche, stellt aber nichts ein", [e.ev("#Mock.sell.searches"), calls(e).slice(0, 4)], [2, [0, 0, 0, 0]]);
+    e.advance(0.4);
+    same("X33 danach ist der Preis da", phase(e), "ready");
+    done(e, "X33 keine Antwort");
+    const f = fresh(null, { bags: SMALL, ah: { answer: "foreign" } });
+    open(f);
+    f.advance(0.5);
+    same("X33 Antworten für einen anderen Gegenstand zählen nicht (Phase bleibt 'searching')", phase(f), "searching");
+    f.advance(9);
+    same("X33 und enden in 'Nochmal prüfen'", phase(f), "stale");
+    done(f, "X33 fremde Antwort");
+    const g = fresh(null, { bags: SMALL, ah: { answer: "garbage" } });
+    open(g);
+    g.advance(9);
+    same("X33 unlesbare Antwort: 'Nochmal prüfen', keine Lua-Fehler", [phase(g), noErrors(g, "X33 unlesbar")], ["stale", true]);
+    done(g, "X33 unlesbar");
+  }
+  {
+    // nie mit einem alten Preis
+    const e = fresh(null, { bags: SMALL });
+    ready(e);
+    e.advance(61);
+    same("X33 Preis älter als 60 Sekunden: Knopf 'Nochmal prüfen', kein Einstellen", [btn(e), calls(e).slice(0, 4)], [["sellRecheck", true, "recheck"], [0, 0, 0, 0]]);
+    click(e);
+    same("X33 Klick: neue Suche statt Einstellen", [e.ev("#Mock.sell.searches"), calls(e).slice(0, 4)], [2, [0, 0, 0, 0]]);
+    done(e, "X33 alter Preis");
+  }
+  {
+    // das Spiel will eine Bestätigung: erst der nächste Klick stellt ein, mit denselben Werten
+    const e = fresh(null, { bags: SMALL, ah: { confirm: true } });
+    ready(e);
+    click(e);
+    same("X33 Bestätigung verlangt: ein Aufruf, noch nichts eingestellt, Hinweis im Fenster", [phase(e), calls(e).slice(0, 4), bigText(e), /fragt nach/.test(e.ev("ns.SellWindow.ui.status:GetText()"))], ["confirm", [1, 0, 0, 0], "Trotzdem einstellen", true]);
+    click(e);
+    same("X33 zweiter Klick ruft die Bestätigung mit denselben Werten", [e.ev("Mock.sell.confirms"), e.ev("Mock.sell.confirmMismatch")], [1, null]);
+    e.advance(0.4);
+    same("X33 danach ist eingestellt (einmal)", posts(e), [[7001, 40, 389, 2]]);
+    done(e, "X33 Bestätigung");
+    const f = fresh(null, { bags: SMALL, ah: { confirm: true } });
+    ready(f);
+    click(f);
+    f.exec("ns.Sell.setInputQty(10)");
+    same("X33 andere Werte nach der Rückfrage: sie verfällt, es braucht einen neuen Klick mit den neuen Werten", [phase(f), f.ev("Mock.sell.confirms")], ["ready", 0]);
+    done(f, "X33 Bestätigung verfällt");
+  }
+  {
+    // das Spiel meldet einen Fehler: gilt nicht als eingestellt
+    const e = fresh(null, { bags: SMALL, ah: { post: "error" } });
+    ready(e);
+    click(e);
+    e.advance(0.4);
+    same("X33 Fehlermeldung des Spiels: nichts gezählt, Taschen unverändert, 'Nochmal prüfen'", [phase(e), e.ev("ns.Sell.stats.posted"), list(e).length, btn(e)[0]], ["error", 0, 2, "sellRecheck"]);
+    same("X33 der Fehlercode wird für die Diagnose gemerkt", e.ev("ns.Sell.diag.lastError"), 7);
+    ok("X33 das Fenster sagt es", /abgelehnt/.test(e.ev("ns.SellWindow.ui.status:GetText()")), e.ev("ns.SellWindow.ui.status:GetText()"));
+    done(e, "X33 Fehler");
+    // keine Rückmeldung, aber die Stücke sind weg: gilt als eingestellt
+    const s = fresh(null, { bags: SMALL, ah: { post: "silent" } });
+    ready(s);
+    click(s);
+    s.advance(9.5);
+    same("X33 ohne Ereignis, aber die Taschen sind leer: gilt als eingestellt (unbestätigt), weiter zum nächsten", [s.ev("ns.Sell.stats.posted"), s.ev("ns.Sell.diag.lastPosted.id"), calls(s)[0], s.ev("Mock.sell.searches[#Mock.sell.searches].id")], [1, 7001, 1, 7002]);
+    done(s, "X33 ohne Ereignis");
+    // nichts passiert: unklar, und GoalHub stellt NICHT noch einmal ein
+    const n = fresh(null, { bags: SMALL, ah: { post: "nothing" } });
+    ready(n);
+    click(n);
+    n.advance(9.5);
+    same("X33 ohne Ereignis und die Stücke liegen noch da: unklar, Hinweis, kein zweites Einstellen von selbst", [phase(n), n.ev("ns.Sell.stats.posted"), calls(n)[0]], ["unsure", 0, 1]);
+    n.advance(30);
+    same("X33 auch nach langer Zeit stellt GoalHub nicht von selbst erneut ein", calls(n)[0], 1);
+    ok("X33 das Fenster sagt, wo man nachsieht", /Meine Auktionen/.test(n.ev("ns.SellWindow.ui.status:GetText()")), n.ev("ns.SellWindow.ui.status:GetText()"));
+    done(n, "X33 unklar");
+  }
+
+  // 13b: offene Eingabefelder und Kampf während des Einstellens
+  {
+    const e = fresh(null, { bags: SMALL });
+    ready(e);
+    const price = () => e.ev("ns.SellWindow.ui.priceEdit:GetText()");
+    const before = price();
+    e.exec("local b = ns.SellWindow.ui.priceEdit b:SetFocus() b._text = ''");
+    click(e);
+    same("X33 leeres, offenes Preisfeld: der Klick stellt nicht ein, sondern zeigt den echten Preis", [calls(e)[0], price()], [0, before]);
+    e.exec("local b = ns.SellWindow.ui.qtyEdit b:SetFocus() b._text = '500'");
+    click(e);
+    same("X33 zu große Menge im offenen Feld: erst die echte Menge zeigen", [calls(e)[0], e.ev("ns.SellWindow.ui.qtyEdit:GetText()")], [0, "40"]);
+    e.exec("local b = ns.SellWindow.ui.priceEdit b:SetFocus()");
+    click(e);
+    e.advance(1);
+    same("X33 passendes, offenes Feld: eingestellt, danach steht der Preis des nächsten Postens im Feld", [calls(e)[0], e.ev("ns.Sell.current().id"), price() !== before, e.ev("ns.SellWindow.ui.priceEdit:HasFocus()")], [1, 7002, true, false]);
+    done(e, "X33 offene Felder");
+    const k = fresh(null, { bags: SMALL, ah: { post: "nothing" } });
+    ready(k);
+    click(k);
+    k.exec("Mock.setCombat(true)");
+    k.advance(20);
+    k.exec("Mock.setCombat(false)");
+    k.advance(10);
+    same("X33 Kampf während des Einstellens: danach hängt nichts fest, kein zweites Einstellen", [phase(k) !== "posting", calls(k)[0]], [true, 1]);
+    done(k, "X33 Kampf beim Einstellen");
+  }
+
+  // 14: Drossel des Spiels
+  {
+    const e = fresh(null, { bags: SMALL });
+    e.exec("Mock.ah.throttled = true");
+    open(e);
+    e.advance(0.5);
+    same("X33 Drossel: die Suche wartet, nichts geht raus", [e.ev("#Mock.sell.searches"), phase(e)], [0, "searching"]);
+    e.exec("Mock.ah.throttled = false Mock.fire('AUCTION_HOUSE_THROTTLED_SYSTEM_READY')");
+    e.advance(0.5);
+    same("X33 Drossel frei: die Suche geht raus und wird beantwortet", [e.ev("#Mock.sell.searches"), phase(e)], [1, "ready"]);
+    e.exec("Mock.ah.throttled = true ns.SellWindow.render()");
+    same("X33 Drossel nach dem Preis: der Knopf ist aus und sagt 'Kurz warten …'", [btn(e), bigText(e)], [["sellThrottle", false, null], "Kurz warten …"]);
+    e.exec("Mock.ah.throttled = false");
+    done(e, "X33 Drossel");
+  }
+
+  env.clean("ablaufX33c_Fehlerfaelle");
+}
+
+// X33d: Einstellungen, Fenster, Zugänge, Sprachen
+function ablaufX33d_Fenster(env) {
+  const { LANGS, ITEMS, CLEAR, BAGS, SMALL, PRICES, COMMODITY, OFFERS, ahOpts, fresh, done, nn, list, ids, excl, reasons, phase, btn, bigText, click, calls, posts, plan, open, ready, noErrors, noViolations, settingsPage, mainPage } = x33Kit(env);
+
+  // 15: Einstellungen im Fenster: nur lesen, beschädigte Daten, fehlende Schnittstelle
+  {
+    const e = fresh(null, { bags: SMALL });
+    e.exec("ns.dbReadOnly = true");
+    same("X33 nur lesen: Änderungen werden abgelehnt, nichts wird gespeichert", [e.ev("{ ns.Sell.setGroup('blue', true) }"), e.ev("{ ns.Sell.set('margin', 50) }"), e.ev("{ ns.Sell.setItem(7001, 'never') }"), e.ev("ns.db.settings.sell == nil")], [[false, "readonly"], [false, "readonly"], [false, "readonly"], true]);
+    open(e);
+    settingsPage(e);
+    e.exec("local w = ns.SellWindow local box = w.ui.groupChecks.blue.box box._scripts.OnClick(box)");
+    ok("X33 nur lesen: das Fenster sagt es", /neueren Fassung/.test(e.ev("ns.SellWindow.ui.sMessage:GetText()")), e.ev("ns.SellWindow.ui.sMessage:GetText()"));
+    e.exec("ns.dbReadOnly = false");
+    noErrors(e, "X33 nur lesen");
+    done(e, "X33 nur lesen");
+    const b = fresh(null, { bags: SMALL });
+    for (const junk of ["'x'", "5", "{ groups = 'x', margin = 'abc', earlierPct = {}, minTotal = -5, duration = 99, undercut = 7, items = { [7001] = 'x', abc = 1, [7002] = { mode = 'wild', min = 'q' } } }", "{ groups = { blue = 'ja', cloth = false } }"]) {
+      b.exec(`ns.db.settings.sell = ${junk} ns.Sell.invalidate()`);
+      const cfg = b.ev("ns.Sell.config()");
+      ok(`X33 beschädigte Einstellung (${junk.slice(0, 30)}…): gültige Werte, kein Fehler`, typeof cfg.margin === "number" && cfg.margin >= 0 && cfg.margin <= 200 && [1, 2, 3].includes(cfg.duration) && ["below", "equal"].includes(cfg.undercut) && typeof cfg.groups.blue === "boolean", cfg);
+      b.exec("ns.SellWindow.open() ns.SellWindow.render() ns.SellWindow.hide()");
+    }
+    b.exec("ns.db.settings.sell = { groups = { cloth = false } } ns.Sell.invalidate()");
+    same("X33 'cloth = false' wird gelesen, der Rest bleibt Vorgabe", [b.ev("ns.Sell.config().groups.cloth"), b.ev("ns.Sell.config().groups.herb")], [false, true]);
+    noErrors(b, "X33 beschädigt");
+    done(b, "X33 beschädigt");
+    // fehlende Schnittstelle
+    for (const missing of ["C_AuctionHouse.PostCommodity", "ItemLocation", "C_AuctionHouse.GetItemCommodityStatus"]) {
+      const m = fresh(null, { bags: SMALL });
+      const [root, key] = missing.split(".");
+      m.exec(key ? `${root}.${key} = nil` : `${root} = nil`);
+      m.exec("ns.SellWindow.open()");
+      m.advance(0.5);
+      same(`X33 fehlt ${missing}: Knopf aus mit Satz, keine Suche, kein Einstellen, kein Fehler`, [btn(m), bigText(m), calls(m).slice(0, 4), calls(m)[4]], [["sellNoApi", false, null], "Das Spiel bietet das Einstellen hier nicht an", [0, 0, 0, 0], 0]);
+      m.exec("local b = ns.SellWindow.ui.big b._scripts.OnClick(b) Mock.hw(function() ns.runBinding('sell') end)");
+      noErrors(m, `X33 fehlt ${missing}`);
+      m.exec("ns.Diagnose.run()");
+      const line = m.ev("ns.db.diagnose.lines").find((l) => l.id === "auction:sell");
+      ok(`X33 fehlt ${missing}: die Diagnose meldet 'auction:sell' als fehlend`, line && line.status === "missing" && line.detail.includes("fehlt="), line);
+      done(m, `X33 fehlt ${missing}`);
+    }
+    const ok1 = fresh(null, { bags: SMALL });
+    ok1.exec("ns.Diagnose.run()");
+    const dl = ok1.ev("ns.db.diagnose.lines").find((l) => l.id === "auction:sell");
+    ok("X33 Diagnose 'auction:sell' ist da und meldet die Schnittstelle als vollständig", dl && /api=ok/.test(dl.detail) && /kupfer=true/.test(dl.detail), dl);
+    done(ok1, "X33 Diagnose");
+  }
+
+  // 16: das Fenster: Listenzeilen, 'Nie anbieten', 'Überspringen', 'Nicht dabei', Einstellungsseite
+  {
+    const e = fresh();
+    e.exec("ns.SellWindow.open() ns.SellWindow.render()");
+    e.advance(0.4);
+    const rows = () => e.ev(`(function() local o = {} for i, r in ipairs(ns.SellWindow.ui.rows) do if r.pick:IsShown() then o[#o + 1] = { r.id, r.name:GetText(), r.qty:GetText() } end end return o end)()`);
+    same("X33 Fenster: eine Zeile je Posten, sechs auf der ersten Seite", rows().map((r) => r[0]), [7006, 7001, 7002, 7007, 7003, 7004]);
+    same("X33 Fenster: Menge steht als 'x40'", rows()[1][2], "x40");
+    // Überspringen
+    e.exec("local r = ns.SellWindow.ui.rows[2] r.skip._scripts.OnClick(r.skip)");
+    same("X33 'Überspringen': der Posten verschwindet nur für diese Sitzung (nichts gespeichert), steht unter 'Nicht dabei'", [ids(e).includes(7001), reasons(e)[7001], e.ev("ns.db.settings.sell == nil")], [false, "skipped", true]);
+    // Nie anbieten
+    const neverId = e.ev("ns.SellWindow.ui.rows[2].id");
+    e.exec("local r = ns.SellWindow.ui.rows[2] r.never._scripts.OnClick(r.never)");
+    same("X33 'Nie anbieten': dauerhaft gespeichert, steht unter 'Nicht dabei' (Grund 'never')", [e.ev(`ns.db.settings.sell.items[${neverId}].mode`), reasons(e)[neverId]], ["never", "never"]);
+    // Nicht dabei auf- und zuklappen
+    e.exec("local u = ns.SellWindow.ui u.exToggle._scripts.OnClick(u.exToggle)");
+    ok("X33 'Nicht dabei: N – verbergen' (aufgeklappt) mit Zeilen und Satz", /^Nicht dabei: \d+ – verbergen$/.test(e.ev("ns.Hub.buttonText(ns.SellWindow.ui.exToggle)")) && e.ev("ns.SellWindow.ui.exRows[1].why:GetText()").length > 10, e.ev("ns.Hub.buttonText(ns.SellWindow.ui.exToggle)"));
+    // Art der Ausnahme dort umstellen
+    e.exec("local r = ns.SellWindow.ui.exRows[1] ns.Sell.setItem(r.id, 'group') r.mode._scripts.OnClick(r.mode)");
+    ok("X33 'Nicht dabei': die Ausnahme lässt sich dort umstellen (nach Gruppe -> immer)", e.ev("(function() local r = ns.SellWindow.ui.exRows[1] local c = ns.Sell.config().items[r.id] return c ~= nil and c.mode == 'always' end)()") === true);
+    e.exec("local r = ns.SellWindow.ui.exRows[1] r.min:SetText('5g') r.min._scripts.OnEditFocusLost(r.min)");
+    ok("X33 'Nicht dabei': der Mindestpreis lässt sich dort eintragen", e.ev("(function() local r = ns.SellWindow.ui.exRows[1] local c = ns.Sell.config().items[r.id] return c ~= nil and c.min == 50000 end)()") === true);
+    // Einstellungsseite
+    e.exec("local u = ns.SellWindow.ui u.settingsButton._scripts.OnClick(u.settingsButton)");
+    same("X33 'Was verkaufe ich?': die Einstellungsseite im selben Fenster", [e.ev("ns.SellWindow.state.page"), e.ev("ns.SellWindow.ui.title:GetText()")], ["settings", "Was verkaufe ich?"]);
+    e.exec("local box = ns.SellWindow.ui.groupChecks.epic.box box._scripts.OnClick(box)");
+    same("X33 Einstellungsseite: Gruppe 'Epische Ausrüstung' einschalten", [e.ev("ns.Sell.config().groups.epic"), e.ev("ns.db.settings.sell.groups.epic")], [true, true]);
+    const num = (name, text) => e.exec(`local r = ns.SellWindow.ui.${name} r.edit:SetText(${JSON.stringify(text)}) r.edit._scripts.OnEditFocusLost(r.edit)`);
+    num("marginRow", "30");
+    num("earlierRow", "0");
+    num("lotRow", "5s");
+    same("X33 Einstellungsseite: Werte eintragen (30 %, früher 0 = aus, Posten 5 Silber)", e.ev("(function() local c = ns.Sell.config() return { c.margin, c.earlierPct, c.minTotal } end)()"), [30, 0, 500]);
+    num("marginRow", "abc");
+    same("X33 Einstellungsseite: ein Unsinnswert ändert nichts", e.ev("ns.Sell.config().margin"), 30);
+    num("marginRow", "999");
+    same("X33 Einstellungsseite: zu große Werte werden begrenzt", e.ev("ns.Sell.config().margin"), 200);
+    e.exec("local u = ns.SellWindow.ui u.underButtons.equal._scripts.OnClick(u.underButtons.equal) u.durButtons2[3]._scripts.OnClick(u.durButtons2[3])");
+    same("X33 Einstellungsseite: 'Gleicher Preis' und 48 Stunden", e.ev("{ ns.Sell.config().undercut, ns.Sell.config().duration }"), ["equal", 3]);
+    ok("X33 Einstellungsseite: die Liste der Ausnahmen zeigt Gegenstände mit 'Entfernen'", e.ev("(function() local r = ns.SellWindow.ui.setRows[1] return r.name:IsShown() and r.remove:IsShown() end)()") === true);
+    e.exec("local r = ns.SellWindow.ui.setRows[1] local id = r.id r.remove._scripts.OnClick(r.remove) Mock.removed = id");
+    ok("X33 Einstellungsseite: 'Entfernen' nimmt die Ausnahme weg", e.ev("ns.Sell.config().items[Mock.removed] == nil") === true);
+    e.exec("local u = ns.SellWindow.ui u.back._scripts.OnClick(u.back)");
+    same("X33 'Zurück zur Liste'", e.ev("ns.SellWindow.state.page"), "main");
+    noErrors(e, "X33 Fenster");
+    noViolations(e, "X33 Fenster");
+    done(e, "X33 Fenster");
+  }
+
+  // 17: das Feld am Auktionshaus, der Befehl, die Taste, das Einstellungsfenster
+  {
+    const e = fresh();
+    same("X33 das Feld am Auktionshaus hat zwei Knöpfe: 'Preise scannen' und 'Schnell verkaufen (6)'", [e.ev("ns.Hub.buttonText(ns.Scan.dock.button)"), e.ev("ns.Hub.buttonText(ns.Scan.dock.sellButton)")], ["Preise scannen", "Schnell verkaufen (6)"]);
+    e.exec("local b = ns.Scan.dock.sellButton b._scripts.OnClick(b)");
+    same("X33 Klick auf 'Schnell verkaufen' öffnet das Fenster", e.ev("ns.SellWindow.isOpen()"), true);
+    e.exec("ns.SellWindow.hide()");
+    e.exec("Mock.slash('/goalhub verkaufen')");
+    same("X33 /goalhub verkaufen öffnet es", e.ev("ns.SellWindow.isOpen()"), true);
+    e.exec("Mock.slash('/goalhub verkaufen')");
+    same("X33 nochmal schließt es", e.ev("ns.SellWindow.isOpen()"), false);
+    e.exec("Mock.slash('/goalhub sell')");
+    same("X33 /goalhub sell geht auch", e.ev("ns.SellWindow.isOpen()"), true);
+    e.exec("ns.SellWindow.hide() Mock.hw(function() ns.runBinding('sell') end)");
+    same("X33 die Taste öffnet das Fenster, wenn es zu ist (stellt dabei nichts ein)", [e.ev("ns.SellWindow.isOpen()"), calls(e).slice(0, 4)], [true, [0, 0, 0, 0]]);
+    same("X33 die Taste hat einen Namen und ist nicht vorbelegt", [e.ev("_G.BINDING_NAME_GOALHUB_SELL"), /GOALHUB_SELL/.test(fs.readFileSync(path.join(addonDir, "Bindings.xml"), "utf8")), /GOALHUB_SELL"[^>]*key=/.test(fs.readFileSync(path.join(addonDir, "Bindings.xml"), "utf8"))], ["Nächsten Posten einstellen", true, false]);
+    e.exec("Mock.slash('/goalhub help')");
+    ok("X33 die Hilfe nennt den Befehl", e.ev("Mock.chat").some((l) => /\/goalhub verkaufen/.test(String(l))), e.ev("Mock.chat").slice(-4));
+    noErrors(e, "X33 Zugänge");
+    done(e, "X33 Zugänge");
+  }
+
+  // 18: alle Sprachen: jeder Text da, nichts Rohes im Fenster, beide Seiten
+  {
+    const e = fresh();
+    for (const lang of LANGS) {
+      e.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}') ns.SellWindow.open() ns.SellWindow.render()`);
+      e.advance(0.4);
+      const raw = (page) => e.ev(`(function() local bad = {} for _, f in ipairs(Mock.frames) do local function chk(o) local t = o._text if o._type == "FontString" and type(t) == "string" and f:IsShown() and (t:find("^sell%u") or t:find("%%[sd]")) then bad[#bad + 1] = t end end chk(f) for _, r in ipairs(f._regions or {}) do chk(r) end end return bad end)()`);
+      same(`X33 ${lang}: Liste, kein roher Schlüssel und kein Platzhalter im Fenster`, raw("main"), []);
+      same(`X33 ${lang}: Knopf, Titel, Zeilen haben Text`, [e.ev("#ns.Hub.buttonText(ns.SellWindow.ui.big) > 0"), e.ev("#ns.SellWindow.ui.title:GetText() > 0"), e.ev("#ns.SellWindow.ui.intro:GetText() > 20")], [true, true, true]);
+      e.exec("local u = ns.SellWindow.ui u.exToggle._scripts.OnClick(u.exToggle)");
+      same(`X33 ${lang}: 'Nicht dabei' offen, kein rohes Wort`, raw("main"), []);
+      e.exec("local u = ns.SellWindow.ui u.exToggle._scripts.OnClick(u.exToggle) u.settingsButton._scripts.OnClick(u.settingsButton)");
+      same(`X33 ${lang}: Einstellungsseite, kein roher Schlüssel`, raw("settings"), []);
+      e.exec("local u = ns.SellWindow.ui u.back._scripts.OnClick(u.back)");
+    }
+    e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+    done(e, "X33 Sprachen");
+  }
+
+  env.clean("ablaufX33d_Fenster");
+}
+
+// X33e: Anordnung in allen Aussehen und Sprachen
+function ablaufX33e_Anordnung(env) {
+  const { LANGS, ITEMS, CLEAR, BAGS, SMALL, PRICES, COMMODITY, OFFERS, ahOpts, fresh, done, nn, list, ids, excl, reasons, phase, btn, bigText, click, calls, posts, plan, open, ready, noErrors, noViolations, settingsPage, mainPage } = x33Kit(env);
+
+  // 19: Anordnung: nichts läuft aus dem Fenster, nichts überlappt, in allen Aussehen, Sprachen und beiden Seiten
+  for (const look of [null, "book", "warm", "classic"]) {
+    const e = neuerMock(env.variant, look, { before: "Mock.renderAids()" });
+    e.exec("UIParent._w, UIParent._h = 1366, 768 ns.db.settings.language = 'de' ns.setLanguage('de')");
+    e.exec(D101_GEOM);
+    barOff(e);
+    e.exec(ITEMS);
+    e.exec(CLEAR);
+    e.exec(BAGS);
+    e.exec(`ns.Prices.commit(${luaLit(PRICES)}, {}, time(), 7)`);
+    e.exec(`Mock.installSellAuctionHouse(${luaLit(ahOpts())})`);
+    e.exec("Mock.openAuction()");
+    e.advance(1);
+    const tag = `X33 ${look ?? "refined"}`;
+    const OVERLAP = `(function()
+      local items = {}
+      local fr = ns.SellWindow.ui.frame
+      local function under(o) local g = 0 while o and g < 40 do if o == fr then return true end o = o._parent g = g + 1 end return false end
+      local function shown(o) local g = 0 while o and g < 40 do if o._shown == false then return false end o = o._parent g = g + 1 end return true end
+      for _, f in ipairs(Mock.frames) do
+        if under(f) and shown(f) then
+          if f._type == "Button" and f.goalhubLabel and (f._w or 0) > 0 and f.goalhubLabel:GetText() ~= "" then
+            local r = Mock.rectOf(f) items[#items + 1] = { "Knopf " .. f.goalhubLabel:GetText(), r.x, r.y, r.w, r.h, f }
+          end
+          for _, region in ipairs(f._regions or {}) do
+            if region._type == "FontString" and shown(region) and type(region._text) == "string" and region._text ~= "" and not (region._parent and region._parent._type == "Button" and region._parent.goalhubLabel == region) then
+              local r = Mock.textRectOf(region) items[#items + 1] = { "Text " .. string.sub(region._text, 1, 20), r.x, r.y, r.w, r.h, region }
+            end
+          end
+        end
+      end
+      local bad = {}
+      for i = 1, #items do
+        for j = i + 1, #items do
+          local a, b = items[i], items[j]
+          if a[2] < b[2] + b[4] - 1 and b[2] < a[2] + a[4] - 1 and a[3] < b[3] + b[5] - 1 and b[3] < a[3] + a[5] - 1 then bad[#bad + 1] = a[1] .. " / " .. b[1] end
+        end
+      end
+      return bad
+    end)()`;
+    for (const lang of LANGS) {
+      e.exec(`ns.db.settings.language = '${lang}' ns.setLanguage('${lang}')`);
+      for (const mode of ["list", "ex", "settings"]) {
+        e.exec("ns.SellWindow.hide() ns.SellWindow.open()");
+        e.advance(0.4);
+        if (mode === "ex") e.exec("local u = ns.SellWindow.ui u.exToggle._scripts.OnClick(u.exToggle)");
+        if (mode === "settings") e.exec("ns.SellWindow.state.exOpen = false local u = ns.SellWindow.ui u.settingsButton._scripts.OnClick(u.settingsButton)");
+        const w = e.ev("ns.SellWindow.ui.frame._w");
+        const h = e.ev("ns.SellWindow.ui.frame._h");
+        const outside = e.ev(`Mock.checkInner(ns.SellWindow.ui.frame, ns.SellWindow.ui.frame, { x1 = 0, x2 = ns.SellWindow.ui.frame._w, y1 = 0, y2 = ns.SellWindow.ui.frame._h })`);
+        same(`${tag} ${lang} ${mode}: alle Texte und Knöpfe liegen im Fenster`, outside, []);
+        same(`${tag} ${lang} ${mode}: nichts überlappt`, e.ev(OVERLAP), []);
+        ok(`${tag} ${lang} ${mode}: das Fenster passt samt Rahmen in 768 Punkte Höhe (Maßstab ${e.ev("ns.SellWindow.ui.frame:GetScale()")})`, h * e.ev("ns.SellWindow.ui.frame:GetScale()") + 32 <= 768 && w <= 1366, [w, h]);
+        if (mode === "ex") e.exec("local u = ns.SellWindow.ui u.exToggle._scripts.OnClick(u.exToggle)");
+        if (mode === "settings") e.exec("local u = ns.SellWindow.ui u.back._scripts.OnClick(u.back)");
+      }
+    }
+    e.exec("ns.db.settings.language = 'de' ns.setLanguage('de')");
+    done(e, tag);
+  }
+
+  env.clean("ablaufX33e_Anordnung");
+}
+// X33-END
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -24962,6 +25779,11 @@ const PLAN = [
   [ablaufX30_Marken, BOTH],
   [ablaufX31_RufZielVorschlag, BOTH],
   [ablaufX32_KlippenHilfe, BOTH],
+  [ablaufX33_SchnellVerkaufen, BOTH],
+  [ablaufX33b_Preisregel, BOTH],
+  [ablaufX33c_Fehlerfaelle, BOTH],
+  [ablaufX33d_Fenster, BOTH],
+  [ablaufX33e_Anordnung, BOTH],
   [ablaufD101_Design, BOTH],
   [ablaufD102_Feinschliff, BOTH],
   [ablaufD103_Nachpruefung, BOTH],

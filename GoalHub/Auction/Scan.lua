@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- Auktionshaus-Scan (0.10.0, ab 0.17.2 mit zwei Wegen): liest auf Klick des Spielers die Preise aller Gegenstände und gibt sie an ns.Prices
 -- (Preisspeicher). Gebaut ist es nur mit der öffentlichen Schnittstelle des Spiels (C_AuctionHouse, Warcraft Wiki); der Code ist ganz eigener Code.
 --
--- Regeln für beide Wege: Start nur auf Klick (Act.click). Keine Schleife von selbst. GoalHub kauft, bietet, verkauft und storniert nie. Im Kampf
+-- Regeln für beide Wege: Start nur auf Klick (Act.click). Keine Schleife von selbst. GoalHub kauft, bietet und storniert nie und stellt nur auf deinen Klick ein (Auction/Sell.lua). Im Kampf
 -- wird nichts gelesen (ein laufender Scan pausiert und geht danach weiter; ist das Auktionshaus dann zu, bricht er ab). Abbruch (Spieler,
 -- Auktionshaus zu, Fehler): das bisher Gelesene wird nicht gespeichert (es überschriebe vollständige Daten); der Versuch bleibt als "abgebrochen"
 -- vermerkt. Ohne Zeitgeber (kein C_Timer, kein Ersatz) bricht der Scan ab statt sich selbst aufzurufen. Jeder Scan misst Dauer, Seiten, Anfragen und
@@ -84,6 +84,32 @@ local EVENTS = {
   "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "REPLICATE_ITEM_LIST_UPDATE",
 }
 Scan.events = EVENTS
+
+-- 0.32.0: die Lockangebot-Regel an EINER Stelle (Schnell verkaufen rechnet mit derselben Regel wie der Scan). offers: Angebote aufsteigend nach Preis,
+-- je { qty, price } (Preis je Stück); total: die Gesamtmenge aller Angebote (fehlt sie, zählt die Summe der übergebenen). Es gilt der erste Preis,
+-- hinter dem mindestens OUTLIER_SHARE der Gesamtmenge stehen, spätestens der dritte; bei weniger Angeboten das letzte. nil ohne Angebot.
+function Scan.baitPrice(offers, total)
+  if type(offers) ~= "table" or #offers == 0 then
+    return nil
+  end
+  local sum = tonumber(total)
+  if not sum or sum <= 0 then
+    sum = 0
+    for _, offer in ipairs(offers) do
+      sum = sum + (tonumber(offer.qty) or 0)
+    end
+  end
+  local need = OUTLIER_SHARE * sum
+  local price, cum = nil, 0
+  for i = 1, math.min(#offers, OUTLIER_MAX) do
+    price = offers[i].price
+    cum = cum + (tonumber(offers[i].qty) or 0)
+    if cum >= need then
+      break
+    end
+  end
+  return price
+end
 
 local function now()
   return (type(time) == "function") and time() or 0
@@ -265,6 +291,9 @@ function Scan.canStart()
   end
   if ns.inCombat() then
     return false, "restsInCombat"
+  end
+  if ns.Sell and ns.Sell.busy and ns.Sell.busy() then
+    return false, "sellScanBlocked" -- 0.32.0: Schnell verkaufen wartet auf eine Antwort oder stellt gerade ein
   end
   return true
 end
@@ -789,6 +818,8 @@ end
 -- Fremde Suche des Spielers
 ---------------------------------------------------------------------------
 
+-- 0.32.0: Die Suchen von Schnell verkaufen (SendSearchQuery, SendSellSearchQuery) stehen bewusst NICHT in dieser Liste: sie ersetzen die Durchsuchen-Liste
+-- nicht und gelten nie als Störung des Scans (Schnell verkaufen sucht ohnehin nie, solange ein Scan läuft).
 local SEARCH_CALLS = { "SendBrowseQuery" } -- 0.11.1: nur eine fremde Durchsuchen-Anfrage ersetzt die Liste; die anderen Suchen des Spiels brechen nichts ab
 local hooked = {}
 
@@ -975,7 +1006,7 @@ end)
 -- Das kleine Feld am Auktionshaus
 ---------------------------------------------------------------------------
 
-local DOCK_W, DOCK_H = 340, 192 -- 0.11.2: drei Zeilen Erklärtext und unten die Zeile "Ziehen zum Verschieben"; 0.17.2: dazu die Zeile, welcher Weg gilt
+local DOCK_W, DOCK_H = 340, 220 -- 0.11.2: drei Zeilen Erklärtext und unten die Zeile "Ziehen zum Verschieben"; 0.17.2: dazu die Zeile, welcher Weg gilt
 
 -- 0.11.2: Die Stelle, an die der Nutzer den Kasten gezogen hat ({ point, x, y, rel }, relativ zu UIParent), liegt in den Einstellungen.
 local ANCHORS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true,
@@ -1053,10 +1084,19 @@ local function buildDock()
     end)
   end), "primary")
   dock.button:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -134 - py)
+  -- 0.32.0: Schnell verkaufen: öffnet das Fenster mit der fertigen Verkaufsliste (nur auf Klick; das Einstellen selbst braucht dort noch je einen Klick)
+  dock.sellButton = Theme.button(frame, DOCK_W - 2 * px, 22, Act.click(function()
+    ns.safe("scan:sellclick", function()
+      if ns.SellWindow then
+        ns.SellWindow.toggle()
+      end
+    end)
+  end), "normal")
+  dock.sellButton:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -160 - py)
   -- 0.11.2: der Kasten lässt sich verschieben (Ziehen mit der linken Maustaste auf seiner Fläche, nicht auf dem Knopf); Rechtsklick stellt den
   -- Standardplatz wieder her. Nie im Kampf.
   dock.hint = Theme.text(frame, "note")
-  dock.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -162 - py)
+  dock.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -190 - py)
   dock.hint:SetWidth(DOCK_W - 2 * px)
   dock.hint:SetHeight(24)
   pcall(dock.hint.SetWordWrap, dock.hint, true)
@@ -1176,6 +1216,8 @@ local function doRefreshDock(retry)
   dock.hint:SetText(L.goldDockMoveHint)
   setButton(dock.button, running and L.goldBtnCancel or L.goldBtnScan)
   Compat.callMethod(dock.button, "SetEnabled", running or Scan.canStart())
+  local count = (ns.Sell and ns.Sell.count and ns.Sell.count()) or 0
+  setButton(dock.sellButton, string.format(L.sellDockButton, count))
   dock.frame:Show()
 end
 

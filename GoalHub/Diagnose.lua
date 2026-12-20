@@ -217,6 +217,11 @@ local function stepAuction()
       add("auction:" .. path, "open", kind)
     end
   end
+  -- 0.32.0: die Funktionen zum Einstellen (Schnell verkaufen)
+  for _, path in ipairs(Compat.ah.sellApiList or {}) do
+    local kind = Compat.typeOf(path)
+    add("auction:" .. path, kind == "nil" and "missing" or "open", kind)
+  end
   local events = ns.Scan and ns.Scan.eventStatus or {}
   for _, event in ipairs(ns.Scan and ns.Scan.events or {}) do
     add("auction:event:" .. event, events[event] and "open" or "missing", events[event] and "registered" or "unknown event")
@@ -231,6 +236,11 @@ local function stepAuction()
   local last = ns.Scan and ns.Scan.lastLine and ns.Scan.lastLine() or nil
   if last then
     add("auction:lastscan", "open", last)
+  end
+  -- 0.32.0: Schnell verkaufen: welche Funktionen es gibt, was zuletzt geschah, ob das Spiel schon einmal eine Bestätigung verlangt hat
+  if ns.Sell and ns.Sell.diagnose then
+    local ok, detail = ns.Sell.diagnose()
+    add("auction:sell", ok and "open" or "missing", detail)
   end
 end
 

@@ -1,5 +1,5 @@
 <Bindings>
-  <!-- Tastenbelegung von GoalHub. Die Texte stehen in Locale.lua (BINDING_HEADER_GOALHUB, BINDING_NAME_GOALHUB_HUB, BINDING_NAME_GOALHUB_BAR, BINDING_NAME_GOALHUB_FARM, bindingPet) und werden in Core.lua gesetzt.
+  <!-- Tastenbelegung von GoalHub. Die Texte stehen in Locale.lua (BINDING_HEADER_GOALHUB, BINDING_NAME_GOALHUB_HUB, BINDING_NAME_GOALHUB_BAR, BINDING_NAME_GOALHUB_FARM, BINDING_NAME_GOALHUB_SELL, bindingPet) und werden in Core.lua gesetzt.
        Die letzte Belegung (CLICK ...) ohne Inhalt klickt den unsichtbaren Knopf GoalHubPetButton (PetCliff.lua): Begleiter freigeben oder rufen. Keine Taste ist vorbelegt. -->
   <Binding name="GOALHUB_HUB" header="GOALHUB">
     GoalHub.runBinding("hub")
@@ -9,6 +9,9 @@
   </Binding>
   <Binding name="GOALHUB_FARM">
     GoalHub.runBinding("farm")
+  </Binding>
+  <Binding name="GOALHUB_SELL">
+    GoalHub.runBinding("sell")
   </Binding>
   <Binding name="CLICK GoalHubPetButton:LeftButton"></Binding>
 </Bindings>

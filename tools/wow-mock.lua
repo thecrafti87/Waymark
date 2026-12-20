@@ -33,6 +33,7 @@ M.secretHits = 0 -- zählt jede unerlaubte Operation mit einem geheimen Wert
 M.luaErrors = {} -- Fehler, die aus Ereignis-Behandlern, Zeitgebern oder Slash-Befehlen nach außen drangen
 M.violations = {} -- z. B. Bank gelesen, obwohl sie zu ist
 M.frames = {}
+M.hwDepth = 0 -- > 0 nur innerhalb eines echten Klicks/Tastendrucks (Zeitgeber erben es NICHT): so erkennt der Probelauf Einstellen ohne Hardware-Ereignis
 M.clickDepth = 0 -- > 0, solange ein OnClick-Behandler (oder ein von ihm vorgemerkter Zeitgeber) läuft
 M.changes = {} -- jeder verändernde Aufruf: { name, click, combat }
 M.changeCount = {} -- je Name gezählt
@@ -429,7 +430,7 @@ local ALLOWED = {
     IsEnabled SetEnabled LockHighlight UnlockHighlight GetTextWidth GetTextHeight SetChecked GetChecked
     SetCheckedTexture GetCheckedTexture SetDisabledCheckedTexture SetAttribute GetAttribute]])),
   EditBox = union(FRAME, list([[SetText GetText SetFocus ClearFocus HasFocus HighlightText SetCursorPosition SetAutoFocus SetFontObject
-    SetMaxLetters SetTextInsets Insert SetMultiLine]])),
+    SetMaxLetters SetTextInsets Insert SetMultiLine SetEnabled IsEnabled]])),
   AnimationGroup = list([[CreateAnimation Play Stop Pause IsPlaying SetToFinalAlpha SetLooping SetScript]]),
   Animation = list([[SetFromAlpha SetToAlpha SetDuration SetOrder SetSmoothing SetStartDelay SetOffset]]),
 }
@@ -533,7 +534,9 @@ function frameMethods:IsEventRegistered(event) return self._events[event] == tru
 local function clickWrap(fn)
   return function(...)
     M.clickDepth = M.clickDepth + 1
+    M.hwDepth = M.hwDepth + 1
     local ok, err = realPcall(fn, ...)
+    M.hwDepth = M.hwDepth - 1
     M.clickDepth = M.clickDepth - 1
     if not ok then error(err, 0) end
   end
@@ -1238,6 +1241,7 @@ M.defaultEvents = {
   "SCREENSHOT_SUCCEEDED", "SCREENSHOT_FAILED", -- 0.15.1 (Vorführmodus)
   "UI_INFO_MESSAGE", "GROUP_JOINED", "TRADE_ACCEPT_UPDATE", "ENCOUNTER_END", "CHAT_MSG_TEXT_EMOTE", "FRIENDLIST_UPDATE", "PLAYER_GUILD_UPDATE", -- 0.17.0 (soziale Ziele; in "alt" gibt es sie nicht)
   "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", -- 0.10.0 (Auktionshaus-Scan)
+  "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_SHOW_ERROR", -- 0.32.0 (Schnell verkaufen)
   "REPLICATE_ITEM_LIST_UPDATE", -- 0.17.2 (Schnell-Scan über den Komplettabzug)
   "CHAT_MSG_COMBAT_FACTION", "QUEST_PROGRESS", "QUEST_COMPLETE", -- 0.28.0 (Ruf-Rechner)
 }
@@ -1263,7 +1267,7 @@ end
 -- Stellt einen Gegenstand auf einen Platz (Bank-Behälter nur, wenn die Bank offen ist, lesbar)
 function M.put(bag, slot, id, count, extra)
   W.bags[bag] = W.bags[bag] or {}
-  W.bags[bag][slot] = { id = id, count = count or 1, bound = extra and extra.bound or false }
+  W.bags[bag][slot] = { id = id, count = count or 1, bound = extra and extra.bound or false, locked = extra and extra.locked or nil, ilvl = extra and extra.ilvl or nil }
   if (W.bagSize[bag] or 0) < slot then W.bagSize[bag] = slot end
 end
 
@@ -1461,6 +1465,210 @@ end
 function M.ahRespond() M.ah.respond() end
 function M.ahSell(on)
   AuctionHouseFrame.ItemSellFrame._shown = on and true or false
+end
+
+-- 0.32.0 (Schnell verkaufen): das Auktionshaus zum Einstellen. M.installSellAuctionHouse{ ... } baut auf M.installAuctionHouse auf und ergänzt:
+-- ItemLocation, die Ware/Gegenstand-Abfragen, die Angebotssuche und PostCommodity/PostItem. Eingestellt werden darf NUR in einem echten Hardware-Ereignis
+-- (M.hwDepth > 0: ein Klick auf einen Knopf oder M.hw(fn) für einen Tastendruck, nie in einem Zeitgeber); sonst zählt M.sell.hwViolations und nichts passiert.
+-- Optionen (alle auch später über M.sell.<name> änderbar):
+--   copper      = false  SupportsCopperValues; ohne Kupfer lehnt das Spiel Beträge mit Kupferanteil STILL ab (M.sell.rejected zählt)
+--   commodity   = { [id] = true }  Waren (Rest: Gegenstände)
+--   offers      = { [id] = { { Stückzahl, Preis je Stück [, true = eigenes Angebot] }, ... } }  billigstes zuerst (wird beim Antworten sortiert)
+--   answer      = "auto" (Antwort nach delay) | "manual" (M.sellRespond()) | "silent" (nie) | "foreign" (Antwort für einen anderen Gegenstand) | "garbage"
+--   delay       = 0.2
+--   post        = "created" (Ereignis nach postDelay, Beutel schrumpfen) | "silent" (Gegenstand weg, kein Ereignis) | "nothing" (nichts passiert) | "error" (SHOW_ERROR)
+--   confirm     = true: PostCommodity/PostItem melden needsConfirmation; erst Confirm* stellt ein
+--   invalid     = { [id] = true }: IsSellItemValid liefert false
+function M.installSellAuctionHouse(opts)
+  opts = opts or {}
+  if not M.ah then M.installAuctionHouse(opts) end
+  local sell = { copper = opts.copper == true, commodity = opts.commodity or {}, offers = opts.offers or {}, answer = opts.answer or "auto", delay = opts.delay or 0.2,
+    post = opts.post or "created", postDelay = opts.postDelay or 0.3, confirm = opts.confirm == true, invalid = opts.invalid or {}, errorCode = opts.errorCode or 7,
+    posts = {}, searches = {}, hwViolations = 0, rejected = 0, dropped = 0, confirms = 0, postCalls = 0, nextAuction = 1000, pending = nil, supportsCopper = opts.supportsCopperFunction ~= false }
+  M.sell = sell
+  M.hwDepth = M.hwDepth or 0
+  Enum = Enum or {}
+  Enum.AuctionHouseSortOrder = { Price = 0 }
+  ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot)
+    return { bag = bag, slot = slot, IsBagAndSlot = function() return true end }
+  end }
+  local function stackAt(loc)
+    if type(loc) ~= "table" then return nil end
+    local list = W.bags[loc.bag]
+    return list and list[loc.slot] or nil
+  end
+  local function keyOf(item)
+    local def = M.items[item.id] or {}
+    return { itemID = item.id, itemLevel = item.ilvl or def.ilvl or 0, itemSuffix = 0, battlePetSpeciesID = 0 }
+  end
+  local function total(id)
+    local n = 0
+    for _, list in pairs(W.bags) do
+      for _, item in pairs(list) do if item.id == id then n = n + item.count end end
+    end
+    return n
+  end
+  local function sortedOffers(id)
+    local list = {}
+    for _, o in ipairs(sell.offers[id] or {}) do list[#list + 1] = { quantity = o[1], unitPrice = o[2], buyoutAmount = o[2], containsOwnerItem = o[3] == true,
+      itemKey = { itemID = id, itemLevel = o[4] or (M.items[id] or {}).ilvl or 0, itemSuffix = o[5] or 0, battlePetSpeciesID = 0 } } end
+    table.sort(list, function(a, b) return a.unitPrice < b.unitPrice end)
+    return list
+  end
+  local ah = C_AuctionHouse
+  ah.SupportsCopperValues = sell.supportsCopper and function() return sell.copper end or nil
+  ah.MakeItemKey = function(id, level, suffix, species) return { itemID = id, itemLevel = level or 0, itemSuffix = suffix or 0, battlePetSpeciesID = species or 0 } end
+  ah.IsSellItemValid = function(loc)
+    read()
+    local item = stackAt(loc)
+    if not item or item.bound or sell.invalid[item.id] or W.inCombat then return false end
+    return true
+  end
+  ah.GetItemCommodityStatus = function(loc)
+    read()
+    local item = stackAt(loc)
+    if not item then return 0 end
+    return sell.commodity[item.id] and 2 or 1
+  end
+  ah.GetItemKeyFromItem = function(loc)
+    read()
+    local item = stackAt(loc)
+    return item and keyOf(item) or nil
+  end
+  ah.GetAvailablePostCount = function(loc)
+    read()
+    local item = stackAt(loc)
+    if not item then return 0 end
+    if sell.commodity[item.id] then return total(item.id) end
+    return item.count
+  end
+  ah.CalculateCommodityDeposit = function(id, duration, qty) return 10 * (qty or 1) * (duration or 1) end
+  ah.CalculateItemDeposit = function(loc, duration, qty) return 15 * (qty or 1) * (duration or 1) end
+  local function respond()
+    local s = sell.lastSearch
+    if not s or sell.answer == "silent" then return end
+    local id = s.key.itemID
+    if sell.answer == "foreign" then
+      if s.kind == "commodity" then M.fire("COMMODITY_SEARCH_RESULTS_UPDATED", id + 5000) else M.fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = id + 5000, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }) end
+      return
+    end
+    sell.answered = (sell.answered or 0) + 1
+    if s.kind == "commodity" then M.fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) else M.fire("ITEM_SEARCH_RESULTS_UPDATED", s.key) end
+  end
+  sell.respond = respond
+  ah.SendSearchQuery = function(key, sorts, separate)
+    if W.inCombat then violation("Auktionshaus-Anfrage im Kampf") end
+    M.ah.itemSearches = (M.ah.itemSearches or 0) + 1
+    if M.ah.throttled then sell.dropped = sell.dropped + 1 return end
+    local kind = sell.commodity[key.itemID] and "commodity" or "item"
+    sell.searches[#sell.searches + 1] = { id = key.itemID, kind = kind, level = key.itemLevel, clock = M.clockMs }
+    sell.lastSearch = { key = key, kind = kind }
+    if sell.answer == "auto" or sell.answer == "foreign" then C_Timer.After(sell.delay, respond) end
+  end
+  -- Warcraft Wiki: nur für Ausrüstung, Stufe und Zusatz im Schlüssel müssen 0 sein; sonst kommt keine Antwort
+  ah.SendSellSearchQuery = function(key, sorts, separate)
+    local class = (M.items[key.itemID] or {}).classID
+    if key.itemLevel ~= 0 or key.itemSuffix ~= 0 or (class ~= 2 and class ~= 4) then
+      sell.badSellSearch = (sell.badSellSearch or 0) + 1
+      return
+    end
+    return ah.SendSearchQuery(key, sorts, separate)
+  end
+  ah.GetNumCommoditySearchResults = function(id)
+    read()
+    if sell.answer == "garbage" then return "x" end
+    return #sortedOffers(id)
+  end
+  ah.GetCommoditySearchResultInfo = function(id, i)
+    read()
+    if sell.answer == "garbage" then return { quantity = "x" } end
+    return sortedOffers(id)[i]
+  end
+  ah.GetCommoditySearchResultsQuantity = function(id)
+    read()
+    local n = 0
+    for _, o in ipairs(sortedOffers(id)) do n = n + o.quantity end
+    return n
+  end
+  ah.GetNumItemSearchResults = function(key) read() return #sortedOffers(key.itemID) end
+  ah.GetItemSearchResultInfo = function(key, i) read() return sortedOffers(key.itemID)[i] end
+  local function check(name, loc, duration, qty, price)
+    sell.postCalls = sell.postCalls + 1
+    if W.inCombat then violation(name .. " im Kampf") return false end
+    if (M.hwDepth or 0) <= 0 then
+      sell.hwViolations = sell.hwViolations + 1
+      violation(name .. " ohne Hardware-Ereignis")
+      return false
+    end
+    local item = stackAt(loc)
+    if not item then sell.rejected = sell.rejected + 1 return false end
+    if type(price) ~= "number" or price < 1 or (not sell.copper and price % 100 ~= 0) then
+      sell.rejected = sell.rejected + 1 -- das Spiel lehnt Kupferbeträge ohne Kupfer-Unterstützung still ab
+      return false
+    end
+    if M.ah.throttled then sell.dropped = sell.dropped + 1 return false end
+    return item
+  end
+  local function finish(item, loc, duration, qty, price)
+    sell.nextAuction = sell.nextAuction + 1
+    local auctionID = sell.nextAuction
+    local function done()
+      if sell.post == "nothing" then return end
+      if sell.post == "error" then M.fire("AUCTION_HOUSE_SHOW_ERROR", sell.errorCode) return end
+      local left = qty
+      for _, list in pairs(W.bags) do
+        for slot, it in pairs(list) do
+          -- Waren kommen aus allen Stapeln, ein einzelner Gegenstand nur von seinem Platz
+          if left > 0 and it.id == item.id and (sell.commodity[item.id] or it == item) then
+            local take = math.min(left, it.count)
+            it.count = it.count - take
+            left = left - take
+            if it.count <= 0 then list[slot] = nil end
+          end
+        end
+      end
+      sell.posts[#sell.posts + 1] = { id = item.id, qty = qty, price = price, duration = duration, auctionID = auctionID }
+      if sell.post == "silent" then return end
+      M.fire("BAG_UPDATE_DELAYED")
+      M.fire("AUCTION_HOUSE_AUCTION_CREATED", auctionID)
+    end
+    if sell.post == "instant" then done() else C_Timer.After(sell.postDelay, done) end
+  end
+  local function post(name, kind, loc, duration, qty, price)
+    local item = check(name, loc, duration, qty, price)
+    if not item then return end
+    if sell.confirm then
+      sell.pending = { kind = kind, id = item.id, duration = duration, qty = qty, price = price }
+      return true
+    end
+    finish(item, loc, duration, qty, price)
+  end
+  ah.PostCommodity = function(loc, duration, qty, price) return post("PostCommodity", "commodity", loc, duration, qty, price) end
+  ah.PostItem = function(loc, duration, qty, _, price) return post("PostItem", "item", loc, duration, qty, price) end
+  local function confirmCall(name, loc, duration, qty, price)
+    sell.confirms = sell.confirms + 1
+    local item = check(name, loc, duration, qty, price)
+    local p = sell.pending
+    if not item or not p or p.id ~= item.id or p.qty ~= qty or p.price ~= price or p.duration ~= duration then
+      sell.confirmMismatch = (sell.confirmMismatch or 0) + 1
+      return
+    end
+    sell.pending = nil
+    finish(item, loc, duration, qty, price)
+  end
+  ah.ConfirmPostCommodity = function(loc, duration, qty, price) return confirmCall("ConfirmPostCommodity", loc, duration, qty, price) end
+  ah.ConfirmPostItem = function(loc, duration, qty, _, price) return confirmCall("ConfirmPostItem", loc, duration, qty, price) end
+  for _, event in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_SHOW_ERROR" }) do
+    M.knownEvents[event] = true
+  end
+end
+function M.sellRespond() if M.sell and M.sell.respond then M.sell.respond() end end
+-- Ein Tastendruck oder Klick von Hand: nur in diesem Rahmen gilt die Hardware-Bedingung
+function M.hw(fn, ...)
+  M.hwDepth = (M.hwDepth or 0) + 1
+  local ok, err = realPcall(fn, ...)
+  M.hwDepth = M.hwDepth - 1
+  if not ok then error(err, 0) end
 end
 
 -- Zeigt den Tooltip eines Gegenstands und liefert die Zeilen, die Addons angehängt haben.

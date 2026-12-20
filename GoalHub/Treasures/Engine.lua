@@ -322,8 +322,18 @@ function Treasures.find()
     states[#states + 1] = { id = "bound", state = "unavailable", reasonKey = "hintBoundUnknown", count = 0, general = true }
   end
   table.sort(all, better)
-  cache = { finds = all, states = states, waitsForLog = waitsForLog }
+  cache = { finds = all, states = states, waitsForLog = waitsForLog, ctx = ctx }
   return all, states
+end
+
+-- 0.32.0 (Schnell verkaufen): was die Regeln einander mitgeteilt haben (ctx.shared: keep, upgradeFinds, reserveFor) und der Kontext selbst. Rechnet die Fundliste,
+-- wenn sie noch fehlt; im Kampf ohne Ergebnis nil.
+function Treasures.shared()
+  Treasures.find()
+  if cache and cache.ctx then
+    return cache.ctx.shared, cache.ctx
+  end
+  return nil
 end
 
 -- Ein Sprachwechsel macht die zwischengespeicherten Texte der Funde ungültig

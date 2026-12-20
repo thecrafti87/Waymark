@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.31.0"
+ns.version = "0.32.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -542,6 +542,7 @@ local function showHelp()
   ns.print(L.helpRep)
   ns.print(L.helpLoot)
   ns.print(L.helpCliff)
+  ns.print(L.helpSell)
   ns.print(L.helpHelp)
 end
 
@@ -583,6 +584,9 @@ function ns.handleSlash(message)
   elseif word == "klippe" or word == "cliff" then
     -- 0.31.0: Klippen-Hilfe für Jäger (PetCliff.lua): Zustand, Klippe merken oder vergessen, an oder aus
     ns.PetCliff.command(string.match(tostring(message or ""), "^%s*%S+%s+(%S+)"))
+  elseif word == "verkaufen" or word == "sell" then
+    -- 0.32.0: das Fenster "Schnell verkaufen" (SellWindow.lua); es stellt nie von selbst ein
+    ns.SellWindow.toggle()
   elseif word == "ziel" or word == "goal" then
     -- Öffnet den Ablauf "Ziel hinzufügen" (drei Schritte)
     ns.GoalWizard.open()
@@ -645,6 +649,7 @@ function ns.applyBindingNames()
   _G.BINDING_NAME_GOALHUB_HUB = L.bindingHub
   _G.BINDING_NAME_GOALHUB_BAR = L.bindingBar
   _G.BINDING_NAME_GOALHUB_FARM = L.bindingFarm
+  _G.BINDING_NAME_GOALHUB_SELL = L.bindingSell -- 0.32.0: Schnell verkaufen am Auktionshaus
   -- 0.31.0: die Taste für den Knopf "Begleiter freigeben oder rufen" (Bindings.xml, PetCliff.lua)
   _G["BINDING_NAME_CLICK GoalHubPetButton:LeftButton"] = L.bindingPet
 end
@@ -658,6 +663,8 @@ function ns.runBinding(name)
       ns.GoalBar.toggle()
     elseif name == "farm" then
       ns.Farm.toggle() -- starten, pausieren oder fortsetzen
+    elseif name == "sell" then
+      ns.Sell.keyPress() -- 0.32.0: stellt den nächsten Posten ein (nur im Tastendruck, siehe Auction/Sell.lua)
     end
   end)
 end

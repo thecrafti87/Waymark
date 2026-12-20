@@ -4,6 +4,16 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.32.0 – 20.12.2026 – Schnell verkaufen am Auktionshaus
+
+- Neuer Knopf „Schnell verkaufen“ im Kasten „GoalHub: Preise“ am Auktionshaus (oder `/goalhub verkaufen`): eine fertige Verkaufsliste aus deinen Taschen. Menge, Preis und Dauer sind ausgefüllt. Ein Klick stellt genau einen Posten ein und holt den nächsten.
+- Das geht auch mit einer Taste: Tastenbelegung des Spiels, Gruppe GoalHub, „Nächsten Posten einstellen“.
+- „Was verkaufe ich?“: Du wählst, welche Gruppen GoalHub anbietet. An sind Stoffe, Kräuter, Erze, Leder, andere Handwerkswaren, Rezepte und grüne Ausrüstung. Aus sind blaue und epische Ausrüstung, Verbrauchsgüter und alles andere. Einzelne Gegenstände stellst du auf „immer“ oder „nie“, auch mit eigenem Mindestpreis.
+- Verkaufsschutz: Was zu wenig bringt, kommt gar nicht erst in die Liste. Geprüft werden dein Mindestpreis, der Händlerpreis (nach Abzug mindestens 20 % mehr), der übliche Preis aus deinen Scans (mindestens 70 %) und der ganze Posten (mindestens 10 Silber). Die Grenzen kannst du ändern. Vor dem Einstellen prüft GoalHub noch einmal mit dem Preis von jetzt.
+- „Nicht dabei“ zeigt die ausgelassenen Gegenstände mit Grund. Gebundene, graue und Quest-Gegenstände bietet GoalHub nie an; was ein Vorrat oder ein Ziel braucht, bleibt bei dir.
+- Voraussetzung ist ein frischer Preis-Scan. GoalHub stellt nur auf deinen Klick ein. Kaufen und bieten tut es weiterhin nie.
+- Nur außerhalb des Spiels geprüft. `/goalhub diagnose` zeigt in der Zeile `auction:sell`, ob das Spiel alle nötigen Funktionen anbietet.
+
 ## 0.31.0 – 19.12.2026 – Klippen-Hilfe für Jäger
 
 - Springst du mit Begleiter von einer Klippe, läuft er sonst den langen Weg außen herum und zieht Gegner. Dafür gibt es jetzt eine Taste: Sie gibt dein Tier frei, ruft es zurück oder belebt es wieder, wenn es tot ist. Im Kampf gibt sie es nicht frei.

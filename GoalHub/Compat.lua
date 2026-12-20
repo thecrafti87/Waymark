@@ -1295,7 +1295,7 @@ function Compat.profileClock()
   end
 end
 
--- Das Auktionshaus (0.10.0): nur lesen und Anfragen schicken, nie kaufen, bieten oder verkaufen. Jeder Aufruf geschützt.
+-- Das Auktionshaus (0.10.0): lesen und Anfragen schicken; seit 0.32.0 auch Einstellen auf den Klick des Spielers (unten). Kaufen und Bieten gibt es nicht. Jeder Aufruf geschützt.
 -- Annahme, in Forever prüfen: C_AuctionHouse hat SendBrowseQuery, RequestMoreBrowseResults, HasFullBrowseResults, GetBrowseResults und
 -- IsThrottledMessageSystemReady wie in Retail (Warcraft Wiki: API C_AuctionHouse).
 Compat.ah = {}
@@ -1407,6 +1407,247 @@ function Compat.ah.replicateReader()
     end
     return "ok", id, count, buyout
   end
+end
+
+-- 0.32.0 (Schnell verkaufen): das Einstellen im Auktionshaus. Alles hier ist nur der Zugang zur öffentlichen Schnittstelle des Spiels (Warcraft Wiki,
+-- API C_AuctionHouse, ItemLocation); GoalHub ruft ein Einstellen nur aus einem Klick oder Tastendruck auf (Auction/Sell.lua), nie aus einem Zeitgeber.
+-- Alle Namen, Rückgaben und Feldnamen sind Annahme, im Spiel prüfen:
+--   ItemLocation:CreateFromBagAndSlot(bag, slot); C_AuctionHouse.IsSellItemValid(loc, false), GetItemCommodityStatus(loc) (0 unbekannt, 1 Gegenstand,
+--   2 Ware), GetItemKeyFromItem(loc) ({ itemID, itemLevel, itemSuffix, battlePetSpeciesID }), GetAvailablePostCount(loc), MakeItemKey(id),
+--   SendSearchQuery(itemKey, sorts, separateOwnerItems) für Waren und SendSellSearchQuery(itemKey, sorts, separateOwnerItems) für Gegenstände,
+--   GetNumCommoditySearchResults(itemID), GetCommoditySearchResultInfo(itemID, i) = { quantity, unitPrice, containsOwnerItem, containsAccountItem },
+--   GetCommoditySearchResultsQuantity(itemID), GetNumItemSearchResults(itemKey), GetItemSearchResultInfo(itemKey, i) = { quantity, buyoutAmount (kann
+--   fehlen), containsOwnerItem, itemLink }, PostCommodity(loc, duration, quantity, unitPrice), PostItem(loc, duration, quantity, bid, buyout) (duration
+--   1, 2, 3 = 12, 24, 48 Stunden; beide können "braucht Bestätigung" (needsConfirmation) zurückgeben), ConfirmPostCommodity / ConfirmPostItem mit denselben
+--   Werten, CalculateCommodityDeposit(itemID, duration, quantity), CalculateItemDeposit(loc, duration, quantity), SupportsCopperValues().
+local SELL_API = {
+  "C_AuctionHouse.PostCommodity", "C_AuctionHouse.PostItem", "C_AuctionHouse.GetItemCommodityStatus", "C_AuctionHouse.GetItemKeyFromItem",
+  "C_AuctionHouse.SendSearchQuery", "C_AuctionHouse.SendSellSearchQuery", "C_AuctionHouse.GetNumCommoditySearchResults",
+  "C_AuctionHouse.GetCommoditySearchResultInfo", "C_AuctionHouse.GetNumItemSearchResults", "C_AuctionHouse.GetItemSearchResultInfo",
+  "C_AuctionHouse.GetAvailablePostCount", "C_AuctionHouse.IsSellItemValid", "C_AuctionHouse.ConfirmPostCommodity", "C_AuctionHouse.ConfirmPostItem",
+  "C_AuctionHouse.SupportsCopperValues", "ItemLocation.CreateFromBagAndSlot",
+}
+Compat.ah.sellApiList = SELL_API
+
+-- Welche Funktionen fehlen? Liefert die Liste der fehlenden Pfade (leer: alles da)
+function Compat.ah.sellMissing()
+  local missing = {}
+  for _, path in ipairs(SELL_API) do
+    if not Compat.has(path) then
+      missing[#missing + 1] = path
+    end
+  end
+  return missing
+end
+
+-- Genügt die Schnittstelle zum Einstellen? (Pflicht: Anlegen des Ortes, Status, Suche, Einstellen; die Bestätigungs-Aufrufe und der Gebühr-Rechner sind
+-- nur nötig, wenn das Spiel sie braucht, und fehlende Hilfswerte machen den Knopf nicht aus.)
+function Compat.ah.sellAvailable()
+  for _, path in ipairs({ "ItemLocation.CreateFromBagAndSlot", "C_AuctionHouse.PostCommodity", "C_AuctionHouse.PostItem",
+    "C_AuctionHouse.GetItemCommodityStatus", "C_AuctionHouse.SendSearchQuery", "C_AuctionHouse.GetNumCommoditySearchResults",
+    "C_AuctionHouse.GetCommoditySearchResultInfo" }) do
+    if not Compat.has(path) then
+      return false
+    end
+  end
+  return true
+end
+
+-- Nimmt das Spiel Kupferbeträge an? true oder false; fehlt die Funktion oder ist der Wert unklar: false (dann gilt immer ganzes Silber, weil das Spiel
+-- Kupferbeträge sonst still ablehnt)
+function Compat.ah.supportsCopper()
+  local ok, value = try("C_AuctionHouse.SupportsCopperValues")
+  return ok and not isSecret(value) and value == true
+end
+
+-- Der Ort eines Gegenstands in den Taschen (ItemLocation) oder nil
+function Compat.ah.itemLocation(bag, slot)
+  local root = resolve("ItemLocation")
+  local make = type(root) == "table" and root.CreateFromBagAndSlot or nil
+  if type(make) ~= "function" then
+    return nil
+  end
+  local ok, loc = pcall(make, root, bag, slot)
+  if ok and type(loc) == "table" and not isSecret(loc) then
+    return loc
+  end
+  return nil
+end
+
+-- Kann dieser Gegenstand im Auktionshaus verkauft werden? true/false, nil = unbekannt
+function Compat.ah.sellValid(loc)
+  local ok, valid = try("C_AuctionHouse.IsSellItemValid", loc, false)
+  if not ok or isSecret(valid) or type(valid) ~= "boolean" then
+    return nil
+  end
+  return valid
+end
+
+-- 0 unbekannt, 1 Gegenstand, 2 Ware (Commodity); nil, wenn die Funktion fehlt oder der Wert unbrauchbar ist
+function Compat.ah.commodityStatus(loc)
+  local ok, status = try("C_AuctionHouse.GetItemCommodityStatus", loc)
+  status = ok and num(status) or nil
+  if status == 0 or status == 1 or status == 2 then
+    return status
+  end
+  return nil
+end
+
+local function cleanKey(key)
+  if type(key) ~= "table" or isSecret(key) then
+    return nil
+  end
+  local id = num(key.itemID)
+  if not id or id < 1 then
+    return nil
+  end
+  return { itemID = id, itemLevel = num(key.itemLevel) or 0, itemSuffix = num(key.itemSuffix) or 0, battlePetSpeciesID = num(key.battlePetSpeciesID) or 0, raw = key }
+end
+
+-- Der ItemKey eines Gegenstands im Beutel (Nummer, Stufe, Zusatz, Haustier): { itemID, itemLevel, itemSuffix, battlePetSpeciesID, raw } oder nil
+function Compat.ah.itemKeyOf(loc)
+  local ok, key = try("C_AuctionHouse.GetItemKeyFromItem", loc)
+  if not ok then
+    return nil
+  end
+  return cleanKey(key)
+end
+
+-- Ein ItemKey nur aus der Nummer (MakeItemKey); fehlt die Funktion, baut GoalHub die Tabelle selbst
+function Compat.ah.makeKey(id)
+  local ok, key = try("C_AuctionHouse.MakeItemKey", id)
+  local clean = ok and cleanKey(key) or nil
+  if clean then
+    return clean
+  end
+  return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0, raw = { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } }
+end
+
+Compat.ah.cleanKey = cleanKey
+
+function Compat.ah.sameKey(a, b)
+  return type(a) == "table" and type(b) == "table" and a.itemID == b.itemID and (a.itemLevel or 0) == (b.itemLevel or 0)
+    and (a.itemSuffix or 0) == (b.itemSuffix or 0) and (a.battlePetSpeciesID or 0) == (b.battlePetSpeciesID or 0)
+end
+
+-- Wie viele Stück dieses Gegenstands kann man mit diesem Ort einstellen? (Waren: alle Stapel zusammen); nil = unbekannt
+function Compat.ah.postCount(loc)
+  local ok, n = try("C_AuctionHouse.GetAvailablePostCount", loc)
+  n = ok and num(n) or nil
+  if n and n >= 0 and n == math.floor(n) then
+    return n
+  end
+  return nil
+end
+
+-- Schickt die Suche nach den Angeboten (sortiert nach Preis, aufsteigend). kind: "commodity" oder "item"; gear: Waffe oder Rüstung. true, wenn der Aufruf lief.
+-- Warcraft Wiki: SendSellSearchQuery sucht nur Varianten von Ausrüstung, und Stufe und Zusatz im Schlüssel müssen 0 sein (key kommt dann aus makeKey).
+function Compat.ah.sendSearch(kind, key, gear)
+  local order = num(resolve("Enum.AuctionHouseSortOrder.Price")) or 0
+  local sorts = { { sortOrder = order, reverseSort = false } }
+  local ok
+  if kind == "commodity" or not gear or not Compat.has("C_AuctionHouse.SendSellSearchQuery") then
+    ok = try("C_AuctionHouse.SendSearchQuery", key.raw or key, sorts, false)
+  else
+    ok = try("C_AuctionHouse.SendSellSearchQuery", key.raw or key, sorts, false)
+  end
+  return ok == true
+end
+
+-- Die Angebote einer Ware, billigstes zuerst: { { qty, price, own }, ... }, dazu die Gesamtmenge (nil, wenn das Spiel sie nicht nennt). Höchstens
+-- maxRows Zeilen. nil, wenn das Spiel nichts lesbar liefert.
+function Compat.ah.commodityOffers(itemID, maxRows)
+  local ok, n = try("C_AuctionHouse.GetNumCommoditySearchResults", itemID)
+  n = ok and num(n) or nil
+  if not n or n < 0 then
+    return nil
+  end
+  local offers = {}
+  for i = 1, math.min(n, maxRows or 300) do
+    local okRow, row = try("C_AuctionHouse.GetCommoditySearchResultInfo", itemID, i)
+    if not okRow or type(row) ~= "table" or isSecret(row) then
+      return nil
+    end
+    local qty, price = num(row.quantity), num(row.unitPrice)
+    if not qty or not price or qty < 1 or price < 1 then
+      return nil
+    end
+    offers[#offers + 1] = { qty = qty, price = price, own = flag(row.containsOwnerItem) == true }
+  end
+  local okTotal, total = try("C_AuctionHouse.GetCommoditySearchResultsQuantity", itemID)
+  total = okTotal and num(total) or nil
+  return offers, (total and total >= 0) and total or nil, n
+end
+
+-- Die Angebote eines Gegenstands (mit Sofortkauf), billigstes zuerst: { { qty, price, own }, ... }. Angebote ohne Sofortkauf zählen nicht.
+-- variant: nur Zeilen genau dieser Variante (Stufe, Zusatz) zählen; nennt eine Zeile ihre Variante nicht, ist die Antwort unlesbar (nil), statt einen fremden Preis zu nehmen.
+function Compat.ah.itemOffers(key, maxRows, variant)
+  local ok, n = try("C_AuctionHouse.GetNumItemSearchResults", key.raw or key)
+  n = ok and num(n) or nil
+  if not n or n < 0 then
+    return nil
+  end
+  local offers = {}
+  for i = 1, math.min(n, maxRows or 300) do
+    local okRow, row = try("C_AuctionHouse.GetItemSearchResultInfo", key.raw or key, i)
+    if not okRow or type(row) ~= "table" or isSecret(row) then
+      return nil
+    end
+    local qty, price = num(row.quantity) or 1, num(row.buyoutAmount)
+    local fits = true
+    if variant then
+      local rowKey = cleanKey(row.itemKey)
+      if not rowKey then
+        return nil
+      end
+      fits = Compat.ah.sameKey(rowKey, variant)
+    end
+    if fits and price and price > 0 and qty >= 1 then
+      offers[#offers + 1] = { qty = qty, price = price, own = flag(row.containsOwnerItem) == true }
+    end
+  end
+  return offers, nil, n
+end
+
+-- Einstellen. Liefert ok (der Aufruf lief) und needsConfirmation (das Spiel will eine Bestätigung). Nur aus einem Klick oder Tastendruck rufen.
+-- Gegenstände: PostItem(loc, duration, quantity, nil, buyout je Stück)
+function Compat.ah.post(kind, loc, duration, quantity, price)
+  local ok, confirm
+  if kind == "commodity" then
+    ok, confirm = try("C_AuctionHouse.PostCommodity", loc, duration, quantity, price)
+  else
+    ok, confirm = try("C_AuctionHouse.PostItem", loc, duration, quantity, nil, price)
+  end
+  if ok ~= true then
+    return false, false
+  end
+  return true, (not isSecret(confirm)) and confirm == true
+end
+
+-- Die Bestätigung, wenn das Spiel danach gefragt hat: mit denselben Werten
+function Compat.ah.confirmPost(kind, loc, duration, quantity, price)
+  local ok
+  if kind == "commodity" then
+    ok = try("C_AuctionHouse.ConfirmPostCommodity", loc, duration, quantity, price)
+  else
+    ok = try("C_AuctionHouse.ConfirmPostItem", loc, duration, quantity, nil, price)
+  end
+  return ok == true
+end
+
+-- Die Einstellgebühr (Kupfer) oder nil, wenn sie sich nicht lesen lässt
+function Compat.ah.deposit(kind, loc, itemID, duration, quantity)
+  local ok, value
+  if kind == "commodity" then
+    ok, value = try("C_AuctionHouse.CalculateCommodityDeposit", itemID, duration, quantity)
+  else
+    ok, value = try("C_AuctionHouse.CalculateItemDeposit", loc, duration, quantity)
+  end
+  value = ok and num(value) or nil
+  if value and value >= 0 and value < 1e12 then
+    return value
+  end
+  return nil
 end
 
 ---------------------------------------------------------------------------

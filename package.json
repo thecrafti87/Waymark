@@ -1,6 +1,6 @@
 {
   "name": "goalhub-tools",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
   "type": "module",
   "description": "Entwicklungswerkzeuge für das WoW-Addon GoalHub (kommen nie ins Paket)",
