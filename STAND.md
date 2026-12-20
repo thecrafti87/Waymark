@@ -2,7 +2,7 @@
 
 Ziel: WoW-Addon für World of Warcraft: Forever (Interface 16001), das Ziele, Farmrunden und Taschen in einem Fenster bündelt.
 Version: 0.32.0 ist im Spiel installiert (Schnell verkaufen am Auktionshaus), Spieltest offen. Auch 0.31.0 (Klippen-Hilfe) und 0.30.0 (Marken, Ruf-Ziel mit einem Klick) sind im Spiel noch nicht bestätigt.
-Zweig: 0.32.0 liegt lokal auf `claude/schnell-verkaufen`, noch nicht zusammengeführt und nicht gepusht. `feat/0.7.0-modern-warm` (Hauptordner) und `main` stehen auf 0.31.0, beide auf GitHub (öffentlich). Letztes Release: v0.30.0 (Vorabversion). ZIP immer über PowerShell bauen (`npm run package`), in Git Bash entsteht keine echte ZIP-Datei.
+Zweig: `feat/0.7.0-modern-warm` (Hauptordner) und `main` stehen auf 0.32.0, beide auf GitHub (öffentlich). Letztes Release: v0.30.0 (Vorabversion). ZIP immer über PowerShell bauen (`npm run package`), in Git Bash entsteht keine echte ZIP-Datei.
 
 ## Läuft
 - Nichts.
@@ -13,7 +13,7 @@ Zweig: 0.32.0 liegt lokal auf `claude/schnell-verkaufen`, noch nicht zusammengef
 3. `/goalhub diagnose` ansehen: `auction:sell` (Funktionen, Kupfer, Fehlercode), `pet:cliff`, `rep:gains` (`currencies` über 0 heißt: Marken sind eine Währung), `rep:offer`.
 
 ## Offen für Benni
-- Soll 0.32.0 auf GitHub? Soll es ein neues Release geben (0.31.0 hat keins)?
+- Soll es ein neues Release geben (0.31.0 und 0.32.0 haben keins)?
 
 ## Entscheidungen
 - Startwerte je Match sind Richtwerte aus Spielerberichten (Alteractal 900, Warsongschlucht 70, Arathibecken 80), keine amtlichen Werte. Darkspear-Inseln: kein Wert bekannt, also keine Matchzahl vor dem ersten eigenen Match.
