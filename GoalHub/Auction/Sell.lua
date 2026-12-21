@@ -394,7 +394,7 @@ end
 local function slotKey(bag, slot, info)
   local loc = Compat.ah.itemLocation(bag, slot)
   local key = loc and Compat.ah.itemKeyOf(loc) or nil
-  return key or fallbackKey(info), loc
+  return (key and key.itemID == info.id) and key or fallbackKey(info), loc
 end
 
 local function liveTotal(ks)
@@ -650,7 +650,8 @@ end
 
 -- Sorgt dafür, dass der Posten gültig ist: fehlt er in der Liste, kommt der erste dran (und wird abgefragt). Nie während eines Einstellens.
 function Sell.sync()
-  if st.phase == "posting" or st.phase == "confirm" or st.phase == "after" then
+  -- Auch bei einer offenen Rückfrage muss ein verschwundener Posten die Bestätigung verwerfen.
+  if st.phase == "posting" or st.phase == "after" then
     return
   end
   local entry = Sell.current()
@@ -791,7 +792,7 @@ local function sendNow()
     return
   end
   local sent = Compat.ah.sendSearch(search.kind, search.key, search.gear)
-  Sell.diag.lastSearch = { id = search.id, kind = search.kind, sent = sent, at = now() }
+  Sell.diag.lastSearch = { id = search.id, kind = search.kind, sent = sent, at = now(), key = search.ks }
   if not sent then
     st.phase, st.message = "stale", "sellSearchFailed"
     return
@@ -824,7 +825,8 @@ watch = function()
     end
     local since = search and (search.sentAt or search.startedAt)
     if st.phase == "searching" and since and t - since > Sell.ANSWER_TIMEOUT then
-      st.phase, st.message = "stale", "sellNoAnswer"
+      st.phase, st.message = "stale", search.pending and "sellSearchFailed" or "sellNoAnswer"
+      Sell.diag.lastResult = search.pending and "throttled" or "timeout"
       ns.schedule("sellNotify", 0, notify)
     end
   elseif st.phase == "posting" then
@@ -876,10 +878,19 @@ function Sell.query()
   end
   st.serial = st.serial + 1
   st.live, st.message = nil, nil
-  local own = Compat.ah.itemKeyOf(loc) or entry.key
+  local own = Compat.ah.itemKeyOf(loc)
   local gear = kind == "item" and entry.details ~= nil and (entry.details.classID == 2 or entry.details.classID == 4)
-  -- Ausrüstung: gesucht wird mit Stufe und Zusatz 0 (alle Varianten), gezählt werden danach nur die Angebote der eigenen Variante
-  st.search = { id = entry.id, ks = entry.ks, kind = kind, key = gear and Compat.ah.makeKey(entry.id) or own, variant = gear and own or nil, gear = gear, serial = st.serial, startedAt = now() }
+  -- Für Ausrüstung müssen Tasche, Anfrage und spätere Antwort exakt dieselbe Variante meinen.
+  if gear and (not own or not own.variantKnown) then
+    st.phase, st.message, st.search = "stale", "sellVariantUnknown", nil
+    return false, st.message
+  end
+  if own and (own.itemID ~= entry.id or (gear and not Compat.ah.sameKey(own, entry.key))) then
+    st.phase, st.message, st.search = "stale", "sellMoved", nil
+    dirty()
+    return false, "sellMoved"
+  end
+  st.search = { id = entry.id, ks = entry.ks, kind = kind, key = own or entry.key, gear = gear, serial = st.serial, startedAt = now() }
   st.phase = "searching"
   sendNow()
   arm()
@@ -964,14 +975,14 @@ function Sell.onItemResults(itemKey)
     return
   end
   local got = Compat.ah.cleanKey(itemKey)
-  if not got or not Compat.ah.sameKey(got, search.key) then
+  if not got or (search.gear and not got.variantKnown) or not Compat.ah.sameKey(got, search.key) then
     return
   end
   local entry = Sell.current()
   if not entry or entry.ks ~= search.ks then
     return
   end
-  local raw = Compat.ah.itemOffers(got, nil, search.variant)
+  local raw = Compat.ah.itemOffers(got, nil, search.gear and search.key or nil)
   if not raw then
     st.phase, st.message = "stale", "sellUnreadable"
     return
@@ -1102,7 +1113,7 @@ local function verifySlots(plan)
     if info and info.id == entry.id and info.bound == false and not info.locked
         and not (quest and (quest.isQuestItem or (quest.questID and quest.questID > 0))) then
       local key, loc = slotKey(slot.bag, slot.slot, info)
-      if keyString(key) == entry.ks then
+      if (not st.search.gear or key.variantKnown) and keyString(key) == entry.ks then
         total = total + (info.count or 1)
         if not first then
           first, firstLoc = slot, loc
@@ -1402,7 +1413,7 @@ function handlers.BAG_UPDATE_DELAYED()
     Sell.advance()
     return
   end
-  if st.phase ~= "posting" and st.phase ~= "confirm" then
+  if st.phase ~= "posting" and not ns.inCombat() then
     dirty()
   else
     ns.schedule("sellNotify", 0.2, notify)
@@ -1469,6 +1480,9 @@ function Sell.diagnose()
   parts[#parts + 1] = (#missing == 0) and "api=ok" or ("fehlt=" .. table.concat(missing, ","))
   parts[#parts + 1] = "kupfer=" .. tostring(Compat.ah.supportsCopper())
   parts[#parts + 1] = "phase=" .. tostring(st.phase)
+  if d.lastSearch then
+    parts[#parts + 1] = "suche=" .. d.lastSearch.kind .. "/" .. d.lastSearch.key
+  end
   parts[#parts + 1] = "zuletzt=" .. tostring(d.lastResult or "-")
   parts[#parts + 1] = "fehlercode=" .. tostring(d.lastError or "-")
   parts[#parts + 1] = "bestaetigung=" .. tostring(d.seenConfirm == true)

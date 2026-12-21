@@ -2812,6 +2812,7 @@ local es = {
   sellNoAnswer = "La casa de subastas no responde. Haz clic en «Comprobar de nuevo».",
   sellSearchFailed = "La consulta de precio no se envió. Haz clic en «Comprobar de nuevo».",
   sellNoLocation = "GoalHub ya no encuentra el objeto en tus bolsas.",
+  sellVariantUnknown = "No se reconoce la variante del equipo. Comprueba de nuevo u omite el objeto.",
   sellKindUnknown = "El juego no indica cómo se puede vender este objeto.",
   sellUnreadable = "No se pudo leer la respuesta de la casa de subastas. Haz clic en «Comprobar de nuevo».",
   sellNoPrice = "Ni una oferta ni un precio conocido: este lote no se ofrece.",

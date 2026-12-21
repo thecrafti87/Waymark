@@ -2812,6 +2812,7 @@ local fr = {
   sellNoAnswer = "Pas de réponse de l'hôtel des ventes. Clique sur « Revérifier ».",
   sellSearchFailed = "La demande de prix n'est pas partie. Clique sur « Revérifier ».",
   sellNoLocation = "GoalHub ne retrouve plus l'objet dans tes sacs.",
+  sellVariantUnknown = "Variante de l'équipement inconnue. Vérifie à nouveau ou passe cet objet.",
   sellKindUnknown = "Le jeu n'indique pas comment vendre cet objet.",
   sellUnreadable = "La réponse de l'hôtel des ventes était illisible. Clique sur « Revérifier ».",
   sellNoPrice = "Ni offre ni prix connu : ce lot n'est pas proposé.",

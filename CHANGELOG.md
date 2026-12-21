@@ -4,6 +4,12 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.35.1 – 21.12.2026 – Ausrüstung in „Schnell verkaufen“
+
+- GoalHub fragt den Preis für die genaue Ausrüstung in der Tasche ab, einschließlich Gegenstandsstufe und Zusatz. Damit entfällt die pauschale Suche, die bei den Lederarmschienen wiederholt auf „Nochmal prüfen“ zurückfiel.
+- Bei unklarer Variante oder ausschließlich fremden Treffern bleibt der Verkauf gesperrt. Wechselt die Ausrüstung während einer Rückfrage, prüft GoalHub den neuen Posten separat. „Nochmal prüfen“ stellt nichts ein. Ein Verkaufsklick stellt höchstens ein Ausrüstungsteil ein.
+- Mit drei gleichen Armschienen und einer weiteren Variante im Simulator geprüft. Der Test im Spiel steht aus.
+
 ## 0.35.0 – 21.12.2026 – Farmberater und Handelszentrale
 
 - Die drei Ausbaustufen 0.33 bis 0.35 kommen zusammen. Die Handelszentrale öffnet sich am AH, aus „Schnell verkaufen“ oder mit `/goalhub handel`.

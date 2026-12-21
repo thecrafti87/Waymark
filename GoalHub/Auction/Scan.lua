@@ -819,7 +819,7 @@ end
 -- Fremde Suche des Spielers
 ---------------------------------------------------------------------------
 
--- 0.32.0: Die Suchen von Schnell verkaufen (SendSearchQuery, SendSellSearchQuery) stehen bewusst NICHT in dieser Liste: sie ersetzen die Durchsuchen-Liste
+-- Die Suchen von Schnell verkaufen (SendSearchQuery) stehen bewusst NICHT in dieser Liste: sie ersetzen die Durchsuchen-Liste
 -- nicht und gelten nie als Störung des Scans (Schnell verkaufen sucht ohnehin nie, solange ein Scan läuft).
 local SEARCH_CALLS = { "SendBrowseQuery" } -- 0.11.1: nur eine fremde Durchsuchen-Anfrage ersetzt die Liste; die anderen Suchen des Spiels brechen nichts ab
 local hooked = {}

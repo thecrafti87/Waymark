@@ -2812,6 +2812,7 @@ local pt = {
   sellNoAnswer = "A casa de leilões não respondeu. Clique em “Verificar de novo”.",
   sellSearchFailed = "A consulta de preço não saiu. Clique em “Verificar de novo”.",
   sellNoLocation = "O GoalHub não encontra mais o item nas suas bolsas.",
+  sellVariantUnknown = "Não foi possível identificar a variante do equipamento. Verifique de novo ou pule o item.",
   sellKindUnknown = "O jogo não informa como este item pode ser vendido.",
   sellUnreadable = "A resposta da casa de leilões não pôde ser lida. Clique em “Verificar de novo”.",
   sellNoPrice = "Nem oferta nem preço conhecido: este lote não é oferecido.",

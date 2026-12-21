@@ -1267,7 +1267,7 @@ end
 -- Stellt einen Gegenstand auf einen Platz (Bank-Behälter nur, wenn die Bank offen ist, lesbar)
 function M.put(bag, slot, id, count, extra)
   W.bags[bag] = W.bags[bag] or {}
-  W.bags[bag][slot] = { id = id, count = count or 1, bound = extra and extra.bound or false, locked = extra and extra.locked or nil, ilvl = extra and extra.ilvl or nil }
+  W.bags[bag][slot] = { id = id, count = count or 1, bound = extra and extra.bound or false, locked = extra and extra.locked or nil, ilvl = extra and extra.ilvl or nil, suffix = extra and extra.suffix or nil }
   if (W.bagSize[bag] or 0) < slot then W.bagSize[bag] = slot end
 end
 
@@ -1488,7 +1488,7 @@ function M.installSellAuctionHouse(opts)
   M.sell = sell
   M.hwDepth = M.hwDepth or 0
   Enum = Enum or {}
-  Enum.AuctionHouseSortOrder = { Price = 0 }
+  Enum.AuctionHouseSortOrder = { Price = 0, Bid = 3, Buyout = 4 }
   ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot)
     return { bag = bag, slot = slot, IsBagAndSlot = function() return true end }
   end }
@@ -1499,7 +1499,7 @@ function M.installSellAuctionHouse(opts)
   end
   local function keyOf(item)
     local def = M.items[item.id] or {}
-    return { itemID = item.id, itemLevel = item.ilvl or def.ilvl or 0, itemSuffix = 0, battlePetSpeciesID = 0 }
+    return { itemID = item.id, itemLevel = item.ilvl or def.ilvl or 0, itemSuffix = item.suffix or 0, battlePetSpeciesID = 0 }
   end
   local function total(id)
     local n = 0
@@ -1546,7 +1546,7 @@ function M.installSellAuctionHouse(opts)
   ah.CalculateItemDeposit = function(loc, duration, qty) return 15 * (qty or 1) * (duration or 1) end
   local function respond()
     local s = sell.lastSearch
-    if not s or sell.answer == "silent" then return end
+    if not s or s.api == "SendSellSearchQuery" or sell.answer == "silent" then return end
     local id = s.key.itemID
     if sell.answer == "foreign" then
       if s.kind == "commodity" then M.fire("COMMODITY_SEARCH_RESULTS_UPDATED", id + 5000) else M.fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = id + 5000, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }) end
@@ -1556,23 +1556,29 @@ function M.installSellAuctionHouse(opts)
     if s.kind == "commodity" then M.fire("COMMODITY_SEARCH_RESULTS_UPDATED", id) else M.fire("ITEM_SEARCH_RESULTS_UPDATED", s.key) end
   end
   sell.respond = respond
-  ah.SendSearchQuery = function(key, sorts, separate)
+  local function search(api, key, sorts, separate)
     if W.inCombat then violation("Auktionshaus-Anfrage im Kampf") end
     M.ah.itemSearches = (M.ah.itemSearches or 0) + 1
     if M.ah.throttled then sell.dropped = sell.dropped + 1 return end
     local kind = sell.commodity[key.itemID] and "commodity" or "item"
-    sell.searches[#sell.searches + 1] = { id = key.itemID, kind = kind, level = key.itemLevel, clock = M.clockMs }
-    sell.lastSearch = { key = key, kind = kind }
-    if sell.answer == "auto" or sell.answer == "foreign" then C_Timer.After(sell.delay, respond) end
+    sell.searches[#sell.searches + 1] = { api = api, id = key.itemID, kind = kind, level = key.itemLevel, suffix = key.itemSuffix,
+      species = key.battlePetSpeciesID, sorts = sorts, separate = separate, clock = M.clockMs }
+    sell.lastSearch = { api = api, key = key, kind = kind }
+    if api == "SendSearchQuery" and (sell.answer == "auto" or sell.answer == "foreign") then
+      C_Timer.After(sell.delay, respond)
+    end
   end
-  -- Warcraft Wiki: nur für Ausrüstung, Stufe und Zusatz im Schlüssel müssen 0 sein; sonst kommt keine Antwort
+  ah.SendSearchQuery = function(key, sorts, separate)
+    search("SendSearchQuery", key, sorts, separate)
+  end
+  -- Forever lässt die pauschale Verkaufssuche für Ausrüstung unbeantwortet.
   ah.SendSellSearchQuery = function(key, sorts, separate)
     local class = (M.items[key.itemID] or {}).classID
     if key.itemLevel ~= 0 or key.itemSuffix ~= 0 or (class ~= 2 and class ~= 4) then
       sell.badSellSearch = (sell.badSellSearch or 0) + 1
       return
     end
-    return ah.SendSearchQuery(key, sorts, separate)
+    search("SendSellSearchQuery", key, sorts, separate)
   end
   ah.GetNumCommoditySearchResults = function(id)
     read()

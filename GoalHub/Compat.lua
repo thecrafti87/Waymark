@@ -1413,8 +1413,8 @@ end
 -- API C_AuctionHouse, ItemLocation); GoalHub ruft ein Einstellen nur aus einem Klick oder Tastendruck auf (Auction/Sell.lua), nie aus einem Zeitgeber.
 -- Alle Namen, Rückgaben und Feldnamen sind Annahme, im Spiel prüfen:
 --   ItemLocation:CreateFromBagAndSlot(bag, slot); C_AuctionHouse.IsSellItemValid(loc, false), GetItemCommodityStatus(loc) (0 unbekannt, 1 Gegenstand,
---   2 Ware), GetItemKeyFromItem(loc) ({ itemID, itemLevel, itemSuffix, battlePetSpeciesID }), GetAvailablePostCount(loc), MakeItemKey(id),
---   SendSearchQuery(itemKey, sorts, separateOwnerItems) für Waren und SendSellSearchQuery(itemKey, sorts, separateOwnerItems) für Gegenstände,
+--   2 Ware), GetItemKeyFromItem(loc) ({ itemID, itemLevel, itemSuffix, battlePetSpeciesID }), GetAvailablePostCount(loc),
+--   SendSearchQuery(itemKey, sorts, separateOwnerItems) für Waren und einzelne Gegenstandsvarianten,
 --   GetNumCommoditySearchResults(itemID), GetCommoditySearchResultInfo(itemID, i) = { quantity, unitPrice, containsOwnerItem, containsAccountItem },
 --   GetCommoditySearchResultsQuantity(itemID), GetNumItemSearchResults(itemKey), GetItemSearchResultInfo(itemKey, i) = { quantity, buyoutAmount (kann
 --   fehlen), containsOwnerItem, itemLink }, PostCommodity(loc, duration, quantity, unitPrice), PostItem(loc, duration, quantity, bid, buyout) (duration
@@ -1422,7 +1422,7 @@ end
 --   Werten, CalculateCommodityDeposit(itemID, duration, quantity), CalculateItemDeposit(loc, duration, quantity), SupportsCopperValues().
 local SELL_API = {
   "C_AuctionHouse.PostCommodity", "C_AuctionHouse.PostItem", "C_AuctionHouse.GetItemCommodityStatus", "C_AuctionHouse.GetItemKeyFromItem",
-  "C_AuctionHouse.SendSearchQuery", "C_AuctionHouse.SendSellSearchQuery", "C_AuctionHouse.GetNumCommoditySearchResults",
+  "C_AuctionHouse.SendSearchQuery", "C_AuctionHouse.GetNumCommoditySearchResults",
   "C_AuctionHouse.GetCommoditySearchResultInfo", "C_AuctionHouse.GetNumItemSearchResults", "C_AuctionHouse.GetItemSearchResultInfo",
   "C_AuctionHouse.GetAvailablePostCount", "C_AuctionHouse.IsSellItemValid", "C_AuctionHouse.ConfirmPostCommodity", "C_AuctionHouse.ConfirmPostItem",
   "C_AuctionHouse.SupportsCopperValues", "ItemLocation.CreateFromBagAndSlot",
@@ -1494,14 +1494,17 @@ function Compat.ah.commodityStatus(loc)
 end
 
 local function cleanKey(key)
-  if type(key) ~= "table" or isSecret(key) then
+  if isSecret(key) or type(key) ~= "table" then
     return nil
   end
   local id = num(key.itemID)
   if not id or id < 1 then
     return nil
   end
-  return { itemID = id, itemLevel = num(key.itemLevel) or 0, itemSuffix = num(key.itemSuffix) or 0, battlePetSpeciesID = num(key.battlePetSpeciesID) or 0, raw = key }
+  local level, suffix, species = num(key.itemLevel), num(key.itemSuffix), num(key.battlePetSpeciesID)
+  -- Bei Ausrüstung darf eine unbekannte Variante nicht wie eine echte Null aussehen.
+  return { itemID = id, itemLevel = level or 0, itemSuffix = suffix or 0, battlePetSpeciesID = species or 0,
+    variantKnown = level ~= nil and suffix ~= nil and not isSecret(key.battlePetSpeciesID), raw = key }
 end
 
 -- Der ItemKey eines Gegenstands im Beutel (Nummer, Stufe, Zusatz, Haustier): { itemID, itemLevel, itemSuffix, battlePetSpeciesID, raw } oder nil
@@ -1511,16 +1514,6 @@ function Compat.ah.itemKeyOf(loc)
     return nil
   end
   return cleanKey(key)
-end
-
--- Ein ItemKey nur aus der Nummer (MakeItemKey); fehlt die Funktion, baut GoalHub die Tabelle selbst
-function Compat.ah.makeKey(id)
-  local ok, key = try("C_AuctionHouse.MakeItemKey", id)
-  local clean = ok and cleanKey(key) or nil
-  if clean then
-    return clean
-  end
-  return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0, raw = { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } }
 end
 
 Compat.ah.cleanKey = cleanKey
@@ -1540,17 +1533,19 @@ function Compat.ah.postCount(loc)
   return nil
 end
 
--- Schickt die Suche nach den Angeboten (sortiert nach Preis, aufsteigend). kind: "commodity" oder "item"; gear: Waffe oder Rüstung. true, wenn der Aufruf lief.
--- Warcraft Wiki: SendSellSearchQuery sucht nur Varianten von Ausrüstung, und Stufe und Zusatz im Schlüssel müssen 0 sein (key kommt dann aus makeKey).
+-- Die allgemeine Verkaufssuche nach allen Varianten bleibt in Forever teils unbeantwortet.
+-- Ausrüstung wie eine einzelne Variante abfragen, günstigster Sofortkauf zuerst.
 function Compat.ah.sendSearch(kind, key, gear)
-  local order = num(resolve("Enum.AuctionHouseSortOrder.Price")) or 0
-  local sorts = { { sortOrder = order, reverseSort = false } }
-  local ok
-  if kind == "commodity" or not gear or not Compat.has("C_AuctionHouse.SendSellSearchQuery") then
-    ok = try("C_AuctionHouse.SendSearchQuery", key.raw or key, sorts, false)
+  local sorts
+  if kind == "item" and gear then
+    sorts = {
+      { sortOrder = num(resolve("Enum.AuctionHouseSortOrder.Buyout")) or 4, reverseSort = false },
+      { sortOrder = num(resolve("Enum.AuctionHouseSortOrder.Bid")) or 3, reverseSort = false },
+    }
   else
-    ok = try("C_AuctionHouse.SendSellSearchQuery", key.raw or key, sorts, false)
+    sorts = { { sortOrder = num(resolve("Enum.AuctionHouseSortOrder.Price")) or 0, reverseSort = false } }
   end
+  local ok = try("C_AuctionHouse.SendSearchQuery", key.raw or key, sorts, false)
   return ok == true
 end
 
@@ -1587,7 +1582,7 @@ function Compat.ah.itemOffers(key, maxRows, variant)
   if not n or n < 0 then
     return nil
   end
-  local offers = {}
+  local offers, matched = {}, false
   for i = 1, math.min(n, maxRows or 300) do
     local okRow, row = try("C_AuctionHouse.GetItemSearchResultInfo", key.raw or key, i)
     if not okRow or type(row) ~= "table" or isSecret(row) then
@@ -1597,14 +1592,19 @@ function Compat.ah.itemOffers(key, maxRows, variant)
     local fits = true
     if variant then
       local rowKey = cleanKey(row.itemKey)
-      if not rowKey then
+      if not rowKey or not rowKey.variantKnown then
         return nil
       end
       fits = Compat.ah.sameKey(rowKey, variant)
+      matched = matched or fits
     end
     if fits and price and price > 0 and qty >= 1 then
       offers[#offers + 1] = { qty = qty, price = price, own = flag(row.containsOwnerItem) == true }
     end
+  end
+  -- Fremde Varianten sind keine leere Trefferliste: sonst käme der pauschale Scanpreis zum Einsatz.
+  if variant and n > 0 and not matched then
+    return nil
   end
   return offers, nil, n
 end

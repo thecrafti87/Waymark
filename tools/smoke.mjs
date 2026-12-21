@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.35.0");
+  same("Version", env.ev("ns.version"), "0.35.1");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.35\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.35\.1 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -9276,7 +9276,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.35.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.35.1", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9442,7 +9442,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.35.0", env.ev("ns.version"), "0.35.0");
+  same("E1 Version 0.35.1", env.ev("ns.version"), "0.35.1");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9937,7 +9937,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.35.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.35.1", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -16555,7 +16555,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.35.0", "0.35.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.35.1", "0.35.1"]);
   env.clean("G6");
 }
 
@@ -20574,7 +20574,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.35.0", env.ev("ns.version"), "0.35.0");
+  same("P151: Version 0.35.1", env.ev("ns.version"), "0.35.1");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
@@ -24054,7 +24054,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.35\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.35\.1/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
@@ -24727,7 +24727,8 @@ function x33Kit(env) {
     d(7015, { name = "Billiger Faden", quality = 1, classID = 7, subclassID = 5, sellPrice = 10, stack = 200 })
     d(7016, { name = "Unbekannter Fund", quality = 1, classID = 7, subclassID = 0, sellPrice = 100, stack = 200 })
     d(7017, { name = "Fehlender Stoff", quality = 1, classID = 7, subclassID = 5, sellPrice = 100, stack = 200 })
-    d(7018, { name = "Gesperrter Stoff", quality = 1, classID = 7, subclassID = 5, sellPrice = 100, stack = 200 })`;
+    d(7018, { name = "Gesperrter Stoff", quality = 1, classID = 7, subclassID = 5, sellPrice = 100, stack = 200 })
+    d(7019, { name = "Grüne Armschienen", quality = 2, classID = 4, subclassID = 1, sellPrice = 800, equipLoc = "INVTYPE_WRIST", ilvl = 24 })`;
   const done = (e, tag) => {
     e.clean(tag);
     try { for (const label of e.ev("Mock.unknownProtected")) protectedUnknown.add(label); } catch { /* nichts */ }
@@ -25207,6 +25208,8 @@ function ablaufX33_SchnellVerkaufen(env) {
     const e = fresh(null, { bags: SMALL });
     open(e);
     same("X33 Fenster offen: genau eine Suche, für den ersten Posten (Leinenstoff, Ware)", e.ev("{ #Mock.sell.searches, Mock.sell.searches[1].id, Mock.sell.searches[1].kind }"), [1, 7001, "commodity"]);
+    same("X33 Ware: normale Suche nach Preis aufsteigend", e.ev("(function() local s = Mock.sell.searches[1] return { s.api, s.sorts, s.separate } end)()"),
+      ["SendSearchQuery", [{ sortOrder: 0, reverseSort: false }], false]);
     same("X33 vor der Antwort: Knopf aus mit Grund 'Preis wird geprüft …'", [phase(e), btn(e)[1], bigText(e)], ["searching", false, "Preis wird geprüft …"]);
     e.exec("local b = ns.SellWindow.ui.big b._scripts.OnClick(b)");
     same("X33 ein Klick auf den ausgegrauten Knopf stellt nichts ein (doppelt abgesichert)", calls(e), [0, 0, 0, 0, 1]);
@@ -25275,31 +25278,98 @@ function ablaufX33_SchnellVerkaufen(env) {
     done(e, "X33 Mock-Prüfung");
   }
 
-  // 10: Gegenstände (keine Waren), Varianten, Auswahl in der Liste
+  // 10: Ausrüstung mit exaktem Taschenschlüssel, erneute Suche und Einzelverkauf
   {
-    const e = fresh(null, { bags: "Mock.put(0, 1, 7007, 1) Mock.put(0, 2, 7007, 1, { ilvl = 25 })", ah: { offers: { ...OFFERS, 7007: [[1, 6000], [1, 5900], [1, 4000, false, 30], [1, 7000, false, 25]] } } });
+    const e = fresh(null, {
+      // Der Testcharakter trägt bessere Armschienen. Andernfalls schützt GoalHub den Fund als Verbesserung.
+      bags: `Mock.defineItem(7020, { name = "Getragene Armschienen", quality = 3, classID = 4, subclassID = 1, equipLoc = "INVTYPE_WRIST", ilvl = 60 })
+        Mock.world.equipped[9] = 7020
+        Mock.fire("PLAYER_EQUIPMENT_CHANGED", 9, true)
+        for s = 1, 3 do Mock.put(0, s, 7019, 1, { suffix = 17 }) end
+        Mock.put(0, 4, 7019, 1, { ilvl = 25, suffix = 17 })`,
+      price: { 7019: 5000 },
+      ah: { answer: "silent", offers: { 7019: [[1, 5900, false, 24, 17], [1, 6000, false, 24, 17], [1, 7000, false, 25, 17], [1, 4000, false, 24, 18]] } },
+    });
+    const query = () => e.ev("(function() local s = Mock.sell.searches[#Mock.sell.searches] return s and { s.api, s.id, s.level, s.suffix, s.species, s.sorts, s.separate } end)()");
+    const exactQuery = (level) => ["SendSearchQuery", 7019, level, 17, 0,
+      [{ sortOrder: 4, reverseSort: false }, { sortOrder: 3, reverseSort: false }], false];
+    const remaining = () => e.ev("(function() local o = {} for _, x in ipairs(ns.Sell.list().items) do o[x.ks] = x.count end return o end)()");
+    const first = "7019:24:17:0";
+    const second = "7019:25:17:0";
     open(e);
-    e.advance(0.4);
-    same("X33 Ausrüstung: Suche mit Stufe 0 (so verlangt es das Spiel), keine falsche Suche", e.ev("{ Mock.sell.searches[1].kind, Mock.sell.searches[1].id, Mock.sell.searches[1].level, Mock.sell.badSellSearch or 0 }"), ["item", 7007, 0, 0]);
-    same("X33 Gegenstand: Preis aus dem Sofortkauf (5900), Lockregel, knapp darunter, genau 1 Stück", plan(e), { id: 7007, kind: "item", price: 5899, qty: 1, maxQty: 1, cheapest: 5900 });
-    e.exec("local ks = ns.Sell.list().items[2].ks ns.Sell.select(ks)");
-    e.advance(0.4);
-    same("X33 zweite Variante (Stufe 25): nur ihr eigenes Angebot (7000) zählt, nicht die billigeren der anderen Stufen", [e.ev("Mock.sell.searches[#Mock.sell.searches].level"), phase(e), plan(e).price, plan(e).cheapest], [0, "ready", 6999, 7000]);
+    same("X33 Ausrüstung: normale Suche mit Stufe und Zusatz, Sofortkauf und Gebot aufsteigend", query(), exactQuery(24));
+    same("X33 die drei gleichen Armschienen bilden einen Eintrag, die andere Stufe bleibt getrennt", remaining(), { [first]: 3, [second]: 1 });
+
+    e.advance(9);
+    same("X33 Ausrüstung ohne Antwort: erneut prüfbar, kein Preis und kein Aufruf zum Einstellen",
+      [btn(e), plan(e), calls(e)[0]], [["sellRecheck", true, "recheck"], false, 0]);
+    e.exec("Mock.sell.answer = 'manual'");
     click(e);
+    same("X33 erneutes Prüfen sucht dieselbe Variante und stellt nichts ein", [query(), calls(e)], [exactQuery(24), [0, 0, 0, 0, 2]]);
+    e.exec("Mock.fire('COMMODITY_SEARCH_RESULTS_UPDATED', 7019)");
+    same("X33 Warenereignis mit derselben ID beantwortet keine Ausrüstungssuche", [phase(e), plan(e)], ["searching", false]);
+    for (const [id, level, suffix] of [[7018, 24, 17], [7019, 25, 17], [7019, 24, 18], [7019, 0, 0]]) {
+      e.exec("Mock.fire('ITEM_SEARCH_RESULTS_UPDATED', C_AuctionHouse.MakeItemKey(" + [id, level, suffix].join(", ") + "))");
+      same("X33 fremder Ergebnisschlüssel " + [id, level, suffix].join(":") + " wird ignoriert", [phase(e), plan(e), calls(e)[0]], ["searching", false, 0]);
+    }
+    e.exec("Mock.sellRespond() Mock.sell.answer = 'auto'");
     e.advance(0.4);
-    same("X33 Gegenstand eingestellt: ein Stück, Preis wie geplant", [posts(e), e.ev("Mock.sell.posts[1].id")], [[[7007, 1, 6999, 2]], 7007]);
-    same("X33 nur die gewählte Variante ist weg, die andere bleibt in der Liste", e.ev("{ #ns.Sell.list().items, ns.Sell.list().items[1].ks }"), [1, "7007:20:0:0"]);
+    same("X33 nur passende Sofortkäufe zählen, auch nach erneutem Prüfen kein automatischer Post",
+      [phase(e), plan(e), e.ev("Mock.sell.answered or 0"), calls(e)[0]],
+      ["ready", { id: 7019, kind: "item", price: 5899, qty: 1, maxQty: 1, cheapest: 5900 }, 1, 0]);
+    for (let count = 1; count <= 3; count++) {
+      click(e);
+      e.advance(0.8);
+      same("X33 Klick " + count + " stellt genau eine passende Armschiene ein",
+        [calls(e).slice(0, 4), posts(e).at(-1), remaining()[first] ?? 0, remaining()[second]],
+        [[count, 0, 0, count], [7019, 1, 5899, 2], 3 - count, 1]);
+    }
+    same("X33 für die verbleibende Variante zählt ihr eigener Sofortkauf",
+      [query(), phase(e), plan(e)?.price, plan(e)?.cheapest], [exactQuery(25), "ready", 6999, 7000]);
+    noErrors(e, "X33 Ausrüstung");
+    noViolations(e, "X33 Ausrüstung");
     done(e, "X33 Gegenstand");
     // nennt das Spiel die Variante einer Zeile nicht, nimmt GoalHub keinen fremden Preis
     const u = fresh(null, { bags: "Mock.put(0, 1, 7007, 1)" });
     u.exec("local old = C_AuctionHouse.GetItemSearchResultInfo C_AuctionHouse.GetItemSearchResultInfo = function(k, i) local r = old(k, i) if r then r.itemKey = nil end return r end");
     ready(u);
     same("X33 Ausrüstung ohne lesbare Variante: 'Nochmal prüfen', kein Preis", [phase(u), plan(u)], ["stale", false]);
+    click(u);
+    u.advance(0.4);
+    same("X33 unlesbare Variante bleibt nach erneutem Prüfen gesperrt", [phase(u), plan(u), calls(u).slice(0, 4)], ["stale", false, [0, 0, 0, 0]]);
     done(u, "X33 Variante unlesbar");
+    // Ein Scanpreis für die ganze Gegenstandsnummer ersetzt keine Antwort mit ausschließlich fremden Varianten.
+    const other = fresh(null, { bags: "Mock.put(0, 1, 7007, 1)", ah: { offers: { 7007: [[1, 4500, false, 25], [1, 4800, false, 20, 42]] } } });
+    ready(other);
+    same("X33 nur fremde Varianten: weder Scanpreis noch Verkauf", [phase(other), plan(other), calls(other)[0]], ["stale", false, 0]);
+    done(other, "X33 fremde Varianten");
+    for (const [label, key] of [["falsche Nummer", "C_AuctionHouse.MakeItemKey(7006,20)"], ["fehlender Zusatz", "{ itemID=7007, itemLevel=20 }"], ["kein Schlüssel", "nil"]]) {
+      const bad = fresh(null, { bags: "Mock.put(0, 1, 7007, 1)" });
+      bad.exec("C_AuctionHouse.GetItemKeyFromItem = function() return " + key + " end ns.Sell.invalidate()");
+      ready(bad);
+      same("X33 " + label + ": kein Preis, kein Einstellen", [plan(bad), calls(bad)], [false, [0, 0, 0, 0, 0]]);
+      done(bad, "X33 " + label);
+    }
+    const missing = fresh(null, { bags: "Mock.put(0, 1, 7007, 1, { ilvl = 0 })", ah: { offers: { 7007: [[1, 5900, false, 0]] } } });
+    ready(missing);
+    same("X33 eine echte Stufe 0 ist lesbar", phase(missing), "ready");
+    missing.exec("C_AuctionHouse.GetItemKeyFromItem = function() return nil end");
+    click(missing);
+    same("X33 Schlüssel vor Klick verloren: kein Rekonstruieren einer Stufe 0", calls(missing)[0], 0);
+    done(missing, "X33 fehlender Beutelschlüssel beim Klick");
+    const changed = fresh(null, { bags: "Mock.put(0, 1, 7007, 1)", ah: { confirm: true, offers: { 7007: [[1, 6000], [1, 7000, false, 25]] } } });
+    ready(changed);
+    click(changed);
+    same("X33 Bestätigung offen", phase(changed), "confirm");
+    changed.exec("Mock.put(0, 1, 7007, 1, { ilvl = 25 }) Mock.fire('BAG_UPDATE_DELAYED')");
+    changed.advance(0.7);
+    same("X33 andere Variante im Fach: neu prüfen und alte Rückfrage verwerfen",
+      [phase(changed), plan(changed)?.price, changed.ev("Mock.sell.confirms"), posts(changed)], ["ready", 6999, 0, []]);
+    done(changed, "X33 Variante während der Rückfrage gewechselt");
     // ein Rezept ist keine Ausrüstung: es geht über die gewöhnliche Suche
     const r = fresh(null, { bags: "Mock.put(0, 1, 7006, 1)", ah: { offers: { 7006: [[1, 21000]] } } });
     ready(r);
-    same("X33 Rezept: Preis kommt über die gewöhnliche Suche", [phase(r), plan(r).price, r.ev("Mock.sell.badSellSearch or 0")], ["ready", 20999, 0]);
+    same("X33 Rezept: Preis kommt über die gewöhnliche Suche", [phase(r), plan(r)?.price, r.ev("Mock.sell.searches[1].api")], ["ready", 20999, "SendSearchQuery"]);
     done(r, "X33 Rezept");
   }
 
