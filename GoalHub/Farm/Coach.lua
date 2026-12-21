@@ -64,8 +64,8 @@ local function better(a, b)
   return a.row.key < b.row.key
 end
 
-local function slot(row, seconds, origin, at, limit)
-  local trip, source, samples = Journey.estimate(origin, row, at)
+local function slot(row, seconds, travel, limit)
+  local trip, source, samples = travel(row)
   local potential = trip and math.max(0, seconds - trip)
   local work = limit and potential and math.min(limit,potential) or potential
   return {
@@ -93,8 +93,9 @@ function Coach.plan(minutes, rows, origin, at, supply, remaining)
     end
   end
   result.limit = limit
+  local travel = #rows > 0 and Journey.reader(origin)
   for _, row in ipairs(rows) do
-    local entry = slot(row, seconds, origin, at, limit)
+    local entry = slot(row, seconds, travel, limit)
     result.list[#result.list+1] = entry
     if entry.here and entry.net ~= nil then result.here = entry end
     if not entry.trip then result.unknown = result.unknown + 1

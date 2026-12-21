@@ -139,6 +139,40 @@ withGame("en","refined",({e,read,ex,click})=>{
     assert(a.plan(30,ns.Forecast.rows(time()),nil,time()).decision=="locate")
     assert(a.plan(-30,{},nil,time())==nil)
   `);
+  // Auch bei 50 Zielen nur einmal je Sortierung den Charakter und die Kartenmaße abfragen.
+  ex(`
+    local o=ns.Journey.origin()
+    local rows={}
+    for i=1,50 do
+      local zone,sub=o.zone,"Ziel "..i
+      local k=ns.Farm.spotKey(zone,sub)
+      rows[i]={key=k,zone=zone,sub=sub,map=o.map,mx=.24+i/100,my=.64,mn=6,perHour=9000+i,seconds=1200}
+    end
+    assert(ns.Journey.setMinutes(o,rows[2],6))
+    local charKey,worldSize=ns.charKey,ns.Compat.mapWorldSize
+    local names,maps=0,0
+    ns.charKey=function() names=names+1;return charKey() end
+    ns.Compat.mapWorldSize=function() maps=maps+1; return 1000,1000 end
+    local p=a.plan(30,rows,o,time())
+    Mock.wayReads={#p.list,names,maps}
+    local equal,found=true,false
+    for _,t in ipairs(p.list) do
+      local trip,source,num=ns.Journey.estimate(o,t.row,time())
+      if trip~=t.trip or source~=t.source or num~=t.samples then equal=false end
+      if t.row==rows[2] and t.source=="manual" and t.trip==360 then found=true end
+    end
+    ns.charKey,ns.Compat.mapWorldSize=charKey,worldSize
+    assert(equal and found)
+    assert(ns.Journey.setMinutes(o,rows[2],3))
+    local fresh=ns.Journey.reader(o)
+    assert(fresh(rows[2])==180)
+    local old=ns.inCombat
+    ns.inCombat=function() return true end
+    assert(fresh(rows[2])==nil)
+    ns.inCombat=old
+    assert(ns.Journey.setMinutes(o,rows[2],nil))
+  `);
+  same(read('Mock.wayReads'),[50,1,1],'50 Wege in einer Rechnung mit nur einer Abfrage je Spielwert');
   // Die Grenzwerte oben haben die Anreise geändert. Zurück zum 15-Minuten-Beispiel.
   coachWorld(e);
   // Das Muster zur Tageszeit darf weder Geld erfinden noch den Gewinn doppelt abwerten.

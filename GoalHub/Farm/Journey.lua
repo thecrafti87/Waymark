@@ -88,9 +88,16 @@ local function validOrigin(o)
 end
 
 -- Nur auf derselben Karte und mit echten Kartenmaßen in Yard.
-local function distance(o, t)
+local function distance(o, t, batch)
   if o.inside or not o.x or not t.x or o.map ~= t.map or t.legacy then return nil end
-  local w, h = Compat.mapWorldSize(o.map)
+  -- Ein Vergleich hat genau eine Ausgangskarte, auch wenn ihre Maße fehlen.
+  local w, h
+  if batch and batch.measured then
+    w, h = batch.width, batch.height
+  else
+    w, h = Compat.mapWorldSize(o.map)
+    if batch then batch.measured, batch.width, batch.height = true, w, h end
+  end
   if not (type(w) == "number" and w > 0 and w < math.huge
       and type(h) == "number" and h > 0 and h < math.huge) then return nil end
   local d = math.sqrt(((o.x - t.x) * w) ^ 2 + ((o.y - t.y) * h) ^ 2)
@@ -99,11 +106,11 @@ end
 
 -- Benanntes Teilgebiet oder Instanz wie bei Session. Ohne Teilgebiet
 -- reicht draußen der Gebietsname nicht: höchstens 80 Yard zum Mittelpunkt.
-local function matches(o, t)
+local function matches(o, t, batch)
   if t.legacy or o.key ~= t.key or (t.map and o.map ~= t.map) then return false end
   if o.inside then return not t.map and t.sub == "" end
   if t.sub ~= "" then return true end
-  local d = distance(o, t)
+  local d = distance(o, t, batch)
   return d ~= nil and d <= 80
 end
 
@@ -164,13 +171,14 @@ local function save(rec, id, minutes, seconds)
   Journey.rev = Journey.rev + 1
 end
 
--- at ist absichtlich ohne Einfluss: keine angenommene Tageszeit oder Abkürzung.
-function Journey.estimate(o, row, at)
+local function estimate(o, row, batch)
   if ns.inCombat() then return nil, "unknown", 0 end
   local t = target(row)
   if not t or not validOrigin(o) then return nil, "unknown", 0 end
-  if matches(o, t) then return 0, "here", 0 end
-  local entry = find(character(), route(o, t))
+  if matches(o, t, batch) then return 0, "here", 0 end
+  local id = route(o, t)
+  local entry
+  if batch then entry = batch.routes[id] else entry = find(character(), id) end
   if entry and integer(entry.minutes, 1, 180) then return entry.minutes * 60, "manual", 0 end
   local times = samples(entry)
   local n = #times
@@ -179,10 +187,30 @@ function Journey.estimate(o, row, at)
     local middle = math.floor((n + 1) / 2)
     return (times[middle] + times[n + 1 - middle]) / 2, "learned", n
   end
-  local d = distance(o, t)
+  local d = distance(o, t, batch)
   -- Annahme: 7 Yard/s zu Fuß und 40 % Umweg für Gelände. Kein Routenwissen.
   if d and d > 0 then return math.ceil(d / 7 * 1.4), "distance", 0 end
   return nil, "unknown", 0
+end
+
+-- at ist absichtlich ohne Einfluss: keine angenommene Tageszeit oder Abkürzung.
+function Journey.estimate(o, row, at)
+  return estimate(o, row)
+end
+
+-- Nur für die Dauer einer einzigen synchronen Sortierung, nie im Spielstand.
+-- Aktive Figur und ihre Wege einmal lesen. Wie find zählt der erste Treffer.
+function Journey.reader(o)
+  local batch = { routes = {} }
+  if not ns.inCombat() and validOrigin(o) then
+    local rec = character()
+    for _, entry in ipairs(rec and rec.farmJourneys or {}) do
+      if type(entry) == "table" and type(entry.id) == "string" and not batch.routes[entry.id] then
+        batch.routes[entry.id] = entry
+      end
+    end
+  end
+  return function(row) return estimate(o, row, batch) end
 end
 
 function Journey.setMinutes(o, row, minutes)
