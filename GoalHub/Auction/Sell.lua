@@ -132,6 +132,58 @@ end
 
 local dirty
 
+-- operations: Gruppenname oder numerische Item-ID. Fehlende Felder erben einzeln.
+local function validField(key, v)
+  if key == "strategy" then
+    return v == "below" or v == "equal" or v == "normal"
+  end
+  if not number(v) or math.floor(v) ~= v then return false end
+  if key == "duration" then return v >= 1 and v <= 3 end
+  return (key == "keep" or key == "limit") and v >= 0 and v <= 999999
+end
+
+function Sell.operation(scope)
+  local ops = (savedSell() or {}).operations
+  local row = type(ops) == "table" and ops[scope]
+  local result = {}
+  if type(row) == "table" then
+    for key, value in pairs(row) do
+      if validField(key, value) then result[key] = value end
+    end
+  end
+  return result
+end
+
+function Sell.resolveOperation(group, id, cfg)
+  cfg = cfg or Sell.config()
+  local result = { keep = 0, limit = 0, duration = cfg.duration, strategy = cfg.undercut }
+  for _, scope in ipairs({ group or "other", id }) do
+    for key, value in pairs(Sell.operation(scope)) do result[key] = value end
+  end
+  return result
+end
+
+function Sell.setOperation(scope, key, value)
+  if ns.inCombat() then return false, "combat" end
+  local item = number(scope) and scope >= 1 and scope == math.floor(scope)
+  local known = key == "strategy" or key == "keep" or key == "limit" or key == "duration"
+  if not (item or Sell.GROUP_KEYS[scope]) or not known or (value ~= nil and not validField(key, value)) then
+    return false, "value"
+  end
+  local saved = writable()
+  if not saved then return false, "readonly" end
+  if type(saved.operations) ~= "table" then saved.operations = {} end
+  local row = Sell.operation(scope)
+  row[key] = value
+  saved.operations[scope] = next(row) and row or nil
+  Sell.dropped = {}
+  if Sell.st.phase ~= "confirm" and Sell.st.phase ~= "posting" then
+    Sell.st.inputPrice, Sell.st.inputQty = nil, nil
+  end
+  dirty()
+  return true
+end
+
 -- Eine Einstellung ändern: key = margin, earlierPct, minTotal, duration oder undercut. Liefert true, sonst false und einen Grund ("readonly" oder "value").
 function Sell.set(key, value)
   local saved = writable()
@@ -424,6 +476,8 @@ local function build()
     if virtual and virtual[ks] then
       entry.count = math.max(0, entry.count - virtual[ks])
     end
+    local op = Sell.resolveOperation(entry.group, entry.id, cfg)
+    entry.operation = op
     local rule = cfg.items[entry.id]
     entry.mode, entry.minPrice = rule and rule.mode or "group", rule and rule.min or nil
     local price = Prices.get(entry.id)
@@ -451,11 +505,14 @@ local function build()
       -- nur der Überschuss über dem, was ein Vorrat oder ein Ziel braucht
       if reserveLeft[entry.id] == nil then
         reserveLeft[entry.id] = (ctx and ctx.shared and ctx.shared.reserveFor) and (number(ctx.shared.reserveFor(entry.id)) or 0) or 0
+        reserveLeft[entry.id] = math.max(reserveLeft[entry.id], op.keep)
       end
+      -- Die größere Reserve gilt einmal für alle Stapel derselben ID.
       local take = math.min(reserveLeft[entry.id], entry.count)
       reserveLeft[entry.id] = reserveLeft[entry.id] - take
       entry.reserved = take
       entry.count = entry.count - take
+      if op.limit > 0 then entry.count = math.min(entry.count, op.limit) end
       if entry.count <= 0 then
         reason = "reserve"
       elseif not price then
@@ -672,6 +729,10 @@ function Sell.suggest(entry, offers, total, cfg)
     end
     return math.max(unit, price)
   end
+  local strategy = Sell.resolveOperation(entry.group, entry.id, cfg).strategy
+  if strategy == "normal" then
+    return entry.price and floorUnit(entry.price), "normal"
+  end
   local base = Scan.baitPrice(offers, total)
   if base then
     local own = false
@@ -684,7 +745,7 @@ function Sell.suggest(entry, offers, total, cfg)
     if own then
       return floorUnit(base), "own"
     end
-    if cfg.undercut == "equal" then
+    if strategy == "equal" then
       return floorUnit(base), "equal"
     end
     if unit > 1 then
@@ -848,7 +909,7 @@ local function onOffers(entry, offers, total)
   local cfg = Sell.config()
   offers = sortedOffers(offers)
   local price, note = Sell.suggest(entry, offers, total, cfg)
-  st.live = { at = now(), price = price, note = note, cheapest = offers[1] and offers[1].price or nil, offers = #offers, total = total }
+  st.live = { at = now(), price = price, note = note, cheapest = offers[1] and offers[1].price or nil, offers = #offers, rows = offers, total = total }
   st.message = nil
   if not price then
     Sell.dropped[entry.ks] = nil
@@ -858,10 +919,13 @@ local function onOffers(entry, offers, total)
   -- Der Verkaufsschutz gilt auch für den Preis von jetzt (nicht für einen Preis, den du selbst eingetippt hast)
   local qty = (st.search.kind == "item") and 1 or entry.count
   if not st.inputPrice then
-    local reason, ref = Sell.protect(entry.id, entry.vendor, entry.minPrice, price, qty, cfg)
+    -- Auch beim Normalpreis einen inzwischen eingebrochenen Markt überspringen.
+    local market = Scan.baitPrice(offers, total)
+    local checked = market and math.min(price, market) or price
+    local reason, ref = Sell.protect(entry.id, entry.vendor, entry.minPrice, checked, qty, cfg)
     if reason then
       Sell.diag.lastResult = "protected:" .. reason
-      dropLive(entry, reason, ref, price)
+      dropLive(entry, reason, ref, checked)
       return
     end
   end
@@ -934,10 +998,14 @@ function Sell.plan()
   local cfg = Sell.config()
   local maxQty = (st.search.kind == "item") and 1 or entry.count
   local qty = math.min(maxQty, math.max(1, math.floor(number(st.inputQty) or maxQty)))
-  local price = Sell.normalize(st.inputPrice or st.live.price)
+  local suggested, note = st.live.price, st.live.note
+  if st.live.rows then
+    suggested, note = Sell.suggest(entry, st.live.rows, st.live.total, cfg)
+  end
+  local price = Sell.normalize(st.inputPrice or suggested)
   local reason, ref = Sell.protect(entry.id, entry.vendor, entry.minPrice, price, qty, cfg)
-  return { entry = entry, kind = st.search.kind, price = price, qty = qty, maxQty = maxQty, duration = cfg.duration, reason = reason, ref = ref,
-    userEdited = st.inputPrice ~= nil, note = st.live.note, cheapest = st.live.cheapest, net = math.floor(price * qty * (Prices.FEE or 0.95)), at = st.live.at }
+  return { entry = entry, kind = st.search.kind, price = price, qty = qty, maxQty = maxQty, duration = entry.operation.duration, reason = reason, ref = ref,
+    userEdited = st.inputPrice ~= nil, note = note, cheapest = st.live.cheapest, net = math.floor(price * qty * (Prices.FEE or 0.95)), at = st.live.at }
 end
 
 local function cancelConfirm()
@@ -981,14 +1049,12 @@ end
 -- Was der große Knopf gerade kann: { key = Text-Schlüssel, enabled, action } mit action "post", "confirm", "recheck" oder nil.
 -- Der Knopf ist aus und nennt den Grund, solange etwas fehlt.
 function Sell.buttonState()
+  if ns.inCombat() then return { key = "restsInCombat", enabled = false } end
   if not Compat.ah.sellAvailable() then
     return { key = "sellNoApi", enabled = false }
   end
   if not Scan.open then
     return { key = "sellNeedAH", enabled = false }
-  end
-  if ns.inCombat() then
-    return { key = "restsInCombat", enabled = false }
   end
   if Scan.isRunning() then
     return { key = "sellScanRunning", enabled = false }
@@ -1032,7 +1098,9 @@ local function verifySlots(plan)
   local total, first, firstLoc = 0, nil, nil
   for _, slot in ipairs(entry.slots) do
     local info = Compat.itemInfo(slot.bag, slot.slot)
-    if info and info.id == entry.id and info.bound == false and not info.locked then
+    local quest = info and Compat.questInfo(slot.bag, slot.slot)
+    if info and info.id == entry.id and info.bound == false and not info.locked
+        and not (quest and (quest.isQuestItem or (quest.questID and quest.questID > 0))) then
       local key, loc = slotKey(slot.bag, slot.slot, info)
       if keyString(key) == entry.ks then
         total = total + (info.count or 1)
@@ -1070,6 +1138,7 @@ end
 -- Stellt EINEN Posten ein. Nur aus einem Klick oder Tastendruck (Act.clicking), synchron: der Aufruf an das Spiel geschieht hier, nie in einem Zeitgeber.
 -- Liefert true, oder false und einen Grund (Schlüssel in Locale.lua).
 function Sell.post()
+  if ns.inCombat() then return false, "restsInCombat" end
   if not Act.clicking then
     Act.refused = Act.refused + 1
     return false, "click"
@@ -1096,10 +1165,28 @@ function Sell.post()
   -- direkt am Klick: Taschen, Menge, Preis (höchstens 60 Sekunden alt, geprüft im Knopfzustand) und Schutz mit dem Preis, der wirklich eingestellt wird
   local loc, why = verifySlots(plan)
   if not loc then
+    resetLive()
+    st.ks = nil
     dirty()
-    st.phase, st.search, st.live = "idle", nil, nil
     return stop(why)
   end
+  -- Auch ohne Taschenereignis alle Ausschlüsse, Reserven und Grenzen neu prüfen.
+  local fresh
+  for _, candidate in ipairs(build().items) do
+    if candidate.ks == plan.entry.ks then fresh = candidate break end
+  end
+  local p = st.posting
+  if not fresh or fresh.count < plan.qty or fresh.operation.duration ~= plan.duration
+      or fresh.operation.strategy ~= plan.entry.operation.strategy
+      or (fresh.operation.strategy == "normal" and fresh.price ~= plan.entry.price)
+      or (st.phase == "confirm" and (not p or p.ks ~= fresh.ks or p.kind ~= plan.kind
+          or p.qty ~= plan.qty or p.price ~= plan.price or p.duration ~= plan.duration)) then
+    resetLive()
+    st.ks = nil
+    dirty()
+    return stop("sellBlocked")
+  end
+  plan.entry = fresh
   local price = Sell.normalize(plan.price)
   local reason = Sell.protect(plan.entry.id, plan.entry.vendor, plan.entry.minPrice, price, plan.qty)
   if reason then
@@ -1148,6 +1235,7 @@ end
 
 -- Die Taste "Nächsten Posten einstellen": derselbe Weg wie der Knopf, im Tastendruck (Hardware-Ereignis); mit zu Fenster öffnet sie erst das Fenster
 function Sell.keyPress()
+  if ns.SellWindow and ns.SellWindow.isOpen() and ns.SellWindow.state.page ~= "main" then return end
   Act.click(function()
     if ns.inCombat() then
       ns.print(L.restsInCombat)
@@ -1159,10 +1247,7 @@ function Sell.keyPress()
       end
       return
     end
-    local ok, why = Sell.primary()
-    if not ok and why and L[why] then
-      ns.print(L[why])
-    end
+    ns.SellWindow.primary()
   end)()
 end
 

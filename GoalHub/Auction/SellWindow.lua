@@ -117,18 +117,181 @@ local function nameText(fs, entryOrQuality, text)
   fs:SetTextColor(r, g, b)
 end
 
+local function strategyText(value)
+  if value == "normal" then return L.sellNormal end
+  return value == "equal" and L.sellUnderEqual or L.sellUnderBelow
+end
+
+local function chooseRule(delta)
+  local list, choices, seen = Sell.list(), {}, {}
+  for _, group in ipairs(Sell.GROUPS) do
+    choices[#choices + 1] = { group = group }
+  end
+  for _, entries in ipairs({ list.items, list.excluded }) do
+    for _, entry in ipairs(entries) do
+      if not seen[entry.id] then
+        seen[entry.id] = true
+        choices[#choices + 1] = entry
+      end
+    end
+  end
+  local current = state.rule or Sell.current() or choices[1]
+  local index = 1
+  for i, choice in ipairs(choices) do
+    if choice.id == current.id and choice.group == current.group then index = i break end
+  end
+  state.rule = choices[(index - 1 + delta) % #choices + 1]
+end
+
+local function buildRules(frame)
+  ui.rules, ui.fields = {}, {}
+  local function button(x, y, width, fn)
+    local b = reg(ui.rules, newButton(frame, width, 26, function()
+      if inCombat() then return end
+      for _, row in pairs(ui.fields) do
+        if row.edit then Compat.callMethod(row.edit, "ClearFocus") end
+      end
+      if ui.ruleMin then ui.ruleMin:ClearFocus() end
+      fn()
+      render()
+    end, "normal"))
+    b:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + x, -y)
+    return b
+  end
+  local function label(x, y, width, height)
+    local t = reg(ui.rules, makeText(frame, "line"))
+    t:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + x, -y)
+    t:SetWidth(width)
+    t:SetHeight(height)
+    pcall(t.SetWordWrap, t, true)
+    return t
+  end
+  ui.rulePrev = button(0, 46, 44, function() chooseRule(-1) end)
+  ui.ruleNext = button(CW - 44, 46, 44, function() chooseRule(1) end)
+  ui.ruleName = label(52, 40, CW - 104, 38)
+  ui.groupRule = button(0, 86, 272, function() state.itemRule = false end)
+  ui.itemRule = button(282, 86, 286, function() state.itemRule = true end)
+  ui.ruleHelp = label(0, 124, CW, 66)
+  for i, key in ipairs({ "keep", "limit", "strategy", "duration" }) do
+    local y = 206 + (i - 1) * 55
+    local row = { label = label(0, y, 198, 30), effective = label(392, y, 176, 30) }
+    ui.fields[key] = row
+    if i <= 2 then
+      row.edit = reg(ui.rules, newEdit(frame, 174, 12, nil))
+      row.edit:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 206, -y)
+      row.edit:HookScript("OnEditFocusGained", function() row.target = state.scope end)
+      row.edit:HookScript("OnEditFocusLost", function(self)
+        local target, value = row.target, self:GetText()
+        row.target = nil
+        if not target or inCombat() then return end
+        if value == "" or value:match("^%d+$") then guard(Sell.setOperation(target, key, tonumber(value))) end
+        render()
+      end)
+    else
+      row.button = button(206, y, 174, function()
+        local value = Sell.operation(state.scope)[key]
+        local values = key == "strategy" and { "equal", "below", "normal" } or { 1, 2, 3 }
+        local nextValue = values[1]
+        for j, v in ipairs(values) do
+          if value == v then nextValue = values[j + 1] break end
+        end
+        guard(Sell.setOperation(state.scope, key, nextValue))
+      end)
+    end
+  end
+  -- Direkt beim gewählten Posten, auch wenn er noch keine Ausnahme hat.
+  ui.ruleMinLabel = label(0, 418, 198, 26)
+  ui.ruleMin = reg(ui.rules, newEdit(frame,174,18))
+  ui.ruleMin:SetPoint("TOPLEFT",frame,"TOPLEFT",PAD+206,-418)
+  ui.ruleMin:HookScript("OnEditFocusGained",function(self) self.entryID = state.itemRule and state.rule.id end)
+  ui.ruleMin:HookScript("OnEditFocusLost",function(self)
+    local id = self.entryID
+    self.entryID = nil
+    if not id or inCombat() then return end
+    local text = self:GetText()
+    local copper = text == "" and 0 or parseMoney(text)
+    if copper then guard(Sell.setMin(id,copper)) else ns.print(L.sellMinTip) end
+    render()
+  end)
+  attachTip(ui.ruleMin,function() return L.sellMinTip end)
+  ui.ruleMode = button(392,418,176,function()
+    if state.itemRule and state.rule.id then guard(Sell.cycleItem(state.rule.id)) end
+  end)
+  ui.ruleNote = label(0, 450, CW, 58)
+  ui.ruleBack = button(0, 514, 240, function()
+    state.page = "main"
+    Win.applySize()
+  end)
+end
+
+local function renderRules()
+  local entry = state.rule
+  local group = entry.group or "other"
+  local name = L[Sell.GROUP_KEYS[group]]
+  local id = state.itemRule and entry.id or nil
+  state.scope = id or group
+  ui.title:SetText(L.sellRules)
+  ui.ruleName:SetText(entry.name or name)
+  setButtonText(ui.rulePrev, "<")
+  setButtonText(ui.ruleNext, ">")
+  setButtonText(ui.groupRule, name)
+  setButtonText(ui.itemRule, L.sellThisItem)
+  setEnabled(ui.itemRule, entry.id ~= nil)
+  markSelected(ui.groupRule, not id)
+  markSelected(ui.itemRule, id ~= nil)
+  ui.ruleHelp:SetText(L.sellRuleHelp)
+  ui.ruleMin:SetShown(id ~= nil)
+  ui.ruleMinLabel:SetShown(id ~= nil)
+  ui.ruleMode:SetShown(id ~= nil)
+  if id then
+    local rule = cfgRule(id)
+    ui.ruleMinLabel:SetText(L.sellMinLabel .. " (2g 50s)")
+    setBox(ui.ruleMin,rule.min and formatMoneyBox(rule.min) or "")
+    setButtonText(ui.ruleMode,L[Sell.MODE_KEYS[rule.mode]])
+  end
+  ui.ruleNote:SetText(ns.dbReadOnly and L.sellReadOnly or L.sellRuleNote)
+  setButtonText(ui.ruleBack, L.sellBtnBack)
+  local raw, effective = Sell.operation(state.scope), Sell.resolveOperation(group, id)
+  local labels = { keep = L.sellKeepStock, limit = L.sellLotLimit, strategy = L.sellPriceLabel, duration = L.sellDurationLabel }
+  for key, row in pairs(ui.fields) do
+    row.label:SetText(labels[key])
+    local function display(value)
+      if value == nil then return L.sellInherit end
+      if key == "strategy" then return strategyText(value) end
+      if key == "duration" then return L[Sell.DURATION_KEYS[value]] end
+      return tostring(value)
+    end
+    if row.edit then setBox(row.edit, tostring(raw[key] or ""))
+    else setButtonText(row.button, display(raw[key])) end
+    row.effective:SetText("= " .. display(effective[key]))
+  end
+end
+
 local function buildMain(frame)
   local m = ui.main
-  ui.intro = reg(m, makeText(frame, "intro"))
-  ui.intro:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -36)
-  ui.intro:SetWidth(CW)
+  ui.intro = reg(m, makeText(frame, "note"))
+  ui.intro:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 186, -34)
+  ui.intro:SetWidth(214)
   ui.intro:SetHeight(30)
   pcall(ui.intro.SetWordWrap, ui.intro, true)
-  pcall(ui.intro.SetMaxLines, ui.intro, 2)
+  ui.rulesButton = reg(m, newButton(frame, 178, 24, function()
+    if inCombat() then return end
+    state.rule, state.itemRule, state.page = nil, true, "rules"
+    chooseRule(0)
+    Win.applySize()
+    render()
+  end, "normal"))
+  ui.rulesButton:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -36)
+  attachTip(ui.rulesButton, function() return L.sellRuleHelp end)
+  ui.tradeDesk = reg(m, newButton(frame, 212, 24, function()
+    if not inCombat() and ns.TradeDesk and ns.TradeDesk.open then ns.TradeDesk.open() end
+  end, "normal"))
+  attachTip(ui.tradeDesk, function() return L.tradeDesk end)
+  ui.tradeDesk:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + CW - 212, -68)
 
   ui.status = reg(m, makeText(frame, "line"))
   ui.status:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -68)
-  ui.status:SetWidth(CW - 164)
+  ui.status:SetWidth(CW - 220)
   ui.status:SetHeight(30)
   pcall(ui.status.SetWordWrap, ui.status, true)
   pcall(ui.status.SetMaxLines, ui.status, 2)
@@ -138,7 +301,7 @@ local function buildMain(frame)
     Win.applySize()
     render()
   end, "normal"))
-  ui.settingsButton:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + CW - 156, -66)
+  ui.settingsButton:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + CW - 156, -36)
   attachTip(ui.settingsButton, function()
     return L.sellSettingsTip
   end)
@@ -195,12 +358,13 @@ local function buildMain(frame)
   ui.durButtons = {}
   for i = 1, 3 do
     local button = reg(m, newButton(frame, 46, 22, function()
-      guard(Sell.set("duration", i))
+      local entry = Sell.current()
+      if entry then guard(Sell.setOperation(entry.id, "duration", i)) end
       render()
     end, "small"))
     button:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 418 + (i - 1) * 50, -150)
     attachTip(button, function()
-      return L.sellDurationTip
+      return L.sellThisItem .. " · " .. L.sellDurationTip
     end)
     ui.durButtons[i] = button
   end
@@ -643,6 +807,7 @@ local function build()
   frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
   end)
+  buildRules(frame)
   buildMain(frame)
   buildSettings(frame)
   if type(UISpecialFrames) == "table" then
@@ -663,7 +828,7 @@ function Win.applySize()
   if not ui.frame then
     return
   end
-  local h = (state.page == "settings") and H_SET or (state.exOpen and H_OPEN or H_CLOSED)
+  local h = state.page == "rules" and H_CLOSED or (state.page == "settings") and H_SET or (state.exOpen and H_OPEN or H_CLOSED)
   ui.frame:SetSize(WIN_W, h)
   local scale = 1
   pcall(function()
@@ -733,7 +898,8 @@ local function renderCurrent(list)
   ui.durLabel:SetText(L.sellDurationLabel)
   for i, button in ipairs(ui.durButtons) do
     setButtonText(button, L[Sell.DURATION_KEYS[i]])
-    markSelected(button, cfg.duration == i)
+    markSelected(button, (entry and entry.operation.duration or cfg.duration) == i)
+    setEnabled(button, entry ~= nil and not busyPost)
   end
   if not shownEntry then
     ui.icon:Hide()
@@ -758,7 +924,16 @@ local function renderCurrent(list)
   ui.icon:SetTexture(shownEntry.icon)
   ui.icon:Show()
   nameText(ui.curName, shownEntry.quality, shownEntry.name or "?")
-  ui.curInfo:SetText(string.format(L.sellHave, shownEntry.count))
+  local op = entry.operation
+  local info = string.format(L.sellHave, entry.count) .. "  ·  " .. strategyText(op.strategy)
+  if ns.Ledger and type(ns.Ledger.stats) == "function" then
+    local ok, stats = pcall(ns.Ledger.stats, entry.id)
+    if ok and type(stats) == "table" then
+      local last = Compat.num(stats.lastPrice)
+      info = info .. "  ·  " .. string.format(L.sellLedger, Compat.num(stats.sold) or 0, Compat.num(stats.returned) or 0, last and money(last) or "–")
+    end
+  end
+  ui.curInfo:SetText(info)
   local plan = Sell.plan()
   setEnabled(ui.qtyEdit, plan ~= nil and plan.maxQty > 1 and not busyPost)
   setEnabled(ui.priceEdit, plan ~= nil and not busyPost)
@@ -782,6 +957,8 @@ local function renderCurrent(list)
       ui.hint:SetText(L.sellNoteOwn)
     elseif plan.note == "equal" then
       ui.hint:SetText(L.sellNoteEqual)
+    elseif plan.note == "normal" then
+      ui.hint:SetText(L.sellNormal .. " · " .. money(plan.price))
     elseif plan.note == "none" then
       ui.hint:SetText(L.sellNoteNone)
     elseif Sell.unit() > 1 then
@@ -803,6 +980,9 @@ local function renderMain()
   local bs = Sell.buttonState()
   ui.title:SetText(L.sellTitle)
   ui.intro:SetText(L.sellIntro)
+  setButtonText(ui.rulesButton, L.sellRules)
+  setButtonText(ui.tradeDesk, L.tradeDesk)
+  setEnabled(ui.tradeDesk, ns.TradeDesk and type(ns.TradeDesk.open) == "function")
   setButtonText(ui.settingsButton, L.sellBtnSettings)
   ui.status:SetText(statusText(list, bs))
   renderCurrent(list)
@@ -987,7 +1167,10 @@ render = function()
   end
   showList(ui.main, state.page == "main")
   showList(ui.set, state.page == "settings")
-  if state.page == "settings" then
+  showList(ui.rules, state.page == "rules")
+  if state.page == "rules" then
+    renderRules()
+  elseif state.page == "settings" then
     renderSettings()
   else
     renderMain()
@@ -1005,6 +1188,7 @@ function Win.render()
 end
 
 function Win.open()
+  if ns.TradeDesk then ns.TradeDesk.hide() end
   if inCombat() then
     ns.print(L.goalErrCombat)
     return false

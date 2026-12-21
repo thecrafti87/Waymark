@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.32.0"
+ns.version = "0.35.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -543,6 +543,7 @@ local function showHelp()
   ns.print(L.helpLoot)
   ns.print(L.helpCliff)
   ns.print(L.helpSell)
+  ns.print("/goalhub handel · /goalhub trade — " .. L.tradeDesk)
   ns.print(L.helpHelp)
 end
 
@@ -584,6 +585,8 @@ function ns.handleSlash(message)
   elseif word == "klippe" or word == "cliff" then
     -- 0.31.0: Klippen-Hilfe für Jäger (PetCliff.lua): Zustand, Klippe merken oder vergessen, an oder aus
     ns.PetCliff.command(string.match(tostring(message or ""), "^%s*%S+%s+(%S+)"))
+  elseif word == "handel" or word == "trade" then
+    ns.TradeDesk.open()
   elseif word == "verkaufen" or word == "sell" then
     -- 0.32.0: das Fenster "Schnell verkaufen" (SellWindow.lua); es stellt nie von selbst ein
     ns.SellWindow.toggle()

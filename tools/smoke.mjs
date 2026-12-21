@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.32.0");
+  same("Version", env.ev("ns.version"), "0.35.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.32\.0 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.35\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -986,7 +986,7 @@ function zusatzStatisch() {
   same("toc: OptionalDeps", tocHeaders["OptionalDeps"], "RXPGuides, Questie, Auctionator, Pawn");
   const expected = ["Locale.lua", "Locale/frFR.lua", "Locale/esES.lua", "Locale/ruRU.lua", "Locale/ptBR.lua", "Compat.lua", "Theme.lua", "Skin.lua", "Core.lua", "Diagnose.lua", "Snapshot.lua", "XpSources.lua", "Auction/Prices.lua", "Auction/Materials.lua", "Treasures/Engine.lua",
     "Treasures/Weights.lua", "Gear.lua", "Treasures/GearUpgrade.lua", "Treasures/QuestStarter.lua", "Treasures/Recipes.lua", "Treasures/Materials.lua",
-    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Auction/Sell.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Goals/RepOffer.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "PetCliff.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/SellWindow.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
+    "Treasures/Valuables.lua", "Treasures/Obsolete.lua", "Goals/Engine.lua", "Goals/RaidReady.lua", "Goals/Profession.lua", "Goals/Gold.lua", "Data/Factions.lua", "Data/Calendar.lua", "Data/Library.lua", "Data/Vendors.lua", "Data/Places.lua", "Data/ProfessionRoutes.lua", "Professions/Route.lua", "Goals/Reputation.lua", "Goals/Battlegrounds.lua", "Goals/RepGains.lua", "Goals/AltLevel.lua", "Goals/GoldFarm.lua", "Goals/Level.lua", "Goals/Items.lua", "Goals/QuestChain.lua", "Goals/Quest.lua", "Goals/Spell.lua", "Goals/Honor.lua", "Goals/Social.lua", "Goals/Raid.lua", "Goals/Free.lua", "Goals/GearSet.lua", "Goals/Supply.lua", "Goals/Needs.lua", "Goals/Guide.lua", "Goals/Share.lua", "Farm/Session.lua", "Goals/Eta.lua", "Bridges.lua", "Actions/Dock.lua", "Auction/Scan.lua", "Auction/Sell.lua", "Actions/Shopping.lua", "Actions/Merchant.lua", "Actions/Mail.lua", "Actions/Bank.lua", "Actions/Tooltip.lua", "Actions/Toast.lua", "Goals/RepOffer.lua", "Actions/Waypoint.lua", "Reminders/Engine.lua", "Reminders/Mail.lua", "Reminders/Cooldowns.lua", "Reminders/Lockouts.lua", "Reminders/Upkeep.lua", "Reminders/Ammo.lua", "PetCliff.lua", "Reminders/AmmoMemory.lua", "Places.lua", "Actions/AmmoBuyer.lua", "Actions/WhisperColors.lua", "LootRolls.lua", "Reminders/XpBuffs.lua", "Timing.lua", "Planner.lua", "Tracker.lua", "Farm/Supplies.lua", "Farm/Tiny.lua", "Hub.lua", "Character.lua", "GoalBar.lua", "GoalWizard.lua", "GearPlanner.lua", "SupplyWindow.lua", "ShareWindow.lua", "Farm/Page.lua", "Auction/SellWindow.lua", "Auction/Ledger.lua", "Auction/MarketWatch.lua", "Farm/Advisor.lua", "Auction/TradeDesk.lua", "Auction/Page.lua", "Auction/Today.lua", "Professions/Spots.lua", "Professions/Today.lua", "Fieldbook.lua", "Farm/Journal.lua", "Showcase.lua"];
   same("toc: Dateien in der vorgesehenen Reihenfolge", tocFiles, expected);
   ok("toc: jede Datei existiert", tocFiles.every((f) => fs.existsSync(path.join(addonDir, f))));
   const onDisk = [];
@@ -9276,7 +9276,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.32.0", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.35.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9442,7 +9442,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.32.0", env.ev("ns.version"), "0.32.0");
+  same("E1 Version 0.35.0", env.ev("ns.version"), "0.35.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9937,7 +9937,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.32.0", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.35.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -16555,7 +16555,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.32.0", "0.32.0"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.35.0", "0.35.0"]);
   env.clean("G6");
 }
 
@@ -20574,7 +20574,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.32.0", env.ev("ns.version"), "0.32.0");
+  same("P151: Version 0.35.0", env.ev("ns.version"), "0.35.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
@@ -24054,7 +24054,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.32\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.35\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
@@ -24794,6 +24794,274 @@ function x33Kit(env) {
 }
 
 // X33: Liste, Gruppen, Ausnahmen, Verkaufsschutz, Ablauf mit Kupfer und Silber, Gegenstände, Vorrat
+function ablauf_Handel(env) {
+  const {fresh,done,noErrors,posts} = x33Kit(env);
+  const e=fresh(null,{prices:false});
+  e.exec(`for i,v in ipairs({10000,12000,500000,2000}) do
+    ns.Prices.commit({[7001]=v},{[7001]=30},time()-(4-i)*86400,1,nil,"f")
+    ns.Prices.flush()
+  end
+  local t=ns.TradeDesk
+  tradeUI=t.ui
+  function press(b) b._scripts.OnClick(b) end
+  press(ns.Scan.dock.trade)`);
+  same("Handel geöffnet",e.ev("tradeUI.frame:IsShown()"),true);
+  same("Schnäppchen",e.ev("tradeUI.rows[1].entry.reference"),12000);
+  e.exec("press(tradeUI.rows[1].edit) tradeUI.price:SetText('20s') press(tradeUI.save)");
+  same("Preisalarm",e.ev("{tradeUI.rows[1].entry.target,tradeUI.rows[1].entry.hit}"),[2000,true]);
+  e.exec("ns.TradeDesk.afterScan() ns.TradeDesk.afterScan()");
+  same("Nur eine Meldung je Scan", (e.chat().match(/neue Preisalarme/g)||[]).length,1);
+  e.exec("press(tradeUI.rows[1].remove)");
+  same("Entfernt", e.ev("#ns.TradeDesk.evaluate(false).alerts"),0);
+  e.exec(`local rec=ns.db.chars[ns.charKey()]
+    rec.ledger={[ns.Prices.marketKey()]={{id=7001,name="Cloth",money=0,expires=time()+800}}}
+    rec.farm={sessions={{acc=600,state="ended",zsecs={West=600},coins=400,coinsZ={West=400},
+      loot={[7001]={id=7001,name="Cloth",count=10,unit=50000,zones={West=10}}}},
+      {acc=40,state="ended",zsecs={East=40},coins=500000,coinsZ={East=500000}}}}
+    ns.Farm.invalidate()
+    press(tradeUI.tabs[5])`);
+  same("Kurze Runden nicht hochrechnen",e.ev("#ns.Advisor.rank()"),1);
+  same("Sicheres Gold",e.ev("tradeUI.rows[1].entry.cashHour"),2400);
+  ok("Rückläufer mindern Prognose", e.ev("tradeUI.rows[1].entry.perHour < 116400 and tradeUI.rows[1].entry.perHour > 2400 and tradeUI.rows[1].entry.weighted == 1"));
+  e.exec(`for _,lang in ipairs({"de","en","fr","es","pt","ru"}) do
+    ns.setLanguage(lang)
+    for _,b in ipairs(tradeUI.tabs) do press(b) end
+  end
+  press(tradeUI.sell) press(ns.SellWindow.ui.tradeDesk)`);
+  same("Verkauf zu, Handel offen",e.ev("{ns.SellWindow.isOpen(),tradeUI.frame:IsShown()}"),[false,true]);
+  same("Keine Auktion angelegt",posts(e),[]);
+  e.exec("Mock.setCombat(true)");
+  same("Im Kampf geschlossen",e.ev("tradeUI.frame:IsShown()"),false);
+  e.exec("Mock.setCombat(false)");
+  noErrors(e,"Handel");
+  done(e,"Handel");
+  env.clean("Handel");
+}
+
+function ablauf_markt(env) {
+  const { fresh, done } = x33Kit(env);
+  const e = fresh(null, { prices: false });
+  e.exec(`local p = ns.Prices
+    for i, v in ipairs({1000, 100000, 900, 200}) do
+      p.commit({[7001]=v,[7002]=v,[7003]=v,[7004]=v,[7007]=v},
+        {[7001]=12,[7002]=5,[7003]=1,[7004]=8,[7007]=20}, time()-(4-i)*86400, 1, nil,
+        "p")
+      p.flush()
+    end
+    C_AuctionHouse.GetNumOwnedAuctions=function() return 4 end
+    C_AuctionHouse.GetOwnedAuctionInfo=function(i)
+      return { itemKey={itemID=({7001,7002,7007,7004})[i]}, quantity=2, status=i==4 and 1 or 0,
+        buyoutAmount=i==2 and 400 or 800 }
+    end
+    function testMarket(opts)
+      return ns.MarketWatch.evaluate({[7001]={price=200,direction="down"},[7003]={price=199,direction="up"}},
+        {items={{id=7001,count=5}},excluded={{id=7004,reason="min"}}},{[7001]="vendor"},opts)
+    end
+    marketResult=testMarket()`);
+  same("Markt Median, Stichprobe und Netto je Stück", e.ev("{marketResult.status, #marketResult.deals, marketResult.deals[1].reference, marketResult.deals[1].days, marketResult.deals[1].saving}"), ["ok",2,1000,3,750]);
+  same("Markt nur fremdes Unterbieten, keine Ausrüstung", e.ev("{#marketResult.undercuts,marketResult.undercuts[1].id,marketResult.undercuts[1].difference}"), [1,7001,200]);
+  same("Markt beide Preisziele und Schutz", e.ev("{#marketResult.alerts,marketResult.recovered[1].reason,marketResult.protected[7004]}"), [2,"vendor","min"]);
+  same("Markt Schwellen", e.ev("{#testMarket({discount=90}).deals,#testMarket({minSaving=751}).deals,#testMarket({discount=80,minSaving=750}).deals}"), [0,0,2]);
+  same("Markt erlaubte Alarme", e.ev("{ns.MarketWatch.comparable(7001),ns.MarketWatch.comparable(7007),ns.MarketWatch.comparable(nil)}"), [true,false,false]);
+  e.exec(`local w, p = ns.MarketWatch, ns.Prices
+    local sell = {items={{id=7002,count=2}},excluded={}}
+    local targets = {[7002]={price=200,direction="up"}}
+    ownResult = w.evaluate(targets,sell,{[7002]="min"})
+    local visit = p.visitScan
+    visited, historySize, ahReads = 0, 0, 0
+    p.visitScan = function(fn,age,ids)
+      return visit(function(id,price,qty,hist,day)
+        visited, historySize = visited+1, historySize+#hist
+        fn(id,price,qty,hist,day)
+      end,age,ids)
+    end
+    C_AuctionHouse.GetNumOwnedAuctions=function() ahReads=ahReads+1 return 0 end
+    quick = w.evaluate({[7001]={price=200,direction="down"}},sell,{[7002]="min"},{alertsOnly=true})
+    w.evaluate(nil,nil,nil,{alertsOnly=true})
+    p.visitScan = visit`);
+  same("Markt eigener Mindestpreis zählt", e.ev("{ownResult.alerts[1].id,ownResult.recovered[1].id}"), [7002,7002]);
+  same("Markt Schnellprüfung nur Ziel und Rückkehrer", e.ev("{quick.alerts[1].id,quick.recovered[1].id,#quick.deals,#quick.undercuts,visited,historySize,ahReads}"), [7001,7002,0,0,2,2,0]);
+  e.exec("Mock.setCombat(true)");
+  same("Markt keine Klassenprüfung im Kampf", e.ev("ns.MarketWatch.comparable(7001)"), false);
+  same("Markt Kampf", e.ev("testMarket().status"), "combat");
+  e.exec("Mock.setCombat(false)");
+  e.advance(3602);
+  same("Markt veraltet", e.ev("testMarket().status"), "stale");
+  done(e, "ablauf_markt");
+  env.clean("ablauf_markt");
+}
+
+// X33: Liste, Gruppen, Ausnahmen, Verkaufsschutz, Ablauf mit Kupfer und Silber, Gegenstände, Vorrat
+function ablauf_bilanz(env) {
+  env.boot();
+  env.advance(2);
+  env.exec(`
+    Mock.world.mail = {}
+    AUCTION_EXPIRED_MAIL_SUBJECT = "Ende: %s"
+    local name = Mock.items[6001].name
+    for i = 1, 3 do Mock.addMail({ money = 195 }) end
+    Mock.addMail({ sender = "Auction House", subject = "Ende: " .. name, items = {{ id = 6001 }} })
+    Mock.addMail({ sender = "Test", subject = "Ende: " .. name, items = {{ id = 6001 }} })
+    Mock.invoices = 0
+    function GetInboxInvoiceInfo(i)
+      Mock.invoices = Mock.invoices + 1
+      if i <= 3 then
+        return i == 3 and "seller_temp_invoice" or "seller", name, nil, 200, 300, 5, 10, 0, 0, 0, 2
+      end
+    end
+    Mock.sale = "name:" .. name
+    Mock.openMail()
+    Mock.closeMail()
+    Mock.openMail()
+  `);
+  ok("Bilanz: Rechnung tatsächlich gelesen", env.ev("Mock.invoices > 0"));
+  const state = () => env.ev("(function() local s = ns.Ledger.stats(Mock.sale) local r = ns.Ledger.stats(6001) return { #ns.Ledger.list(), s.sold, s.lastPrice or 0, r.returned, r.sold } end)()");
+  same("Bilanz: zwei gleiche Rechnungen, nur echte Retoure, kein Raten", state(), [2, 2, 100, 1, 0]);
+  env.exec("Mock.before = Mock.invoices Mock.setCombat(true) Mock.fire('MAIL_INBOX_UPDATE')");
+  same("Bilanz: im Kampf leer", state(), [0, 0, 0, 0, 0]);
+  same("Bilanz: im Kampf keine Rechnungen gelesen", env.ev("Mock.invoices == Mock.before"), true);
+  env.exec("Mock.setCombat(false) Mock.closeMail() Mock.fire('MAIL_INBOX_UPDATE')");
+  same("Bilanz: nach Kampf unverändert", state(), [2, 2, 100, 1, 0]);
+  env.exec("local market = ns.Prices.marketKey ns.Prices.marketKey = function() return 'Test|Test' end Mock.other = #ns.Ledger.list() ns.Prices.marketKey = market");
+  same("Bilanz: anderer Markt", env.ev("Mock.other"), 0);
+  env.exec(`
+    local key = ns.charKey
+    ns.charKey = function() return "Test" end
+    Mock.other = #ns.Ledger.list()
+    ns.charKey = key
+    Mock.world.mail = {}
+    Mock.addMail({ money = 196 })
+    function GetInboxInvoiceInfo()
+      return "seller", Mock.link(6001), nil, 201, 300, 5, 10, 0, 0, 0, 2
+    end
+    Mock.openMail()
+    Mock.closeMail()
+  `);
+  same("Bilanz: anderer Charakter", env.ev("Mock.other"), 0);
+  same("Bilanz: Link und Retoure zusammen, kein gerundeter Preis", state(), [2, 2, 100, 1, 1]);
+  same("Bilanz: Stückpreis unklar", env.ev("ns.Ledger.stats(6001).lastPrice == nil"), true);
+  same("Bilanz: netto ohne Kaution, Gleichstand unterbricht Serie",
+    env.ev("{ ns.Ledger.stats(Mock.sale).net, ns.Ledger.stats(6001).net, ns.Ledger.stats(6001).streak }"), [380, 191, 0]);
+  env.exec(`
+    local name = Mock.items[6001].name
+    C_Item = C_Item or {}
+    local instant, info = C_Item.GetItemInfoInstant, C_Item.GetItemInfo
+    function C_Item.GetItemInfoInstant(text)
+      if text == name or text == "Anderes" then return 6001 end
+      if instant then return instant(text) end
+    end
+    function C_Item.GetItemInfo(id)
+      if id == 6001 then return name, Mock.link(id), 1, 1, 1, "", "", 20, "" end
+      if info then return info(id) end
+    end
+    Mock.world.mail = {}
+    for i = 1, 5 do Mock.addMail({ sender = "Auction House", money = i == 3 and 999 or 385, daysLeft = 7 }) end
+    for _, days in ipairs({ 9, 7.001, 6, 8 }) do
+      Mock.addMail({ sender = "Auction House", subject = "Ende: " .. name, items = {{ id = 6001 }}, daysLeft = days })
+    end
+    function GetInboxInvoiceInfo(i)
+      if i == 4 then return "seller", "Unklar", nil, 400, 900, nil, 20, 0, 0, 0, 4 end
+      if i <= 5 then
+        return "seller", i == 2 and "Anderes" or name, nil, 400, 900, 5, 20, i == 5 and 385 or 0, 13, 57, 4, true
+      end
+    end
+    Mock.openMail()
+    Mock.closeMail()
+    Mock.openMail()
+    Mock.closeMail()
+    C_Item.GetItemInfoInstant, C_Item.GetItemInfo = instant, info
+  `);
+  same("Bilanz: nur bestätigte Ware, passende Auszahlung, spätere Retouren",
+    env.ev("(function() local s = ns.Ledger.stats(6001) return { s.sold, s.returned, s.streak, s.net, s.lastPrice } end)()"),
+    [2, 5, 2, 571, 100]);
+  same("Bilanz: Liste wie Einzelabfrage",
+    env.ev("(function() for _, s in ipairs(ns.Ledger.list()) do if s.id == 6001 then return {s.net, s.streak} end end end)()"), [571, 2]);
+  same("Bilanz: Namensabweichung bleibt separat, fehlende Kaution bleibt unbekannt",
+    env.ev("{ns.Ledger.stats('name:Anderes').sold, ns.Ledger.stats('name:Unklar').sold, ns.Ledger.stats('name:Unklar').net == nil}"), [1, 1, true]);
+  env.exec(`
+    Mock.world.mail = {}
+    Mock.addMail({ sender = "Auction House", money = 385, daysLeft = 10 })
+    local name = Mock.items[6001].name
+    function GetInboxInvoiceInfo()
+      return "seller", "|Hitem:99123:0|h[" .. name .. "]|h", nil, 400, 900, 5, 20, 0, 0, 0, 4
+    end
+    Mock.openMail()
+    Mock.closeMail()
+  `);
+  same("Bilanz: zweite ID mit identischem Namen trennt die Sammelzeile wieder ab",
+    env.ev("{ns.Ledger.stats(Mock.sale).sold, ns.Ledger.stats(6001).sold, ns.Ledger.stats(99123).sold}"), [3, 1, 1]);
+  env.clean("ablauf_bilanz");
+}
+
+// X33: Liste, Gruppen, Ausnahmen, Verkaufsschutz, Ablauf mit Kupfer und Silber, Gegenstände, Vorrat
+function ablauf_verkauf(env) {
+  const { fresh, ready, plan, click, posts, done, noErrors, noViolations, reasons } = x33Kit(env);
+  const bags = "Mock.put(0, 1, 7001, 17) Mock.put(0, 2, 7001, 23)";
+  const e = fresh(null, { bags });
+  e.exec(`local S = ns.Sell
+    S.setOperation("cloth", "keep", 15)
+    S.setOperation("cloth", "limit", 20)
+    S.setOperation("cloth", "duration", 3)
+    S.setOperation("cloth", "strategy", "equal")
+    ns.Ledger = { stats = function(id) return { sold = 7, returned = 2, lastPrice = 400 } end }
+    ns.TradeDesk.open = function() Mock.desk = true end`);
+  ready(e);
+  same("Gruppe", [plan(e).qty, plan(e).price], [20, 390]);
+  e.exec(`local u = ns.SellWindow.ui
+    u.tradeDesk._scripts.OnClick(u.tradeDesk)
+    u.rulesButton._scripts.OnClick(u.rulesButton)`);
+  same("Regeln und Handelszentrale", e.ev("{ Mock.desk, ns.SellWindow.state.scope }"), [true, 7001]);
+  e.exec(`local u = ns.SellWindow.ui
+    local m = u.ruleMin
+    m._scripts.OnEditFocusGained(m)
+    m:SetText("3s")
+    m._scripts.OnEditFocusLost(m)
+    local b = u.fields.keep.edit
+    b._scripts.OnEditFocusGained(b)
+    b:SetText("18")
+    b._scripts.OnEditFocusLost(b)
+    u.fields.duration.button._scripts.OnClick(u.fields.duration.button)`);
+  same("Mindestpreis direkt in der Verkaufsregel", e.ev("ns.Sell.config().items[7001].min"),300);
+  same("Eingabefeld und Dauer für den Gegenstand", e.ev("{ ns.Sell.operation(7001).keep, ns.Sell.plan().duration }"), [18, 1]);
+  e.exec(`local u = ns.SellWindow.ui
+    ns.Sell.setOperation(7001, "keep", nil)
+    ns.Sell.setOperation(7001, "duration", nil)
+    u.fields.strategy.button._scripts.OnClick(u.fields.strategy.button)
+    u.ruleBack._scripts.OnClick(u.ruleBack)
+    ns.Sell.setOperation(7001, "limit", 0)
+    ns.Sell.setOperation(7001, "strategy", "normal")
+    ns.Sell.setInputQty(99)`);
+  same("Reserve einmal über beide Stapel, Scanpreis", [plan(e).maxQty, plan(e).price], [25, 400]);
+  e.exec("ns.Sell.setOperation(7001, 'limit', nil) ns.SellWindow.render()");
+  same("Vererbung ohne automatischen Verkauf", [plan(e).qty, posts(e)], [20, []]);
+  click(e);
+  e.advance(0.5);
+  same("Ein Posten mit Gruppenlaufzeit", posts(e), [[7001, 20, 400, 3]]);
+  noErrors(e, "Regeln");
+  noViolations(e, "Regeln");
+  done(e, "Regeln");
+
+  const q = fresh(null, { bags });
+  q.exec("ns.Sell.setOperation(7001, 'keep', 15)");
+  ready(q);
+  q.exec("Mock.put(0, 2, 7001, 15)");
+  click(q);
+  same("32 reichen für 25, aber nicht mit Reserve", posts(q), []);
+  q.exec("ns.Sell.setOperation('cloth', 'limit', 1)");
+  same("Mindestwert gilt auch nach Begrenzung", reasons(q)[7001], "lot");
+  q.exec("ns.Sell.setOperation(7001, 'strategy', 'normal') ns.Sell.setOperation(7001, 'limit', 0) ns.Sell.setMin(7001, 401)");
+  same("Normalpreis umgeht keinen Mindestpreis", reasons(q)[7001], "min");
+  noErrors(q, "Reserve");
+  noViolations(q, "Reserve");
+  done(q, "Reserve");
+  const low = fresh(null,{bags});
+  low.exec("ns.Sell.setOperation(7001,'strategy','normal') ns.Sell.setMin(7001,395) ns.SellWindow.open()");
+  low.advance(1);
+  same("Einbruch unter Mindestpreis sperrt auch beim Normalpreis", [reasons(low)[7001],posts(low)], ["live",[]]);
+  done(low,"Normalpreis und Markt");
+  env.clean("ablauf_verkauf");
+}
+
 function ablaufX33_SchnellVerkaufen(env) {
   const { LANGS, ITEMS, CLEAR, BAGS, SMALL, PRICES, COMMODITY, OFFERS, ahOpts, fresh, done, nn, list, ids, excl, reasons, phase, btn, bigText, click, calls, posts, plan, open, ready, noErrors, noViolations, settingsPage, mainPage } = x33Kit(env);
 
@@ -25779,6 +26047,10 @@ const PLAN = [
   [ablaufX30_Marken, BOTH],
   [ablaufX31_RufZielVorschlag, BOTH],
   [ablaufX32_KlippenHilfe, BOTH],
+  [ablauf_Handel, BOTH],
+  [ablauf_markt, BOTH],
+  [ablauf_bilanz, BOTH],
+  [ablauf_verkauf, BOTH],
   [ablaufX33_SchnellVerkaufen, BOTH],
   [ablaufX33b_Preisregel, BOTH],
   [ablaufX33c_Fehlerfaelle, BOTH],

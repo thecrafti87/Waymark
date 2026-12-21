@@ -421,6 +421,7 @@ local function finish()
     if ns.Treasures then
       ns.Treasures.invalidate()
     end
+    ns.schedule("deskScan", 0.1, ns.TradeDesk.afterScan)
   end, st.mode == "fast" and "f" or "p") -- der Weg steht im Verlaufseintrag: Trends vergleichen nur Scans desselben Wegs
   st.phase, st.count, st.seconds = "done", count, seconds
   st.price, st.qty, st.top, st.topKey, st.vprice, st.vqty = nil, nil, nil, nil, nil, nil
@@ -1006,7 +1007,7 @@ end)
 -- Das kleine Feld am Auktionshaus
 ---------------------------------------------------------------------------
 
-local DOCK_W, DOCK_H = 340, 220 -- 0.11.2: drei Zeilen Erklärtext und unten die Zeile "Ziehen zum Verschieben"; 0.17.2: dazu die Zeile, welcher Weg gilt
+local DOCK_W, DOCK_H = 340, 246 -- 0.11.2: drei Zeilen Erklärtext und unten die Zeile "Ziehen zum Verschieben"; 0.17.2: dazu die Zeile, welcher Weg gilt
 
 -- 0.11.2: Die Stelle, an die der Nutzer den Kasten gezogen hat ({ point, x, y, rel }, relativ zu UIParent), liegt in den Einstellungen.
 local ANCHORS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true, RIGHT = true, BOTTOMLEFT = true, BOTTOM = true,
@@ -1095,8 +1096,12 @@ local function buildDock()
   dock.sellButton:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -160 - py)
   -- 0.11.2: der Kasten lässt sich verschieben (Ziehen mit der linken Maustaste auf seiner Fläche, nicht auf dem Knopf); Rechtsklick stellt den
   -- Standardplatz wieder her. Nie im Kampf.
+  dock.trade = Theme.button(frame, DOCK_W - 2 * px, 22, Act.click(function()
+    ns.safe("scan:trade", ns.TradeDesk.open)
+  end), "normal")
+  dock.trade:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -186 - py)
   dock.hint = Theme.text(frame, "note")
-  dock.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -190 - py)
+  dock.hint:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -216 - py)
   dock.hint:SetWidth(DOCK_W - 2 * px)
   dock.hint:SetHeight(24)
   pcall(dock.hint.SetWordWrap, dock.hint, true)
@@ -1217,6 +1222,7 @@ local function doRefreshDock(retry)
   setButton(dock.button, running and L.goldBtnCancel or L.goldBtnScan)
   Compat.callMethod(dock.button, "SetEnabled", running or Scan.canStart())
   local count = (ns.Sell and ns.Sell.count and ns.Sell.count()) or 0
+  setButton(dock.trade, L.tradeDesk)
   setButton(dock.sellButton, string.format(L.sellDockButton, count))
   dock.frame:Show()
 end

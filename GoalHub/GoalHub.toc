@@ -8,7 +8,7 @@
 ## Notes-ruRU: Твои цели на сегодня и надолго, золото в час при фарме и то, что можно убрать из сумок.
 ## Notes-ptBR: Suas metas de hoje e de longo prazo, o ouro por hora ao farmar e o que pode sair das suas bolsas.
 ## Notes-ptPT: As suas metas de hoje e de longo prazo, o ouro por hora ao farmar e o que pode sair das suas bolsas.
-## Version: 0.32.0
+## Version: 0.35.0
 ## Author: BeZi-Film
 ## X-License: All Rights Reserved
 ## SavedVariables: GoalHubDB
@@ -108,6 +108,10 @@ SupplyWindow.lua
 ShareWindow.lua
 Farm\Page.lua
 Auction\SellWindow.lua
+Auction\Ledger.lua
+Auction\MarketWatch.lua
+Farm\Advisor.lua
+Auction\TradeDesk.lua
 Auction\Page.lua
 Auction\Today.lua
 Professions\Spots.lua

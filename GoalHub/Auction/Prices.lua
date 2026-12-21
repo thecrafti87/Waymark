@@ -122,13 +122,13 @@ local function num0(n)
 end
 
 -- Text (oder die alte Zahlenliste) -> price, qty, stamp, hist (Liste von { Tag, Preis }, älteste zuerst); nil bei Unbrauchbarem
-local function decode(e)
+local function decode(e, latestOnly)
   if type(e) == "table" then
     if type(e[1]) ~= "number" then
       return nil
     end
     local hist = {}
-    for i = 4, #e - 1, 2 do
+    for i = latestOnly and math.max(4, #e - 1) or 4, #e - 1, 2 do
       if type(e[i]) == "number" and type(e[i + 1]) == "number" then
         hist[#hist + 1] = { e[i] - DAY_BASE, e[i + 1], "p" }
       end
@@ -145,6 +145,7 @@ local function decode(e)
     return nil
   end
   local hist = {}
+  if latestOnly then tail = string.match(tail or "", "[^,]+$") end
   for day, price, way in string.gmatch(tail or "", "(%-?%d+):(%-?%d+%.?%d*)(%a?)") do
     hist[#hist + 1] = { tonumber(day), tonumber(price), way == "f" and "f" or "p" }
   end
@@ -380,6 +381,26 @@ end
 -- Ein neuer Scan beendet vorher einen noch laufenden (Prices.flush).
 local COMMIT_SLICE = 2000
 local job -- der gerade laufende Übertrag { m, ids, at, price, qty, stamp, day, seconds, count, done }
+
+-- Nur abgeschlossene Scans. Der Aufrufer erhält eine frische Historie mit relativen Tagesnummern.
+-- Mit Auswahl (ID -> true) nur diese IDs und jeweils den letzten Tageswert lesen.
+function Prices.visitScan(visitor, maxAge, selection)
+  if ns.inCombat() then return "combat" end
+  if job then return "busy" end
+  local m = market(false)
+  local stamp = m and m.scanned
+  if type(stamp) ~= "number" or stamp <= 0 then return "missing" end
+  local age = now() - stamp
+  if age < 0 or age > maxAge then return "stale", stamp, age end
+  local day = Prices.dayNumber(stamp) - DAY_BASE
+  for id in pairs(selection or m.items) do
+    local price, qty, seen, hist = decode(m.items[id], selection ~= nil)
+    if seen == stamp and price and price > 0 and hist and hist[#hist] and hist[#hist][1] == day then
+      visitor(id, price, qty, hist, day)
+    end
+  end
+  return "ok", stamp, age
+end
 
 local function trimToLimit(m)
   local total = 0

@@ -4,6 +4,23 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.35.0 – 21.12.2026 – Farmberater und Handelszentrale
+
+- Die drei Ausbaustufen 0.33 bis 0.35 kommen zusammen. Die Handelszentrale öffnet sich am AH, aus „Schnell verkaufen“ oder mit `/goalhub handel`.
+- Der Farmberater vergleicht eigene Runden ab fünf Minuten je Gebiet und zeigt einen Tipp für 30 Minuten. Er trennt direktes Gold von geschätzter Beute. Rückläufer und niedrigere Verkaufspreise mindern den Schätzwert. Eigene Preise haben Vorrang. Unklare Ausrüstungsvarianten zählen zum Händlerpreis.
+- Alle drei Stufen sind außerhalb des Spiels geprüft. Postbelege, eigene AH-Angebote und das Einstellen müssen in Forever noch bestätigt werden.
+
+## 0.34.0 – 21.12.2026 – Schnäppchen, Unterbietungen und Alarme
+
+- Schnäppchen starten bei mindestens 50 % Rabatt und 10 Silber Abstand je Stück nach angenommener Gebühr. Beide Grenzen sind einstellbar. Vergleich mit dem unteren Median aus mindestens drei früheren Scan-Tagen derselben Art innerhalb von 14 Tagen. Nur Scans der letzten Stunde und mindestens drei Stück im Markt zählen. Das ist keine Zusage für die verfügbare Menge zum angezeigten Preis.
+- „Unterboten“ vergleicht geladene eigene Sofortkäufe mit dem Scan. Bei beiden Listen erscheinen bis zu 100 Treffer. Ausrüstung mit möglichen Varianten bleibt außen vor.
+- Ein Preisalarm pro Ware meldet beim Scan neu erreichte Ober- oder Untergrenzen. Wieder verkäufliche Waren nach einem Preissturz erscheinen ebenfalls unter „Preisalarme“. Keine Käufe, Gebote oder Abbrüche.
+
+## 0.33.0 – 21.12.2026 – Verkaufsregeln und Verkaufsbilanz
+
+- „Verkaufsregeln“ steuert Bestand, maximale Menge je Posten, Preis und Laufzeit je Gruppe oder Gegenstand. Eigene Werte ersetzen nur die gewählten Gruppenwerte. Für einen Gegenstand kannst du den Mindestpreis und die Ausnahme direkt setzen. Der Verkaufsschutz bleibt aktiv.
+- Die Bilanz zählt erkannte Verkäufe und Rückläufer aus bis zu 500 Belegen je Charakter und Markt. Ab drei Rückläufern in Folge hebt sie Ladenhüter hervor. Die letzte Stückpreisanzeige setzt einen eindeutigen Beleg voraus. Gebühren sind abgezogen, verlorene Kautionen fehlen. Ohne eindeutige Nummer bleiben Verkäufe getrennt nach Name. Identische Briefe mit ähnlichem Ablaufzeitpunkt können zu niedrig gezählt werden.
+
 ## 0.32.0 – 20.12.2026 – Schnell verkaufen am Auktionshaus
 
 - Neuer Knopf „Schnell verkaufen“ im Kasten „GoalHub: Preise“ am Auktionshaus (oder `/goalhub verkaufen`): eine fertige Verkaufsliste aus deinen Taschen. Menge, Preis und Dauer sind ausgefüllt. Ein Klick stellt genau einen Posten ein und holt den nächsten.
