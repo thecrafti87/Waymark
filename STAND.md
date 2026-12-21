@@ -2,7 +2,7 @@
 
 Ziel: WoW-Addon für World of Warcraft: Forever (Interface 16001), das Ziele, Farmrunden und Taschen in einem Fenster bündelt.
 Version: 0.35.0 ist in WoW Forever installiert und bündelt 0.33 (Verkaufsregeln und Bilanz), 0.34 (Marktbeobachtung) und 0.35 (Farmberater). Spieltest offen.
-Zweig: `codex/handel` lokal. GitHub steht auf 0.32.0, letztes Release v0.30.0 (Vorabversion). ZIP nur über PowerShell bauen.
+Zweige: `main` und `feat/0.7.0-modern-warm` auf GitHub mit 0.35.0, letztes Release v0.30.0 (Vorabversion). ZIP nur über PowerShell bauen.
 
 ## Läuft
 - Fertig. Alle 453 Abläufe in 18 parallelen Gruppen fehlerfrei, Lua 5.1 und sechs Sprachen geprüft. Alle 128 Dateien im Spielordner abgeglichen.
@@ -13,7 +13,7 @@ Zweig: `codex/handel` lokal. GitHub steht auf 0.32.0, letztes Release v0.30.0 (V
 3. `/goalhub diagnose` ansehen: `auction:sell` (Funktionen, Kupfer, Fehlercode), `pet:cliff`, `rep:gains` (`currencies` über 0 heißt: Marken sind eine Währung), `rep:offer`.
 
 ## Offen für Benni
-- Keine Freigabe für Push oder Release von 0.35.0.
+- Spieltest von 0.35.0 steht aus. Kein neues GitHub-Release angelegt.
 
 ## Entscheidungen
 - Startwerte je Match sind Richtwerte aus Spielerberichten (Alteractal 900, Warsongschlucht 70, Arathibecken 80), keine amtlichen Werte. Darkspear-Inseln: kein Wert bekannt, also keine Matchzahl vor dem ersten eigenen Match.
