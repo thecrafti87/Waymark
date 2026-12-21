@@ -1,13 +1,15 @@
 # Stand Waymark (im Spiel: GoalHub) – 21.12.2026
 
 Ziel: WoW-Addon für World of Warcraft: Forever (Interface 16001), das Ziele, Farmrunden und Taschen in einem Fenster bündelt.
-Version: 0.35.1 ist in WoW Forever installiert. „Schnell verkaufen“ sucht Ausrüstung mit der Stufe und dem Zusatz des konkreten Taschengegenstands.
+Version: 0.36.0 im getrennten Prüfzweig `codex/gold-farmberater`. In WoW Forever ist 0.35.1 installiert. „Schnell verkaufen“ sucht Ausrüstung mit der Stufe und dem Zusatz des konkreten Taschengegenstands.
 Zweige: `main` und `feat/0.7.0-modern-warm` auf GitHub mit 0.35.0, letztes Release v0.30.0 (Vorabversion). ZIP nur über PowerShell bauen.
 
 ## Läuft
-- Alle 453 Testabläufe, die Lua-5.1- und Sprachprüfung sind bestanden. Die 128 installierten Dateien sind identisch mit der geprüften Fassung. Der echte Verkauf ist noch offen.
+- 0.36.0 vergleicht Farmplätze nach Ertrag im eigenen Zeitbudget, inkl. Weg, Kosten, Glücksfunden und freiwilligem Import über `tools/Marktpreise.html`. Gezielte Tests für den Berater und der Simulator sind bestanden, Gesamtprüfung läuft. Im Spiel ungeprüft.
+- 0.35.1: Alle 453 Testabläufe, die Lua-5.1- und Sprachprüfung sind bestanden. Die 128 installierten Dateien sind identisch mit der geprüften Fassung. Der echte Verkauf ist noch offen.
 
 ## Nächste Schritte
+- 0.36.0 nach Freigabe und Gesamtprüfung übernehmen. Danach WoW neu starten und `/goalhub farm plan` mit zwei bekannten Zielen, Reise, Vorratswarnung und freiwilligem Preisimport prüfen. Anleitung in `docs/Farmberater.md`.
 1. Außerhalb des Kampfs `/reload`, dann am AH die runenverzierten Lederarmschienen in „Schnell verkaufen“ prüfen. Erscheinen Menge 1, Stückpreis und „Einstellen und weiter“? Post, eigene Auktionen und `/goalhub handel` ebenfalls testen.
 2. Benni testet die Klippen-Hilfe: Taste belegen, mit Begleiter tief springen, „Merken“, wiederkommen.
 3. `/goalhub diagnose` ansehen: `auction:sell` (Funktionen, Kupfer, Fehlercode), `pet:cliff`, `rep:gains` (`currencies` über 0 heißt: Marken sind eine Währung), `rep:offer`.
@@ -31,6 +33,6 @@ Zweige: `main` und `feat/0.7.0-modern-warm` auf GitHub mit 0.35.0, letztes Relea
 - Ältere Entscheidungen: Vault, `20 Apps/Waymark/Waymark.md`.
 
 ## Prüfbefehle
-- Alles: `npm run check` (Lua-Syntax, sechs Sprachen, Probelauf; dauert mehrere Minuten)
+- Alles: `npm run check` (Lua 5.1, sechs Sprachen, Probelauf und Farmtests). Gezielt: `npm run check:farm` und `node tools/simulator/selbsttest.mjs`.
 - Einzelner Ablauf: `WM_ONLY=<Name des Ablaufs> node tools/smoke.mjs`
 - Paket: `npm run package`, ins Spiel kopieren: `powershell -File tools\install.ps1`, bei neuen Dateien WoW neu starten

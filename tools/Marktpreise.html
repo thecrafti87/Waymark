@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://umbralmarket.com/api/forever/v1/houses https://umbralmarket.com/api/forever/v1/items; base-uri 'none'; form-action 'none'">
+<title>GoalHub · Marktpreise</title>
+<style>
+:root {
+  color-scheme:light;
+  --forest:#173f34; --ink:#233d32; --soft:#565f50; --rust:#8a4826;
+  --line:#d6c6a9; --page:#fff9e9; --serif:Georgia,"Times New Roman",serif;
+}
+* {box-sizing:border-box}
+body {
+  margin:0; color:var(--ink); font:1rem/1.5 system-ui,sans-serif;
+  background:radial-gradient(ellipse at 50% 20%,#fffbed99,transparent 70%),
+    repeating-linear-gradient(5deg,transparent 0 3px,#99764b06 4px),#eee4cd;
+  min-height:100vh; padding:0 5vw 3rem;
+}
+main {max-width:65rem; margin:auto}
+header,footer,.languages,.intro,.actions,.signature {display:flex; align-items:center}
+header,footer,.intro {justify-content:space-between; gap:1rem}
+header {padding:1.25rem 0; border-bottom:1px solid #aa8b6080}
+.signature {gap:.7rem; font:bold 1.4rem var(--serif)}
+.leaf {width:1.45rem; height:1.7rem; border-radius:90% 0; transform:rotate(8deg);
+  background:linear-gradient(130deg,var(--forest) 49%,#e0c596 50% 53%,#456b46 54%)}
+.languages {padding:3px; border:1px solid #b6a883; border-radius:2rem}
+button {border:0; border-radius:.75rem; background:var(--forest); color:#fffaea; font:inherit;
+  font-weight:650; padding:.78rem 1.25rem; cursor:pointer; transition:background .15s}
+.languages button {font-size:.875rem; border-radius:2rem; min-width:3rem; padding:.55rem .85rem}
+button[aria-pressed=false] {color:var(--forest); background:none}
+button:enabled:hover {background:#2c5a48; color:white}
+button:disabled {background:#e5dfcd; color:#686557; cursor:default}
+:focus-visible {outline:3px solid #ac5928; outline-offset:3px}
+.intro {padding:clamp(1.6rem,4vw,3rem) 0}
+.eyebrow {color:var(--rust); font-size:.8rem; letter-spacing:.16em; font-weight:750; text-transform:uppercase}
+h1,h2 {font-family:var(--serif); color:var(--forest); margin:0; line-height:1.14}
+h1 {font-weight:500; font-size:clamp(2.1rem,6.6vw,4.35rem); letter-spacing:-.04em; margin:.2rem 0 .45rem}
+p {margin:0}
+.intro p {max-width:41rem; font-size:1.08rem}
+.compass {position:relative; flex:none; width:clamp(4rem,11vw,7.8rem); aspect-ratio:1; margin-right:3%;
+  border-radius:50%; border:1px solid; outline:1px solid #98552675; outline-offset:.4rem;
+  color:#a66a40; opacity:.72; background:repeating-conic-gradient(currentColor 0deg 1deg,transparent 1deg 15deg)}
+.compass::before,.compass::after {content:""; position:absolute}
+.compass::before {inset:8%; background:#f6eedb; border:1px solid; border-radius:50%}
+.compass::after {inset:-13%; transform:rotate(22deg); background:linear-gradient(90deg,currentColor 50%,#6e4828 50%);
+  clip-path:polygon(50% 0,56% 44%,87% 50%,56% 56%,50% 100%,44% 56%,13% 50%,44% 44%)}
+.book {border:1px solid #bfa984; border-top:5px solid var(--forest); border-radius:1.3rem; overflow:hidden;
+  box-shadow:0 16px 38px #51391214,0 3px #ded1b6,0 4px #b49f78; background:var(--page)}
+.pages {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+section {display:flex; flex-direction:column; padding:clamp(1.25rem,3vw,2.25rem); gap:.95rem; min-width:0}
+section+section {background:linear-gradient(90deg,#9b733710,transparent 8%); border-left:1px solid var(--line)}
+h2 {font-size:clamp(1.45rem,2.65vw,1.9rem); display:flex; align-items:center; gap:.7rem}
+.step {display:grid; place-items:center; border-radius:50%; border:1px solid #b87747;
+  color:var(--rust); font-size:1.16rem; width:2rem; height:2rem; flex:none}
+textarea {display:block; resize:vertical; width:100%; min-height:7rem; padding:1rem; border:1px solid #b6aa90;
+  border-radius:.8rem; color:#193e31; background:#fffdf6; font:1rem/1.5 Consolas,monospace; overflow-wrap:anywhere}
+textarea:read-only {background:#f5efde}
+textarea::placeholder {color:#766b5b}
+.info {color:var(--soft); font-size:.925rem; min-height:1.5rem; overflow-wrap:anywhere}
+.actions {gap:.8rem; flex-wrap:wrap; margin-top:auto}
+#select {background:none; color:var(--forest); text-decoration:underline; text-underline-offset:4px; padding:.78rem .45rem}
+#select:disabled {color:#786f60}
+#preview,#age {color:var(--forest); font-weight:600}
+#preview.error,#status.error {color:#963717}
+#status:empty,#storage:empty,#feedback:empty {display:none}
+.notes {display:grid; gap:.55rem; background:#f1ead6; padding:1.1rem clamp(1.25rem,3vw,2.25rem); border-top:1px solid var(--line)}
+#status,#feedback {font-weight:650}
+footer {padding:1.6rem 0 1rem; font-size:.94rem; flex-wrap:wrap; gap:.6rem}
+a {color:var(--rust); text-underline-offset:.2em; font-weight:650}
+#source::after {content:" ↗"}
+a:hover {color:var(--forest)}
+details {margin-top:1rem; border:1px solid #bfa984; border-radius:1rem; background:#fff9ebc9}
+summary {cursor:pointer; padding:1rem; font-weight:650}
+table {border-collapse:collapse; width:100%; font-size:.92rem; font-variant-numeric:tabular-nums}
+th,td {padding:.6rem .8rem; border-top:1px solid var(--line); text-align:right; overflow-wrap:anywhere}
+th:first-child,td:first-child {text-align:left}
+@media(max-width:48rem) {
+  .pages {grid-template-columns:minmax(0,1fr)}
+  section+section {border:0; border-top:1px solid var(--line); background:none}
+  .intro {position:relative; display:block}
+  .compass {position:absolute; top:2rem; right:.3rem; width:3rem}
+  .intro p {font-size:1rem; margin-top:.85rem}
+  th,td {padding:.55rem .4rem; font-size:.86rem}
+  .actions {gap:.45rem}
+}
+@media(max-width:22rem) {.compass {display:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="signature"><span class="leaf" aria-hidden="true"></span>GoalHub</div>
+    <div class="languages" role="group" aria-label="Deutsch / English">
+      <button id="de" lang="de" aria-pressed="true" aria-label="Deutsch">DE</button>
+      <button id="en" lang="en" aria-pressed="false" aria-label="English">EN</button>
+    </div>
+  </header>
+  <div class="intro">
+    <div>
+      <div class="eyebrow">WoW · Forever</div>
+      <h1 data-en="Market prices">Marktpreise</h1>
+      <p data-en="Check auction house prices for your list and take them back to GoalHub.">Hol dir die Auktionshauspreise für deine Liste und übertrage sie zurück in GoalHub.</p>
+    </div>
+    <div class="compass" aria-hidden="true"></div>
+  </div>
+  <div class="book">
+    <div class="pages">
+      <section>
+        <h2><span class="step" aria-hidden="true">1</span><label for="query" data-en="Paste your list">Liste einfügen</label></h2>
+        <p data-en="Copy the entire list from GoalHub in the game. It starts with GHQ1.">Kopiere im Spiel die ganze Liste aus GoalHub. Sie beginnt mit GHQ1.</p>
+        <textarea id="query" autocomplete="off" autocapitalize="off" spellcheck="false" translate="no" aria-describedby="preview" placeholder="GHQ1:…"></textarea>
+        <p id="preview" class="info" aria-live="polite"></p>
+        <div class="actions"><button id="fetch" disabled data-en="Get prices">Preise holen</button></div>
+      </section>
+      <section>
+        <h2><span class="step" aria-hidden="true">2</span><label for="result" data-en="Back to the game">Zurück ins Spiel</label></h2>
+        <p data-en="Copy the entire code through the final # and paste it into GoalHub’s price import.">Kopiere den ganzen Code bis einschließlich # und füge ihn im Spiel beim Preisimport von GoalHub ein.</p>
+        <textarea id="result" autocomplete="off" spellcheck="false" translate="no" readonly aria-describedby="age"></textarea>
+        <p id="age" class="info"></p>
+        <div class="actions">
+          <button id="copy" disabled data-en="Copy code">Code kopieren</button>
+          <button id="select" disabled data-en="Select all">Alles markieren</button>
+        </div>
+        <p id="feedback" role="status"></p>
+      </section>
+    </div>
+    <div class="notes">
+      <noscript>Bitte aktiviere JavaScript in deinem Browser. / Please enable JavaScript in your browser.</noscript>
+      <p id="status" role="status"></p>
+      <p id="storage" class="info"></p>
+      <p class="info" data-en="Only your region, realm group and faction go to Umbral Market when you click. Item IDs stay here. Your browser reuses prices for one hour per market. Only matching item IDs, prices and quantities are saved.">Erst beim Klick gehen Region, Realmgruppe und Fraktion an Umbral Market. Die Gegenstandsnummern bleiben hier. Dein Browser nutzt die Preise pro Auktionshaus eine Stunde lang. Gespeichert werden nur passende Nummern, Preise und Mengen.</p>
+    </div>
+  </div>
+  <footer>
+    <a id="source" href="https://umbralmarket.com/forever" target="_blank" rel="noopener noreferrer" lang="en">Data by Umbral Market</a>
+    <p data-en="Listings show asking prices. Actual earnings may differ.">Angebote sind keine gesicherten Einnahmen.</p>
+  </footer>
+  <details id="details" hidden>
+    <summary data-en="Check matching items">Gefundene Gegenstände prüfen</summary>
+    <table>
+      <thead><tr><th data-en="Item">Gegenstand</th><th data-en="Copper per unit">Kupfer pro Stück</th><th data-en="In stock">Bestand</th></tr></thead>
+      <tbody id="items"></tbody>
+    </table>
+  </details>
+</main>
+<script>
+'use strict';
+const HOUR = 3600;
+const nextHour = () => Math.ceil(Date.now()/1000) + HOUR;
+const now = () => Math.floor(Date.now() / 1000);
+const integer = (value, max = Number.MAX_SAFE_INTEGER) =>
+  Number.isSafeInteger(value) && value >= 1 && value <= max;
+const fresh = (ts, time) => integer(ts) && ts >= time - 24 * HOUR && ts <= time + 120;
+const rules = { pve:'normal', pvp:'pvp', rp:'rp', rppvp:'rppvp' };
+const labels = { pve:'PvE', pvp:'PvP', rp:'RP', rppvp:'RP-PvP' };
+
+function parseQuery(raw) {
+  if (typeof raw !== 'string' || raw.length > 2500) return null;
+  const match = /^GHQ1:(eu|us):(pve|pvp|rp|rppvp):(horde|alliance):([1-9]\d{0,6}(?:,[1-9]\d{0,6})*)$/.exec(raw);
+  if (!match) return null;
+  const [,region,rule,faction,list] = match;
+  const ids = list.split(',').map(Number);
+  if (ids.length > 180 || new Set(ids).size !== ids.length) return null;
+  return {region,rule,faction,ids};
+}
+
+function findHouse(data, query) {
+  if (data?.region !== query.region || !Array.isArray(data.sets)) throw Error('invalid');
+  const matches = data.sets.filter(s => s?.ruleset === rules[query.rule] && s.empty === false);
+  if (matches.length !== 1) throw Error('group');
+  const group = matches[0];
+  const house = group.houses?.[query.faction];
+  if (typeof group.set !== 'string' || !/^[A-E]$/.test(group.set) || !integer(house)
+    || data.sets.some(s => s !== group && s?.set === group.set)
+    || group.houses.horde === group.houses.alliance) throw Error('invalid');
+  return {set:group.set,house};
+}
+
+// Keep the full set in this tab only. The disk cache contains at most 180 requested prices.
+function readMarket(data, query, group, time) {
+  if (data?.region !== query.region || data.set !== group.set || data.faction !== query.faction
+    || data.house !== group.house || !Array.isArray(data.fields) || !Array.isArray(data.rows)) throw Error('invalid');
+  if (!fresh(data.ts,time)) throw Error('stale');
+  const columns = new Map(data.fields.map((field,i) => [field,i]));
+  const required = ['id','bkey','sfx','cls','q','mkt','qty'];
+  if (columns.size !== data.fields.length || data.fields.some(f => typeof f !== 'string' || !f)
+    || required.some(f => !columns.has(f))) throw Error('invalid');
+
+  const seen = new Set();
+  const valid = new Map();
+  for (const row of data.rows) {
+    if (!Array.isArray(row) || row.length !== columns.size) throw Error('invalid');
+    const get = field => row[columns.get(field)];
+    const id = get('id');
+    if (!integer(id,9999999)) {
+      // A malformed numeric ID must not leave a valid-looking twin behind.
+      if (typeof id === 'string' && integer(Number(id),9999999)) {
+        seen.add(Number(id));
+        valid.delete(Number(id));
+      }
+      continue;
+    }
+    if (seen.has(id)) {
+      valid.delete(id);
+      continue;
+    }
+    seen.add(id);
+    if (get('bkey') !== '' || get('sfx') !== '' || !integer(get('q'),7)
+      || ![0,3,5,6,7,9,15].includes(get('cls'))
+      || (columns.has('inv') && get('inv') !== 0)) continue;
+    const market = get('mkt');
+    if (!Number.isFinite(market) || market > 1000000000) continue;
+    const price = Math.floor(market);
+    const qty = get('qty');
+    if (!integer(price,1000000000) || !integer(qty,100000000)) continue;
+    const name = get('name');
+    valid.set(id,[id,price,qty,typeof name === 'string' && name.length <= 200 ? name : '']);
+  }
+  return {ts:data.ts,rows:Array.from(valid.values()).sort((a,b) => a[0]-b[0])};
+}
+
+function buildExport(query, market, time) {
+  if (!fresh(market.ts,time)) throw Error('stale');
+  if (!Array.isArray(market.rows)) throw Error('invalid');
+  const wanted = new Set(query.ids);
+  const hits = [];
+  let previous = 0;
+  // Recheck the compact snapshot, including after a browser storage round trip.
+  for (const row of market.rows) {
+    if (!Array.isArray(row) || row.length !== 4) throw Error('invalid');
+    const [id,price,qty,name] = row;
+    if (!integer(id,9999999) || id <= previous || !integer(price,1000000000)
+      || !integer(qty,100000000) || typeof name !== 'string' || name.length > 200) throw Error('invalid');
+    previous = id;
+    if (wanted.has(id)) hits.push(row);
+  }
+  if (!hits.length) throw Error('none');
+  const list = hits.map(([id,price,qty]) => [id,price,qty].join('.')).join(',');
+  const code = ['GHFM1',query.region,query.rule,query.faction,market.ts,hits.length,list].join(':') + '#';
+  if (hits.length > 180 || code.length > 6400) throw Error('invalid');
+  return {code,hits,ts:market.ts};
+}
+
+const memory = new Map();
+let limitedStorage = false;
+function browserStore(name, action) {
+  try {
+    return action(window[name]);
+  } catch {
+    limitedStorage = true;
+  }
+}
+
+function save(key, entry, ids) {
+  memory.set(key,entry);
+  // A second list in this tab reuses the same response without another GET.
+  // Never write unrequested items, item names or the original input to storage.
+  let record = entry;
+  if (entry.market) {
+    const wanted = new Set(ids);
+    const rows = entry.market.rows.filter(([id])=>wanted.has(id)).map(([id,p,q])=>[id,p,q,'']);
+    record = {key,until:entry.until,partial:true,market:{ts:entry.market.ts,rows}};
+  }
+  const json = JSON.stringify(record);
+  for (const name of ['localStorage','sessionStorage']) {
+    browserStore(name, store => store.setItem(key,json));
+  }
+}
+
+function lookup(key,time) {
+  let latest = memory.get(key);
+  let damaged = false;
+  for (const name of ['localStorage','sessionStorage']) {
+    const raw = browserStore(name, store => store.getItem(key));
+    if (raw == null) continue;
+    let entry;
+    try {
+      entry = JSON.parse(raw);
+    } catch {
+      entry = null;
+    }
+    if (entry?.key !== key || !integer(entry.until,253402300799)) {
+      damaged = limitedStorage = true;
+      continue;
+    }
+    if (!latest || entry.until > latest.until ||
+        (entry.until === latest.until && entry.market && !latest.market)) latest = entry;
+  }
+  if (latest && latest.until > time) return latest;
+  if (!latest && damaged) {
+    // The last request time was lost. Avoid a repeat within the hour.
+    const hold = {key,until:nextHour(),error:'invalid'};
+    save(key,hold);
+    return hold;
+  }
+}
+
+async function request(path) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(),15000);
+  try {
+    const response = await fetch('https://umbralmarket.com/api/forever/v1/' + path,{
+      method:'GET', credentials:'omit', referrerPolicy:'no-referrer', redirect:'error',
+      cache:'no-store', signal:controller.signal
+    });
+    if (response.status === 429) {
+      const after = response.headers?.get('Retry-After');
+      const retry = /^\d+$/.test(after) ? now() + Number(after) : Math.ceil(Date.parse(after)/1000);
+      throw Object.assign(Error('rate'),{retry});
+    }
+    if (!response.ok) throw Error('server');
+    return await response.json();
+  } catch (error) {
+    if (controller.signal.aborted) throw Error('timeout');
+    if (error instanceof SyntaxError) throw Error('invalid');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function prices(query) {
+  const {region,rule,faction} = query;
+  const key = ['GoalHub.GHFM1',region,rule,faction].join(':');
+  async function load() {
+    const cached = lookup(key,now());
+    if (cached) return {...cached,cached:true};
+    if (navigator.onLine === false) return {error:'offline'};
+    // Reserve the hour before starting, even if a tab is closed during a request.
+    save(key,{key,until:nextHour(),error:'wait'});
+    try {
+      const group = findHouse(await request('houses?region='+region),query);
+      const path = 'items?region='+region+'&set='+group.set+'&faction='+faction;
+      save(key,{key,until:nextHour(),error:'wait'});
+      const data = await request(path);
+      const market = readMarket(data,query,group,now());
+      const entry = {key,until:nextHour(),market};
+      save(key,entry,query.ids);
+      return entry;
+    } catch (error) {
+      const retry = integer(error.retry,253402300799) ? error.retry : 0;
+      const entry = {key,until:Math.max(nextHour(),retry),error:messageKey(error.message)};
+      save(key,entry);
+      return entry;
+    }
+  }
+  // Serialize tabs where Web Locks are available. file: permissions vary by browser.
+  try {
+    if (navigator.locks?.request) return await navigator.locks.request(key,load);
+  } catch (error) {
+    if (error.name !== 'SecurityError') throw error;
+    limitedStorage = true;
+  }
+  return load();
+}
+
+const messages = {
+  group:['Für diese Realmgruppe ist kein eindeutiges Auktionshaus verfügbar.','No single auction house matches this realm group.'],
+  invalid:['Die Antwort ist unvollständig oder passt nicht zur Liste.','The response is incomplete or does not match your list.'],
+  subset:['Nach dem Neuladen liegen nur die Preise der ersten Liste vor. Öffne den ursprünglichen Tab oder warte auf den nächsten Abruf.','Only prices from the first list are available after a reload. Use the original tab or wait for the next refresh.'],
+  none:['Keine eindeutigen Angebote mit Bestand gefunden. Ausrüstung, Varianten und Questgegenstände bleiben außen vor.','No unambiguous listings in stock. Gear, variants and quest items are excluded.'],
+  stale:['Die Daten sind älter als 24 Stunden oder die Zeitangabe stimmt nicht. Prüfe deine Uhr.','The data is over 24 hours old or the timestamp is incorrect. Check your clock.'],
+  offline:['Du bist offline. Verbinde dich mit dem Internet und klicke erneut.','You are offline. Connect to the internet and click again.'],
+  timeout:['Umbral Market hat nicht rechtzeitig geantwortet.','Umbral Market took too long to respond.'],
+  server:['Umbral Market ist momentan nicht verfügbar.','Umbral Market is currently unavailable.'],
+  rate:['Umbral Market hat die Abrufe begrenzt.','Umbral Market has limited requests.'],
+  network:['Der Abruf ist fehlgeschlagen. Prüfe deine Internetverbindung und die Browsereinstellungen.','Request failed. Check your connection and browser settings.'],
+  wait:['Für dieses Auktionshaus läuft bereits ein Abruf oder er wurde unterbrochen.','A request for this house is in progress or was interrupted.'],
+  manual:['Code markiert. Drücke Strg+C oder ⌘C, auf dem Handy wähle „Kopieren“.','Code selected. Press Ctrl+C or ⌘C, or tap Copy on mobile.'],
+  copied:['Code kopiert. Wechsle jetzt zurück ins Spiel.','Code copied. Switch back to the game.']
+};
+const messageKey = key => Object.hasOwn(messages,key) ? key : 'network';
+const el = id => document.getElementById(id);
+const input = el('query');
+const output = el('result');
+const translatable = Array.from(document.querySelectorAll('[data-en]'), node => [node,node.textContent]);
+let language = 'de';
+const t = (de,en) => language === 'de' ? de : en;
+let revision = 0;
+let loading = false;
+let result = null;
+let failure = '';
+let until = 0;
+let feedback = '';
+let ageTimer;
+
+function clearResult() {
+  clearTimeout(ageTimer);
+  result = null;
+  feedback = failure = '';
+  until = 0;
+  output.value = '';
+  el('items').replaceChildren();
+  el('details').hidden = true;
+  el('details').open = false;
+}
+
+function render() {
+  clearTimeout(ageTimer);
+  const query = parseQuery(input.value);
+  if (result && (result.raw !== input.value || !fresh(result.ts,now()))) {
+    const expired = result.raw === input.value;
+    clearResult();
+    if (expired) failure = 'stale';
+  }
+  if (!result && output.value) output.value = '';
+  el('fetch').disabled = loading || !query;
+  el('copy').disabled = el('select').disabled = !result;
+  el('preview').className = 'info';
+  if (query) {
+    const faction = query.faction === 'horde' ? 'Horde' : t('Allianz','Alliance');
+    el('preview').textContent = [query.region.toUpperCase(),labels[query.rule],faction,
+      t('Anzahl ','Items ')+query.ids.length].join(' · ');
+  } else if (input.value) {
+    el('preview').className = 'info error';
+    el('preview').textContent = t('Liste ungültig. Kopiere sie erneut, ohne Leerzeichen und mit höchstens 180 unterschiedlichen Nummern.',
+      'Invalid list. Copy it again with no spaces and up to 180 unique IDs.');
+  } else {
+    el('preview').textContent = t('Hier erscheinen Region, Gruppe, Fraktion und Anzahl.','Region, group, faction and item count will appear here.');
+  }
+  el('storage').textContent = limitedStorage ? t(
+    'Der Browserspeicher ist eingeschränkt. Lass diesen Tab offen und warte nach dem Schließen eine Stunde bis zum nächsten Abruf.',
+    'Browser storage is limited. Keep this tab open. If you close it, wait an hour before requesting prices again.') : '';
+  el('feedback').textContent = feedback ? t(...messages[feedback]) : '';
+  el('status').className = failure ? 'error' : '';
+  let status = '';
+  let age = t('Der Code erscheint nach dem Abruf.','Your code will appear after the lookup.');
+  if (loading) {
+    status = t('Preise werden geprüft …','Checking prices…');
+  } else if (failure) {
+    status = t(...messages[failure]);
+    if (until > now()) {
+      const stamp = new Date(until * 1000).toLocaleString(language === 'de' ? 'de-DE' : 'en-US',
+        {dateStyle:'short',timeStyle:'medium'});
+      status += t(' Nächster Abruf ab ',' Next request available from ')+stamp+'.';
+    }
+  } else if (result) {
+    const minutes = Math.max(0,Math.floor((now()-result.ts)/60));
+    age = t('{n} von {all} gefunden · Datenalter {min} Min.','{n} of {all} found · Data age {min} min')
+      .replace('{n}',result.hits.length).replace('{all}',query.ids.length).replace('{min}',minutes);
+    status = result.cached ? t('Preise aus dem Browserspeicher.','Using locally cached prices.') :
+      t('Preise von Umbral Market geladen.','Prices loaded from Umbral Market.');
+    if (result.hits.length < query.ids.length && result.partial) status += ' '+t(...messages.subset);
+    else if (result.hits.length < query.ids.length) status += t(
+      ' Nur eindeutige Angebote mit Bestand sind enthalten. Ausrüstung, Varianten und Questgegenstände entfallen.',
+      ' Only unambiguous listings in stock are included. Gear, variants and quest items are excluded.');
+    ageTimer = setTimeout(render,Math.min(60000,(result.ts+86401)*1000-Date.now()));
+  }
+  el('age').textContent = age;
+  el('status').textContent = status;
+}
+
+function showItems(hits) {
+  for (const [id,price,qty,name] of hits) {
+    const row = document.createElement('tr');
+    const link = document.createElement('a');
+    link.href = 'https://umbralmarket.com/forever/item/'+id;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = name || '#'+id;
+    link.translate = false;
+    row.insertCell().append(link);
+    row.insertCell().textContent = price;
+    row.insertCell().textContent = qty;
+    el('items').append(row);
+  }
+  el('details').hidden = false;
+}
+
+function onEdit() {
+  revision++;
+  clearResult();
+  render();
+}
+
+async function onFetch() {
+  if (loading) return;
+  onEdit();
+  const raw = input.value;
+  const query = parseQuery(raw);
+  if (!query) return;
+  const start = revision;
+  loading = true;
+  render();
+  try {
+    const entry = await prices(query);
+    if (revision !== start || input.value !== raw) return;
+    until = entry.until;
+    if (!entry.market) throw Error(messageKey(entry.error));
+    let converted;
+    try {
+      converted = buildExport(query,entry.market,now());
+    } catch (error) {
+      if (entry.partial && error.message === 'none') throw Error('subset');
+      throw error;
+    }
+    result = {...converted,raw,cached:entry.cached,partial:entry.partial};
+    showItems(result.hits);
+    output.value = result.code;
+  } catch (error) {
+    if (revision === start) {
+      const retry = until;
+      clearResult();
+      until = retry;
+      failure = messageKey(error.message);
+    }
+  } finally {
+    loading = false;
+    render();
+  }
+}
+
+function selectCode() {
+  render();
+  if (!result) return;
+  output.focus();
+  output.select();
+  output.setSelectionRange(0,output.value.length);
+  feedback = 'manual';
+  render();
+}
+
+async function copyCode() {
+  render();
+  if (!result) return;
+  const selected = result;
+  try {
+    await navigator.clipboard.writeText(selected.code);
+    if (result === selected) {
+      feedback = 'copied';
+      render();
+    }
+  } catch {
+    if (result === selected) selectCode();
+  }
+}
+
+for (const lang of ['de','en']) {
+  el(lang).addEventListener('click',() => {
+    language = document.documentElement.lang = lang;
+    document.title = t('GoalHub · Marktpreise','GoalHub · Market prices');
+    for (const [node,de] of translatable) node.textContent = t(de,node.dataset.en);
+    for (const id of ['de','en']) el(id).setAttribute('aria-pressed',String(id === lang));
+    render();
+  });
+}
+input.addEventListener('input',onEdit);
+el('fetch').addEventListener('click',onFetch);
+el('copy').addEventListener('click',copyCode);
+el('select').addEventListener('click',selectCode);
+window.addEventListener('pageshow',render);
+window.addEventListener('focus',render);
+document.addEventListener('visibilitychange',render);
+render();
+</script>
+</body>
+</html>

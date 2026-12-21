@@ -58,6 +58,49 @@ local function ammunition()
   return kind, id, math.max(count, Compat.itemCount(id) or 0)
 end
 
+-- Kurz nach Rundenende oder in einer Pause ist das zuletzt gemessene Tempo
+-- noch nützlich. Nur im Speicher, höchstens fünf Minuten, niemals nach Nachschub
+-- oder einem Wechsel von Figur, Munition oder Waffe auf eine andere Sorte.
+local recent
+local function remember(data)
+  local key, now = ns.charKey(), time()
+  if not recent or recent.key ~= key then recent={key=key} end
+  for _, name in ipairs({"ammo", "bags"}) do
+    local series, prior = data[name], recent[name]
+    if prior and (not series or series.amount ~= prior.amount
+        or (name=="ammo" and (data.ammoID~=prior.id or data.kind~=prior.kind))) then
+      recent[name] = nil
+    end
+    if series and series.seconds then
+      recent[name] = { at=now, amount=series.amount, seconds=series.seconds,
+        id=data.ammoID, kind=data.kind }
+    end
+  end
+end
+
+function Supplies.forPlan()
+  if ns.inCombat() then return end
+  local s, now = Farm.current(), time()
+  local data = Supplies.current(s)
+  local kind, id, count = ammunition()
+  local free = Compat.freeBagSlots()
+  if recent and recent.key ~= ns.charKey() then recent=nil end
+  local function remaining(name, amount)
+    local prior = recent and recent[name]
+    if prior and (amount ~= prior.amount or now < prior.at or now-prior.at > 300
+        or (name=="ammo" and (prior.id~=id or prior.kind~=kind))) then
+      recent[name], prior = nil,nil
+    end
+    local current = data and data[name]
+    if current and current.seconds and amount and current.amount>0 and amount<=current.amount
+        and (name~="ammo" or (data.ammoID==id and data.kind==kind)) then
+      return math.floor(1.0*current.seconds*amount/current.amount)
+    end
+    return prior and prior.seconds
+  end
+  return { free=free, bagSeconds=remaining("bags",free), ammo=count, ammoSeconds=remaining("ammo",count) }
+end
+
 local function matches(s)
   return live and live.session == s and live.id == s.id
 end
@@ -92,6 +135,8 @@ function Supplies.sample(s)
   live.kind, live.ammoID = kind, id
   live.ammo = measure(live.ammo, count, at, interrupted)
   live.bags = measure(live.bags, Compat.freeBagSlots(), at, interrupted)
+  remember(live)
+  if ns.FarmCoach then ns.FarmCoach.refreshSupply() end
   -- Kein Farm.changed(): Diese Anzeige ändert weder die Beute noch die Goldauswertung.
   if ns.Hub and ns.Hub.currentTab() == "farm" then ns.Hub.scheduleRefresh() end
   local tiny = ns.FarmTiny

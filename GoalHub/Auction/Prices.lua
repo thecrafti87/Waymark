@@ -215,17 +215,20 @@ function Prices.trend(entry)
 end
 
 -- Was der Scan zu einem Gegenstand weiß: { price, qty, seen, ageHours, fresh, trend } oder nil
-function Prices.get(id)
-  local m = market(false)
+local function scanEntry(m, id, at)
   local price, qty, seen, hist = decode(m and m.items[id])
   if not price then
     return nil
   end
-  local age = math.max(0, now() - seen)
+  local age = math.max(0, (at or now()) - seen)
   return {
     price = price, qty = qty, seen = seen, ageHours = math.floor(age / 3600), fresh = age <= FRESH_SECONDS, trend = trendOf(hist),
     source = "scan",
   }
+end
+
+function Prices.get(id)
+  return scanEntry(market(false), id)
 end
 
 -- Aus wie vielen Scan-Tagen der Verlauf eines Gegenstands besteht (0.16.1, "Preis steigt seit N Scans"); 0 ohne Eintrag
@@ -292,7 +295,7 @@ end
 -- Tabelle { pending, details, vendor, market, marketSource, scan }: pending = die Daten des Gegenstands sind noch nicht da (dann sind Wert und
 -- Quelle nil, nichts wird festgeschrieben); market = der Marktpreis je Stück vor dem Abzug (oder nil); scan = der Eintrag des Scans (Trend, Menge).
 -- Rechnen: erst den Preis mit 0,95 malnehmen (Kommazahl), dann auf ganze Kupfer runden, nie Kupfer mal Menge als Ganzzahl.
-function Prices.value(id, skipOwn)
+local function value(id, skipOwn, quote)
   if not skipOwn and ns.Farm and ns.Farm.ownPrice then
     local own = ns.Farm.ownPrice(id)
     if own then
@@ -323,7 +326,7 @@ function Prices.value(id, skipOwn)
   if details.quality == 0 or details.bindType == 1 then
     return vendorOnly()
   end
-  local market, _, source, scan = Compat.auctionPrice(id)
+  local market, _, source, scan = quote(id)
   if not market then
     return vendorOnly()
   end
@@ -333,6 +336,26 @@ function Prices.value(id, skipOwn)
     return net, source, scan and scan.ageHours or nil, info
   end
   return vendorOnly()
+end
+
+function Prices.value(id, skipOwn)
+  return value(id, skipOwn, Compat.auctionPrice)
+end
+
+-- Kurzlebiger Leser für genau eine gemeinsame Auswertung im Farmberater.
+-- Dieser nutzt nur eigene Scans, keine Preise aus fremden Addons. Den Markt
+-- daher einmal ermitteln und ansonsten dieselben Regeln auf alle Waren anwenden.
+function Prices.forecastReader(at)
+  if ns.inCombat() then return nil end
+  local m = market(false)
+  local function localQuote(id)
+    local entry = scanEntry(m, id, at)
+    if entry and entry.fresh then return entry.price, nil, "scan", entry end
+  end
+  return function(id)
+    if ns.inCombat() then return nil, nil, nil, { pending = true } end
+    return value(id, false, localQuote)
+  end
 end
 
 -- Die ältere Preisfolge für Aufrufer, die nur den Preis ohne Abzug brauchen (Schätze: "Wertvolles"): eigener Preis des Spielers, eigener Scan

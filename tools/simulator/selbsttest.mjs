@@ -57,6 +57,24 @@ check(clickOn(supplyButton) && !ev("Mock.userWaypoint"), "Zweiter Klick entfernt
 check(s.frame().messages.length === 0, "Farmsitzung ohne Simulatorfehler");
 s.act({ type: "reset" });
 
+// Gleiche Runden, zwei sinnvolle Entscheidungen. Der Simulator muss echte
+// Trefferflächen für den gesamten Weg bis zum Kartenpunkt haben.
+s.act({ type: "world", value: "beratung" });
+s.act({ type: "window", id: "berater" });
+const coach = "Mock.ns.FarmCoachView.ui.";
+const choice = () => ev(coach + "plan.decision");
+const card = (name) => clickOn(coach + name);
+check(choice() === "stay" && ev(coach + "plan.nextSwitch.breakEven") === 52, "30 Minuten am bisherigen Platz");
+check(card("choices[60]") && choice() === "switch", "Bei 60 Minuten lohnt der Wechsel");
+check(card("rows[1].details") && ev(coach + "mode") === "details" && card("back"), "Rechenweg öffnen und schließen");
+check(card("rows[1].route") && ev(coach + "mode") === "trip" && card("back"), "Wegzeiten aufrufen");
+check(!ev("Mock.userWaypoint") && card("rows[1].pin") && !!ev("Mock.userWaypoint"), "Ziel erst nach Kartenklick gesetzt");
+check(card("rows[1].pin") && !ev("Mock.userWaypoint"), "Eigenen Punkt beim zweiten Klick entfernen");
+check(card("tabs.ideas") && ev(coach + "mode") === "ideas", "Unbekannte Plätze ansehen");
+check(card("tabs.market") && ev(coach + "mode") === "market", "Freiwilliger Import");
+check(s.frame().messages.length === 0, "Farmberater ohne Simulatorfehler");
+s.act({ type: "reset" });
+
 for (const { key } of s.looks.looks) {
   s.act({ type: "look", value: key });
   f = s.frame();

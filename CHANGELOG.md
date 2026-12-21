@@ -4,6 +4,14 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.36.0 – 21.12.2026 – Welcher Farmplatz lohnt sich jetzt?
+
+- Unter **Farmen → Plätze vergleichen** oder `/goalhub farm plan` wählst du 5 bis 180 Minuten. GoalHub vergleicht den erwarteten Ertrag nach Anreise und Ausgaben und zeigt, ab wann ein Wechsel mehr bringen würde. Der Tipp bleibt während der Runde sichtbar. Auf Wunsch läuft die Zeit mit.
+- **Details** trennen Münzen, Händlererlöse, übrige Beute, Kosten und Glücksfunde. Die letzte Runde lässt sich mit früheren vergleichen. Bei genügend Beobachtungen siehst du auch dein Tempo zur aktuellen Tageszeit. Volle Taschen oder knappe Munition haben Vorrang.
+- **Wegzeit** merkt sich die Dauer je Richtung. Du kannst sie eintippen oder unterwegs messen. Fehlt die Zeit, bleibt der Platz sichtbar. **Neues testen** schlägt weitere Gebiete vor. Eine Markierung setzt du selbst.
+- **Marktpreise** ergänzt auf Wunsch eigene Verkäufe und Scans um öffentliche Forever-Angebote über [den lokalen Preishelfer](tools/Marktpreise.html). Die Schätzungen gelten höchstens 24 Stunden und ändern keine Auktionen. [Data by Umbral Market](https://umbralmarket.com/forever).
+- Im Simulator geprüft. Der Test in WoW Forever ist offen. Wegen neuer Addon-Dateien bitte nach der Installation WoW vollständig neu starten.
+
 ## 0.35.1 – 21.12.2026 – Ausrüstung in „Schnell verkaufen“
 
 - GoalHub fragt den Preis für die genaue Ausrüstung in der Tasche ab, einschließlich Gegenstandsstufe und Zusatz. Damit entfällt die pauschale Suche, die bei den Lederarmschienen wiederholt auf „Nochmal prüfen“ zurückfiel.

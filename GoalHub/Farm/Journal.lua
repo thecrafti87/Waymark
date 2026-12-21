@@ -27,6 +27,8 @@ local function money(copper, signed, gold)
   return sign .. string.format(L[key], number)
 end
 
+Journal.money = money
+
 function Journal.rateText(rate)
   return rate and string.format(L.fbPerHour, money(rate, false, true)) or L.fbWaitRate
 end
@@ -413,6 +415,8 @@ local function build()
   end
   box(f, 307, 74, 273, 1, "rowLine")
   ui.rateInfo = hit(f, 14, 8, 574, 103, function() return tipRate(ui.session) end)
+  -- Der Tipp bleibt auch in der laufenden und pausierten Runde im Blick.
+  ui.advice = ns.FarmCoachView.banner(f)
   ui.pin = icon(f, "zeichen-pin", 0, 0, 17, 17)
   ui.zone = label(f, 635, 60, 284, 32, 21, "text", true)
   ui.name = label(f, 614, 91, 305, 20, 14, "text", true)
@@ -485,6 +489,7 @@ function Journal.refresh(tab, entries, name)
   ui.frame:Show()
   ui.session = s
   local t = Journal.summary(s)
+  ns.FarmCoachView.updateBanner()
   Book.landscape(ui.land, ns.Compat.bestMap(), false)
   write(ui.zone, s.zcur or s.zone or ns.Compat.zoneName() or L.farmZoneUnknown, 14)
   ui.pin:ClearAllPoints()
