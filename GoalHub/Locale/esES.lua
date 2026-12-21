@@ -83,6 +83,7 @@ local es = {
   fcTrust = "Estimación tras gastos y viaje. Los hallazgos excepcionales solo cuentan en tu balance.",
   fcStart = "Iniciar sesión de farmeo",
   fcReturn = "Volver a la sesión",
+  fcAmmoLink = "Ver vendedores",
   fcSellLink = "Revisar bolsas",
   fcWatch = "Midiendo el viaje · %s",
   fcStop = "Cancelar medición",

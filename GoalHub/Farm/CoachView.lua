@@ -188,6 +188,12 @@ local function main()
     Hub.openTab("treasures")
   elseif decision == "ammo" then
     Hub.openTab("stock")
+    for index,entry in ipairs(Hub.entries()) do
+      if entry.ammo and entry.kind=="heading" then
+        Hub.scrollTo(index-1)
+        break
+      end
+    end
   elseif not Farm.current() then
     ns.FarmPage.controls.start()
   else
@@ -328,10 +334,15 @@ local function tripSource(t)
   return L.fcUnknown
 end
 
+local function unavailable(p)
+  if p.seconds == 0 then return L.fcOver end
+  if p.limit == 0 then return p.decision=="sell" and L.farmSpaceFull or L.fcAmmo end
+end
+
 local function drawRow(r,item,index,idea)
   r.item, r.idea = item,idea
   local place = selected(r)
-  local top = (not idea and ui.plan.best == item)
+  local top = (not idea and not unavailable(ui.plan) and ui.plan.best == item)
   r.tint:SetShown(top or (idea and index==1))
   r.band:SetShown(top or (idea and index==1))
   r.details:SetShown(not idea)
@@ -364,13 +375,15 @@ local function drawRow(r,item,index,idea)
   write(r.note,fmt(L.fcRuns,place.runs,L[confidence[place.confidence]]),11)
   write(r.way,item.here and L.fcHere or item.trip and duration(item.trip) or L.fcNoTrip,12)
   write(r.origin,tripSource(item),11)
-  write(r.net,item.net and ("≈ "..money(item.net)) or (item.trip and L.fcNoWork or "—"),12)
+  local reason = unavailable(ui.plan)
+  write(r.net,reason and "—" or item.net and ("≈ "..money(item.net)) or (item.trip and L.fcNoWork or "—"),12)
   write(r.rate,fmt(L.fbPerHour,money(place.perHour)),11)
   text(r.details,L.fcDetails)
   text(r.route,L.fcTrip)
   enable(r.route,ui.plan.origin ~= nil)
   local note = ""
-  if not item.trip then note = L.fcUnknown
+  if reason then note = reason
+  elseif not item.trip then note = L.fcUnknown
   elseif place.slower then note = L.fcSlower
   elseif item.here then note = L.fcSame
   elseif item.breakEven then note = fmt(L.fcWin,item.breakEven)
@@ -455,7 +468,7 @@ local function drawDetails()
   local last = ui.review
   write(ui.last,last and fmt(L.fcHistory,money(last.last),money(last.typical)) or L.fcFirst,12)
   local msg = {
-    t.net and (fmt(L.fcNetTime,ui.plan.minutes).."   ≈ "..money(t.net)) or (t.trip and L.fcTripOver or L.fcNoTrip),
+    unavailable(ui.plan) or t.net and (fmt(L.fcNetTime,ui.plan.minutes).."   ≈ "..money(t.net)) or (t.trip and L.fcTripOver or L.fcNoTrip),
     fmt(L.fcStats,math.floor(row.seconds/60),math.floor(row.idle/60),row.kills),
     row.probes>0 and fmt(L.fcRivals,row.withOthers,row.probes) or "",
     row.top and fmt(L.fcMain,row.top) or "",
@@ -690,7 +703,7 @@ local function footer(p)
   write(ui.foot,active and fmt(L.fcWatch,active.name) or note,11)
   write(ui.source,L.fcWithMarket.."  ·  "..CREDIT.."  ·  "..WEBSITE,11)
   ui.intent = actionFor(p)
-  text(ui.action,ui.intent=="sell" and L.fcSellLink or ui.intent=="ammo" and L.ammoHeading or
+  text(ui.action,ui.intent=="sell" and L.fcSellLink or ui.intent=="ammo" and L.fcAmmoLink or
     (ui.intent=="return" and L.fcReturn or L.fcStart))
 end
 
@@ -715,7 +728,7 @@ paint = function(tick)
   text(ui.tabs.ideas,L.fcExplore)
   text(ui.tabs.market,L.fcImport)
   for key,b in pairs(ui.tabs) do Theme.markSelected(b,ui.mode==key) end
-  write(ui.localNet,p.here and fmt(L.fcVsHere,money(p.here.net)) or "",12)
+  write(ui.localNet,not unavailable(p) and p.here and fmt(L.fcVsHere,money(p.here.net)) or "",12)
   local child = ui.mode=="details" or ui.mode=="trip"
   text(ui.back,child and L.fcList or L.fcClose)
   if ui.mode=="details" then

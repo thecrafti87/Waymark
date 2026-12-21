@@ -104,7 +104,10 @@ end
 function Page.collect(entries)
   local stats, _, session, isCurrent = Page.data()
   local viewing = stats ~= nil
-  if not (Theme.refined() and isCurrent and scope() == "this") then
+  -- Beim Rückblick gehört die Beute nach oben. Der Tipp gilt immer für den aktuellen
+  -- Standort und im laufenden Feldbuch hat er einen eigenen Platz im Kopf.
+  local history = viewing and (not isCurrent or scope() == "all")
+  if not viewing or (not history and not Theme.refined()) then
     ns.FarmCoachView.entry(entries)
   end
   if viewing then
@@ -135,6 +138,7 @@ function Page.collect(entries)
     if stats.other and (stats.other.count or 0) > 0 then
       entries[#entries + 1] = { kind = "loot", other = stats.other }
     end
+    if history then ns.FarmCoachView.entry(entries) end
   end
   -- 0.16.2: Gegnertypen, frühere Sitzungen und die Auswertung (Ausbeute, Plätze, Zeiten) stehen im Reiter Gold, wo alles liegt, was über mehrere Sitzungen geht;
   -- hier der Verweis darauf. Ganz ohne Sitzung und ohne gespeicherte Sitzung fehlt er (der nächste Schritt ist dort der Startknopf).

@@ -83,6 +83,7 @@ local pt = {
   fcTrust = "Estimativa após custos e viagem. Achados de sorte só entram no seu balanço.",
   fcStart = "Iniciar rodada",
   fcReturn = "Voltar à rodada",
+  fcAmmoLink = "Ver vendedores",
   fcSellLink = "Ver bolsas",
   fcWatch = "Medindo o tempo de ida · %s",
   fcStop = "Cancelar medição",

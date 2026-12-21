@@ -178,7 +178,18 @@ withGame("en","refined",({e,read,ex,click})=>{
   same(read("Mock.coachReads"),13,"Historie höchstens alle fünf Sekunden nach Beute");
   ex("Mock.world.equipped[0]=nil; Mock.world.ammo=0; ns.FarmCoachView.open()");
   same(read('u.plan.decision'),"ammo","Jäger vor der Runde ohne Munition");
-  ex("ns.Hub.ui.frame:Hide()");
+  same(read('{u.rows[1].net:GetText(),u.localNet:GetText()}'),["—",""],"ohne Munition kein scheinbarer Nullverdienst");
+  click("action");
+  same(read("{ns.Hub.currentTab(),ns.Farm.current()==nil}"),["stock",true],"direkt zur Händlerliste ohne Start oder Kauf");
+  same(read(`(function()
+    for i,entry in ipairs(ns.Hub.entries()) do
+      if entry.ammo and entry.kind=="heading" then
+        local row=ns.Hub.ui.rows[i-ns.Hub.offset()]
+        return row and row.entry==entry and row:IsVisible()
+      end
+    end
+  end)()`),true,"Händlerüberschrift tatsächlich auf dem Bildschirm");
+  ex("ns.FarmCoachView.open(); ns.Hub.ui.frame:Hide()");
   same(read("u.frame:IsShown()"),false,"beim Schließen aufräumen");
 });
 
@@ -212,6 +223,7 @@ withGame("de","refined",({e,read,ex,click})=>{
   same(read('{u.mode,u.intent}'),["details","start"],"auch im Rechenweg aktualisiert");
   ex("Mock.free=0;Mock.skipTime(6);ns.FarmCoachView.tick()");
   same(read('{u.mode,u.intent}'),["details","sell"],"volle Taschen ohne weiteren Klick sichtbar");
+  same(read("u.history[1]:GetText()==ns.L.farmSpaceFull"),true,"volle Taschen direkt am Rechenweg");
   click("action");
   same(read('{ns.Hub.currentTab(),ns.Farm.current()==nil}'),["treasures",true],"nach ausdrücklichem Klick Schätze öffnen");
   ex("Mock.free=16;ns.FarmCoachView.open()");

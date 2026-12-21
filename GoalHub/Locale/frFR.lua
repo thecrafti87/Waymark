@@ -83,6 +83,7 @@ local fr = {
   fcTrust = "Estimation après frais et trajet. Les trouvailles exceptionnelles ne comptent que dans ton bilan.",
   fcStart = "Lancer une session",
   fcReturn = "Retour à la session",
+  fcAmmoLink = "Voir les marchands",
   fcSellLink = "Vérifier les sacs",
   fcWatch = "Chronométrage en cours · %s",
   fcStop = "Annuler la mesure",
