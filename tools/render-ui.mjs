@@ -732,6 +732,8 @@ const SCENES = [
         past("p2", "Gnomeregan Nacht", "Gnomeregan", 3600, 12000, 0, { [9001] = { id = 9001, name = "Wolfsfell", quality = 1, count = 30, sold = 0, unit = 200, src = "vendor", zones = { Gnomeregan = 30 } } }, { Gnomeregan = 3600 }, { Gnomeregan = 12000 })
         past("p3", "Feralas Kräuter", "Feralas", 7200, 15000, 88000, { [3821] = { id = 3821, name = "Golddorn", quality = 1, count = 40, sold = 0, unit = 5800, src = "auction" } })
         past("p4", "Brachland · 19.11.2026", "Brachland", 1500, 41000, 0, { [9001] = { id = 9001, name = "Wolfsfell", quality = 1, count = 14, sold = 0, unit = 200, src = "vendor" } })
+        ns.db.chars[ns.charKey()].goldLife = { since = time() - 86400 * 9, loot = 12834567, vendor = 8412390, mail = 34250075, quest = 6120044,
+          base = { loot = 140000, vendor = 398000, sessions = 4, from = 1795000000 } }
         ns.Hub.refresh()`);
       env.advance(1);
       env.exec("ns.Hub.scrollTo(0)");

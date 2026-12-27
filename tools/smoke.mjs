@@ -238,7 +238,7 @@ function ablauf01Start(env) {
   same("Vorgaben der Einstellungen (greeted: die Begrüßung wurde gezeigt)", env.ev("GoalHubDB.settings"), { language: "auto", look: LOOK, minValue: 10000, obsolete: true, greeted: true, goalsSeeded: false, budget: 60, showTracker: true, dropInfo: true, fastScan: true, whisperColors: true, minimap: { angle: 200, hide: false }, actions: { sellJunk: true, mailToAlt: true, bankList: true, shopping: true, tooltip: true, toast: true }, reminders: { mail: true, cooldowns: true, lockouts: true, upkeep: true, xpbuffs: true, loginSummary: true }, usePawn: false, goals: { bar: true, barLocked: false, barScale: 1, barAlpha: 0.9, longCollapsed: false, barCollapsed: false, hideDone: false, milestones: true, celebrate: true, sound: true, eta: true, eveningHours: 2 }, farm: { tiny: true, auto: false, spend: false, quality: 0, hideGrey: false, tinyCollapsed: false } });
   same("ignored und chars angelegt", [env.ev("type(GoalHubDB.ignored)"), env.ev("type(GoalHubDB.chars)")], ["table", "table"]);
   ok("GoalHub ist die einzige Globale und zeigt auf ns", env.ev("GoalHub == Mock.ns") === true);
-  same("Version", env.ev("ns.version"), "0.35.1");
+  same("Version", env.ev("ns.version"), "0.37.0");
 
   const rec = env.rec();
   ok("Datensatz des Charakters angelegt", rec && typeof rec === "object");
@@ -260,7 +260,7 @@ function ablauf01Start(env) {
   ok("noch keine Bank- und Postdaten", rec.bank === undefined && rec.mail === undefined);
   same("Berufe", rec.professions.map((p) => [p.name, p.rank, p.maxRank]), [["Schmiedekunst", 120, 150], ["Kräuterkunde", 75, 150], ["Angeln", 30, 75]]);
   same("Ruf (Kopfzeile ohne Ruf fehlt)", rec.reputations.map((r) => [r.name, r.factionID, r.standing]), [["Orgrimmar", 76, 5], ["Dunkelmond-Jahrmarkt", 909, 4]]);
-  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.35\.1 geladen/g) || []).length === 1, env.chat());
+  ok("Begrüßung genau einmal", (env.chat().match(/GoalHub 0\.37\.0 geladen/g) || []).length === 1, env.chat());
   same("/goalhub und /gh angemeldet, /wm nicht", [env.ev("SLASH_GOALHUB1"), env.ev("SLASH_GOALHUB2"), env.ev("SLASH_GOALHUB3")], ["/goalhub", "/gh", null]);
   ok("Bestand hat Treasures.invalidate ausgelöst", env.invalidations() > 0);
 
@@ -9276,7 +9276,7 @@ function ablaufT5_Layout(env) {
     e.exec(`local r for i, row in ipairs(ns.GoalBar.ui.rows) do if row:IsShown() and row.title:GetText() == ${JSON.stringify(long)} then r = row end end Mock.clearTip() r._scripts.OnEnter(r)`);
     if (env.variant !== "nothing") ok(`${tag}: der Tooltip nennt den ganzen Titel`, e.ev("Mock.tipCalls()").some((c) => c.includes("Ein sehr langer Titel")), e.ev("Mock.tipCalls()"));
     // Fußzeile mit Version
-    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.35.1", true]);
+    same(`${tag}: Fußzeile der Leiste nennt die Version`, [e.ev("ns.GoalBar.ui.footer:GetText()"), e.ev("ns.GoalBar.ui.footer:IsShown()")], ["GoalHub 0.37.0", true]);
     // schmale Leiste: ein Symbol je Ziel
     e.exec("ns.GoalBar.ui.collapse._scripts.OnClick(ns.GoalBar.ui.collapse)");
     const narrow = e.ev(`(function() local n, noIcon = 0, 0 for _, r in ipairs(ns.GoalBar.ui.rows) do if r:IsShown() and r.pct:GetText() ~= "" then n = n + 1 if not r.icon:IsShown() then noIcon = noIcon + 1 end end end return { n, noIcon, ns.GoalBar.ui.footer:IsShown() } end)()`);
@@ -9442,7 +9442,7 @@ function ablaufE1_ExpBuffs(env) {
   env.boot({ before: XP_LEVEL20 });
   env.advance(5);
   const key = KEY;
-  same("E1 Version 0.35.1", env.ev("ns.version"), "0.35.1");
+  same("E1 Version 0.37.0", env.ev("ns.version"), "0.37.0");
   same("E1 Stufe 20 ohne Buffs: drei Zeilen (Essen, Schlafsack ohne Gegenstand, Erholung) und drei Hinweise", [xpTexts(env), xpRows(env).active],
     [[XP_FOOD_OFF, XP_BAG_MISSING, XP_REST_OFF], 0]);
   same("E1 ...Rollen: alles gelb (fehlt)", xpRows(env).rows.map((r) => r.role), ["hint", "hint", "hint"]);
@@ -9937,7 +9937,7 @@ function ablaufD101_Design(env) {
   same("D101 Zierlinien über die volle Breite der Innenfläche", [e.ev("ns.Hub.ui.pageDivider._w"), e.ev("ns.Hub.ui.leftDivider._w")], [inner.right.x2 - inner.right.x1, inner.left.x2 - inner.left.x1]);
   ok("D101 neben jeder Seitenüberschrift steht ein kleines Fragezeichen mit Erklärung", e.ev("ns.Hub.ui.pageHelp.goalhubIsHelp and ns.Hub.ui.leftHelp.goalhubIsHelp") === true && helpText(e, "pageHelp").length > 20 && helpText(e, "leftHelp").length > 20);
   same("D101 Kopf des Buchs: Einstellungen (Zahnrad) und Schließen gleich groß und auf einer Linie", e.ev(`(function() local a, b = Mock.rectOf(ns.Hub.ui.menuButton), Mock.rectOf(ns.Hub.ui.close) return { a.w == b.w, a.h == b.h, a.y == b.y, ns.Hub.ui.menuButton.goalhubGlyphKind } end)()`), [true, true, true, "gear"]);
-  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.35.1", true]);
+  same("D101 Kopf des Buchs: 'GoalHub' steht mittig im oberen Rahmen, die Version unten in der Fußzeile der rechten Seite", [e.ev("ns.Hub.ui.title:GetText()"), e.ev("ns.Hub.ui.version:GetText()"), e.ev("ns.Hub.ui.version:GetParent() == ns.Hub.ui.page")], ["GoalHub", "Version 0.37.0", true]);
 
   // 4. Die ausführliche Einleitung steht nur beim ersten Öffnen eines Reiters da, danach die kurze Zeile
   const fresh = bookEnv(env.variant);
@@ -16464,7 +16464,7 @@ function ablaufG5_ReiterGold(env) {
   same("G5 ohne Scan: Stand 'Noch kein Scan'", env.ev(`${T}.status:GetText()`), "Noch kein Scan");
   same("G5 ohne C_AuctionHouse: der Reiter sagt, dass der Scan hier nicht geht, Knopf aus", [env.ev(`${T}.note:GetText()`).startsWith("In diesem Spiel kann GoalHub das Auktionshaus nicht scannen"), env.ev(`${T}.scan:IsEnabled()`)], [true, false]);
   ok("G5 leere Zustände sagen, was zu tun ist (kein Preis)", entries().filter((e) => e[0] === "note").some((e) => /Noch keine Preise\. Scanne am Auktionshaus/.test(e[1])), entries());
-  same("G5 zwei Abschnitte mit Überschriften (0.16.2: 'Aus deinen Farm-Sitzungen' steht bei den Farmplätzen, 'Das hast du schon' ist 'Wertvolles' unter Schätze) (0.16.0: vorn die Ausbeute, ohne Sitzung nur sie)", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Deine Ausbeute", "DEINE AUSBEUTE"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN"), caps("Umgezogen", "UMGEZOGEN")]);
+  same("G5 zwei Abschnitte mit Überschriften (0.16.2: 'Aus deinen Farm-Sitzungen' steht bei den Farmplätzen, 'Das hast du schon' ist 'Wertvolles' unter Schätze) (0.16.0: vorn die Ausbeute, ohne Sitzung nur sie)", entries().filter((e) => e[0] === "heading").map((e) => e[1]), [caps("Verdientes Gold", "VERDIENTES GOLD"), caps("Deine Ausbeute", "DEINE AUSBEUTE"), caps("Das kannst du farmen", "DAS KANNST DU FARMEN"), caps("Umgezogen", "UMGEZOGEN")]);
   // Zustand 2: Schnittstelle da, Auktionshaus zu, mit Auctionator
   ahInstall(env);
   env.exec("Mock.enableAuctionator({ [4001] = 90000 }) ns.Hub.refresh()");
@@ -16491,7 +16491,7 @@ function ablaufG5_ReiterGold(env) {
   const have = valuables().filter((r) => r[0] === "Seidenballen" || r[0] === "Wolfsjäger-Bogen");
   same("G5 Wertvolles: Seide 427500; Eisenerz liegt unter dem Mindestwert; der Bogen steht nicht hier, sondern unter 'Bessere Ausrüstung' (Stücke, die zum Anlegen taugen, bietet Wertvolles nicht zum Verkauf an)",
     [have.map((r) => [r[0], r[1]]), valuables().some((r) => r[0] === "Eisenerz"), env.ev("(function() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'gearUpgrade' and f.title == 'Wolfsjäger-Bogen' then return true end end return false end)()")], [[["Seidenballen", 427500]], false, true]);
-  const farmNames = rows.filter((r) => r[2] === false && r[3] === false && r[1] !== "Noch keine Farm-Sitzung").map((r) => r[1]);
+  const farmNames = rows.filter((r) => r[2] === false && r[3] === false && r[1] !== "Noch keine Farm-Sitzung" && r[1] !== "Seit Beginn der Zählung").map((r) => r[1]);
   same("G5 Das kannst du farmen: Kräuterkunde 75 passt bis Wilddorn (70), nicht Beulengras (100); nach Preis", farmNames, ["Wilddorn", "Maguskönigskraut", "Erdwurzel", "Friedensblume", "Silberblatt"]);
   // M2 (Gutachten): nur ein wirklich gemeldeter, nicht ausgeblendeter Aufwertungsfund schließt ein Stück aus, und nur bei dem Charakter, der den Fund hat
   const bowAction = () => env.ev("(function() for _, f in ipairs(ns.Treasures.find()) do if f.rule == 'valuables' and f.title == 'Wolfsjäger-Bogen' then return f.action end end return false end)()");
@@ -16555,7 +16555,7 @@ function ablaufG6_DiagnoseUndFeld(env) {
   const lines = env.ev("ns.db.diagnose.lines");
   const line = (id) => lines.find((l) => l.id === id);
   same("G6 Diagnose: C_AuctionHouse.SendBrowseQuery und die Ereignisse stehen drin", [line("auction:C_AuctionHouse.SendBrowseQuery").status, line("auction:AuctionHouseFrame.ItemSellFrame").status, line("auction:event:AUCTION_HOUSE_BROWSE_RESULTS_ADDED").status, line("auction:Enum.PlayerInteractionType.Auctioneer").status], ["open", "open", "open", "open"]);
-  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.35.1", "0.35.1"]);
+  same("G6 Version in GoalHub.toc und ns.version", [env.ev("ns.version"), tocHeaders.Version], ["0.37.0", "0.37.0"]);
   env.clean("G6");
 }
 
@@ -20574,7 +20574,7 @@ function showBoot(env, { language = "de", farm = true, bar = true, goal = true, 
 // Ablauf 1: der automatische Durchlauf (das Spiel bestätigt jedes Bildschirmfoto)
 function ablaufP151_Vorfuehren(env) {
   showBoot(env);
-  same("P151: Version 0.35.1", env.ev("ns.version"), "0.35.1");
+  same("P151: Version 0.37.0", env.ev("ns.version"), "0.37.0");
   same("P151: Showcase.lua steht in der toc hinter allen Fenstern", tocFiles[tocFiles.length - 1], "Showcase.lua");
   ok("P151: Hilfe nennt den Befehl (de und en)", /vorführen/.test(env.ev("ns.L.helpShowcase")) && /showcase/.test(env.ev("ns.texts.en.helpShowcase")));
   same("P151: Stationen (Schlüssel)", env.ev("(function() local k = {} for _, s in ipairs(ns.Showcase.stations) do if not s.optional then k[#k + 1] = s.key end end return k end)()"), SHOW_KEYS);
@@ -21235,7 +21235,7 @@ function ablaufP160_Auswertung(env) {
   const list = entries();
   const heads = list.filter((e) => e[0] === "heading").map((e) => e[1]);
   const idx = (re) => heads.findIndex((t) => re.test(t));
-  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Gegnertypen, Beste Zeiten, Sitzungen, Das kannst du farmen (Das hast du schon ist 'Wertvolles' unter Schätze)", idx(/Ausbeute/i) === 0 && idx(/Farmplätze/i) === 1 && idx(/Gegnertypen/i) === 2 && idx(/Beste Zeiten/i) === 3 && idx(/Deine Sitzungen/i) === 4 && idx(/Das hast du schon/i) === -1 && idx(/Das kannst du farmen/i) === 5 && idx(/Aus deinen Farm-Sitzungen/i) === -1, heads);
+  ok("P160 Reihenfolge der Abschnitte: Ausbeute, Farmplätze, Gegnertypen, Beste Zeiten, Sitzungen, Das kannst du farmen (Das hast du schon ist 'Wertvolles' unter Schätze)", idx(/Verdientes Gold/i) === 0 && idx(/Ausbeute/i) === 1 && idx(/Farmplätze/i) === 2 && idx(/Gegnertypen/i) === 3 && idx(/Beste Zeiten/i) === 4 && idx(/Deine Sitzungen/i) === 5 && idx(/Das hast du schon/i) === -1 && idx(/Das kannst du farmen/i) === 6 && idx(/Aus deinen Farm-Sitzungen/i) === -1, heads);
   const bars = list.filter((e) => e[2] !== false).map((e) => Math.round(e[2] * 100) / 100);
   same("P160 Balken im Vergleich zum Besten: drei Plätze (1, 0,67, 0,08), dazu der Vormittag bei den Zeiten", bars, [1, 0.67, 0.08, 1]);
   ok("P160 die Zeile des besten Platzes trägt Rang und Namen", list.some((e) => e[1] === "1. Brachland · Eisenbogen"));
@@ -21244,7 +21244,7 @@ function ablaufP160_Auswertung(env) {
   env.exec("ns.Hub.setTab('gold') ns.Hub.scrollTo(0)");
   env.advance(1);
   const titles = env.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.kind == "gold" and not r.entry.today then out[#out + 1] = r.title:GetText() end end return out end)()`);
-  ok("P160 die ersten Zeilen der Oberfläche: Heute, 7 Tage, Insgesamt (0.16.1: darüber die Zeile mit dem Verweis auf den Reiter Heute)", titles[0] === "Heute" && titles[1] === "Letzte 7 Tage" && titles[2] === "Insgesamt", titles);
+  ok("P160 die ersten Zeilen der Oberfläche: der Gold-Zähler, dann Heute und 7 Tage (0.37.0)", titles[0] === "Seit Beginn der Zählung" && titles[1] === "Heute" && (titles[2] === undefined || titles[2] === "Letzte 7 Tage"), titles);
   const id = env.ev("ns.Farm.list()[1].id");
   env.exec(`ns.GoldPage.openSession("${id}")`);
   same("P160 eine Sitzung aus der Gold-Auswertung öffnet sich im Reiter Farmen", [env.ev("ns.Hub.currentTab()"), env.ev("ns.FarmPage.state.viewId"), env.ev("ns.FarmPage.state.scope")], ["farm", id, "this"]);
@@ -22387,7 +22387,7 @@ function ablaufP162_EinReiterEineFrage(env) {
   for (const [tab, names] of Object.entries(EXPECT)) {
     ok(`P162 Reiter ${tab}: die Abschnitte der Zielstruktur stehen da, in dieser Reihenfolge`, (() => { let at = -1; return names.every((n) => { const i = heads[tab].findIndex((h, k) => k > at && h === n); at = i; return i >= 0; }); })(), heads[tab]);
   }
-  same("P162 Reiter Gold in genau der Reihenfolge der Zielstruktur (ohne 'Das hast du schon' und 'Aus deinen Farm-Sitzungen'; ganz unten 'Umgezogen')", heads.gold, [...EXPECT.gold, "umgezogen"]);
+  same("P162 Reiter Gold in genau der Reihenfolge der Zielstruktur (ohne 'Das hast du schon' und 'Aus deinen Farm-Sitzungen'; ganz unten 'Umgezogen')", heads.gold, ["verdientes gold", ...EXPECT.gold, "umgezogen"]);
   // G1: die Verweise stehen nur im Abschnitt 'Umgezogen' am Ende des Reiters (danach nur Verweise und Hinweise), nie darüber
   for (const tab of ["stock", "treasures", "farm", "gold"]) {
     const layout = env.ev(`(function() ns.Hub.setTab(${JSON.stringify(tab)}) local movedAt, before, after = nil, 0, 0
@@ -24054,7 +24054,7 @@ function ablaufP170_FehlerMelden(env) {
   same("P170 Fenster: öffnet", env.ev("ns.BugBox.open()"), true);
   const text = () => env.ev("ns.BugBox.state.text");
   const t = text();
-  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.35\.1/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
+  ok("P170 Text: Version, Spielfassung, Sprache und Aussehen stehen drin", /GoalHub 0\.37\.0/.test(t) && /Game version: 1\.60\.1/.test(t) && /Language: de \(game: deDE\)/.test(t) && /Look: (refined|book|warm|classic)/.test(t), t);
   ok("P170 Text: die Diagnose und die letzten Fehler stehen drin", /== Diagnosis ==/.test(t) && /\d+ open, \d+ missing/.test(t) && /== Latest GoalHub errors ==/.test(t) && /test:b/.test(t), t);
   ok("P170 Text: keine Namen von Charakter, Realm und Gilde, kein Gold", !/Waldläufer/.test(t) && !/Testrealm/.test(t) && !/Twink/.test(t) && !/Testgilde/.test(t) && !/123456/.test(t.replace(/Boom[^\n]*/, "")), t);
   ok("P170 Text: statt der Namen steht 'Character N' (Bericht auf Englisch)", /Character \d/.test(t), t);
@@ -25860,6 +25860,255 @@ function ablaufX33e_Anordnung(env) {
 }
 // X33-END
 
+// ---------------------------------------------------------------------------
+// 0.37.0: Gold-Gesamtzähler je Charakter (rec.goldLife)
+// ---------------------------------------------------------------------------
+
+const lifeOf = (env) => env.ev("ns.GoldFarm.lifetime() or false");
+const lifeSums = (env) => {
+  const l = lifeOf(env);
+  return l ? [l.loot, l.vendor, l.mail, l.quest, l.total] : l;
+};
+const questIn = (env, copper) => env.exec(`Mock.fire("QUEST_TURNED_IN", 100, 500, ${copper})`);
+const savedChar = (env) => env.ev("(function() local r = ns.db.chars[ns.charKey()] return { goldLife = r.goldLife, farm = r.farm, ledger = r.ledger } end)()");
+function reboot(env, saved, extra = "") {
+  const next = new Env(env.variant);
+  next.boot({ before: `GoalHubDB = { schema = 1, chars = { [${JSON.stringify(KEY)}] = { name = "Waldläufer", realm = "Testrealm", farm = ${luaLit(saved.farm ?? {})}, ledger = ${luaLit(saved.ledger ?? {})}, goldLife = ${saved.goldLifeLua ?? luaLit(saved.goldLife ?? null)} } } } Mock.world.player.money = 999999 ${extra}` });
+  next.advance(2);
+  barOff(next);
+  return next;
+}
+
+// GL1: Buchen ohne Sitzung, Ausgaben, eigene Post, Rückkauf, Neuanmeldung, zwei Charaktere
+function ablaufGL1_Buchen(env) {
+  farmEnv(env);
+  env.exec("ns.setLanguage('de')");
+  same("GL1 Start: alles 0, kein Startwert ohne Sitzung", [lifeSums(env), lifeOf(env).base ?? null, typeof lifeOf(env).since], [[0, 0, 0, 0, 0], null, "number"]);
+  farmMoney(env, 500);
+  env.exec("Mock.openMerchant({})");
+  farmMoney(env, 300);
+  env.exec("Mock.closeMerchant()");
+  env.exec("Mock.openMail()");
+  farmMoney(env, 200);
+  env.exec("Mock.closeMail()");
+  same("GL1 ohne Sitzung zählen Beute, Händler und Post", lifeSums(env), [500, 300, 200, 0, 1000]);
+  farmMoney(env, -700);
+  same("GL1 Ausgaben ändern nichts", lifeSums(env), [500, 300, 200, 0, 1000]);
+  env.exec("Mock.openMail()");
+  env.exec("ns.GoldFarm.pending = { amount = 4000, at = GetTime() }");
+  farmMoney(env, 4000);
+  env.exec("ns.GoldFarm.sent = { amount = 900, at = GetTime() }");
+  farmMoney(env, -930);
+  env.exec("Mock.closeMail()");
+  same("GL1 eigene Post rein und raus zählt nicht", lifeSums(env), [500, 300, 200, 0, 1000]);
+  // Rückkauf, auch größer als der Zähler
+  env.exec("Mock.openMerchant({})");
+  const back = (price) => {
+    env.exec(`Mock.world.buyback = { { id = 9001, count = 1, price = ${price} } } ns.GoldFarm.readBuyback() BuybackItem(1)`);
+    env.advance(2);
+  };
+  back(100);
+  same("GL1 Rückkauf mindert den Verkauf", lifeSums(env), [500, 200, 200, 0, 900]);
+  back(5000);
+  same("GL1 Rückkauf größer als der Zähler: nie unter 0", lifeSums(env), [500, 0, 200, 0, 700]);
+  env.exec("Mock.closeMerchant()");
+  // Kampf: nach dem Kampf wird nachgeholt
+  env.exec("Mock.setCombat(true) Mock.fire('PLAYER_REGEN_DISABLED')");
+  farmMoney(env, 40);
+  env.exec("Mock.setCombat(false) Mock.fire('PLAYER_REGEN_ENABLED')");
+  env.advance(2);
+  same("GL1 Gold aus dem Kampf zählt danach", lifeSums(env), [540, 0, 200, 0, 740]);
+  const since = lifeOf(env).since;
+  const next = reboot(env, savedChar(env));
+  same("GL1 Neuanmeldung behält alles und zählt den Unterschied beim Einloggen nicht", [lifeSums(next), lifeOf(next).since], [[540, 0, 200, 0, 740], since]);
+  farmMoney(next, 60);
+  same("GL1 danach zählt es weiter", lifeSums(next), [600, 0, 200, 0, 800]);
+  // Zweiter Charakter
+  next.exec("Mock.world.player.name = 'Zweit'");
+  same("GL1 anderer Charakter ohne Datensatz: nil, Lesen legt nichts an", [lifeOf(next), next.ev("ns.db.chars['Zweit-Testrealm'] == nil")], [false, true]);
+  farmMoney(next, 25);
+  same("GL1 zweiter Charakter zählt für sich", lifeSums(next), [25, 0, 0, 0, 25]);
+  next.exec("Mock.world.player.name = 'Waldläufer'");
+  same("GL1 der erste Charakter bleibt unberührt", lifeSums(next), [600, 0, 200, 0, 800]);
+  const diag = next.ev("(function() ns.Diagnose.run(true) for _, l in ipairs(ns.db.diagnose.lines) do if l.id == 'gold:life' then return { l.status, l.detail } end end return false end)()");
+  same("GL1 Diagnose-Zeile gold:life", diag, ["open", "loot=600 vendor=0 mail=200 quest=0 baseLoot=0 baseVendor=0 questEvents=0 questMatched=0"]);
+  env.clean("GL1");
+  next.clean("GL1 neu");
+}
+
+// GL2: Startwert aus Sitzungen, laufende Sitzung beim Anlegen, Löschen und Trimmen, Rückkauf gegen base
+function ablaufGL2_Startwert(env) {
+  farmEnv(env);
+  env.exec("ns.Farm.start()");
+  farmMoney(env, 1000);
+  env.exec("Mock.openMerchant({})");
+  farmMoney(env, 400);
+  env.exec("Mock.closeMerchant() ns.Farm.stop() ns.Farm.start()");
+  farmMoney(env, 50);
+  const saved = savedChar(env);
+  delete saved.goldLife; // Spielstand von vor 0.37.0
+  saved.goldLifeLua = "nil";
+  const goalsBefore = env.ev("ns.db.goals");
+  const old = reboot(env, saved, "Mock.world.player.money = 999999");
+  const l = lifeOf(old);
+  same("GL2 Startwert aus allen Sitzungen (nur echtes Gold)", [l.base.loot, l.base.vendor, l.base.sessions, l.total], [1050, 400, 2, 1450]);
+  same("GL2 frühester Sitzungsbeginn", l.base.from, old.ev("(function() local m for _, s in ipairs(ns.Farm.list()) do if not m or s.started < m then m = s.started end end return m end)()"));
+  const sums = (e) => e.ev("(function() local out = {} for _, s in ipairs(ns.db.chars[ns.charKey()].farm.sessions) do out[#out + 1] = { s.id, s.coins, s.vendor, s.started } end return out end)()");
+  same("GL2 alte Daten nach dem Laden unverändert (Sitzungen, ledger-Summen, Ziele)", [sums(old), old.ev("ns.db.chars[ns.charKey()].ledger.gross"), old.ev("ns.db.goals")], [sums(env), saved.ledger.gross, goalsBefore]);
+  // laufende bzw. fortgesetzte Sitzung: keine Doppelzählung
+  old.exec("if ns.Farm.current() then ns.Farm.resume() else ns.Farm.start() end");
+  farmMoney(old, 100);
+  same("GL2 eine Einnahme in laufender Sitzung zählt einmal", [lifeOf(old).total, lifeOf(old).base.loot], [1550, 1050]);
+  // Neustart rechnet den Startwert nicht erneut
+  const again = reboot(old, savedChar(old));
+  same("GL2 Neustart rechnet den Startwert nicht erneut", [lifeOf(again).base.loot, lifeOf(again).base.sessions, lifeOf(again).total], [1050, 2, 1550]);
+  again.exec("if ns.Farm.current() then ns.Farm.stop() end while #ns.Farm.list() > 0 do ns.Farm.delete(ns.Farm.list()[1].id) end");
+  same("GL2 Sitzungen löschen ändert die Summe nicht", [again.ev("#ns.Farm.list()"), lifeOf(again).total], [0, 1550]);
+  again.exec("for i = 1, 55 do ns.Farm.start() Mock.world.player.money = Mock.world.player.money + 10 Mock.fire('PLAYER_MONEY') ns.Farm.stop() end");
+  same("GL2 über 50 Sitzungen getrimmt: Summe vollständig", [again.ev("#ns.Farm.list()"), lifeOf(again).total], [50, 2100]);
+  // Rückkauf gegen base
+  again.exec("Mock.openMerchant({}) Mock.world.buyback = { { id = 9001, count = 1, price = 150 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  again.advance(2);
+  same("GL2 Rückkauf mindert, wenn der Zähler nicht reicht, den Startwert", [lifeOf(again).vendor, lifeOf(again).base.vendor, lifeOf(again).total], [0, 250, 1950]);
+  again.exec("Mock.world.buyback = { { id = 9001, count = 1, price = 900 } } ns.GoldFarm.readBuyback() BuybackItem(1)");
+  again.advance(2);
+  same("GL2 auch der Startwert nie unter 0", [lifeOf(again).base.vendor, lifeOf(again).total], [0, 1700]);
+  // Anlegen erst beim ersten Geldereignis, Sitzung läuft schon
+  const late = new Env(env.variant);
+  farmEnv(late);
+  late.exec("ns.Farm.start()");
+  farmMoney(late, 70);
+  late.exec("ns.db.chars[ns.charKey()].goldLife = nil");
+  farmMoney(late, 30);
+  same("GL2 Anlegen im Geldereignis bei laufender Sitzung: erst der Startwert, dann die Einnahme", [lifeOf(late).base.loot, lifeOf(late).loot, lifeOf(late).total], [70, 30, 100]);
+  env.clean("GL2");
+  old.clean("GL2 alt");
+  again.clean("GL2 neu");
+  late.clean("GL2 spät");
+}
+
+// GL3: Quest-Gold in beiden Reihenfolgen
+function ablaufGL3_Quest(env) {
+  farmEnv(env);
+  const split = () => [lifeOf(env).loot, lifeOf(env).quest, lifeOf(env).total];
+  const later = () => env.advance(5);
+  farmMoney(env, 250);
+  questIn(env, 250);
+  same("GL3 Geld zuerst, dann Quest: umgebucht", split(), [0, 250, 250]);
+  questIn(env, 250);
+  same("GL3 dieselbe Buchung zählt nur einmal", split(), [0, 250, 250]);
+  later();
+  questIn(env, 100);
+  farmMoney(env, 130);
+  same("GL3 Quest zuerst: die Einnahme teilt sich", split(), [30, 350, 380]);
+  later();
+  farmMoney(env, 80);
+  questIn(env, 90);
+  same("GL3 falscher Betrag (Geld zuerst): bleibt Beute", split(), [110, 350, 460]);
+  farmMoney(env, 40);
+  same("GL3 falscher Betrag (Einnahme kleiner als die Quest): bleibt Beute", split(), [150, 350, 500]);
+  later();
+  farmMoney(env, 60);
+  later();
+  questIn(env, 60);
+  later();
+  farmMoney(env, 60);
+  same("GL3 zu spät, in beiden Richtungen", split(), [270, 350, 620]);
+  env.exec("Mock.fire('QUEST_TURNED_IN', 1, 0) Mock.fire('QUEST_TURNED_IN', 1, 0, Mock.secret()) Mock.fire('QUEST_TURNED_IN', 1, 0, 0)");
+  farmMoney(env, 10);
+  same("GL3 money fehlt, geheim oder 0: nichts", split(), [280, 350, 630]);
+  later();
+  questIn(env, 100);
+  questIn(env, 200);
+  farmMoney(env, 200);
+  farmMoney(env, 100);
+  same("GL3 zwei Quests, Geld in anderer Reihenfolge", split(), [280, 650, 930]);
+  later();
+  questIn(env, 5);
+  questIn(env, 7);
+  farmMoney(env, 12);
+  same("GL3 zwei Quests in einer Geldmeldung", split(), [280, 662, 942]);
+  later();
+  farmMoney(env, 11);
+  farmMoney(env, 22);
+  questIn(env, 22);
+  questIn(env, 11);
+  same("GL3 zwei Einnahmen, dann beide Quests", split(), [280, 695, 975]);
+  later();
+  env.exec("Mock.setCombat(true) Mock.fire('PLAYER_REGEN_DISABLED')");
+  questIn(env, 15);
+  env.exec("Mock.setCombat(false) Mock.fire('PLAYER_REGEN_ENABLED')");
+  env.advance(1);
+  farmMoney(env, 15);
+  same("GL3 Quest im Kampf: nichts", split(), [295, 695, 990]);
+  same("GL3 Zähler für die Diagnose", env.ev("{ ns.GoldFarm.questSeen > 0, ns.GoldFarm.questMatched }"), [true, 8]);
+  env.clean("GL3");
+}
+
+// GL4: beschädigte Daten und nur lesbarer Speicher
+function ablaufGL4_Beschaedigt(env) {
+  farmEnv(env);
+  const broken = [
+    ['"kaputt"', [10, 0, 0, 0, 10]],
+    ['{ since = "x", loot = -5, vendor = 0/0, mail = 7, quest = {}, base = "nein" }', [10, 0, 7, 0, 17]],
+    ['{ since = 1700000000, loot = 3, vendor = 4, mail = math.huge, quest = 2, base = { loot = 100, vendor = "a", sessions = -1, from = {} } }', [13, 4, 0, 2, 119]],
+  ];
+  for (const [lua_, expected] of broken) {
+    const next = reboot(env, { goldLifeLua: lua_, farm: { sessions: {} } });
+    farmMoney(next, 10);
+    same(`GL4 beschädigt ${lua_.slice(0, 20)}: kein Fehler, gute Felder bleiben`, lifeSums(next), expected);
+    next.exec("ns.Hub.show() ns.Hub.setTab('gold')");
+    next.advance(1);
+    next.clean("GL4 beschädigt");
+  }
+  const sess = reboot(env, { goldLifeLua: "nil", farm: { sessions: {} } }, `GoalHubDB.chars[${JSON.stringify(KEY)}].farm = { sessions = { 5, { coins = "x", vendor = -1 }, { coins = 20, started = 0/0, state = "ended" } } }`);
+  same("GL4 beschädigte Sitzungen beim Startwert", [lifeOf(sess).base.loot, lifeOf(sess).base.vendor, lifeOf(sess).base.sessions, lifeOf(sess).base.from ?? null], [20, 0, 2, null]);
+  const newer = new Env(env.variant);
+  newer.boot({ before: 'GoalHubDB = { schema = 2, marker = "neu" }' });
+  newer.advance(2);
+  farmMoney(newer, 10);
+  same("GL4 dbReadOnly: der gespeicherte Stand bleibt unangetastet", newer.ev("GoalHubDB"), { schema: 2, marker: "neu" });
+  newer.clean("GL4 nur lesen");
+}
+
+// GL5: Anzeige mit und ohne Sitzung und Startwert, alle Aussehen, alle Sprachen
+function ablaufGL5_Anzeige(env) {
+  const entries = (e) => e.ev(`(function() local out = {} for _, x in ipairs(ns.GoldPage.collect({})) do out[#out + 1] = { x.kind, x.text or x.title or "", x.cardValue or "", x.cardSub or "", x.where or "", x.reason or "", x.tip and table.concat(x.tip, " | ") or "" } if x.kind == "heading" and #out > 2 then break end end return out end)()`);
+  for (const look of ["book", "refined", "warm", "classic"]) {
+    const e = new Env(env.variant);
+    farmEnv(e, { look });
+    e.exec("ns.setLanguage('de') ns.Hub.show() ns.Hub.setTab('gold')");
+    e.advance(1);
+    let list = entries(e);
+    const card = () => list.findIndex((x) => x[0] === "gold");
+    const notes = () => list.slice(card() + 1).filter((x) => x[0] === "note").map((x) => x[1]);
+    same(`GL5 ${look}: eigener Abschnitt ganz oben, auch ohne Sitzung`, [list[0][1].toUpperCase(), list[card()][1], card() <= 2], ["VERDIENTES GOLD", "Seit Beginn der Zählung", true]);
+    ok(`GL5 ${look}: Null-Zustand mit Satz und Datum`, notes()[0] === "Noch nichts eingenommen. Ab jetzt zählt GoalHub mit." && /^Gezählt seit \d/.test(list[card()][3]) && list[card()][2] !== "", list);
+    farmMoney(e, 12345);
+    e.advance(1);
+    const shown = () => e.ev(`(function() local out = {} for _, r in ipairs(ns.Hub.ui.rows) do if r:IsShown() and r.entry and r.entry.title == "Seit Beginn der Zählung" then return r.entry.where end end return false end)()`);
+    ok(`GL5 ${look}: das offene Fenster zeigt die Einnahme ohne Sitzung`, String(shown()).includes("23"), shown());
+    list = entries(e);
+    ok(`GL5 ${look}: Aufteilung ohne leere Posten, kein Startwert`, notes().length === 1 && notes()[0].startsWith("Beute ") && !/Quests|Händler|Post/.test(notes()[0]), list);
+    ok(`GL5 ${look}: Tooltip je Posten ein Satz`, ["Beute:", "Quests:", "Händler:", "Post und Auktionshaus:", "Frühere Zeiten"].every((t) => list[card()][6].includes(t)), list[card()][6]);
+    // mit Sitzung und Startwert
+    e.exec("ns.Farm.start()");
+    farmMoney(e, 100);
+    e.exec("ns.Farm.stop() ns.db.chars[ns.charKey()].goldLife = nil ns.GoldFarm.baseline() ns.Hub.refresh()");
+    list = entries(e);
+    ok(`GL5 ${look}: Startwert sichtbar (eine Sitzung)`, /^davon .* aus 1 gespeicherten Farm-Sitzung ab \d/.test(notes()[1]), list);
+    e.exec("ns.db.chars[ns.charKey()].goldLife.base.sessions = 3");
+    ok(`GL5 ${look}: Startwert sichtbar (mehrere Sitzungen)`, (list = entries(e), /aus 3 gespeicherten Farm-Sitzungen ab /.test(notes()[1])), list);
+    for (const lang of ["de", "en", "fr", "es", "ru", "pt"]) {
+      e.exec(`ns.setLanguage('${lang}') ns.Hub.refresh()`);
+      e.advance(1);
+      const text = JSON.stringify(entries(e));
+      ok(`GL5 ${look} ${lang}: keine rohen Platzhalter`, !/%[sd]|goldLife|goldHeadLife/.test(text), text);
+    }
+    e.clean(`GL5 ${look}`);
+  }
+}
+
 const PLAN = [
   [ablauf01Start, BOTH],
   [ablauf02BankPost, BOTH],
@@ -26318,6 +26567,12 @@ const PLAN = [
   [ablaufL3g_Tooltip4, BOTH],
   [ablaufL3h_TexteUndSeite, BOTH],
   [ablaufL3i_LeisteHinweis, BOTH],
+  // 0.37.0: Gold-Gesamtzähler
+  [ablaufGL1_Buchen, BOTH],
+  [ablaufGL2_Startwert, BOTH],
+  [ablaufGL3_Quest, BOTH],
+  [ablaufGL4_Beschaedigt, BOTH],
+  [ablaufGL5_Anzeige, BOTH],
 ];
 
 zusatzStatisch();

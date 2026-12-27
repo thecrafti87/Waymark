@@ -4,6 +4,14 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.37.0 – 27.12.2026 – Wie viel Gold hat mein Charakter schon verdient?
+
+- Neu ganz oben im Reiter **Gold**: „Verdientes Gold“ zählt alles Gold, das dieser Charakter einnimmt, auch ohne Farm-Sitzung. Getrennt nach Beute, Quests, Händler sowie Post und Auktionshaus. Ausgaben werden nicht abgezogen, Rückkäufe beim Händler schon.
+- Der Zähler gehört zum Charakter und bleibt, auch wenn alte Farm-Sitzungen wegfallen oder du sie löschst. Post von deinen eigenen Charakteren zählt nicht. Unverkaufte Beute zählt erst nach dem Verkauf.
+- Zum Start übernimmt GoalHub einmal das Gold aus deinen gespeicherten Farm-Sitzungen und zeigt an, wie viel das ist. Alles andere von früher lässt sich nicht nachholen. „Gezählt seit“ nennt den Beginn.
+- Nur außerhalb des Spiels geprüft. Ob das Spiel Quest-Gold wie erwartet meldet, zeigt `/goalhub diagnose` in der Zeile `gold:life`. Lässt es sich nicht zuordnen, steht es unter Beute.
+- Der Farmberater 0.36.0 ist hier nicht enthalten. Er wartet noch auf die Freigabe.
+
 ## 0.35.1 – 21.12.2026 – Ausrüstung in „Schnell verkaufen“
 
 - GoalHub fragt den Preis für die genaue Ausrüstung in der Tasche ab, einschließlich Gegenstandsstufe und Zusatz. Damit entfällt die pauschale Suche, die bei den Lederarmschienen wiederholt auf „Nochmal prüfen“ zurückfiel.

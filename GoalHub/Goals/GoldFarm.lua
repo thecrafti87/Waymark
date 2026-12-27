@@ -226,6 +226,215 @@ local function record()
   return ns.Snapshot and ns.Snapshot.myRecord and ns.Snapshot.myRecord() or nil
 end
 
+---------------------------------------------------------------------------
+-- Gold-Gesamtzähler je Charakter (0.37.0): rec.goldLife = { since, loot, vendor, mail, quest (Kupfer), base = { loot, vendor, sessions, from } }
+-- Zählt immer mit, auch ohne Farm-Sitzung. base ist der einmalige Startwert aus den beim Anlegen gespeicherten Sitzungen (nur echtes Gold).
+---------------------------------------------------------------------------
+
+local LIFE_KEYS = { "loot", "vendor", "mail", "quest" }
+local LIFE_KIND = { loot = "loot", vendor = "vendor", other = "mail" }
+local LIFE_LIMIT = 1e15 -- alles darüber ist beschädigt
+local QUEST_WINDOW = 3 -- Sekunden
+local MAX_QUEST_OPEN = 5
+
+GoldFarm.lifeListeners = {}
+GoldFarm.lootRecent = {} -- noch nicht zugeordnete Beute-Buchungen { amount, at }
+GoldFarm.questPending = {} -- Quest-Ereignisse, deren Geld noch nicht da ist { amount, at }
+GoldFarm.questSeen, GoldFarm.questMatched = 0, 0 -- nur im Speicher, für die Diagnose
+
+function GoldFarm.addLifeListener(fn)
+  if type(fn) == "function" then
+    GoldFarm.lifeListeners[#GoldFarm.lifeListeners + 1] = fn
+  end
+end
+
+local function lifeChanged()
+  for _, fn in ipairs(GoldFarm.lifeListeners) do
+    ns.safe("goldfarm:life", fn)
+  end
+end
+
+-- Eine brauchbare Zahl (ganze Kupfer, nicht negativ, kein NaN), sonst 0
+local function clean(value)
+  if type(value) ~= "number" or value ~= value or value < 0 or value > LIFE_LIMIT then
+    return 0
+  end
+  return math.floor(value)
+end
+
+local function stampOf(value)
+  local stamp = clean(value)
+  return stamp > 0 and stamp or nil
+end
+
+local function baseFromSessions(rec)
+  local sessions = type(rec.farm) == "table" and rec.farm.sessions
+  if type(sessions) ~= "table" then
+    return nil
+  end
+  local base = { loot = 0, vendor = 0, sessions = 0 }
+  for _, s in pairs(sessions) do
+    if type(s) == "table" then
+      base.sessions = base.sessions + 1
+      base.loot = base.loot + clean(s.coins)
+      base.vendor = base.vendor + clean(s.vendor)
+      local started = stampOf(s.started)
+      if started and (not base.from or started < base.from) then
+        base.from = started
+      end
+    end
+  end
+  return base.sessions > 0 and base or nil
+end
+
+-- Der Zähler des Charakters. Muss VOR dem ersten emit angelegt sein: sonst stünde eine Einnahme der laufenden Sitzung im Startwert UND im Zähler.
+local function lifeFor(rec)
+  local life = rec.goldLife
+  if type(life) ~= "table" then
+    life = { base = baseFromSessions(rec) }
+    rec.goldLife = life
+  end
+  for _, key in ipairs(LIFE_KEYS) do
+    life[key] = clean(life[key])
+  end
+  life.since = stampOf(life.since) or stampOf((type(time) == "function") and time() or 0)
+  if life.base ~= nil then
+    if type(life.base) ~= "table" then
+      life.base = nil
+    else
+      life.base.loot = clean(life.base.loot)
+      life.base.vendor = clean(life.base.vendor)
+      life.base.sessions = clean(life.base.sessions)
+      life.base.from = stampOf(life.base.from)
+    end
+  end
+  return life
+end
+
+-- Kopie der Zahlen des aktuellen Charakters (bereinigt), nil ohne Datensatz. Lesen legt nichts an.
+function GoldFarm.lifetime()
+  local key = ns.charKey()
+  local rec = key and ns.db and ns.db.chars and ns.db.chars[key]
+  local life = type(rec) == "table" and rec.goldLife
+  if type(life) ~= "table" then
+    return nil
+  end
+  local out = { since = stampOf(life.since), total = 0 }
+  for _, name in ipairs(LIFE_KEYS) do
+    out[name] = clean(life[name])
+    out.total = out.total + out[name]
+  end
+  if type(life.base) == "table" then
+    local base = life.base
+    out.base = { loot = clean(base.loot), vendor = clean(base.vendor), sessions = clean(base.sessions), from = stampOf(base.from) }
+    out.total = out.total + out.base.loot + out.base.vendor
+  end
+  return out
+end
+
+-- Eine Zeile für die Diagnose
+function GoldFarm.lifeSummary()
+  local life = GoldFarm.lifetime()
+  local base = life and life.base
+  return string.format("loot=%.0f vendor=%.0f mail=%.0f quest=%.0f baseLoot=%.0f baseVendor=%.0f questEvents=%d questMatched=%d",
+    life and life.loot or 0, life and life.vendor or 0, life and life.mail or 0, life and life.quest or 0,
+    base and base.loot or 0, base and base.vendor or 0, GoldFarm.questSeen, GoldFarm.questMatched), life ~= nil
+end
+
+local function pruneOld(list)
+  local at = clock()
+  for index = #list, 1, -1 do
+    if at - list[index].at > QUEST_WINDOW then
+      table.remove(list, index)
+    end
+  end
+  return list
+end
+
+-- Verschiebt Gold von "Beute" nach "Quests"; die Summe bleibt gleich
+local function moveToQuest(life, amount)
+  local moved = math.min(amount, life.loot)
+  life.loot = life.loot - moved
+  life.quest = life.quest + moved
+  GoldFarm.questMatched = GoldFarm.questMatched + 1
+end
+
+-- Eine Einnahme buchen. Vorgemerkte Quests (Ereignis kam vor dem Geld) nehmen sich ihren Teil aus der Beute.
+local function bookIncome(life, amount, incomeKind)
+  local key = LIFE_KIND[incomeKind] or "loot"
+  life[key] = life[key] + amount
+  if key == "loot" then
+    local pending, rest, used = pruneOld(GoldFarm.questPending), amount, false
+    local function take(index)
+      local entry = table.remove(pending, index)
+      rest = rest - entry.amount
+      used = true
+      moveToQuest(life, entry.amount)
+    end
+    for index, entry in ipairs(pending) do
+      if entry.amount == rest then
+        take(index) -- ein genau passender Betrag geht vor
+        break
+      end
+    end
+    local index = 1
+    while pending[index] do
+      if pending[index].amount <= rest then
+        take(index)
+      else
+        index = index + 1
+      end
+    end
+    if not used then
+      local recent = pruneOld(GoldFarm.lootRecent)
+      recent[#recent + 1] = { amount = amount, at = clock() }
+      if #recent > MAX_QUEST_OPEN then
+        table.remove(recent, 1)
+      end
+    end
+  end
+  lifeChanged()
+end
+
+-- Rückkauf: mindert den Verkauf (zuerst den gezählten, dann den des Startwerts), nie unter 0
+local function bookBuyback(life, amount)
+  local cut = math.min(amount, life.vendor)
+  life.vendor = life.vendor - cut
+  if life.base then
+    life.base.vendor = math.max(0, life.base.vendor - (amount - cut))
+  end
+  lifeChanged()
+end
+
+-- Quest abgegeben (Annahme, im Spiel prüfen: QUEST_TURNED_IN liefert das Geld als dritten Wert; die Reihenfolge zu PLAYER_MONEY ist unbekannt,
+-- deshalb gehen beide). Ist das Geld nicht lesbar oder läuft ein Kampf, bleibt das Gold unter Beute.
+function GoldFarm.onQuestMoney(money)
+  if ns.inCombat() then
+    return
+  end
+  money = Compat.num(money)
+  if not money or money ~= money or money <= 0 then
+    return
+  end
+  GoldFarm.questSeen = GoldFarm.questSeen + 1
+  local recent = pruneOld(GoldFarm.lootRecent)
+  local last = recent[#recent]
+  if last and last.amount == money then
+    local rec = record()
+    if rec then
+      table.remove(recent)
+      moveToQuest(lifeFor(rec), money)
+      lifeChanged()
+    end
+    return
+  end
+  local pending = pruneOld(GoldFarm.questPending)
+  pending[#pending + 1] = { amount = money, at = clock() }
+  if #pending > MAX_QUEST_OPEN then
+    table.remove(pending, 1)
+  end
+end
+
 -- Die Tagesbilanz des Charakters: neuer Tag, neue Bilanz. start ist der Kontostand beim ersten Lesen des Tages.
 local function ledgerFor(rec, startMoney)
   local today = ns.dayKey()
@@ -253,6 +462,7 @@ function GoldFarm.baseline()
   GoldFarm.lastMoney = money
   local rec = record()
   if rec then
+    lifeFor(rec)
     local ledger = ledgerFor(rec, money)
     ledger.net = money - ledger.start
   end
@@ -453,6 +663,8 @@ function processNow()
   end
   local previous = GoldFarm.lastMoney
   GoldFarm.lastMoney = now
+  local lifeRec = record()
+  local life = lifeRec and lifeFor(lifeRec) -- vor dem ersten emit (siehe lifeFor)
   local income, own = 0, 0
   local diff = now - previous
   if diff > 0 then
@@ -474,6 +686,9 @@ function processNow()
   local incomeKind
   if income > 0 then
     incomeKind = GoldFarm.classify()
+    if life then
+      bookIncome(life, income, incomeKind) -- direkt, nicht über emit: "other" meldet dort auch Gold AN eigene Charaktere
+    end
     emit(income, incomeKind)
   elseif diff < 0 then
     local kind = "spend"
@@ -481,6 +696,9 @@ function processNow()
     local taken = GoldFarm.merchantOpen and takeBuyback(out) or nil
     if taken then
       kind = "buyback"
+      if life then
+        bookBuyback(life, out)
+      end
       GoldFarm.refundGoals(out) -- 0.9.2: ein Rückkauf mindert die Ziele immer (höchstens um den gezählten Verkauf, nie unter 0), auch ohne erfasste Beute
     elseif not GoldFarm.merchantOpen then
       local own = takeOwnSent(out)
@@ -617,6 +835,10 @@ function handlers.PLAYER_MONEY()
   GoldFarm.process()
 end
 
+function handlers.QUEST_TURNED_IN(_, _, money)
+  GoldFarm.onQuestMoney(money)
+end
+
 -- Händlerfenster auf oder zu (nur ein Merker für GoldFarm.classify, es wird nichts gelesen)
 function handlers.MERCHANT_SHOW()
   GoldFarm.merchantOpen = true
@@ -719,6 +941,8 @@ ns.addHook("enterWorld", function(start)
   GoldFarm.buybackPrices = {}
   GoldFarm.buybackItems = {}
   if start then
+    GoldFarm.lootRecent = {}
+    GoldFarm.questPending = {}
     GoldFarm.baseline()
   end
 end)

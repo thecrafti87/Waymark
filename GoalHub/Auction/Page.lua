@@ -28,6 +28,7 @@ Page.ui = ui
 
 local GENERIC_ICON = "Interface\\Icons\\INV_Misc_Bag_07" -- Annahme, im Spiel prüfen: diese Symbole gibt es
 local SESSION_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
+local LIFE_ICON = "Interface\\Icons\\INV_Misc_Coin_02"
 local MAX_FARM = 12
 local FEW = 5 -- bis so viele im Angebot: "nur N im Angebot"
 local MANY = 100 -- ab so vielen: "viel Angebot"
@@ -240,6 +241,54 @@ end
 
 local function rateText(perHour)
   return money(perHour) .. " " .. L.goldPerHourShort
+end
+
+-- Verdientes Gold (0.37.0): der dauerhafte Zähler des Charakters (GoldFarm.lifetime), auch ohne Farm-Sitzung. Aufteilung und Startwert stehen als
+-- Notizen darunter: die brechen um, eine Karte würde sie abschneiden.
+local function lifeEntries(entries)
+  local Farm = ns.Farm
+  local life = ns.GoldFarm.lifetime()
+  local base = life and life.base
+  local total = life and life.total or 0
+  entries[#entries + 1] = { kind = "heading", tone = "ochre", text = Hub.headingText(L.goldHeadLife, L.goldHeadLifeCaps) }
+  Hub.explainNote(entries, L.goldLifeExplain)
+  local since = (life and life.since) and string.format(L.goldLifeSince, Farm.dateText(life.since)) or ""
+  entries[#entries + 1] = {
+    kind = "gold", icon = LIFE_ICON, title = L.goldLifeTitle, where = money(total), reason = since, cardValue = money(total), cardSub = since,
+    tip = { L.goldLifeTipLoot, L.goldLifeTipQuest, L.goldLifeTipVendor, L.goldLifeTipMail, L.goldLifeTipLimits },
+  }
+  if total == 0 then
+    entries[#entries + 1] = { kind = "note", text = L.goldLifeEmpty }
+    return
+  end
+  local parts = {}
+  local function part(pattern, amount)
+    if amount > 0 then
+      parts[#parts + 1] = string.format(pattern, money(amount))
+    end
+  end
+  part(L.goldLifeLoot, life.loot + (base and base.loot or 0))
+  part(L.goldLifeQuest, life.quest)
+  part(L.goldLifeVendor, life.vendor + (base and base.vendor or 0))
+  part(L.goldLifeMail, life.mail)
+  if #parts > 2 and not Theme.book() then
+    entries[#entries + 1] = { kind = "note", text = join({ parts[1], parts[2] }) } -- schmales Fenster: zwei Zeilen
+    table.remove(parts, 1)
+    table.remove(parts, 1)
+  end
+  entries[#entries + 1] = { kind = "note", text = join(parts) }
+  local fromBase = base and (base.loot + base.vendor) or 0
+  if fromBase > 0 then
+    local text
+    if base.from and base.sessions == 1 then
+      text = string.format(L.goldLifeBaseOne, money(fromBase), Farm.dateText(base.from))
+    elseif base.from and base.sessions > 1 then
+      text = string.format(L.goldLifeBaseMany, money(fromBase), base.sessions, Farm.dateText(base.from))
+    else
+      text = string.format(L.goldLifeBasePlain, money(fromBase))
+    end
+    entries[#entries + 1] = { kind = "note", text = text }
+  end
 end
 
 -- Ausbeute: heute, 7 Tage, insgesamt
@@ -572,6 +621,7 @@ function Page.collect(entries)
     Page.cache = data
   end
   local priced = hasPrices()
+  lifeEntries(entries) -- 0.37.0: ganz oben
   summaryEntries(entries) -- 0.16.0: zuerst die Auswertung der Farm-Sitzungen
   -- 0.16.2: was du schon hast und sich zu verkaufen lohnt, steht als "Wertvolles" im Reiter Schätze (für alle Charaktere); hier der Verweis
   entries[#entries + 1] = { kind = "heading", tone = "blue", text = Hub.headingText(L.goldHeadFarm, L.goldHeadFarmCaps), count = #data.farm }
@@ -869,6 +919,7 @@ end
 
 -- 0.16.0: eine neue Beute oder ein Platzwechsel ändert die Auswertung (entprellt)
 ns.Farm.addListener(refreshIfShown)
+ns.GoldFarm.addLifeListener(refreshIfShown) -- 0.37.0: auch ohne Farm-Sitzung
 
 Prices.addListener(function()
   Page.cache = nil

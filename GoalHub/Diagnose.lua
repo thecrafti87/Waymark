@@ -413,6 +413,16 @@ local function stepErrors()
   end
 end
 
+-- 0.37.0: der Gold-Gesamtzähler; die zwei Quest-Zähler prüfen die Annahme zur Reihenfolge von QUEST_TURNED_IN und PLAYER_MONEY
+local function stepGoldLife()
+  if ns.GoldFarm then
+    local text, known = ns.GoldFarm.lifeSummary()
+    add("gold:life", known and "open" or "unknown", text)
+  else
+    add("gold:life", "missing", "GoldFarm")
+  end
+end
+
 -- 0.15.1: das letzte Vorführen (Fenster für Fenster steht in GoalHubDB.showcase.last)
 local function stepShowcase()
   local last = ns.db and type(ns.db.showcase) == "table" and ns.db.showcase.last
@@ -454,6 +464,7 @@ local STEPS = {
   { "lootrolls", stepLootRolls },
   { "repoffer", stepRepOffer },
   { "petcliff", stepPetCliff },
+  { "goldlife", stepGoldLife },
   { "showcase", stepShowcase },
   { "errors", stepErrors },
 }
