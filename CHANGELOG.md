@@ -4,13 +4,27 @@ Versionen im Schema 0.M.P. Neueste oben.
 
 Bis 0.10.1 hieß das Addon Waymark.
 
+## 0.38.0 – 27.12.2026 – Gold-Zähler und Farmberater zusammen
+
+- Diese Fassung vereint „Verdientes Gold“ (0.37.0) und den Farmberater (0.36.0). Beide Punkte stehen unten im Einzelnen.
+- Neu im Spiel ist damit **Farmen → Plätze vergleichen**: Welcher Farmplatz lohnt sich in der Zeit, die du hast?
+- Nur außerhalb des Spiels geprüft. Wegen neuer Addon-Dateien WoW einmal vollständig neu starten, `/reload` reicht nicht.
+
 ## 0.37.0 – 27.12.2026 – Wie viel Gold hat mein Charakter schon verdient?
 
 - Neu ganz oben im Reiter **Gold**: „Verdientes Gold“ zählt alles Gold, das dieser Charakter einnimmt, auch ohne Farm-Sitzung. Getrennt nach Beute, Quests, Händler sowie Post und Auktionshaus. Ausgaben werden nicht abgezogen, Rückkäufe beim Händler schon.
 - Der Zähler gehört zum Charakter und bleibt, auch wenn alte Farm-Sitzungen wegfallen oder du sie löschst. Post von deinen eigenen Charakteren zählt nicht. Unverkaufte Beute zählt erst nach dem Verkauf.
 - Zum Start übernimmt GoalHub einmal das Gold aus deinen gespeicherten Farm-Sitzungen und zeigt an, wie viel das ist. Alles andere von früher lässt sich nicht nachholen. „Gezählt seit“ nennt den Beginn.
 - Nur außerhalb des Spiels geprüft. Ob das Spiel Quest-Gold wie erwartet meldet, zeigt `/goalhub diagnose` in der Zeile `gold:life`. Lässt es sich nicht zuordnen, steht es unter Beute.
-- Der Farmberater 0.36.0 ist hier nicht enthalten. Er wartet noch auf die Freigabe.
+- Der Farmberater 0.36.0 ist hier nicht enthalten.
+
+## 0.36.0 – 21.12.2026 – Welcher Farmplatz lohnt sich jetzt?
+
+- Unter **Farmen → Plätze vergleichen** oder `/goalhub farm plan` wählst du 5 bis 180 Minuten. GoalHub vergleicht den erwarteten Ertrag nach Anreise und Ausgaben und zeigt, ab wann ein Wechsel mehr bringen würde. Der Tipp bleibt während der Runde sichtbar. Auf Wunsch läuft die Zeit mit.
+- **Details** trennen Münzen, Händlererlöse, übrige Beute, Kosten und Glücksfunde. Die letzte Runde lässt sich mit früheren vergleichen. Bei genügend Beobachtungen siehst du auch dein Tempo zur aktuellen Tageszeit. Volle Taschen oder knappe Munition haben Vorrang.
+- **Wegzeit** merkt sich die Dauer je Richtung. Du kannst sie eintippen oder unterwegs messen. Fehlt die Zeit, bleibt der Platz sichtbar. **Neues testen** schlägt weitere Gebiete vor. Eine Markierung setzt du selbst.
+- **Marktpreise** ergänzt auf Wunsch eigene Verkäufe und Scans um öffentliche Forever-Angebote über [den lokalen Preishelfer](tools/Marktpreise.html). Die Schätzungen gelten höchstens 24 Stunden und ändern keine Auktionen. [Data by Umbral Market](https://umbralmarket.com/forever).
+- Im Simulator geprüft. Der Test in WoW Forever ist offen. Wegen neuer Addon-Dateien bitte nach der Installation WoW vollständig neu starten.
 
 ## 0.35.1 – 21.12.2026 – Ausrüstung in „Schnell verkaufen“
 

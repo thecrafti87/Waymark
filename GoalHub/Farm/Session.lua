@@ -405,7 +405,7 @@ local function spotIndex(s, key, zone, sub)
   return new(OTHER_SPOT, nil, nil)
 end
 
-local function switchSpot(s, key, zone, sub, since)
+local function switchSpot(s, key, zone, sub, since, inside)
   local at = now()
   since = math.min(at, math.max(since or at, s.pmark or 0))
   local index = spotIndex(s, key, zone, sub)
@@ -416,6 +416,9 @@ local function switchSpot(s, key, zone, sub, since)
     spotAdd(s, since)
   end
   s.pcur = index
+  -- Ein leerer Teilgebietsname allein beweist keine Instanz. Nur mit diesem
+  -- Merkmal darf die Wegmessung eine Ankunft ohne Koordinaten erwarten.
+  if inside == true and s.spots[index].k == key then s.spots[index].instance = true end
   s.pmark = since
   s.pvisit = since
   s.lk, s.lkSpot = nil, nil -- Abwesenheit (A, dann B, dann A) ist kein Leerlauf von A
@@ -473,14 +476,16 @@ function Farm.spotNow()
   local cur = currentSpot(s)
   if cur and cur.k == key then
     Farm.spotCand = nil
-    if inside ~= true then
+    if inside == true then
+      cur.instance = true
+    else
       recordPosition(cur) -- 0.17.0: wo dieser Platz liegt, für "Auf Karte zeigen"
     end
     return
   end
   local at = now()
   if not cur then
-    switchSpot(s, key, zone, sub, at)
+    switchSpot(s, key, zone, sub, at, inside)
     Farm.spotCand = nil
     return
   end
@@ -491,7 +496,7 @@ function Farm.spotNow()
   end
   if at - cand.since >= SPOT_STAY then
     Farm.spotCand = nil
-    switchSpot(s, key, zone, sub, cand.since)
+    switchSpot(s, key, zone, sub, cand.since, inside)
   end
 end
 

@@ -30,11 +30,13 @@ Links- und Rechtsklick wie im Spiel, Maus darüber zeigt die Erklärung (Tooltip
 | Fenster öffnen | jedes Fenster direkt aufrufen (Hauptfenster, Zielleiste, Einstellungen, Farmfenster …) |
 | Aussehen | zwischen den Aussehen umschalten; die Liste kommt aus dem Addon-Code |
 | Sprache | Deutsch oder Englisch |
-| Beispiel | Beispiel-Charakter wählen (Stufe 34, Stufe 60, leer, Farmen) |
+| Beispiel | Beispiel-Charakter wählen (Stufe 34, Stufe 60, leer, Farmen, Goldfarmberater) |
 | Im Kampf | tut so, als wärst du im Kampf |
 | /reload | lädt das Addon neu, gespeicherte Daten bleiben (siehe Grenzen) |
 | Zurücksetzen | alles von vorn |
 | Befehlsfeld | Chat-Befehle wie `/goalhub help` |
+
+**Farmberater testen** – Wähle **Beispiel → Goldfarmberater** und **Fenster öffnen → Farmberater**. Bei 30 Minuten führt Fungal Rock, bei 60 Minuten die Frostsäblerfelsen. Unter **Details** bleibt der seltene Stab getrennt. **Fehlende Wege** führt zum Nordtal. Gib vier Minuten ein und schau, wie sich die Rangfolge ändert. Das Beispiel enthält erfundene Runden. Der Simulator lädt keine Marktpreise aus dem Internet. [Anleitung und Rechenweg](../../docs/Farmberater.md)
 
 Unten steht, was GoalHub in den Chat schreibt. Die unterste Zeile nennt das Teil unter der Maus samt Datei und Zeile – hilfreich für Fehlermeldungen an Claude.
 

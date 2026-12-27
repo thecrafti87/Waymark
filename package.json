@@ -1,11 +1,12 @@
 {
   "name": "goalhub-tools",
-  "version": "0.37.0",
+  "version": "0.38.0",
   "private": true,
   "type": "module",
   "description": "Entwicklungswerkzeuge für das WoW-Addon GoalHub (kommen nie ins Paket)",
   "scripts": {
-    "check": "node tools/check-lua51.mjs && node tools/check-locale.mjs && node tools/smoke.mjs",
+    "check": "node tools/check-lua51.mjs && node tools/check-locale.mjs && node tools/smoke.mjs && npm run check:farm",
+    "check:farm": "node tools/farmtest/run.mjs",
     "smoke": "node tools/smoke.mjs",
     "check:lua51": "node tools/check-lua51.mjs",
     "check:locale": "node tools/check-locale.mjs",

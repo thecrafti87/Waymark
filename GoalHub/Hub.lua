@@ -2878,6 +2878,7 @@ Planner.addListener(Hub.scheduleRefresh)
 
 function Hub.setTab(name)
   if state.tab == "farm" and name ~= "farm" and ns.FarmPage then
+    ns.FarmCoachView.hide()
     ns.FarmPage.state.scope, ns.FarmPage.state.viewId = "this", nil -- 0.16.2: Gesamtansicht und geöffnete Sitzung gelten nur, solange der Reiter offen ist
   end
   state.tab = name
@@ -4608,6 +4609,7 @@ local function build()
       waitedFarm = 0
       if state.tab == "farm" and ns.FarmPage then
         ns.safe("hub:farmtick", ui.fieldActive and ns.FarmJournal.tick or ns.FarmPage.updateHeader)
+        ns.safe("hub:coach", ns.FarmCoachView.tick)
       elseif Theme.refined() and not ns.inCombat() then
         ns.Fieldbook.tick()
       end
@@ -4621,6 +4623,7 @@ local function build()
     savePosition()
   end)
   frame:SetScript("OnHide", function()
+    ns.FarmCoachView.hide()
     if ns.FarmPage then
       ns.FarmPage.state.scope, ns.FarmPage.state.viewId = "this", nil -- 0.16.2: Gesamtansicht und geöffnete Sitzung gelten nur, solange das Fenster offen ist
     end

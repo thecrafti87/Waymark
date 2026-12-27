@@ -24,6 +24,63 @@ function farmData(env) {
   sampleFarmSupplies(env);
 }
 
+// Vollständig erfundene Runden für die Anzeige und die Rechenprobe.
+// Hier 17 G/h und ein Glücksfund, dort 24 G/h bei 15 Minuten Weg.
+export function coachWorld(env) {
+  sampleWorld(env);
+  env.exec(`
+    local rec = ns.db.chars[ns.charKey()]
+    rec.class,rec.level,Mock.world.player.level = "HUNTER",60,60
+    ns.Hub.markIntroSeen("farm")
+    Mock.zone, Mock.subzone = "Krater von Un'Goro", "Fungal Rock"
+    Mock.playerMap = {map=1449,x=.635,y=.178}
+    Mock.mapInfo[1449]={name=Mock.zone}
+    Mock.mapInfo[1448]={name="Teufelswald"}
+    Mock.mapInfo[1452]={name="Winterquell"}
+    Mock.mapInfo[1451]={name="Silithus"}
+    Mock.mapInfo[1423]={name="Östliche Pestländer"}
+    Mock.mapInfo[1446]={name="Tanaris"}
+    Mock.defineItem(7301,{name="Jagdbogen",classID=2,subclassID=2,equipLoc="INVTYPE_RANGED"})
+    Mock.defineItem(11285,{name="Gezackter Pfeil",classID=6,subclassID=2,minLevel=40,stack=200})
+    Mock.world.equipped[18],Mock.world.equipped[0],Mock.world.ammo = 7301,11285,260
+    function GetCurrentRegion() return 3 end
+    function UnitIsAFK() return false end
+    Mock.defineItem(9011, {name="Nebelstab", classID=2,quality=2,stack=1,sellPrice=50000,equipLoc="INVTYPE_2HWEAPON"})
+    Mock.defineItem(9012, {name="Frostfaser",classID=7,quality=1,stack=20,sellPrice=500})
+    Mock.defineItem(8170, {name="Unbehandeltes Leder",classID=7,quality=1,stack=20,sellPrice=75})
+    Mock.defineItem(8169, {name="Dicke Haut",classID=7,quality=1,stack=20,sellPrice=60})
+    local all = {}
+    local function run(zone,sub,map,x,y,coins,qty,lucky)
+      local id = "test"..(#all+1)
+      local stop = time() - (#all+1)*3600
+      local key = ns.Farm.spotKey(zone,sub)
+      local spot = {k=key,z=zone,u=sub,map=map,mx=x,my=y,mn=6,secs=1200,
+        idle=58,probes=40,withOthers=4,kills=53,coins=coins}
+      local loot = {[9012]={id=9012,name="Frostfaser",count=qty,quality=1,unit=500,src="vendor",
+        spots={qty},zones={[zone]=qty}}}
+      if lucky then loot[9011]={id=9011,name="Nebelstab",count=1,quality=2,unit=50000,
+        src="vendor",spots={1},zones={[zone]=1}} end
+      all[#all+1] = {id=id,zone=zone,day=ns.dayKey(stop),started=stop-1200,ended=stop,
+        acc=1200,state="ended",coins=coins,spent=1000,spentZ={[zone]=1000},
+        vendor=0,loot=loot,spots={spot},zsecs={[zone]=1200},coinsZ={[zone]=coins}}
+    end
+    for i=1,3 do
+      run(Mock.zone,Mock.subzone,1449,.635,.178,({50000,46000,47000})[i],20,i==1)
+      run("Winterquell","Frostsäblerfelsen",1452,.50,.15,66000,30)
+      run("Teufelswald","Jadefeuertal",1448,.42,.71,51000,22)
+      run("Östliche Pestländer","Nordtal",1423,.71,.30,94000,24)
+    end
+    rec.farm={sessions=all}
+    ns.Farm.invalidate()
+    local origin=ns.Journey.origin()
+    for _,r in ipairs(ns.Forecast.rows(time())) do
+      if r.map==1452 then assert(ns.Journey.setMinutes(origin,r,15))
+      elseif r.map==1448 then assert(ns.Journey.setMinutes(origin,r,9)) end
+    end
+    ns.FarmCoach.invalidate()
+  `);
+}
+
 export const WORLDS = [
   { id: "stufe34", label: "Stufe 34 mit Zielen", why: "Der normale Fall: Ziele, Ausrüstung, ein paar Funde in den Taschen.",
     build(env) { sampleWorld(env); sampleGoals(env); sampleCharacter(env); sampleObsolete(env); } },
@@ -40,6 +97,8 @@ export const WORLDS = [
     } },
   { id: "leer", label: "Frisch, ohne Ziele", why: "So sieht jemand GoalHub beim ersten Mal.",
     build(env) { sampleWorld(env); env.exec("ns.db.goals = {} ns.Goals.invalidate() ns.GoalBar.refresh()"); } },
+  { id: "beratung", label: "Goldfarmberater", why: "Vier Testplätze. Vergleiche 30 mit 60 Minuten und prüfe den Glücksfund in den Details.",
+    build: coachWorld },
   { id: "farm", label: "Beim Farmen", why: "Auf Stufe 60 mit Beute, freien Plätzen, Pfeilvorrat und einem Beispielhändler.",
     build(env) { sampleWorld(env); sampleGoals(env); sampleCharacter(env); farmData(env); } },
 ];
@@ -56,6 +115,7 @@ export const WINDOWS = [
   { id: "vorrat", label: "Sammel- und Bastelliste", lua: "ns.SupplyWindow.open(nil, { blank = true })" },
   { id: "vorratbeispiel", label: "Sammel- und Bastelliste mit Beispiel", lua: "Mock.defineItem(13463, { name = 'Traumblatt', quality = 1, sellPrice = 100 }) Mock.defineItem(13457, { name = 'Großer Naturschutztrank', quality = 1, sellPrice = 500 }) Mock.defineItem(3371, { name = 'Leere Phiole', quality = 1, sellPrice = 10 }) Mock.defineItem(7067, { name = 'Elementarerde', quality = 1, sellPrice = 80 }) ns.db.recipes[13457] = { makes = 1, reagents = { [13463] = 3, [3371] = 1 } } local rec = ns.db.chars[ns.charKey()] rec.bags = { { id = 13463, count = 5, bag = 0, slot = 1 }, { id = 7067, count = 12, bag = 0, slot = 2 } } ns.SupplyWindow.open(nil, { blank = true }) ns.SupplyWindow.addItem('7067') ns.SupplyWindow.setQtyText(7067, '30') ns.SupplyWindow.addItem('13457') ns.SupplyWindow.setQtyText(13457, '4') ns.SupplyWindow.select(13457) ns.SupplyWindow.render()" },
   { id: "teilen", label: "Ziele teilen", lua: "ns.ShareWindow.open()" },
+  { id: "berater", label: "Farmberater", lua: "ns.FarmCoachView.open()" },
   { id: "farmfenster", label: "Farmfenster", lua: "if not ns.Farm.current() then ns.Farm.start() end local f = _G.GoalHubFarmFrame if not f or not f:IsShown() then ns.FarmTiny.toggle() end" },
   { id: "auktion", label: "Auktionshaus (Feld daneben)", lua: "if AuctionHouseFrame then AuctionHouseFrame:SetSize(800, 520) AuctionHouseFrame:SetPoint('CENTER', UIParent, 'CENTER', 0, 60) end Mock.openAuction()" },
   { id: "tracker", label: "Tracker „Jetzt dran“", lua: "local item = ns.Planner.plan().items[1] if item then ns.Planner.start(item.key) end ns.Tracker.update()" },

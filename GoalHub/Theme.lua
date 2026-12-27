@@ -348,6 +348,27 @@ local function fill(tex, role, alpha)
 end
 Theme.fill = fill
 
+-- Die Tinte und das Papier bilden eine Einheit, auch wenn der restliche Hub
+-- ein älteres Aussehen nutzt. Keine Änderung der gewählten Oberfläche.
+local coachColors = {
+  forest={.048,.119,.099}, green={.108,.225,.186}, green2={.139,.272,.219},
+  dark={.052,.137,.116}, line={.39,.42,.315}, gold={.94,.732,.356},
+  white={.984,.95,.848}, cream={.978,.932,.795}, soft={.771,.84,.757},
+  honey={1,.84,.51}, mint={.575,.919,.739}, peach={1,.695,.519},
+  ink={.128,.195,.161}, dim={.275,.305,.251}, rust={.484,.229,.092},
+  highlight={.924,.865,.677}, paper={.948,.896,.755}, hr={.761,.68,.495},
+}
+function Theme.coachText(fs, key)
+  local c = coachColors[key]
+  fs:SetTextColor(c[1],c[2],c[3],1)
+end
+
+function Theme.coachTint(t, key, top)
+  local c = coachColors[key]
+  if top then Compat.gradient(t,"VERTICAL",c,coachColors[top])
+  else Compat.solidColor(t,c[1],c[2],c[3],1) end
+end
+
 local function scaled(v, factor, alpha)
   return { math.min(1, v[1] * factor), math.min(1, v[2] * factor), math.min(1, v[3] * factor), alpha or v[4] }
 end

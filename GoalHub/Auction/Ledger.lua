@@ -2,6 +2,7 @@ local ADDON, ns = ...
 
 -- Verkaufsbilanz je Charakter und Markt. stats(id) und list() liefern Kopien mit
 -- id, name, sold/returned (Briefe), lastPrice (Brutto je Stück in Kupfer oder nil).
+-- lastExpires: Ablauf der letzten Verkaufsmail in Unix-Sekunden, kein Verkaufszeitpunkt.
 -- net: Summe der Verkäufe nach Gebühr ohne Kaution (nil bei unklarer Rechnung).
 -- streak: Retouren sicher nach dem letzten möglichen Verkauf (Ablaufzeit als Näherung).
 -- Namen ohne Link bleiben unter "name:<Name>", außer bei bestätigter Stapelware
@@ -156,6 +157,7 @@ local function summary(filter)
         s.net = s.net and row.net and s.net + row.net
         if not latest[id] or row.expires > latest[id] then
           latest[id], s.lastPrice = row.expires, row.price
+          s.lastExpires = C.num(row.expires)
         elseif row.expires == latest[id] and row.price ~= s.lastPrice then
           s.lastPrice = nil
         end

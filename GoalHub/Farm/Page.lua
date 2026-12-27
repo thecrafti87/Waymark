@@ -104,6 +104,12 @@ end
 function Page.collect(entries)
   local stats, _, session, isCurrent = Page.data()
   local viewing = stats ~= nil
+  -- Beim Rückblick gehört die Beute nach oben. Der Tipp gilt immer für den aktuellen
+  -- Standort und im laufenden Feldbuch hat er einen eigenen Platz im Kopf.
+  local history = viewing and (not isCurrent or scope() == "all")
+  if not viewing or (not history and not Theme.refined()) then
+    ns.FarmCoachView.entry(entries)
+  end
   if viewing then
     if isCurrent and scope() == "this" then
       local vendor = ns.FarmSupplies.vendorEntry(session)
@@ -132,6 +138,7 @@ function Page.collect(entries)
     if stats.other and (stats.other.count or 0) > 0 then
       entries[#entries + 1] = { kind = "loot", other = stats.other }
     end
+    if history then ns.FarmCoachView.entry(entries) end
   end
   -- 0.16.2: Gegnertypen, frühere Sitzungen und die Auswertung (Ausbeute, Plätze, Zeiten) stehen im Reiter Gold, wo alles liegt, was über mehrere Sitzungen geht;
   -- hier der Verweis darauf. Ganz ohne Sitzung und ohne gespeicherte Sitzung fehlt er (der nächste Schritt ist dort der Startknopf).
@@ -579,6 +586,7 @@ function Page.refreshSettings()
   p.prices.why:SetText(L.farmSetPricesWhy)
   p.prices.empty:SetText(L.farmSetPricesEmpty)
   fillList(p.prices, priceList, L.farmBtnPriceRemove)
+  setButtonText(p.market, L.fcImport)
   setButtonText(p.resetAll, L.farmSetResetAll)
   setButtonText(p.close, L.btnClose)
 end
@@ -646,7 +654,7 @@ local function buildSettings()
   local frame = CreateFrame("Frame", "GoalHubFarmSettings", Hub.ui.frame)
   local p = { frame = frame, checks = {}, labels = {}, whys = {} }
   ui.settings = p
-  frame:SetSize(460, 660)
+  frame:SetSize(460, 690)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   pcall(frame.SetFrameStrata, frame, "DIALOG")
   frame:EnableMouse(true)
@@ -693,6 +701,18 @@ local function buildSettings()
     Farm.setOwnPrice(entry.id, nil)
     settingsChanged()
   end)
+  p.market = newButton(frame,145,22,function()
+    if ns.inCombat() then return end
+    frame:Hide()
+    ns.FarmCoachView.open("market")
+  end)
+  p.market:SetPoint("BOTTOMLEFT",frame,"BOTTOMLEFT",12,40)
+  attachTip(p.market,function() return L.fcPublicHint end)
+  p.source = makeText(frame,"note")
+  p.source:SetPoint("LEFT",p.market,"RIGHT",7,0)
+  p.source:SetWidth(286)
+  p.source:SetHeight(32)
+  p.source:SetText("Data by Umbral Market\nhttps://umbralmarket.com/forever")
   p.resetAll = newButton(frame, 160, 22, askResetAll)
   p.resetAll:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 10)
   attachTip(p.resetAll, function()

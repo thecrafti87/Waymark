@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local L = ns.L
 local Compat = ns.Compat
 
-ns.version = "0.37.0"
+ns.version = "0.38.0"
 ns.schema = 1
 
 -- Die einzige Globale des Addons (für Diagnose und Probelauf)
@@ -610,6 +610,8 @@ function ns.handleSlash(message)
     local arg = string.lower(string.match(tostring(message or ""), "^%s*%S+%s+(%S+)") or "")
     if arg == "" then
       ns.Hub.openTab("farm")
+    elseif arg == "plan" then
+      ns.FarmCoachView.open()
     else
       ns.Farm.command(arg)
     end
