@@ -2,7 +2,7 @@
 
 Ziel: WoW-Addon für World of Warcraft: Forever (Interface 16001), das Ziele, Farmrunden und Taschen in einem Fenster bündelt.
 Version: 0.38.0 (Gold-Gesamtzähler 0.37.0 und Farmberater 0.36.0 zusammen, aufgebaut auf 0.35.1).
-Zweige: 0.38.0 auf `claude/gold-gesamt` (Worktree `gold-gesamt`). Der Hauptordner steht noch auf `codex/handel` mit 0.35.1. GitHub (`main`, `feat/0.7.0-modern-warm`) steht auf 0.35.0, letztes Release v0.30.0. ZIP nur über PowerShell bauen.
+Zweige: 0.38.0 auf `claude/gold-gesamt` (Worktree `gold-gesamt`). Der Hauptordner steht noch auf `codex/handel` mit 0.35.1. GitHub (`main`, `feat/0.7.0-modern-warm`, öffentlich) steht auf 0.38.0, letztes Release v0.30.0. ZIP nur über PowerShell bauen.
 
 ## Läuft
 - 0.38.0 ist in WoW Forever installiert. Alle 458 Testabläufe, Lua-5.1-, Sprach-, Farm- und Simulatorprüfung bestanden. Mit einer Kopie des echten Spielstands geprüft (Sitzungen und Ziele unverändert). Im Spiel ungeprüft.
@@ -16,8 +16,8 @@ Zweige: 0.38.0 auf `claude/gold-gesamt` (Worktree `gold-gesamt`). Der Hauptordne
 3. `/goalhub diagnose` ansehen: `auction:sell` (Funktionen, Kupfer, Fehlercode), `pet:cliff`, `rep:gains` (`currencies` über 0 heißt: Marken sind eine Währung), `rep:offer`.
 
 ## Offen für Benni
-- 0.38.0 auf GitHub hochladen? Keine Freigabe.
-- In 0.35.0 kam bei der Ausrüstungssuche keine Antwort. Live-Test der Korrektur offen. Kein neues GitHub-Release angelegt.
+- Soll es ein neues GitHub-Release geben? Letztes ist v0.30.0, seitdem keins.
+- In 0.35.0 kam bei der Ausrüstungssuche keine Antwort. Live-Test der Korrektur offen.
 
 ## Entscheidungen
 - Startwerte je Match sind Richtwerte aus Spielerberichten (Alteractal 900, Warsongschlucht 70, Arathibecken 80), keine amtlichen Werte. Darkspear-Inseln: kein Wert bekannt, also keine Matchzahl vor dem ersten eigenen Match.
